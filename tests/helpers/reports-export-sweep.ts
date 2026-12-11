@@ -1,0 +1,104 @@
+// F-027 T072: every export and board pack the six business viewers can ask for, for the four sweeps over the files. Each
+// sweep mocks export-content with `reports-broken-export-content.ts`.
+import { randomUUID } from "node:crypto";
+import type { ViewerKey, ViewId } from "../../data/synthetic/reports-answer-key";
+import { recordsSeed, reportsKey } from "../support/reports-pack-files";
+import { partsOf, type OfficeFormat } from "./ooxml-package";
+import { boardPack, EXPORT_FORMATS, exportView } from "./reports-export";
+import { queryOf, viewsOf, WIDEST_QUERY, type Query, type ReportsSystem } from "./reports-system";
+
+// ----- the files ------------------------------------------------------------------------------------------------------------
+
+type SweepCase = { caseId: string; query: Query };
+
+/** The key's filter cases, then the longest period, which counts the most records. */
+export const SWEEP_CASES: SweepCase[] = [
+  ...reportsKey().filterCases.map((filterCase) => ({ caseId: filterCase.filterCaseId, query: queryOf(filterCase) })),
+  { caseId: "widest", query: WIDEST_QUERY },
+];
+
+export interface ExportedFile {
+  /** Says which file a failure is about. */
+  name: string;
+  viewer: ViewerKey;
+  view: ViewId;
+  caseId: string;
+  requestId: string;
+  headers: string;
+  /** The words of every part, and every part as written, so that attributes and document properties are searched too. */
+  text: string;
+}
+
+export interface Sweep {
+  files: ExportedFile[];
+  /** Requests answered 403: a viewer without the export right gets no file. */
+  refused: number;
+}
+
+/** Asks for one file; a 403 gives none, and anything but a file or a 403 fails the sweep. */
+async function askFile(hub: ReportsSystem, viewer: ViewerKey, view: ViewId, caseId: string, format: OfficeFormat | undefined, query: Query) {
+  const requestId = randomUUID();
+  const options = { requestId };
+  const reply = format === undefined
+    ? await boardPack(hub, viewer, query, options)
+    : await exportView(hub, viewer, view, format, query, options);
+  if (reply.status === 403) return undefined;
+  const name = `${viewer} ${view} ${caseId} ${format ?? "board pack"}`;
+  if (reply.status !== 200) throw new Error(`${name}: ${reply.status} ${reply.text}`);
+  return { name, viewer, view, caseId, requestId, headers: JSON.stringify(reply.headers), text: textOfFile(reply.bytes) };
+}
+
+const XML_ENTITIES: Record<string, string> = { "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&apos;": "'", "&amp;": "&" };
+
+/**
+ * Every part of the package as written, with XML's escapes undone, so that words, attributes and document properties are
+ * all searched. The parts are not parsed here: the validity tests do that, and parsing hundreds of files takes minutes.
+ */
+export function textOfFile(file: Buffer): string {
+  return [...partsOf(file).values()].join("\n").replace(/&(lt|gt|quot|apos|amp);/g, (entity) => XML_ENTITIES[entity]);
+}
+
+/** Every file one viewer can ask for: each view they open, each case, each file type, and the board pack. */
+export async function exportsOf(hub: ReportsSystem, viewer: ViewerKey, cases = SWEEP_CASES): Promise<Sweep> {
+  const sweep: Sweep = { files: [], refused: 0 };
+  for (const view of viewsOf(viewer)) {
+    // `undefined` is the board pack, which only the Board view has.
+    const formats = view === "board" ? [...EXPORT_FORMATS, undefined] : EXPORT_FORMATS;
+    for (const { caseId, query } of cases) {
+      for (const format of formats) {
+        const file = await askFile(hub, viewer, view, caseId, format, query);
+        if (file) sweep.files.push(file);
+        else sweep.refused += 1;
+      }
+    }
+  }
+  return sweep;
+}
+
+/** The viewers of the key who hold the export right: V3 does not (data-model section 7). */
+export const mayExport = (viewer: ViewerKey) => viewer !== "V3-RET-ENG-GEN";
+
+// ----- words of the records -------------------------------------------------------------------------------------------------
+
+const forms = recordsSeed().records.map((item) => ({ sensitivity: item.sensitivity, form: item.mockSeedForm as Record<string, unknown> }));
+
+/** The titles, subjects and names of records, by record id. Shorter values are ordinary words a label may hold by chance. */
+export function recordWords(): Array<{ id: string; sensitivity: string; words: string[] }> {
+  return forms.flatMap(({ sensitivity, form }) => {
+    const id = [form.accountid, form.contactid, form.srih_interactionid, form.srih_commitmentid, form.srih_riskid]
+      .find((value): value is string => typeof value === "string");
+    if (id === undefined) return [];
+    const words = [form.name, form.srih_subject, form.srih_title].filter((value): value is string => typeof value === "string" && value.length > 10);
+    return [{ id, sensitivity, words }];
+  });
+}
+
+/** The words of `hidden` records that no other record shares, as a file would write them. */
+export function wordsOnlyOf(hidden: (record: { id: string; sensitivity: string }) => boolean): string[] {
+  const records = recordWords();
+  const shared = new Set(records.filter((record) => !hidden(record)).flatMap((record) => record.words));
+  return [...new Set(records.filter(hidden).flatMap((record) => record.words).filter((word) => !shared.has(word)))];
+}
+
+/** The words found in a file. */
+export const foundIn = (file: ExportedFile, words: readonly string[]) => words.filter((word) => file.text.includes(word));

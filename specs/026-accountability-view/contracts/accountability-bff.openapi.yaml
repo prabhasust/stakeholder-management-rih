@@ -1,0 +1,348 @@
+openapi: 3.1.0
+info:
+  title: SRIH accountability view doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-026 FR-001 to FR-017. Three read doors for the accountability view: the list (grouped by owner) and the board's
+    table, the board, and the owner filter's choices. Served by services/bff (ADR-F026-01). Every door follows F-013's
+    record-door conventions RDC-01 to RDC-13 (specs/013-record-screens-framework/contracts/record-door-conventions.md),
+    reused, not copied. RDC-06: these doors take no sort parameter and no table field as a filter; their filters are
+    the named parameters below. Every request is decided by F-006's access decision against the current settings, and
+    every table is read with F-006's read sequence as the signed-in user, so a restricted row writes its access-log
+    entry and the read fails closed with log_unavailable (RDC-13, FR-012). Every row, column, total, owner choice and
+    applied filter is worked out only over issues, commitments, risks, links, people and organisations the user may
+    open (FR-010). Scope is never returned (FS 9.6). The caller's identity and roles come only from the validated token
+    (BE-08, BE-09). Open, overdue, due soon and the board column are worked out by the backend (data-model.md sections 3
+    and 4; packages/commitment-rules for commitments) and are never request properties. The view is read-only (FR-008):
+    no operation changes anything, and any method other than GET on a path under /api/v1/accountability is answered 404
+    not_found by the router, with no store call. Problem replies, the request identifier, the security scheme,
+    HubUserRef, RoleRef, Date, Cursor, Sensitivity and DueState are F-006's, F-013's, F-014's, F-021's and F-023's
+    definitions, referenced (constitution P3). F-026 adds no problem type. Every object schema sets
+    additionalProperties false.
+  x-srih-feature: F-026
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit, the reply is 429 throttled with Retry-After of 1 to 60 seconds and no hub data. A store
+  throttle that outlasts the connector's retries is also 429 with Retry-After.
+paths:
+  /api/v1/accountability:
+    get:
+      operationId: listAccountabilityItems
+      summary: One page of the accountability list or of the board's table (FR-001 to FR-006, FR-009, FR-010, FR-012, FR-014)
+      description: >
+        The issues, commitments and risks the signed-in user may open that meet every applied filter. With
+        arrange=owner (default) the rows are in list order - owner groups by owner name, the No owner group last; in a
+        group overdue, then due soon, then the rest by due date, then items with no due date by title (data-model.md
+        section 6). With arrange=column the rows are in board order and a Cancelled commitment is never listed; column
+        then limits the rows to one board column; status is replaced by column only when it is all-open, and applies as well in every other case. Removed items are never listed. At most
+        1,000 rows per table are read as the user; complete is false when a table, link or roll-up read was cut off,
+        and the screen says so. A filter value naming a person, organisation, hub user or role that the user may not
+        open, or that does not exist, is dropped and counted in droppedFilters; the reply is the same for both.
+      x-srih-door-kind: read
+      x-srih-access-probe: accountability-list
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/OwnerFilter'
+        - $ref: '#/components/parameters/StakeholderFilter'
+        - $ref: '#/components/parameters/StakeholderKind'
+        - $ref: '#/components/parameters/RoleFilter'
+        - $ref: '#/components/parameters/StatusFilter'
+        - $ref: '#/components/parameters/Arrange'
+        - $ref: '#/components/parameters/ColumnFilter'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: One page of rows.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountabilityPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/accountability/board:
+    get:
+      operationId: getAccountabilityBoard
+      summary: The board - columns Open, In progress, Overdue and Closed, each with its first 25 cards (FR-007, FR-009, FR-010, FR-014)
+      description: >
+        Takes the list's filters except arrange, column and the cursor, and applies them the same way (Story 3 sc. 3).
+        Always 4 columns in the order open, in-progress, overdue, closed. A column holds at most 25 rows, in board order
+        (data-model.md section 6); total is the number of matching items in that column the user may open, and the
+        screen shows "Show all <total> in the table" when total is more than the rows shown. A Cancelled commitment is
+        on no column. Under the default status all-open the closed column has no rows and total 0. Never more than 100
+        rows in one reply.
+      x-srih-door-kind: read
+      x-srih-access-probe: accountability-board
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/OwnerFilter'
+        - $ref: '#/components/parameters/StakeholderFilter'
+        - $ref: '#/components/parameters/StakeholderKind'
+        - $ref: '#/components/parameters/RoleFilter'
+        - $ref: '#/components/parameters/StatusFilter'
+      responses:
+        '200':
+          description: The board.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AccountabilityBoard'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/accountability/owners:
+    get:
+      operationId: listAccountabilityOwners
+      summary: The owner filter's choices - hub users who own at least one item the user may open (FR-005, FR-006)
+      description: >
+        The responsible people of the issues, commitments and risks the signed-in user may open, any status, removed
+        items left out, each once, in owner-group order (data-model.md section 7). No count. A hub user who owns only
+        items the user may not open is not listed. complete is false when a table read was cut off.
+      x-srih-door-kind: read
+      x-srih-access-probe: accountability-owners
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The owner choices.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OwnerChoices'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    PageSize:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+    OwnerFilter:
+      name: owner
+      in: query
+      required: false
+      description: A hub user id. A value that is not one of listAccountabilityOwners' choices is dropped (droppedFilters).
+      schema: {type: string, format: uuid, x-data-class: general-personal}
+    StakeholderFilter:
+      name: stakeholder
+      in: query
+      required: false
+      description: >
+        A person id or an organisation id; stakeholderKind says which. Without stakeholderKind the request is 400 naming
+        stakeholderKind. A hidden or unknown id is dropped (droppedFilters), with one reply for both.
+      schema: {type: string, format: uuid, x-data-class: general-personal}
+    StakeholderKind:
+      name: stakeholderKind
+      in: query
+      required: false
+      description: person or organisation. Without stakeholder the request is 400 naming stakeholder.
+      schema: {type: string, enum: [person, organisation], x-data-class: general}
+    RoleFilter:
+      name: role
+      in: query
+      required: false
+      description: >
+        A role id, stakeholder or client side, retired roles included. Matches an item with at least one link the user
+        may open that holds this role (FS-DM-05). An id that is not a role is dropped (droppedFilters).
+      schema: {type: string, format: uuid, x-data-class: general}
+    StatusFilter:
+      name: status
+      in: query
+      required: false
+      description: >
+        all-open (default) = every open item; open, in-progress, overdue = the items of that board column; due-soon =
+        open commitments due today to 7 days after; closed = every closed item, Cancelled included; all = open and closed
+        (data-model.md section 5). When column is given, column replaces status only if status is all-open (or absent); with any other status both apply.
+      schema: {$ref: '#/components/schemas/AccountabilityStatusFilter'}
+    Arrange:
+      name: arrange
+      in: query
+      required: false
+      description: owner (default) = the list grouped by owner; column = the board's table, in board order, Cancelled left out.
+      schema: {type: string, enum: [owner, column], default: owner, x-data-class: general}
+    ColumnFilter:
+      name: column
+      in: query
+      required: false
+      description: >
+        One board column, as the "Show all <n> in the table" link opens it (FR-009). Only with arrange=column; otherwise
+        the request is 400 naming column. Column replaces status only when status is all-open (or absent); with any other
+        status both apply, so the rows equal the n the board showed for that column and status.
+      schema: {$ref: '#/components/schemas/AccountabilityColumn'}
+  responses:
+    BadRequest:
+      description: >
+        A parameter outside the contract's limits, a parameter given without its partner, an unknown parameter, a
+        parameter given more than once, or a cursor that is another user's, edited, or used with a different query; field
+        names it. No store call is made (threat model T-16, T-17).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No valid token (urn:srih:problem:not_signed_in). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: >
+        The user's roles hold no view right on business records - the hub administrator, the compliance reviewer and
+        the UST support administrator (urn:srih:problem:not_allowed; FR-011). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Over the rate limit or the store throttled (urn:srih:problem:throttled). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: >
+        The store is down, slow past the time-out or sent bad data; the organisation roll-up is not available (outside
+        simulated mode, research R-06); or the access log could not be written (unavailable, log_unavailable). No
+        partial reply.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    HubUserRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/HubUserRef'
+    Date:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/Date'
+    RoleRef:
+      $ref: '../../023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml#/components/schemas/RoleRef'
+    DueState:
+      $ref: '../../021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml#/components/schemas/DueState'
+    AccountabilityItemType:
+      type: string
+      enum: [issue, commitment, risk]
+      x-data-class: general
+    AccountabilityColumn:
+      type: string
+      enum: [open, in-progress, overdue, closed]
+      x-data-class: general
+    AccountabilityStatusFilter:
+      type: string
+      enum: [all-open, open, in-progress, overdue, due-soon, closed, all]
+      default: all-open
+      x-data-class: general
+    StakeholderRef:
+      type: object
+      additionalProperties: false
+      required: [id, kind, displayName]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general-personal}
+        kind: {type: string, enum: [person, organisation], x-data-class: general}
+        displayName: {type: string, maxLength: 300, x-data-class: general-personal}
+    AppliedFilters:
+      description: The filters that were applied, named as the user may see them. A dropped filter is not here.
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        owner: {$ref: '#/components/schemas/HubUserRef'}
+        stakeholder: {$ref: '#/components/schemas/StakeholderRef'}
+        role: {$ref: '#/components/schemas/RoleRef'}
+        status: {$ref: '#/components/schemas/AccountabilityStatusFilter'}
+        column: {$ref: '#/components/schemas/AccountabilityColumn'}
+    AccountabilityRow:
+      type: object
+      additionalProperties: false
+      required: [id, type, title, owner, dueDate, status, open, dueState, boardColumn, sensitivity]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        type: {$ref: '#/components/schemas/AccountabilityItemType'}
+        title: {type: string, maxLength: 200, description: The stored title; an empty string when the record has none., x-data-class: general}
+        owner:
+          description: The responsible person, or null when the record names none (the No owner group).
+          oneOf:
+            - {$ref: '#/components/schemas/HubUserRef'}
+            - {type: 'null'}
+        dueDate:
+          description: A commitment's due date; null for an issue or a risk (Q4).
+          oneOf:
+            - {$ref: '#/components/schemas/Date'}
+            - {type: 'null'}
+        status: {type: string, maxLength: 50, description: The stored status word (data-model.md section 2)., x-data-class: general}
+        open: {type: boolean, x-data-class: general}
+        dueState: {$ref: '#/components/schemas/DueState'}
+        boardColumn:
+          description: null only for a Cancelled commitment.
+          oneOf:
+            - {$ref: '#/components/schemas/AccountabilityColumn'}
+            - {type: 'null'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+    AccountabilityPage:
+      type: object
+      additionalProperties: false
+      required: [rows, pageSize, total, complete, droppedFilters, appliedFilters, arrange]
+      properties:
+        rows: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AccountabilityRow'}}
+        pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
+        total: {type: integer, minimum: 0, maximum: 3000, description: Matching items the user may open (the list's number in words)., x-data-class: general}
+        complete: {type: boolean, description: False when a table, link or roll-up read was cut short (research R-10)., x-data-class: general}
+        droppedFilters: {type: integer, minimum: 0, maximum: 3, description: How many of owner, stakeholder and role were dropped (FR-006)., x-data-class: general}
+        appliedFilters: {$ref: '#/components/schemas/AppliedFilters'}
+        arrange: {type: string, enum: [owner, column], x-data-class: general}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    AccountabilityColumnView:
+      type: object
+      additionalProperties: false
+      required: [column, rows, total]
+      properties:
+        column: {$ref: '#/components/schemas/AccountabilityColumn'}
+        rows: {type: array, maxItems: 25, items: {$ref: '#/components/schemas/AccountabilityRow'}}
+        total: {type: integer, minimum: 0, maximum: 3000, x-data-class: general}
+    AccountabilityBoard:
+      type: object
+      additionalProperties: false
+      required: [columns, complete, droppedFilters, appliedFilters]
+      properties:
+        columns: {type: array, minItems: 4, maxItems: 4, items: {$ref: '#/components/schemas/AccountabilityColumnView'}}
+        complete: {type: boolean, x-data-class: general}
+        droppedFilters: {type: integer, minimum: 0, maximum: 3, x-data-class: general}
+        appliedFilters: {$ref: '#/components/schemas/AppliedFilters'}
+    OwnerChoices:
+      type: object
+      additionalProperties: false
+      required: [owners, complete]
+      properties:
+        owners: {type: array, maxItems: 3000, items: {$ref: '#/components/schemas/HubUserRef'}}
+        complete: {type: boolean, x-data-class: general}

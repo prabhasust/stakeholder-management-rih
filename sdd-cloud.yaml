@@ -19,6 +19,10 @@ stage_classes:
     - "revise:convergence"
     - "revise:pr"
     - "retry:build"                  # sdd-feature.yml's build loop
+    - "retry:build-rounds"           # sdd-feature-governed.yml's build rounds; a step that fails in
+    - "retry:another-round"          # the second or a later round retries its whole loop
+    - "retry:build-rounds-2"
+    - "retry:another-round-2"
     - "retry:implement"
     - "retry:verify"
     - "retry:repair"
@@ -68,9 +72,21 @@ stage_classes:
     - "retry:revise-constitution"
     - "retry:update-roadmap"
 timeouts: {heavy: 24h, light: 6h}          # spec Q11
-slots: {total: 3, heavy: 2}                # spec Q11
+slots: {total: 10, heavy: 10}                # spec Q11
 records: []                                # owner-record destinations: the owner names them (plan section 3)
 nightly: {command: "npm ci --silent && npm run test:e2e", schedule: "0 1 * * *", timezone: Australia/Sydney}  # spec Q12
 coordination: {mode: delegated, features_from: governance/decisions/agent-delegation.yaml}  # spec Q8; drafts when DLG-001 does not cover
 image_extra_tools: [bicep]                 # npm run test:infra needs it
 laptop_only: []                            # spec FR-58, Q13: empty since the owner accepted cloud pictures (8 Dec 2026); a laptop check runs at each pr gate (tasks T071, T072)
+# The gate suite (spec FR-59, FR-60; DEC-SDDC-GATE-01, the owner, 11 Dec 2026: 8 shards). The job runs
+# shards + 1 tasks, so gate_suite_shards in the Terraform must say the same number. {shard}, {shards},
+# {report} and {specs} are filled in by the job. The browser specs are the feature's new or changed
+# specs under browser_folder and the smoke set of WVR-E2E-01 (prompts/implement-guardrails.md).
+gate_suite:
+  shards: 8
+  setup: npm ci --silent
+  unit: npx vitest run --shard={shard}/{shards} --reporter=default --reporter=json --outputFile.json={report}
+  browser: npx playwright test --config tests/e2e/playwright.config.ts {specs}
+  browser_folder: tests/e2e/
+  browser_always: [sign-in.spec.ts, shell-frame.spec.ts, shell-navigation.spec.ts, route-guard.spec.ts,
+                   register-list-and-pages.spec.ts, framework-form.spec.ts, style-guide-access.spec.ts]

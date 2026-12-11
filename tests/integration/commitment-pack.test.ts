@@ -47,7 +47,8 @@ describe("TS-30 the commitments of the pack (FR-032 items 1 to 10a)", () => {
     expect(counts).toEqual(COUNTS);
     expect(layout().commitments).toHaveLength(64);
     expect(newRecords()).toHaveLength(64);
-    expect(rowsOf("srih_commitments")).toHaveLength(98);
+    // F-026 adds 10 commitments of its own (accountability-plan.json): 108 = 98 + 10 at pack 2.17.0.
+    expect(rowsOf("srih_commitments")).toHaveLength(108);
     expect(new Set(layout().commitments.map((one) => one.caseId)).size).toBe(64);
   });
 
@@ -191,7 +192,10 @@ describe("TS-38 the earlier commitments are as they were, except the stored word
     for (const record of recordsSeed().records) {
       const was = before.get(record.itemId);
       // F-018 (merged first) adds one hidden field to one setting; that change is its own (capture-pack.test.ts).
-      if (was && canonicalJson(withoutCaptureNoteField(was.mockSeedForm)) !== canonicalJson(withoutCaptureNoteField(record.mockSeedForm))) changed.push(record.itemId);
+      // F-027 (merged with the base later) appends the FILTER-014 marker to one interaction's private note (DEC-F027-01);
+      // that change is its own too, so the marker is dropped from both sides.
+      const comparable = (form: Record<string, unknown>): string => canonicalJson(withoutCaptureNoteField(form)).replaceAll(" OPINION-MARKER-CON10-014", "");
+      if (was && comparable(was.mockSeedForm) !== comparable(record.mockSeedForm)) changed.push(record.itemId);
     }
     // The setting `commitment.reminders` held a sentence, not a schedule the reminder rule can read (FR-013, ADR-F021-07):
     // F-021 gives it the default schedule as JSON, which is the one change beyond the three stored words.

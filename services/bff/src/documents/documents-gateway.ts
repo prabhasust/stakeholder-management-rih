@@ -13,7 +13,7 @@ import {
   detailsOf,
   type AudienceGroup, type DocumentCallContext, type DocumentContent, type DocumentPage, type DocumentPointer, type DocumentRef,
   type DocumentStorePort, type FolderRef, type IncompleteMove, type MoveJournalEntry, type MoveOutcome, type MoveStep,
-  type SensitivityLevel, type StoreOutcome,
+  type RelabelOutcome, type SensitivityLevel, type StoreOutcome,
 } from "../../../../connectors/document-store/port";
 import { createFailureResult, type ConnectorResult } from "../../../../connectors/shared/result";
 import type { SharedErrorCategory } from "../../../../connectors/shared/types";
@@ -55,6 +55,8 @@ export interface GatewayStoreInput {
   documentType: string;
   documentDate: string;
   content: Buffer;
+  /** F-024: the retention label name for the document's type, sent with the sensitivity label (CR-F024-03 A). */
+  retentionLabelName?: string;
   /** Made here when not given; a repeat of the same store sends the same one (DEC-F007-06). */
   hubDocumentId?: string;
 }
@@ -84,6 +86,8 @@ export interface UserDocuments {
   previewAudience(folder: FolderRef): Promise<ConnectorResult<AudienceGroup[]>>;
   storeDocument(input: GatewayStoreInput): Promise<ConnectorResult<StoreOutcome>>;
   moveDocument(input: GatewayMoveInput): Promise<ConnectorResult<MoveOutcome>>;
+  /** F-024: apply the labels again to a stored file (CR-F024-03 B). Only for a folder the user may see. */
+  relabel(ref: DocumentRef, retentionLabelName: string): Promise<ConnectorResult<RelabelOutcome>>;
 }
 
 export interface DocumentsGateway {
@@ -279,7 +283,15 @@ export function createDocumentsGateway(parts: DocumentsGatewayParts): DocumentsG
             documentType: input.documentType,
             documentDate: input.documentDate,
             content: input.content,
+            ...(input.retentionLabelName ? { retentionLabelName: input.retentionLabelName } : {}),
           });
+        }),
+        // A view-only elevation never relabels; a folder the user may not see answers as a missing document.
+        relabel: (ref, retentionLabelName) => noted("relabelDocument", async () => {
+          if (await viewOnly()) return failure("relabelDocument", "not_allowed");
+          const details = await detailsIfMayOpen("relabelDocument", ref);
+          if (details.status !== "success") return failure("relabelDocument", details.error.category, details.error.fieldName);
+          return parts.documents.relabelDocument(context, ref, { retentionLabelName });
         }),
         moveDocument: (input) => noted("moveDocument", async () => {
           const problem = parentFieldProblem(input.parent);

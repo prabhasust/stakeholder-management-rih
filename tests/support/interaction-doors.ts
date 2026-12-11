@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
+import { canberraDateOf } from "../../packages/commitment-rules";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { dereference, followRef, type Json } from "../helpers/openapi-refs";
 import type { StartedSystem } from "../helpers/started-system";
@@ -25,6 +26,8 @@ export interface KeyTimeline {
   recordType: "person" | "organisation";
   recordId: string;
   entries: KeyEntry[];
+  /** The commitments that join the timeline as their own kind, sorted by id (the key names which; their order is the commitment key's). */
+  commitmentIds?: string[];
   expect: "ok" | "not_found";
   pageBreaksAt25?: number[];
 }
@@ -74,9 +77,14 @@ export const keyPersonTimelines = (): CaseTimeline[] => keyTimelines().filter((t
 // ----- dates: the key is written at the pack's day T; the records mock moves every seed date to the run day -----
 
 /** The days between the pack's day T and `runDay`, as the records mock counts them (mocks/record-store/store.ts). */
+// The pack file is large and the anchor does not change in a run, so it is read once: this is called for every entry of every
+// timeline, and reading the pack each time took about 7 s for one test (F-025's items made the pack bigger).
+let packAnchor: number | undefined;
 function daysFromPackDay(runDay: Date): number {
-  const anchor = Date.parse((JSON.parse(readFileSync(PACK_FILE, "utf8")) as { calendarAnchorT: string }).calendarAnchorT);
-  const day = Date.UTC(runDay.getUTCFullYear(), runDay.getUTCMonth(), runDay.getUTCDate());
+  packAnchor ??= Date.parse((JSON.parse(readFileSync(PACK_FILE, "utf8")) as { calendarAnchorT: string }).calendarAnchorT);
+  const anchor = packAnchor;
+  // The run's Canberra day, as the records mock counts it (canberraDateOf, F-021): its UTC day is a day behind for part of each day.
+  const day = Date.parse(canberraDateOf(runDay));
   return Math.round((day - anchor) / MILLISECONDS_PER_DAY);
 }
 

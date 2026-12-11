@@ -42,6 +42,8 @@ export interface StakeholderQuery {
   owner?: string;
   roleSeen?: string;
   status?: string;
+  /** F-025 (CR-F025-03 part A): offered to a caller who may see assessments; the door answers 400 for anyone else. */
+  relationshipStatus?: string;
   personType?: "external" | "internal";
   includeArchived?: boolean;
   pageSize?: number;

@@ -7,6 +7,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import type { RiskAnswerKey } from "../../data/synthetic/risk-answer-key";
 import { layoutRisks, type LaidRisk, type RiskLayout } from "../../data/synthetic/risk-layout";
+import { canberraDateOf } from "../../packages/commitment-rules";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { dereference, followRef, type Json } from "../helpers/openapi-refs";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
@@ -44,12 +45,12 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * A date the records mock returned, moved back to the pack's own calendar. The mock moves every seeded date by the days
- * between the pack's day T and today (SYN-TIM-01), and the answer key is written in pack dates.
+ * between the pack's day T and today (SYN-TIM-01), and the answer key is written in pack dates. Today is the Canberra day,
+ * as the mock counts it (canberraDateOf, F-021), so the move agrees at every hour of the UTC day.
  */
 export function packDate(returned: string): string {
   const anchor = Date.parse((JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { calendarAnchorT: string }).calendarAnchorT);
-  const today = new Date();
-  const days = Math.round((Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()) - anchor) / DAY);
+  const days = Math.round((Date.parse(canberraDateOf(new Date())) - anchor) / DAY);
   return new Date(Date.parse(returned) - days * DAY).toISOString();
 }
 

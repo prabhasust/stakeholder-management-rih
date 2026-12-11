@@ -252,3 +252,31 @@ function createFilterPlants(input: PlaceInput): { items: PackItem[]; entries: Pl
   }
   return { items, entries };
 }
+
+/** FILTER-014 (F-027, DEC-F027-03): an opinion marker in the hidden notes of a Network confirmed interaction. */
+export const FILTER_014 = {
+  plantId: "FILTER-014",
+  targetConId: "CON-10",
+  content: "opinion-field",
+  field: "srih_notes",
+  marker: "OPINION-MARKER-CON10-014",
+} as const;
+
+/**
+ * Writes the FILTER-014 marker into the hidden notes of the first Network confirmed interaction among the hub's own records
+ * other than the one that holds FILTER-013's, and returns the plant that names it. The generator makes the marker: no
+ * AI writes it and WVR-002 is not used (DEC-F027-03). The interaction is one a report row is derived from.
+ */
+export function plantReportsOpinionMarker(hubItems: readonly PackItem[], earlierMarkerItemId: string): { items: PackItem[]; plant: PlantsFile["filterPlants"][number] } {
+  const candidates = hubItems.filter((item) => item.itemId !== earlierMarkerItemId && item.hubRecord?.table === "interaction"
+    && item.scope === "network" && item.sensitivity !== "restricted"
+    && item.mockSeedForm.srih_status === "confirmed" && item.mockSeedForm.statecode === 0);
+  // A General one when the hub's records hold another; F-005's records hold one only, so the next is its Sensitive one.
+  const target = candidates.find((item) => item.sensitivity === "general") ?? candidates[0];
+  if (!target) throw new PackCheckError("filter-014-has-no-network-confirmed-interaction");
+  const withMarker = (form: Record<string, unknown>) => ({ ...form, [FILTER_014.field]: `${String(form[FILTER_014.field] ?? "")} ${FILTER_014.marker}`.trim() });
+  const items = hubItems.map((item) => (item === target
+    ? { ...item, realInterfaceForm: withMarker(item.realInterfaceForm), mockSeedForm: withMarker(item.mockSeedForm) }
+    : item));
+  return { items, plant: { ...FILTER_014, itemId: target.itemId } };
+}

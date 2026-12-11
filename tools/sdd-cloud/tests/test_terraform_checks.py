@@ -24,6 +24,15 @@ def test_fr12_no_terraform_file_creates_a_secret_version():
         assert "google_secret_manager_secret_version" not in path.read_text(), path.name
 
 
+def test_q6_no_terraform_file_makes_a_push_notification():
+    # Spec Q6, FR-44, ADR-SDDC-09: no Pub/Sub topic, alert policy or notification channel (tasks
+    # T046). This states a property the configuration already has, so it passed from the start.
+    for path in sorted(TERRAFORM.glob("*.tf")):
+        text = path.read_text()
+        for kind in ("google_pubsub_", "google_monitoring_alert_policy", "google_monitoring_notification_channel"):
+            assert kind not in text, f"{path.name} makes a {kind} resource"
+
+
 def run_check(tmp_path, show):
     state = tmp_path / "show.json"
     state.write_text(json.dumps(show))

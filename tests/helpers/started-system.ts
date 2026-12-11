@@ -35,6 +35,8 @@ import type { MockRequestLogEntry } from "../../mocks/shared/request-log";
 import type { MockRunManager } from "../../mocks/shared/run-manager";
 import type { AssistantMock, PlantedAnswer } from "../../mocks/assistant/server";
 import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
+import type { ReportsMock } from "../../mocks/reports/server";
+import type { ReportsHarness, StartedReportsMock } from "../../scripts/simulated-reports-services";
 import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } from "../../scripts/simulated-assistant-services";
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
@@ -68,6 +70,8 @@ export interface SystemOptions {
   calendarMatchingTestSwitch?: boolean;
   /** F-019 T030: the assistant part's fault-test seams (connector settings, breaker clock, Retry-After, token). */
   assistantHarness?: AssistantHarness;
+  /** F-027 T058: the reports part's fault-test seams (waits on the mock, connector limits). */
+  reportsHarness?: ReportsHarness;
   /**
    * F-041 (data-model §7.1): a test-only approved list, location and source reader. Giving it also stops the
    * background scheduler, so a test alone decides when the SaaS jobs run.
@@ -106,13 +110,19 @@ export interface StartedSystem {
   assistant: AssistantMockControls;
   /** F-041: the SaaS mock, its run and the stand-in vault that holds its made-up credentials. */
   saas: SaasControls;
+  /** F-027: the reports mock's address, run and a viewer's token for it. */
+  reports: ReportsMockControls;
   /** The documents mock's run: its request log (F-016) and a delete as one of its users (F-019 T-SCK-06). */
   documents: DocumentsMockControls;
   /**
    * F-018: the labels mock's run: its id (for a fault), the labels on a stored file, and the request ids of the latest
    * label assignments (the mock keeps only its latest requests).
    */
-  labels: { runId: string; labelsOf(driveId: string, itemId: string): Promise<string[]>; assignments(): string[] };
+  labels: {
+    runId: string; labelsOf(driveId: string, itemId: string): Promise<string[]>; assignments(): string[];
+    /** F-024: the retention label the mock holds on a stored file, or null when it holds none. */
+    retentionLabelOf(driveId: string, itemId: string): Promise<string | null>;
+  };
   /**
    * F-018: the access services and security-event outbox of a second backend over the same mocks, for a test that
    * calls a door below HTTP with its own clock. Its connectors are new, so no circuit breaker is carried over.
@@ -196,6 +206,8 @@ export interface RecordsMockControls {
   readRows(entitySet: string): ColumnValues[];
   /** F-023: removes one stored row, to show a store without it; `reset()` puts it back. */
   removeRow(entitySet: string, id: string): void;
+  /** F-027: changes columns of one stored row in place, with no door or rule; `reset()` puts it back. */
+  changeRow(entitySet: string, id: string, columns: ColumnValues): void;
   /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
   changeUserAccess(hubUserId: string, changes: UserAccessChanges): void;
   /**
@@ -221,6 +233,18 @@ export interface AssistantMockControls {
   reset(): void;
   /** Test-only: the mock answers this exact question with a planted message (T023; mocks/assistant/server.ts). */
   plantAnswer(planted: PlantedAnswer): void;
+}
+
+/** What a test may do with the reports mock's run (F-027): call it as a viewer and read its logs. */
+export interface ReportsMockControls {
+  url: string;
+  certificatePem: string;
+  runId: string;
+  /** The run credential the mock requires in `x-srih-mock-run` (RPT-01). Never printed. */
+  runCredential: string;
+  mock: ReportsMock;
+  /** A token for the reporting service's audience as the seeded user. */
+  tokenFor(hubUserId: string): string;
 }
 
 /** What a test may do to the documents mock's run (F-019 T023): delete an item as a user, through its own door. */
@@ -306,6 +330,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     readVersion: (entitySet, id) => mock.readVersion(runId, entitySet, id),
     readRows: (entitySet) => mock.readRows(runId, entitySet),
     removeRow: (entitySet, id) => { mock.removeRow(runId, entitySet, id); },
+    changeRow: (entitySet, id, columns) => { mock.changeRow(runId, entitySet, id, columns); },
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);
@@ -329,6 +354,11 @@ function assistantControls(manager: MockRunManager, started: StartedAssistantMoc
     },
     plantAnswer: (planted) => { mock.plantAnswer(runId, planted); },
   };
+}
+
+function reportsControls(started: StartedReportsMock): ReportsMockControls {
+  const { url, certificatePem, runId, runCredential, mock, identity } = started;
+  return { url, certificatePem, runId, runCredential, mock, tokenFor: (hubUserId) => identity.issueToken(hubUserId) };
 }
 
 function documentsControls(started: StartedDocumentsMock): DocumentsMockControls {
@@ -358,6 +388,15 @@ function labelsControls(manager: MockRunManager, run: StartedLabelsRun): Started
       if (reply.status !== 200) throw new Error(`The labels mock answered ${reply.status}.`);
       const body = (await reply.json()) as { labels: Array<{ sensitivityLabelId: string }> };
       return body.labels.map((label) => label.sensitivityLabelId);
+    },
+    async retentionLabelOf(driveId, itemId) {
+      const path = `/v1.0/drives/${encodeURIComponent(driveId)}/items/${encodeURIComponent(itemId)}/retentionLabel`;
+      const reply = await fetch(`${run.address}${path}`, {
+        headers: { authorization: `Bearer ${run.bearer}`, "x-mock-token-kind": "delegated" },
+      });
+      if (reply.status === 404) return null;
+      if (reply.status !== 200) throw new Error(`The labels mock answered ${reply.status}.`);
+      return ((await reply.json()) as { name: string }).name;
     },
     assignments: () => (manager.status(run.runId)?.requestLog ?? [])
       .filter((entry) => entry.outcome === "label_assigned").map((entry) => entry.requestIdentifier),
@@ -411,6 +450,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       ...(options.calendarMatchingTestSwitch === true ? { calendarMatchingTestSwitch: true } : {}),
     },
     assistantHarness: options.assistantHarness,
+    reportsHarness: options.reportsHarness,
     saas: options.saas,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
     env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1" },
@@ -449,6 +489,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     outlook: context.outlook as StartedOutlookMocks,
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
+    reports: reportsControls(context.reportsMock as StartedReportsMock),
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
     saas: saasControls(context),
     labels: labelsControls(manager, context.labelsRun as StartedLabelsRun),

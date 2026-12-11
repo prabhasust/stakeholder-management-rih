@@ -223,6 +223,23 @@ No code or test was changed. Each failure needs a decision from a person. Source
 
 See `governance/stops/2026-12-05-014-seed-review.md` for the options.
 
+## Verify failure (fix-failures round)
+
+Not fixed: this needs a person.
+
+- Root cause: the synthetic seed changed in this feature, and the seed `GEN-022` has no review record. The
+  start-up check (`startSystem`, `tests/helpers/started-system.ts:401`) refuses with: "A person must review it and
+  write the record at governance/approvals/004-sign-in-with-entra/directory-review-GEN-022.yaml".
+  That path is human-owned, so I did not write it.
+- Effect: every suite that starts the local system fails at set-up and its tests are skipped
+  (risk-ring-fence, local-start*, access-started-backend, started-system-helper, register-pack-internal-people and others).
+- Second effect, same change: committed generated files differ from what the generator builds
+  (`tests/unit/f009-pack.test.ts`, `every-change-kind.yaml`). Regenerating them will change seed hashes, so do it
+  after the GEN-022 review decides what the seed should be.
+- Not checked: `use-shell-session.test.tsx` (1 failure) and `framework-pack-items.test.ts` (1 failure); I did not
+  find their causes. They may be separate.
+- Next: a person reviews GEN-022 and writes the record, then regenerate the synthetic pack and re-run verify.
+
 ---
 
 # F-021 verification failure triage (fix-failures, one attempt)
@@ -253,3 +270,13 @@ I again could not re-run any test, because `npx vitest` needs approval in this s
 The log has no assertion text, so none of these causes is confirmed.
 
 **Next human action:** decide whether to keep the regenerated `data/synthetic/` files. Then re-run `f009-pack`, `commitment-pack` and the started-system file one at a time, with a longer timeout for the 5 s cases.
+
+## Update (fix-failures, current attempt)
+
+**Observed:** I re-ran `tests/system/started-system-helper.test.ts` on its own. 3 of 4 tests fail with the same error: `The seed GEN-025 has no review record yet. A person must review it and write the record at governance/approvals/004-sign-in-with-entra/directory-review-GEN-025.yaml.` This is the root cause of the started-system failures in `.sdd-verify/verify.log` (local-start*, start-command, access-started-backend, local-smoke-start, register-write-faults, risk-faults, commitment-faults, f009-every-change-kind). The backend never starts, so those tests fail or skip.
+
+**Likely trigger (inferred):** the uncommitted regenerated `data/synthetic/` files change the seed set (for example `config/directory-changes.json` now has `reviewRecordId` GEN-009-R15 and `seed-routing.json` changed). The new seed GEN-025 has no review record.
+
+**Not fixed:** the review record is under `governance/approvals/**`, which is human-owned, so I wrote none. I changed no code or test.
+
+**Next human action:** review seed GEN-025 and write the record, or discard the uncommitted `data/synthetic/` regeneration. Then re-run the failed files.

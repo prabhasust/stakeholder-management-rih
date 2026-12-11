@@ -21,6 +21,7 @@ import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { LocalVaultStandIn, type SecretStore } from "../../connectors/shared/secret-store";
 import { DEFAULT_ASSISTANT_MOCK_PORT } from "../../mocks/assistant/server";
+import { DEFAULT_REPORTS_MOCK_PORT } from "../../mocks/reports/server";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
 import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
 import { createOutlookMailMock, DEFAULT_OUTLOOK_MAIL_MOCK_PORT } from "../../mocks/outlook-mail/server";
@@ -31,6 +32,9 @@ import { createRecordStoreMock, type RecordStoreMock } from "../../mocks/record-
 import { probeReady } from "../../mocks/ring-fence-probe/probe";
 import { mountSaasMockControls } from "../../mocks/saas-product/control-routes";
 import { createSaasProductMock, DEFAULT_SAAS_MOCK_PORT, type SaasProductMock } from "../../mocks/saas-product/server";
+import { FEEDS_SERVICE_PERSONA_ID, PORTAL_SERVICE_PERSONA_ID } from "../../mocks/shared/persona";
+import { DEFAULT_CONSULTATION_PORTAL_MOCK_PORT } from "../../mocks/sys-023-consultation-portal/server";
+import { DEFAULT_PUBLIC_FEEDS_MOCK_PORT } from "../../mocks/sys-013-public-feeds/server";
 import type { SimulationSettings } from "../../mocks/scenario-engine/environment-guard";
 import { startEngineServer } from "../../mocks/scenario-engine/engine-server";
 import { startSimulationEnvironment, type SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
@@ -53,6 +57,7 @@ import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlo
 import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
+import { createSimulatedReportsServices, startSimulatedReportsMock, type ReportsHarness, type StartedReportsMock } from "../simulated-reports-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
 import { webhookSettingsFromVariables } from "../../services/bff/src/saas/settings";
 import { createSimulatedSaasServices,type SaasHarnessOptions, type SimulatedSaasServices } from "../simulated-saas-services";
@@ -74,9 +79,18 @@ export interface PortPlan {
   documents: number;
   /** F-019: the assistant mock (DEC-F019-08: 3447, because F-017's Outlook mocks hold 3445 and 3446). */
   assistant: number;
-  /** F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
+  /** F-027: the reports mock (DEC-F027-14: 3449, because 3443 to 3448 are taken). */
+  reports: number;
+  /**F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
   outlookMail: number;
   outlookCalendar: number;
+  /**
+   * F-037: the public feeds mock (SYS-013, 3452; DEC-F037-MERGE-02 moved it off 3448, which the F-041 SaaS mock holds)
+   * and the consultation portal mock (SYS-023, 3450; DEC-F037-MERGE-01 moved it off 3449, which the F-027 reports mock
+   * holds).
+   */
+  publicFeeds: number;
+  consultationPortal: number;
   /** F-041: the SaaS product mock (SYS-017, DEC-F041-14). */
   saas: number;
   proxy: number;
@@ -106,6 +120,8 @@ export interface SystemContext {
   backendExtras?: Record<string, unknown>;
   /** F-019 T030: the assistant part's fault-test seams a test harness adds; never set by the command. */
   assistantHarness?: AssistantHarness;
+  /** F-027 T058: the reports part's fault-test seams a test harness adds; never set by the command. */
+  reportsHarness?: ReportsHarness;
   /**
    * F-020: the one simulated "now" of this start. The mail, calendar and assistant mocks make their runs from it, so a
    * seeded time is moved by the same amount in each and the assistant mock can find the source a request is about.
@@ -127,12 +143,16 @@ export interface SystemContext {
   recordStore?: { mock: RecordStoreMock; runId: string };
   /** F-019: the assistant mock, its run, and the identity that signs the users' tokens for it. */
   assistantMock?: StartedAssistantMock;
+  /** F-027: the reports mock, its run, and the identity that signs the viewers' tokens for it. */
+  reportsMock?: StartedReportsMock;
   /** F-019 (T022): the documents mock's address and run, for the backend's reads of a document source as the user. */
   documentsMock?: StartedDocumentsMock;
   /** F-018: the labels mock run that knows each file the documents mock stores, so CON-05 can label it. */
   labelsRun?: StartedLabelsRun;
   /** F-017: the mail and calendar mocks, their runs and per-user tokens, for the token map and the test helper. */
   outlook?: Partial<StartedOutlookMocks>;
+  /** F-037: for each public-source mock part, its service persona's run, address and credential, for the connectors. */
+  publicSources?: Record<string, { runId: string; url: string; credential: string }>;
   /** F-041: the SaaS mock, its run and address. */
   saasMock?: { mock: SaasProductMock; runId: string; url: string; certificatePem: string };
   /** F-041: the connector and stores the backend and the background service share. */
@@ -194,9 +214,10 @@ function seedNames(): string[] {
 
 /**
  * F-019: the assistant seed is served by its own part, `assistant-mock`, not by a readiness-only `mock-SYS-009`.
- * F-041: the SaaS seed likewise, by `saas-product-mock`.
+ * F-041: the SaaS seed likewise, by `saas-product-mock`. F-027: the reports seed, by `reports-mock`.
+ * F-037 (CR-F037-04): the feeds and portal seeds likewise, by `public-feeds-mock` and `consultation-portal-mock`.
  */
-const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-009", "sys-017"]);
+const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-008", "sys-009", "sys-013", "sys-017", "sys-023"]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
 function getStatus(url: string, certificate: Buffer): Promise<number> {
@@ -346,6 +367,29 @@ const assistantMock: SystemPart = {
   },
 };
 
+/**
+ * F-027's reports mock (SYS-008), on the same run manager. It trusts the identity mock's run keys, so it starts after
+ * the identity mock. Making its run loads and checks the seed, so a bad seed stops the start (RPT-12).
+ */
+const reportsMock: SystemPart = {
+  name: "reports-mock",
+  async start(context) {
+    const identity = needed(context.identity, "The identity mock");
+    const started = await startSimulatedReportsMock({
+      manager: needed(context.manager, "Mock control"),
+      identity,
+      identityUrl: `https://127.0.0.1:${portOf(identity.server)}`,
+      port: context.ports.reports,
+      harness: context.reportsHarness,
+    });
+    context.reportsMock = started;
+    return {
+      name: "reports-mock", url: started.url, stop: started.close,
+      ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The reports mock has no seed loaded."); },
+    };
+  },
+};
+
 /** The seeds the two Outlook mocks load themselves (F-017). */
 const OUTLOOK_SEEDS = new Set(["sys-002", "sys-021"]);
 
@@ -378,6 +422,40 @@ const outlookCalendar: SystemPart = {
     };
   },
 };
+
+/**
+ * F-037's two public-source mocks (SYS-013, SYS-023). Each was made with the simulation environment on the shared run
+ * manager; this part only listens and makes the run of its service persona, which loads and checks the seed, so a bad
+ * seed stops the start. A credential is issued on the run for that persona and kept in the context for the connectors.
+ */
+function publicSourceMock(
+  name: string, seedName: string, personaId: string, port: (context: SystemContext) => number,
+  mockOf: (environment: SimulationEnvironment) => { listen: (port: number) => Promise<{ url: string; close: () => Promise<void> }> },
+): SystemPart {
+  return {
+    name,
+    async start(context) {
+      const environment = needed(context.environment, "Mock control");
+      const manager = needed(context.manager, "Mock control");
+      const run = manager.create(personaId, seedName);
+      const credential = manager.issueFixedPersonaCredential(run.runId, personaId);
+      if (!credential) throw new Error(`No credential could be issued for ${personaId}.`);
+      const listening = await mockOf(environment).listen(port(context));
+      context.publicSources = { ...context.publicSources, [name]: { runId: run.runId, url: listening.url, credential: credential.credential } };
+      return {
+        name, url: listening.url, stop: listening.close,
+        ready: async () => { if (manager.getRun(run.runId)?.state !== "ready") throw new Error(`The ${name} run is not ready.`); },
+      };
+    },
+  };
+}
+
+const publicFeedsMock = publicSourceMock(
+  "public-feeds-mock", "sys-013", FEEDS_SERVICE_PERSONA_ID, (context) => context.ports.publicFeeds, (environment) => environment.publicFeedsMock,
+);
+const consultationPortalMock = publicSourceMock(
+  "consultation-portal-mock", "sys-023", PORTAL_SERVICE_PERSONA_ID, (context) => context.ports.consultationPortal, (environment) => environment.consultationPortalMock,
+);
 
 /** F-041's SaaS product mock (SYS-017), on the same run manager. It sends its webhooks to the backend once that listens. */
 const saasProductMock: SystemPart = {
@@ -528,6 +606,8 @@ const backend: SystemPart = {
         context.assistantHarness,
       ),
       elevation: createSimulatedElevationServices(context.profile.mode),
+      // F-027: CON-10 to the reports mock, with the viewer's own token.
+      reports: createSimulatedReportsServices(context.profile.mode, needed(context.reportsMock, "The reports mock"), context.reportsHarness),
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
       // imports the connector. Its events are queued in this process, like F-006's.
       pickupDirectory: createPickupDirectory(context.profile, needed(context.secrets, "The identity mock"), context.tls.cert),
@@ -636,8 +716,11 @@ export function systemDefinition(): SystemStep[] {
     recordStore,
     documentStore,
     assistantMock,
+    reportsMock,
     outlookMail,
     outlookCalendar,
+    publicFeedsMock,
+    consultationPortalMock,
     saasProductMock,
     {
       together: [
@@ -681,8 +764,11 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     records: Number(env.RECORDS_MOCK_PORT ?? 3443),
     documents: Number(env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT),
     assistant: Number(env.ASSISTANT_MOCK_PORT ?? DEFAULT_ASSISTANT_MOCK_PORT),
+    reports: Number(env.REPORTS_MOCK_PORT ?? DEFAULT_REPORTS_MOCK_PORT),
     outlookMail: Number(env.OUTLOOK_MAIL_MOCK_PORT ?? DEFAULT_OUTLOOK_MAIL_MOCK_PORT),
     outlookCalendar: Number(env.OUTLOOK_CALENDAR_MOCK_PORT ?? DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT),
+    publicFeeds: Number(env.PUBLIC_FEEDS_MOCK_PORT ?? DEFAULT_PUBLIC_FEEDS_MOCK_PORT),
+    consultationPortal: Number(env.CONSULTATION_PORTAL_MOCK_PORT ?? DEFAULT_CONSULTATION_PORTAL_MOCK_PORT),
     saas: Number(env.SAAS_MOCK_PORT ?? DEFAULT_SAAS_MOCK_PORT),
     proxy: settings.proxyPort,
     engine: settings.scenarioEnginePort,

@@ -29,6 +29,9 @@ export interface ArtefactRow {
   status?: string | null;
   documentType?: string | null;
   documentDate?: string | null;
+  /** A document's drive and item (F-024 CR-F024-06): the address of its page. */
+  driveId?: string | null;
+  driveItemId?: string | null;
   /** The date the list sorts and shows: a due date, a document date, or the record's change date. */
   date: string | null;
 }
@@ -43,6 +46,8 @@ export interface LinkedRecord {
   status?: string | null;
   documentType?: string | null;
   documentDate?: string | null;
+  driveId?: string | null;
+  driveItemId?: string | null;
   date: string | null;
 }
 
@@ -87,7 +92,9 @@ function linkedOf(table: LinkedTable, rows: readonly ArtefactRow[], linked: Read
     .sort((first, second) => (second.date ?? "").localeCompare(first.date ?? "") || first.id.localeCompare(second.id))
     .map((row) => ({
       id: row.id, table, title: row.title, date: row.date,
-      ...(table === "document" ? { documentType: row.documentType ?? null, documentDate: row.documentDate ?? null } : { status: row.status ?? null }),
+      ...(table === "document"
+        ? { documentType: row.documentType ?? null, documentDate: row.documentDate ?? null, driveId: row.driveId ?? null, driveItemId: row.driveItemId ?? null }
+        : { status: row.status ?? null }),
     }));
 }
 

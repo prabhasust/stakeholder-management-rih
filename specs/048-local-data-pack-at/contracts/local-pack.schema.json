@@ -12,7 +12,7 @@
     "packVersion": {"type": "string", "pattern": "^2\\.[0-9]+\\.[0-9]+$"},
     "fixedSeed": {"type": "string", "minLength": 1, "maxLength": 64},
     "calendarAnchorT": {"type": "string", "format": "date"},
-    "items": {"type": "array", "maxItems": 3000, "items": {"$ref": "#/$defs/packItem"}},
+    "items": {"type": "array", "maxItems": 10000, "items": {"$ref": "#/$defs/packItem"}},
     "worldFacts": {"type": "array", "items": {"$ref": "#/$defs/worldFact"}},
     "organisations": {"type": "array", "maxItems": 100, "items": {"$ref": "#/$defs/organisation"}},
     "syntheticPersons": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/syntheticPerson"}},
@@ -24,7 +24,7 @@
     "systemId": {"type": "string", "pattern": "^SYS-[0-9]{3}$"},
     "connectorId": {"type": "string", "pattern": "^CON-[0-9]{2}$"},
     "personaId": {"type": "string", "enum": ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"]},
-    "serviceIdentityId": {"type": "string", "enum": ["MOCK-BACKGROUND-SERVICE-PERSONA"]},
+    "serviceIdentityId": {"type": "string", "enum": ["MOCK-BACKGROUND-SERVICE-PERSONA", "MOCK-FEEDS-SERVICE-PERSONA", "MOCK-PORTAL-SERVICE-PERSONA"]},
     "seededUserId": {"description": "A seeded hub user, named by its hub user id: the object id of its account in the identity seed (F-006 T031, FR-019).", "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
     "viewerId": {"description": "A persona, or a service identity (flow runs seeded for the flows mock, F-012), or a seeded hub user (hub records seeded for the records mock, F-005; pack 2.1.0; by hub user id from F-006).", "oneOf": [{"$ref": "#/$defs/personaId"}, {"$ref": "#/$defs/serviceIdentityId"}, {"$ref": "#/$defs/seededUserId"}]},
     "packItem": {
@@ -33,7 +33,7 @@
       "required": ["itemId", "kind", "scope", "sensitivity", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "dateOffsetDays", "seedTargets", "permittedViewers"],
       "properties": {
         "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
-        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "commitment-history", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation", "capture-item", "calendar-opt-in", "calendar-read-point", "capture-rate"]},
+        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "commitment-history", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation", "capture-item", "calendar-opt-in", "calendar-read-point", "capture-rate", "directory-change", "policy-item", "consultation", "submission"]},
         "hubRecord": {
           "type": "object",
           "additionalProperties": false,

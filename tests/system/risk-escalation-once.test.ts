@@ -5,7 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { EscalationResult, RiskPage } from "../../apps/web/src/features/risks/risk-client";
 import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
-import { laidRisk, riskContractErrors, riskDoors, riskLayout } from "../support/risk-doors";
+import { laidRisk, riskContractErrors, riskDoors, riskKey, riskLayout } from "../support/risk-doors";
 import { users, versionOfRisk } from "../support/risk-writes";
 
 let system: StartedSystem;
@@ -104,7 +104,12 @@ describe("T061 the escalated list (FR-012)", () => {
   it("fr_012 lists the escalated risks the user may open, newest first, and by level", async () => {
     const newestFirst = riskLayout().risks.filter((risk) => risk.escalation !== null)
       .sort((first, second) => second.escalation!.on.localeCompare(first.escalation!.on));
-    expect(await escalatedIds("lead")).toEqual(newestFirst.map((risk) => risk.id));
+    // The lead's whole list comes from the key: it also holds the escalated risk F-026 added (ACV-RSK-ESC), which the risk plan does not.
+    const keyed = riskKey().entries.filter((entry) => entry.seededUser === users().lead)
+      .flatMap((entry) => entry.register.filter((view) => JSON.stringify(view.filter) === JSON.stringify({ escalated: true })));
+    expect(keyed.length).toBeGreaterThan(0);
+    expect(keyed[0].ids).toEqual(expect.arrayContaining(newestFirst.map((risk) => risk.id)));
+    expect(await escalatedIds("lead")).toEqual(keyed[0].ids);
     expect(await escalatedIds("lead", "?level=board")).toEqual(newestFirst.filter((risk) => risk.escalation!.level === "board").map((risk) => risk.id));
     expect(await escalatedIds("retailOwner")).toEqual(newestFirst.filter((risk) => risk.scope === "retail-facing").map((risk) => risk.id));
   });

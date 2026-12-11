@@ -104,3 +104,247 @@ resource "google_cloud_run_v2_job" "step" {
     google_storage_bucket_iam_member.agent_uses_state_objects,
   ]
 }
+
+# The dispatcher and nightly jobs ---------------------------------------------------------------
+# Plan sections 10.1 and 12; spec FR-37, FR-40; tasks T046.
+# Both run the step jobs' image, told what to be by SDD_JOB_KIND. Neither reads a secret: the
+# dispatcher only starts jobs and the nightly suite needs no Claude (plan section 7.1).
+
+locals {
+  # PROPOSAL: the smallest size and a short timeout; one dispatcher pass takes seconds.
+  dispatch_size = { cpu = "1", memory = "512Mi", timeout = "600s" }
+}
+
+resource "google_cloud_run_v2_job" "dispatch" {
+  count    = var.create_jobs ? 1 : 0
+  name     = "sdd-dispatch"
+  location = var.region
+  labels   = var.labels
+
+  deletion_protection = true # as for the step jobs (tasks T070)
+
+  template {
+    task_count = 1
+
+    template {
+      max_retries     = 1
+      timeout         = local.dispatch_size.timeout
+      service_account = google_service_account.dispatch.email
+
+      containers {
+        image = local.image
+
+        resources {
+          limits = {
+            cpu    = local.dispatch_size.cpu
+            memory = local.dispatch_size.memory
+          }
+        }
+
+        env {
+          name  = "SDD_JOB_KIND"
+          value = "dispatch"
+        }
+        env {
+          name  = "SDD_CLOUD_BUCKET"
+          value = google_storage_bucket.state.name
+        }
+        env {
+          name  = "SDD_CLOUD_PROJECT"
+          value = var.project_id
+        }
+        # The dispatcher reaches Cloud Run in this region to list and start executions.
+        env {
+          name  = "SDD_CLOUD_REGION"
+          value = var.region
+        }
+      }
+    }
+  }
+
+  depends_on = [
+    google_project_service.api,
+    google_storage_bucket_iam_member.dispatch_uses_state_objects,
+  ]
+}
+
+resource "google_cloud_run_v2_job" "nightly" {
+  count    = var.create_jobs ? 1 : 0
+  name     = "sdd-nightly"
+  location = var.region
+  labels   = var.labels
+
+  deletion_protection = true
+
+  template {
+    task_count = 1
+
+    template {
+      # A failed suite is a result and exits 0, so this retry is only for a fault of the job.
+      max_retries     = 1
+      timeout         = var.nightly_timeout
+      service_account = google_service_account.nightly.email
+
+      containers {
+        image = local.image
+
+        # The full browser suite runs here, so it has the heavy size (plan section 10.1).
+        resources {
+          limits = {
+            cpu    = var.heavy_cpu
+            memory = var.heavy_memory
+          }
+        }
+
+        env {
+          name  = "SDD_JOB_KIND"
+          value = "nightly"
+        }
+        env {
+          name  = "SDD_CLOUD_BUCKET"
+          value = google_storage_bucket.state.name
+        }
+        env {
+          name  = "SDD_CLOUD_PROJECT"
+          value = var.project_id
+        }
+      }
+    }
+  }
+
+  depends_on = [
+    google_project_service.api,
+    google_storage_bucket_iam_member.nightly_uses_state_objects,
+  ]
+}
+
+# The coordinator job ------------------------------------------------------------------------------
+# Plan sections 10.1 and 13; spec FR-49; tasks T049. It drafts a gate's decision with Claude Code,
+# so it runs as sdd-agent with the one credential, like the step jobs, at the light size. The
+# dispatcher starts it; the agent identity still cannot start any job.
+resource "google_cloud_run_v2_job" "coordinate" {
+  count    = var.create_jobs ? 1 : 0
+  name     = "sdd-coordinate"
+  location = var.region
+  labels   = var.labels
+
+  deletion_protection = true
+
+  template {
+    task_count = 1
+
+    template {
+      # A retry keeps any draft the first attempt wrote.
+      max_retries     = 1
+      timeout         = var.coordinate_timeout
+      service_account = google_service_account.agent.email
+
+      containers {
+        image = local.image
+
+        resources {
+          limits = {
+            cpu    = var.light_cpu
+            memory = var.light_memory
+          }
+        }
+
+        env {
+          name  = "SDD_JOB_KIND"
+          value = "coordinate"
+        }
+        env {
+          name  = "SDD_CLOUD_BUCKET"
+          value = google_storage_bucket.state.name
+        }
+        env {
+          name  = "SDD_CLOUD_PROJECT"
+          value = var.project_id
+        }
+
+        # The credential, read from Secret Manager when the task starts. Never a plain value.
+        dynamic "env" {
+          for_each = local.credential == null ? [] : [local.credential]
+          content {
+            name = env.value.variable
+            value_source {
+              secret_key_ref {
+                secret  = google_secret_manager_secret.credential[0].secret_id
+                version = "latest"
+              }
+            }
+          }
+        }
+
+        dynamic "env" {
+          for_each = var.auth_mode == "vertex" ? local.vertex_variables : {}
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+      }
+    }
+  }
+
+  depends_on = [
+    google_project_service.api,
+    google_secret_manager_secret_iam_member.agent_reads_credential,
+    google_storage_bucket_iam_member.agent_uses_state_objects,
+  ]
+}
+
+# The gate suite --------------------------------------------------------------------------------------
+# Spec FR-59, FR-60, NFR-16; DEC-SDDC-GATE-01; tasks T079. `sdd-cloud gate-suite` starts it from the
+# laptop. Task i runs shard i+1 of the unit and integration suite; the last task runs gitleaks and the
+# browser specs. All tasks run at once, each in its own container of the heavy size. It runs no
+# Claude, so it reads no secret.
+resource "google_cloud_run_v2_job" "gate_suite" {
+  count    = var.create_jobs ? 1 : 0
+  name     = "sdd-gate-suite"
+  location = var.region
+  labels   = var.labels
+
+  deletion_protection = true
+
+  template {
+    task_count  = var.gate_suite_shards + 1
+    parallelism = var.gate_suite_shards + 1
+
+    template {
+      # A failed test is a result and exits 0, so this retry is only for a fault of the task itself.
+      max_retries     = 1
+      timeout         = var.gate_suite_timeout
+      service_account = google_service_account.gate_suite.email
+
+      containers {
+        image = local.image
+
+        resources {
+          limits = {
+            cpu    = var.heavy_cpu
+            memory = var.heavy_memory
+          }
+        }
+
+        env {
+          name  = "SDD_JOB_KIND"
+          value = "gate-suite"
+        }
+        env {
+          name  = "SDD_CLOUD_BUCKET"
+          value = google_storage_bucket.state.name
+        }
+        env {
+          name  = "SDD_CLOUD_PROJECT"
+          value = var.project_id
+        }
+      }
+    }
+  }
+
+  depends_on = [
+    google_project_service.api,
+    google_storage_bucket_iam_member.gate_suite_uses_state_objects,
+  ]
+}

@@ -3,7 +3,9 @@ info:
   title: SRIH Backend-for-frontend - access model
   # 1.1.0 (F-019, additive): CR-F019-02 adds the log action ai-query and the detail key aiOutcome; CR-F019-04 adds the
   # problem types timeout, bad_data and auto_not_available. Nothing existing is removed or renamed.
-  version: 1.1.0
+  # 1.2.0 (F-027, additive): CR-F027-03 adds the detail keys view, format, leftOut, filterRole, filterTopic,
+  # filterOrganisation, filterOwner, filterFrom and filterTo, written by a report request. Nothing existing is removed or renamed.
+  version: 1.2.0
   description: >-
     F-006 operations of the backend-for-frontend (plan.md "Backend design"). Every operation first runs F-004's
     checks unchanged (bearer token, signature, issuer, audience, scope access_as_user, mock-token guard, guest,
@@ -521,7 +523,7 @@ components:
           type: string
           maxLength: 500
           description: Keys of data-model section 8 only (convergence feedback 1 rule 2; pr feedback 1 items 4 and 9 add refusal for a partial export). The retired keys count and repair are refused.
-          pattern: '^((adminRole|door|requestId|lateWrite|mode|action|refusal|aiOutcome)=[A-Za-z0-9_.:-]{1,64})(;(adminRole|door|requestId|lateWrite|mode|action|refusal|aiOutcome)=[A-Za-z0-9_.:-]{1,64})*$'
+          pattern: '^((adminRole|door|requestId|lateWrite|mode|action|refusal|aiOutcome|view|format|leftOut|filterRole|filterTopic|filterOrganisation|filterOwner|filterFrom|filterTo)=[A-Za-z0-9_.:-]{1,64})(;(adminRole|door|requestId|lateWrite|mode|action|refusal|aiOutcome|view|format|leftOut|filterRole|filterTopic|filterOrganisation|filterOwner|filterFrom|filterTo)=[A-Za-z0-9_.:-]{1,64})*$'
           x-data-class: security
     AccessLogPage:
       type: object

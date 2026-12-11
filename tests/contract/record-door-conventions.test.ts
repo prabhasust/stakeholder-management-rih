@@ -32,16 +32,31 @@ function nameOf(door: Door): string {
 // F-023 T001 (TS-01): the risk contract likewise, from the first task.
 const RISK_CONTRACT = "specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml";
 
+// F-025 T001 (TS-01): the relationship contract likewise, from the first task.
+const RELATIONSHIP_CONTRACT = "specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml";
+
 // F-021 T001 (TS-01): the commitment contract likewise, from the first task.
 const COMMITMENT_CONTRACT = "specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml";
+
+// F-026 T001 (TS-01): the accountability contract likewise, from the first task.
+const ACCOUNTABILITY_CONTRACT = "specs/026-accountability-view/contracts/accountability-bff.openapi.yaml";
+
+// F-024 T001 (TS-01): the document contract likewise, from the first task.
+const DOCUMENT_CONTRACT = "specs/024-documents-and-correspondence/contracts/document-bff.openapi.yaml";
 
 // F-020 T001 (TS T-CTR-01): the AI capture contract likewise, from the first task.
 const AI_CAPTURE_CONTRACT = "specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml";
 
-/** The contracts to check: every one the backend serves, and the records, register, interaction, risk, commitment and AI capture contracts always. */
+/**
+ * The contracts to check: every one the backend serves, and the records, register, interaction, risk, commitment,
+ * relationship, accountability, document and AI capture contracts always.
+ */
 function contractsToCheck(): string[] {
   const served = SERVED_CONTRACTS.filter((contract) => contract.servedBy === "backend").map((contract) => contract.path);
-  return [...new Set([...served, RECORDS_CONTRACT, REGISTER_CONTRACT, INTERACTION_CONTRACT, RISK_CONTRACT, COMMITMENT_CONTRACT, AI_CAPTURE_CONTRACT])];
+  return [...new Set([
+    ...served, RECORDS_CONTRACT, REGISTER_CONTRACT, INTERACTION_CONTRACT, RISK_CONTRACT, COMMITMENT_CONTRACT, RELATIONSHIP_CONTRACT,
+    ACCOUNTABILITY_CONTRACT, DOCUMENT_CONTRACT, AI_CAPTURE_CONTRACT,
+  ])];
 }
 
 function recordDoorsOf(file: string): Door[] {

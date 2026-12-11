@@ -189,8 +189,10 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
   const captureRecords = () => ["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates"].flatMap((entitySet) => recordsOf(entitySet));
 
   it("fr_034 every seed records the new pack version", () => {
-    // F-018 took 2.15.0; F-021 merged after it and took 2.16.0; F-020 takes 2.17.0 (pack-version.ts).
-    expect(PACK_VERSION).toBe("2.17.0");
+    // F-018 took 2.15.0; F-021 merged after it and took 2.16.0; F-025 merged after F-021 and took 2.17.0; F-026 merged after F-025
+    // and took 2.18.0; F-024 merged after F-026 and took 2.19.0; F-027 merged after F-024 and took 2.20.0; F-037 merged
+    // after F-027 and took 2.21.0 (pack-version.ts).
+    expect(PACK_VERSION).toBe("2.21.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
     }
@@ -269,7 +271,8 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     const comparable = (record: OutlookRecord | undefined, earlierForm: Record<string, unknown>) => {
       if (!record) return "missing";
       const { iCalUId: _added, ...realInterfaceForm } = record.realInterfaceForm ?? {};
-      return canonicalJson([withoutCaptureNoteField(withoutF021Value(record.mockSeedForm, earlierForm)), withoutCaptureNoteField(withoutF021Value(realInterfaceForm, earlierForm))]);
+      // F-027's own addition: the FILTER-014 marker, appended to one interaction's private note (DEC-F027-01).
+      return canonicalJson([withoutCaptureNoteField(withoutF021Value(record.mockSeedForm, earlierForm)), withoutCaptureNoteField(withoutF021Value(realInterfaceForm, earlierForm))]).replaceAll(" OPINION-MARKER-CON10-014", "");
     };
     // F-020 (T015, data-model section 10.2) moves some hard cases and traps onto messages and meetings a seeded engager
     // can capture, so a source that held a plant in 2.14.0 and does not now (or the reverse) differs in its body only.

@@ -294,9 +294,9 @@ export interface ListQuery {
   textContains?: string;
   /** F-016 (interaction only): fields `textContains` must not search, because the hub hides them from the caller. */
   textSkips?: string[];
-  /** F-016 (interaction only): the interactions of one topic. */
+  /** F-016 (interaction), F-024 (document): the records of one topic. */
   relatedTo?: { topics: string };
-  /** F-016 CR-F016-09 (interaction only): each record also carries `topics`, its topic rows, read in the same call. */
+  /** F-016 CR-F016-09 (interaction), F-024 (document): each record also carries `topics`, its topic rows, read in the same call. */
   expandTopics?: boolean;
   /** F-016: the keyset to continue from, matching `orderBy`: that row's values for each sort field, and its id. */
   after?: { values: Array<string | number>; id: string };
@@ -332,7 +332,7 @@ export interface SearchHit {
 }
 
 /** `documents` (F-018) leads from an interaction to the documents stored for it. */
-export type Relationship = "topics" | "documents" | "consulted" | "informed";
+export type Relationship = "topics" | "documents" | "consulted" | "informed" | "documentTopics";
 
 /**
  * F-016's additions to CON-08 (CR-F016-01 parts B and D), beside RecordStorePort as F-014's are, so the stand-ins of

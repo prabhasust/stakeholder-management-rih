@@ -18,7 +18,8 @@ export const ARCHIVED_STATE = 1;
 const ENTITY_SET_MARKER = "@srih.entitySet";
 /** F-016: the seed column that lists an interaction's topic ids, and the relationship the store attaches them on. */
 const TOPICS_MARKER = "@srih.topics";
-const TOPIC_NAVIGATION = "srih_interaction_topic";
+/** The topics relationship of each table that has one: an interaction (F-016) and a document (F-024). */
+const TOPIC_NAVIGATION_OF_SET: Record<string, string> = { srih_interactions: "srih_interaction_topic", srih_documents: "srih_document_topic" };
 /** F-021: the seed columns that list a commitment's consulted and informed people (internal person ids), and their relationships. */
 const COMMITMENT_PEOPLE_MARKERS: ReadonlyArray<{ marker: string; navigation: string }> = [
   { marker: "@srih.consulted", navigation: "srih_commitment_consulted" },
@@ -209,7 +210,7 @@ export class RecordStore {
       // F-016: an interaction's topics are many-to-many rows, which a seed row cannot hold as a column, so the seed names
       // them in a marker column and the store attaches them here, as a write to the relationship would.
       const topicIds = Array.isArray(form[TOPICS_MARKER]) ? (form[TOPICS_MARKER] as string[]) : [];
-      for (const topicId of topicIds) this.associate(seeded, TOPIC_NAVIGATION, `/srih_topics(${topicId})`);
+      for (const topicId of topicIds) this.associate(seeded, TOPIC_NAVIGATION_OF_SET[entitySet] ?? "srih_interaction_topic", `/srih_topics(${topicId})`);
       // F-021: a commitment's consulted and informed people are many-to-many rows too, attached the same way.
       for (const { marker, navigation } of COMMITMENT_PEOPLE_MARKERS) {
         const personIds = Array.isArray(form[marker]) ? (form[marker] as string[]) : [];

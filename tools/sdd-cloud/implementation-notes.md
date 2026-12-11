@@ -3,6 +3,364 @@
 Anything the builder needs to record that is not a ticked box in `docs/tasks.md` goes here
 (tasks.md, "Rules for every task"). Newest phase first.
 
+## Phase 4: coordination (started 10 Dec 2026)
+
+- **The owner's words** (in the sdd-cloud session, 10 Dec): "ok start phase 4".
+- **What is built:** T048 and T049, the coordinator in draft mode; then T051 and T052, delegated
+  mode (see below).
+- **T050 is a STOP for the owner:** the owner reviews real drafts before delegated mode is turned
+  on. On 10 Dec the owner chose to have it built first and deployed only after that verdict.
+- **Phase 3's T047 (the overnight run) had not run yet.** Phase 4 is built and tested in
+  simulation only.
+
+### Build rounds: a proposal for the human-owned workflow (10 Dec)
+
+- **Asked by** the coordinator, with the owner's approval in chat on 10 Dec ("yes, ask sdd-cloud
+  session to draft the workflow change"). Draft only: the workflows and `tools/sdd.py` are
+  human-owned.
+- **What is on this branch:**
+  - the patch and its notes: `docs/proposals/build-rounds.patch` and `build-rounds.md`;
+  - the simulation tests: `tests/test_build_rounds.py` and `tests/fixtures/stand-in-agent.py`;
+  - one sdd-cloud fix: in `sdd_cloud/actions.py`, a step that fails in a loop's second or later
+    round, named `<loop>:<step>:<round>` by the engine, retries the loop.
+- **Why the fix matters now:** before it, `sdd-cloud run` refused such a step as unclassified.
+  That already applied to `sdd-feature.yml`'s `build` loop. For every step name the live workflows
+  report today the result is unchanged, because none has a colon.
+- **Applied by the owner** on 10 Dec as base commit `3722cad55`. Its four files match the patched
+  copies exactly (Observed). Features started from then on get the build rounds. Runs already
+  under way keep their saved workflow. The next revise run uses the new `sdd-revise.yml`.
+- **Not done:** raising the agent's 10-minute background limit (a note only, section 8 of
+  `build-rounds.md`).
+
+### T051, T052: delegated mode
+
+- **The owner's words** (10 Dec), answering "Build T051 and T052 now, and deploy them only after
+  your T050 verdict?": "Yes, build now".
+- **The image is the switch.** `sdd-cloud.yaml` on the base branch already says
+  `coordination: {mode: delegated}` (spec Q8). The job reads it from each run's base commit. So the
+  next image the owner builds turns delegated mode on for every gate drafted after it.
+  - Until the T050 verdict, the owner does not run `prepare`.
+  - If an image is needed sooner for another fix: first commit `mode: draft` on the base branch.
+    Runs already queued keep the base commit they were sent with.
+- **Where it runs:** in the `sdd-coordinate` job, right after the draft, in the same rebuilt gate
+  (`sdd_cloud/delegated.py`, called from `job/entrypoint.py`).
+  - T052 names `sdd_cloud/dispatch.py` too. It needed no change: the job adds an ordinary queue
+    entry, and the dispatcher starts it like any other.
+  - No new job and no Terraform change: the job's account (`sdd-agent`) already uses objects in
+    the whole bucket.
+  - Claude Code still has only Read, Grep and Glob. Python decides from the draft's decision line
+    and the checks below; the model writes nothing.
+- **The checks, in order.** Any failure leaves the draft for the owner, with a
+  `delegation-refused` event that says why.
+  1. The owner has not put the feature on hold.
+  2. DLG-001 names `claude-coordinator` and the feature, and has not expired. This reuses
+     `agent_context.delegation_refusal`, the rule `decide` applies in an agent session, which uses
+     the driver's own `sdd_governed.delegated_agent`.
+  3. The draft says `approve`. The cloud never rejects: a reject draft waits for a person.
+  4. The gate is spec, plan, tasks or convergence. PROPOSAL: never constitution (DLG-001 does
+     not delegate amendments), never pr (the laptop's pictures check comes first, NFR-14, and G5
+     is a person's code review), never replan (it does not run in the cloud).
+  5. The driver's own heading at the end of the review pack is `## Blocking checks: none`. The
+     driver adds the independent review's blocking findings, or a missing review, to that list, so
+     this is DLG-001's "approve only with 0 blocking findings". Only the last such heading counts,
+     because the pack quotes up to 80 lines of the review.
+  6. The feature branch, since it left the base branch, changes no human-owned file and amends no
+     constitution.
+     - The list is the repository's own `.claude/hooks/protected_paths.py`, from the base commit.
+     - The driver's approval records under `governance/approvals/` are excepted.
+     - `governance/packs/constitution/constitution.draft.md` counts as an amendment, although packs
+       are otherwise writable.
+- **Dates:** the job sets its time zone to Australia/Sydney before checking, so DLG-001's
+  `expires` is read by the owner's calendar, not UTC. PROPOSAL: a constant, not a setting.
+- **The approval** is the driver's own: `sdd approve F-NNN <gate> --by claude-coordinator --name
+  <DLG-001's delegate_name>`. The driver refuses again if a check it runs itself fails (blocking
+  checks, a governed record it cannot write); that refusal also leaves the draft.
+- **The next stage.** `run`'s input upload is now `cli.upload_run_inputs`, shared with the job.
+  - The job commits the approval records with the run's own git identity, then uploads the next
+    run's inputs.
+  - The lease moves `held` to `queued` on the new run. `lease.py` already allowed that move, for
+    phase 4b. The lease records `started_by: claude-coordinator` and `previous_run`.
+  - The job then adds a queue entry.
+  - The lease is read before the upload and moved by generation, so a `pull` or `lease break` in
+    the meantime wins, and nothing is approved.
+- **The log.**
+  - Each approval writes `features/F-NNN/decisions/<run>-<gate>.md`, in the form of
+    `.sdd/coordinator/overnight-decisions.md`, and `<run>-<gate>.audit.jsonl` with the driver's
+    audit events, redacted. It also publishes a `delegated-approval` event.
+  - `pull` adds each entry to `overnight-decisions.md` once (its first line names the object) and
+    writes the audit events to `.sdd/audit.d/coordinator-<run>-<gate>.audit.jsonl`.
+  - `watch` shows "<gate> approved by claude-coordinator; run R (stage) queued".
+- **A retry decides nothing.** Cloud Run's one retry finds the draft and stops, so the owner
+  decides.
+- **Known gaps:**
+  - A crash between moving the lease and writing the log leaves an approval with no log entry.
+    The lease (`started_by`, `previous_run`) and the approval file in the next run's state still
+    show it.
+  - The `draft` event's line in `watch` gives the `decide` command a moment before the job
+    decides. The next event says what happened.
+- **Not run by the builder:** a real gate, Claude Code itself, the real bucket, the image build.
+
+### T048, T049: the coordinator in draft mode
+
+- **Which features get drafts (FR-49, FR-53):** those the delegation record names. That is
+  `features_named` in the file that `coordination.features_from` in `sdd-cloud.yaml` points to
+  (DLG-001).
+  - `mode: off`, or no `features_from`, means none.
+  - `run` writes the list into `settings/dispatch.json` (`coordinate`), because the dispatch job
+    has no checkout to read it from.
+- **When a draft is queued:** the plan says "for each new gate event". The dispatcher instead
+  looks for a gate still waiting in the cloud: a `held` lease whose result is `awaiting`. That is
+  what a gate event leaves, and reading it from the lease has two advantages:
+  - it needs no record of which events were already seen;
+  - after the first apply, it does not draft every gate of the last 30 days that the events
+    still hold.
+  - A request marker, `features/F-NNN/drafts/<run-id>-<gate>.requested.json`, is created once,
+    so each gate is drafted once.
+  - A gate the owner pulls before a draft starts gets none: its queue entry is removed.
+- **Slots:** a draft needs a total slot, not a heavy one (PROPOSAL). Until the owner applies
+  phase 4 there is no `sdd-coordinate` to list. The dispatcher then queues no draft, says so in
+  its report, and starts step runs as before.
+- **The job** rebuilds the gate as `pull` would leave it on the laptop:
+  - the base branch from the run's input bundle;
+  - the feature branch from the attempt's bundle, with the feature's worktree on it;
+  - the driver state from the attempt's archive, including the gate's review pack
+    (`.sdd/review/F-NNN/<gate>.md`, which holds the start of the independent review and the
+    blocking checks).
+- **How Claude Code is run:** `claude -p <prompt> --tools Read,Grep,Glob --strict-mcp-config
+  --max-turns 40` (40 is a PROPOSAL).
+  - No Bash, Edit or Write tool exists in the session, and no MCP server's tools.
+  - So the repository's own permission rules cannot widen anything. The job skips the
+    repository settings check the step job makes (T067).
+  - Observed: Claude Code 2.1.334 on this laptop, the version the image pins, lists `--tools`
+    and `--strict-mcp-config` in `claude --help`.
+  - Not run against the real Claude Code here; T050's drafts are the first real run.
+- **"Read-only" (T048):**
+  - Claude Code has only read tools.
+  - Nothing the job rebuilt is uploaded; only the draft and one `draft` event are written.
+  - The lease and every other object stay as they were, which a test checks object by object.
+  - The files are not made read-only on disk: whether Claude Code writes in its folder in print
+    mode is unchecked, and the tools already prevent it.
+- **The draft:**
+  - The job's header says "Draft only: nothing was approved or rejected", followed by the answer
+    from its `decision:` line on.
+  - An answer with no decision line, or a failed Claude Code (a usage limit, say), becomes
+    `decision: owner` with the answer's last 20 lines.
+  - The credential's value is removed from the draft.
+  - A second attempt keeps the first draft.
+- **What the owner sees (FR-50):**
+  - `status` puts the exact command on the gate's row, with `draft: <key>` in its note:
+    - approve: `sdd-cloud decide F-NNN approve <gate>`;
+    - reject: `sdd-cloud decide F-NNN reject <gate> -m "$(sdd-cloud draft F-NNN <gate> --feedback)"`;
+    - owner: read it with `sdd-cloud draft F-NNN <gate>`, then decide.
+  - `watch` prints the same for each `draft` event.
+  - `sdd-cloud draft F-NNN <gate> [--feedback]` prints the newest draft, or only its feedback.
+- **Not built:**
+  - `status`'s slot line still counts only the step jobs' executions. The dispatcher counts the
+    coordinator's too.
+  - `sdd-cloud.yaml` says `mode: delegated`, but until T052 every mode except `off` drafts only.
+- **The image** now copies `tools/sdd-cloud/prompts/` to `/opt/sdd-cloud/prompts`, beside
+  `sdd_cloud/`, where `coordinate.PROMPT` looks.
+- **The first phase 4 image build failed** (the owner's `prepare`, 10 Dec 12:25, build
+  `3fcf9400`).
+  - `Dockerfile.dockerignore` sends nothing unless a `!` line lists it, and it did not list
+    `tools/sdd-cloud/prompts`. So the new `COPY` had nothing to copy.
+  - Inferred from the files: the build log was not read here.
+  - The T049 test had checked the `COPY` line but not the ignore file.
+  - Now `test_image_build.py` checks that every path a `COPY` names is sent, and the ignore file
+    lists the folder.
+  - The same `!` lines tell `image build` which files must be committed, so the prompt is
+    covered by that check too.
+- **Terraform:**
+  - `jobs.tf` gains `sdd-coordinate`: the light size, `coordinate_timeout` (1 hour, PROPOSAL),
+    `sdd-agent`, the one credential, and `SDD_JOB_KIND=coordinate`.
+  - `iam.tf` grants `sdd-dispatch` the launcher role on it.
+  - Checks (Observed, 10 Dec): `fmt -check`, `validate` and `terraform test` passed, 34 runs,
+    in a scratch copy.
+
+## Phase 3: scheduling and monitoring (started 10 Dec 2026)
+
+- **The owner's words** (via the coordinator, 10 Dec about 10:50): "are we ready to build the
+  phase 3 sdd-cloud? if so can we start that build on a separate sub session we have for
+  sdd-cloud?"
+- **Phase 2's state then:** the builder's tasks were done. The items left were the owner's
+  (`phase2-evidence.md`, part E). The coordinator asked to start phase 3 on that basis, and so it
+  started.
+- **Live runs:** four feature runs were live on the image of 10 Dec when phase 3 started, and none
+  of this reaches them.
+  - The T036 helper runs `run`, `pull` and `decide` from the main checkout, whose copy of sdd-cloud
+    changes only when `chore/sdd-cloud` is merged into the base.
+  - Jobs run the image they started with.
+
+### T037, T038: the dispatcher
+
+- **Slots in use** are the step jobs' running executions, as Cloud Run lists them, not the leases
+  in `running`. A run started by hand with `gcloud run jobs execute`, as the T036 helper does,
+  takes a slot too. Plan section 12, step 2.
+- **The queue entry drives a start, not the lease.**
+  - `run` writes `queue/<priority>-<queued at>-<run ID>.json` beside the lease.
+  - A queued lease with no entry, such as one made by the phase 2 `run` still in the main
+    checkout, is never started by the dispatcher.
+  - An entry whose lease is gone, names another run, or is no longer `queued` is removed. That
+    happens to the entry of a run the helper started by hand.
+- **The dispatcher moves the lease to `running`** with the execution's short name, the job and
+  attempt 1, as plan section 5.2 draws it.
+  - The image of 10 Dec already accepts this: its step 2 carries on with a `running` lease.
+  - If the job moves the lease first, the dispatcher's move is refused and it carries on.
+- **Two starts of one run.** Say the dispatcher and the helper both start the same run. A job
+  whose lease names another execution now prints so and runs nothing (exit 0).
+  - This is in the new image only. The image of 10 Dec would run the stage twice.
+  - So, until the owner rebuilds the image, start a run either through `sdd-cloud run` or with the
+    helper, not both.
+  - The scheduled dispatcher does not exist until T046 is applied, and that needs the new image
+    anyway.
+- **The lock** (`locks/dispatch.json`) is create-only. One left by a dispatcher that died is
+  taken over by generation after `LOCK_SECONDS` (600 s, PROPOSAL).
+- **Lease check (FR-38):**
+  - A `running` lease whose execution ended (`succeeded`, `failed` or `cancelled`) with no
+    `result.json` becomes `failed`. It gets a `failed_reason` and a `lease-failed` event.
+  - One that ended after writing its result becomes `held`, ready for `pull`. That is the stuck
+    lease of T036 finding 1, made safe.
+  - An execution Cloud Run no longer lists is left alone: nothing can be said about it.
+- **Priority (FR-36):** `run --priority N`, 0 to 999, 0 by default; higher starts first, then the
+  earliest queued. **PROPOSAL:** the spec says "by priority" but not where the number comes from.
+- **The slot limits** reach the `sdd-dispatch` job through `settings/dispatch.json`, which every
+  `run` writes from `sdd-cloud.yaml`. That job has no checkout to read them from. Before any run
+  it uses the plan's defaults (`DEFAULT_SLOTS`).
+- **Inline dispatch:** `run` and `decide` (unless `--no-run`) make one pass after queueing, with
+  the owner's own Cloud Run access. With a folder store there is no Cloud Run, so the run stays
+  queued. The tests use an in-memory Cloud Run (`tests/fake_cloud_run.py`).
+- **Not built:** step 5 of plan section 12 (queue a coordinate run on a gate event) is phase 4.
+  `run --retry-failed` (plan 5.2, failed to queued) is in no phase 3 task: a failed lease is given
+  back with `lease break`.
+
+### T059, T060: `run --ready`
+
+- **What it queues:** `sdd status`'s `ready` rows, in its order. `blocked` is not `ready`, so the
+  driver alone judges dependencies (`unmet_before_start`), as spec FR-56 says.
+- **A held feature** is skipped with the `release` command.
+- **Each feature goes through `run` itself,** so every check of `run` applies. A refusal is
+  printed as that feature's reason, and the loop goes on.
+- **After the loop,** one dispatcher pass starts what fits.
+- **A second call queues nothing new,** because a feature with a lease shows as `cloud` in
+  `sdd status`, not `ready`.
+
+### T042, T043: events, `status`, `logs` after the run, `watch`
+
+- **Events (FR-39)** are create-only objects, `events/<date>/<time>-<execution>-<kind>-<nn>.json`.
+  - The time is to the microsecond. A job's `started` and its result can fall in the same
+    second, and keys to the second sorted them by kind name instead (seen in a test run).
+  - The step job writes `started`, then one event for its result: `gate` for `awaiting`,
+    otherwise the result's own name (`failed`, `done`, `usage-limit`, `stopped`,
+    `merge-conflict`, `secret-found`).
+  - On an infrastructure fault it writes `infrastructure-error`. That write's own failure is only
+    printed, so it cannot hide the fault.
+  - The dispatcher writes `lease-failed`, and the nightly job writes `nightly-passed` or
+    `nightly-failed`.
+  - No Pub/Sub, no alert policy (spec Q6).
+- **`status` (FR-41, FR-44, US-03, SC-10)** lists every lease. The order:
+  1. A lease marked failed.
+  2. A secret found.
+  3. A stage that ended badly, a cancelled run, or a running one with an `infrastructure-error`
+     event.
+  4. A gate reached or done.
+  5. Running.
+  6. Queued, by queue position.
+- **Each `status` row has its next command.** It also shows the stage from the run's input
+  manifest, and the step and tasks from the progress record. The last outcome comes from the
+  attempt's manifest, and the age is from the lease's last change.
+- **Slots in `status`** are Cloud Run's running executions. Without Cloud Run (a folder store)
+  they are the running leases.
+- **`status --json`** is the same data. The coordinator agent reads it.
+- **`logs` after the stage (FR-42)** prints `log.txt` of the attempt that `result.json` names,
+  from the bucket.
+  - It refuses a quarantined run's log, because the secret scan held it back.
+  - It refuses a run cancelled before its result, and gives the `--execution` command instead.
+- **`--execution <name>`** reads Cloud Logging for that execution with no run time to start
+  from: every line the log bucket still keeps.
+- **`watch` (FR-43)** prints only events written after it starts. It reads the bucket every 30 s
+  (PROPOSAL) until Ctrl-C.
+  - It lists all of `events/` each time. That is fine at this size; listing by date is the step
+    if the bucket grows.
+- **Where the code is:** the task names `events.py`, `cli.py` and `backends/gcp.py`.
+  - `status` and `watch` are in a new `monitoring.py`, which keeps `cli.py` to argument handling.
+  - `logs` stays in `cloud_logs.py`, where T041's live log already reads Cloud Logging through
+    `gcloud logging read`.
+  - `backends/gcp.py` did not need to change.
+
+### T044, T045: the nightly suite, `sync-base`, `pull --nightly`
+
+- **`sync-base`** uploads `base/<commit>.bundle` once per base commit and points
+  `base/latest.json` at it. Every `run` calls it too (plan section 12), which costs one extra
+  upload of about 26 MiB when the base has moved (Inferred from phase 1's pack size).
+- **The command** comes from the base commit's own `sdd-cloud.yaml` (`nightly.command`). The job
+  needs no Terraform setting for it, and a change to the command takes effect at the next merge.
+- **The suite gets no Claude credential.** Every credential variable is removed from its
+  environment, and its log is cleaned of any credential value the job had.
+- **A failed suite** is stored as `clean: false` and gives a `nightly-failed` event. The job still
+  exits 0, so Cloud Run does not run it again at once. The next night runs that commit again,
+  because only a clean result is skipped.
+- **`report.tar.gz`** holds Playwright's `playwright-report/` when the suite writes one.
+- **`pull --nightly`** copies `result.json`, `log.txt` and `report.tar.gz` of every night to
+  `.sdd/coordinator/nightly/<commit>/`.
+- **`status`** puts a failed newest nightly above the table, and a passed one below it.
+
+### T040: does `specify workflow resume` continue a killed run? No.
+
+- **How it was found (Observed, 10 Dec):** `test_resume_after_kill.py` runs a real Spec Kit
+  workflow with the `specify` on this laptop, 0.12.11, the version the image pins.
+  - The workflow has three shell steps. The second stands in for the agent step.
+  - The test kills the process group while step two runs, as Cloud Run ends a task.
+  - It then resumes the run.
+- **What happened:**
+  - The killed run's `state.json` still says `running`, on step `two`.
+  - `specify workflow resume` refuses it: only a `paused` or `failed` run can resume
+    (`WorkflowEngine.resume` in `specify_cli/workflows/engine.py`).
+  - With the state set to `failed` by hand, resume keeps step one and runs step two again
+    from its start, then step three.
+- **What this means for sdd-cloud:**
+  - Resume never continues inside a step. A killed agent step starts again from nothing.
+  - Resuming would also need the job to rewrite Spec Kit's own state file, which is not
+    sdd-cloud's to change.
+  - So a retry starts from the stage's inputs, as FR-32 says and the job already does.
+  - No retry-from-checkpoint setting is added.
+- **The test stays:** it skips where `specify` is not installed, so not in the image's tests.
+  If a later Spec Kit resumes a killed run, the test fails and says so, and this decision can
+  be taken again.
+
+### T046: the phase 3 Terraform
+
+- **Where:** `jobs.tf` gains `sdd-dispatch` and `sdd-nightly`; `iam.tf` gains three identities,
+  the launcher role and its bindings; `scheduler.tf` is new, with two entries. There are new
+  variables in `variables.tf`. No existing resource changes.
+- **The launcher role** (`sddJobLauncher`) has exactly the six permissions of
+  `verification-notes.md` item 1.
+  - It is granted on each job, never on the project: `sdd-dispatch` on the two step jobs, and
+    `sdd-scheduler` on `sdd-dispatch` and `sdd-nightly`.
+  - No `actAs` is granted. T008 found no page saying an execution needs it (Inferred).
+  - **ASSUMPTION:** a role granted on a job covers listing and cancelling that job's executions.
+    The owner's first scheduled dispatch shows it.
+- **`sdd-dispatch`** has 1 vCPU, 512 MiB and 600 s (PROPOSAL: a pass takes seconds). It gets
+  `SDD_CLOUD_REGION` to reach Cloud Run, and no secret.
+- **`sdd-nightly`** has the heavy size and `nightly_timeout`, 6 hours (PROPOSAL). It gets no
+  secret: the suite needs no Claude.
+- **The schedules:**
+  - `dispatch_interval` is `*/10 * * * *` (PROPOSAL; UTC).
+  - `nightly_schedule` and `nightly_timezone` are `0 1 * * *` and `Australia/Sydney` (spec Q12).
+  - Both entries POST to the Cloud Run Admin API's `:run` as `sdd-scheduler`.
+- **`create_jobs = false`** makes none of these, as for the step jobs.
+- **No push notification (spec Q6):** a pytest checks that no `.tf` file makes a Pub/Sub topic,
+  alert policy or notification channel. It passed from the start, because it states a property
+  the configuration already had.
+- **Checks (Observed, 10 Dec):** `fmt -check`, `validate` and `terraform test` all passed, with
+  30 runs over phases 1 to 3.
+  - They ran in a scratch copy of the files git tracks, so the owner's `owner.tfvars` and
+    `.terraform/` were neither read nor copied.
+  - One test fix came with the build: Terraform's `==` treats a sorted list and a tuple literal
+    as different, so both sides are sorted now.
+- **Owner, after the apply:**
+  - `check_locations.py` reports the Scheduler entries and job bindings with their region.
+  - The new identities and the role are global by nature.
+
 ## Phase 3, pulled ahead: progress tracking (owner decision, 9 Dec 2026)
 
 - **The owner's words** (coordinator session, 9 Dec about 18:00): "need to add this as a
@@ -110,6 +468,377 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   events, `status` and `watch`.
 
 ## Phase 2
+
+### T036 finding 4: a revise round had no packages (9 Dec 2026)
+
+- **What happened (Observed by the coordinator):**
+  - F-021's pr-gate revise round ran as execution `sdd-step-c8v82` (run
+    `F-021-20261209T112210-fa1b`, heavy, about 238 s) and made commit `af113fe56e`.
+  - Its log says `node_modules` was missing and `npm install` needed approval. `npm test` stopped
+    at "vitest: not found". The agent changed one test line and stopped.
+- **Cause (Inferred from the workflows):**
+  - `node_modules/` never travels (plan section 5.3). The plan relied on the test command to
+    install it: `features.yml`'s `test_cmd` starts with `npm ci`.
+  - In a build round, the verify step runs that command before the fix and converge agents.
+    `workflows/sdd-revise.yml` has no such step, so its agent starts with no packages.
+  - The agent may run `npm ci` (`agent.env` allows it) but tried `npm install`, which asks.
+  - A retry that starts after verify (`retry:fix`, say) has the same gap, because a new job starts
+    from a clean worktree.
+- **Fix, in the job (step 7; the workflows and `agent.env` are human-owned):**
+  - Before every heavy stage and every revise round, the job runs `npm ci --no-audit --no-fund`
+    in the feature's worktree, if it has a `package-lock.json` (`needs_packages`,
+    `install_packages`).
+  - It runs after any `--merge` refs are merged, so it installs from the lock file the stage sees.
+  - The image's npm cache (FR-03) means it fetches little. Package scripts run, as they do in the
+    test command.
+- **If npm fails:**
+  - No stage runs, and the feature is put back as it arrived (as for a merge conflict in stop
+    mode).
+  - The result is `failed at package set-up (npm ci exited N)`. npm's own message, with the
+    credential removed, is in the job log.
+  - The job exits 0, so Cloud Run does not retry it.
+  - **ASSUMPTION:** a failed install is a classified failure, not an infrastructure fault. A lock
+    file out of step with `package.json` fails the same way on a retry. After a network fault the
+    owner runs the stage again.
+- **Builder-mode limit:** if `--on-conflict builder` leaves conflict markers in `package.json` or
+  `package-lock.json`, `npm ci` fails. The result is then `failed at package set-up`, and that
+  merge is resolved on the laptop.
+- **Cost (Inferred):**
+  - A heavy build round now installs twice: here, then in the test command's `npm ci`. Both come
+    from the warm cache, so this is tens of seconds in a stage of hours.
+  - Light stages other than revise rounds install nothing.
+- **Tests:** `test_packages.py`.
+  - In a revise round, the stand-in agent runs `npx vitest --version` in the job's worktree.
+  - npm runs offline, with a local stand-in package named vitest.
+- **Not changed (for a person):**
+  - `prompts/apply-feedback.md` tells the agent to run `npx vitest run --changed <base branch>`.
+  - Neither `agent.env`'s `--allowedTools` nor `.claude/settings.json` allows `npx`, so in a
+    headless run that command is refused, in the cloud and on the laptop. `npm test -- ...` is
+    allowed.
+  - Inferred from the two files; not tried.
+
+### T036 finding 5: the pictures check in a folder that is no longer a worktree (10 Dec 2026)
+
+- **What happened (Observed by the coordinator):** after F-021 was merged, `pictures check` failed
+  in its clean-up with "git checkout -- . :(exclude)test-results/ ... pathspec '.' did not match".
+- **Cause (Inferred, reproduced in the test):**
+  - The feature's folder under `.sdd/worktrees/` was left without its own git worktree.
+  - Git then works on the repository around the folder, which is the main checkout. There,
+    `.sdd/` is ignored, so `.` matches no tracked file.
+  - The check could also have read the main checkout's pictures or run scripts in the wrong
+    folder.
+- **Fix:** `check_pictures` now refuses a folder that is not the top of its own git worktree
+  (`own_worktree`), before it reads a picture or runs a script. The message says to run the
+  check before the merge.
+- **Test:** `test_t036_a_folder_that_is_no_longer_a_worktree_is_refused_and_nothing_runs`. It
+  checks that no script ran and that the main checkout is unchanged.
+
+### T036 finding 9: a subagent in a cloud stage was refused Bash (10 Dec 2026)
+
+- **Reported by the coordinator** from F-026's convergence round 2: the `implementer` subagent
+  was refused Bash and wrote nothing.
+- **The full record is in `docs/phase2-evidence.md`, finding 9.**
+- **Cause: not established.** Either the subagent does not receive `agent.env`'s `--allowedTools`
+  rules (the Claude Code docs do not say whether rules from command-line flags reach a subagent),
+  or the subagent's own `guard_bash.py` hook blocked the commands.
+- **The job adds no permission rule while `laptop_only` is empty,** so this is Inferred not to be
+  sdd-cloud's.
+- **Nothing was changed.** The rules are human-owned, and live runs use them.
+
+### T036 finding 10: cloud build stages refused shell commands (10 Dec 2026)
+
+- **Reported by the coordinator:** F-033's implement stage built nothing (0 of 107). Its
+  prerequisites script, gate check and checks were refused with "This command requires approval".
+  F-020's fix stage was also refused commands.
+- **Cause (Observed in the files):** the 17:54 image changed nothing for step jobs. The stage
+  instructions lead to commands that neither `agent.env` nor `.claude/settings.json` allows:
+  - `bash .specify/...`, after the direct run fails because the script is not executable;
+  - `uv run governance/scripts/check_gate.py`;
+  - `npx vitest run --changed`.
+  The settings also lack `agent.env`'s patterns, which matters for a subagent (finding 9).
+- **Proposal for the owner:** `docs/proposals/agent-rules-cloud-builds.md` and `.patch`, which add
+  12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
+  Nothing human-owned was changed.
+
+### T075 to T079: parallel code gates, part A, the gate suite (11 Dec 2026)
+
+- **Decision:** DEC-SDDC-GATE-01, the owner in this session's chat: 8 shards at the heavy size.
+- **What runs where:**
+  - **The laptop** sends the head of `sdd/F-NNN`. The suite tests only committed work, and the
+    report names the commit.
+  - **The job** has 9 tasks: tasks 0 to 7 run shards 1 to 8 of `npx vitest run`, and task 8 runs
+    gitleaks, then the browser specs.
+  - **The report** is written to `.sdd/coordinator/gate-suite/F-NNN/<suite>/`.
+- **vitest's JSON report** (Observed, vitest 4.0.15):
+  - shape: `testResults[]` with `name` (an absolute path), `status`, `startTime` and `endTime` in
+    ms, and `assertionResults[]` with `fullName` and `status`;
+  - the stand-in in the tests writes the same shape;
+  - `--shard=1/2 --reporter=default --reporter=json --outputFile.json=<path>` worked on two files.
+- **gitleaks** reuses `redact.scan_config` and `scan_commits`:
+  - the rules come from the merge base's `.gitleaks.toml`, so a feature cannot change the rules it
+    is checked by;
+  - a bare clone is scanned, and allow comments are ignored;
+  - the test uses its own rule and a synthetic marker, so it is not exposed to the random-key flake
+    of `test_redact`.
+- **The browser specs** are WVR-E2E-01's smoke set plus the feature's new or changed `*.spec.ts`
+  under `tests/e2e/` (merge base..head, deleted specs left out).
+  - **Not covered:** the full browser suite that WVR-E2E-01 asks of a feature that changes shared
+    screens. That still runs in the feature's own pack round, or nightly.
+- **Verdict:**
+  - `passed` only when all 9 tasks reported and nothing failed;
+  - `failed` when anything that reported failed;
+  - `incomplete` when a task has no result, or a shard wrote no vitest report.
+  - A task that hangs ends at the 30-minute task timeout and leaves no result, so the suite is
+    `incomplete`, never `passed`.
+- **The shard count is in two places:** `gate_suite.shards` in `sdd-cloud.yaml`, and
+  `gate_suite_shards` in the Terraform.
+  - If the job runs fewer tasks than the request needs, the report says so and gives the number
+    to set.
+- **No new launcher binding:** the laptop starts `sdd-gate-suite` with the owner's identity, as
+  it starts step jobs. The dispatcher cannot start it.
+- **Retention:** `gate-suite/` objects are deleted after `run_retention_days`.
+  - The full-history bundle is the largest object (Inferred).
+  - A later change could send only the commits after the base's bundle.
+- **Not done (T080, the owner):**
+  - apply the Terraform and rebuild the image (the new job kind is in the image);
+  - check the CPU quota: 9 × 8 vCPU = 72 vCPU for one suite, on top of the 10 stage slots;
+  - run the first suite. The 20 to 25 minute goal (NFR-16) is not yet measured.
+
+### Item 6: no pr gate below 80% of tasks ticked, as a patch (11 Dec 2026)
+
+- **Decision:** the product owner's own OK, in this session's chat: "OK, count all tasks"
+  (DEC-SDDC-PR80-01).
+- **What the patch adds:**
+  - in `tools/sdd.py`: `open-tasks --at-least 80`, the workflow step `pr-ready`, and
+    `pr-ready --below-80 -m` for a recorded reason;
+  - in the governed workflow: a third rounds block before `review-pr`.
+- **The proposal** is `docs/proposals/pr-gate-task-ratio.md`.
+- **Observed with Spec Kit 0.12.11** (a shell-only copy of the block):
+  - the run fails at `pr-ready`;
+  - a resume re-runs the block, so it builds again, unless a reason was recorded, in which case
+    it skips the rounds.
+- **The patch** has two lines of context, so it applies both to the base (which has
+  `seed-record`) and to this branch.
+- **Tests:** `test_pr_gate_ratio_proposal.py`, 14 tests, written after the patch's first draft. The
+  engine test runs only where the Spec Kit CLI is installed.
+
+### Item 8: `sdd seed-record F-NNN` under WVR-SEED-01, as a patch (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38), once the owner committed the
+  waiver.
+  - WVR-SEED-01 is on the base branch (08ad4f58ab). It says the coordinator writes a version-only
+    seed's record "through the driver".
+- **Why a patch:** the waiver asks for a driver command, and this session cannot write
+  `tools/sdd.py`. The patch adds `tools/sdd_seed_record.py` and wires `seed-record` into the
+  driver. The proposal is `docs/proposals/seed-record-command.md`.
+- **How it decides:**
+  - It follows `regenerationOf` back to the newest approved generation, and checks that
+    generation's record as the seed-review check (T-30) does.
+  - It finds that seed's bytes by hash, on the base branch or in the repository's history.
+  - It compares the bytes with only `packVersion` and the generation or review id masked. Each
+    must appear exactly once.
+  - Every seed is checked before anything is written. Then it writes the records, sets the log
+    entry's review as `readReviewAt` would, and commits only those files.
+- **Observed on the base's real seed (scratch copy):**
+  - GEN-024 regenerated with only the version and id changed got its record.
+  - With one more byte changed, it was refused.
+- **Tests:** `test_seed_record_proposal.py`, 9 tests, on a patched copy of the driver.
+  - **Written after the module's first draft, not before it.** The refusal paths were also checked
+    on the real seed, where a one-byte change was refused.
+
+### Item 7: checkpoints after each build round and at a crash (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): "periodic repository
+  checkpoints during a stage: upload a bundle every N minutes or after each build round".
+- **Already there (T043, Observed in `progress.py`):** a checkpoint every 15 minutes
+  (`SDD_CHECKPOINT_SECONDS`), scanned for secrets before upload. Until now only `peek` used it.
+- **Added:**
+  - **After each build round:** the progress watch brings the next checkpoint forward at once when
+    the driver logs a new round in `.sdd-verify/build-rounds.log`. Rounds logged before the watch
+    began bring none.
+  - **At a crash:** `hand_back_after_crash` writes one last checkpoint first, scanned like the
+    others; one holding a secret is never uploaded. F-034 crashed after its whole stage had run,
+    so this copy would have held all of it.
+  - **`pull` after a crash:** it fetches the checkpoint into the peek ref, as `peek` does, and names
+    the one command that keeps it: `git -C .sdd/worktrees/F-NNN merge --ff-only refs/sdd-cloud/peek/F-NNN`.
+    It keeps nothing by itself: the checkpoint is the worktree mid-way, and a person, or the
+    coordinator, decides. The driver state stays as it was sent, so the next run repeats the
+    stage, starting from the kept work.
+- **Deploy:** the job half needs the image rebuild, and the `pull` half arrives with the base merge.
+- **Tests:** `test_checkpoint_rounds_and_crash.py`, 4 tests. 3 failed before the change; the
+  secret test held because nothing was uploaded yet.
+
+### Item 5(b): the driver reads DLG-001 from the base branch, as a patch (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner's OK (about 05:00).
+  - On 10 Dec, F-040's `sdd approve --by claude-coordinator` was refused as "a bot or agent
+    account": its worktree had no copy of DLG-001.
+- **Why a patch:** the repository's guard hook does not let this session write
+  `tools/sdd_governed.py`, and an OK relayed by another session does not lift a hook.
+  - The proposal is `docs/proposals/delegation-from-base-branch.md`, with its patch beside it.
+- **The change:** `delegated_agent` reads DLG-001 as committed at HEAD of the main checkout that the
+  folder belongs to (`git rev-parse --git-common-dir`, then `git show HEAD:<path>`). Outside git, it
+  reads the file as it is. The rest of the bot check is unchanged.
+- **Observed:** a scratch copy of the unpatched module gives `False` for a worktree older than
+  DLG-001. The patched module gives `True`.
+- **Not changed (human-owned, outside the OK):** `governance/scripts/check_gate.py`
+  `is_delegated_agent` reads the same way, from the folder it checks (Inferred risk, not seen).
+- **Tests:** `test_delegation_from_base.py`, 6 tests. They apply the patch to a copy of the module.
+  Once the owner has applied it, they run on the module as it is.
+
+### Item 5(a): `sdd-cloud decide --accept-blocking` (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner's OK (about 05:00).
+  - `sdd approve` refuses a reviewed gate with blocking checks unless given `--accept-blocking`,
+    and `decide` had no way to pass it on.
+- **The change:** `decide` passes `--accept-blocking` to `sdd approve` unchanged. It refuses the
+  flag on a rejection.
+- **In a Claude Code session,** the flag also needs `-m`. DLG-001 lets the coordinator approve past
+  blocking findings only "after recording a written decision for each" (lines 23 and 24), and `-m`
+  is that decision's text on the approval.
+  - **ASSUMPTION:** the coordinator still keeps the fuller entry in its decision log; `-m` is the
+    minimum the command can check.
+- **Tests:** `test_decide_accept_blocking.py`, 4 tests, which record the arguments handed to the
+  driver.
+
+### Phase 2 finding 2, built: `sdd-cloud release-quarantine` (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 4 of the overnight
+  retrospective.
+  - The night before, fetching a quarantined bundle by hand failed with "couldn't find remote ref
+    HEAD", because the bundle holds only the feature branch.
+- **The command:** `sdd-cloud release-quarantine F-NNN --reason "..."` (`cli.release_quarantine`).
+  - It refuses with no reason, with a lease that is not `held`, and with a result that is not
+    `secret-found` (it says to use `pull` instead).
+  - It shows each finding (rule, file, commit) and asks `[y/N]`.
+  - It is a person-only command, like `lease break`: `ask` answers no when there is no terminal,
+    so an agent or a script cannot release.
+  - On a yes, it brings the quarantined outputs back the way `pull` does (`bring_back`, now shared
+    by both). It fetches `refs/heads/sdd/F-NNN` from the bundle by name, not HEAD.
+  - It writes `quarantine_released` to the laptop's audit trail, with `by`, `reason`, `run_id` and
+    the findings.
+- **`pull`'s refusal** for a `secret-found` result now names `release-quarantine` as well as
+  `lease break`.
+- **ASSUMPTION:** releasing is a person's decision that FR-34 did not name. The owner asked for it
+  through the coordinator (finding 2's PROPOSAL). It is not in DLG-001's command list for the
+  delegate, and the code refuses without a terminal anyway.
+- **Tests:** `test_release_quarantine.py`, 4 tests. The quarantine comes from the job's own
+  credential check, which is reliable; the gitleaks rule is not, because its key is random.
+- **A laptop command:** it reaches the main checkout when this branch is merged into the base. No
+  image rebuild is needed.
+
+#### After a lease break: `--run RUN_ID` (11 Dec 2026)
+
+- **Asked by** the coordinator, for F-040 (run `F-040-20261210T112900-bbac`) and F-035 (run
+  `F-035-20261210T105944-a1e9`).
+  - At about 04:20 the owner broke both leases and fetched the quarantined bundles by hand. They
+    fast-forwarded both branches, but the driver state was still as sent.
+- **Before this change:** `release-quarantine` refused, because a lease break deletes the lease.
+- **Now:** `--run` names the run when there is no lease.
+  - It still checks that run's result is `secret-found`, and it still asks first.
+  - The question says the laptop's driver state will be replaced by the run's.
+  - It brings the outputs back as `pull` does: the branch moves only by fast-forward, which is a
+    no-op when it is already there.
+  - It refuses before any state changes if the worktree is dirty or the branch has laptop-only
+    commits.
+- **With a lease,** `--run` must match the lease's run.
+- **The audit event** records `after_lease_break`.
+- **Tests:** 4 more in `test_release_quarantine.py`, which failed before the change.
+
+### T036 finding 13: a crashed job gives the feature back (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 3 of the overnight
+  retrospective.
+  - After F-034's crash (finding 11), the lease was marked `failed`. Only a person's
+    `sdd-cloud lease break` could give the feature back.
+- **What the job does now** (`entrypoint.hand_back_after_crash`), on an unexpected exception after
+  it holds the lease:
+  - It keeps nothing from the stage, because a crash can stop it half way through a commit or a
+    merge.
+  - It uploads the stage log, with the error and traceback added, as the attempt's outputs.
+  - It writes a result with `result: infrastructure-error` and `as_sent: true`, and moves the lease
+    `running` → `held`, a move the lease rules already allow ("the job wrote its result").
+  - It exits 0, because a retry would meet the same fault. If the hand-back itself fails, it exits
+    1 as before.
+- **A crash before the job holds the lease** changes nothing: exit 1, as before.
+- **`pull`** (`cli.give_back_after_crash`): for an `as_sent` result, it keeps the log and gives the
+  feature back with its branch and driver state as they were sent. The coordinator can run it
+  under DLG-001, with no lease break.
+- **Deploy both halves together (Inferred).** `pull` runs from the base branch's copy of sdd-cloud
+  on the laptop, while the job runs the image. An older `pull` expects a `repo.bundle` that a crash
+  result does not have, and stops with an error. So merge this change into the base when the image
+  is rebuilt.
+- **Tests:** `test_crash_hand_back.py`, 3 tests. The job runs in the test's own process, with the
+  commit step made to fail as F-034's did.
+
+### T036 finding 12: a build stage ends at once when its agent stops for a person (11 Dec 2026)
+
+- **Asked by** the coordinator, relaying the owner (11 Dec, 04:38): item 2 of the overnight
+  retrospective. F-033 ran build rounds 8 and 9 after its agent had stopped on a refused command,
+  and neither round changed anything.
+- **What the job does now** (`sdd_cloud/stop_watch.py`, `entrypoint.run_stage`):
+  - It applies to heavy stages only, the ones that build or test.
+  - The job checks the stage every 60 s (`WATCH_SECONDS`). A person is needed when either is true
+    since the stage began:
+    - the agent wrote a new stop note;
+    - an agent's status block says `STATUS: stopped`, and the worktree has not changed since the
+      status block before it.
+  - The job then presses Ctrl-C (SIGINT) on the driver's process group, as a person would on the
+    laptop. Spec Kit records the run as `paused` at its step, which the driver shows as
+    `failed <step>`.
+  - The result is `stopped` at that step, with the stop note if there is one. The job log says
+    why. The work so far goes back as usual, and after the person acts, `sdd retry` or a cloud run
+    resumes from that step.
+  - After 120 s (`INTERRUPT_GRACE_SECONDS`) with the driver still running, the job sends SIGKILL.
+- **Choices (PROPOSAL):**
+  - Any new stop note counts, whatever its reason. A1 makes a stop note a request for a person, so
+    a refused command, a missing approval and a missing seed record are all covered. Telling an
+    environment stop from a code stop would mean reading the note's text.
+  - A stop after a change lets the stage go on, because the next round may build on that change.
+  - Light stages (specify, plan, tasks) are not watched: their stretch ends at a gate anyway.
+- **Checked on the real engine (Observed, laptop, Spec Kit 0.12.11, 11 Dec 2026):**
+  - A throwaway two-step workflow got Ctrl-C to its process group during step 1. It was saved as
+    `paused` at that step, and `specify workflow resume` re-ran step 1 and step 2, ending
+    `completed`.
+  - In the code, `run` and `resume` both catch `KeyboardInterrupt` and save `PAUSED`.
+  - The committed tests use a stand-in driver and child. They check that Ctrl-C reaches the whole
+    group; they do not run Spec Kit itself.
+- **Tests:** `test_stop_watch.py`, 10 tests.
+
+### T036 finding 11: a builder-mode merge crashed with "Argument list too long" (11 Dec 2026)
+
+- **Reported by the coordinator:** F-034's run `F-034-20261210T111148-1f0e` (builder mode, a
+  606-commit merge of the base) crashed after the revise round succeeded:
+  `OSError: [Errno 7] Argument list too long: git`, from `finish_builder_merge` in `commit_wip`.
+- **Cause (Observed in the code):** `commit_wip` gave git the commit message as one argument
+  (`-m <message>`), and the message named every changed file. About 1,960 names went over Linux's
+  limit of 128 KiB on a single argument. macOS has no such limit, so the laptop tests passed.
+- **Fix:**
+  - The message goes to git on stdin (`commit -F -`), so its length has no limit.
+  - It names at most 200 files (`MESSAGE_FILE_LIMIT`), then "and N more". Git itself still
+    records every file.
+  - No code reads the list back.
+- **Test (failing first, with F-034's own error):**
+  `test_fr14_a_wip_commit_of_thousands_of_files_names_200_and_keeps_them_all`.
+  - It commits 3,000 files, about 240 KB of names.
+  - A fixture makes `subprocess.run` refuse an argument over the Linux limit, as the job's Linux
+    does.
+- **Not recovered:** F-034's revise work existed only in that job's container. The progress thread
+  uploads logs, not the repository.
+- **Needs an image rebuild** (owner). Until then, the coordinator merges big bases on the laptop and
+  sends no cloud run with `--merge`.
+
+### T036 finding 6: an exported SDD_HOME (10 Dec 2026)
+
+- **What happened (Observed by the coordinator):** `SDD_HOME=/private/tmp/sdd-cloud-probe`,
+  left exported from the phase 1 probe, sent `sdd.py reject` to the probe copy without a warning.
+- **sdd-cloud itself is not affected (Observed in the code):** every driver call it makes sets
+  `SDD_HOME` to the repository it runs in (`cli.py`, `driver_status` and `driver_command`).
+- **The T036 helper** (`.local/`, git-ignored) now stops before any step when `SDD_HOME` names a
+  folder other than `$SDD_MAIN`, and says `unset SDD_HOME`. Checked with scratch folders: empty,
+  the same folder and a link to it carry on; another folder, or one that does not exist, stops.
+- **Not changed (for a person):** `tools/sdd.py` is human-owned, so a direct
+  `uv run tools/sdd.py ...` still follows `SDD_HOME` without a warning.
 
 ### T036 finding: the job's status check after a stage (9 Dec 2026)
 

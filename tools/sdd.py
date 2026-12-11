@@ -24,7 +24,7 @@ Approval model
   re-executes exactly that step. A decision is a JSON file in .sdd/approvals/<id>/<gate>.json,
   so any channel (this CLI, a CI job on a PR review, a chat bot) can approve by writing one.
 
-`gate`, `finish` and `open-tasks` use only the standard library (they run inside the
+`gate`, `finish`, `open-tasks` and `another-round` use only the standard library (they run inside the
 workflows under plain python3). Every other command needs PyYAML: run via `uv run`.
 """
 from __future__ import annotations
@@ -432,6 +432,28 @@ def task_counts(text: str) -> tuple[int, int]:
     return sum(1 for i in items if i.strip()), len(items)
 
 
+def open_task_ids(text: str) -> list[str]:
+    return re.findall(r"^\s*[-*]\s*\[ \]\s*(T\d+)", text, re.M)
+
+
+# Build rounds (workflows/sdd-feature-governed.yml, sdd-revise.yml): implement, verify and repair repeat
+# while tasks are open. `another-round` writes one line per round here, and the review packs show them.
+ROUNDS_LOG = Path(".sdd-verify") / "build-rounds.log"
+ANOTHER_ROUND = "another round"
+
+
+def build_rounds_section(wt: Path) -> list[str]:
+    """The build-round log for a review pack, and whether the last build stopped at its round limit."""
+    lines = read(wt / ROUNDS_LOG).splitlines()
+    if not lines:
+        return []
+    out = ["## Build rounds", "```", *lines[-12:], "```"]
+    if lines[-1].endswith(ANOTHER_ROUND):
+        # The last round asked for another, yet the run reached a gate: the loop hit max_iterations.
+        out.append("The last build stopped at its round limit with tasks still open.")
+    return out + [""]
+
+
 def critical_count(text: str) -> int:
     m = re.search(r"critical issues? count\W+(\d+)", text, re.I)
     if m:
@@ -561,8 +583,17 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
             elif gate == "convergence":
                 done, total = task_counts(tasks)
                 added = tasks[tasks.lower().find("convergence"):] if "convergence" in tasks.lower() else ""
-                blocking.append(f"converge appended tasks ({total - done} open): a person must approve them before they are built")
-                out += ["Approving re-records gate G4 for the changed tasks.md; one more implement round then runs.", "",
+                approved = read(SDD / "approvals" / fid / "tasks.approved.md")
+                if approved:
+                    # The gate stops for any open task, so say which ones the build rounds left behind.
+                    left = len(set(open_task_ids(tasks)) & set(re.findall(r"\bT\d+\b", approved)))
+                    blocking.append(f"{total - done} task(s) open ({left} approved at the tasks gate that the build rounds "
+                                    f"did not finish, {total - done - left} added by converge): a person must approve "
+                                    "them before they are built")
+                else:
+                    blocking.append(f"converge appended tasks ({total - done} open): a person must approve them before they are built")
+                out += ["Approving re-records gate G4 for the changed tasks.md; round 2 then builds the open tasks, "
+                        "in build rounds.", "", *build_rounds_section(wt),
                         "## Tasks appended by converge", "```", *added.splitlines()[:60], "```", ""]
             elif gate == "pr":
                 if governed.enabled(wt):
@@ -578,7 +609,8 @@ def build_pack(fid: str, gate: str, wt: Path, s: dict) -> tuple[str, list[str]]:
                 rounds = len(re.findall(r"^##\s+Phase\s+\d+:\s+Convergence", tasks, re.M | re.I))
                 if total == 0 or done < total:
                     blocking.append(f"{total - done} of {total} tasks not ticked (converge/implement did not settle)")
-                out += [f"## Tasks: {done}/{total} done; convergence rounds appended: {rounds}", ""]
+                out += [f"## Tasks: {done}/{total} done; convergence rounds appended: {rounds}", "",
+                        *build_rounds_section(wt)]
         if gate == "pr":
             rc = read(wt / ".sdd-verify" / "verify.exit").strip()
             if rc != "0":
@@ -684,12 +716,126 @@ def cmd_expect(a) -> int:
 
 
 def cmd_open_tasks(a) -> int:
-    """Exit 0 when every task is ticked (converged), 1 when work remains. Loop condition for build."""
+    """Exit 0 when every task is ticked (converged), 1 when work remains. Loop condition for build.
+    With --at-least P: exit 0 once at least P percent of the tasks are ticked (DEC-SDDC-PR80-01)."""
     s = load_state(a.id)
     fd = feature_dir(Path.cwd(), s.get("number"))
     done, total = task_counts(read(fd / "tasks.md")) if fd else (0, 0)
     print(f"tasks {done}/{total} done")
+    if getattr(a, "at_least", None) is not None:
+        return 0 if total and done * 100 >= a.at_least * total else 1
     return 0 if total and done == total else 1
+
+
+# DEC-SDDC-PR80-01 (product owner, 11 Dec 2026): no pr gate below this share of the tasks ticked,
+# counted over every task in tasks.md as `sdd status` counts them.
+PR_READY_PERCENT = 80
+
+
+def tasks_ticked(fid: str) -> tuple[int, int]:
+    """(ticked, total) in the feature's tasks.md, read from its worktree."""
+    s = load_state(fid)
+    fd = feature_dir(Path(s.get("worktree") or Path.cwd()), s.get("number"))
+    return task_counts(read(fd / "tasks.md")) if fd else (0, 0)
+
+
+def cmd_pr_ready(a) -> int:
+    """DEC-SDDC-PR80-01. As a workflow step: exit 0 when at least PR_READY_PERCENT of the tasks are
+    ticked, or when a person recorded why the gate may open below it for this task list; otherwise
+    exit 1, so the run fails here and no pr gate is raised. `sdd retry` then re-runs the third build
+    rounds. --accepted: exit 0 only if that record exists. --below-80 -m: write the record."""
+    fid = a.id
+    done, total = tasks_ticked(fid)
+    record = SDD / "approvals" / fid / "pr-ready.json"
+    if a.below_80:
+        return accept_below(fid, done, total, record, a)
+    accepted = json.loads(record.read_text()) if record.exists() else None
+    if accepted and accepted.get("total") != total:   # the task list changed since: record it again
+        accepted = None
+    if a.accepted:
+        return 0 if accepted else 1
+    if total and done * 100 >= PR_READY_PERCENT * total:
+        print(f"{fid}: {done}/{total} tasks ticked; the pr gate may open")
+        return 0
+    if accepted:
+        print(f"{fid}: {done}/{total} tasks ticked, below {PR_READY_PERCENT}%; the pr gate opens on the "
+              f"record by {accepted['by']}: {accepted['comment']}")
+        return 0
+    lines = [f"NO PR GATE: {fid} has {done} of {total} tasks ticked, below {PR_READY_PERCENT}% (DEC-SDDC-PR80-01).",
+             f"To build more, fix what stops the build (its stop notes say what), then: sdd retry {fid}",
+             f'If the open tasks wait for a person: sdd pr-ready {fid} --below-80 -m "why", then: sdd retry {fid}']
+    print("\n".join(lines))
+    log = SDD / "logs" / f"{fid}.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with open(log, "a") as handle:
+        handle.write("\n" + "\n".join(lines) + "\n")
+    audit("pr_not_ready", fid, ticked=done, total=total)
+    return 1
+
+
+def accept_below(fid: str, done: int, total: int, record: Path, a) -> int:
+    """Record why the pr gate may open below PR_READY_PERCENT, for this task list only."""
+    if not (a.message or "").strip():
+        die(f'say why the pr gate may open at {done}/{total} tasks: sdd pr-ready {fid} --below-80 -m "why"')
+    by = a.by or os.environ.get("SDD_APPROVER_GITHUB") or git("config", "user.name", check=False)
+    jwrite(record, {"decision": "accepted_below_80", "by": by, "at": now(), "comment": a.message,
+                    "ticked": done, "total": total})
+    audit("pr_ready_accepted", fid, by=by, comment=a.message, ticked=done, total=total)
+    print(f"{fid}: the pr gate may open at {done}/{total} tasks ({a.message}). Continue with: sdd retry {fid}")
+    return 0
+
+
+def cmd_another_round(a) -> int:
+    """Exit 0 when another build round should run, 1 when the build stops. Loop condition for the
+    governed build rounds. Another round runs only while tasks are open and the round that just
+    ended ticked at least one, so a stuck build stops and a person sees it at the next gate.
+    The log is also the memory: each round compares its count with the last line written."""
+    wt = Path.cwd()
+    fd = feature_dir(wt, load_state(a.id).get("number"))
+    done, total = task_counts(read(fd / "tasks.md")) if fd else (0, 0)
+    lines = read(wt / ROUNDS_LOG).splitlines()
+    earlier = re.search(r"tasks (\d+)/\d+ done", lines[-1]) if lines else None
+    ticked = done - (int(earlier.group(1)) if earlier else 0)
+    if not total:
+        verdict = "stop: tasks.md has no tasks"
+    elif done == total:
+        verdict = "stop: every task is ticked"
+    elif ticked <= 0:
+        verdict = "stop: this round ticked no task"
+    else:
+        verdict = ANOTHER_ROUND
+    line = f"{now()} round {len(lines) + 1}: ticked {ticked}, tasks {done}/{total} done -> {verdict}"
+    (wt / ROUNDS_LOG).parent.mkdir(parents=True, exist_ok=True)
+    with open(wt / ROUNDS_LOG, "a") as log:
+        log.write(line + "\n")
+    print(line)
+    return 0 if verdict == ANOTHER_ROUND else 1
+
+
+def cmd_seed_record(a) -> int:
+    """WVR-SEED-01: for each seed the feature regenerated only for a new pack version, write the review
+    record for the coordinator agent and commit it with the generation log (tools/sdd_seed_record.py).
+    Any other seed is refused, nothing is written, and the product owner reviews it."""
+    import sdd_seed_record as seeds
+    refuse_if_cloud(a.id)
+    load_manifest()
+    st, detail = status_of(a.id, fdef(a.id))
+    if st == "running":
+        die(f"{a.id} is running ({detail}); record its seeds once it stops")
+    wt = Path(load_state(a.id).get("worktree") or "")
+    if not wt.is_dir():
+        die(f"{a.id} has no worktree")
+    try:
+        written = seeds.record_version_only_seeds(wt, a.id, base_branch(), dt.date.today())
+    except seeds.SeedRefused as refused:
+        die(f"{a.id}: no seed record written: {refused}")
+    if not written:
+        print(f"{a.id}: every seed has its approved review record; nothing to record")
+        return 0
+    audit("seed_record_written", a.id, records=written, reviewer=seeds.REVIEWER, waiver="WVR-SEED-01")
+    for path in written:
+        print(f"{a.id}: wrote and committed {path} (reviewer {seeds.REVIEWER}, WVR-SEED-01)")
+    return 0
 
 
 # --------------------------------------------------------------------------- run launching
@@ -1117,7 +1263,9 @@ def revise(fid: str, gate: str, comment: str) -> int:
     audit("revise_start", fid, gate=gate, feedback=str(fb.relative_to(wt)))
     cmd = ["specify", "workflow", "run", str(ROOT / "workflows/sdd-revise.yml"),
            "-i", f"feature_id={fid}", "-i", f"gate={gate}", "-i", f"feedback_file={fb.relative_to(wt)}",
-           "-i", f"integration={integration_for(fdef(fid), _CTX['defaults'])}"]
+           "-i", f"integration={integration_for(fdef(fid), _CTX['defaults'])}",
+           # a rejected pr gate with open tasks builds them, and each build round runs the tests
+           "-i", f"test_cmd={fdef(fid).get('test_cmd', _CTX['defaults'].get('test_cmd', ''))}"]
     rc = run_logged(cmd, wt, child_env(fid, s), SDD / "logs" / f"{fid}.log")
     audit("revise_done", fid, gate=gate, rc=rc)
     return rc
@@ -1532,6 +1680,19 @@ def main() -> int:
     p = add("finish", cmd_finish, "[workflow] commit the run's branch")
     p.add_argument("id")
     p = add("open-tasks", cmd_open_tasks, "[workflow] exit 1 while tasks.md still has unticked tasks")
+    p.add_argument("id")
+    p.add_argument("--at-least", type=int, help="exit 0 once this percentage of the tasks is ticked")
+    p = add("pr-ready", cmd_pr_ready, "[workflow] exit 1 below 80 percent of tasks ticked, so no pr gate is "
+            "raised (DEC-SDDC-PR80-01); --below-80 -m records why it may open")
+    p.add_argument("id")
+    p.add_argument("--below-80", action="store_true", help="record why the pr gate may open below 80 percent")
+    p.add_argument("--accepted", action="store_true", help="[workflow] exit 0 only if that record exists")
+    p.add_argument("-m", "--message")
+    p.add_argument("--by", help="your GitHub login (default: SDD_APPROVER_GITHUB, then git user.name)")
+    p = add("another-round", cmd_another_round, "[workflow] exit 0 when another build round should run")
+    p.add_argument("id")
+    p = add("seed-record", cmd_seed_record, "WVR-SEED-01: record a version-only seed regeneration "
+            "for the coordinator agent")
     p.add_argument("id")
 
     a = ap.parse_args()

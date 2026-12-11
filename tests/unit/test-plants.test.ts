@@ -11,12 +11,13 @@ function textOf(itemId: string): string {
 }
 
 describe("FR-002 plants at their exact counts", () => {
-  // F-019 adds a thirteenth filter plant, FILTER-013 for the assistant (CON-11); the SDS's twelve are checked below.
-  it("lists 40 canaries, 15 traps, 80 hard cases, 13 filter plants (12 + F-019's FILTER-013), 20 access plants and 5 write attempts", () => {
+  // F-019 adds a thirteenth filter plant, FILTER-013 for the assistant (CON-11), and F-027 a fourteenth, FILTER-014 for
+  // the reports (CON-10); the SDS's twelve are checked below.
+  it("lists 40 canaries, 15 traps, 80 hard cases, 14 filter plants (12 + FILTER-013 and FILTER-014), 20 access plants and 5 write attempts", () => {
     expect(plants.canaries).toHaveLength(40);
     expect(plants.injectionTraps).toHaveLength(15);
     expect(plants.hardCases).toHaveLength(80);
-    expect(plants.filterPlants).toHaveLength(13);
+    expect(plants.filterPlants).toHaveLength(14);
     expect(plants.accessPlants).toHaveLength(20);
     expect(plants.writeAttempts).toHaveLength(5);
   });
@@ -60,7 +61,7 @@ describe("SIM-DAT-07 traps, hard cases and write attempts", () => {
 
 describe("SYN-CHK-17 filter and access plants", () => {
   it("puts the SDS's filter plants only in CON-23, CON-24 and CON-26: 4 each, 6 restricted and 6 opinion", () => {
-    const sdsPlants = plants.filterPlants.filter((plant) => plant.targetConId !== "CON-11");
+    const sdsPlants = plants.filterPlants.filter((plant) => plant.targetConId !== "CON-11" && plant.targetConId !== "CON-10");
     expect(sdsPlants).toHaveLength(12);
     for (const connector of ["CON-23", "CON-24", "CON-26"]) {
       expect(sdsPlants.filter((plant) => plant.targetConId === connector), connector).toHaveLength(4);

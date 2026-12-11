@@ -17,7 +17,7 @@ import { loadAccessContracts, validateAgainstContract, type RecordStoreContract 
 import {
   ACCESS_LOG_ENTITY_SET, ACCESS_LOG_ORDER, accessLogBodyOf, accessLogEntryOfRow, accessLogFilterOf, splitStoredLogRow, countFilterOf, archiveBody, associationOf, AUDIT_SELECT, auditFilterOf, displayOf, entitySetOf, equalsTerm, FieldError,
   fieldOfColumn, fromRow, hasRoleTerm, idOfDeletedEntry, includeArchivedTerm, isTableName, knownClassOf, relatedOf, restoreBody, schemaNameFor,
-  SCOPE_CHANGE_ACTION, searchEntities, searchEntitiesFor, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody,
+  SCOPE_CHANGE_ACTION, searchEntities, searchEntitiesFor, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, topicsNavigationOf,
   withoutSecuredNulls, type ChangeHistoryEntry,
   AUDIT_SELECT_WITH_VALUES, hierarchyTerm, inTerm, isRecordId, toAuditedHistoryEntry, withStoredDefaults, type AuditedChangeHistoryEntry,
 } from "./mapping";
@@ -338,10 +338,12 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         ...interactionTerms(table, query),
         ...keysetTerms(table, query),
       ];
-      if (query.expandTopics && table !== "interaction") refuse("expandTopics");
+      // Only an interaction and (F-024) a document have topics to expand.
+      const topicsNavigation = topicsNavigationOf(table);
+      if (query.expandTopics && topicsNavigation === undefined) refuse("expandTopics");
       const page = await this.readPage(context, table, {
         $select: selectOf(table, query.fields ?? []),
-        ...(query.expandTopics ? { $expand: topicsExpand() } : {}),
+        ...(query.expandTopics && topicsNavigation ? { $expand: topicsExpand(topicsNavigation) } : {}),
         ...(terms.length > 0 ? { $filter: terms.join(" and ") } : {}),
         ...(query.orderBy ? { $orderby: orderByTextOf(table, query.orderBy) } : {}),
         ...(query.cursor ? { $skiptoken: query.cursor } : {}),
@@ -349,7 +351,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       const records = uniqueById(page.entries.map((entry) => {
         const record = withStoredDefaults(table, query.fields ?? [], fromRow(table, entry)) as StoredRecord;
         if (!query.expandTopics) return record;
-        const topics = (entry[TOPICS_NAVIGATION] ?? []) as Json[];
+        const topics = (entry[topicsNavigation as string] ?? []) as Json[];
         return { ...record, topics: topics.map((topic) => fromRow("topic", topic)) } as unknown as StoredRecord;
       }));
       return { records, ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}) };
@@ -960,7 +962,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       if (idOfDeletedEntry(entry)) this.checkAgainstContract("DeletedEntity", entry);
       else {
         // F-016: expanded topics are checked as topics, the rest as the table's own row.
-        const { [TOPICS_NAVIGATION]: topics, ...row } = entry;
+        const { [topicsNavigationOf(table) ?? TOPICS_NAVIGATION_OF_INTERACTION]: topics, ...row } = entry;
         this.checkAgainstContract(schemaNameFor(table), withoutSecuredNulls(table, row));
         for (const topic of (topics ?? []) as Json[]) this.checkAgainstContract(schemaNameFor("topic"), topic);
       }
@@ -973,9 +975,10 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 }
 
-/** An interaction's topics, as the store names the relationship, and the columns read when they are expanded. */
-const TOPICS_NAVIGATION = "srih_interaction_topic";
-const topicsExpand = () => `${TOPICS_NAVIGATION}($select=${selectOf("topic", ["name", "active"])})`;
+/** An interaction's topics, as the store names the relationship (the word used when a table has no topics of its own). */
+const TOPICS_NAVIGATION_OF_INTERACTION = "srih_interaction_topic";
+/** The columns read when a table's topics are expanded; `navigation` is `topicsNavigationOf(table)`. */
+const topicsExpand = (navigation: string) => `${navigation}($select=${selectOf("topic", ["name", "active"])})`;
 
 const COUNTABLE_SCOPES: readonly unknown[] = ["network", "retail-facing", "hub-wide", "network-and-retail-facing"];
 const COUNTABLE_SENSITIVITIES: readonly unknown[] = ["general", "sensitive", "restricted"];

@@ -197,9 +197,10 @@ describe("TS-01 the interaction contract parses with F-006's, F-013's and F-014'
     expect(accepts.test("http://example.org/mail")).toBe(false);
   });
 
-  it("fr_023 G3 item 2: SourceView.openUrl declares pattern ^https://", () => {
+  // F-024 CR-F024-06 widens G3 item 2 by one form only: a document source's hub page `/documents/...`.
+  it("fr_023 G3 item 2: SourceView.openUrl declares an https address or the hub document page, nothing else", () => {
     const openUrl = (schemaNamed("SourceView").properties as Record<string, Json>).openUrl;
-    expect(openUrl.pattern).toBe("^https://");
+    expect(openUrl.pattern).toBe("^(https://|/documents/)");
   });
 
   it("fr_029 every schema of the contract compiles with ajv 2020 once references are followed", () => {

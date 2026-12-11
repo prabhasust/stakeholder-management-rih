@@ -6,6 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
+import { loadAccountabilityPlan } from "../../data/synthetic/accountability-layout";
 import { createRiskItems } from "../../data/synthetic/risk-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
@@ -55,13 +56,19 @@ describe("T013 the risks of the pack (FR-026 items 2 to 4)", () => {
     }
   });
 
-  it("fr_026 holds the 16 named risks, 59 risks in all, exactly 3 of them escalated", () => {
+  it("fr_026 holds the 16 named risks, 59 risks in all, exactly 3 of them escalated (and F-026's own escalated risk)", () => {
     const ids = new Set(NAMED_CASES.map((caseId) => riskOf(caseId).srih_riskid));
     expect(ids.size).toBe(16);
     expect(newRiskRecords()).toHaveLength(41);
-    expect(rowsOf("srih_risks")).toHaveLength(59);
+    // F-026 adds 6 risks of its own (accountability-plan.json): 65 = 59 + 6 at pack 2.17.0.
+    expect(rowsOf("srih_risks")).toHaveLength(65);
     const escalated = rowsOf("srih_risks").filter((row) => row.srih_escalated === true);
-    expect(escalated.map((row) => row.srih_riskid).sort()).toEqual(["RSK-ESC-ELT", "RSK-ESC-BOARD", "RSK-ESC-RECENT"].map((caseId) => riskOf(caseId).srih_riskid).sort());
+    // The escalated risks of F-026 are the plan's `escalated` cases (ACV-RSK-ESC), found by their plan title.
+    const accountabilityTitles = new Set(loadAccountabilityPlan().cases.filter((one) => one.type === "risk" && one.escalated).map((one) => one.title));
+    const accountabilityEscalated = escalated.filter((row) => accountabilityTitles.has(String(row.srih_title)));
+    expect(accountabilityEscalated).toHaveLength(accountabilityTitles.size);
+    expect(escalated.filter((row) => !accountabilityEscalated.includes(row)).map((row) => row.srih_riskid).sort())
+      .toEqual(["RSK-ESC-ELT", "RSK-ESC-BOARD", "RSK-ESC-RECENT"].map((caseId) => riskOf(caseId).srih_riskid).sort());
     expect(new Set(escalated.map((row) => row.srih_escalatedto))).toEqual(new Set(["elt", "board"]));
     for (const row of escalated) expect(row._srih_escalatedby_value && row.srih_escalatedon).toBeTruthy();
   });

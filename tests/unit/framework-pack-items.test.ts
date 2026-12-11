@@ -14,7 +14,11 @@ import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms
 import { createInteractionItems } from "../../data/synthetic/interaction-items";
 import { createRiskItems } from "../../data/synthetic/risk-items";
 import { createCaptureItems } from "../../data/synthetic/capture-items";
+import { createRelationshipItems } from "../../data/synthetic/relationship-items";
 import { createCommitmentItems } from "../../data/synthetic/commitment-items";
+import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
+import { hubUsers } from "../support/register-pack";
+import { publicSourcePackItems } from "../helpers/public-sources-data";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -91,14 +95,30 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // `assistant.suggestedQuestions` setting row, F-016 its interaction items and F-023 its risk register rows, each
     // time last (SYN-SEED-01). F-041 then appends its SaaS webhook events, last again. The framework items come right
     // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
-    // those (FR-032; F-018 merged first, so F-021's items follow its capture cases).
+    // those (FR-032; F-018 merged first, so F-021's items follow its capture cases). F-025 then appends its assessments,
+    // owner assignments and the interactions its stale cases need, last again (F-021 merged first). F-026 then adds its
+    // 22 accountability cases, last again (FR-018, SYN-SEED-01; F-025 merged first). F-037 then adds its public-feed and
+    // consultation items, last again (SYN-SEED-01; F-024 and F-027 merged first); they are the items of the four new kinds.
     // F-020 then appends the capture items of the pack's own sources (hard cases, traps, the canary: ids PACK-CAI-<n> after
-    // F-018's plan items), last again; they are taken off the end before F-021's items are checked.
+    // F-018's plan items), last again (F-037 merged first); they are taken off the end before F-037's items are checked.
     const builtItems = builtLocalPack().pack.items;
     let f020Count = 0;
     while (/^PACK-CAI-\d+$/.test(builtItems[builtItems.length - 1 - f020Count].itemId)) f020Count += 1;
     expect(f020Count, "F-020's capture items are the last items").toBeGreaterThan(0);
-    const packItems = builtItems.slice(0, builtItems.length - f020Count);
+    const everyPackItem = builtItems.slice(0, builtItems.length - f020Count);
+    const publicSourceIds = publicSourcePackItems().map((item) => item.itemId);
+    expect(everyPackItem.slice(-publicSourceIds.length).map((item) => item.itemId)).toEqual(publicSourceIds);
+    const accountabilityIds = createAccountabilityItems(hubUsers() as never).map((item) => item.itemId);
+    // F-024 then appends its document items (files, their labels and audit events, and the hub records), last again; they
+    // all follow F-026's accountability items (F-025 and F-026 merged first).
+    const lastAccountabilityAt = everyPackItem.findIndex((item) => item.itemId === accountabilityIds[accountabilityIds.length - 1]);
+    expect(everyPackItem.length - (lastAccountabilityAt + 1)).toBeGreaterThan(500);
+    const allPackItems = everyPackItem.slice(0, lastAccountabilityAt + 1);
+    expect(allPackItems.slice(-accountabilityIds.length).map((item) => item.itemId)).toEqual(accountabilityIds);
+    const withRelationships = allPackItems.slice(0, -accountabilityIds.length);
+    const relationshipIds = createRelationshipItems().map((item) => item.itemId);
+    expect(withRelationships.slice(-relationshipIds.length).map((item) => item.itemId)).toEqual(relationshipIds);
+    const packItems = withRelationships.slice(0, -relationshipIds.length);
     const commitmentIds = createCommitmentItems().map((item) => item.itemId);
     expect(packItems.slice(-commitmentIds.length).map((item) => item.itemId)).toEqual(commitmentIds);
     const withCapture = packItems.slice(0, -commitmentIds.length);
