@@ -82,8 +82,12 @@ laptop_only: []                            # spec FR-58, Q13: empty since the ow
 # shards + 1 tasks, so gate_suite_shards in the Terraform must say the same number. {shard}, {shards},
 # {report} and {specs} are filled in by the job. The browser specs are the feature's new or changed
 # specs under browser_folder and the smoke set of WVR-E2E-01 (prompts/implement-guardrails.md).
+# deadline_minutes (T097): a task stops its command this long after it started and stores what it has, so a
+# shard that hangs still reports. Keep it under the job's timeout (gate_suite_timeout, 1800s in the Terraform),
+# with a minute to store the results: F-037's slowest shard took 1,694 s (11 Dec 2026).
 gate_suite:
   shards: 8
+  deadline_minutes: 29
   setup: npm ci --silent
   unit: npx vitest run --shard={shard}/{shards} --reporter=default --reporter=json --outputFile.json={report}
   browser: npx playwright test --config tests/e2e/playwright.config.ts {specs}

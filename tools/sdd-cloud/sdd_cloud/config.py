@@ -29,6 +29,7 @@ SECONDS_PER_UNIT = {"h": 3600, "m": 60}
 
 # Spec FR-59: the gate suite's settings, and the placeholders the job fills in each command.
 GATE_SUITE_KEYS = ("shards", "setup", "unit", "browser", "browser_folder", "browser_always")
+GATE_SUITE_OPTIONAL_KEYS = ("deadline_minutes",)
 GATE_SUITE_PLACEHOLDERS = {"unit": ("{shard}", "{shards}", "{report}"), "browser": ("{specs}",)}
 DURATION_PATTERN = re.compile(r"^(\d+)([hm])$")
 
@@ -159,7 +160,7 @@ def read_gate_suite(settings: dict | None) -> dict | None:
     missing = [key for key in GATE_SUITE_KEYS if key not in settings]
     if missing:
         raise ConfigError(f"gate_suite in sdd-cloud.yaml is missing {', '.join(missing)}. Add it (spec FR-59).")
-    unknown = [key for key in settings if key not in GATE_SUITE_KEYS]
+    unknown = [key for key in settings if key not in GATE_SUITE_KEYS + GATE_SUITE_OPTIONAL_KEYS]
     if unknown:
         raise ConfigError(f"gate_suite in sdd-cloud.yaml has an unknown key '{unknown[0]}'. Remove it or fix its spelling.")
     shards = settings["shards"]
@@ -169,6 +170,10 @@ def read_gate_suite(settings: dict | None) -> dict | None:
         absent = [placeholder for placeholder in placeholders if placeholder not in str(settings[key])]
         if absent:
             raise ConfigError(f"gate_suite {key} must contain {', '.join(absent)}, which the job fills in.")
+    deadline = settings.get("deadline_minutes")
+    if deadline is not None and (isinstance(deadline, bool) or not isinstance(deadline, (int, float)) or deadline <= 0):
+        raise ConfigError(f"gate_suite deadline_minutes is '{deadline}': it must be a number of minutes above 0, "
+                          "under the job's timeout (T097).")
     return {**settings, "browser_always": list(settings["browser_always"])}
 
 

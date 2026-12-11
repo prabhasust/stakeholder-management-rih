@@ -9,8 +9,11 @@ commands here are stand-ins (fixtures/stand-in-suite), as the stage tests use a 
 import json
 import os
 import secrets
+import signal
 import subprocess
 import sys
+import time
+from pathlib import Path
 
 import pytest
 import yaml
@@ -22,8 +25,9 @@ from test_round_trip import ENTRYPOINT
 from sdd_cloud.backends.localfs import FolderObjectStore
 from sdd_cloud.cli import main
 from sdd_cloud.config import ConfigError, load_config
-from sdd_cloud.gate_suite import (SUITE_JOB, SuiteRefused, browser_specs, latest_suite, report_text, start_suite,
-                                  suite_report, task_part, unit_command)
+from sdd_cloud.gate_suite import (PROGRESS_REPORTER, SUITE_JOB, SuiteRefused, browser_specs, latest_suite,
+                                  memory_in_use, read_progress, report_text, start_suite, suite_report, task_part,
+                                  unit_command)
 
 STAND_INS = FIXTURES / "stand-in-suite"
 ALWAYS = ["sign-in.spec.ts", "shell-frame.spec.ts"]
@@ -94,10 +98,10 @@ def run_task(tmp_path, bucket, suite_id: str, index: int, count: int, token: str
     return subprocess.run([sys.executable, str(ENTRYPOINT)], capture_output=True, text=True, env=env)
 
 
-def started_suite(tmp_path, **feature):
+def started_suite(tmp_path, settings: dict | None = None, **feature):
     """A suite of 2 shards started from a laptop repository. Returns (repo, store, runner, suite id)."""
     repo, _ = laptop_with_feature(tmp_path, **feature)
-    config = write_settings(repo, gate_suite_settings(shards=2))
+    config = write_settings(repo, {**gate_suite_settings(shards=2), **(settings or {})})
     store, runner = FolderObjectStore(tmp_path / "bucket"), FakeJobRunner()
     start_suite(repo, FEATURE_ID, config, store, runner)
     return repo, store, runner, runner.runs[0]["overrides"]["SDD_GATE_SUITE"]
@@ -125,7 +129,8 @@ def test_fr59_the_gate_suite_settings_are_read_from_sdd_cloud_yaml(tmp_path):
 
 
 @pytest.mark.parametrize("change", [{"shards": 0}, {"shards": "eight"}, {"unit": "npx vitest run"},
-                                    {"browser": "npx playwright test"}, {"setup": None}])
+                                    {"browser": "npx playwright test"}, {"setup": None},
+                                    {"deadline_minutes": 0}, {"deadline_minutes": "soon"}])
 def test_fr59_gate_suite_settings_that_cannot_work_are_refused(tmp_path, change):
     settings = {key: value for key, value in {**gate_suite_settings(), **change}.items() if value is not None}
 
@@ -287,6 +292,158 @@ def test_fr59_a_unit_task_without_a_report_gives_incomplete(tmp_path):
     store.put_bytes(f"gate-suite/{suite_id}/task-1/result.json", json.dumps({**result, "files": None}).encode())
 
     assert suite_report(store, suite_id)["verdict"] == "incomplete"
+
+
+# A shard that hangs, is killed or is stopped (T097) ---------------------------------------------------------
+# The coordinator, after F-037's first real suite (11 Dec 2026): three of eight shards never reported, so 512 files had
+# no result and nothing said which, or where those shards stopped.
+
+# With 2 shards, shard 1 runs files 0, 2 and 4: a passes, c hangs (sleeps 20 s), e never starts. Shard 2 runs b and d.
+HANGING = """packages/a.test.ts passed 2
+packages/b.test.ts passed 30
+apps/c.test.ts hangs 20
+apps/d.test.ts passed 1
+tests/e.test.ts passed 12
+"""
+
+
+def start_task(tmp_path, bucket, suite_id: str, index: int, count: int) -> subprocess.Popen:
+    """One task of the sdd-gate-suite job, running, in its own process group so a test can kill it as Cloud Run would."""
+    env = {key: value for key, value in os.environ.items() if not key.startswith(("SDD_", "CLOUD_RUN_"))}
+    env.update(SDD_JOB_KIND="gate-suite", SDD_GATE_SUITE=suite_id, CLOUD_RUN_TASK_INDEX=str(index),
+               CLOUD_RUN_TASK_COUNT=str(count), CLOUD_RUN_EXECUTION="sdd-gate-suite-x7k2p",
+               SDD_CLOUD_FOLDER=str(bucket), SDD_CLOUD_WORK=str(tmp_path / f"job-work-{index}"),
+               HOME=str(tmp_path / "job-user"))
+    return subprocess.Popen([sys.executable, str(ENTRYPOINT)], env=env, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, text=True, start_new_session=True)
+
+
+def running_in_progress(store, suite_id: str, index: int) -> list:
+    """The files the task's last uploaded progress says were running, or none yet."""
+    key = f"gate-suite/{suite_id}/task-{index}/progress.json"
+    if key not in store.list(key):
+        return []
+    return [item["file"] for item in json.loads(store.read(key)[0])["running"]]
+
+
+def wait_for(check, seconds: float = 40):
+    ends = time.monotonic() + seconds
+    while time.monotonic() < ends:
+        found = check()
+        if found:
+            return found
+        time.sleep(0.2)
+    raise AssertionError(f"nothing after {seconds} s")
+
+
+def no_result(report: dict) -> list:
+    return [(item["file"], item["running"]) for item in report["no_result"]]
+
+
+def test_fr59_a_shard_that_hangs_stops_at_its_deadline_and_names_the_files_with_no_result(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path, settings={"deadline_minutes": 0.05}, suite_files=HANGING)
+
+    run_every_task(tmp_path, store, suite_id)     # every task exits 0: the hanging one at its 3-second deadline
+
+    result = result_of(store, suite_id, 0)
+    assert result["stopped"] == "deadline"
+    assert [item["file"] for item in result["files"]] == ["packages/a.test.ts"]
+    report = suite_report(store, suite_id)
+    assert report["verdict"] == "incomplete"
+    assert no_result(report) == [("apps/c.test.ts", True), ("tests/e.test.ts", False)]
+    assert any("deadline" in note and "apps/c.test.ts" in note for note in report["notes"])
+    assert "## Files with no result" in report_text(report) and "`tests/e.test.ts`" in report_text(report)
+
+
+def test_fr59_a_shard_killed_outright_leaves_its_last_progress_and_log(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path, settings={"deadline_minutes": 0.5}, suite_files=HANGING)
+    task = start_task(tmp_path, store.folder, suite_id, 0, 3)
+
+    wait_for(lambda: "apps/c.test.ts" in running_in_progress(store, suite_id, 0))
+    os.killpg(task.pid, signal.SIGKILL)            # as a container killed for memory: no handler runs
+    task.wait()
+
+    report = suite_report(store, suite_id)
+    assert report["tasks"][0]["state"] == "started" and report["verdict"] == "incomplete"
+    assert ("apps/c.test.ts", True) in no_result(report) and ("tests/e.test.ts", False) in no_result(report)
+    assert any("last heard" in note and "apps/c.test.ts" in note for note in report["notes"])
+    assert "apps/c.test.ts" in store.read(f"gate-suite/{suite_id}/task-0/log.txt")[0].decode()
+
+
+def test_fr59_a_shard_cloud_run_stops_says_so_and_names_the_files_with_no_result(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path, settings={"deadline_minutes": 0.5}, suite_files=HANGING)
+    task = start_task(tmp_path, store.folder, suite_id, 0, 3)
+
+    wait_for(lambda: "apps/c.test.ts" in running_in_progress(store, suite_id, 0))
+    os.kill(task.pid, signal.SIGTERM)              # as Cloud Run stops a task
+
+    assert task.wait(timeout=30) == 0, task.stdout.read()
+    assert result_of(store, suite_id, 0)["stopped"] == "SIGTERM"
+    report = suite_report(store, suite_id)
+    assert ("apps/c.test.ts", True) in no_result(report)
+    assert any("SIGTERM" in note for note in report["notes"])
+
+
+def test_fr59_a_worker_killed_for_memory_names_the_file_it_was_running(tmp_path):
+    dies = HANGING.replace("apps/c.test.ts hangs 20", "apps/c.test.ts dies 1")
+    _, store, _, suite_id = started_suite(tmp_path, suite_files=dies)
+
+    run_every_task(tmp_path, store, suite_id)
+
+    report = suite_report(store, suite_id)
+    assert report["verdict"] == "incomplete"
+    assert no_result(report) == [("apps/c.test.ts", True), ("tests/e.test.ts", False)]
+
+
+def test_fr59_a_shard_that_finishes_has_no_file_without_a_result(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path)
+
+    run_every_task(tmp_path, store, suite_id)
+
+    assert result_of(store, suite_id, 0)["planned"] == ["packages/a.test.ts", "apps/c.test.ts", "tests/e.test.ts"]
+    assert f"--reporter={PROGRESS_REPORTER}" in store.read(f"gate-suite/{suite_id}/task-0/log.txt")[0].decode()
+    report = suite_report(store, suite_id)
+    assert report["no_result"] == [] and report["verdict"] == "passed"
+    assert "## Files with no result" not in report_text(report)
+
+
+def test_fr59_memory_in_use_reads_the_containers_cgroup(tmp_path):
+    gib = 2 ** 30
+    (tmp_path / "memory.current").write_text(f"{15 * gib}\n")
+    (tmp_path / "memory.max").write_text(f"{16 * gib}\n")
+    (tmp_path / "memory.peak").write_text(f"{int(15.5 * gib)}\n")
+
+    assert memory_in_use(tmp_path) == {"used_gib": 15.0, "limit_gib": 16.0, "peak_gib": 15.5}
+    (tmp_path / "memory.max").write_text("max\n")
+    assert memory_in_use(tmp_path)["limit_gib"] is None
+    assert memory_in_use(tmp_path / "no-cgroup") is None
+
+
+REAL_VITEST = Path(__file__).resolve().parents[3] / "node_modules" / ".bin" / "vitest"
+
+
+@pytest.mark.skipif(not REAL_VITEST.exists(), reason="the repository's vitest is not installed (npm ci)")
+def test_fr59_the_progress_reporter_plans_each_shards_own_files_in_real_vitest(tmp_path):
+    # Checked with vitest 4.0.15: vitest hands a reporter every file, so the reporter asks vitest's sequencer for the
+    # shard's share. The plan must match what vitest's own report then lists, shard by shard.
+    root = tmp_path / "suite"
+    write(root, {"tests/one.test.js": "test('adds', () => { if (1 + 1 !== 2) throw new Error('no') })\n",
+                 "tests/two.test.js": "test('waits', async () => { await new Promise((r) => setTimeout(r, 50)) })\n",
+                 "tests/three.test.js": "test('fails', () => { throw new Error('expected 1 to be 2') })\n"})
+    planned_by_shard = []
+    for shard in (1, 2):
+        progress, report = tmp_path / f"progress-{shard}.jsonl", tmp_path / f"report-{shard}.json"
+        subprocess.run([str(REAL_VITEST), "run", "--root", str(root), "--globals", f"--shard={shard}/2",
+                        "--reporter=json", f"--outputFile.json={report}", f"--reporter={PROGRESS_REPORTER}"],
+                       cwd=root, env={**os.environ, "SDD_GATE_PROGRESS": str(progress)}, capture_output=True, timeout=120)
+        seen = read_progress(progress, root)
+        reported = {os.path.relpath(item["name"], root.resolve()): item["status"]
+                    for item in json.loads(report.read_text())["testResults"]}
+        assert sorted(seen["planned"]) == sorted(reported)
+        assert {item["file"]: item["status"] for item in seen["files"]} == reported and seen["running"] == []
+        planned_by_shard.append(seen["planned"])
+    assert sorted(planned_by_shard[0] + planned_by_shard[1]) == ["tests/one.test.js", "tests/three.test.js",
+                                                                  "tests/two.test.js"]
 
 
 def test_fr59_a_job_with_too_few_tasks_says_so(tmp_path):

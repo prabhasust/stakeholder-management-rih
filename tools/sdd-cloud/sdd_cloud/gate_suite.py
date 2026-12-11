@@ -9,6 +9,10 @@ in one Cloud Run execution (spec FR-59, FR-60, NFR-16; DEC-SDDC-GATE-01; tasks T
   packages and runs shard i+1 of the unit and integration suite. The next task runs gitleaks over
   merge base..head, then the browser specs. Any further task has nothing to do. A failed test is a
   result: the task stores it and exits 0.
+- While a command runs, the task watches it (T097). A progress reporter (vitest_progress.mjs) lists the shard's
+  files and each one's start and end; the task uploads that progress and its log while it changes. At its deadline,
+  or when Cloud Run sends SIGTERM, it stops the command and stores what it has. So a shard that hangs, is killed or
+  is stopped still says which files ran, which was running, and which never started.
 - `show_report` (`sdd-cloud gate-suite F-NNN --report`, on the laptop) joins the tasks' results into
   one report under `.sdd/coordinator/gate-suite/`. The verdict is `passed` only when every task
   reported and nothing failed.
@@ -20,9 +24,11 @@ import json
 import os
 import secrets
 import shlex
+import signal
 import subprocess
 import tempfile
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from sdd_cloud.credentials import keep_only
@@ -36,6 +42,14 @@ GOAL_MINUTES = 25        # NFR-16: the owner's brief asks for a code gate in 20 
 SLOWEST_SHOWN = 20       # the slowest files in the report; part E proposes cuts from them
 # What `--report` brings back for each task, when the task stored it: its log, and a shard's vitest report.
 TASK_FILES = ("log.txt", "report.json")
+# A task watching a command (T097): how often it checks the deadline and Cloud Run's stop signal, and how often at
+# most it uploads its progress and log while they change. Cloud Run gives a stopped task 10 seconds before it kills it.
+CHECK_SECONDS = 1
+UPLOAD_SECONDS = 15
+STOP_GRACE_SECONDS = 3
+PROGRESS_REPORTER = Path(__file__).with_name("vitest_progress.mjs")
+CGROUP = Path("/sys/fs/cgroup")   # the container's memory, in cgroup v2's files
+GIB = 2 ** 30
 
 
 class SuiteRefused(Exception):
@@ -104,7 +118,8 @@ def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, 
     specs = browser_specs(repo, merge_base, head, settings["browser_folder"], settings["browser_always"])
     request = {"suite": suite_id, "feature": feature_id, "branch": branch, "head": head, "merge_base": merge_base,
                "base_branch": config.base_branch, "shards": settings["shards"], "setup": settings["setup"],
-               "unit": settings["unit"], "browser": settings["browser"], "specs": specs, "started_at": now_text()}
+               "unit": settings["unit"], "browser": settings["browser"], "specs": specs,
+               "deadline_minutes": settings.get("deadline_minutes"), "started_at": now_text()}
     if train:
         request["train"] = train
     store.put_bytes(f"{folder}/request.json", json.dumps(request, indent=2).encode())
@@ -134,19 +149,25 @@ def run_task(store, work: Path, environ: dict) -> str:
     part, shard = task_part(index, request["shards"])
     result = {"suite": suite_id, "task": index, "task_count": count, "part": part, "shard": shard,
               "shards": request["shards"], "commit": request["head"],
-              "execution": environ.get("CLOUD_RUN_EXECUTION", "local"), "started_at": now_text()}
+              "execution": environ.get("CLOUD_RUN_EXECUTION", "local"),
+              "attempt": int(environ.get("CLOUD_RUN_TASK_ATTEMPT", "0")), "started_at": now_text()}
     store.put_bytes(f"{folder}/started.json", json.dumps(result).encode())
     began, log = time.monotonic(), []
     if part == "spare":
         log.append(f"task {index} of {count}: this suite needs {request['shards'] + 1} tasks, so nothing to do\n")
         outcome = {"exit_code": 0}
     else:
-        repo, bundle = restore_feature(store, Path(work), request)
+        work = Path(work)
+        repo, bundle = restore_feature(store, work, request)
+        watch = TaskWatch(store, folder, repo, work / "progress.jsonl", began, request.get("deadline_minutes"),
+                          credential_values(environ))
         env = keep_only(dict(environ), None)   # spec FR-60: no Claude credential reaches the suite
-        if part == "unit":
-            outcome = run_unit_shard(store, folder, request, shard, repo, env, Path(work), log)
-        else:
-            outcome = run_checks(request, repo, bundle, env, Path(work), log)
+        env["SDD_GATE_PROGRESS"] = str(watch.progress_file)
+        with stop_signal_noted(watch):
+            if part == "unit":
+                outcome = run_unit_shard(store, folder, request, shard, repo, env, work, log, watch)
+            else:
+                outcome = run_checks(request, repo, bundle, env, work, log, watch)
     store.put_bytes(f"{folder}/log.txt", redact_text("".join(log), credential_values(environ)).encode())
     result.update(outcome, finished_at=now_text(), seconds=round(time.monotonic() - began), log=f"{folder}/log.txt")
     store.put_bytes(f"{folder}/result.json", json.dumps(result, indent=2).encode())
@@ -163,25 +184,198 @@ def restore_feature(store, work: Path, request: dict) -> tuple[Path, Path]:
     return repo, bundle
 
 
-def shell(command: str, repo: Path, env: dict, log: list) -> int:
-    """Run one of the suite's commands with bash, keep what it printed, and return its exit code."""
+def shell(command: str, repo: Path, env: dict, log: list, watch: TaskWatch | None = None) -> int | None:
+    """Run one of the suite's commands with bash, keep what it printed, and return its exit code. With a watch (T097),
+    the command can be stopped at the task's deadline or by Cloud Run's SIGTERM: then it returns None, and
+    `watch.stopped` says why. Meanwhile the watch uploads the task's progress and log while they change."""
     log.append(f"$ {command}\n")
-    done = subprocess.run(["bash", "-c", command], cwd=repo, env=env, capture_output=True, text=True)
-    log.append(done.stdout + done.stderr + f"(exit {done.returncode})\n")
-    return done.returncode
+    if watch is None:
+        done = subprocess.run(["bash", "-c", command], cwd=repo, env=env, capture_output=True, text=True)
+        log.append(done.stdout + done.stderr + f"(exit {done.returncode})\n")
+        return done.returncode
+    output = watch.progress_file.with_name("command-output.txt")
+    with open(output, "w") as printed:
+        # Its own process group, so a stop reaches vitest's workers and anything a test started.
+        running = subprocess.Popen(["bash", "-c", command], cwd=repo, env=env, stdout=printed,
+                                   stderr=subprocess.STDOUT, start_new_session=True)
+        code = wait_watched(running, watch, log, output)
+    text = output.read_text(errors="replace")
+    log.append(text + (f"(exit {code})\n" if code is not None else f"(stopped: {watch.stopped})\n"))
+    return code
 
 
-def run_unit_shard(store, folder: str, request: dict, shard: int, repo: Path, env: dict, work: Path, log: list) -> dict:
-    """Install the packages, then run this task's shard. vitest's own report is kept as evidence."""
-    code = shell(request["setup"], repo, env, log)
+def wait_watched(running: subprocess.Popen, watch: TaskWatch, log: list, output: Path) -> int | None:
+    """Wait for the command, checking every CHECK_SECONDS whether to stop it, and uploading what it has done."""
+    while True:
+        try:
+            return running.wait(timeout=CHECK_SECONDS)
+        except subprocess.TimeoutExpired:
+            pass
+        if watch.should_stop():
+            stop_group(running)
+            return None
+        watch.upload_if_due("".join(log) + output.read_text(errors="replace"))
+
+
+def stop_group(running: subprocess.Popen) -> None:
+    """SIGTERM to the command's process group, then SIGKILL to whatever is left after STOP_GRACE_SECONDS."""
+    for signal_number in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(running.pid, signal_number)
+        except ProcessLookupError:
+            return
+        try:
+            running.wait(timeout=STOP_GRACE_SECONDS)
+            if signal_number == signal.SIGTERM:
+                os.killpg(running.pid, signal.SIGKILL)   # the leader is gone; its workers may not be
+            return
+        except subprocess.TimeoutExpired:
+            continue
+        except ProcessLookupError:
+            return
+
+
+class TaskWatch:
+    """What a task checks while its commands run (T097): its deadline, Cloud Run's stop signal, and when to upload its
+    progress and log. A task killed outright (out of memory, or past the job's timeout) runs no code at the end, so
+    what it last uploaded is what the report can say about it."""
+
+    def __init__(self, store, folder: str, repo: Path, progress_file: Path, began: float, deadline_minutes,
+                 credentials: list):
+        self.store, self.folder, self.repo, self.progress_file = store, folder, repo, progress_file
+        self.ends_at = None if deadline_minutes is None else began + float(deadline_minutes) * 60
+        self.deadline_minutes, self.credentials = deadline_minutes, credentials
+        self.signalled = False
+        self.stopped: str | None = None      # "deadline" or "SIGTERM", once a command has been stopped
+        self.last_upload: float | None = None
+        self.uploaded: tuple | None = None
+        self.heard: list[str] = []           # one line per upload, kept for the log
+
+    def should_stop(self) -> bool:
+        if self.signalled:
+            self.stopped = "SIGTERM"
+        elif self.ends_at is not None and time.monotonic() >= self.ends_at:
+            self.stopped = "deadline"
+        return self.stopped is not None
+
+    def progress(self) -> dict:
+        return {**read_progress(self.progress_file, self.repo), "at": now_text(), "memory": memory_in_use()}
+
+    def upload_if_due(self, log_text: str) -> None:
+        """Upload the progress and the log when they changed since the last upload, at most every UPLOAD_SECONDS.
+        The progress is evidence about the run, never part of it: an upload that fails is noted and the run goes on."""
+        progress = read_progress(self.progress_file, self.repo)
+        state = (json.dumps(progress, sort_keys=True), len(log_text))
+        now = time.monotonic()
+        if state == self.uploaded or (self.last_upload is not None and now - self.last_upload < UPLOAD_SECONDS):
+            return
+        progress = {**progress, "at": now_text(), "memory": memory_in_use()}
+        line = progress_line(progress)
+        print(line, flush=True)   # Cloud Logging keeps it even if the bucket does not
+        self.heard.append(line + "\n")
+        try:
+            self.store.put_bytes(f"{self.folder}/progress.json", json.dumps(progress, indent=2).encode())
+            self.store.put_bytes(f"{self.folder}/log.txt",
+                                 redact_text(log_text + "".join(self.heard), self.credentials).encode())
+        except Exception as error:   # noqa: BLE001 - any failure of an upload must not end the run
+            print(f"sdd-cloud gate suite: could not upload progress: {error}", flush=True)
+        self.uploaded, self.last_upload = state, now
+
+
+@contextmanager
+def stop_signal_noted(watch: TaskWatch):
+    """While the task runs its commands, Cloud Run's SIGTERM is noted, not fatal: the watch then stops the command
+    and the task stores what it has. As PID 1 in a container, Python would otherwise ignore SIGTERM altogether."""
+    def note(signal_number, frame):
+        watch.signalled = True
+    previous = signal.signal(signal.SIGTERM, note)
+    try:
+        yield
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
+def read_progress(progress_file: Path, repo: Path) -> dict:
+    """The progress reporter's lines (vitest_progress.mjs) as {planned, files, running}: the shard's planned files
+    (None when the reporter wrote none), each finished file as `files_from_report` gives it, and the files started and
+    not finished, with when each started."""
+    planned, started, finished = None, {}, {}
+    lines = progress_file.read_text(errors="replace").splitlines() if progress_file.exists() else []
+    root = Path(repo).resolve()
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:   # a line cut short when the process was killed
+            continue
+        if event.get("event") == "planned":
+            planned = [os.path.relpath(name, root) for name in event["files"]]
+        elif event.get("event") == "started":
+            started[os.path.relpath(event["file"], root)] = event["at"]
+        elif event.get("event") == "finished":
+            name = os.path.relpath(event["file"], root)
+            failed = ["no test names: the shard ended before vitest's report; see the task's log"] \
+                if event["state"] == "failed" else []
+            finished[name] = {"file": name, "status": event["state"], "seconds": event["seconds"], "failed": failed}
+    running = [{"file": name, "since": at} for name, at in started.items() if name not in finished]
+    return {"planned": planned, "files": list(finished.values()), "running": running}
+
+
+def progress_line(progress: dict) -> str:
+    """One line for the log: how far the shard has got, what is running, and the container's memory."""
+    planned = progress["planned"]
+    counted = f"{len(progress['files'])} of {len(planned)}" if planned is not None else f"{len(progress['files'])}"
+    running = ", ".join(item["file"] for item in progress["running"]) or "none"
+    return (f"progress at {progress['at']}: {counted} files finished; running: {running}; "
+            f"memory: {memory_text(progress.get('memory'))}")
+
+
+def memory_in_use(cgroup: Path = CGROUP) -> dict | None:
+    """The container's memory in GiB from cgroup v2 (used, limit, peak), or None where there is no cgroup v2."""
+    def gib(name: str):
+        path = cgroup / name
+        if not path.exists():
+            return None
+        value = path.read_text().strip()
+        return None if value == "max" else round(int(value) / GIB, 1)
+    if not (cgroup / "memory.current").exists():
+        return None
+    return {"used_gib": gib("memory.current"), "limit_gib": gib("memory.max"), "peak_gib": gib("memory.peak")}
+
+
+def memory_text(memory: dict | None) -> str:
+    if not memory:
+        return "not known"
+    limit = f" of {memory['limit_gib']} GiB" if memory["limit_gib"] is not None else " GiB"
+    peak = f", peak {memory['peak_gib']} GiB" if memory["peak_gib"] is not None else ""
+    return f"{memory['used_gib']}{limit}{peak}"
+
+
+def run_unit_shard(store, folder: str, request: dict, shard: int, repo: Path, env: dict, work: Path, log: list,
+                   watch: TaskWatch) -> dict:
+    """Install the packages, then run this task's shard. vitest's own report is kept as evidence. Without it (the
+    shard was stopped, or vitest died), the progress reporter's lines say which files ran and which did not (T097)."""
+    code = shell(request["setup"], repo, env, log, watch)
     if code != 0:
-        return {"exit_code": code, "step": "setup", "files": None}
+        return {"exit_code": code, "step": "setup", "files": None, **stop_fields(watch)}
     report = work / "report.json"
-    code = shell(unit_command(request["unit"], shard, request["shards"], str(report)), repo, env, log)
-    if not report.exists():   # without vitest's report the files are unknown, so the suite is incomplete
-        return {"exit_code": code, "step": "unit", "files": None}
+    command = unit_command(request["unit"], shard, request["shards"], str(report))
+    code = shell(f"{command} --reporter={PROGRESS_REPORTER}", repo, env, log, watch)
+    progress = watch.progress()
+    log.append("".join(watch.heard))
+    if code is None or not report.exists():
+        log.append(progress_line(progress) + "\n")
+        known = {key: progress[key] for key in ("planned", "files", "running", "memory")}
+        return {"exit_code": code, "step": "unit", "vitest_report": False, **known, **stop_fields(watch)}
     store.put_file(f"{folder}/report.json", report)
-    return {"exit_code": code, "step": "unit", "files": files_from_report(report, repo)}
+    return {"exit_code": code, "step": "unit", "vitest_report": True, "files": files_from_report(report, repo),
+            "planned": progress["planned"], "running": [], "memory": progress["memory"]}
+
+
+def stop_fields(watch: TaskWatch) -> dict:
+    """What a result says about a stop: why, and the deadline it had."""
+    if watch.stopped is None:
+        return {}
+    return {"stopped": watch.stopped, "deadline_minutes": watch.deadline_minutes}
 
 
 def files_from_report(report: Path, repo: Path) -> list[dict]:
@@ -200,7 +394,8 @@ def failed_tests(item: dict) -> list[str]:
     return [(item.get("message") or "the file failed before any test ran").splitlines()[0]]
 
 
-def run_checks(request: dict, repo: Path, bundle: Path, env: dict, work: Path, log: list) -> dict:
+def run_checks(request: dict, repo: Path, bundle: Path, env: dict, work: Path, log: list,
+               watch: TaskWatch | None = None) -> dict:
     """Spec FR-60: gitleaks over merge base..head, with the merge base's own config so the feature
     cannot change the rules it is checked by; then install the packages and run the browser specs."""
     revisions = f"{request['merge_base']}..{request['head']}"
@@ -210,12 +405,12 @@ def run_checks(request: dict, repo: Path, bundle: Path, env: dict, work: Path, l
     findings = [finding.as_dict() for finding in scan_commits(bundle, revisions, rules, scan, {})]
     log.append(f"gitleaks over {revisions}: {len(findings)} finding(s)\n")
     checked = {"gitleaks_range": revisions, "findings": findings, "specs": request["specs"]}
-    code = shell(request["setup"], repo, env, log)
+    code = shell(request["setup"], repo, env, log, watch)
     if code != 0:
-        return {**checked, "exit_code": code, "step": "setup"}
+        return {**checked, "exit_code": code, "step": "setup", **(stop_fields(watch) if watch else {})}
     specs = " ".join(shlex.quote(spec) for spec in request["specs"])
-    code = shell(request["browser"].replace("{specs}", specs), repo, env, log)
-    return {**checked, "exit_code": code, "step": "browser"}
+    code = shell(request["browser"].replace("{specs}", specs), repo, env, log, watch)
+    return {**checked, "exit_code": code, "step": "browser", **(stop_fields(watch) if watch else {})}
 
 
 # Joining the results (the laptop) -----------------------------------------------------------------------
@@ -229,14 +424,17 @@ def suite_report(store, suite_id: str) -> dict:
     tasks = [task_state(store, suite_id, index, shards) for index in range(shards + 1)]
     files = sorted(({**item, "shard": task["shard"]} for task in tasks for item in task.get("files") or []),
                    key=lambda item: item["file"])
+    missing = files_with_no_result(tasks)
     checks = tasks[-1]
     finished = [task["finished_at"] for task in tasks if task["state"] == "reported"]
     return {
         "suite": suite_id, "feature": request["feature"], "branch": request["branch"], "commit": request["head"],
         "merge_base": request["merge_base"], "base_branch": request["base_branch"], "shards": shards,
-        "verdict": verdict(tasks), "started_at": request["started_at"], "last_finished_at": max(finished, default=None),
+        "verdict": verdict(tasks, missing), "started_at": request["started_at"],
+        "last_finished_at": max(finished, default=None),
         "wall_minutes": minutes_between(request["started_at"], max(finished, default=None)),
-        "tasks": tasks, "files": files, "slowest": sorted(files, key=lambda item: -item["seconds"])[:SLOWEST_SHOWN],
+        "tasks": tasks, "files": files, "no_result": missing,
+        "slowest": sorted(files, key=lambda item: -item["seconds"])[:SLOWEST_SHOWN],
         "gitleaks_range": f"{request['merge_base']}..{request['head']}", "findings": checks.get("findings", []),
         "specs": request["specs"], "notes": notes(tasks, shards), "train": request.get("train"),
     }
@@ -250,24 +448,55 @@ def task_state(store, suite_id: str, index: int, shards: int) -> dict:
         return {**result, "state": "reported"}
     part, shard = task_part(index, shards)
     started = read_json(store, f"{folder}/started.json")
-    return {"task": index, "part": part, "shard": shard, "shards": shards,
-            "state": "started" if started else "not started", "started_at": (started or {}).get("started_at")}
+    progress = read_json(store, f"{folder}/progress.json") if started else None
+    state = {"task": index, "part": part, "shard": shard, "shards": shards,
+             "state": "started" if started else "not started", "started_at": (started or {}).get("started_at"),
+             "attempt": (started or {}).get("attempt", 0)}
+    if progress:   # what the task last uploaded before it went quiet (T097)
+        state.update(planned=progress["planned"], files=progress["files"], running=progress["running"],
+                     memory=progress.get("memory"), last_heard_at=progress["at"])
+    return state
+
+
+def ended_early(task: dict) -> bool:
+    """The task's command did not run to its end: it was stopped, or a shard ended without vitest's report (T097).
+    Its exit code then says nothing about the tests; its files with no result make the suite incomplete."""
+    no_report = task["part"] == "unit" and task.get("step") == "unit" and not task.get("vitest_report",
+                                                                                         task.get("files") is not None)
+    return bool(task.get("stopped")) or no_report
 
 
 def task_failed(task: dict) -> bool:
-    return (task["exit_code"] != 0 or bool(task.get("findings"))
-            or any(item["status"] == "failed" for item in task.get("files") or []))
+    if task.get("findings") or any(item["status"] == "failed" for item in task.get("files") or []):
+        return True
+    return task["state"] == "reported" and task["exit_code"] != 0 and not ended_early(task)
 
 
-def verdict(tasks: list[dict]) -> str:
-    """Spec FR-59: `failed` if anything that reported failed; otherwise `incomplete` if a task has no
-    result, or a shard has no file list; `passed` only when every task reported and nothing failed."""
+def verdict(tasks: list[dict], missing: list[dict]) -> str:
+    """Spec FR-59: `failed` if anything failed, in a task that reported or in what a quiet task last uploaded;
+    otherwise `incomplete` if a task has no result, a shard has no file list or ended early, or a file has no
+    result; `passed` only when every task reported and nothing failed."""
     reported = [task for task in tasks if task["state"] == "reported"]
-    if any(task_failed(task) for task in reported):
+    if any(task_failed(task) for task in tasks):
         return "failed"
-    if len(reported) < len(tasks) or any(task["part"] == "unit" and task.get("files") is None for task in reported):
+    if (len(reported) < len(tasks) or missing or any(ended_early(task) for task in reported)
+            or any(task["part"] == "unit" and task.get("files") is None for task in reported)):
         return "incomplete"
     return "passed"
+
+
+def files_with_no_result(tasks: list[dict]) -> list[dict]:
+    """Each shard's planned files that have no result, and whether each was running when the shard stopped or was
+    last heard from (T097). A shard that wrote no plan (an older image) adds none: its notes say what is known."""
+    missing = []
+    for task in tasks:
+        if task["part"] != "unit" or not task.get("planned"):
+            continue
+        done = {item["file"] for item in task.get("files") or []}
+        running = {item["file"] for item in task.get("running") or []}
+        missing += [{"file": name, "shard": task["shard"], "task": task["task"], "running": name in running}
+                    for name in task["planned"] if name not in done]
+    return sorted(missing, key=lambda item: item["file"])
 
 
 def notes(tasks: list[dict], shards: int) -> list[str]:
@@ -278,8 +507,11 @@ def notes(tasks: list[dict], shards: int) -> list[str]:
         if task["state"] == "not started":
             lines.append(f"{name}: no result: it has not started")
         elif task["state"] == "started":
-            lines.append(f"{name}: no result: it started at {task['started_at']} and has not finished "
-                         "(still running, or it timed out or crashed)")
+            retry = " (Cloud Run's retry of it)" if task.get("attempt") else ""
+            lines.append(f"{name}: no result: it started{retry} at {task['started_at']} and has not finished "
+                         f"(still running, or it timed out or crashed){last_heard(task)}")
+        elif ended_early(task):
+            lines.append(f"{name}: {how_it_ended(task)}, so {what_has_no_result(task)}")
         elif task["part"] == "unit" and task.get("files") is None:
             lines.append(f"{name}: no file list: vitest wrote no report (step {task.get('step')}, exit {task['exit_code']})")
     counts = {task["task_count"] for task in tasks if task["state"] == "reported"}
@@ -287,6 +519,39 @@ def notes(tasks: list[dict], shards: int) -> list[str]:
         lines.append(f"the job ran {min(counts)} tasks, and this suite needs {shards + 1}: set gate_suite_shards "
                      f"in the Terraform to {shards}, as in sdd-cloud.yaml")
     return lines
+
+
+def how_it_ended(task: dict) -> str:
+    if task.get("stopped") == "deadline":
+        return f"stopped at its deadline, {task['deadline_minutes']:g} minutes after it started"
+    if task.get("stopped") == "SIGTERM":
+        return "stopped by Cloud Run (SIGTERM: the job's timeout, or the execution was cancelled)"
+    killed = ", a kill, most often for memory" if task["exit_code"] in (137, -9) else ""
+    return f"vitest ended without its report (exit {task['exit_code']}{killed})"
+
+
+def where_it_was(task: dict) -> str:
+    """How many of the shard's files have no result, and what was running, with the container's memory then."""
+    without = len(task["planned"]) - len({item["file"] for item in task.get("files") or []} & set(task["planned"]))
+    running = ", ".join(item["file"] for item in task.get("running") or []) or "nothing"
+    return (f"{without} of its {len(task['planned'])} files have no result; running then: {running}; "
+            f"memory then: {memory_text(task.get('memory'))}")
+
+
+def what_has_no_result(task: dict) -> str:
+    if task.get("planned") is not None:
+        return where_it_was(task)
+    if task["part"] == "checks":
+        return "its browser specs have no result"
+    return "its files are not known: vitest wrote no plan (an older image, or a vitest without the reporter hooks)"
+
+
+def last_heard(task: dict) -> str:
+    if not task.get("last_heard_at"):
+        return ". It uploaded no progress"
+    if task.get("planned") is None:
+        return f"; last heard at {task['last_heard_at']}"
+    return f"; last heard at {task['last_heard_at']}: {where_it_was(task)}"
 
 
 def minutes_between(start: str, end: str | None) -> float | None:
@@ -311,7 +576,7 @@ def report_text(report: dict) -> str:
         f"- **Started:** {report['started_at']}; **last task finished:** {report['last_finished_at'] or 'none yet'}; "
         f"**wall time:** {wall} (NFR-16: {GOAL_MINUTES} min or less)",
         f"- **Unit and integration suite:** {len(files)} files in {shards} shards: {len(files) - len(failed)} passed, "
-        f"{len(failed)} failed",
+        f"{len(failed)} failed" + (f"; {len(report['no_result'])} more with no result" if report["no_result"] else ""),
         f"- **gitleaks** over `{report['gitleaks_range']}`: {len(report['findings'])} finding(s)",
         f"- **Browser specs** ({checks_word(checks)}): {', '.join(report['specs'])}",
     ]
@@ -322,6 +587,11 @@ def report_text(report: dict) -> str:
               f"| {task.get('seconds', '')} | {task.get('log', '')} |" for task in report["tasks"]]
     if failed:
         lines += ["", "## Failed tests", ""] + [f"- `{item['file']}`: {name}" for item in failed for name in item["failed"]]
+    if report["no_result"]:
+        lines += ["", "## Files with no result", "",
+                  "In a shard that ended early or went quiet (see Notes). Running: it was running then.", ""]
+        lines += [f"- `{item['file']}` (shard {item['shard']}): {'running' if item['running'] else 'not started'}"
+                  for item in report["no_result"]]
     if report["findings"]:
         lines += ["", "## gitleaks findings", ""] + [f"- {item['rule']} in `{item['file']}` ({item['commit'][:12]})"
                                                      for item in report["findings"]]
@@ -348,12 +618,16 @@ def train_lines(report: dict) -> list:
 def task_word(task: dict) -> str:
     if task["state"] != "reported":
         return f"no result ({task['state']})"
+    if task.get("stopped"):
+        return f"stopped ({task['stopped']}) at {task['step']}"
     return f"exit {task['exit_code']}" + (f" at {task['step']}" if task["exit_code"] and task.get("step") else "")
 
 
 def checks_word(checks: dict) -> str:
     if checks["state"] != "reported":
         return "no result yet"
+    if checks.get("stopped"):
+        return task_word(checks)
     return f"exit {checks['exit_code']}" if checks.get("step") == "browser" else f"not run: {task_word(checks)}"
 
 
@@ -381,6 +655,8 @@ def show_report(repo: Path, feature_id: str, suite_id: str | None, store) -> str
              f"({len(report['files'])} files, {len(failed)} failed; {len(report['findings'])} gitleaks finding(s); "
              f"wall time {report['wall_minutes']} min)"]
     lines += [f"  {note}" for note in report["notes"]]
+    if report["no_result"]:
+        lines.append(f"  {len(report['no_result'])} files have no result: listed in the report")
     lines += [f"  slow: {item['file']} {item['seconds']} s" for item in report["slowest"][:5]]
     lines += [f"report: {folder / 'report.md'}", next_step(report)]
     return "\n".join(lines)
