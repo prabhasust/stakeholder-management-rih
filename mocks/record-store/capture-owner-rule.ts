@@ -32,7 +32,7 @@ export function isAnotherUsersRow(user: SeededHubUser, row: StoredRow): boolean 
 }
 
 /**
- * RS-24d (F-020): an AI Suggestion log row is a child of its target. While the target is a capture item, the row is the
+ * RS-28d (F-020): an AI Suggestion log row is a child of its target. While the target is a capture item, the row is the
  * item's owner's alone, as the item is; once it points at the record the item became, that record's own rule applies.
  */
 function isAnotherUsersLogRow(user: SeededHubUser, row: StoredRow): boolean {

@@ -105,7 +105,7 @@ async function makeCommitment(context: FollowUpContext, confirming: Confirming, 
 
 // ----- 2b: the log outcomes -----
 
-/** `kind:id` of the record a row became, which the log writer checks was made by this confirm (RS-24b). */
+/** `kind:id` of the record a row became, which the log writer checks was made by this confirm (RS-28b). */
 const targetText = (kind: "interaction" | "link" | "commitment", id: string): string => `${kind}:${id}`;
 
 /** The role a role row is about, from its value `{person, role}`. */

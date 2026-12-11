@@ -255,7 +255,7 @@ function changeRecord(context: OperationContext, row: StoredRow, body: ColumnVal
 
 /** writeRecord: create (`If-None-Match: *`), change (`If-Match`) or archive (`statecode` 1). */
 export function writeRecord(context: OperationContext, entitySet: string, id: string, body: ColumnValues): Reply {
-  // RS-24a first: a user token never writes the AI Suggestion log, whatever the role or the record.
+  // RS-28a first: a user token never writes the AI Suggestion log, whatever the role or the record.
   const logRefusal = refuseUserWriteOfLog(context.store, entitySet, id);
   if (logRefusal) return logRefusal;
   if (headerText(context.headers["if-none-match"]) === "*") return createRecord(context, entitySet, id, body);

@@ -62,7 +62,7 @@ export async function writeRows(access: BackendAccessServices, requestId: string
 
 /**
  * The outcome set of a confirm: each row gets the action the user chose. A row whose value became a record points at it, but
- * only at a record the same confirm made (RS-24b); `targetOf` says which, and a row it knows nothing of keeps its target.
+ * only at a record the same confirm made (RS-28b); `targetOf` says which, and a row it knows nothing of keeps its target.
  */
 export function outcomeSetOf(outcomes: readonly RowOutcome[], targetOf: (outcome: RowOutcome) => string | undefined): AiSuggestionOutcome[] {
   return outcomes.map((outcome) => {
@@ -94,7 +94,7 @@ export interface OpenRow {
 
 /**
  * The rows of the item that have no outcome yet, whichever request they belong to. The user reads them: an item's rows are
- * its owner's (RS-24d). A row that already has an outcome is left out, so a close that was cut short can be sent again.
+ * its owner's (RS-28d). A row that already has an outcome is left out, so a close that was cut short can be sent again.
  */
 export async function openRowsOf(reader: RegisterReader, itemId: string): Promise<ReadResult<OpenRow[]>> {
   const listed = await reader.listAll("ai-suggestion", { where: { targetRecord: targetOf(itemId) }, fields: ["action", "field", "suggestedValue"] });

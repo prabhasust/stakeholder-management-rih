@@ -98,13 +98,13 @@ export function isReminderCheckCallContext(context: unknown): context is Reminde
     && (context as ReminderCheckCallContext).identity?.kind === "service";
 }
 
-// ----- F-020 CR-F020-01 / RS-24: the AI Suggestion log writer's context (DEC-F020-02, ADR-F020-05) -----
+// ----- F-020 CR-F020-01 / RS-28: the AI Suggestion log writer's context (DEC-F020-02, ADR-F020-05) -----
 
 const AI_LOG_WRITER_MARK: unique symbol = Symbol("record-store-ai-log-writer-call");
 
 /**
  * The `ai-suggestion-log-writer` calling. It writes rows of the AI Suggestion log and nothing else: a user's token never
- * writes that log, and this identity reads no record (RS-24a to RS-24d). Like the other service contexts it has a private
+ * writes that log, and this identity reads no record (RS-28a to RS-28d). Like the other service contexts it has a private
  * mark, so a user's context cannot be passed where this is asked for.
  */
 export interface AiLogWriterCallContext {
@@ -138,7 +138,7 @@ export interface NewAiSuggestionRow {
 }
 
 /**
- * What the writer sets on one row when the item is closed (RS-24b): its outcome, once. `targetRecord` moves the row to the
+ * What the writer sets on one row when the item is closed (RS-28b): its outcome, once. `targetRecord` moves the row to the
  * record the same confirm made, and `emptied` clears the value and the sources; the store allows that only with `rejected`.
  */
 export interface AiSuggestionOutcome {

@@ -1,5 +1,5 @@
 // An AI suggestion's value takes the data class of the field it targets (T-CLS-02; FR-024, FR-029, NFR-PRV-04, DEC-F005-03).
-// F-020 (RS-24, CR-F020-01) changed how a suggestion is made: a user no longer creates one; only the AI Suggestion log writer
+// F-020 (RS-28, CR-F020-01) changed how a suggestion is made: a user no longer creates one; only the AI Suggestion log writer
 // does, on a capture item, and at confirm it moves the row to the interaction that confirm made. So the rows here are made
 // that way, and the RS-10 checks below are the ones F-005 wrote, unchanged.
 import { randomUUID } from "node:crypto";
@@ -35,7 +35,7 @@ async function confirmedMeeting(): Promise<{ itemId: string; interactionId: stri
 }
 
 describe("T-CLS-02 RS-10 the suggested value follows the class of its target field", () => {
-  it("refuses a suggestion a user tries to make (RS-24a, F-020)", async () => {
+  it("refuses a suggestion a user tries to make (RS-28a, F-020)", async () => {
     const executive = harness.as(EXECUTIVE);
     const meeting = ok(await harness.connector.createRecord(executive, "interaction", sample.interaction()));
     const made = await harness.connector.createRecord(executive, "ai-suggestion", {

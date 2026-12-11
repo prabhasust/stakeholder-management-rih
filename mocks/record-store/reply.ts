@@ -35,7 +35,7 @@ export function forbiddenReply(message: string): Reply {
   return errorReply(403, ERROR_CODES.forbidden, message);
 }
 
-/** The row already holds what the change would set once (F-020 RS-24b: an outcome is recorded once). */
+/** The row already holds what the change would set once (F-020 RS-28b: an outcome is recorded once). */
 export function conflictReply(message: string): Reply {
   return errorReply(409, ERROR_CODES.conflict, message);
 }

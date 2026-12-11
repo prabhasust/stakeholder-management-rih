@@ -126,7 +126,7 @@ export interface RecordStoreRun {
   auditToken: string;
   /** F-021: the commitment reminder check's token for this run (RS-23). Accepted in simulated mode only. */
   reminderCheckToken: string;
-  /** F-020: the AI Suggestion log writer's token for this run (RS-24). Accepted in simulated mode only. */
+  /** F-020: the AI Suggestion log writer's token for this run (RS-28). Accepted in simulated mode only. */
   aiLogWriterToken: string;
 }
 
@@ -162,7 +162,7 @@ export interface RecordStoreMock {
    */
   changeRow(runId: string, entitySet: string, id: string, columns: ColumnValues): void;
   auditActions(runId: string, id: string): string[];
-  /** F-020 (RS-24e): the security events raised by refused writes to the AI Suggestion log (row id, rule id, time; no value). */
+  /** F-020 (RS-28e): the security events raised by refused writes to the AI Suggestion log (row id, rule id, time; no value). */
   securityEvents(runId: string): Array<{ rowId: string; ruleId: string; time: string }>;
   associationCount(runId: string, id: string, navigation: string): number;
   /** Test hook (F-006 RS-14): makes the access log or the held-move table refuse writes, until set writable again. */
@@ -336,7 +336,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     const isAuditIdentity = found?.personaId === RECORDS_AUDIT_PERSONA_ID && mode === "simulated";
     // F-021 (RS-23): the background service's reminder check, accepted in simulated mode only.
     const isReminderCheck = found?.personaId === RECORDS_REMINDER_CHECK_PERSONA_ID && mode === "simulated";
-    // F-020 (RS-24): the AI Suggestion log writer, accepted in simulated mode only.
+    // F-020 (RS-28): the AI Suggestion log writer, accepted in simulated mode only.
     const isAiLogWriter = found?.personaId === RECORDS_AI_LOG_WRITER_PERSONA_ID && mode === "simulated";
     const seededUser = found && found.run.seedName === SEED_NAME ? findSeededUser(found.personaId) : undefined;
     // A test may have changed this user's access in this run; it is read on every call, so no decision is cached.
@@ -397,7 +397,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
         : forbiddenReply("SRIH:RS-19 The audit identity may only read a change history."));
     }
 
-    // F-020 (RS-24): the log writer creates log rows and sets each row's outcome once; every other call is refused to it.
+    // F-020 (RS-28): the log writer creates log rows and sets each row's outcome once; every other call is refused to it.
     if (isAiLogWriter) {
       return finish(aiLogWriterReply({
         store, faultMode: run.faultMode, headers: request.headers, method: request.method ?? "", pathname: url.pathname, body,

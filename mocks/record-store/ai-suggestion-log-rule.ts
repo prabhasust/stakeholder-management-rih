@@ -1,12 +1,12 @@
-// RS-24 of the records mock (F-020 CR-F020-01 part E; data-model.md 3.3; DEC-F020-02): who may write the AI Suggestion
+// RS-28 of the records mock (F-020 CR-F020-01 part E; data-model.md 3.3; DEC-F020-02): who may write the AI Suggestion
 // log, and what they may write. A copy of the rule, so early warning only (NFR-INT-11): the evidence that the real store
 // refuses the same writes is T-SBX-03, run by a person before the writer is first used in sandbox.
-//   RS-24a  Only the service identity `ai-suggestion-log-writer` creates a row. A user token never writes the log.
-//   RS-24b  The writer changes a row once, only while its `action` is null: it sets `action`, may re-target the row to a
+//   RS-28a  Only the service identity `ai-suggestion-log-writer` creates a row. A user token never writes the log.
+//   RS-28b  The writer changes a row once, only while its `action` is null: it sets `action`, may re-target the row to a
 //           record the same confirm made, and with `rejected` may empty the value and the sources. Nothing else.
-//   RS-24c  Nothing is deleted, for anyone.
-//   RS-24d  Read: the child-of rule of the target (capture-owner-rule.ts, record-rules.ts); the writer reads no row.
-//   RS-24e  Every refused write raises one security event: the row id, the rule id and the time, never a value.
+//   RS-28c  Nothing is deleted, for anyone.
+//   RS-28d  Read: the child-of rule of the target (capture-owner-rule.ts, record-rules.ts); the writer reads no row.
+//   RS-28e  Every refused write raises one security event: the row id, the rule id and the time, never a value.
 import { badRequestReply, conflictReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { recordStoreContract, schemaNameOfEntitySet } from "./columns";
 import { applyChangeSetWith, type ChangeSetWrite } from "./change-set";
@@ -53,7 +53,7 @@ function interactionOfConfirm(store: RecordStore, itemId: string): string | unde
 }
 
 /**
- * RS-24b: whether a record was made by the same confirm as the log row's capture item. The item's confirm made one
+ * RS-28b: whether a record was made by the same confirm as the log row's capture item. The item's confirm made one
  * interaction, its links, and the commitments written from it, and each of those names that interaction.
  */
 function isMadeByThisConfirm(store: RecordStore, itemId: string, kind: string, id: string): boolean {
@@ -68,10 +68,10 @@ function isMadeByThisConfirm(store: RecordStore, itemId: string, kind: string, i
 function createdRow(call: WriterCall, id: string, body: ColumnValues): Reply {
   const { store } = call;
   const unknown = Object.keys(body).find((column) => !CREATE_COLUMNS.includes(column));
-  if (unknown) return refused(store, id, "RS-24a", forbiddenReply(rule("RS-24a", "The writer may not set that column when it creates a row.")));
+  if (unknown) return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "The writer may not set that column when it creates a row.")));
   const target = String(body.srih_targetrecord ?? "");
   const item = target.startsWith("capture-item:") ? store.find(CAPTURE_ITEMS, idOf(target)) : undefined;
-  if (!item) return refused(store, id, "RS-24a", forbiddenReply(rule("RS-24a", "A new log row names the capture item it is about.")));
+  if (!item) return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "A new log row names the capture item it is about.")));
   if (store.find(AI_SUGGESTIONS, id)) return preconditionFailedReply("A record with this id already exists.");
   // The row takes the item's scope and sensitivity (FR-015), so the log is no wider than what it is about.
   const withAccess = { ...body, srih_scope: item.columns.srih_scope, srih_sensitivity: item.columns.srih_sensitivity };
@@ -84,26 +84,26 @@ function createdRow(call: WriterCall, id: string, body: ColumnValues): Reply {
 function changedRow(call: WriterCall, row: StoredRow, body: ColumnValues): Reply {
   const { store } = call;
   if (row.columns.srih_action !== null && row.columns.srih_action !== undefined) {
-    return refused(store, row.id, "RS-24b", conflictReply(rule("RS-24b", "outcome_recorded: the outcome of this row is already set.")));
+    return refused(store, row.id, "RS-28b", conflictReply(rule("RS-28b", "outcome_recorded: the outcome of this row is already set.")));
   }
   const action = body.srih_action;
   if (typeof action !== "string" || !OUTCOMES.includes(action)) {
-    return refused(store, row.id, "RS-24b", forbiddenReply(rule("RS-24b", "A change sets the outcome: accepted, edited or rejected.")));
+    return refused(store, row.id, "RS-28b", forbiddenReply(rule("RS-28b", "A change sets the outcome: accepted, edited or rejected.")));
   }
   const others = Object.keys(body).filter((column) => column !== "srih_action");
   const notAllowed = others.find((column) => column !== "srih_targetrecord" && !EMPTYABLE.includes(column));
-  if (notAllowed) return refused(store, row.id, "RS-24b", forbiddenReply(rule("RS-24b", "A change sets the outcome, the target and nothing else.")));
+  if (notAllowed) return refused(store, row.id, "RS-28b", forbiddenReply(rule("RS-28b", "A change sets the outcome, the target and nothing else.")));
   // Values and sources are emptied only together with `rejected`, and only to nothing (Q5).
   const emptied = others.filter((column) => EMPTYABLE.includes(column));
   if (emptied.some((column) => body[column] !== "") || (emptied.length > 0 && action !== "rejected")) {
-    return refused(store, row.id, "RS-24b", forbiddenReply(rule("RS-24b", "Values and sources are emptied only with the outcome rejected.")));
+    return refused(store, row.id, "RS-28b", forbiddenReply(rule("RS-28b", "Values and sources are emptied only with the outcome rejected.")));
   }
   const target = body.srih_targetrecord;
   if (typeof target === "string" && target !== row.columns.srih_targetrecord) {
     const [kind] = target.split(":");
     const itemId = idOf(String(row.columns.srih_targetrecord ?? ""));
     if (!TARGET_KINDS.includes(kind) || !isMadeByThisConfirm(store, itemId, kind, idOf(target))) {
-      return refused(store, row.id, "RS-24b", forbiddenReply(rule("RS-24b", "target_not_from_this_confirm: the record was not made by this confirm.")));
+      return refused(store, row.id, "RS-28b", forbiddenReply(rule("RS-28b", "target_not_from_this_confirm: the record was not made by this confirm.")));
     }
   }
   store.change(row, body, AI_LOG_WRITER_ID);
@@ -113,9 +113,9 @@ function changedRow(call: WriterCall, row: StoredRow, body: ColumnValues): Reply
 /** One write by the writer: a create or an outcome update of a log row, or nothing else (a delete is refused). */
 function writerWrite(call: WriterCall, method: string, entitySet: string, id: string, body: ColumnValues): Reply {
   const { store } = call;
-  if (entitySet !== AI_SUGGESTIONS) return refused(store, id, "RS-24a", forbiddenReply(rule("RS-24a", "The writer writes the AI Suggestion log and nothing else.")));
-  if (method === "DELETE") return refused(store, id, "RS-24c", forbiddenReply(rule("RS-24c", "Nothing is deleted from the log.")));
-  if (method !== "PATCH") return refused(store, id, "RS-24a", forbiddenReply(rule("RS-24a", "The writer creates a row or sets an outcome.")));
+  if (entitySet !== AI_SUGGESTIONS) return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "The writer writes the AI Suggestion log and nothing else.")));
+  if (method === "DELETE") return refused(store, id, "RS-28c", forbiddenReply(rule("RS-28c", "Nothing is deleted from the log.")));
+  if (method !== "PATCH") return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "The writer creates a row or sets an outcome.")));
   if (call.headers["if-none-match"] === "*") return createdRow(call, id, body);
   const row = store.find(AI_SUGGESTIONS, id);
   return row ? changedRow(call, row, body) : notFoundReply();
@@ -125,7 +125,7 @@ const RECORD_ROUTE = /^\/api\/data\/v9\.2\/([a-z_]+)\(([0-9a-fA-F-]{36})\)$/;
 
 /**
  * The reply to one call by the writer. A PATCH or DELETE of one record, or a change set of at most 52 writes; every
- * other route is refused (RS-24d: it reads no record). Every refused write raised its event before this returns.
+ * other route is refused (RS-28d: it reads no record). Every refused write raised its event before this returns.
  */
 export function aiLogWriterReply(call: WriterCall & { method: string; pathname: string; body: ColumnValues; onWrite: (status: number) => void }): Reply {
   const record = RECORD_ROUTE.exec(call.pathname);
@@ -137,11 +137,11 @@ export function aiLogWriterReply(call: WriterCall & { method: string; pathname: 
   }
   // A write to anything else is refused with an event; a read is only refused (it holds no write to report).
   const isWrite = call.method !== "GET";
-  const reply = forbiddenReply(rule("RS-24d", "The writer may only write the AI Suggestion log; it reads no record."));
-  return isWrite ? refused(call.store, "none", "RS-24a", reply) : reply;
+  const reply = forbiddenReply(rule("RS-28d", "The writer may only write the AI Suggestion log; it reads no record."));
+  return isWrite ? refused(call.store, "none", "RS-28a", reply) : reply;
 }
 
 function writerBatchWrite(call: WriterCall, write: ChangeSetWrite): Reply {
-  if (write.kind !== "record") return refused(call.store, write.id, "RS-24a", forbiddenReply(rule("RS-24a", "The writer's change set holds log row writes only.")));
+  if (write.kind !== "record") return refused(call.store, write.id, "RS-28a", forbiddenReply(rule("RS-28a", "The writer's change set holds log row writes only.")));
   return writerWrite({ ...call, headers: write.headers }, "PATCH", write.entitySet, write.id, write.body);
 }

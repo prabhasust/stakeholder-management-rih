@@ -1,5 +1,5 @@
 // F-020 T005 (TS T-LOG-05, T-LOG-06, T-LOG-07, T-LOG-10, T-LOG-11; FR-015, FR-016, FR-017, NFR-SEC-D03, SIM-MCK-16):
-// rule RS-24 of the records mock, the AI Suggestion log. Written first: it fails until T008 builds the rule.
+// rule RS-28 of the records mock, the AI Suggestion log. Written first: it fails until T008 builds the rule.
 //   (a) a user token (U1, the hub administrator, a compliance reviewer) cannot create, change or delete a log row;
 //   (b) the log writer changes a row's outcome once; a second update is 409 `outcome_recorded` and nothing changes;
 //   (c) the writer's `targetRecord` is accepted only for a record this confirm made, else 403
@@ -208,12 +208,12 @@ describe("T-LOG-11 (e): one security event for each refused write, none for an a
 
     for (const event of events()) {
       expect(Object.keys(event).sort()).toEqual(["rowId", "ruleId", "time"]);
-      expect(String(event.ruleId)).toMatch(/^RS-24[a-e]$/);
+      expect(String(event.ruleId)).toMatch(/^RS-28[a-e]$/);
       expect(Number.isNaN(Date.parse(String(event.time)))).toBe(false);
       expect(JSON.stringify(event)).not.toMatch(NO_TEXT);
     }
-    expect(events()[0]).toMatchObject({ rowId: id, ruleId: "RS-24b" });
-    expect(events()[1]).toMatchObject({ rowId: id, ruleId: "RS-24c" });
+    expect(events()[0]).toMatchObject({ rowId: id, ruleId: "RS-28b" });
+    expect(events()[1]).toMatchObject({ rowId: id, ruleId: "RS-28c" });
   });
 
   it("each refused user-token write raises exactly one", async () => {
@@ -223,7 +223,7 @@ describe("T-LOG-11 (e): one security event for each refused write, none for an a
     await harness.running.call(user, "PATCH", `${API}/${TABLE}(${randomUUID()})`, { body: logBody(itemId), headers: { "If-None-Match": "*" } });
     await harness.running.call(user, "PATCH", `${API}/${TABLE}(${id})`, { body: { srih_action: "accepted" } });
     await harness.running.call(user, "DELETE", `${API}/${TABLE}(${id})`);
-    expect(events().map((event) => event.ruleId)).toEqual(["RS-24a", "RS-24a", "RS-24a"]);
+    expect(events().map((event) => event.ruleId)).toEqual(["RS-28a", "RS-28a", "RS-28a"]);
   });
 });
 

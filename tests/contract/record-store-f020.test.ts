@@ -1,9 +1,9 @@
 // F-020 T006 (TS T-CON-*; FR-015, FR-002, FR-023, NFR-PRV-04, SIM-CON-08, SIM-MCK-05; CR-F020-01): CON-08 and the
-// records mock for AI capture. Written first: it fails until T007 (model and connector) and T008 (mock rule RS-24).
+// records mock for AI capture. Written first: it fails until T007 (model and connector) and T008 (mock rule RS-28).
 //   - `capture-item` holds `aiProposal`, 8,000 characters at most;
 //   - `ai-field-mode` holds the three sign-off columns (200, a date, 200);
 //   - an `ai-suggestion` row is a child of a capture item, an interaction, a link or a commitment, and while its
-//     target is a capture item only that item's owner reads it (RS-24d);
+//     target is a capture item only that item's owner reads it (RS-28d);
 //   - the class of `suggestedValue` is fixed for each target field (data-model.md 3.1), and `sentiment` stays `opinion`;
 //   - the request identifier the caller sends is the one in the mock's request log;
 //   - each new shape under the five fault modes.
@@ -101,7 +101,7 @@ describe("the class of an AI suggestion's value is fixed for each target field (
   });
 });
 
-describe("ai-suggestion rows are children of the four targets (RS-24d)", () => {
+describe("ai-suggestion rows are children of the four targets (RS-28d)", () => {
   const TABLE = "srih_aisuggestions";
   const writerToken = () => (harness.running.run as unknown as { aiLogWriterToken: string }).aiLogWriterToken;
 

@@ -714,7 +714,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     });
   }
 
-  // ----- F-020 CR-F020-01 / RS-24: the AI Suggestion log writer -----
+  // ----- F-020 CR-F020-01 / RS-28: the AI Suggestion log writer -----
 
   /**
    * Creates the rows of one proposal, all or none: one row on its own, two or more as one change set. Any context but one
@@ -743,8 +743,8 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   /**
-   * Sets the outcome of rows of the log, all or none (RS-24b). `If-Match: *` says "a row that is there": the writer reads no
-   * row (RS-24d), so it holds no version, and a write must never create a row it names. The store refuses a row whose outcome
+   * Sets the outcome of rows of the log, all or none (RS-28b). `If-Match: *` says "a row that is there": the writer reads no
+   * row (RS-28d), so it holds no version, and a write must never create a row it names. The store refuses a row whose outcome
    * is already set (409), so a second set changes nothing. Guarded like the create: a context made by createAiLogWriterCallContext
    * and simulated mode only, until a person has run T-SBX-03 (WVR-F020-01).
    */

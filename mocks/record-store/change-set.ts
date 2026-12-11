@@ -97,7 +97,7 @@ type ChangeSetStore = Pick<OperationContext, "store" | "faultMode" | "headers">;
 
 /**
  * The change set's whole run, with the judge of each write given: the signed-in user's rules (`runWrite`), or the AI
- * Suggestion log writer's (RS-24). `most` is the largest set the caller may send (the writer's is 52, data-model 5.1).
+ * Suggestion log writer's (RS-28). `most` is the largest set the caller may send (the writer's is 52, data-model 5.1).
  */
 export function applyChangeSetWith<C extends ChangeSetStore>(
   context: C, body: ColumnValues, onWrite: (status: number) => void,

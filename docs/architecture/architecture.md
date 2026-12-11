@@ -6068,7 +6068,7 @@ once, through CON-11's new operation `proposeCaptureFields`, as the signed-in us
 (PC-01 to PC-09) and stores each kept value as one AI Suggestion log row with `action` null. Nothing proposed reaches a
 record before the person decides and confirms. Every read, assistant call and business-record write is made as the
 signed-in user. The one exception is the AI Suggestion log, which is written by the listed service identity
-`ai-suggestion-log-writer` (create plus one outcome update, RS-24). That identity was decided as DEC-F020-02 (ADR-F020-05,
+`ai-suggestion-log-writer` (create plus one outcome update, RS-28). That identity was decided as DEC-F020-02 (ADR-F020-05,
 option 1) on 10 Dec 2026; waiver WVR-F020-01 is still to be filed by a person, and the real control (T-SBX-03) is a person's
 check before the first sandbox use. No note text, attachment or hub record is sent to SYS-009.
 
@@ -6118,7 +6118,7 @@ flowchart TB
   ai --> con11
   con11 -->|as the user, data-class filter| agent
   ai --> writer
-  writer -->|service identity, RS-24| dv
+  writer -->|service identity, RS-28| dv
   ai -->|ids and outcomes only| f008
 ```
 
@@ -6128,7 +6128,7 @@ flowchart TB
 | Proposal and follow-up doors (`services/bff/src/capture/ai/`) | TB-D backend ↔ connectors | user token per call | capture role check; F-006 decisions; `withProposalLock`; claim with If-Match |
 | CON-11 (`connectors/assistant/`) to SYS-009 | TB-G backend ↔ assistant (network; Power Platform API as the user) | one item's source content (≤ 32,000 characters of body), `requestedFields`, request id; one `srih.captureProposal` value back | data-class map from `assistant-capture-proposal.schema.json`; no `note` kind; no attachment field; projection then validation; every other activity dropped; F-019 sandbox conditions; live refused |
 | Records store as the user (CON-08) | TB-E backend ↔ store | item `aiProposal`; checks (`readOne`); confirm and commitment writes | F-018 RS-21 owner-only; rows owner-only through `parentTables` (CR-F020-01); change sets ≤ 60 |
-| Records store as `ai-suggestion-log-writer` (CON-08, new) | TB-H backend service identity ↔ store | ≤ 52 row creates; ≤ 52 outcome updates | RS-24a to RS-24d: only this identity writes; one update while `action` is null; no delete; refused to user tokens; never reads a business record |
+| Records store as `ai-suggestion-log-writer` (CON-08, new) | TB-H backend service identity ↔ store | ≤ 52 row creates; ≤ 52 outcome updates | RS-28a to RS-28d: only this identity writes; one update while `action` is null; no delete; refused to user tokens; never reads a business record |
 | Outlook mail and calendar (CON-02, CON-03) | TB-F | the original, read live as the user | `/me` only; opt-in state for matched meetings |
 | F-006 access log, F-008 outbox | internal | one AI query entry per proposal request; no text | create-only writers; 503 `log_unavailable` if not written |
 | Assistant mock (test only) | loopback 3447 | synthetic seed | never deployed; field log holds names and classes only |
