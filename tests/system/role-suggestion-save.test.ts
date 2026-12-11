@@ -148,7 +148,7 @@ const NETWORK = 100000000;
 const GENERAL = 100000000;
 const hex = (n: number): string => n.toString(16).padStart(10, "0");
 const personId = (n: number): string => `5eed0002-0000-4000-8000-0f${hex(n)}`;
-const suggestionId = (n: number): string => `5eed001c-0000-4000-8000-0f${hex(n)}`;
+const suggestionId = (n: number): string => `5eed0023-0000-4000-8000-0f${hex(n)}`;
 const topicId = (n: number): string => `5eed0011-0000-4000-8000-0f${hex(n)}`;
 
 async function draftWithSuggestions(rows: number, topics = 0) {

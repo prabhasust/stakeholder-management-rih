@@ -1,4 +1,4 @@
-// What F-015 (pack 2.25.0, FR-018) adds to the pack and the records seed, so a check an earlier feature wrote before F-015
+// What F-015 (pack 2.30.0, FR-018) adds to the pack and the records seed, so a check an earlier feature wrote before F-015
 // can leave out exactly those items and nothing else, as tests/support/f033-earlier-rows.ts does for F-033. Every other item
 // and row is still checked as it was.
 //

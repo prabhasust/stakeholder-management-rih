@@ -7531,7 +7531,7 @@ values) and reads of the suggestion table with its `suggestedPerson` column. Res
 
 - The failure path of a save sent again after a lost reply: the suggestions are already decided, so the door answers `outcome_unknown` and not a 400 (found by `role-suggestion-save.test.ts`).
 - The store-call budgets in `nfr-verification-plan.md` were corrected from measured figures; `getRoleLensChoices` reads one draft-owner record for each link of a retired role it returns.
-- The sections 28.5 and 28.6 say pack 2.12.0; the pack is now 2.25.0 and `npm run generate` rebuilds it.
+- The sections 28.5 and 28.6 say pack 2.12.0; the pack is now 2.30.0 and `npm run generate` rebuilds it.
 - No route calls the scope-change action until F-049.
 
 **Failure paths** (each tested): the store down, slow, throttled, returning bad data or repeating rows gives the plain busy reply with
