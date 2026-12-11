@@ -67,6 +67,17 @@ export const roleLensSuggestionItemIds = (): ReadonlySet<string> =>
   new Set(roleLensSeedRows().filter((row) => row.entitySet === "srih_aisuggestions").map((row) => row.itemId));
 
 /**
+ * The item ids of F-015's rows that follow one of its drafts (RS-20, RS-31): its role suggestions and the links on its drafts. Such
+ * a row is seen by the draft owner alone, and by nobody when the owner may not open the person (RL-CAPTURE-LINKED-HIDDEN and
+ * RL-DRAFT-HIDDEN-ROLELESS, FR-012, FR-014 S2); F-015 tests check who sees each one.
+ */
+export function roleLensDraftRowItemIds(): ReadonlySet<string> {
+  const drafts = new Set(roleLensSeedRows().filter((row) => row.entitySet === "srih_interactions" && row.form.srih_status === "draft").map((row) => row.id));
+  const onDraft = (row: RoleLensRow) => row.entitySet === "srih_links" && drafts.has(String(row.form._srih_artefact_value).toLowerCase());
+  return new Set([...roleLensSuggestionItemIds(), ...roleLensSeedRows().filter(onDraft).map((row) => row.itemId)]);
+}
+
+/**
  * Takes F-015's rows out of a started records run, so an earlier feature's check sees the rows it was written for. A reset of
  * the run brings them back, so a test that resets calls this again after the reset.
  */
