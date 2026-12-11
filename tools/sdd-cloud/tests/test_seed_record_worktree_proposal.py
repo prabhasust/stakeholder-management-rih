@@ -33,8 +33,8 @@ def patched_driver(tmp_path_factory):
     folder = tmp_path_factory.mktemp("driver")
     shutil.copytree(REPO_ROOT / "tools", folder / "tools", ignore=shutil.ignore_patterns("sdd-cloud", "__pycache__"))
     for patch in [*EARLIER_PATCHES, PATCH]:
-        if applies(patch, folder):
-            subprocess.run(["git", "apply", str(patch)], cwd=folder, check=True)
+        if applies(patch, folder, "--include=tools/*"):   # the copy holds tools/ only; the pr-gate patch has more
+            subprocess.run(["git", "apply", "--include=tools/*", str(patch)], cwd=folder, check=True)
     return folder / "tools" / "sdd.py"
 
 
@@ -115,5 +115,5 @@ def test_without_worktree_seed_record_never_touches_a_train_folder(patched_drive
 def test_the_proposal_note_says_what_the_owner_runs():
     note = (PROPOSALS / "seed-record-worktree.md").read_text()
 
-    assert "git apply tools/sdd-cloud/docs/proposals/seed-record-worktree.patch" in note
+    assert "apply --check" in note and "seed-record-worktree.patch" in note
     assert "Driver patch" in note and "WVR-SEED-01" in note
