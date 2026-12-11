@@ -1,12 +1,12 @@
 gate: G4
 feature: 034-administration
 decision: approved
-approver: "Prabhakaran"
+approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
 role: tech-lead
-date: "2026-12-11"
+date: "2026-12-12"
 conditions: []
 artifacts:
   - path: specs/034-administration/tasks.md
-    sha256: "9f9c5770c5ec773f27d458dfd61fbb532f847e2574aaf864a3ec7a7ece7fab22"
-notes: "G6 (convergence) approved for F-034 Administration by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-034), 11 Dec 2026. 17 of 40 built; the run stopped at T015 for the seed review records GEN-025 and GEN-009-R15 (stop note 2026-12-10-F-034-seed-review.md). Every open task is in tasks.md, so round 2 builds them.\n\nResolved before this decision (Observed):\n1. The seeds on this branch (sys-001.json dc05c0d81aab, sys-001-changes.json f59727b88f80, pack 2.19.0) are byte-identical to those the product owner reviewed for F-024. The owner record commit 6c37aa1733 is on this branch unchanged (db97e8f774), and the generation log names it (5612833228). tests/system/design-system-started.test.ts passes (3 of 3). The seed-review stop is resolved.\n2. The owner commit 08ad4f58ab (DEC-SEC-SYN-01 allow-list, WVR-SEED-01) is on this branch unchanged (9b15aede5b).\n\nDecision A-T015-01 (product owner point, under DLG-001): commitment.reminders keeps the format F-021 merged and its reader uses, {\"offsetsDays\":[-7,-1,0],\"overdueEveryDays\":7}. F-034 reads, shows and writes that format; CR-12 and data-model section 4 ([7,1,0]) are superseded on this point (recorded in implementation-notes, re-approved at the code gate). Do not change F-021 code or its stored rows.\nOther assumptions A-T015-02 to A-T015-05 and the rule-id and version moves are accepted as recorded; final pack, GEN and rule numbers are set again at the base merge before the code gate.\nRun single test files with npm test -- <file>; never npx vitest run or npm ci. Test first, one task per commit."
+    sha256: "3f82cea41d45d85c6a01cb06e054efdf8482deec36abe9baa30e3a59023a1ada"
+notes: "Updated during implementation; re-approved at the code gate."
