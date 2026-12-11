@@ -13,6 +13,7 @@
 import type { AiSuggestionOutcome, StoredRecord } from "../../../../connectors/record-store/port";
 import type { RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices } from "../api/register-door-call";
 import { problemOfWrite, refused, unavailable } from "../api/register-write-doors";
+import { rememberDraftOwners } from "../access/access-reads";
 import type { InteractionInput } from "../interactions/interaction-write-input";
 import type { RegisterReader } from "../register/register-reads";
 import { TimelineReadFailure } from "../timeline/entry-kinds";
@@ -39,6 +40,10 @@ export async function suggestionPlanOf(
   const rejected = input.rejectedSuggestions ?? [];
   if (stored.status !== "draft") return kept.length > 0 || rejected.length > 0 ? refused("people") : NOTHING;
   if (input.people === undefined && input.rejectedSuggestions === undefined) return NOTHING;
+  // The door has read this draft as the user already, so reading its links below does not read it again (NFR-001 budget).
+  if (typeof stored.responsiblePerson === "string") {
+    rememberDraftOwners(reader.request, [{ id: stored.id, status: stored.status, responsiblePerson: stored.responsiblePerson }]);
+  }
 
   let shown;
   let prefilled;
