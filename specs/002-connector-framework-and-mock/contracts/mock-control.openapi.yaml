@@ -128,7 +128,9 @@ paths:
               schema:
                 oneOf:
                   - type: object
+                  # The duplicate-response fault sends the normal object twice.
                   - type: array
+                    items: {type: object}
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
