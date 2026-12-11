@@ -26,3 +26,11 @@
 Set CON-08 to sandbox against the UST tenant and run `npm test -- tests/contract/record-store-f035.test.ts` with the
 same expectations as simulated mode. Check OI-F035-02 (tables created; party-only row security; no update or delete on
 `srih_activities` and `srih_mentions`). The agent never runs this.
+
+## As built (T081, 11 Dec 2026)
+
+- Scenario 2 holds as written: "Activity feed" is listed under My work for the six business roles (CR-F035-05 A and B,
+  DEC-F035-COORD-01); `tests/e2e/activity-feed.spec.ts` opens it from the navigation. **Observed.**
+- Scenario 9 (`npm run test:perf:activity`) is **deferred** under WVR-PERF-01 (DEC-F035-COORD-03): the spec file
+  `tests/performance/activity-pages.perf.ts` exists and has not been run in this feature.
+- Scenarios 1, 7 and 8 were run as `npm test` over the named files; all passed on 11 Dec 2026. **Observed.**

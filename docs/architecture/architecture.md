@@ -5213,8 +5213,14 @@ files named; sequence S1 to S7 are exercised by the system tests `activity-feed`
   first row and its `mentionKey`. A not-sent outcome is written to the F-006 access log (who, when, request id, refusal receipt;
   no name and no value) **before** any row, and never to the change history (a history entry is a row the colleague could read,
   FR-008); see `implementation-notes.md`, "Decisions taken by default".
-- The navigation item `feed` is **not** built: F-010's environment-profile contract allows 15 items (CR-F035-05 A and B waits for
-  a person). The feed is reached by its address, from "Records you follow" and from in-app links.
+- The navigation item `feed` **is built** (CR-F035-05 A and B, DEC-F035-COORD-01, 11 Dec 2026): F-010's environment-profile contract
+  and shell answer key now allow 16 rows, the eight profile fixtures list `feed` for the six business roles, and the page registers
+  as a feature page that owns its sub-paths (`/feed/following`, `/feed/for/<kind>/<id>`). Checked by `tests/e2e/activity-feed.spec.ts`.
+- Sequence to test (each system test passes, **Observed** 11 Dec 2026): S1 `activity-feed.test.ts`; S2 `activity-record.test.ts`;
+  S3 `activity-follow.test.ts`; S4 `activity-mention.test.ts`; S5 `activity-noted.test.ts`; S6 `activity-change-history.test.ts` and
+  `activity-writes-doors.test.ts`; S7 `activity-mention.test.ts` (the colleague search).
+- The pack's soft-deleted commitment has its F-035 change as an activity row (`A57`), not a history row, so F-021's commitment page
+  keeps the history count its own key names (DEC-F035-COORD-02).
 - The "Activity" tab is registered for person, organisation, commitment and issue pages; a commitment page gains a "Details" tab
   strip as a result (CR-F035-04 C).
 

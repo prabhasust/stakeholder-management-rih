@@ -9,3 +9,20 @@ Pictures: `npm run test:e2e:shots-activity` (spec `tests/e2e/activity-screenshot
 | 3 | Feed cards, badges, trust strip and actions match `contracts/activity-screens-ui.md` UI-04 for the cards seen. | None needed. |
 
 **Not covered by a picture (GAP):** the error (M-05), busy (M-06), incomplete (M-08), empty-after-stop states, the picker with 10 chosen and with a not-sent colleague, and the four noted-toggle and "Noted by" states. The empty feed (M-01) is taken only when the key holds a user with an empty feed (the test skips otherwise; **Observed**: skipped in this run). Light-theme contrast is covered by `activity-a11y.spec.ts`, not by the dark and contrast pictures, which were looked at on the feed page only.
+
+## Round 2 (11 Dec 2026, after the navigation item `feed` was built)
+
+**Observed:** `npm run test:e2e:shots-activity` — 12 passed, 1 skipped (the empty feed: the key has no user with one). New pictures, each at 1440 and 390, opened and compared with `contracts/activity-screens-ui.md`:
+
+| # | Picture | What was seen | Action |
+|---|---|---|---|
+| 4 | `feed-error-*` | The backend does not answer: the read words "The hub is not available right now. Try again in a few minutes." in the error box. F-013's read words for `no_answer` have no button. | As specified (M-05); none. |
+| 5 | `feed-busy-*` | A 429 with `Retry-After`: "Something went wrong getting these records. Try again." with a "Try again" button. | As specified (M-05 covers 503 and 429); none. |
+| 6 | `feed-incomplete-*` | The real reply with `complete` off: the sentence of M-08 above the cards. | As specified; none. |
+| 7 | `noted-toggle-off/on/taken-away-*` | `aria-pressed` false, then true with the tick icon, then false again. | As specified (UI-06); none. |
+| 8 | `colleague-picker-ten-chosen-*` | Ten chips; the 11th is refused with "Choose from 1 to 10 colleagues." and none is added. | As specified (M-09); none. |
+| 9 | the left menu in every picture | "Activity feed" sits under My work after Commitments, with the list icon, and is highlighted on `/feed`. | As specified (CR-F035-05 A); the icon is the existing `list` (a new icon is a design-system change). |
+
+The gap above the "Records you follow" link (row 2) is unchanged and still open for a person; the link is now a second way in, as the navigation item is built.
+
+**Still not pictured (GAP):** the empty feed (M-01; the key holds no user with an empty feed), empty-after-stop, the picker with a colleague who could not be reached (the not-sent words), and the "Noted by" lines seen by an item's author. T073 and T074 are therefore **not ticked**.

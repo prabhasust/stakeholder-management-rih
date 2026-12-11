@@ -80,6 +80,39 @@ test("feed empty (M-01)", async ({ page }) => {
   await shoot(page, "feed-empty");
 });
 
+const FEED_DOOR = "**/api/v1/activity/feed?*";
+
+test("feed error (M-05): the backend does not answer", async ({ page }) => {
+  await signIn(page, busyUser());
+  await page.route(FEED_DOOR, (route) => route.abort());
+  await moveTo(page, "/feed");
+  await expect(page.getByText(/The hub is not available right now/)).toBeVisible({ timeout: 20_000 });
+  await shoot(page, "feed-error");
+});
+
+test("feed busy (M-06): the backend's own limit, 429 with Retry-After", async ({ page }) => {
+  await signIn(page, busyUser());
+  await page.route(FEED_DOOR, (route) => route.fulfill({
+    status: 429, headers: { "Retry-After": "5", "Content-Type": "application/problem+json" },
+    body: JSON.stringify({ type: "about:blank", title: "Too many requests", status: 429, code: "too_many_requests" }),
+  }));
+  await moveTo(page, "/feed");
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
+  await shoot(page, "feed-busy");
+});
+
+test("feed incomplete (M-08): some records could not be read", async ({ page }) => {
+  await signIn(page, busyUser());
+  // The real reply, with only its `complete` flag turned off: every other field is what the backend sent.
+  await page.route(FEED_DOOR, async (route) => {
+    const reply = await route.fetch();
+    await route.fulfill({ response: reply, json: { ...(await reply.json()), complete: false } });
+  });
+  await moveTo(page, "/feed");
+  await expect(page.getByTestId("feed-incomplete")).toBeVisible({ timeout: 20_000 });
+  await shoot(page, "feed-incomplete");
+});
+
 test("feed more pages ('Show more')", async ({ page }) => {
   await signIn(page, busyUser());
   await moveTo(page, "/feed");
@@ -93,6 +126,49 @@ test("following list loaded and empty", async ({ page }) => {
   await moveTo(page, "/feed/following");
   await expect(page.getByTestId("following-list").or(page.getByTestId("following-empty"))).toBeVisible({ timeout: 20_000 });
   await shoot(page, "following-list");
+});
+
+test("noted toggle: not noted, noted, and taken away", async ({ page }) => {
+  await signIn(page, busyUser());
+  await moveTo(page, "/feed");
+  const toggle = page.getByTestId("noted-toggle").first();
+  await expect(toggle).toBeVisible({ timeout: 20_000 });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await shoot(page, "noted-toggle-off", toggle);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+  await shoot(page, "noted-toggle-on", toggle);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-pressed", "false", { timeout: 20_000 });
+  await shoot(page, "noted-toggle-taken-away", toggle);
+});
+
+test("colleague picker with 10 chosen, and the 11th refused (M-09)", async ({ page }) => {
+  const { user, id } = anOrganisationAndReader();
+  await signIn(page, user);
+  await moveTo(page, `/stakeholders/organisations/${id}`);
+  await untilReadable(page, page.getByRole("button", { name: /^(Follow|Following)$/ }));
+  await page.getByRole("button", { name: "Mention a colleague" }).click();
+  const dialog = page.getByTestId("mention-dialog");
+  await expect(dialog).toBeVisible();
+  const search = dialog.getByRole("combobox");
+  const chips = dialog.getByTestId("colleague-chips").locator("li");
+  // One search of two letters per colleague, choosing the first one not yet chosen, until ten are chosen. The options are read
+  // again for each choice, because the list is redrawn when one is chosen.
+  for (const text of ["er", "an", "ar", "en", "on", "in", "el", "ra", "ma", "li", "ri", "ha", "al", "or", "ni", "te", "er", "an", "ar", "en"]) {
+    if (await chips.count() >= 10) break;
+    await search.fill(text);
+    await dialog.getByRole("option").first().waitFor({ timeout: 10_000 }).catch(() => undefined);
+    const chosen = await chips.allInnerTexts();
+    const names = (await dialog.getByRole("option").allInnerTexts()).map((name) => name.trim());
+    const next = names.find((name) => !chosen.some((chip) => chip.includes(name)));
+    if (next !== undefined) await dialog.getByRole("option", { name: next }).first().click();
+  }
+  expect(await chips.count(), "the seed gives at least ten colleagues to choose").toBe(10);
+  await search.fill("er");
+  await dialog.getByRole("option").first().click();
+  await expect(dialog.getByTestId("colleague-too-many")).toBeVisible();
+  await shoot(page, "colleague-picker-ten-chosen");
 });
 
 test("record activity tab, follow control and picker", async ({ page }) => {

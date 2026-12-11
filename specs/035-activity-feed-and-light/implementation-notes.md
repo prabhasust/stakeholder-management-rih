@@ -283,3 +283,15 @@ Blocked after T024 for want of the GEN-024 review record (a human-owned file). A
 - DEC-F035-COORD-02, commitment-page and access-mock-parity failures: option (a). F-035 changes its own pack rows so no commitment-history row sits on a soft-deleted commitment (or the rows match what F-021 key expects); do not change F-021 code, key or tests. Both tests must pass unchanged.
 - DEC-F035-COORD-03, T076 speed test: do not run it in this feature. The owner rule WVR-PERF-01 (7 Dec) defers speed runs to one end-to-end pass before F-036. Keep the spec file; mark T076 deferred under WVR-PERF-01 in these notes, not ticked.
 - Then T073 and T074 remaining states, T081 remaining documents, T082, T083 (security suite green; access-mock-parity after COORD-02), T002 and T084 last. Tick and commit each task as it passes.
+
+## Progress, continuation run 6 (2026-12-11)
+
+- Gate check: G3 STALE for `threat-model.md`, `activity-bff.openapi.yaml` and `activity-answer-key.schema.json` only; T081, T001 and T020/T022 told the implementer to change them (listed above), so carried on.
+- T043 + T036 — navigation item `feed` (CR-F035-05 A and B; DEC-F035-COORD-01). `feed` added under My work after Commitments (`packages/navigation-catalogue/navigation-catalogue.ts`, icon `list` in `navigation-icons.ts`); F-010's profile schema and shell answer key now allow 16 rows (`specs/010-web-app-shell/contracts/environment-profile.schema.json`, `shell-answer-key.schema.json`); both 15-row checks say 16 (`apps/web/src/shared/config/web-settings.ts`, `services/bff/src/config/environment-profile.ts`); the eight profile fixtures list `feed` for the six business roles. `registerFeaturePage("feed", { ownsSubPaths: true })` replaces the shell's address workaround (`Shell.tsx`). Expected values changed in `tests/unit/shell/navigation-catalogue.test.ts` and `allowed-items.test.ts` (no check weakened). `test.fixme` in `tests/e2e/activity-feed.spec.ts` turned into a test.
+  Commands: `npm test -- tests/unit/shell tests/unit/config` (one failure in `use-shell-session` was a call-count timing flake; passes alone with `allowed-items`), `npm run type-check` clean, `npm run test:e2e:activity -- activity-feed.spec.ts shell-navigation.spec.ts shell-frame.spec.ts route-guard.spec.ts`: 62 passed, 8 skipped, 0 failed (**Observed**).
+  The "Blocked: navigation item `feed`" section above is cleared by this.
+- T025 stays unticked: `listColleagues` and `sendMention` still answer 501.
+
+## Plan documents updated (run 6)
+
+- `specs/010-web-app-shell/contracts/environment-profile.schema.json` and `shell-answer-key.schema.json` (T043; CR-F035-05 A, B; DEC-F035-COORD-01): 15 to 16 rows, `feed` in the item enum.

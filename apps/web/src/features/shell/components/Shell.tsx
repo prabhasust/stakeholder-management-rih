@@ -16,7 +16,8 @@ import { registerInteractionPages } from "../../interactions/interaction-registr
 import { registerRegisterPages } from "../../register/register-registrations";
 import { registerRelationshipPages } from "../../relationships/relationship-registrations";
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
-import { activityRoutePage } from "../../activity/activity-registrations";
+// Loaded for what it registers: the `feed` page and the Follow, Mention and Activity-tab parts of the record pages (F-035).
+import "../../activity/activity-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
@@ -182,9 +183,7 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
   // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here for capture users.
   const profile = captureProfilePage(path, useCaptureSignIn());
-  // F-035 (CR-F035-05): the activity feed's address, answered here until a navigation item can list it (see activity-registrations.tsx).
-  const activity = decision.kind === "not_found" && session.allowedItemKeys.includes("my-commitments") ? activityRoutePage(path) : null;
-  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : activity ?? profile ?? pageFor(decision, path, home);
+  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? pageFor(decision, path, home);
   const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);

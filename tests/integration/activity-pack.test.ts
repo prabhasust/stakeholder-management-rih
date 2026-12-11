@@ -110,7 +110,10 @@ describe("TS-28 the activity rows of the pack hold the plan's counts (FR-029, FR
     expect(rowsOf("srih_captureitems").some((row) => row.srih_captureitemid === "5eed0015-0000-4000-8000-000000008001")).toBe(true);
     const deleted = rowsOf("srih_commitments").find((row) => row.srih_commitmentid === "5eed0005-0000-4000-8000-000000008035");
     expect(deleted?.srih_removal).toBe("soft-deleted");
-    expect(recordsOf("srih_commitmenthistories").some((record) => isActivityRow(record) && record.mockSeedForm._srih_commitment_value === deleted!.srih_commitmentid)).toBe(true);
+    // The change on it is an activity row, not a history row: F-021's commitment page counts a commitment's history rows against its own
+    // key, so F-035 adds none to a commitment of F-021's (DEC-F035-COORD-02).
+    expect(activities().some((row) => row.srih_record === deleted!.srih_commitmentid)).toBe(true);
+    expect(recordsOf("srih_commitmenthistories").some((record) => isActivityRow(record) && record.mockSeedForm._srih_commitment_value === deleted!.srih_commitmentid)).toBe(false);
   });
 
   it("fr_029 the canary is in the subject of one new retail-facing interaction, and in no other row of the seed", () => {

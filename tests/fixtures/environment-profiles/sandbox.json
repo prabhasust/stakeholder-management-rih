@@ -81,6 +81,7 @@
       { "itemKey": "home", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive", "hub_administrator", "compliance_reviewer", "support_admin"] },
       { "itemKey": "capture-inbox", "roles": ["engager", "relationship_owner", "se_lead"] },
       { "itemKey": "my-commitments", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "feed", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "stakeholders", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "organisations", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "priority-map", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },

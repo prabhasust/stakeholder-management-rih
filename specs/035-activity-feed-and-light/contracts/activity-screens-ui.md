@@ -138,3 +138,10 @@ person who made an update can see who marked it as noted. Nobody else can."
 ## Sources used
 
 As `plan.md` "Sources used".
+
+## As built (T081, 11 Dec 2026)
+
+- **Observed:** every part named in UI-01 exists at the path given (the `shared/theme-components` parts, `shared/feed/*`, `registerFeaturePage`,
+  `registerRecordPageSlots`, `registerRecordHeaderAction`). The navigation item `feed` is built; `/feed`, `/feed/following` and
+  `/feed/for/<kind>/<id>` are one registered feature page that owns its sub-paths.
+- The differences found when the screens were opened are in `evidence/defects.md` (T074).
