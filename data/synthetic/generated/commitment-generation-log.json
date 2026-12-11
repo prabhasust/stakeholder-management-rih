@@ -1,1 +1,1 @@
-{"entries":[{"order":1,"sha256":"6bc4e232ad48f81a1f3c69e836cdafd36cad5e483ba488b391a1e59acd8d76c6","step":"commitment-answer-key"},{"order":2,"sha256":"f1877ed00cbb32abeadfb3e31b40536bc0b22af9f535c92d2f52622cf13d173f","step":"commitment-items"}],"packVersion":"2.24.0"}
+{"entries":[{"order":1,"sha256":"994cdc11d6d8dd517c91b4c44c8a81bd5c23cb14065dbbaddbce809810afe229","step":"commitment-answer-key"},{"order":2,"sha256":"f1877ed00cbb32abeadfb3e31b40536bc0b22af9f535c92d2f52622cf13d173f","step":"commitment-items"}],"packVersion":"2.27.0"}
