@@ -555,7 +555,7 @@ Owners are roles. Under WVR-001 the product owner holds the tech lead, architect
 | DEC-F034-07 | Retention of weekly activity marks and manual results | Compliance owner | Before any sandbox run; G7 at the latest | **Open** (not claimed; nothing deleted in simulated mode) |
 | DEC-F034-08 | The stored `overdue` status counts as not Done and not Cancelled (FS §8.4) | Product owner | G3 | **Accepted** (plan feedback 1) |
 | DEC-F034-09 | The Use target is a percentage that **stays 100**, so "Met" means N = M; lowered only on the product owner's written decision | Product owner | G3 | **Decided** (plan feedback 1) |
-| DEC-F034-10 | Pack choices: `briefing` internal only; `informal` retired; `cooling` retired on two new assessments; existing retired role and group reused | Product owner | G3 | **Accepted** (plan feedback 1) |
+| DEC-F034-10 | Pack choices: `briefing` internal only; `fax` retired (DEC-F034-COORD-10 changed it from `informal`, 12 Dec 2026); `cooling` retired on two new assessments; existing retired role and group reused | Product owner | G3 | **Accepted** (plan feedback 1) |
 | DEC-F034-11 | G02: FR-008 against F-014 FR-017. **Option B** (CR-13); replaces the interim | Product owner | G3 | **Decided** (plan feedback 1) |
 | DEC-F034-12 | Simulated elevation store loaded from pack inputs (CR-08) | Tech lead; security lead | G3 | **Accepted** (plan feedback 1) |
 | DEC-F034-13 | The access report shows requester and approver ids, as F-008 returns them | Product owner | G3 | **Accepted** (plan feedback 1) |

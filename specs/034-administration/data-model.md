@@ -372,7 +372,7 @@ The page shows F-008's `AccessReport` exactly as `GET /bff/v1/security/access-re
   - a retired topic on an interaction;
   - a retired category on an issue;
   - a retired organisation type on an organisation;
-  - interaction type `informal`;
+  - interaction type `fax` (DEC-F034-COORD-10: F-016 already retires it and one interaction carries it; `informal` stays active, so earlier features are untouched);
   - status-rating `cooling` on 2 new assessments;
   - sentiment: none retired; reinstating `cooling` covers the scale case.
 - **Settings:** the 8 notification rows (7 channels and the digest) and 6 target rows; `commitment.reminders` in F-021's object form.

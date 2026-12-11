@@ -74,12 +74,14 @@ const INTERACTION_TYPES: Array<{ code: string; name: string; internalOnly: boole
   { code: "meeting", name: "Meeting", internalOnly: false, active: true },
   { code: "email", name: "Email", internalOnly: false, active: true },
   { code: "call", name: "Call", internalOnly: false, active: true },
-  // DEC-F034-10: the pack sets `briefing` internal only. `informal` is retired and carried by seven interactions (data-model 11).
+  // DEC-F034-10: the pack sets `briefing` internal only.
   { code: "briefing", name: "Briefing", internalOnly: true, active: true },
   // F-016's setting `interaction.types` already makes `workshop` internal only, and its tests rely on it, so the row keeps it.
   { code: "workshop", name: "Workshop", internalOnly: true, active: true },
-  { code: "informal", name: "Informal talk", internalOnly: false, active: false },
-  // The F-016 setting `interaction.types` already retires `fax`, and one interaction carries it, so it has a row too.
+  // DEC-F034-COORD-10: `informal` stays active, as F-016's setting has it, so earlier features are untouched.
+  { code: "informal", name: "Informal talk", internalOnly: false, active: true },
+  // The retired interaction type (DEC-F034-COORD-10, data-model 11): F-016's setting already retires `fax`, and one
+  // interaction carries it.
   { code: "fax", name: "Fax", internalOnly: false, active: false },
 ];
 

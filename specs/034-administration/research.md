@@ -263,7 +263,7 @@
   - **Pack version:** the next free minor at rebase (DEC-F034-01, after DEC-F028-01). **Observed:** 2.10.0 today.
 - **Test-data choices (DEC-F034-10):**
   - `briefing` is marked "internal only";
-  - `informal` (Informal talk) is the retired interaction type;
+  - `fax` (Fax) is the retired interaction type (DEC-F034-COORD-10, 12 Dec 2026, in place of `informal`, which stays active so earlier features are untouched);
   - `cooling` is the retired status-rating value, carried by two new assessments;
   - the existing retired role "Former Liaison" and stakeholder group "Former Precinct Forum" are reused (**Observed** in `seeds/sys-006.json`).
 

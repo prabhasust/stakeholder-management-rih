@@ -34,14 +34,15 @@ function viewerOf(row: SeedRow, profile?: boolean): string {
   return viewer.hubUserId;
 }
 
-const interactionRow = () => rowOf("srih_interactions", carrier("interaction-type", "5eed0020-0000-4000-8000-000000020006").carriedBy[0]);
+// The pack's retired interaction type is `fax` (row 20007, DEC-F034-COORD-10), carried by one interaction.
+const interactionRow = () => rowOf("srih_interactions", carrier("interaction-type", "5eed0020-0000-4000-8000-000000020007").carriedBy[0]);
 const issueRow = () => rowOf("srih_issues", carrier("category").carriedBy[0]);
 
 describe("T-AREF-03 a record door returns the current name and whether the value is retired", () => {
   it("us1_s3 interaction type: the retired type's name, marked retired, then its new name after a rename; the log holds both names", async () => {
     const row = interactionRow();
     const token = await system.tokenFor(viewerOf(row));
-    const typeId = "5eed0020-0000-4000-8000-000000020006";
+    const typeId = "5eed0020-0000-4000-8000-000000020007";
     const before = await recordDoor(system, token, "interaction", row.id, ["interactionType", "subject"]);
     expect(before.status, before.text).toBe(200);
     expect(contractErrors("RecordView", before.body)).toEqual([]);
@@ -49,7 +50,7 @@ describe("T-AREF-03 a record door returns the current name and whether the value
 
     const adminToken = await system.tokenFor(administrator());
     const current = (await adminDoors.listReferenceValues(system, adminToken, "interaction-type", "includeRetired=true&pageSize=100")).body.values.find((value: { id: string }) => value.id === typeId);
-    const renamed = `Informal chat ${randomUUID().slice(0, 6)}`;
+    const renamed = `Fax line ${randomUUID().slice(0, 6)}`;
     const changed = await registerWrites.changeReferenceValue(system, adminToken, "interaction-type", typeId, { name: renamed }, { version: current.version });
     expect(changed.status, changed.text).toBe(200);
 
