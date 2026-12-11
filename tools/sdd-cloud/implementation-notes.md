@@ -560,6 +560,78 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### T086 to T089: parallel code gates, part C, regeneration inside the merge step (11 Dec 2026)
+
+- **Decision:** the owner in this session's chat, "Start part C". `tools/sdd.py` does not change: the
+  step calls the driver's own `sdd seed-record F-NNN` (item 8, already on the base).
+- **With `merge_step.regenerate` set** (`npm run generate`), `sdd-cloud merge-step F-NNN`:
+  - merges the base with `--no-commit`, and commits the merge itself;
+  - gives every generated path the base's copy. A conflict there is no longer a person's: the
+    feature's generated files are dropped and rebuilt;
+  - runs the regenerate command on the merged code, so the generator takes the next free generation
+    ids after the base's log. The regenerated files go into the merge commit, and the report names
+    those that differ from the base's;
+  - takes the merge back if the command fails, or if it changes a file outside
+    `merge_step.generated`. It removes the untracked files the regeneration wrote, and only those;
+  - after the merge commit, runs the driver's `seed_record` command. The driver writes and commits
+    the review records of version-only seeds (WVR-SEED-01). If it refuses a seed, the step stops
+    with the merge committed, and the next step is the product owner's review. The step itself
+    writes nothing under `governance/approvals/`.
+  - Without `regenerate`, a generated conflict stops the step, as in part B.
+- **Settings:** `merge_step.generated` now lists every path the generator writes. `data/synthetic/inputs/`,
+  `config/invented-names.json` and `tests/scenarios/f009/` were missing; the inventory had called the
+  inputs and a scenario comment hand-kept, and is corrected.
+- **A third conflict rule, found in the replay** (FR-62; FR-61 unchanged): where the feature changed
+  nothing in a conflict but the `BASE_PACK_VERSION` line, and the base changed more (the comment
+  above it names features), the base's lines win, with that line set to the base's highest version.
+  That is what DEC-F028-01 says a merge changes. Where the feature rewrote the comment too, the
+  conflict is still a person's. **The owner may want to look at this rule**: it widens part B's two.
+- **Tests:** a stand-in generator and a stand-in driver (`tests/fixtures/stand-in-merge/`), with marker
+  files that make them fail, write outside the generated paths, or refuse a seed.
+- **Replay on real history** (Observed, each in a throwaway `--shared` clone in the scratchpad, the real
+  generator, this worktree's `node_modules` linked in):
+  - **F-026** (`5a49de6d17`): the step merged and regenerated in 5 s, and its merge has the same tree
+    as the coordinator's, hash for hash. Both sides had the same `data/synthetic`, so there was
+    nothing to regenerate.
+  - **The regeneration at nine past coordinator merges.** The coordinator's own code resolution was kept,
+    the generated paths took the base's copy, and the real `npm run generate` ran (2 to 3 s each).
+    - **Same as committed (5):** `9ba060ea24`, `5a49de6d17`, `132973d125`, `b18c61b9f7`, `9b92d77ddc`.
+    - **The coordinator's generated files were stale (2):** `cf536c3a1e` (F-026, 15 files; 2693 pack
+      items against the step's 2741) and `5e7e179b59` (F-025, 10 files; 2071 against 2693). Running
+      the generator on the coordinator's own merge gives exactly the step's files.
+    - **One field differs (2):** `b56277fb83` and `c16c238b7b`. The `configHash` of one history entry
+      in `directory/generation-log.json` differs (GEN-009-R11, GEN-009-R9). The step's entry records
+      the hash of the merged config; the coordinator's records an earlier one. The generator keeps an
+      entry whose records have not changed, so each version regenerates to itself. Inferred: the
+      step's is the more accurate, and neither fails the generator's checks.
+    - No regeneration wrote outside the generated paths. A second run of the generator changed nothing
+      (checked on three merges).
+  - **A constructed collision on real code:** a synthetic F-900 from `08ad4f58ab` (pack 2.18.0) took
+    2.19.0, against today's base `80931e4a98`, which holds 2.19.0.
+    - With only `pack.json` and `BASE_PACK_VERSION` changed, the step renumbered to 2.20.0 and
+      stopped on `tests/helpers/pack-version.ts`, which led to the third rule. After it, the merge
+      reached the real generator, which refused: `directory-changes-answer-key-invalid`. The
+      answer-key contracts still said 2.19.0. The step took the merge back, kept the renumbering
+      commit, and left the worktree clean: the failure path, with the real generator.
+    - With F-024's own version change (ten lines in six files), the step renumbered six files and
+      stopped on five hand-kept files. In this construction both sides made the same prose change,
+      because it copies F-024, which the base already holds. The newer-number rule also asks the
+      merge base's lines to match, so it does not apply. A real parallel feature writes its own
+      prose there, so a person resolves those lines anyway.
+  - **Not replayed:** the real `sdd seed-record`. A throwaway clone has no driver state for the
+    feature, and bases from before 11 Dec have no WVR-SEED-01. It is covered by the stand-in driver
+    only.
+- **Limits a person should know:**
+  - The feature's worktree needs `node_modules` (`npm ci` once). The regenerate command runs in a
+    shell in the worktree; it comes from `sdd-cloud.yaml`, the repository's own settings.
+  - Part C does not remove code conflicts. In the survey (part B alone, 12 merges), 7 stopped on code;
+    none stopped on generated files alone.
+- **Proposals, not built:**
+  - The newer-number rule could compare only the two sides, not the merge base, so a prose change both
+    sides made alike would not stop it. Seen only in a constructed case.
+  - For the coordinator: two past hand merges committed generated files that their code does not
+    generate. With part C, a person no longer regenerates by hand.
+
 ### T081 to T085: parallel code gates, part B, the merge step (11 Dec 2026)
 
 - **Decision:** the owner in this session's chat, "Approve both", on the inventory's two points
