@@ -224,6 +224,9 @@ export function createSimulatedAccessServices(
       sender: eventSender, clock: { now: () => new Date() }, writeDiagnostic: (line) => { process.stdout.write(`${line}\n`); },
     }, facts),
     countRecords: (table, cell) => connector.countRecords(serviceContext(), table, cell),
+    // F-034: the usage report's count-only reads carry the door call's request id; a mark gets a new one.
+    countWhere: (table, query, requestId) => connector.countRecords(serviceContext(requestId), table, query),
+    markWeeklyActivity: (mark) => connector.markWeeklyActivity(serviceContext(), mark),
     // In simulated mode the impact preview counts the seeded hub users (me-access-route.ts `impactUsers`).
     impactUsers: seededUsers().map((user) => ({ groupIds: user.groupIds })),
     scopeChanges: connector,

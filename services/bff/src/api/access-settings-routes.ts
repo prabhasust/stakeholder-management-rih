@@ -22,6 +22,7 @@ import { parsedValue, readAccessSettingRows, settingsReadOfRows, type AccessSett
 import { BFF_DOOR, logRefusal } from "../access/refusal-log";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import { hasOnlyProperties } from "./access-request-validation";
+import { writeTypesThrough } from "./interaction-type-write-through";
 import type { BackendAccessServices } from "./me-access-route";
 import type { ProblemKind } from "./problem";
 
@@ -255,6 +256,11 @@ async function saveNormalChange(
     outcome: "allowed", receipt: "action", recordCount: 0, door: BFF_DOOR, requestId,
     target: { kind: "setting", settingRowId: row.id }, adminRole: "hub_administrator",
   });
+  // F-034 FR-026: the rows of the interaction types are the one source of truth, so this setting writes through to them.
+  if (row.key === INTERACTION_TYPES_KEY) {
+    const rows = await writeTypesThrough(services, claims, requestId, value);
+    if (rows !== "ok") return problem(rows);
+  }
   return { kind: "reply", body: { key: row.key, version: saved.version, takesEffect: "next-request", logEntry: "written" } };
 }
 

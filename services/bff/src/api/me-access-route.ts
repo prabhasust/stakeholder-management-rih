@@ -4,7 +4,7 @@
 // every request is decided again on the server (FR-003). A user whose groups give no role is refused 403, and the
 // refusal is logged by the service identity like every other (AM-01, AM-13).
 import type { ServerResponse } from "node:http";
-import type { AccessLogListPort, CountCell, RegisterStorePort, ScopeChangePort } from "../../../../connectors/record-store/port";
+import type { AccessLogListPort, CountCell, CountQuery, RegisterStorePort, ScopeChangePort, UsageMark } from "../../../../connectors/record-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import { accessOf, areasFor, type AllowedAreas } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
@@ -28,6 +28,16 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * row (R-12, DEC-F006-12, constitution 1.2.0 P6). Used by the impact preview alone.
    */
   countRecords(table: TableName, cell: CountCell): Promise<ConnectorResult<number>>;
+  /**
+   * F-034 (CR-04): a count-only read of one table by a CountQuery, as the backend service identity: a number, never a row.
+   * `requestId` is the door call's own, so the store's request log shows which page asked. Absent, the usage report answers 503.
+   */
+  countWhere?(table: TableName, query: CountQuery, requestId?: string): Promise<ConnectorResult<number>>;
+  /**
+   * F-034 (CR-04, CR-09, CR-10): creates one usage mark as the backend service identity. Create only: a mark already there is
+   * counted as success and nothing is changed. Absent, no mark is written and the hub works as before.
+   */
+  markWeeklyActivity?(mark: UsageMark): Promise<ConnectorResult<{ id: string }>>;
   /** The users the impact preview counts: the seeded users in simulated mode; null elsewhere (not built yet). */
   impactUsers: readonly { groupIds: string[] }[] | null;
   /** CON-08's bound scope-change action (T077). Absent, a scope change replies 503 (fail closed). */

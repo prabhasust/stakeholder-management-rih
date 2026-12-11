@@ -278,10 +278,10 @@ describe("TS-22 record door conventions RDC-01 to RDC-12", () => {
     expect(names).toEqual(expect.arrayContaining(["changeRecordScopeAndSensitivity", "getRecord", "listRecords", "searchRecords"]));
   });
 
-  // 19 doors from F-014, and F-051's count of records by organisation type (CR-F051-04).
-  it("fr_028 the check reads the register contract's 20 doors and finds nothing (F-014 TS-01)", () => {
+  // 19 doors from F-014, F-051's count of records by organisation type (CR-F051-04), and F-034's reorder door (CR-06).
+  it("fr_028 the check reads the register contract's 21 doors and finds nothing (F-014 TS-01)", () => {
     const registerDoors = recordDoorsOf(REGISTER_CONTRACT);
-    expect(registerDoors).toHaveLength(20);
+    expect(registerDoors).toHaveLength(21);
     expect(registerDoors.flatMap((door) => findingsFor(door))).toEqual([]);
   });
 

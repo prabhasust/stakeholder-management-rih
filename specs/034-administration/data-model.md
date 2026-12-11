@@ -119,11 +119,11 @@ A person runs it in a sandbox or client environment; agents run it only against 
 | `--step check` | **the listed backend service identity, count-only query** (P6). It runs **where the backend already holds that identity, never from a workstation**, and the identity's credential is not copied anywhere (G3 item 4, T004) | **tech lead** | "nothing lost" check, item 6 |
 | `--step archive --check-report <file>` | the signed-in hub administrator | tech lead | item 7; refuses to run without a passing report from step 2 |
 
-1. Read `statusRating.scale` and `sentiment.scale`. Each must hold exactly 4 and 3 comma-separated names. Read `commitment.reminders`: it must be the FS §5.4 prose or already `[7,1,0]`. Otherwise stop with "row not as expected" and change nothing.
+1. Read `statusRating.scale` and `sentiment.scale`. Each must hold exactly 4 and 3 comma-separated names. Read `commitment.reminders`: it must be the FS §5.4 prose or already in F-021's stored form (`{"offsetsDays":[-7,-1,0],"overdueEveryDays":7}`, A-T015-01). Otherwise stop with "row not as expected" and change nothing.
 2. Create one `rating-value` row per name, matched to its code by position (`strong, steady, cooling, at-risk`; `positive, neutral, negative`), with `order` 1 upwards and `active` true. Skip a row whose `(scale, code)` already exists.
 3. Create one `interaction-type` row per FS-INT-01 code: `meeting` "Meeting", `email` "Email", `call` "Call", `briefing` "Briefing", `workshop` "Workshop", `informal` "Informal talk". Each has `internalOnly` false (the pack sets `briefing` true, DEC-F034-10) and `active` true. Skip existing codes.
 4. Create each of the **14 new setting rows** of §4 (7 notification channels, the digest day and time, 6 measure targets) with its FS default. Skip a key that already has a row.
-5. Change `commitment.reminders` to `[7,1,0]`. Skip if already so.
+5. Change `commitment.reminders` to F-021's stored form `{"offsetsDays":[-7,-1,0],"overdueEveryDays":7}` (7, 1 and 0 days before, then weekly while overdue). Skip if already so.
 6. For each of `interaction.interactionType`, `interaction.sentiment`, `assessment.sentiment` and `assessment.statusRating`, archived records included:
    - count the records with the field set;
    - count the records holding each known code (the codes of items 2 and 3), and add them;
@@ -177,7 +177,7 @@ Limits are **Proposals** (P-03), except where a source is named.
 | `review.months.personAndOrganisation` | Review period: person and organisation | months | 6 (FS §5.4) | 1 to 24 | here | F-005 |
 | `review.months.position` | Review period: position | months | 3 (FS §5.4) | 1 to 24 | here | F-005 |
 | `stale.days` | Stale relationship threshold | days | 60 (FS §5.4) | 1 to 365 | here | F-005 |
-| `commitment.reminders` | Commitment reminders (days before the due date) | list of days | `[7,1,0]` (FS §5.4; "then weekly while overdue" fixed, DEC-F034-05) | 1 to 5 distinct items, each 0 to 90 | here | F-005 (format: F-034) |
+| `commitment.reminders` | Commitment reminders (days before the due date) | list of days | 7, 1 and 0 days before; stored as F-021's object `{"offsetsDays":[-7,-1,0],"overdueEveryDays":7}` (A-T015-01; FS §5.4; "then weekly while overdue" fixed, DEC-F034-05) | 1 to 5 distinct items, each 0 to 90 | here | F-005 (format: F-034) |
 | `notification.default.commitmentDue` | Commitment due soon or overdue (FS-NOT-01) | channel | `teams-and-email` (FS §6.17) | allowed: `teams`, `email`, `teams-and-email`, `weekly-digest`, `daily-teams-summary`, `none` | here | F-034 |
 | `notification.default.positionSubmitted` | Position submitted for approval (FS-NOT-02) | channel | `teams` | as above | here | F-034 |
 | `notification.default.positionDecided` | Position approved or returned (FS-NOT-03) | channel | `teams` | as above | here | F-034 |
@@ -375,7 +375,7 @@ The page shows F-008's `AccessReport` exactly as `GET /bff/v1/security/access-re
   - interaction type `informal`;
   - status-rating `cooling` on 2 new assessments;
   - sentiment: none retired; reinstating `cooling` covers the scale case.
-- **Settings:** the 8 notification rows (7 channels and the digest) and 6 target rows; `commitment.reminders` as `[7,1,0]`.
+- **Settings:** the 8 notification rows (7 channels and the digest) and 6 target rows; `commitment.reminders` in F-021's object form.
 - **Weekly activity:** mark rows for week offsets -2 and -1 (§5.1a). At least one pilot user is not active in one week, one leaver holds a business role in week -2 only, and every `opened` row has its `held-business-role` pair.
 - **Capture items and AI suggestions:** capture items in each status (`new`, `confirmed`, `dismissed`) and AI suggestions in each action, dated in those two weeks, with seeded `createdon` and `modifiedon`. Their text fields are built by rule from existing pack items' ids, with no prose.
 - **Commitments:** one `cancelled`, one archived, and **exactly one** with no `dueDate`. That one is marked `migratedLegacy: true` in the pack item and the answer key (FS-MIG-01, FS-MIG-03), not in a store column.

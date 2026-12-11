@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-025" | "F-026" | "F-028" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-025" | "F-026" | "F-028" | "F-034" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -279,6 +279,23 @@ export const CAPTURE_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "A flow, a reason and a time inside the managed service; no content, name or address" },
   { id: "capture-logs-and-diagnostics", builtBy: "F-018", checkedBy: "tests/security/capture-note-text.test.ts",
     roleRule: "Request ids and outcomes only; no content and no note text" },
+];
+
+/**
+ * F-034's administration surfaces (FR-032, NFR-RF-01, NFR-RF-04; CR-11). In their own list, as F-014's are. Each is checked
+ * by the door-outcome matrix (every seeded user against every door) and the reply sweep (no business record in a reply).
+ */
+export const ADMIN_SURFACES: readonly RingFencingSurface[] = [
+  { id: "admin-reference-lists", builtBy: "F-034", checkedBy: "tests/security/admin-retired-values.test.ts",
+    roleRule: "Every role holder reads the active values; retired values, add, change and reorder need configuration edit, which only the hub administrator holds; a refusal is logged with access.denied" },
+  { id: "admin-settings", builtBy: "F-034", checkedBy: "tests/security/admin-door-outcomes.test.ts",
+    roleRule: "Only the hub administrator lists or changes settings; an access setting is refused for every caller and is never in a reply; a read-only setting is refused" },
+  { id: "admin-usage", builtBy: "F-034", checkedBy: "tests/security/admin-usage-marks.test.ts",
+    roleRule: "Only the hub administrator reads usage; figures are whole-hub counts and name no user" },
+  { id: "admin-success-measures", builtBy: "F-034", checkedBy: "tests/security/admin-reply-sweep.test.ts",
+    roleRule: "Only the hub administrator reads the measures or adds a manual result; figures are whole-hub counts and name no record" },
+  { id: "access-report-page", builtBy: "F-034", checkedBy: "tests/integration/admin-access-report.test.ts",
+    roleRule: "The page shows what F-008's door returns for the signed-in user; a user without the right is refused by the door, and the page is not offered to them" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

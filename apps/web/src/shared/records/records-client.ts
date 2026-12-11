@@ -62,6 +62,8 @@ export interface RecordView {
   allowedActions: string[];
   /** What the trust strip shows about this record (F-050 CR-F050-02). */
   trust: TrustFacts;
+  /** F-034 CR-15: the current name of a code or lookup a field holds, and whether it is retired; left out when there is none. */
+  referenceNames?: Partial<Record<"interactionType" | "sentiment" | "category", { name: string; retired: boolean }>>;
 }
 
 export interface RecordPage {

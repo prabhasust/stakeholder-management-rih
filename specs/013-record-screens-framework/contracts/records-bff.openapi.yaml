@@ -253,6 +253,40 @@ components:
             decides again on the server.
           items: {$ref: '#/components/schemas/Action'}
           x-data-class: general
+        referenceNames:
+          type: object
+          additionalProperties: false
+          description: >
+            F-034 CR-15 (D-15). The current name of a code or lookup a field holds, and whether the value is retired, for an
+            `interaction` or an `issue`. An entry is present only for a field that was asked for, is not masked and has a
+            matching reference row, read as the signed-in user; a masked field never has an entry, so its name cannot leak.
+            Left out when there is no entry, or when the reference read failed (the record is still returned). Without an
+            entry a screen shows the stored value as before.
+          properties:
+            interactionType:
+              type: object
+              additionalProperties: false
+              required: [name, retired]
+              properties:
+                name: {type: string, maxLength: 200, x-data-class: general}
+                retired: {type: boolean, x-data-class: general}
+              x-data-class: general
+            sentiment:
+              type: object
+              additionalProperties: false
+              required: [name, retired]
+              properties:
+                name: {type: string, maxLength: 200, x-data-class: opinion}
+                retired: {type: boolean, x-data-class: opinion}
+              x-data-class: opinion
+            category:
+              type: object
+              additionalProperties: false
+              required: [name, retired]
+              properties:
+                name: {type: string, maxLength: 200, x-data-class: general}
+                retired: {type: boolean, x-data-class: general}
+              x-data-class: general
     RecordPage:
       type: object
       additionalProperties: false

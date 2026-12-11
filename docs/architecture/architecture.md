@@ -5364,7 +5364,7 @@ No data migration: nothing is stored.
 | `specs/026-accountability-view/contracts/accountability-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 (CON-08 `acts_as`) | `14193be7f1d5` |
 
-## 22. F-034 Administration (proposal, plan stage)
+## 22. F-034 Administration (built in simulated mode; checked against the code at T040)
 
 **Source:** `specs/034-administration/` (spec approved at G2, `b3e4a85065f0`; plan, data model, contracts, ADR-F034-01 to ADR-F034-07, CR-01 to CR-15). Identifiers (lists, setting keys, kinds, measure ids, rules RS-20 to RS-23, test ids) are those of the F-034 data model. **CR-03 (interaction types and rating values) was accepted at plan feedback 1.**
 

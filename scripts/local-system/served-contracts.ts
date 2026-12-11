@@ -52,6 +52,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/041-saas-product-connector/contracts/saas-bff.openapi.yaml", servedBy: "backend", feature: "F-041" },
   // F-041 T029: the signed entry point the SaaS product calls.
   { path: "specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml", servedBy: "backend", feature: "F-041" },
+  // F-034 T034: the six administration doors (settings, usage, success measures, manual results).
+  { path: "specs/034-administration/contracts/admin-bff.openapi.yaml", servedBy: "backend", feature: "F-034" },
   // F-018 T078: the capture doors and an interaction's document list.
   { path: "specs/018-capture/contracts/capture-bff.openapi.yaml", servedBy: "backend", feature: "F-018" },
 ];
@@ -59,7 +61,6 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other
 // system's interface, which a connector calls and the hub never serves.
 export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
-  { path: "specs/034-administration/contracts/admin-bff.openapi.yaml", reason: "Not served until T034: F-034's six admin doors are built in later tasks (F-034 T001); remove this line when T034 serves them." },
   { path: "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml", reason: "Mock contract: the mock control interface every mock offers to tests, not a hub door." },
   { path: "specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml", reason: "Mock contract: the identity mock stands in for Microsoft Entra ID." },
   { path: "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml", reason: "Vendor interface: the Dataverse Web API slice that the record store connector calls." },

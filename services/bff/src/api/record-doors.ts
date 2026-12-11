@@ -29,6 +29,7 @@ import { WHO_CAN_SEE_FALLBACK } from "../config/environment-profile";
 import { recordDoorFieldsOf, type RecordDoorFields, type SortOrder } from "../records/record-door-fields";
 import { buildTrustFacts, trustFieldsOf, type TrustFacts, type WhoCanSeeResolver } from "../records/trust-facts";
 import { showVisibleOrganisations } from "../records/record-door-organisations";
+import { referenceNamesFor, type ReferenceNames } from "../records/reference-names";
 import type { BackendAccessServices } from "./me-access-route";
 import { issueCursor, nextSearchCursor, readCursor, readSearchCursor, type BoundQuery, type CursorKey } from "./record-cursor";
 import { problemOfFailure, type DoorProblem } from "./record-door-problems";
@@ -70,6 +71,8 @@ export interface RecordView {
   allowedActions: Action[];
   /** What the trust strip shows (F-050 CR-F050-02). */
   trust: TrustFacts;
+  /** F-034 CR-15: the current name of a code or lookup the asked-for, unmasked fields hold; left out when there is none. */
+  referenceNames?: ReferenceNames;
 }
 
 export type RecordDoorOutcome = { kind: "ok"; body: unknown } | { kind: "problem"; problem: DoorProblem };
@@ -281,6 +284,17 @@ function viewOf(whoCanSee: WhoCanSeeResolver, request: AccessRequest, table: Tab
   };
 }
 
+/**
+ * F-034 CR-15 (D-15): puts `referenceNames` on the views of an interaction or an issue, for the code fields asked for and not
+ * masked. A failed reference read leaves the property out; the record is still returned (reference-names.ts).
+ */
+async function addReferenceNames(request: AccessRequest, table: TableName, rows: readonly RecordFields[], views: RecordView[], asked: readonly string[]): Promise<void> {
+  if (views.length === 0) return;
+  // The masked fields are the same for every row of one table and user.
+  const names = await referenceNamesFor(request.store, table, rows, asked, views[0].maskedFields);
+  names.forEach((entry, index) => { if (entry !== undefined) views[index].referenceNames = entry; });
+}
+
 /** The resolver this server was given, or the one that always gives the fallback words. */
 const whoCanSeeOf = (services: RecordDoorServices): WhoCanSeeResolver => services.whoCanSee ?? (() => WHO_CAN_SEE_FALLBACK);
 
@@ -330,7 +344,9 @@ export async function listRecordsDoor(services: RecordDoorServices, call: Record
   };
   const listed = await readList(request, name, query);
   if (listed.status === "failure") return problemOf(doorRequest, listed, "many");
-  const records = onceEach(listed.value.records).map((row) => viewOf(whoCanSeeOf(services), request, name, door, row, asked.fields));
+  const rows = onceEach(listed.value.records);
+  const records = rows.map((row) => viewOf(whoCanSeeOf(services), request, name, door, row, asked.fields));
+  await addReferenceNames(request, name, rows, records, asked.fields);
   const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, records);
   if (!shown.ok) return problemOf(doorRequest, shown.failure, "many");
   const nextCursor = listed.value.nextCursor === undefined ? undefined : issueCursor(services.cursorKey, listed.value.nextCursor, bound);
@@ -357,6 +373,7 @@ export async function getRecordDoor(services: RecordDoorServices, call: RecordDo
   if (read.status === "failure") return problemOf(doorRequest, read, "one");
   if (name === "interaction" && isRemoved(read.value)) return failedWith({ kind: "not_found" });
   const view = viewOf(whoCanSeeOf(services), request, name, door, read.value, fields.value!);
+  await addReferenceNames(request, name, [read.value], [view], fields.value!);
   const shown = await showVisibleOrganisations(services, call.claims, call.requestId, name, [view]);
   if (!shown.ok) return problemOf(doorRequest, shown.failure, "one");
   return { kind: "ok", body: view };

@@ -97,6 +97,9 @@ export const RECORD_DOORS = [
   "listInteractionTypes",
   // F-018 T017 (CR-F018-06): the documents of one interaction.
   "interaction-documents",
+  // F-034 T038 (CR-11): the administration read doors and the access-report page's door. The writes (changeAdminSetting,
+  // addManualMeasureResult) are not asked: the probe only reads.
+  "admin-settings", "admin-setting-one", "admin-usage", "admin-success-measures", "admin-reference-retired", "admin-access-report",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -191,6 +194,13 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
   if (door === "listInteractionTypes") return send("GET", "/api/v1/interactions/types", token);
   if (door === "interaction-documents") return send("GET", `/api/v1/interactions/${id}/documents`, token);
+  // F-034's read doors: each answers a hub administrator with settings and totals only, and every other user with 403.
+  if (door === "admin-settings") return send("GET", "/api/v1/admin/settings", token);
+  if (door === "admin-setting-one") return send("GET", "/api/v1/settings/stale.days", token);
+  if (door === "admin-usage") return send("GET", "/api/v1/admin/usage", token);
+  if (door === "admin-success-measures") return send("GET", "/api/v1/admin/success-measures", token);
+  if (door === "admin-reference-retired") return send("GET", "/api/v1/register/reference-values/role?includeRetired=true", token);
+  if (door === "admin-access-report") return send("GET", "/bff/v1/security/access-report", token);
   return send("GET", "/api/v1/register/reference-values/category?pageSize=100", token);
 }
 

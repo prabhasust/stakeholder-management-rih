@@ -395,7 +395,8 @@ function countRecordsByQuery(caller: AccessLogCaller, entitySet: string, filter:
     if (error instanceof QueryError) return badRequestReply(`SRIH:RS-17:$filter ${error.message}`);
     throw error;
   }
-  if (isOwnerOnlyTable(entitySet)) return { status: 200, body: "0", headers: { "content-type": "text/plain" } };
+  // F-034 T031: an owner-only table (capture items) is counted too. The usage report's whole-hub capture figures are numbers
+  // only (FR-019, FR-020), and the service identity reads no row; only the scope-cell count above keeps its 0 (RS-21).
   const keepsArchived = /(?<![/\w])statecode/.test(filter);
   const count = caller.store.rowsOf(entitySet)
     .filter((row) => keepsArchived || row.columns.statecode !== ARCHIVED_STATE)
