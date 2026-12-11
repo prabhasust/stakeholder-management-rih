@@ -16,6 +16,8 @@ export interface CountTile {
   unit?: "days";
   /** Set for a tile that carries a status colour. */
   status?: "overdue" | "due-soon";
+  /** Words after the number that say how it was counted: "with the chosen role" (F-015 W-12). */
+  note?: string;
 }
 
 /** The icon each status takes, so the colour is never the only signal. */
@@ -31,6 +33,7 @@ export function CountTiles({ tiles }: { tiles: readonly CountTile[] }) {
             {tile.status !== undefined && <Icon name={STATUS_ICON[tile.status]} />}
             {tile.label}
           </span>
+          {tile.note !== undefined && <span className="count-tile-note" data-testid="count-tile-note">{tile.note}</span>}
         </div>
       ))}
     </div>

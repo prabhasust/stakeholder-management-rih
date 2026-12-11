@@ -113,6 +113,8 @@ const KIND_CODES = {
   "interaction-type": { prefix: "ITY", guid: "0020" },
   "rating-value": { prefix: "RTV", guid: "0021" },
   "weekly-activity": { prefix: "WKA", guid: "0022" },
+  // F-015 (T011): its role suggestions (PACK-AIS-1nnnn) are rows of the same table, so they share this code (001c before
+  // the F-034 base merge) and its pack kind.
   "ai-suggestion": { prefix: "AIS", guid: "0023" },
   "measure-result": { prefix: "MSR", guid: "0024" },
 } as const;

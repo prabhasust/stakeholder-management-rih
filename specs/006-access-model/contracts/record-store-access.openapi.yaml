@@ -112,6 +112,9 @@ paths:
         caller); one held srih_incompletemove row is created for every Document the record links to, in the same
         transaction (data-model section 13); if any row cannot be written the whole change rolls back and the reply
         is 503. The reply gives the counts. Plain PATCH of srih_scope or srih_sensitivity stays refused by RS-13.
+        F-015 CR-F015-03 A (DEC-F015-03, reviewed by the security lead before any sandbox build): every
+        srih_aisuggestion row whose target record or suggested person is the record that moves is re-set by RS-31 from
+        both ends as they now are, pending or decided, in the same transaction as the links, and counted once.
       parameters:
         - $ref: '#/components/parameters/ClientRequestId'
         - {name: entitySet, in: path, required: true, schema: {type: string, pattern: '^[a-z_]+s$', maxLength: 64, x-data-class: general}}

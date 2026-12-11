@@ -21,9 +21,14 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [HasHiddenLinks]
+                required: [HasHiddenLinks, HasHiddenLinksWithoutRole]
                 properties:
                   HasHiddenLinks: {type: boolean}
+                  HasHiddenLinksWithoutRole:
+                    type: boolean
+                    description: >
+                      F-015 CR-F015-03 B. True only when an active link of the interaction is one the caller may not read
+                      and its role is empty. Still no name, no count and no id.
         '401': {description: No valid token.}
         '404': {description: 'The caller may not open the interaction, or there is none.'}
         '429': {description: Too many requests.}

@@ -12,9 +12,11 @@ import { recordStoreContract, schemaNameOfEntitySet } from "./columns";
 import { applyChangeSetWith, type ChangeSetWrite } from "./change-set";
 import { AI_SUGGESTIONS } from "./ai-suggestion-user-rule";
 import { owningTeamOf } from "./owning-team";
+import { sharedScope, stricterOf } from "./record-rules";
+import { scopeOptionOf, sensitivityOptionOf } from "./columns";
 import type { FaultMode } from "../shared/fault-modes";
 import type { IncomingHttpHeaders } from "node:http";
-import type { ColumnValues, RecordStore, StoredRow } from "./store";
+import { accessOf, type ColumnValues, type RecordStore, type StoredRow } from "./store";
 
 /** The most rows one change set of the writer holds (data-model 5.1), below the store's 60. */
 export const MAX_LOG_WRITER_WRITES = 52;
@@ -25,7 +27,11 @@ const CAPTURE_ITEMS = "srih_captureitems";
 const OUTCOMES = ["accepted", "edited", "rejected"];
 const TARGET_KINDS = ["interaction", "link", "commitment"];
 // What the writer may name on a create: no outcome, and not the scope and level, which the item gives (FR-015).
-const CREATE_COLUMNS = ["srih_targetrecord", "srih_field", "srih_suggestedvalue", "srih_sources", "srih_time", "srih_user@odata.bind"];
+// A role suggestion (F-015) also names the person it is about.
+const SUGGESTED_PERSON_BIND = "srih_suggestedperson@odata.bind";
+const CREATE_COLUMNS = ["srih_targetrecord", "srih_field", "srih_suggestedvalue", "srih_sources", "srih_time", "srih_user@odata.bind", SUGGESTED_PERSON_BIND];
+// What the writer may set with the outcome of a role suggestion: who decided and when (the hub sets both).
+const ROLE_OUTCOME_COLUMNS = ["srih_user@odata.bind", "srih_time"];
 const EMPTYABLE = ["srih_suggestedvalue", "srih_sources"];
 
 const refused = (store: RecordStore, rowId: string, ruleId: string, reply: Reply): Reply => {
@@ -65,11 +71,42 @@ function isMadeByThisConfirm(store: RecordStore, itemId: string, kind: string, i
   return String(store.find(entitySet, id)?.columns[column] ?? "").toLowerCase() === interactionId;
 }
 
+const RECORD_ADDRESS = /^\/([a-z_]+)\(([0-9a-f-]{36})\)$/;
+
+/**
+ * F-015 (DEC-F015-COORD-02): a role suggestion's row. Its target is the interaction, it names the person, and it takes the
+ * stricter access of the two ends, as RS-31 gives it (ADR-F015-04). The mock's copy of the rule: early warning only.
+ */
+function createdRoleRow(call: WriterCall, id: string, body: ColumnValues): Reply {
+  const { store } = call;
+  const [, interactionId = ""] = String(body.srih_targetrecord).split(":");
+  const bound = RECORD_ADDRESS.exec(String(body[SUGGESTED_PERSON_BIND] ?? ""));
+  const interaction = store.find("srih_interactions", interactionId);
+  const person = bound ? store.find(bound[1], bound[2]) : undefined;
+  if (body.srih_field !== "roles" || !interaction || !person) {
+    return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "A role suggestion names its interaction and the person it is about.")));
+  }
+  if (store.find(AI_SUGGESTIONS, id)) return preconditionFailedReply("A record with this id already exists.");
+  const record = accessOf(interaction);
+  const named = accessOf(person);
+  const access = {
+    srih_scope: scopeOptionOf(sharedScope(record.scope as string, named.scope as string)),
+    srih_sensitivity: sensitivityOptionOf(stricterOf(record.sensitivity as string, named.sensitivity as string)),
+  };
+  const withAccess = { ...body, ...access };
+  const problem = recordStoreContract().validateDetailed(schemaNameOfEntitySet(AI_SUGGESTIONS) as string, withAccess)[0];
+  if (problem) return badRequestReply(rule("RS-06", `${problem.property} is not accepted (${problem.keyword}).`));
+  const row = store.insert(AI_SUGGESTIONS, id, { ...withAccess, srih_action: null, _ownerid_value: owningTeamOf(withAccess) }, AI_LOG_WRITER_ID);
+  return { status: 204, headers: { "OData-EntityId": `/${AI_SUGGESTIONS}(${row.id})`, ETag: `W/"${row.version}"` } };
+}
+
 function createdRow(call: WriterCall, id: string, body: ColumnValues): Reply {
   const { store } = call;
   const unknown = Object.keys(body).find((column) => !CREATE_COLUMNS.includes(column));
   if (unknown) return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "The writer may not set that column when it creates a row.")));
   const target = String(body.srih_targetrecord ?? "");
+  if (target.startsWith("interaction:")) return createdRoleRow(call, id, body);
+  if (body[SUGGESTED_PERSON_BIND] !== undefined) return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "Only a role suggestion of an interaction names a person.")));
   const item = target.startsWith("capture-item:") ? store.find(CAPTURE_ITEMS, idOf(target)) : undefined;
   if (!item) return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "A new log row names the capture item it is about.")));
   if (store.find(AI_SUGGESTIONS, id)) return preconditionFailedReply("A record with this id already exists.");
@@ -91,7 +128,9 @@ function changedRow(call: WriterCall, row: StoredRow, body: ColumnValues): Reply
     return refused(store, row.id, "RS-28b", forbiddenReply(rule("RS-28b", "A change sets the outcome: accepted, edited or rejected.")));
   }
   const others = Object.keys(body).filter((column) => column !== "srih_action");
-  const notAllowed = others.find((column) => column !== "srih_targetrecord" && !EMPTYABLE.includes(column));
+  // A role suggestion's target never changes; its outcome may carry who decided and when (the hub sets both).
+  const isRole = row.columns._srih_suggestedperson_value !== undefined && row.columns._srih_suggestedperson_value !== null;
+  const notAllowed = others.find((column) => (isRole ? !ROLE_OUTCOME_COLUMNS.includes(column) : column !== "srih_targetrecord") && !EMPTYABLE.includes(column));
   if (notAllowed) return refused(store, row.id, "RS-28b", forbiddenReply(rule("RS-28b", "A change sets the outcome, the target and nothing else.")));
   // Values and sources are emptied only together with `rejected`, and only to nothing (Q5).
   const emptied = others.filter((column) => EMPTYABLE.includes(column));

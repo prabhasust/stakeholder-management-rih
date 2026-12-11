@@ -71,6 +71,8 @@ import { createAccountabilityAnswerKey, type AccountabilityAnswerKey } from "./a
 import { DOCUMENT_PLAN_PATH, layoutDocuments, type ExistingFile } from "./document-layout";
 import { documentItemsOf, hasNoLabel, plannedFilesOf } from "./document-items";
 import { createDocumentAnswerKey, type DocumentAnswerKey } from "./document-answer-key";
+import { createRoleLensItems, layoutRoleLens, loadRoleLensInputs, roleLensInventedTextItemIds } from "./role-lens-items";
+import { createRoleLensAnswerKey, type RoleLensAnswerKey } from "./role-lens-answer-key";
 import { uploadFilesOf, type UploadFile } from "./document-upload-files";
 import { layoutAdmin, preMigrationSeedOf } from "./admin-items";
 import { createAdminAnswerKey, type AdminAnswerKey } from "./admin-answer-key";
@@ -178,6 +180,8 @@ export interface BuiltPack {
   migration: { answerKey: MigrationAnswerKey; generationLog: MigrationGenerationLog; files: MigrationFile[] };
   /** F-034: the administration answer key, written before the administration items, and the log of that order. */
   admin: { answerKey: AdminAnswerKey; generationLog: AdminGenerationLog; preMigrationRecordsSeed: MockSeed };
+  /** F-015: the role lens answer key, written before the role lens items, and the log of that order (FR-019, SYN-KEY-01). */
+  roleLens: { answerKey: RoleLensAnswerKey; generationLog: RoleLensGenerationLog };
   /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
   designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
   /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
@@ -210,6 +214,9 @@ export interface AccountabilityGenerationLog { packVersion: string; entries: Arr
 
 /** data/synthetic/generated/commitment-generation-log.json: each commitment step, in the order written, with its hash. */
 export interface CommitmentGenerationLog { packVersion: string; entries: Array<{ step: "commitment-answer-key" | "commitment-items"; order: number; sha256: string }> }
+
+/** data/synthetic/generated/role-lens-generation-log.json: each role lens step, in the order written, with its hash. */
+export interface RoleLensGenerationLog { packVersion: string; entries: Array<{ step: "role-lens-answer-key" | "role-lens-items"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/document-generation-log.json: each document step, in the order written, with its hash. */
 export interface DocumentGenerationLog { packVersion: string; entries: Array<{ step: "document-answer-key" | "document-items"; order: number; sha256: string }> }
@@ -575,6 +582,34 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-040: the messaging records and messages go last of all, after F-037's public-source items (data-model section 6.1),
   // so nothing earlier moves.
   const messagingItems = createMessagingPackItems(access.seededHubUsers).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-015 (FR-018): the role lens items join last, after F-020's AI capture items (F-037, F-040 and F-020 merged first), so
+  // no earlier item moves. The layout reads the records seed of every earlier item, and the answer key is made from that
+  // layout before the items are. Since the F-034 base merge they follow F-033's, F-035's and F-034's items in the pack; the
+  // layout still reads the same earlier records, so no role lens case moves.
+  const itemsBeforeRoleLens = [...earlierItems, ...relationshipItems, ...accountabilityItems, ...documentItems, ...publicSources.items, ...messagingItems, ...aiItems];
+  const recordsSeedRowsOf = (items: readonly PackItem[]): SeedRow[] =>
+    deriveMockSeed("SYS-006", (targets.find((candidate) => candidate.sysId === "SYS-006") as (typeof targets)[number]).conId, config.packVersion, config.packId, [...items], canaryItemIds, recordsKey.recordsContext, finalDocumentsContext, outlookContext)
+      .records.filter((record) => !record.itemId.startsWith("FAULT-"))
+      .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
+  const roleLensLayout = layoutRoleLens(loadRoleLensInputs(access.seededHubUsers, recordsSeedRowsOf(itemsBeforeRoleLens)));
+  // Every item the pack holds before the role lens items, in pack order. The answer key reads the records seed of ALL of them:
+  // the hub lists F-033's, F-035's and F-034's records (such as F-034's hidden-link call and its retired role "Former Advisor")
+  // as it lists any other, so the key must too. Only the layout keeps reading the earlier rows, so no case moves.
+  const itemsBeforeRoleLensInPack: PackItem[] = [
+    ...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems,
+    ...relationshipItems, ...accountabilityItems, ...documentItems, ...publicSources.items, ...messagingItems, ...aiItems, ...migrationItems, ...activityItems, ...adminItems,
+  ];
+  const roleLensKey = createRoleLensAnswerKey({
+    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf(itemsBeforeRoleLensInPack),
+  });
+  const roleLensItems = createRoleLensItems(roleLensLayout.inputs, roleLensLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const roleLensGenerationLog: RoleLensGenerationLog = {
+    packVersion: config.packVersion,
+    entries: [
+      { step: "role-lens-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(roleLensKey)}\n`) },
+      { step: "role-lens-items", order: 2, sha256: hashCanonicalJson(roleLensItems) },
+    ],
+  };
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -587,8 +622,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // (data-model section 6.1), and F-020's AI capture items go after F-040's messaging items.
     // F-033's notes pages and workbooks go after F-020's AI capture items (merged before F-033), and F-035's activity items
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
-    // F-034's administration items go last of all (F-020, F-033 and F-035 merged first).
-    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems, ...relationshipItems, ...accountabilityItems, ...documentItems, ...publicSources.items, ...messagingItems, ...aiItems, ...migrationItems, ...activityItems, ...adminItems],
+    // F-034's administration items go after F-035's activity items (F-020, F-033 and F-035 merged first), and F-015's role
+    // lens items go last of all (F-034 merged first).
+    items: [...itemsBeforeRoleLensInPack, ...roleLensItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
@@ -843,7 +879,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey), JSON.stringify(documentKey), JSON.stringify(publicSources.answerKey), JSON.stringify(aiKey), JSON.stringify(capturePrompts), JSON.stringify(migrationKey), ...migrationFiles.map((migrationFile) => migrationFile.text), JSON.stringify(activityKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey), JSON.stringify(documentKey), JSON.stringify(publicSources.answerKey), JSON.stringify(aiKey), JSON.stringify(capturePrompts), JSON.stringify(migrationKey), ...migrationFiles.map((migrationFile) => migrationFile.text), JSON.stringify(activityKey), JSON.stringify(roleLensKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -890,6 +926,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...migrationItems.map((item) => item.itemId),
       // F-034: the coding agent wrote every reference name, the case titles and the case texts under WVR-002.
       ...adminItems.map((item) => item.itemId),
+      // F-015: the coding agent wrote the placeholder client role and the seven interaction subjects under WVR-002.
+      ...roleLensInventedTextItemIds(roleLensLayout),
     ])), report, simulation, additions,
     publicSources: { answerKey: publicSources.answerKey, generationLog: publicSources.generationLog },
     admin: { answerKey: adminKey, generationLog: adminGenerationLog, preMigrationRecordsSeed: preMigrationSeedOf(recordsSeed, adminItems) },
@@ -905,6 +943,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     accountability: { answerKey: accountabilityKey, generationLog: accountabilityGenerationLog },
     documents: { answerKey: documentKey, generationLog: documentGenerationLog, uploads: uploadFiles },
     reports: { answerKey: reportsKey },
+    roleLens: { answerKey: roleLensKey, generationLog: roleLensGenerationLog },
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
@@ -1162,6 +1201,9 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // F-024 (FR-028, SYN-KEY-01): the document answer key, before the document items, its log, and the files a test uploads.
   file(join(places.answerKeyPath, "document-answer-key.json"), built.documents.answerKey);
   file(join(places.outputPath, "document-generation-log.json"), built.documents.generationLog);
+  // F-015 (FR-019, SYN-KEY-01): the role lens answer key, before the role lens items, and its log.
+  file(join(places.answerKeyPath, "role-lens-answer-key.json"), built.roleLens.answerKey);
+  file(join(places.outputPath, "role-lens-generation-log.json"), built.roleLens.generationLog);
   const uploadsFolder = join(places.outputPath, "uploads");
   rmSync(uploadsFolder, { recursive: true, force: true });
   mkdirSync(uploadsFolder, { recursive: true });

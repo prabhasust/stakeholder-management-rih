@@ -4,6 +4,7 @@
 // against, so it is worked out here from the seed rows and the data-model's own tables. It does not import the hub's
 // code. It uses the generator's own copy of the access rules (access-answer-key.ts), which is also not the hub's.
 // Every entry names the seed items it is checked against and the tests that use it.
+import { weekBounds } from "../../packages/canonical-model/weeks";
 import { inventedUuid, type AdminFacts } from "./admin-items";
 import { userMayAct } from "./access-answer-key";
 import type { SeededHubUserEntry } from "./seeded-users";
@@ -195,13 +196,28 @@ export function createAdminAnswerKey(inputs: AdminKeyInputs): AdminAnswerKey {
     const count = (wanted: string) => actions.filter((action) => action === wanted).length;
     return { made: actions.length, accepted: count("accepted"), edited: count("edited"), rejected: count("rejected"), acceptedIncludingEdited: count("accepted") + count("edited") };
   };
-  const usageWeeks: Array<Record<string, unknown>> = facts.usageWeeks.map((week) => ({
-    weekOffset: week.weekOffset,
-    pilotUsers: week.pilotUsers.length, activeUsers: week.activeUsers.length,
-    captures: week.captures.length, confirmations: week.captures.filter((capture) => capture.status === "confirmed").length,
-    aiSuggestions: aiCounts(week.suggestions.map((suggestion) => suggestion.action)),
-    trace: { seedItemIds: [...week.captures.map((capture) => capture.itemId), ...week.suggestions.map((suggestion) => suggestion.itemId)], testIds: ["T-AUSE-01"] },
-  }));
+  // data-model 5.3: `aiSuggestions` counts every `ai-suggestion` row whose `time` is in the week (Canberra time), whichever
+  // feature made it, so the key reads them from the records seed, not only from this feature's own items. F-015's decided
+  // role suggestions are such rows (PACK-AIS-10013 is in week -1). A pending row has no `time` and is in no week.
+  const suggestionsInWeek = (weekStart: string) => {
+    const { from, to } = weekBounds(weekStart);
+    return setOf("srih_aisuggestions").filter((entry) => {
+      const time = entry.mockSeedForm.srih_time;
+      if (typeof time !== "string") return false;
+      const at = Date.parse(time);
+      return at >= from.getTime() && at < to.getTime();
+    });
+  };
+  const usageWeeks: Array<Record<string, unknown>> = facts.usageWeeks.map((week) => {
+    const suggestions = suggestionsInWeek(week.weekStart);
+    return {
+      weekOffset: week.weekOffset,
+      pilotUsers: week.pilotUsers.length, activeUsers: week.activeUsers.length,
+      captures: week.captures.length, confirmations: week.captures.filter((capture) => capture.status === "confirmed").length,
+      aiSuggestions: aiCounts(suggestions.map((entry) => (typeof entry.mockSeedForm.srih_action === "string" ? entry.mockSeedForm.srih_action : null))),
+      trace: { seedItemIds: [...week.captures.map((capture) => capture.itemId), ...suggestions.map((entry) => entry.itemId)], testIds: ["T-AUSE-01"] },
+    };
+  });
   // Offset 0 holds no capture or AI row. Its M is every seeded user who holds a business role (the pick-up run writes one
   // `held-business-role` mark for each), and its N is the users named in `openedBy`, on a fresh start.
   const businessUsers = users.filter((user) => user.roles.some((role) => BUSINESS_ROLES.includes(role)));

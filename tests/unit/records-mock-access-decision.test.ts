@@ -10,6 +10,7 @@ import { isNotAPartyTo } from "../../mocks/record-store/party-only-rule";
 import { hidesDraftInteraction } from "../../mocks/record-store/role-rights-copy";
 import { listSeededUsers } from "../../mocks/shared/persona";
 import { loadRecordsSeed, type SeedRecord } from "../support/records-fixtures";
+import { roleLensSuggestionItemIds } from "../support/f015-role-lens-rows";
 
 interface Visibility { hubUserId: string; recordId: string; visible: boolean }
 const visibility = (JSON.parse(readFileSync("data/synthetic/answer-key/access-answer-key.json", "utf8")) as { accessExpectations: { recordVisibility: Visibility[] } }).accessExpectations.recordVisibility;
@@ -36,7 +37,10 @@ describe("T-ACC-04 mock decision for every seed item", () => {
   });
 
   it("agrees with the answer key's record visibility for every seed item and every seeded user", () => {
-    const records = loadRecordsSeed().records.filter((candidate) => !candidate.itemId.startsWith("FAULT-"));
+    // F-015 (RS-20, RS-31): a role suggestion follows its draft, a rule this model does not hold. F-015 tests check who sees each
+    // one (rs21-suggestion-access, role-suggestions-read), so they are left out here by id; every other row is checked as before.
+    const roleSuggestions = roleLensSuggestionItemIds();
+    const records = loadRecordsSeed().records.filter((candidate) => !candidate.itemId.startsWith("FAULT-") && !roleSuggestions.has(candidate.itemId));
     const interactionsById = new Map(records
       .filter((candidate) => candidate.mockSeedForm["@srih.entitySet"] === "srih_interactions")
       .map((candidate) => [String(rowIdOf(candidate.mockSeedForm)).toLowerCase(), candidate.mockSeedForm]));

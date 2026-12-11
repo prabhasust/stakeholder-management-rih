@@ -39,6 +39,7 @@ paths:
   /api/job-control/v1/jobs:
     get:
       operationId: relayListJobs
+      x-srih-role-lens: no-six-type-records
       summary: Relays F-012 listJobs. Confirmed roles must hold hub_administrator or support_admin.
       parameters:
         - $ref: "#/components/parameters/requestId"
@@ -59,6 +60,7 @@ paths:
       - $ref: "#/components/parameters/requestId"
     post:
       operationId: relayStartJobNow
+      x-srih-role-lens: no-six-type-records
       summary: Relays F-012 startJobNow (manual trigger). F-006 job-action decision on confirmed groups.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
@@ -82,6 +84,7 @@ paths:
         "503": {$ref: "#/components/responses/Unavailable"}
     get:
       operationId: relayListRuns
+      x-srih-role-lens: no-six-type-records
       summary: Relays F-012 listRuns. Confirmed roles must hold hub_administrator or support_admin.
       parameters:
         - $ref: "#/components/parameters/cursor"
@@ -101,6 +104,7 @@ paths:
   /api/job-control/v1/runs/{runId}:
     get:
       operationId: relayGetRun
+      x-srih-role-lens: no-six-type-records
       summary: Relays F-012 getRun. Confirmed roles must hold hub_administrator or support_admin.
       parameters:
         - $ref: "#/components/parameters/runId"
@@ -120,6 +124,7 @@ paths:
   /api/job-control/v1/held-aside-items:
     get:
       operationId: relayListHeldAsideItems
+      x-srih-role-lens: no-six-type-records
       summary: Relays F-012 listHeldAsideItems. Confirmed roles must hold hub_administrator or support_admin.
       parameters:
         - $ref: "#/components/parameters/cursor"
@@ -142,6 +147,7 @@ paths:
       - $ref: "#/components/parameters/requestId"
     post:
       operationId: relaySendBackHeldAsideItem
+      x-srih-role-lens: no-six-type-records
       summary: Relays F-012 sendBackHeldAsideItem. F-006 job-action decision on confirmed groups.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
@@ -164,6 +170,7 @@ paths:
       - $ref: "#/components/parameters/requestId"
     post:
       operationId: relayDiscardHeldAsideItem
+      x-srih-role-lens: no-six-type-records
       summary: Relays F-012 discardHeldAsideItem. F-006 job-action decision on confirmed groups.
       parameters:
         - $ref: "#/components/parameters/idempotencyKey"
@@ -189,6 +196,8 @@ paths:
   /api/job-control/v1/held-aside-items/{itemRef}/content:
     get:
       operationId: relayReadHeldAsideContent
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the content of one held-aside item, read for support"
       summary: Relays F-012 readHeldAsideContent. Confirmed roles must hold hub_administrator or support_admin; F-012 then requires its approved elevation.
       parameters:
         - $ref: "#/components/parameters/itemRef"

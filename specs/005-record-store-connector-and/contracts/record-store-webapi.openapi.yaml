@@ -1464,11 +1464,14 @@ components:
         class is `opinion`, the value is secured like any opinion column (RS-10). A suggestion is
         a child of its target record (RS-02).
       x-required-on-create: [srih_targetrecord, srih_field]
-      x-scope-rule: "child-of:<target record>"
+      x-required-when: {field: roles, requires: srih_suggestedperson}
+      x-scope-rule: "suggestion-stricter:<target record>,<suggestedPerson>"
       properties:
         srih_aisuggestionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
         srih_targetrecord: {type: string, maxLength: 300, x-data-class: general, x-canonical: targetRecord}
         srih_field: {type: string, maxLength: 100, x-data-class: general, x-canonical: field}
+        _srih_suggestedperson_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: suggestedPerson}
+        "srih_suggestedperson@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: suggestedPerson}
         srih_suggestedvalue: {$ref: "#/components/schemas/Text4000", x-data-class: by-target-field, x-data-class-from: [srih_targetrecord, srih_field], x-canonical: suggestedValue}
         srih_sources: {type: string, maxLength: 4000, x-data-class: general, x-canonical: sources}
         srih_action: {type: [string, "null"], enum: [accepted, edited, rejected, null], x-data-class: general, x-canonical: action}

@@ -55,6 +55,7 @@ paths:
   /api/v1/capture/settings:
     get:
       operationId: getCaptureSettings
+      x-srih-role-lens: no-six-type-records
       security:
         - HubUserToken: []
       summary: What the web app needs to run its session tick (FR-009)
@@ -170,6 +171,7 @@ paths:
   /api/v1/capture/items:
     get:
       operationId: listCaptureItems
+      x-srih-role-lens: no-six-type-records
       security:
         - HubUserToken: []
       summary: The signed-in user's own new capture items, newest first (FR-013)
@@ -205,6 +207,7 @@ paths:
   /api/v1/capture/items/count:
     get:
       operationId: getCaptureCount
+      x-srih-role-lens: no-six-type-records
       security:
         - HubUserToken: []
       summary: How many new capture items the signed-in user has (header and Home, FR-013)
@@ -228,6 +231,8 @@ paths:
   /api/v1/capture/items/{id}/review:
     post:
       operationId: openCaptureItem
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one capture item, not a list"
       security:
         - HubUserToken: []
       summary: Open one of the user's capture items for review (FR-004, FR-011, FR-014, FR-015, FR-020)
@@ -266,6 +271,8 @@ paths:
   /api/v1/capture/items/{id}/source:
     get:
       operationId: getCaptureItemSource
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one source, not a list"
       security:
         - HubUserToken: []
       summary: Read the original email or meeting live, as the user, to show beside the review (FR-014)
@@ -383,6 +390,7 @@ paths:
   /api/v1/capture/calendar-matching:
     get:
       operationId: getCalendarMatching
+      x-srih-role-lens: no-six-type-records
       security:
         - HubUserToken: []
       summary: Whether calendar matching is on for the user, by their newest opt-in record (FR-006, R1)
@@ -518,6 +526,7 @@ paths:
   /api/v1/capture/interactions/{id}/attachment-status:
     get:
       operationId: getMyAttachmentStatus
+      x-srih-role-lens: no-six-type-records
       security:
         - HubUserToken: []
       summary: The signed-in user's own waiting attachments of one interaction (FR-021, FR-024)
@@ -547,6 +556,7 @@ paths:
   /api/v1/capture/rate:
     get:
       operationId: getMyCaptureRate
+      x-srih-role-lens: no-six-type-records
       security:
         - HubUserToken: []
       summary: The signed-in user's own matched count, confirmed count and capture rate for a date range (FR-027)

@@ -9,6 +9,7 @@ import type { MockSeed } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { PUBLIC_SOURCE_KINDS } from "../helpers/public-sources-data";
 import { ROW_ITS_OWNER_LOST_ACCESS_TO } from "../support/records-fixtures";
+import { roleLensDraftRowItemIds } from "../support/f015-role-lens-rows";
 
 const { pack, plants } = builtLocalPack();
 /** F-035: the tables whose rows only the users they name may see (party-only). */
@@ -58,7 +59,12 @@ describe("FR-002 / FR-022 access plants", () => {
 
   it("makes every ordinary records-seed item visible to at least one seeded user and hidden from at least one", () => {
     const plantItemIds = new Set([...plants.accessPlants, ...plants.filterPlants].map((plant) => plant.itemId));
-    const ordinary = recordsSeed.records.filter((record) => !plantItemIds.has(record.itemId) && !record.itemId.startsWith("FAULT-"));
+    // F-015 (RS-20, RS-31): a role suggestion, and a link on one of its drafts, follows the draft: seen by the draft owner alone,
+    // and by nobody when the owner may not open the person (RL-CAPTURE-LINKED-HIDDEN, RL-DRAFT-HIDDEN-ROLELESS). F-015 tests check who
+    // sees each one (rs21-suggestion-access, role-suggestions-read, role-lens-confirm), so they are left out here by id; every other
+    // row is checked as before.
+    const draftRows = roleLensDraftRowItemIds();
+    const ordinary = recordsSeed.records.filter((record) => !plantItemIds.has(record.itemId) && !record.itemId.startsWith("FAULT-") && !draftRows.has(record.itemId));
     expect(ordinary.length).toBeGreaterThan(0);
     // F-024: the rows are grouped by record once, not scanned again for each record, which 700 more rows made too slow.
     const rowsByRecord = new Map<string, typeof accessKey.accessExpectations.recordVisibility>();

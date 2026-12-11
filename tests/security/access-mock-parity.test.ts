@@ -57,7 +57,9 @@ const mockUserOf = (hubUserId: string) => withSettingsAccess(findSeededUser(hubU
  */
 function draftOf(record: { entitySet: string; mockSeedForm: Record<string, unknown> }): { status: unknown; owner: unknown } | undefined {
   const interaction = record.entitySet === "srih_interactions" ? record
-    : record.entitySet === "srih_links" ? recordsById.get(String(record.mockSeedForm._srih_artefact_value ?? "")) : undefined;
+    : record.entitySet === "srih_links" ? recordsById.get(String(record.mockSeedForm._srih_artefact_value ?? ""))
+    // F-015 RS-31: a role suggestion follows the draft it is about (its target is `interaction:<id>`).
+    : record.entitySet === "srih_aisuggestions" ? recordsById.get(String(record.mockSeedForm.srih_targetrecord ?? "").replace(/^interaction:/, "")) : undefined;
   return interaction?.entitySet === "srih_interactions"
     ? { status: interaction.mockSeedForm.srih_status, owner: interaction.mockSeedForm._srih_responsibleperson_value } : undefined;
 }
@@ -79,7 +81,8 @@ function partiesOf(record: { entitySet: string; mockSeedForm: Record<string, unk
 function factsOf(record: { entitySet: string; scope: Scope; sensitivity: Sensitivity; mockSeedForm: Record<string, unknown> }): RecordFacts {
   const table = storeTableOf(tableOfEntitySet(record.entitySet));
   const draft = draftOf(record);
-  const isLink = record.entitySet === "srih_links";
+  // A role suggestion is judged by the hub as a link to its draft is: another user's draft hides it.
+  const isLink = record.entitySet === "srih_links" || record.entitySet === "srih_aisuggestions";
   return {
     table, kindClass: kindClassOf(table)!, scope: record.scope, sensitivity: record.sensitivity, hasParent: false, isLink,
     ...(record.entitySet === "srih_interactions" ? { status: String(draft?.status), responsiblePerson: String(draft?.owner) } : {}),

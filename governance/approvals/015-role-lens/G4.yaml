@@ -1,0 +1,12 @@
+gate: G4
+feature: 015-role-lens
+decision: approved
+approver: "Prabhakaran"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/015-role-lens/tasks.md
+    sha256: "e2db1de70f620c979a4e090087d0c206b21417940c8f8e7e9f9dff163a38b719"
+notes: "G6 (convergence) approved for F-015 Role lens by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-015), 11 Dec 2026. 8 of 48 built, no stop note, tree clean (Observed). Round 2 builds T009 onward in order.\nOpen points from implementation-notes: served-contracts fails until T016 adds role-lens-bff.openapi.yaml to scripts/local-system/served-contracts.ts (expected, build T016 early); record-store-f014-faults timing flake under load (passes alone, no change); the hiddenWithoutRole case is proved end to end in T011 and T036 as planned.\nTests that check seeded records read the answer key and count the cases they ran (P10). Run single test files with npm test -- <file>; never npx vitest run or npm ci. Test first, one task per commit. Final pack, GEN and section numbers are set at the base merge before the code gate."

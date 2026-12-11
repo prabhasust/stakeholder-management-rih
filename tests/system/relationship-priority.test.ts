@@ -9,11 +9,18 @@ import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { sweepProfilePath } from "../support/register-doors";
 import { RELATIONSHIP_BASE } from "../support/relationship-doors";
 import { allPages, entriesOf, expectedOf, queryOf, relationshipKey, stakeholderOf } from "../support/relationship-key";
+import { removeRoleLensRows } from "../support/f015-role-lens-rows";
 
 interface Row { position: number; stakeholder: { id: string; name: string } }
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
+beforeAll(async () => {
+  system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined });
+  // F-015 (FR-018) gives the key's people and organisations roles on more links, so a role filter of the priority list finds more of
+  // them. The key is of F-025's own rows: F-015's rows are taken out of the run (tests/support/f015-role-lens-rows.ts); what the
+  // role filters find of F-015's rows is held by tests/system/role-lens-earlier-filters.test.ts (DEC-F015-COORD-07).
+  removeRoleLensRows(system.records);
+}, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 const withOrders = () => relationshipKey().entries.filter((entry) => (expectedOf(entry).priorityOrder?.length ?? 0) > 0);

@@ -32,7 +32,9 @@ const TEAM_SCOPES: readonly string[] = ["network", "retail-facing"];
  * The tables a scope change may name: business records with a scope of their own, and the children and links whose
  * request is refused naming `scope` (Story 3 scenario 7). Any other table is outside the input limits.
  */
-const SCOPED_RULES: readonly string[] = ["no-parent", "child-of", "link-stricter"];
+// F-015: a role suggestion (`suggestion-stricter`) is a child like the others, so a request to change its own scope is
+// still refused naming `scope` (CR-F015-03 A).
+const SCOPED_RULES: readonly string[] = ["no-parent", "child-of", "link-stricter", "suggestion-stricter"];
 
 const problem = (kind: ProblemKind, field?: string): RouteOutcome => ({ kind: "problem", problem: kind, field });
 

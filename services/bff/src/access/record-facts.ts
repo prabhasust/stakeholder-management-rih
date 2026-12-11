@@ -96,7 +96,9 @@ export function withStakeholderOwners(facts: RecordFacts, assignments: readonly 
 
 /** The facts AM-07 reads: those of any decision, and whether the record takes its scope from a parent. */
 export function scopeChangeFactsOf(table: TableName, record: RecordFields): RecordFacts {
-  return { ...factsOf(table, record), hasParent: TABLE_RULES[table].kind === "child-of" };
+  const kind = TABLE_RULES[table].kind;
+  // F-015: a role suggestion has a parent (its target record) just as a `child-of` row does.
+  return { ...factsOf(table, record), hasParent: kind === "child-of" || kind === "suggestion-stricter" };
 }
 
 /** The `table.` prefix of a hidden field (`positionVersion.stance`): the canonical table name in camel case. */

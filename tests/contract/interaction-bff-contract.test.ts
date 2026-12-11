@@ -103,13 +103,15 @@ describe("TS-01 the interaction contract parses with F-006's, F-013's and F-014'
     expect(unresolvedReferences()).toEqual([]);
   });
 
-  it("fr_029 the cross-file references land in F-006's, F-013's and F-014's contracts", () => {
+  // F-015's CR-F015-01 (interaction contract 1.1.0) adds references to F-015's lens parameters and RoleLensChoice.
+  it("fr_029 the cross-file references land in F-006's, F-013's, F-014's and (from 1.1.0, CR-F015-01) F-015's contracts", () => {
     const crossFile = referencesIn(loadContractFile(INTERACTION_CONTRACT)).filter((reference) => !reference.startsWith("#"));
     const landedIn = new Set(crossFile.map((reference) => followRef(INTERACTION_CONTRACT, reference).file.replace(/^.*\/specs\//, "specs/")));
     expect([...landedIn].sort()).toEqual([
       "specs/006-access-model/contracts/access-bff.openapi.yaml",
       "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml",
       "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml",
+      "specs/015-role-lens/contracts/role-lens-bff.openapi.yaml",
     ]);
   });
 

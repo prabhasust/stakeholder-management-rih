@@ -36,6 +36,10 @@ import { RolesSeenSection } from "./RolesSeenSection";
 import { documentsTabsOf, interactionTabsOf } from "./RecordHistory";
 import { LogInteractionButton } from "./LogInteractionButton";
 import { useLastContact } from "./useLastContact";
+import { lensedListsHidden, LensedStates, lensedTiles, useLensedLinked } from "./useLensedLinked";
+import { RoleLens } from "../../shared/role-lens/RoleLens";
+import { RoleLensSummary } from "../../shared/role-lens/RoleLensSummary";
+import { LensShownAbove, useOptionalRoleLens } from "../../shared/role-lens/role-lens-session";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { useRegisterRead } from "./useRegisterRead";
 
@@ -157,6 +161,11 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
   const documentsTabs = documentsTabsOf("person", person.id);
   const documentsQuickLink = documentsTabs.length > 0 ? { onDocuments: () => setChosenTab("documents") } : {};
   const slots = recordPageSlotsOf("person");
+  // F-015: with a role chosen the linked lists and the tiles are the role's; nothing else on the page is filtered.
+  const roleLens = useOptionalRoleLens();
+  const lensed = useLensedLinked("people", person.id, person.linked, true);
+  const linkedStates = <LensedStates lensed={lensed} person />;
+  const hideLists = lensedListsHidden(lensed);
   // The page's own actions are secondary buttons; the one amber primary is "Log interaction" (design-system.md 12.1).
   const actions = (
     <>
@@ -174,6 +183,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
     </>
   );
   return (
+    <LensShownAbove>
     <article data-testid="person-page" className="register-record">
       <TitleRow listName="Stakeholders" listPath={STAKEHOLDERS_PATH} name={name} typeLabel="Person" />
       <RecordPageHeader
@@ -198,15 +208,16 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
           onSaved={() => { setEditing(false); onChanged(); }}
         />
       )}
+      {roleLens !== undefined && <div className="register-lens" data-testid="register-lens"><RoleLens /><RoleLensSummary /></div>}
       <div className="register-columns">
         <div className="register-column-main">
           <HistoryListener.Provider value={lastContact.listener}>
             <RecordTabs chosen={chosenTab} onChoose={setChosenTab} tabs={[
               {
                 id: "summary", label: "Summary",
-                content: <><LinkedRecordsSection linked={person.linked} />{slots.summarySections?.(person)}</>,
+                content: <>{linkedStates}{!hideLists && <LinkedRecordsSection linked={lensed.linked} />}{slots.summarySections?.(person)}</>,
               },
-              { id: "commitments", label: "Commitments", content: <LinkedCommitments commitments={person.linked.commitments} /> },
+              { id: "commitments", label: "Commitments", content: hideLists ? linkedStates : <><LensedStates lensed={lensed} person /><LinkedCommitments commitments={lensed.linked.commitments} /></> },
               ...interactionTabsOf("person", person),
               { id: "details", label: "Details", content: <DetailsSection rows={detailRows(person)} masked={person.maskedFields} /> },
               { id: "roles-seen", label: "Roles seen", content: <RolesSeenSection roles={person.rolesSeen} /> },
@@ -216,7 +227,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
           </HistoryListener.Provider>
         </div>
         <div className="register-column-side">
-          <CountTiles tiles={countTilesOf(person.linked)} />
+          <CountTiles tiles={lensedTiles(lensed, countTilesOf)} />
           <KeyFactsCard facts={[{ label: "Last contact", content: lastContact.words }]} sensitivity={person.sensitivity} trust={person.trust} />
           {internal || person.owners === undefined ? (
             <section data-testid="responsible-person">
@@ -227,6 +238,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
         </div>
       </div>
     </article>
+    </LensShownAbove>
   );
 }
 

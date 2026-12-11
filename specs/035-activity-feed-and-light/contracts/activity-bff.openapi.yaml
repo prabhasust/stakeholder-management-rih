@@ -32,6 +32,7 @@ paths:
   /api/v1/activity/feed:
     get:
       operationId: listFeed
+      x-srih-role-lens: no-six-type-records
       summary: One page of the caller's activity feed, newest first (FR-001 to FR-005, FR-007 to FR-011)
       description: >
         Changes of the last 30 Canberra calendar days (data-model.md section 4) to the records the caller follows or owns,
@@ -63,6 +64,7 @@ paths:
   /api/v1/activity/following:
     get:
       operationId: listFollowing
+      x-srih-role-lens: no-six-type-records
       summary: One page of the records the caller follows and may open (FR-014)
       description: >
         Records with following true whose record the caller may open now, by name then id. A follow kept while the caller
@@ -90,6 +92,7 @@ paths:
   /api/v1/activity/colleagues:
     get:
       operationId: listColleagues
+      x-srih-role-lens: no-six-type-records
       summary: Active colleagues whose name contains the typed text, for the mention picker (FR-015)
       description: >
         Internal hub users other than the caller whose account is active (research R-10, R-11), name containing q
@@ -119,6 +122,7 @@ paths:
   /api/v1/activity/records/{kind}/{id}:
     get:
       operationId: listRecordActivity
+      x-srih-role-lens: no-six-type-records
       summary: One page of one record's changes of the last 30 days, newest first ("Activity" tab, FR-006)
       description: >
         The record is read as the caller first; missing or hidden is 404 with one body. Then its activity entries (and,
@@ -149,6 +153,8 @@ paths:
   /api/v1/activity/records/{kind}/{id}/social:
     get:
       operationId: getRecordSocial
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the follow and noted state of one record, not a list"
       summary: Whether the caller follows the record, and whether Follow and Mention a colleague are offered (FR-012, FR-015)
       description: >
         For the record page's action bar. follow is null for a commitment (not followable, FR-002). mayMention is true

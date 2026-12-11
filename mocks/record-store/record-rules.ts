@@ -226,6 +226,7 @@ function expectedAccess(context: OperationContext, entitySet: string, body: Colu
       sensitivity: stricterOf(person.sensitivity as string, artefact.sensitivity as string),
     };
   }
+  if (rule.startsWith("suggestion-stricter")) return suggestionAccess(context, body, ruleId);
   const parent = parentTarget(entitySet, body);
   if (!parent) return undefined;
   const parentRow = findVisibleRow(context, parent.entitySet, parent.id);
@@ -234,9 +235,68 @@ function expectedAccess(context: OperationContext, entitySet: string, body: Colu
   return { scope: access.scope as string, sensitivity: access.sensitivity as string };
 }
 
+// ----- RS-31 (F-015): a role suggestion is as strict as the record it is about and the person it names -----
+
+const SUGGESTIONS = "srih_aisuggestions";
+const SUGGESTED_PERSON_BIND = "srih_suggestedperson@odata.bind";
+const SUGGESTED_PERSON_READ = "_srih_suggestedperson_value";
+/** The columns that record what the user did with a suggestion; once `action` is set they never change. */
+const SUGGESTION_OUTCOME_COLUMNS = ["srih_action", "srih_user@odata.bind", "srih_time"];
+
+/**
+ * The scope and level a suggestion takes: those of its target record, and, when it names a person, the stricter of the
+ * two ends (the shared scope, or both scopes when they differ; the higher level). Why: a user who may not open the
+ * person must not learn from the suggestion that the person was suggested (ADR-F015-04). Without a person (a suggestion
+ * for another field) it follows its target alone, as every other child does.
+ */
+function suggestionAccess(context: OperationContext, body: ColumnValues, ruleId: string): { scope: string; sensitivity: string } | Reply | undefined {
+  const parent = parentTarget(SUGGESTIONS, body);
+  if (!parent) return undefined;
+  const parentRow = findVisibleRow(context, parent.entitySet, parent.id);
+  if (!parentRow) return ruleRefusal(ruleId, "srih_targetrecord", "The parent record does not exist.");
+  const record = accessOf(parentRow);
+  const personTarget = targetOf(body[SUGGESTED_PERSON_BIND]);
+  if (!personTarget) return { scope: record.scope as string, sensitivity: record.sensitivity as string };
+  const personRow = findVisibleRow(context, personTarget.entitySet, personTarget.id);
+  if (!personRow) return ruleRefusal(ruleId, "srih_suggestedperson", "The person does not exist.");
+  const person = accessOf(personRow);
+  return {
+    scope: sharedScope(record.scope as string, person.scope as string),
+    sensitivity: stricterOf(record.sensitivity as string, person.sensitivity as string),
+  };
+}
+
+/** RS-31 (2): a suggestion about the roles of someone names that person. */
+function checkSuggestionNamesPerson(entitySet: string, body: ColumnValues): Reply | undefined {
+  if (entitySet !== SUGGESTIONS || body.srih_field !== "roles" || body[SUGGESTED_PERSON_BIND] !== undefined) return undefined;
+  return ruleRefusal("RS-31", "srih_suggestedperson", "A role suggestion names the person it is about.");
+}
+
+/**
+ * RS-31 (3) and (4): the person and the target of a suggestion never change, and once the user's action is recorded
+ * the action, who and when never change. A body that sends the stored value again is accepted.
+ */
+function checkSuggestionUnchanged(row: StoredRow, body: ColumnValues): Reply | undefined {
+  if (row.entitySet !== SUGGESTIONS) return undefined;
+  const personTarget = targetOf(body[SUGGESTED_PERSON_BIND]);
+  if (body[SUGGESTED_PERSON_BIND] !== undefined && personTarget?.id !== row.columns[SUGGESTED_PERSON_READ]) {
+    return ruleRefusal("RS-31", "srih_suggestedperson", "The person a suggestion is about never changes.");
+  }
+  if (body.srih_targetrecord !== undefined && body.srih_targetrecord !== row.columns.srih_targetrecord) {
+    return ruleRefusal("RS-31", "srih_targetrecord", "The record a suggestion is about never changes.");
+  }
+  if (!row.columns.srih_action) return undefined;
+  const changed = SUGGESTION_OUTCOME_COLUMNS.find((column) => {
+    if (body[column] === undefined) return false;
+    if (column !== "srih_user@odata.bind") return body[column] !== row.columns[column];
+    return targetOf(body[column])?.id !== row.columns._srih_user_value;
+  });
+  return changed ? ruleRefusal("RS-31", changed.replace(BIND_SUFFIX, ""), "The outcome of a suggestion is recorded once.") : undefined;
+}
+
 function applyScopeRule(context: OperationContext, entitySet: string, body: ColumnValues): RuleOutcome {
   const rule = scopeRuleOf(entitySet);
-  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
+  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("suggestion-stricter") ? "RS-31" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
   if (rule === "no-parent") {
     for (const column of ["srih_scope", "srih_sensitivity"]) {
       if (body[column] === undefined) return { refusal: ruleRefusal(ruleId, column, "A value is required when the record is created."), body };
@@ -438,6 +498,7 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
     entitySet === "srih_links" ? checkLink(context, filled) : undefined,
     checkNoRetiredValue(context, filled),
     checkDocumentLinkAccess(context, entitySet, filled),
+    checkSuggestionNamesPerson(entitySet, filled),
     entitySet === "srih_interactions" ? checkInteractionType(context, undefined, filled) : undefined,
     checkCodesNameActiveRows(context, entitySet, undefined, filled),
     entitySet === "contacts" ? checkHubUserPair(context, filled) : undefined,
@@ -497,6 +558,7 @@ export function refuseChange(context: OperationContext, row: StoredRow, body: Co
     ?? checkNoRestore(row, body)
     ?? checkNoScopeChange(row, body)
     ?? checkDocumentParentUnchanged(row, body)
+    ?? checkSuggestionUnchanged(row, body)
     ?? checkShape(row.entitySet, body)
     ?? checkNoRetiredValue(context, body)
     ?? (row.entitySet === "srih_interactions" ? checkInteractionType(context, row, body) : undefined)

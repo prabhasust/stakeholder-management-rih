@@ -1,0 +1,28 @@
+gate: G3
+feature: 015-role-lens
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-12"
+conditions: []
+artifacts:
+  - path: specs/015-role-lens/cost-model.md
+    sha256: "1c94dfec151a62392b0e8e2d6603aa37cdbf60fb37550b7343090c86679fdd98"
+  - path: specs/015-role-lens/data-model.md
+    sha256: "b679499cf6da8e3f93a6b65be7f2be5cb5b75427e338f9a7aa11b745933403b7"
+  - path: specs/015-role-lens/plan.md
+    sha256: "cb726ac1c218eaea87c0ed2033611c2ef9cc9e120e350243d6d472051b7cd118"
+  - path: specs/015-role-lens/quickstart.md
+    sha256: "28c40dab15a4c16630b871b5779b89379685a5342255a685fd46a1b5715b28af"
+  - path: specs/015-role-lens/research.md
+    sha256: "3c9408a47ff5b1280020882e275e1491b96f88b19f46133878b468a697f12b60"
+  - path: specs/015-role-lens/threat-model.md
+    sha256: "e39c158fb475af360f6db5b5e30d1095406b78b438d4832b9209e75c5d5a4cee"
+  - path: specs/015-role-lens/contracts/role-lens-answer-key.schema.json
+    sha256: "29aa6542afad440e9213149c59d4fd5dba3ee3d6f4323253ad395442f8245732"
+  - path: specs/015-role-lens/contracts/role-lens-bff.openapi.yaml
+    sha256: "e5ccfe525716f2dd938e53ee1e53f1d7e2eee64cb1629271a75f462d9f070e56"
+  - path: specs/015-role-lens/contracts/role-lens-ui.md
+    sha256: "a1bf1ba6d1cd23d5e799fcae94709d575586fee6ef65341509e6fce00d8273cd"
+notes: "Updated during implementation; re-approved at the code gate."

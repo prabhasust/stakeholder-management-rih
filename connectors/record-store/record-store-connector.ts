@@ -419,7 +419,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
    * needs an elevated read, accepted with conditions (DEC-F016-CR09): the security lead reviews the rule before it is
    * built, and a person tests it in sandbox. Both are open.
    */
-  public async hasHiddenLinks(context: CallContext, id: string, table: "interaction" | "commitment" = "interaction"): Promise<ConnectorResult<{ hidden: boolean }>> {
+  public async hasHiddenLinks(context: CallContext, id: string, table: "interaction" | "commitment" = "interaction"): Promise<ConnectorResult<{ hidden: boolean; hiddenWithoutRole: boolean }>> {
     return this.runSimulatedOnly("hasHiddenLinks", context, async () => {
       if (!isRecordId(id)) refuse("id");
       // F-021 CR-F021-13: a commitment is asked the same way; any other table is refused before a call.
@@ -428,9 +428,12 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         method: "GET", path: `${DATA_API_PATH}/${entitySetOf(table)}(${id})/Microsoft.Dynamics.CRM.srih_HasHiddenLinks()`,
       }, table);
       const body = (reply.body ?? {}) as Json;
-      // The contract declares this one property; any other shape is refused.
-      if (typeof body.HasHiddenLinks !== "boolean" || Object.keys(body).length !== 1) return refuse();
-      return { hidden: body.HasHiddenLinks };
+      // An interaction's contract declares two properties (F-015 CR-F015-03 B) and a commitment's one (F-021); any other
+      // shape is refused. A commitment has no "without a role" question, so that answer is false for it.
+      const expected = table === "interaction" ? ["HasHiddenLinks", "HasHiddenLinksWithoutRole"] : ["HasHiddenLinks"];
+      const isExpectedShape = Object.keys(body).length === expected.length && expected.every((name) => typeof body[name] === "boolean");
+      if (!isExpectedShape) return refuse();
+      return { hidden: body.HasHiddenLinks as boolean, hiddenWithoutRole: body.HasHiddenLinksWithoutRole === true };
     });
   }
 
@@ -755,9 +758,12 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     return this.runChecked("setAiSuggestionOutcomes", context, refusal, async () => {
       requireWithin(outcomes?.length, 1, MAX_AI_LOG_ROWS, "outcomes");
       const sender: CallContext = { identity: context.identity, userToken: context.aiLogWriterToken, requestContext: context.requestContext };
-      const writes = outcomes.map(({ id, action, targetRecord, emptied }): ChangeSetWrite => ({
+      const writes = outcomes.map(({ id, action, targetRecord, emptied, user, time }): ChangeSetWrite => ({
         action: "update", table: "ai-suggestion", id, version: "*",
-        changes: { action, ...(targetRecord !== undefined && { targetRecord }), ...(emptied && { suggestedValue: "", sources: "" }) },
+        changes: {
+          action, ...(targetRecord !== undefined && { targetRecord }), ...(emptied && { suggestedValue: "", sources: "" }),
+          ...(user !== undefined && { user }), ...(time !== undefined && { time }),
+        },
       }));
       if (writes.length === 1) {
         const [{ id, changes }] = writes as Array<Extract<ChangeSetWrite, { action: "update" }>>;

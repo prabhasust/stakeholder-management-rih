@@ -52,6 +52,8 @@ const LOOKUP_TARGETS: Record<string, string> = {
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
   risk: "srih_risks", interaction: "srih_interactions", commitment: "srih_commitments", document: "srih_documents",
   knowledgeSession: "srih_knowledgesessions",
+  // F-015 CR-F015-03 A: the person a role suggestion is about.
+  suggestedPerson: "contacts",
 };
 // A polymorphic lookup says which table it points at, as `<table>:<id>`.
 const POLYMORPHIC_LOOKUPS = ["artefact", "stakeholder"];

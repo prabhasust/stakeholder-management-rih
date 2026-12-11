@@ -121,7 +121,7 @@ const MAX_PAGE_SIZE = 100;
 /** The units an organisation filter or people list follows: 10 pages of 100 (the read limit of register-reads.ts). */
 const MAX_UNIT_PAGES = 10;
 /** The organisation page's roll-up covers its first 100 visible units (nfr-verification-plan NFR-001). */
-const PAGE_ROLL_UP_UNIT_PAGES = 1;
+export const PAGE_ROLL_UP_UNIT_PAGES = 1;
 
 const refused = (field: string): RegisterDoorOutcome => ({ kind: "problem", problem: { kind: "bad_request", field } });
 const unavailable: RegisterDoorOutcome = { kind: "problem", problem: { kind: "unavailable" } };

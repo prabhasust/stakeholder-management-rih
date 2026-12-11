@@ -30,6 +30,7 @@ paths:
   /api/v1/migration/templates:
     get:
       operationId: listMappingTemplates
+      x-srih-role-lens: no-six-type-records
       summary: The mapping templates a steward may start a batch with (FR-001; A-02)
       description: Read from the setting migration.mappingTemplates. Data stewards only (CR-F033-02 grant condition migration); every other role 403, logged.
       x-srih-door-kind: read
@@ -56,6 +57,7 @@ paths:
   /api/v1/migration/batches:
     get:
       operationId: listMigrationBatches
+      x-srih-role-lens: no-six-type-records
       summary: The steward's migration batches in their scopes (Story 2 sc. 1)
       description: Batches in scopes the user holds only; none other is shown or counted. Newest first.
       x-srih-door-kind: read
@@ -123,6 +125,8 @@ paths:
   /api/v1/migration/batches/{batchId}:
     get:
       operationId: getMigrationBatch
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one batch, not a list"
       summary: One batch with its counts by outcome and discarded column names (Story 2 sc. 1)
       x-srih-door-kind: read
       x-srih-access-probe: backend-for-frontend
@@ -146,6 +150,7 @@ paths:
   /api/v1/migration/batches/{batchId}/rows:
     get:
       operationId: listMigrationRows
+      x-srih-role-lens: no-six-type-records
       summary: Rows of a batch, optionally only exceptions or one outcome (Story 2 sc. 2)
       description: >
         Each row shows its mapped data, the check that failed, the proposed match (only a record the steward may open)
@@ -278,6 +283,7 @@ paths:
   /api/v1/migration/batches/{batchId}/conflicts:
     get:
       operationId: getConflictReport
+      x-srih-role-lens: no-six-type-records
       summary: Every difference between the spreadsheet, ARIA and the hub for this batch (FR-007)
       x-srih-door-kind: read
       x-srih-access-probe: backend-for-frontend
@@ -310,6 +316,8 @@ paths:
   /api/v1/migration/batches/{batchId}/reconciliation:
     get:
       operationId: getReconciliationReport
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the counts by table of one batch, not a list of records"
       summary: Counts by table for a loaded batch (FR-014)
       x-srih-door-kind: read
       x-srih-access-probe: backend-for-frontend
@@ -360,6 +368,7 @@ paths:
   /api/v1/onenote/notebooks:
     get:
       operationId: listOwnNotebooks
+      x-srih-role-lens: no-six-type-records
       summary: The signed-in user's own notebooks and their sections, through CON-06 as that user (FR-017; A-04)
       description: Notebooks shared with the user are not offered. A user who may not create capture items (F-018) is 403.
       x-srih-door-kind: read
@@ -420,6 +429,7 @@ paths:
   /api/v1/knowledge-sessions:
     get:
       operationId: listKnowledgeSessions
+      x-srih-role-lens: no-six-type-records
       summary: Sessions the user may open (facilitator, participant, stewards and S&E leads in scope) (FR-027)
       x-srih-door-kind: read
       x-srih-access-probe: backend-for-frontend
@@ -475,6 +485,8 @@ paths:
   /api/v1/knowledge-sessions/{sessionId}:
     get:
       operationId: getKnowledgeSession
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one session, not a list"
       summary: One session with its counts and the actions open to the user
       x-srih-door-kind: read
       x-srih-access-probe: backend-for-frontend
@@ -565,6 +577,7 @@ paths:
   /api/v1/knowledge-sessions/{sessionId}/proposals:
     get:
       operationId: listSessionProposals
+      x-srih-role-lens: no-six-type-records
       summary: The session's proposals, each marked AI suggested with its source passage (FR-023)
       x-srih-door-kind: read
       x-srih-access-probe: backend-for-frontend
@@ -663,6 +676,7 @@ paths:
   /api/v1/exports/lists:
     get:
       operationId: listExportableLists
+      x-srih-role-lens: no-six-type-records
       summary: The lists the user may export now (drives whether "Export to Excel" is shown) (FR-030, FR-031)
       x-srih-door-kind: read
       parameters:

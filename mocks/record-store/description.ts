@@ -74,6 +74,9 @@ const RULES: MockRule[] = [
   { ruleId: "RS-33", summary: "A code on an interaction (type, sentiment) or an assessment (sentiment, status rating) must name an active row of its reference table; a retired row is refused with the RS-07 wording. The row's internalOnly decides whether a type needs an external person (FS-DM-02)." },
   { ruleId: "RS-34", summary: "Rows of srih_measureresults are created and read only: every change, archive and delete is refused with 403, for every user." },
   { ruleId: "RS-35", summary: "No user token reads or writes srih_weeklyactivities; the backend service identity only creates a mark (If-None-Match: *, a repeat is 412) and may count them; no update and no delete." },
+  // F-015 CR-F015-03 A and B. RS-31 is the next free id after F-020's RS-28 and the RS-29 and RS-30 that F-033 and F-035
+  // take (it was RS-21, which F-023's and F-018's rules also carry).
+  { ruleId: "RS-31", summary: "A role suggestion (srih_aisuggestions with srih_suggestedperson) takes the stricter access of its target record and that person, set by the store on create; a create with field roles and no person is refused, the person and the target never change, and once srih_action is set the action, user and time never change (400 naming the column). The scope change re-sets every suggestion whose target or person moves." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.

@@ -7320,3 +7320,220 @@ reference read fails, or no row for a code -> record returned ; the screen shows
 |---|---|---|
 | `specs/034-administration/spec.md` | G2-approved | `b3e4a85065f0` |
 | `specs/034-administration/plan.md`, `data-model.md`, `contracts/*` | plan stage | see G3 pack |
+
+## 28. F-015 role lens (built in simulated mode; awaiting G5)
+
+**Source**: `specs/015-role-lens/plan.md`, ADR-F015-01 to ADR-F015-06, CR-F015-01 to CR-F015-05.
+**Status**: Built in simulated mode at the implement stage (see 28.8 for what differs from the proposal below). Builds on §15 (F-016) and §14 (F-051). The sections 28.1 to 28.7 are the plan-stage text, kept as written; 28.8 is what the code does. (Section 28: it takes the next free number after the base sections 24 to 26, which are F-037, F-040 and F-020, and section 27, which F-033 and F-035 take; it was section 24 before the base merge of 11 Dec.)
+
+### 28.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+```
+
+No new external system, connector, identity or direct call. New for F-015: three read doors, lens inputs on four
+existing read doors (timeline, removed list, record list, record search), suggestion decisions on F-016's save, a second
+yes-or-no on F-016's hidden-links question, one column and one rule (RS-31) on `srih_aisuggestion`, kept by the
+scope-change action.
+
+### 28.2 Containers (delta)
+
+```text
+Web app
+  shared/role-lens/* (RoleLens, RoleLensProvider + useRoleLens, RoleLensSummary, RoleLensEmpty, words, client)  <- shared
+  shared/components/AiSuggestedMark
+  shared/shell/browser-marks: + session mark srih.roleLens (cleared at sign-out)
+  features/register/Person-, OrganisationRecordPage: RoleLens under the tabs; Summary lists and tiles via listLinkedRecords
+  shared/timeline: getTimeline sends lens; features/interactions: form rows from listRoleSuggestions; removed list lens
+  features/framework-proving: RoleLens on the proving lists and the proving timeline
+Backend-for-frontend
+  api/role-lens-doors.ts (getRoleLensChoices, listLinkedRecords, listRoleSuggestions)
+     --> role-lens/* (lens-input, lens-match, lens-choices, role-suggestions, suggestion-outcomes)
+     --> register/linked-records (keep-predicate before the 100 cut), roll-up (F-014)
+     --> interactions/interaction-entry-kind (role post-filter + lens), interaction-write-doors (save, confirm)
+     --> assistant/ai-controls-routes (field-mode reader), ai-switch (F-019)
+     --> timeline/entry-kinds (supportsLens), timeline-merge (cursor bound to the lens)
+     --> api/record-doors (listRecords, searchRecords with the lens), api/interaction-removed-door
+     --> F-006 access reads / changes / log
+Contracts: every served read door carries x-srih-role-lens (coverage check)
+Connectors
+  CON-08: + ai-suggestion.suggestedPerson; hasHiddenLinks -> {hidden, hiddenWithoutRole}; change sets with ai-suggestion updates
+Mocks
+  records mock: + RS-31 (suggestion takes the stricter access of interaction and person; kept by the scope-change
+                action; hidden with another's draft); srih_HasHiddenLinks answers HasHiddenLinksWithoutRole
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides; the lens arrives as two role ids or a
+`lens` body and is checked for side). **B2** backend ↔ CON-08 as the signed-in user (row security in the store; the mock
+applies its copies RS-03, RS-09, RS-20, RS-31). No other boundary is crossed.
+
+### 28.3 Data flows
+
+1. Lens choice: user picks a pill → session mark → each list door receives the two role ids.
+2. Filtered list: door → links of the chosen roles (or of the candidate records) read as the user → I-LENS-1 →
+   cut / page / count → reply.
+3. Suggestions: form → `listRoleSuggestions` → draft, suggestions, links, people, AI settings read as the user →
+   shown rows.
+4. Save: rows + `suggestion` ids + `rejectedSuggestions` → one change set as the user (links with derived role source),
+   then, as the `ai-suggestion-log-writer`, one call that sets each suggestion's `action`, `user`, `time` (RS-28a: a user
+   token never writes the log; DEC-F015-COORD-02). If that call fails the links stand and the answer is `outcome_unknown`;
+   the same key sent again finishes the outcomes.
+5. Confirm: C1 (visible role-less, shown pending, hidden role-less) → C2 (other hidden) → C3, C4 → status confirmed.
+
+### 28.4 Text sequences (each with its failure path)
+
+**S1 — Choose a role on a person page**
+
+```text
+Web app: user chooses "Regulator" in External role -> session mark srih.roleLens {externalRole: R}
+Web app -> Backend: GET /api/v1/register/people/P/linked-records?externalRole=R (token, X-Request-Id)
+Backend -> F-006: decide view; read person P as U (404 if not visible)
+Backend -> CON-08: P's links; their commitments, issues, risks, documents (as U)          [F-014 reads]
+Backend -> CON-08: links whereIn artefact [candidate ids] (as U, 30 ids a call, pages of 100)
+Backend -> Backend: keep records with a visible link holding R; then cut each list at 100 (more)
+Backend --> Web app: 200 LinkedRecordsView {linked, rollUpComplete}
+Web app -> Backend: POST /api/v1/timeline/query {recordType: person, recordId: P, lens: {externalRole: R}}
+Backend: F-016 timeline; only entry kinds that declare lens support; role post-filter keeps entries with a visible link holding R
+Web app: lists, tiles ("n with the chosen role"), W-05, W-07
+
+Failure paths:
+R is a client-side role -> 400 role_side_mismatch naming externalRole -> lens drops the choice, shows All contexts
+Store down / slow / bad data -> 503 -> W-10 + Try again; the choice stays
+Throttled -> 429 Retry-After -> W-10
+No visible record holds R -> empty lists -> W-08 + "Show all contexts"
+Organisation with > 300 people -> rollUpComplete false -> W-14
+```
+
+**S2 — A paged list with the lens (removed interactions; proving list)**
+
+```text
+Web app -> Backend: GET /api/v1/interactions/removed?removal=archived&externalRole=R&pageSize=25
+Backend -> F-006: right of the kind, in scope
+Backend -> CON-08: links where role = R (as U), pages of 100, at most 50 pages -> matching record ids
+Backend -> CON-08: the list's own query (removed rows, or the proving list or search), at most 50 pages (as U)
+Backend -> Backend: keep matching rows in the list's own order; then page; cursor bound to the query and the lens
+Backend --> Web app: 200 {items, pageSize, complete or lensComplete, nextCursor}
+
+Failure paths:
+More than 5,000 visible links hold R, or more than 5,000 rows -> flag false -> W-15
+Cursor from another lens, or its last row gone -> 400 cursor -> the list starts again
+User without the kind's right -> 403 (as today)
+Store fault -> 503 / 429 -> W-10; nothing partial
+```
+
+**S3 — Open a draft with suggestions**
+
+```text
+Web app -> Backend: GET /api/v1/interactions/D (F-016) and GET /api/v1/interactions/D/role-suggestions
+Backend -> CON-08: read D as U (404 if another's draft, hidden, removed)
+Backend -> F-019: field modes capture-item.people, capture-item.roles; AI switch (as U)
+Backend -> CON-08: ai-suggestion where targetRecord = interaction:D, field = roles, action null (as U; RS-31 applies)
+Backend -> CON-08: D's links; suggested people whereIn id (as U); roles whereIn id
+Backend -> Backend: keep S1-S4; role null when F-016 FR-015 would not allow it; cut to the cap (research R-12)
+Backend --> Web app: 200 {suggestions, more}
+Web app: one row per suggestion; role pre-filled + "AI suggested" (or no role, no mark); more -> W-21
+
+Failure paths:
+A setting is off -> empty list -> no row; save and confirm not blocked
+Settings or store unreadable -> 503 -> W-18 + Try again; typed input kept; no Save until the load succeeds
+Suggested person not openable -> left out (no name, no count)
+```
+
+**S4 — Save the decisions**
+
+```text
+Web app -> Backend: PATCH /api/v1/interactions/D {people: [{person, role, suggestion?}], rejectedSuggestions: [ids]} (If-Match, Idempotency-Key)
+Backend -> F-006: decide edit (owner only for a draft)
+Backend -> Backend: shown suggestions of stored D (S3 reads, capped); each must be on a row or rejected
+Backend -> Backend: role source per new link (ai-confirmed if role = suggested role, else user)
+Backend -> F-006: change log entry
+Backend -> CON-08: applyChangeSet [update D; create/archive links; update ai-suggestion action, user, time (backend clock)] (as U)
+Backend --> Web app: 200 WriteResult
+
+Failure paths:
+A shown suggestion neither kept nor rejected -> 400 people suggestion_not_decided -> W-19; nothing saved
+An id not shown for D, a different person, one id twice, kept and rejected -> 400 people suggestion_not_shown (one body)
+The same key sent before and the first send may have applied -> outcome_unknown, not either 400
+Store fails inside the change set -> nothing written; suggestions stay pending -> F-016's busy message
+Store fails when the log writer sets the outcomes (links already saved) -> outcome_unknown; the same key sent again sets them
+Stale version -> 412 (F-016)
+Writes stay within 60 because the shown suggestions are capped
+```
+
+**S5 — Confirm a draft with a hidden link that has no role**
+
+```text
+Web app -> Backend: POST /api/v1/interactions/D/confirm (If-Match, Idempotency-Key)
+Backend -> F-006: owner check; decide edit
+Backend -> CON-08: srih_HasHiddenLinks(D) as U -> {HasHiddenLinks: true, HasHiddenLinksWithoutRole: true} (logged)
+Backend -> Backend: C1 -> confirm_rule_role_missing
+Backend --> Web app: 400 people "Each person needs a role before you can confirm. Add the missing roles."
+
+Failure paths:
+Hidden link with a role only -> C2 -> F-016's hidden-people sentence
+Shown pending suggestion -> C1 -> same missing-role sentence
+Store question unavailable (sandbox/live before DEC-F015-02) -> 503; stays Draft
+All rules met -> 200; status confirmed
+```
+
+**S6 — A scope or sensitivity change re-sets suggestions**
+
+```text
+Web app -> Backend: F-006 scope-change request for interaction D or person P (token, X-Request-Id)
+Backend -> F-006: decide the change; write the log entry
+Backend -> CON-08: srih_ChangeScopeAndSensitivity (as U)
+Store: moves the record; re-sets its children and links; then, in the same transaction, every suggestion whose
+       targetRecord or suggestedPerson is that record gets the stricter values of both ends (RS-31)
+Backend --> Web app: reply as today (ChildrenReset counts each suggestion once)
+
+Failure paths:
+Store fails part way -> the whole action is undone; record, links and suggestions keep their old values -> plain busy message
+Not allowed to change -> refused as today; nothing moves
+```
+
+### 28.5 Processing locations added by F-015
+
+None new. All parts run in the browser, the backend-for-frontend and CON-08 already listed in §15.5; the records mock on
+loopback in simulated mode.
+
+### 28.6 Rollback (F-015)
+
+Revert the F-015 merge: the lens, the three doors and the lens inputs go; F-016's interaction contract returns to 1.0.0;
+the mock loses RS-31, its scope-change handling and the second answer. The `suggestedPerson` column, if already added in
+a real store, stays unused (additive); a real rule that is already there stays, as it only narrows who reads. Rebuild pack 2.12.0 with `npm run generate`. No data migration.
+
+### 28.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/015-role-lens/plan.md` | plan stage | see G3 pack |
+| `specs/015-role-lens/contracts/role-lens-bff.openapi.yaml` | 1.0.0 (plan stage) | see G3 pack |
+| `specs/015-role-lens/spec.md` | G2-approved | `f6ce17843085` |
+
+### 28.8 As built (T045, implement stage, simulated mode)
+
+**Trust boundaries are as drawn in 28.2.** The lens and the suggestions add no external system, connector, identity or direct call. Every
+read and write runs as the signed-in user through CON-08; the only new store questions are `hasHiddenLinks` (now answering two yes or no
+values) and reads of the suggestion table with its `suggestedPerson` column. Residency and Graph scope checks pass with no change.
+
+| Part | Where it is | Note |
+|---|---|---|
+| Lens inputs and the matching set | `services/bff/src/role-lens/` (`lens-input`, `lens-match`, `lens-records`, `lens-linked`, `lens-choices`) | the lens is worked out in the backend over links the user may open (ADR-F015-01) |
+| Three new doors | `services/bff/src/api/role-lens-doors.ts` | `getRoleLensChoices`, `listLinkedRecords`, `listRoleSuggestions`; all reads |
+| Changed doors | `record-doors.ts` (`listWithLens`, `searchWithLens`), `interaction-doors.ts`, `interaction-removed-door.ts`, `interaction-write-doors.ts` | list doors take the lens; the save takes `suggestion` and `rejectedSuggestions` |
+| Suggestions shown and decided | `role-suggestions.ts`, `suggestion-outcomes.ts` | S1 to S5; a cap of `min(19, floor((39 - K - K0) / 2))` keeps one full save inside the 60-write change set; the role source is derived by the backend (ADR-F015-05) |
+| Confirm rule | `confirmProblem` in `interaction-write-doors.ts` | C1 first (one sentence for a visible, hidden or pending role gap), then F-016's hidden-people sentence, then the internal and external rules (ADR-F015-03) |
+| Web | `apps/web/src/shared/role-lens/`, `features/interactions/` (`PeopleGrid`, `useRoleSuggestions`, `InteractionForm`), `shared/components/AiSuggestedMark.tsx` | the lens choice is a session mark (ADR-F015-02) |
+| Coverage check | `tests/system/role-lens-coverage.test.ts`, `tests/e2e/role-lens-coverage.spec.ts` | a door needs `x-srih-role-lens`; thirteen others are named as pending (ADR-F015-06) |
+
+**Differences from the proposal in 28.1 to 28.6**
+
+- The failure path of a save sent again after a lost reply: the suggestions are already decided, so the door answers `outcome_unknown` and not a 400 (found by `role-suggestion-save.test.ts`).
+- The store-call budgets in `nfr-verification-plan.md` were corrected from measured figures; `getRoleLensChoices` reads one draft-owner record for each link of a retired role it returns.
+- The sections 28.5 and 28.6 say pack 2.12.0; the pack is now 2.30.0 and `npm run generate` rebuilds it.
+- No route calls the scope-change action until F-049.
+
+**Failure paths** (each tested): the store down, slow, throttled, returning bad data or repeating rows gives the plain busy reply with
+nothing partial and no lost change (`role-lens-door-faults.test.ts`); a change set that fails leaves no link and every suggestion pending; a reply lost after
+the store applied gives `outcome_unknown`.

@@ -37,6 +37,7 @@ import {
 import { getInteractionDoor, getTimelineDoor, getTimelineFilterChoicesDoor } from "./api/interaction-doors";
 import { getInteractionSourceDoor, listSourceDocumentsDoor } from "./api/interaction-source-doors";
 import { listInteractionTypesDoor } from "./api/interaction-type-doors";
+import { roleLensRouteOf, serveRoleLensDoor } from "./api/role-lens-doors";
 import { listRemovedInteractionsDoor } from "./api/interaction-removed-door";
 import {
   confirmInteractionDoor, createInteractionDoor, refuseHardDeleteDoor, removeInteractionDoor, restoreInteractionDoor, updateInteractionDoor,
@@ -317,7 +318,8 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "capture-read" | "capture-query" | "capture-write" | "relationship-read" | "relationship-write" | "dashboards" | "dashboard-export"
   | "personal-view-read" | "personal-view-write" | "personal-view-delete" | "area-read" | "area-query" | "area-write"
   | "activity-read" | "activity-write"
-  | "admin-read" | "admin-query" | "admin-write";
+  | "admin-read" | "admin-query" | "admin-write"
+  | "role-lens-read";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -331,6 +333,8 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-027's personal views, split like the other doors by what each takes.
   const viewRoute = personalViewRouteOf(method ?? "", path);
   if (viewRoute) return method === "GET" ? "personal-view-read" : method === "DELETE" ? "personal-view-delete" : "personal-view-write";
+  // F-015's role lens doors: three GETs, each with a query and no body.
+  if (roleLensRouteOf(method, path)) return "role-lens-read";
   // F-018's capture doors, split by what the door takes: a body, a query, or neither.
   const captureRoute = captureRouteOf(method, path);
   if (captureRoute) return captureRoute.bodyLimit !== undefined ? "capture-write" : captureRoute.takesQuery ? "capture-query" : "capture-read";
@@ -413,7 +417,7 @@ const MAX_UPLOAD_BODY_CHARACTERS = 5_600_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = [
   "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "accountability-read", "saas-changes",
-  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read", "admin-query",
+  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read", "admin-query", "role-lens-read",
 ];
 /** A saved view holds up to 20 filters of up to 200 characters each. */
 const MAX_PERSONAL_VIEW_BODY_CHARACTERS = 8_000;
@@ -767,6 +771,16 @@ export function createBackendServer(options: BackendOptions): Server {
         served = await getRecordDoor(services, { ...call, table, id });
       }
       if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
+    // F-015's role lens doors. A door its task has not built yet answers 501.
+    if (apiRoute === "role-lens-read") {
+      const services: RegisterDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics };
+      const route = roleLensRouteOf(request.method, url.pathname)!;
+      const served = await serveRoleLensDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       return sendProblem(response, kind, requestId, retryAfterSeconds, field);
     }

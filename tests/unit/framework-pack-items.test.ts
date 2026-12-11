@@ -20,6 +20,7 @@ import { createCommitmentItems } from "../../data/synthetic/commitment-items";
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { hubUsers } from "../support/register-pack";
 import { publicSourcePackItems } from "../helpers/public-sources-data";
+import { roleLensItemIds, roleLensItemsAtEnd } from "../support/f015-role-lens-rows";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -108,7 +109,12 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // PACK-NTD) after those. F-035's are taken off the end first, then F-033's; every item before them keeps its position.
     // F-034 (merged after F-035) then adds its administration items (PACK-ADM-nnnn, FR-033), last of all, so they are
     // set aside before that.
-    const allBuiltItems = builtLocalPack().pack.items.filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId));
+    // F-015 (merged after F-034) appends its role lens items after F-034's, last of all (FR-018, SYN-SEED-01); they are taken
+    // off the end first, by id (tests/support/f015-role-lens-rows.ts), and every item before them is unchanged.
+    const withRoleLens = builtLocalPack().pack.items;
+    const roleLensItems = roleLensItemsAtEnd(withRoleLens);
+    expect(roleLensItems.map((item) => item.itemId)).toEqual([...roleLensItemIds()]);
+    const allBuiltItems = withRoleLens.slice(0, withRoleLens.length - roleLensItems.length).filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId));
     let f035Count = 0;
     while (isActivityRow(allBuiltItems[allBuiltItems.length - 1 - f035Count])) f035Count += 1;
     expect(f035Count, "F-035's activity items are the last items").toBeGreaterThan(0);

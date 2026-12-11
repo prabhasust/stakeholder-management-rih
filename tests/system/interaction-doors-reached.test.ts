@@ -97,7 +97,7 @@ describe("TS-03 the access probe runs getTimeline (NFR-RF-01)", () => {
       expect(report.attempts.some((attempt) => attempt.door === "getTimeline" && attempt.personaId === user), `getTimeline ${user}`).toBe(true);
     }
     expect(report.attempts.filter((attempt) => attempt.door === "getTimeline" && attempt.result !== "refused")).toEqual([]);
-    expect(report.result).toBe("pass");
+    expect(report.result, line).toBe("pass");
     // The probe's own lines say which of its checks failed; the exit code alone does not.
     expect(code, line).toBe(0);
   }, 600_000);

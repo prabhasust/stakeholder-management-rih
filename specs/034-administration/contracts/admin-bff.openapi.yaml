@@ -31,6 +31,7 @@ paths:
   /api/v1/admin/settings:
     get:
       operationId: listAdminSettings
+      x-srih-role-lens: no-six-type-records
       security: [{HubUserToken: []}]
       summary: Every non-access setting with its definition and current value (FR-009, FR-012)
       description: >
@@ -100,6 +101,8 @@ paths:
   /api/v1/settings/{key}:
     get:
       operationId: readSetting
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one setting value, not a list"
       security: [{HubUserToken: []}]
       summary: Read one non-access setting (Story 3 independent test; FR-011 "the next read")
       description: >
@@ -130,6 +133,8 @@ paths:
   /api/v1/admin/usage:
     get:
       operationId: readUsageReport
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the usage counts of one week, not a list of records"
       security: [{HubUserToken: []}]
       summary: Whole-hub usage figures for one week (FR-019 to FR-022)
       description: >
@@ -162,6 +167,7 @@ paths:
   /api/v1/admin/success-measures:
     get:
       operationId: readSuccessMeasures
+      x-srih-role-lens: no-six-type-records
       security: [{HubUserToken: []}]
       summary: The six FS section 11 measures against their targets (FR-023 to FR-028)
       description: >

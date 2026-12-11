@@ -151,6 +151,11 @@ describe("t_seed_07 nothing else changes", () => {
   // them (one interaction, one link, one commitment), its RPT item ids renumbering after the first; sys-001 and
   // sys-001-changes differ only in the generation and review ids (GEN-032 and GEN-009-R22). Every other fingerprint and
   // volume is unchanged.
+  // F-015, merged with the base after F-034, re-records the same way (DEC-F015-COORD-06), after diffing each against that
+  // base: sys-006 only adds its 98 role lens items PACK-ROL-10001 to PACK-LNK-10077 (tests/support/f015-role-lens-rows.ts),
+  // every base row unchanged and in order; sys-008 keeps every base row by content and adds 27 report rows made from those
+  // items; sys-001 and sys-001-changes differ only in the generation and review ids (GEN-033 and GEN-009-R23). sys-009 is
+  // the base seed (DEC-F015-COORD-05). Every other fingerprint and volume is unchanged.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

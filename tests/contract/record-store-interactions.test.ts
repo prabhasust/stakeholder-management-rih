@@ -14,6 +14,7 @@ import type { FaultMode } from "../../mocks/shared/fault-modes";
 import { ok, refusalOf, seedPersonId, seedRoleId } from "../support/records-model-fixtures";
 import { sample } from "../support/records-samples";
 import { LEAD, newId, seedRowsOf, startRegisterStoreHarness, type RegisterStoreHarness } from "../support/register-store-harness";
+import { isRoleLensItem, removeRoleLensRows } from "../support/f015-role-lens-rows";
 
 // ASSUMPTION (T003): the port shapes CR-F016-01 adds are not written down yet, so they are named here, in the style
 // of the port's existing `associate`, `archiveRecord` and `ListQuery`. T006 builds the real ones; this local type is
@@ -156,7 +157,10 @@ describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-01
     const people = [...new Set(seededLinks().filter((link) => !/^PACK-LNK-5\d{3}$/.test(link.itemId)).map((link) => idOf(link, "_srih_person_value")).filter((id) => external.has(id)))].slice(0, 3);
     // T006 correction: a link may name another table's record (a Document); only an interaction is listed here.
     const interactionIds = new Set(seededInteractions().map((row) => idOf(row, "srih_interactionid")));
-    const expected = new Set(seededLinks().filter((link) => people.includes(idOf(link, "_srih_person_value")) && link.mockSeedForm.statecode === 0)
+    // F-015 (FR-018) links these same people to its drafts, which only their owner may list (RS-20), a rule the expected list below
+    // does not model. Its rows are taken out of the run and left out by id here (tests/support/f015-role-lens-rows.ts).
+    removeRoleLensRows({ removeRow: (entitySet, id) => mock().removeRow(harness.running.run.runId, entitySet, id) });
+    const expected = new Set(seededLinks().filter((link) => !isRoleLensItem(link.itemId) && people.includes(idOf(link, "_srih_person_value")) && link.mockSeedForm.statecode === 0)
       .map((link) => idOf(link, "_srih_artefact_value")).filter((artefact) => interactionIds.has(artefact)));
     expect(idsOf(await list({ linkedPersonIn: people }))).toEqual([...expected].sort());
   });

@@ -136,6 +136,8 @@ export interface NewAiSuggestionRow {
   sources: string;
   time: string;
   user: string;
+  /** F-015 (DEC-F015-COORD-02): set only on a role suggestion, whose target is `interaction:<id>` and whose field is `roles`. */
+  suggestedPerson?: string;
 }
 
 /**
@@ -147,6 +149,9 @@ export interface AiSuggestionOutcome {
   action: "accepted" | "edited" | "rejected";
   targetRecord?: string;
   emptied?: boolean;
+  /** F-015: who decided a role suggestion and when. The hub sets both; the store accepts them only on a role suggestion. */
+  user?: string;
+  time?: string;
 }
 
 /** The writer's operations of CON-08. The rows of one call are written together, all or none. */
@@ -373,8 +378,10 @@ export interface InteractionStorePort {
   /**
    * F-016 CR-F016-09: whether the interaction has a link in use that the caller may not read. It says yes or no and
    * nothing else: no name and no count. F-021 CR-F021-13: `table` may also be `commitment`; it is `interaction` when left out.
+   * F-015 CR-F015-03 B: `hiddenWithoutRole` is true only when a link the caller may not read has no role; it is always
+   * false for a commitment, which has no such question.
    */
-  hasHiddenLinks(context: CallContext, id: string, table?: "interaction" | "commitment"): Promise<ConnectorResult<{ hidden: boolean }>>;
+  hasHiddenLinks(context: CallContext, id: string, table?: "interaction" | "commitment"): Promise<ConnectorResult<{ hidden: boolean; hiddenWithoutRole: boolean }>>;
 }
 
 export interface RelatedQuery {

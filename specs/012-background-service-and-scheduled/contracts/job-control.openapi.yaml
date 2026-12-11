@@ -21,6 +21,7 @@ paths:
   /v1/jobs:
     get:
       operationId: listJobs
+      x-srih-role-lens: no-six-type-records
       summary: List the jobs the background service runs
       description: >
         Allowed callers: hub-administrator, ust-support, scenario-engine and test-runner. Any other
@@ -39,6 +40,7 @@ paths:
       - $ref: "#/components/parameters/JobId"
     post:
       operationId: startJobNow
+      x-srih-role-lens: no-six-type-records
       summary: Manual trigger - run the job now (SIM-RT-04 tick)
       description: >
         simulation rule: scenario-engine, test-runner and hub-administrator callers accepted.
@@ -69,6 +71,7 @@ paths:
         "503": { $ref: "#/components/responses/Unavailable" }
     get:
       operationId: listRuns
+      x-srih-role-lens: no-six-type-records
       summary: Run history for one job, newest first
       description: >
         Allowed callers: hub-administrator, ust-support, scenario-engine and test-runner; others
@@ -92,6 +95,7 @@ paths:
       - $ref: "#/components/parameters/RunId"
     get:
       operationId: getRun
+      x-srih-role-lens: no-six-type-records
       summary: One run history entry
       description: >
         Allowed callers: hub-administrator, ust-support, scenario-engine and test-runner; others
@@ -109,6 +113,7 @@ paths:
   /v1/held-aside-items:
     get:
       operationId: listHeldAsideItems
+      x-srih-role-lens: no-six-type-records
       summary: Held-aside item references (no content)
       description: >
         Allowed callers: hub-administrator and ust-support. Any other caller kind (for example
@@ -132,6 +137,7 @@ paths:
       - $ref: "#/components/parameters/ItemRef"
     post:
       operationId: sendBackHeldAsideItem
+      x-srih-role-lens: no-six-type-records
       summary: Send a held-aside item back for another try
       description: >
         Hub administrator only, under both rules. Writes audit record held-aside.send-back (with
@@ -156,6 +162,7 @@ paths:
       - $ref: "#/components/parameters/ItemRef"
     post:
       operationId: discardHeldAsideItem
+      x-srih-role-lens: no-six-type-records
       summary: Discard a held-aside item with a reason
       description: >
         Hub administrator only; any other caller is refused with 403 and audit record
@@ -189,6 +196,8 @@ paths:
       - $ref: "#/components/parameters/ItemRef"
     get:
       operationId: readHeldAsideContent
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the content of one held-aside item, read for support"
       summary: Read a held-aside item's content under an approved elevation
       description: >
         Requires header X-Elevation-Ref naming an approved, unexpired elevation for this caller
@@ -217,6 +226,7 @@ paths:
   /health/live:
     get:
       operationId: liveness
+      x-srih-role-lens: no-six-type-records
       security: []
       summary: Liveness (BE-15)
       responses:
@@ -229,6 +239,7 @@ paths:
   /health/ready:
     get:
       operationId: readiness
+      x-srih-role-lens: no-six-type-records
       security: []
       summary: Readiness with each dependency's state, no detail (BE-15)
       description: >

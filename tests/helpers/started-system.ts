@@ -214,6 +214,8 @@ export interface RecordsMockControls {
   readRows(entitySet: string): ColumnValues[];
   /** F-023: removes one stored row, to show a store without it; `reset()` puts it back. */
   removeRow(entitySet: string, id: string): void;
+  /** F-015: adds seed rows (the `mockSeedForm` of pack items) to the run, as the pack's own rows; `reset()` removes them. */
+  addSeedRows(forms: ReadonlyArray<ColumnValues>): void;
   /** F-027: changes columns of one stored row in place, with no door or rule; `reset()` puts it back. */
   changeRow(entitySet: string, id: string, columns: ColumnValues): void;
   /** F-033: adds rows as stored (for an export of hundreds of rows); `reset()` removes them. */
@@ -340,6 +342,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     readVersion: (entitySet, id) => mock.readVersion(runId, entitySet, id),
     readRows: (entitySet) => mock.readRows(runId, entitySet),
     removeRow: (entitySet, id) => { mock.removeRow(runId, entitySet, id); },
+    addSeedRows: (forms) => { mock.addSeedRows(runId, forms); },
     changeRow: (entitySet, id, columns) => { mock.changeRow(runId, entitySet, id, columns); },
     addRows: (entitySet, rows, idOf) => { mock.addRows(runId, entitySet, rows, idOf); },
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },

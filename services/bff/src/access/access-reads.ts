@@ -152,7 +152,7 @@ export async function listRecords(
 /** Keyword search across the business record kinds: only the hits the user may see, counted on this page. */
 export async function searchRecords(
   request: AccessRequest, keyword: string, options?: SearchOptions,
-): Promise<ConnectorResult<{ hits: SearchHit[]; count: number; nextCursor?: string }>> {
+): Promise<ConnectorResult<{ hits: SearchHit[]; count: number; nextCursor?: string; droppedAHit?: boolean }>> {
   // Search reaches the business record kinds only, so the role step is the view right on the business class.
   const user = await userAccess(request);
   const early = roleStep(user, "view", "business");
@@ -185,7 +185,8 @@ export async function searchRecords(
   // follow" never hints that hidden records matched. The user searches again with a narrower keyword instead.
   const { nextCursor, ...page } = found.value;
   const droppedAHit = hits.length < found.value.hits.length;
-  return { ...found, value: { ...page, hits, count: hits.length, ...(droppedAHit || nextCursor === undefined ? {} : { nextCursor }) } };
+  // F-015: a role-lens search must know that it stopped for this reason, to tell the person its list may be short (W2).
+  return { ...found, value: { ...page, hits, count: hits.length, ...(droppedAHit || nextCursor === undefined ? {} : { nextCursor }), ...(droppedAHit && nextCursor !== undefined ? { droppedAHit: true } : {}) } };
 }
 
 /** The records of one table changed since a change token, read as the user, checked and logged. */

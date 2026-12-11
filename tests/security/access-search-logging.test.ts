@@ -83,6 +83,17 @@ describe("T118 search hits are logged like reads", () => {
     expect(searched.status === "success" && "nextCursor" in searched.value).toBe(false);
   });
 
+  // F-015 W2: a role-lens search must be able to tell that it stopped because the hub dropped a hit and so left the cursor out.
+  it("fr_008 a page that dropped a hit with more behind it says so (droppedAHit); one that kept every hit does not", async () => {
+    interaction("network", "restricted", "Synthetic working group preparation");
+    interaction("network", "general", "Synthetic working group follow-up");
+    world.store.searchNextCursor = "synthetic-next-page";
+    const dropped = await world.recordsFor(accessCallerFor(generalReader)).search("working group");
+    expect(dropped.status === "success" && dropped.value.droppedAHit).toBe(true);
+    const kept = await world.recordsFor(accessCallerFor(reader)).search("working group");
+    expect(kept.status === "success" && kept.value.droppedAHit).toBeUndefined();
+  });
+
   it("fr_029 a page that dropped no hit keeps the store's nextCursor", async () => {
     interaction("network", "general", "Synthetic working group follow-up");
     world.store.searchNextCursor = "synthetic-next-page";

@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { canUserSee } from "./access-rules";
 import { isOwnerOnlyTable } from "./capture-owner-rule";
-import { scopeOptionOf, scopeRuleOf, sensitivityOptionOf, type Sensitivity } from "./columns";
+import { entitySetOfTable, scopeOptionOf, scopeRuleOf, sensitivityOptionOf, type Sensitivity } from "./columns";
 import { etagOf, findVisibleRow, headerText, type OperationContext } from "./operation-context";
 import {
   checkAccessLogCreate, checkVersion, PARENT_COLUMN, ruleRefusal, sharedScope, stricterOf,
@@ -28,6 +28,7 @@ const MAX_REQUEST_ID_CHARACTERS = 64;
 const MAX_DETAIL_CHARACTERS = 500;
 const BIND_SUFFIX = "@odata.bind";
 const LINKS = "srih_links";
+const SUGGESTIONS = "srih_aisuggestions";
 const DOCUMENTS = "srih_documents";
 /**
  * The action writes its entry under its own privilege, not the caller's rights (data-model section 10). The mock has
@@ -123,15 +124,20 @@ function planOf(store: RecordStore, record: StoredRow): MovePlan {
   return { record, children: childrenOf(store, record.id), links, documentIds: linkedDocumentIdsOf(store, record.id, links) };
 }
 
-/** Every row whose parent is this record, in each child table (RS-02). */
+/**
+ * Every row whose parent is this record, in each child table (RS-02). F-015 RS-31: also every role suggestion that is
+ * about this record as the person it names, so the move reaches a suggestion from either end. A row is listed once.
+ */
 function childrenOf(store: RecordStore, id: string): StoredRow[] {
-  return Object.entries(PARENT_COLUMN).flatMap(([childSet, parentColumn]) => store.rowsOf(childSet).filter((row) => {
+  const byParent = Object.entries(PARENT_COLUMN).flatMap(([childSet, parentColumn]) => store.rowsOf(childSet).filter((row) => {
     // F-035 rows name their record by a plain id column, beside a column holding its table.
     if (parentColumn === "srih_record") return String(row.columns[parentColumn] ?? "").toLowerCase() === id.toLowerCase();
     // An AI suggestion names its parent as `<table>:<id>` text; every other child has a lookup column.
     if (!parentColumn.endsWith(BIND_SUFFIX)) return String(row.columns[parentColumn] ?? "").endsWith(`:${id}`);
     return row.columns[`_${parentColumn.slice(0, -BIND_SUFFIX.length)}_value`] === id;
   }));
+  const aboutThePerson = store.rowsOf(SUGGESTIONS).filter((row) => row.columns._srih_suggestedperson_value === id && !byParent.includes(row));
+  return [...byParent, ...aboutThePerson];
 }
 
 /**
@@ -188,8 +194,11 @@ function accessColumnsOf(scope: string, sensitivity: string): ColumnValues {
 /** Saves the move: the record and its children first, so each link is then re-set from its two ends as they now are. */
 function applyMove(context: OperationContext, plan: MovePlan, target: ScopeTarget): void {
   const moved = accessColumnsOf(target.scope, target.sensitivity);
-  for (const row of [plan.record, ...plan.children]) context.store.change(row, moved, context.userId);
+  const suggestions = plan.children.filter((row) => row.entitySet === SUGGESTIONS);
+  // A suggestion is re-set below from both of its ends, so it is not given the moved record's values alone.
+  for (const row of [plan.record, ...plan.children.filter((child) => child.entitySet !== SUGGESTIONS)]) context.store.change(row, moved, context.userId);
   for (const link of plan.links) context.store.change(link, linkAccessOf(context.store, link), context.userId);
+  for (const suggestion of suggestions) context.store.change(suggestion, suggestionAccessOf(context.store, suggestion), context.userId);
   for (const documentId of plan.documentIds) {
     const document = accessOf(context.store.find(DOCUMENTS, documentId) as StoredRow);
     context.store.addHeldMove({
@@ -197,6 +206,22 @@ function applyMove(context: OperationContext, plan: MovePlan, target: ScopeTarge
       srih_toscope: target.scope, srih_tosensitivity: target.sensitivity, srih_requestid: target.requestId,
     });
   }
+}
+
+/**
+ * RS-31: a role suggestion takes the stricter access of the record it is about and the person it names, as they are now
+ * (after the move), pending or decided. With no person it takes its target's values alone.
+ */
+function suggestionAccessOf(store: RecordStore, suggestion: StoredRow): ColumnValues {
+  const [table, targetId] = String(suggestion.columns.srih_targetrecord ?? "").split(":");
+  const targetSet = table ? entitySetOfTable(table) : undefined;
+  const targetRow = targetSet && targetId ? store.find(targetSet, targetId.toLowerCase()) : undefined;
+  if (!targetRow) return {}; // the target is not in this run, so the row keeps the values it has
+  const target = accessOf(targetRow);
+  const personRow = store.find("contacts", String(suggestion.columns._srih_suggestedperson_value ?? ""));
+  if (!personRow) return accessColumnsOf(String(target.scope), String(target.sensitivity));
+  const person = accessOf(personRow);
+  return accessColumnsOf(sharedScope(String(target.scope), String(person.scope)), stricterOf(String(target.sensitivity), String(person.sensitivity)));
 }
 
 /** RS-03: a link spans the scopes of its person and its artefact and takes the stricter level of the two. */
