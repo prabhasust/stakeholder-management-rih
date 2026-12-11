@@ -3,9 +3,9 @@
 // branch is rebased onto a base that has already taken a later version, only BASE_PACK_VERSION changes here.
 
 /**
- * The last version already taken: F-020 holds 2.23.0 on the base (merged 11 Dec), F-033 and F-035 take 2.24.0 and F-015
- * takes 2.25.0, so F-034 takes the next, 2.26.0 (was 2.19.0, DEC-F034-01). The number is final only when the base is
- * merged at the code gate.
+ * The last version already taken: F-020 holds 2.23.0 and F-033 holds 2.24.0 on the base (merged 11 Dec); F-035 also
+ * takes 2.24.0 and F-015 takes 2.25.0, so F-034 takes the next, 2.26.0 (was 2.19.0, DEC-F034-01). The number is final
+ * only when the base is merged at the code gate.
  */
 export const BASE_PACK_VERSION = "2.25.0";
 

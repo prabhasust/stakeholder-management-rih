@@ -106,7 +106,8 @@ const VIEW_BUSINESS_AND_CONFIGURATION = [grant("view", "business"), grant("view"
 const BUSINESS_EDITOR = ["create", "edit", "export", "delete"].map((action) => grant(action as Action, "business"));
 
 const ROLE_GRANTS: Record<string, readonly Grant[]> = {
-  engager: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business", "own"), grant("edit", "business", "own"), grant("export", "business", "own")],
+  engager: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business", "own"), grant("edit", "business", "own")],
+  // F-033 CR-F033-02 E: the engager's export is from an own saved view, and none exists until F-027, so the engager has no export grant.
   // F-016 CR-F016-02 C: an interaction the relationship owner is responsible for (DEC-F016-07); the grant for an
   // interaction linked to a stakeholder they own needs facts a key row cannot hold, so the link cases are F-016's tests.
   relationship_owner: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business"), grant("edit", "business", "owned-stakeholder", ["accounts", "contacts"]),

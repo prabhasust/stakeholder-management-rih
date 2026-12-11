@@ -3,8 +3,9 @@
 // returned (fail closed). A create writes its entry before the store call, naming no record, and once the record
 // exists a second entry names its id; a failed create adds a `failed` entry that names none. Synthetic data only.
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
+import { ROLE_RIGHTS, type Grant } from "../../packages/access-model";
 import { accessCallerFor, AccessWorld } from "../support/access-world";
 import { DETAIL_KEYS } from "../support/access-log-detail";
 
@@ -12,6 +13,19 @@ const key = JSON.parse(readFileSync("data/synthetic/answer-key/access-answer-key
 const engagers = key.seededHubUsers.filter((user) => user.roles.length === 1 && user.roles[0] === "engager" && user.clearance.network === "restricted");
 /** An engager exports only records they are responsible for (FS 2.2); the other's record is refused. */
 const [exporter, other] = engagers;
+
+/**
+ * F-033 CR-F033-02 E narrowed the engager's export to "own saved view", and no saved view exists until F-027, so no real
+ * role can now be refused part of an export: no right varies by row within one table. What these tests check is the
+ * logging mechanism (the `refusal=` detail and failing closed), not the role table, so they give the engager the earlier
+ * "own records" export grant for their duration only and put the real table back after. The narrowed right itself is
+ * tested in migration-access-rules.test.ts and access-role-matrix.test.ts.
+ */
+const OWN_RECORDS_EXPORT: Grant[] = [{ kindClass: "business", condition: "own" }];
+const engagerRights = ROLE_RIGHTS.engager as { export: readonly Grant[] };
+let realEngagerExport: readonly Grant[];
+beforeEach(() => { realEngagerExport = engagerRights.export; engagerRights.export = OWN_RECORDS_EXPORT; });
+afterEach(() => { engagerRights.export = realEngagerExport; });
 
 let world: AccessWorld;
 beforeEach(() => { world = new AccessWorld(); });

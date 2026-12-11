@@ -41,7 +41,8 @@ const CELLS: Array<[RoleId, Action, RecordFacts | null, RecordFacts]> = [
   ["engager", "create", own, colleagues],
   ["engager", "edit", own, colleagues],
   ["engager", "approve", null, versionByColleague],
-  ["engager", "export", own, colleagues],
+  // F-033 CR-F033-02 E: an engager's export is from "own saved view"; none exists until F-027, so the cell is now blank.
+  ["engager", "export", null, own],
   ["engager", "delete", null, own],
   ["relationship_owner", "view", colleagues, logEntry],
   ["relationship_owner", "create", colleagues, topic],

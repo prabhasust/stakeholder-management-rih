@@ -138,6 +138,10 @@ describe("t_seed_07 nothing else changes", () => {
   // CAP-CAL plan items, the PACK-CAI capture items and the assistant mock's captureProposals); they become the base seeds
   // when F-020 merges, as T013 intends. Every other fingerprint is the base's (sys-001 and sys-001-changes differ from it
   // only in the generation and review ids).
+  // F-033, merged with the base after F-020, re-records the same way the seeds its approved changes touch: sys-005 and
+  // sys-022 (its notes and workbooks seeds, T024), sys-006 (two values of earlier rows, tests/support/f033-earlier-rows.ts),
+  // sys-001 and sys-001-changes (generation and review ids only, GEN-030 and GEN-009-R20); and it adds its five required
+  // values (T025 part F, V-NOTES-PAGES to V-UNVERIFIED-AT-T). Every other fingerprint and volume is unchanged.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

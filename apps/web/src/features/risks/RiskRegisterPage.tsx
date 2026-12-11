@@ -21,6 +21,7 @@ import { useRiskClient } from "./risk-session";
 import { RiskFilterBar } from "./RiskFilterBar";
 import { RiskMatrix } from "./RiskMatrix";
 import { RiskTable } from "./RiskTable";
+import { ListExport } from "../migration/ListExport";
 import "../register/register.css";
 import "./risks.css";
 
@@ -78,7 +79,12 @@ function Register() {
     <section data-testid="risk-register" aria-label="Risk register">
       <Page
         description="Risks you can open. Escalated risks come first."
-        actions={mayCreate ? <PrimaryButton label="New risk" onClick={() => navigate(NEW_RISK_PATH)} /> : undefined}
+        actions={(
+          <>
+            {mayCreate && <PrimaryButton label="New risk" onClick={() => navigate(NEW_RISK_PATH)} />}
+            <ListExport listId="risks" />
+          </>
+        )}
         filters={<FilterPills label="View" value={mode} options={MODES} onChange={(value) => state.setFilters({ view: value === "table" ? undefined : value })} />}
       >
         <InAppLink path={ESCALATED_PATH}>See escalated risks</InAppLink>

@@ -102,8 +102,16 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // F-040 adds its 24 messaging items after all of those (F-037 merged first), again last.
     // F-020 then appends the capture items of the pack's own sources (hard cases, traps, the canary: ids PACK-CAI-<n> after
     // F-018's plan items), last again (F-040 merged first); they are taken off the end before F-040's items are checked.
-    // F-034 then adds its administration items (PACK-ADM-nnnn, FR-033), last of all, so they are set aside first.
-    const builtItems = builtLocalPack().pack.items.filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId));
+    // F-033 (merged after F-020) appends its notes pages and workbooks after F-020's items, last again (CR-F033-06); they
+    // are taken off the end first, and every item before them keeps the position it had.
+    // F-034 then adds its administration items (PACK-ADM-nnnn, FR-033), last of all, so they are set aside before that.
+    const everyBuiltItem = builtLocalPack().pack.items.filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId));
+    // (The two access plants of CON-06 and CON-07 are the same kinds but sit with the other plants, earlier in the list.)
+    const isMigrationItem = (item: { kind: string }) => item.kind === "notes-page" || item.kind === "workbook";
+    let withoutMigration = everyBuiltItem.length;
+    while (withoutMigration > 0 && isMigrationItem(everyBuiltItem[withoutMigration - 1])) withoutMigration -= 1;
+    expect(withoutMigration).toBeLessThan(everyBuiltItem.length);
+    const builtItems = everyBuiltItem.slice(0, withoutMigration);
     let f020Count = 0;
     while (/^PACK-CAI-\d+$/.test(builtItems[builtItems.length - 1 - f020Count].itemId)) f020Count += 1;
     expect(f020Count, "F-020's capture items are the last items").toBeGreaterThan(0);

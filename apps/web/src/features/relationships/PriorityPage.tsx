@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Page } from "../../shared/theme-components/Page";
 import { navigate, subscribeToPath } from "../../shared/shell/routing";
+import { ListExport } from "../migration/ListExport";
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
 import { PriorityFilterBar, queryOf, type PriorityFilterState } from "./PriorityFilterBar";
@@ -72,7 +73,7 @@ export function PriorityPage() {
   const view = useView();
   const [filters, setFilters] = useState<PriorityFilterState>(() => placeOfAddress(window.location.search));
   return (
-    <Page description="Stakeholders in the order the hub suggests you look at them." filters={<RelationshipTabs current={view} />}>
+    <Page description="Stakeholders in the order the hub suggests you look at them." actions={<ListExport listId="relationship-priority" />} filters={<RelationshipTabs current={view} />}>
       <PriorityFilterBar value={filters} onChange={setFilters} />
       {view === "map" ? <PriorityMapLoader filters={filters} /> : <PriorityListLoader filters={filters} />}
     </Page>

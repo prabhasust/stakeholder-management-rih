@@ -3,6 +3,7 @@
 // until OI-F014-01), the section shows F-013's read message and the rest of the page still shows.
 import { useState } from "react";
 import { EmptyState } from "../../shared/shell/EmptyState";
+import { ListExport } from "../migration/ListExport";
 import { ListPager, showingWords } from "../../shared/records/ListPager";
 import { ReadStateView } from "./ReadStateView";
 import { useRegisterClient } from "./register-session";
@@ -18,6 +19,8 @@ export function OrganisationPeople({ organisationId }: { organisationId: string 
   return (
     <section data-testid="organisation-people">
       <h3>People</h3>
+      {/* F-033 CR-F033-04 B: the people of this organisation (and its units), exported with the organisation as the filter. */}
+      <ListExport listId="organisation-people" query={{ filters: { organisation: organisationId } }} />
       <ReadStateView state={state} tryAgain={tryAgain}>
         {(page) => page.cards.length === 0 ? <EmptyState text="No people are listed here yet." action={null} /> : (
           <>

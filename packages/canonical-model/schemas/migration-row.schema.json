@@ -1,6 +1,6 @@
 {
   "$id": "srih:canonical/migration-row",
-  "title": "Migration Row (the row data is restricted)",
+  "title": "Migration Row (the row data is restricted; CR-F033-01 B)",
   "type": "object",
   "additionalProperties": false,
   "x-table": "srih_migrationrow",
@@ -10,8 +10,26 @@
   "properties": {
     "migrationBatch": { "type": "string", "format": "uuid", "x-data-class": "general" },
     "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
-    "matchResult": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "matchResult": { "type": "string", "maxLength": 2000, "x-data-class": "general" },
     "verified": { "type": "boolean", "x-data-class": "general" },
-    "rowData": { "type": "string", "maxLength": 20000, "x-data-class": "restricted" }
+    "rowData": { "type": "string", "maxLength": 20000, "x-data-class": "restricted" },
+    "rowNumber": { "type": "integer", "minimum": 1, "maximum": 2000, "x-data-class": "general" },
+    "sourceKey": { "type": "string", "maxLength": 100, "x-data-class": "general-personal" },
+    "checkResult": { "type": "string", "enum": ["unchecked", "passed", "exception"], "x-data-class": "general" },
+    "exceptionReason": { "type": ["string", "null"], "enum": ["organisation-not-matched", "duplicate-ambiguous", null], "x-data-class": "general" },
+    "outcome": { "type": ["string", "null"], "enum": ["loaded", "merged", "rejected", null], "x-data-class": "general" },
+    "reason": {
+      "type": ["string", "null"],
+      "enum": ["person-has-left", "outside-your-scope", "required-field-missing", "organisation-not-matched", "duplicate-ambiguous", "interaction-incomplete", "rejected-by-steward", null],
+      "x-data-class": "general"
+    },
+    "stewardAction": { "type": ["string", "null"], "enum": ["accept", "merge", "reject", null], "x-data-class": "general" },
+    "stewardActionBy": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general-personal" },
+    "stewardActionAt": { "type": ["string", "null"], "format": "date-time", "x-data-class": "general-personal" },
+    "stewardNote": { "type": ["string", "null"], "maxLength": 500, "x-data-class": "general" },
+    "chosenOrganisation": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+    "mergeTarget": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+    "loadedRecord": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+    "conflicts": { "type": ["string", "null"], "maxLength": 8000, "x-data-class": "general-personal" }
   }
 }

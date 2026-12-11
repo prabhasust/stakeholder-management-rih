@@ -1,6 +1,6 @@
 {
   "$id": "srih:canonical/migration-batch",
-  "title": "Migration Batch",
+  "title": "Migration Batch (one import of one file or workbook table; CR-F033-01 A)",
   "type": "object",
   "additionalProperties": false,
   "x-table": "srih_migrationbatch",
@@ -8,7 +8,16 @@
   "x-includes": ["common"],
   "x-required-on-create": ["source", "status", "scope", "sensitivity"],
   "properties": {
-    "source": { "type": "string", "maxLength": 200, "x-data-class": "general" },
-    "status": { "type": "string", "maxLength": 50, "x-data-class": "general" }
+    "source": { "type": "string", "enum": ["aria-extract", "se-master-spreadsheet"], "x-data-class": "general" },
+    "status": { "type": "string", "enum": ["staged", "checking", "checked", "loading", "loaded", "signed-off"], "x-data-class": "general" },
+    "templateCode": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "fileKind": { "type": "string", "enum": ["organisations", "people", "history", "contacts"], "x-data-class": "general" },
+    "sourceName": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "startedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "rowCount": { "type": "integer", "minimum": 0, "maximum": 2000, "x-data-class": "general" },
+    "discardedColumns": { "type": "string", "maxLength": 7000, "x-data-class": "general" },
+    "signedOffBy": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general-personal" },
+    "signedOffAt": { "type": ["string", "null"], "format": "date-time", "x-data-class": "general-personal" },
+    "reconciliation": { "type": ["string", "null"], "maxLength": 4000, "x-data-class": "general" }
   }
 }

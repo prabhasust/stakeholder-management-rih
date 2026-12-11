@@ -1,0 +1,38 @@
+gate: G3
+feature: 033-migration-import-and-knowledge
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/033-migration-import-and-knowledge/cost-model.md
+    sha256: "df2933b08de0074100a8dad4fc75802021a32f904e9ecb9e4bc54963392a62f3"
+  - path: specs/033-migration-import-and-knowledge/data-model.md
+    sha256: "04c19ada50e5fa874098a0787fcedc2d34cf081b288a512f76a2d0b0d94cc4a4"
+  - path: specs/033-migration-import-and-knowledge/plan.md
+    sha256: "e399ebda143f0df1094ef0c1f95c945dc001fd99af9bab3467bb08748ed4d1d3"
+  - path: specs/033-migration-import-and-knowledge/quickstart.md
+    sha256: "1530a1ad6041f47c36d132f08a9b50f13c22f29e5965eb98a1c06d7f7d7eafd9"
+  - path: specs/033-migration-import-and-knowledge/research.md
+    sha256: "f03e680683b9edf852c742cad2bbbd1792965a428a67afccab1d1442ef01d79d"
+  - path: specs/033-migration-import-and-knowledge/threat-model.md
+    sha256: "5747a509ff9747a54268f710a84a952168aa7262f0f221e1985516f95923b971"
+  - path: specs/033-migration-import-and-knowledge/contracts/excel-graph.openapi.yaml
+    sha256: "033bbaf0ccaccac88e5e17d08e9b903d869e4de72c68d9c79450de7ccd2192bc"
+  - path: specs/033-migration-import-and-knowledge/contracts/migration-answer-key.schema.json
+    sha256: "60d049007464dda6cd01a26b49639a208cdf34aa33c6cf0b525d27e37814b3c2"
+  - path: specs/033-migration-import-and-knowledge/contracts/migration-bff.openapi.yaml
+    sha256: "3049fccc4184823ba9f98e9a46a2540cd3459ddbf3e4eb80e4a2a76b0809f060"
+  - path: specs/033-migration-import-and-knowledge/contracts/migration-screens-ui.md
+    sha256: "483290dc2c9ce5c061d9f1c3a16a0e012535d85b8dcdc5a00256127c7b06ee38"
+  - path: specs/033-migration-import-and-knowledge/contracts/notes-seed.schema.json
+    sha256: "8b37f1e665c7c05686e8ee0692bca969c53696cfa21750b664949aa7ef462268"
+  - path: specs/033-migration-import-and-knowledge/contracts/notes-workbooks-ports.md
+    sha256: "2825b36481b080c2277681ae5d448a57679924fa2bfbc1406889e7bb3f9e0c5d"
+  - path: specs/033-migration-import-and-knowledge/contracts/onenote-graph.openapi.yaml
+    sha256: "4260dd64393003a3577c99762c82eac703b4a1681f42a1e9738a16f8d7807c0b"
+  - path: specs/033-migration-import-and-knowledge/contracts/workbooks-seed.schema.json
+    sha256: "c86b6d8ee087a9bc4a2b7aeda8e5db309be7b928dc1fce8cbdf9bc93b5deebf6"
+notes: "Updated during implementation; re-approved at the code gate."

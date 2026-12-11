@@ -6556,6 +6556,291 @@ Access log not writable -> 503 log_unavailable; the request's line says log_unav
 | `specs/020-ai-capture-inbound/architecture/` (ADR-F020-01 to 05, change-requests) | plan stage | see G3 pack |
 | `governance/standards/integration-architecture-standard.md` | 2.7.0 | see G3 pack |
 
+## 27. F-033 migration, OneNote import, knowledge sessions and Excel export (proposal, plan stage)
+
+**Source**: `specs/033-migration-import-and-knowledge/plan.md`, ADR-F033-01 to ADR-F033-07, CR-F033-01 to CR-F033-07,
+contracts `migration-bff.openapi.yaml` (24 operations), `onenote-graph.openapi.yaml`, `excel-graph.openapi.yaml`,
+`notes-workbooks-ports.md` and `migration-screens-ui.md`. **Status**: Proposal for G3; simulated mode only.
+
+### 27.1 Context (delta)
+
+```text
+  Data steward (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse
+                                                                    --CON-07 as the user--> SYS-022 Excel (own drive)
+  Hub user (browser)     --HTTPS, user token--> Backend-for-frontend --CON-06 as the user--> SYS-005 OneNote (own notebooks)
+                                                                    --CON-07 as the user--> SYS-022 Excel (own drive, export)
+                                                                    --CON-05 as the user--> SYS-004 SharePoint (documents)
+```
+
+New for F-033: two external systems reached for the first time (SYS-005 OneNote, read only; SYS-022 Excel, read and
+write in the user's own drive), both delegated as the signed-in user. No application permission, no service identity,
+no direct call from the browser. The AI assistant (SYS-009) is **not** reached by F-033 until F-020 merges
+(DEC-F033-01).
+
+### 27.2 Containers (delta)
+
+```text
+Web app
+  features/migration/*  (UI-01 Migration review list, UI-02 start dialog, UI-03 batch page, UI-04 exception actions)
+  features/knowledge/*  (UI-05 OneNote import dialog, UI-06 OneNote capture item, UI-07 sessions list, UI-08 session page)
+  shared/export/*       (UI-09 Export to Excel, UI-10 Refresh) in F-013 RecordList slots.export (CR-F033-04)
+Backend-for-frontend
+  migration/*  (routes; stage, check, act, load, reconcile, sign-off steps; csv-reader.ts; templates.ts; matching.ts)
+  onenote/*    (routes, import-step.ts, notes-gateway.ts)                    --> CON-06 connectors/onenote-notes
+  knowledge/*  (routes, sessions.ts, proposals.ts, proposal-source.ts seam; unbound until F-020)
+  exports/*    (routes, export-lists.ts, blank-workbook.ts, workbooks-gateway.ts) --> CON-07 connectors/excel-workbooks
+    --> F-006 decideAction (+ migration, knowledge-session, spot-check, session-participant; CR-F033-02)
+    --> F-014 / F-016 writes, F-018 capture items (+ onenote-page; CR-F033-03), F-007 storeDocument --> CON-08, CON-05
+Data (SYS-006, CR-F033-01): srih_migrationbatch, srih_migrationrow, srih_knowledgesession, srih_sessionproposal
+Mocks (test only, never deployed)
+  mocks/onenote-notes   https://127.0.0.1:3453 (rules ON-01 to ON-06), replaces the generic mock-SYS-005 part
+  mocks/excel-workbooks https://127.0.0.1:3454 (rules XW-01 to XW-07), replaces the generic mock-SYS-022 part
+Synthetic data: pack 2.18.0; seeds sys-005.json, sys-022.json; answer-key/migration-answer-key.json (CR-F033-06)
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides with F-006). **B2** backend ↔ CON-08 and
+CON-05 as the signed-in user (existing). **B3 (new)** backend ↔ CON-06 ↔ Graph OneNote, delegated `Notes.Read`
+(proposed, OI-01); owner-only pages; content treated as data. **B4 (new)** backend ↔ CON-07 ↔ Graph drive and
+workbook, delegated `Files.ReadWrite` (proposed, OI-01); `/me/drive` only; only `general` and `general-personal`
+columns written (Q5 interim A).
+
+### 27.3 Data flows
+
+1. ARIA CSV text in the request body (≤ 2,000,000 characters; body limit 2,100,000) → `csv-reader` → template mapping → staging rows (mapped fields only) with
+   the batch scope and sensitivity.
+2. S&E spreadsheet → CON-07 `readTable` from the steward's own drive (allowed columns only; comments and status colour
+   not read) → staging rows.
+3. Check step → required fields, F-014 `likelyDuplicates` over readable records, organisation match → row results.
+4. Load step (spreadsheet batch first) → F-014 / F-016 writes as the steward, `source` and `verified` from the batch;
+   conflict lines recorded; held values unchanged except gap-fill.
+5. OneNote listing → capture items holding reference, title and changed time only; on confirm → page read again →
+   interaction (F-016) + document (F-007).
+6. Session → transcript document (F-007, parent session) → proposals (seam; `ai_unavailable` today) → participant
+   decisions → F-014 / F-016 writes.
+7. Export → `exportRows` (the list's scoped query) → class filter → CON-07 `writeListTable` into the user's own
+   workbook; `record.export` event; alert above 500 rows.
+
+### 27.4 Text sequences (each with its failure path)
+
+**S1 — Stage an ARIA file**
+
+```text
+Web app -> Backend: POST /api/v1/migration/batches (CSV text, template, scope, sensitivity; X-Request-Id, Idempotency-Key)
+Backend -> F-006: decide migration (data_steward, scope held)
+Backend: body <= 2,100,000 chars; csv-reader; <= 1,000 rows, <= 60 columns; template columns present
+Backend -> CON-08: create srih_migrationbatch (staged) and one srih_migrationrow per row (mapped fields only)
+Backend -> F-006: access-log entry; change-log entries
+Backend --> Web app: 201 MigrationBatch
+
+Failure paths:
+Not a steward -> 403 + access log; scope not held -> 404 (one body)
+Too large -> 413; too many rows or columns, or a required column missing -> 400 naming the field; no batch
+Same Idempotency-Key from another user -> refused and logged; no kept reply
+Store down / slow / bad data -> 503 unavailable; throttled -> 429 Retry-After; no batch created
+```
+
+**S2 — Stage the S&E spreadsheet through CON-07**
+
+```text
+Web app -> Backend: POST /api/v1/migration/batches (template se-contacts, workbook path, table)
+Backend -> F-006: decide migration
+Backend -> CON-07 readTable (steward's token; path in /me/drive; allowed columns only)
+CON-07 -> Graph (mock 3454): getItemByPath, listTableColumns, listTableRows (500 per page)
+Backend -> CON-08: batch + rows
+Backend --> Web app: 201 MigrationBatch (discardedColumns: Comments, Status colour)
+
+Failure paths:
+Workbook or table not in the steward's drive -> 404 (same as missing)
+More than 2,000 rows or 60 columns -> 400 too_large
+CON-07 unavailable / timeout -> 503 unavailable; throttled -> 429 Retry-After; no batch
+```
+
+**S3 — Check step**
+
+```text
+Web app -> Backend: POST /api/v1/migration/batches/{batchId}/check (If-Match)
+Backend -> F-006: decide migration
+Backend -> CON-08: next unchecked rows (step size, DEC-F033-06)
+Backend -> F-014: likelyDuplicates over records the steward may read; organisation match
+Backend -> CON-08: update rows (checkResult, exceptionReason, outcome, reason, match)
+Backend --> Web app: 200 MigrationBatch (checking | checked)
+
+Failure paths:
+Batch signed off -> 409 batch_closed; stale If-Match -> 412
+Store fails part way -> 503; rows already checked keep their result; the next call continues
+A match only among hidden records -> the row is "new"; nothing about the hidden record is returned
+```
+
+**S4 — Steward action and load**
+
+```text
+Web app -> Backend: POST .../rows/{rowId}/action (accept | merge | reject; If-Match; Idempotency-Key)
+Backend -> F-006: decide migration -> CON-08 update row -> access log
+Web app -> Backend: POST /api/v1/migration/batches/{batchId}/load (If-Match)
+Backend: every exception acted on? spreadsheet batch for the scope loaded first?
+Backend -> F-014 / F-016: create or merge as the steward (source, verified) -> CON-08
+Backend -> CON-08: row outcome loaded | merged | rejected; conflict lines
+Backend --> Web app: 200 MigrationBatch (loading | loaded)
+
+Failure paths:
+Open exception -> 409 exceptions_open; ARIA people before the spreadsheet -> 409 spreadsheet_first
+Store down part way -> 503; the next load call resumes per row with no duplicate (once())
+Write outcome unknown -> 503 outcome_unknown; the resume reads the store before writing
+```
+
+**S5 — Reconcile and sign off**
+
+```text
+Web app -> Backend: GET .../reconciliation -> counts per table (source, loaded, merged, rejected, balanced)
+Web app -> Backend: POST .../sign-off (If-Match) -> F-006 decide -> CON-08 batch signed-off (who, when) -> access log
+Backend --> Web app: 200 MigrationBatch (signed-off)
+
+Failure paths:
+Not balanced -> 409 not_balanced; already signed off, or any later change -> 409 batch_closed
+```
+
+**S6 — OneNote import**
+
+```text
+Web app -> Backend: GET /api/v1/onenote/notebooks -> CON-06 listOwnNotebooks (user's token) -> Owner notebooks only
+Web app -> Backend: POST /api/v1/onenote/imports (notebook or section refs; Idempotency-Key)
+Backend -> CON-06: listSections, listPages (parentNotebook userRole Owner)
+Backend -> F-018: one capture item per new page (onenote-page; ref, title, changed time; no text)
+Backend --> Web app: 200 import result (imported, already-imported, notImported with reason)
+
+Failure paths:
+Notebook shared, not owned -> 404 (same as missing); no content request
+Page bad data -> notImported bad_data; the step continues
+CON-06 throttled -> waits Retry-After within budget, else 429; down -> 503; items already created stay, a rerun skips them
+```
+
+**S7 — Confirm a OneNote capture item**
+
+```text
+Web app -> Backend: F-018 confirm (capture item, interaction fields)
+Backend -> CON-06 readPage (owner's token) -> text
+Backend -> F-007 storeDocument (scope and sensitivity folder) -> F-016 create confirmed interaction (document linked)
+Backend --> Web app: 200 confirmed
+
+Failure paths:
+Page gone or no longer owned -> 404; nothing created
+Document store fails -> 503; no interaction created; a repeat confirm stores the document once (once())
+Dismiss -> keeps status and reference only; content never read
+```
+
+**S8 — Knowledge session with the AI unavailable**
+
+```text
+Web app -> Backend: POST /api/v1/knowledge-sessions (data_steward or se_lead) -> CON-08 session planned
+Web app -> Backend: POST .../step (held); POST .../document (<= 210,000 chars) -> F-007 storeDocument (parent session)
+Web app -> Backend: POST .../proposals -> ProposalSource (unbound until F-020)
+Backend --> Web app: 503 ai_unavailable; session unchanged with its document
+User adds records by hand through F-014 / F-016; steward spot-checks; facilitator closes
+
+Failure paths:
+Role not allowed -> 403 logged; document too large -> 413
+Decision by a non-participant -> 403 logged; issue or state-of-play accept -> 409 not_available_yet
+Close with open proposals -> 409 proposals_open; without spot-check -> 409 spot_check_missing
+```
+
+**S9 — Export a list to Excel**
+
+```text
+Web app -> Backend: POST /api/v1/exports (listId, filters, sort; Idempotency-Key)
+Backend -> F-006: decide export (FS 2.2 roles; engager only own saved views)
+Backend -> exportRows (the list's scoped query as the user) -> <= 10,000 rows
+Backend: keep general and general-personal columns; name the rest in SRIHAbout
+Backend -> CON-07 writeListTable (own drive; blank workbook if missing; session; clear; write; table)
+Backend -> F-006: access log (list, record ids); record.export event (rows) -> F-008 alert when rows > 500
+Backend --> Web app: 200 ExportResult (path, rows, left-out columns)
+
+Failure paths:
+No export right -> 403 + access log; more than 10,000 rows -> 409 too_many_rows; nothing written
+Workbook exists and replacing not confirmed -> 409 refresh_overwrites
+CON-07 fails part way -> 503 outcome_unknown (the workbook may be part-written; the next refresh rewrites it)
+Log write fails -> 503 log_unavailable; nothing written
+```
+
+**S10 — Refresh a workbook**
+
+```text
+Web app -> Backend: POST /api/v1/exports/refresh (listId, confirmReplace true)
+Backend -> CON-07 readTable SRIHAbout (own drive) -> list id and filters -> checked against the registry and rights
+Backend -> exportRows as the user now -> CON-07 writeListTable (replaceExisting) -> access log, record.export
+Backend --> Web app: 200 ExportResult
+
+Failure paths:
+Workbook missing in the user's drive -> 404; confirmReplace false -> 409 refresh_overwrites
+Tampered SRIHAbout -> 400; nothing written
+Scope lost since the export -> those rows removed by the rewrite
+```
+
+**S11 — Start the mocks**
+
+```text
+npm run start:local -> parts ... outlook-calendar -> onenote-notes (3453) -> excel-workbooks (3454)
+Each mock: loadMockSeed (pack 2.18.0) -> re-base dates -> TLS 1.2 -> ready
+
+Failure paths:
+Seed of another pack version -> the mock refuses to start; the start command reports the part as failed
+Port in use -> part failed; override ONENOTE_NOTES_MOCK_PORT / EXCEL_WORKBOOKS_MOCK_PORT
+```
+
+### 27.5 Processing locations added by F-033
+
+CON-06 and CON-07 run inside the backend-for-frontend (Australia, F-011 hosting); each refuses to build unless its
+`*_PROCESSING_LOCATION` is `Australia`. SYS-005 and SYS-022 are in the client's Microsoft 365 tenant; their catalogue
+residency is a placeholder (OI-03), so only simulated mode is used until a person confirms it. Mocks run on loopback.
+
+### 27.6 Rollback (F-033)
+
+Set `MIGRATION_ENABLED`, `ONENOTE_IMPORT_ENABLED`, `KNOWLEDGE_SESSIONS_ENABLED` and `EXPORTS_ENABLED` to false (doors
+answer 403 `NotAllowed` and log the refusal; screens hidden); revert the F-033 merge commits with CR-F033-01 to CR-F033-07; run
+`npm run generate` to rebuild pack 2.17.0. The four new tables keep their rows (read by nothing) until a person decides
+to remove them. Workbooks already exported stay in users' drives (threat model RR-02). Owner: tech lead.
+
+### 27.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/033-migration-import-and-knowledge/spec.md` | G2-approved | `92cc668ae574` |
+| `specs/033-migration-import-and-knowledge/plan.md` | plan stage | see G3 pack |
+| `specs/033-migration-import-and-knowledge/contracts/migration-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+
+### 27.8 As built (T103, implement stage)
+
+**Status**: the sequences S1 to S11 above were checked against the code at the implement stage. **Observed**: each file below
+exists and holds the step named; the failure paths of S1 to S10 are the tests named in the second column. Simulated mode only.
+
+| Sequence | Code (built) | Failure paths shown by |
+|---|---|---|
+| S1 Stage an ARIA file | `services/bff/src/migration/stage.ts`, `csv-reader.ts`, `templates.ts` | `tests/system/migration-stage.test.ts`, `tests/unit/migration-csv-reader.test.ts` |
+| S2 Stage the S&E spreadsheet | `migration/stage.ts` with `services/bff/src/exports/workbooks-gateway.ts`, CON-07 `readTable` | `tests/contract/workbooks-connector-read.test.ts` |
+| S3 Check step | `migration/check.ts`, `matching.ts` | `tests/system/migration-check.test.ts`, `tests/security/migration-match-secrecy.test.ts` |
+| S4 Steward action and load | `migration/act.ts`, `load.ts` | `tests/system/migration-load.test.ts` |
+| S5 Reconcile and sign off | `migration/reconcile.ts`, `sign-off.ts`, `audit.ts` | `tests/system/migration-reconcile.test.ts`, `migration-audit.test.ts` |
+| S6 OneNote import | `services/bff/src/onenote/import-step.ts`, `notes-gateway.ts`, `onenote-doors.ts` | `tests/system/onenote-import.test.ts` |
+| S7 Confirm a OneNote capture item | `services/bff/src/capture/` (`onenote-page` source type, CR-F033-03) | `tests/system/onenote-capture-confirm.test.ts` |
+| S8 Knowledge session, AI unavailable | `services/bff/src/knowledge/` (`sessions.ts`, `proposals.ts`, `decide.ts`, `proposal-source.ts`, `knowledge-doors.ts`) | `tests/system/knowledge-ai-unavailable.test.ts`, `knowledge-session.test.ts`, `knowledge-proposals.test.ts` |
+| S9 Export a list | `services/bff/src/exports/export-step.ts`, `export-lists.ts`, `blank-workbook.ts` | `tests/system/export-lists.test.ts`, `export-log-alert.test.ts` |
+| S10 Refresh a workbook | `exports/export-doors.ts`, `export-step.ts` | `tests/system/export-refresh.test.ts` |
+| S11 Start the mocks | `scripts/local-system/system-definition.ts` | `tests/system/notes-workbooks-started.test.ts` |
+
+Deltas from the plan-stage text:
+
+- **Connector framework (T092, T093).** CON-06 and CON-07 share `connectors/shared/call-guard.ts`: the per-user limiter first, then the
+  breaker, then attempts cut off at 8 s and repeated twice at most (reads: throttled, unavailable, timed out; writes: throttled only),
+  inside a 30 s budget, never sooner than `Retry-After`. `health()` is a TLS connect and the breaker state.
+- **One request id (T094).** The backend's `X-Request-Id` goes to each connector as `client-request-id`, and each connector writes one
+  payload-free diagnostic line (`source` `onenote-notes-connector` or `excel-workbooks-connector`) to standard output beside the backend's own.
+- **Area doors.** A plain conflict (no detail, no field) on an area door is sent as 412 (`services/bff/src/server.ts`); the session and
+  proposal doors are in `knowledge/knowledge-doors.ts`, not `knowledge/routes.ts`.
+- **Screens.** The UI-01 to UI-10 components are built; the routes and navigation items for the migration and knowledge screens are
+  held (T053, T055, T087): the navigation catalogue is a human-owned, shared fixture, and adding the items needs F-010 changes.
+- **Ring-fence probe.** The seven F-033 read doors have probe ids and calls (`mocks/ring-fence-probe/door-registry.ts`).
+
+**Processing locations and rollback**: unchanged from §21.5 and §21.6 (no new service, region or model).
+
 ## 29. F-034 Administration (built in simulated mode; checked against the code at T040)
 
 **Numbering:** section 22 before the base merge (11 Dec 2026). F-024 holds section 22 on the base and sections 23 to 26 are
