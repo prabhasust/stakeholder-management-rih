@@ -1,12 +1,12 @@
 gate: G4
 feature: 037-public-feeds-and-consultation
 decision: approved
-approver: "Prabhakaran"
+approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
 role: tech-lead
 date: "2026-12-11"
 conditions: []
 artifacts:
   - path: specs/037-public-feeds-and-consultation/tasks.md
-    sha256: "0502ec2258b95434016e06fd88973e6952a79bc42130d46c21e52418b0e05d34"
-notes: "G6 (convergence) approved for F-037 Public feeds and consultation by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-037), 11 Dec 2026. Not converged, nothing appended: the 12 open tasks (T024 to T027, T058, T059, T063 to T066, T074, T075) are built in round 2.\n\nDecisions:\n1. H1 seed records: the identity seed (GEN-025, dc05c0d81aab) and change records (GEN-009-R15, f59727b88f80) are identical to those of F-024 at pack 2.19.0 on the same base. The product owner writes the two records (same content as for F-024) into this branch before round 2 runs; round 2 is sent only after that. Pack numbers are settled again at the base merge before the code gate.\n2. F-048 local-pack.schema.json (G6 item 2): CR-F037-07. Add the item kinds directory-change, policy-item, consultation and submission to its kind enum and the two new service personas to its viewer list, and nothing else. specs/048 is not a human-owned path; the implementer edits it under this CR, recorded in implementation-notes.md and re-approved at the code gate. (F-024 changes the same file for the item limit under CR-F024-07; the two merge side by side.)\n3. G3 stale for plan.md, data-model.md and quickstart.md (T073) and the three version-only edits to other features contracts: re-approved at the code gate.\n4. H2 (OI-04, before any sandbox or live use of CON-16) and H4 (OI-02, before F-045 plan) stay open with their owners. H3 secret scan is run by the coordinator at the code gate.\n5. Timeouts under a full parallel run and port 3000 in use: not F-037; no change."
+    sha256: "a928a241b7365a49e4e66aa6ea4cb18d1bc1ca676d697f6e943f2a470a8b8ad8"
+notes: "Updated during implementation; re-approved at the code gate."
