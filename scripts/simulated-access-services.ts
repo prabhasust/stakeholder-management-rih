@@ -9,7 +9,7 @@ import { AUDIT_LABELS_LIMITS, AuditLabelsConnector } from "../connectors/audit-l
 import { createDocumentStoreConnector, type DocumentLabelsPort } from "../connectors/document-store";
 import { createOutlookCalendarConnector } from "../connectors/outlook-calendar";
 import { createOutlookMailConnector } from "../connectors/outlook-mail";
-import { createServiceCallContext } from "../connectors/record-store/port";
+import { createAiLogWriterCallContext, createServiceCallContext } from "../connectors/record-store/port";
 import { RecordStoreConnector } from "../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS, type RecordStoreConnectorSettings } from "../connectors/record-store/settings";
 import { seededUsers } from "../data/synthetic/seeded-users";
@@ -32,6 +32,8 @@ import { createInMemorySecurityEventOutbox } from "../tests/support/in-memory-el
 
 /** The backend's own reference for its service identity, as the access log names it. */
 const SERVICE_IDENTITY_REFERENCE = "BFF-SERVICE-IDENTITY";
+/** The AI log writer's reference, as logs name it. */
+const AI_LOG_WRITER_REFERENCE = "ai-suggestion-log-writer";
 
 /** What the start knows about the records mock it started. */
 export interface StartedRecordsMock {
@@ -42,7 +44,7 @@ export interface StartedRecordsMock {
    * The run made at start: one token per seeded hub user, and the backend service persona's token. F-014 adds the
    * directory sync identity's token, read only by the internal-people sync (IPS-03).
    */
-  run: Pick<RecordStoreRun, "tokens" | "serviceToken" | "directorySyncToken" | "reminderCheckToken">;
+  run: Pick<RecordStoreRun, "tokens" | "serviceToken" | "directorySyncToken" | "reminderCheckToken" | "aiLogWriterToken">;
 }
 
 /** One started Outlook mock (F-017): the mock, its run, one delegated token per seeded hub user, and its address. */
@@ -163,12 +165,22 @@ function createSimulatedDocuments(
  * F-018: CON-12 as CON-05 uses it to label a stored file. The labels mock knows one credential per run, not one per
  * user, so the user's documents token is replaced by the run's. A real service takes the user's own token.
  */
-function createSimulatedLabels(run: StartedLabelsRun): DocumentLabelsPort {
-  const connector = new AuditLabelsConnector({
+function labelsConnectorOf(run: StartedLabelsRun): AuditLabelsConnector {
+  return new AuditLabelsConnector({
     address: run.address, bearer: run.bearer, environment: "developer", mode: "simulated",
     limits: { ...AUDIT_LABELS_LIMITS, processingLocation: "Australia" }, clock: { now: () => new Date() },
     labels: loadSimulationLabelSettings(),
   });
+}
+
+/** F-024: F-008's retention label list, as CON-12 gives it out. It is a setting; the labels service is not asked. */
+function createRetentionLabelNames(run: StartedLabelsRun): NonNullable<BackendAccessServices["retentionLabelNames"]> {
+  const connector = labelsConnectorOf(run);
+  return async () => (await connector.listRetentionLabels()).map((label) => label.displayName);
+}
+
+function createSimulatedLabels(run: StartedLabelsRun): DocumentLabelsPort {
+  const connector = labelsConnectorOf(run);
   const caller = { userToken: run.bearer };
   return {
     applyLabels: (document, change, _caller, context) => connector.applyLabels(document, change, caller, context),
@@ -233,9 +245,15 @@ export function createSimulatedAccessServices(
     accessLogEntries: connector,
     // F-014: the hierarchy queries and change sets, as the signed-in user (CR-F014-01).
     registerStore: connector,
+    // F-020: the AI log writer's own token, for the proposal rows only.
+    aiLogWriter: {
+      port: connector,
+      contextFor: (requestId) => createAiLogWriterCallContext(AI_LOG_WRITER_REFERENCE, records.run.aiLogWriterToken, { requestIdentifier: requestId }),
+    },
     ...(sourceMocks === undefined ? {} : { sources: createSimulatedSourceGateways(sourceMocks, { gateway }, records.run.tokens) }),
     ...(sourceMocks?.labels === undefined ? {} : {
       documentStoreFor: createSimulatedDocuments(sourceMocks.documents, { gateway }, records.run.tokens, createSimulatedLabels(sourceMocks.labels)),
+      retentionLabelNames: createRetentionLabelNames(sourceMocks.labels),
     }),
     ...(sourceMocks?.outlook.calendar === undefined ? {} : { calendarFor: createSimulatedCalendar(sourceMocks.outlook.calendar) }),
   };

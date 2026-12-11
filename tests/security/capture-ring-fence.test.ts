@@ -22,6 +22,11 @@ const EXPECTED_SURFACE_IDS = [
   "capture-teams-tab", "capture-scenario-user-actions", "capture-support-alerts", "capture-logs-and-diagnostics",
 ];
 
+/** The title the capture proposal gave a stored item, if any. */
+function titleOf(row: Record<string, unknown>): string | undefined {
+  return (JSON.parse(String(row.srih_proposedsummaryandfields ?? "{}")) as { title?: string }).title;
+}
+
 describe("TS-03 other users' capture records reach nobody", () => {
   let system: StartedSystem;
   beforeAll(async () => { system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true }); }, 120_000);
@@ -32,9 +37,14 @@ describe("TS-03 other users' capture records reach nobody", () => {
     const owner = captureCase(caseId).users.find((user) => user.itemExpected)!.userId;
     const items = system.records.readRows("srih_captureitems").filter((row) => row._srih_user_value === owner);
     expect(items.length, `${caseId} seeds no capture item`).toBeGreaterThan(0);
+    // A title that another user's own item also carries is no sign of a leak: pack 2.17.0 gave many users items with the same
+    // generic subjects, so a user sees such a title on their own item. Ids and source references are always unique to one item.
+    const titlesOfOthers = new Set(system.records.readRows("srih_captureitems")
+      .filter((row) => row._srih_user_value !== owner).map((row) => titleOf(row)));
     const phrases = items.flatMap((row) => {
-      const proposed = JSON.parse(String(row.srih_proposedsummaryandfields ?? "{}")) as { title?: string };
-      return [String(row.srih_captureitemid), row.srih_sourcereference, proposed.title].filter(Boolean).map(String);
+      const title = titleOf(row);
+      const ownTitle = title !== undefined && !titlesOfOthers.has(title) ? title : undefined;
+      return [String(row.srih_captureitemid), row.srih_sourcereference, ownTitle].filter(Boolean).map(String);
     });
     const interactionId = items.find((row) => row._srih_interaction_value)?._srih_interaction_value;
     const target: CaptureDoorTarget = {

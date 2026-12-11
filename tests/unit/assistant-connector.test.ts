@@ -61,9 +61,10 @@ const asUser = (): AssistantCallContext => ({
 const question = (questionText = "What does the hub hold on the joint working group?") => ({ questionText, requestIdentifier: "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b" });
 
 describe("T-OPS-01 the operations (FR-002)", () => {
-  it("capabilities() is exactly askQuestion, health and capabilities", () => {
+  // Updated by F-020 (CR-F020-02): the port gains `proposeCaptureFields`, so there are four operations and no other.
+  it("capabilities() is exactly askQuestion, proposeCaptureFields, health and capabilities", () => {
     const result = connectorWith(reply(stream())).connector.capabilities();
-    expect(result.status === "success" ? result.value : undefined).toEqual(["askQuestion", "health", "capabilities"]);
+    expect(result.status === "success" ? result.value : undefined).toEqual(["askQuestion", "proposeCaptureFields", "health", "capabilities"]);
   });
 });
 

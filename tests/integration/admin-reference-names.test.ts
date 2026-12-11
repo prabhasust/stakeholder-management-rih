@@ -34,14 +34,14 @@ function viewerOf(row: SeedRow, profile?: boolean): string {
   return viewer.hubUserId;
 }
 
-const interactionRow = () => rowOf("srih_interactions", carrier("interaction-type", "5eed001a-0000-4000-8000-000000020006").carriedBy[0]);
+const interactionRow = () => rowOf("srih_interactions", carrier("interaction-type", "5eed0020-0000-4000-8000-000000020006").carriedBy[0]);
 const issueRow = () => rowOf("srih_issues", carrier("category").carriedBy[0]);
 
 describe("T-AREF-03 a record door returns the current name and whether the value is retired", () => {
   it("us1_s3 interaction type: the retired type's name, marked retired, then its new name after a rename; the log holds both names", async () => {
     const row = interactionRow();
     const token = await system.tokenFor(viewerOf(row));
-    const typeId = "5eed001a-0000-4000-8000-000000020006";
+    const typeId = "5eed0020-0000-4000-8000-000000020006";
     const before = await recordDoor(system, token, "interaction", row.id, ["interactionType", "subject"]);
     expect(before.status, before.text).toBe(200);
     expect(contractErrors("RecordView", before.body)).toEqual([]);

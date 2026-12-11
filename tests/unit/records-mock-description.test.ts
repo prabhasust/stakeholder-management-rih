@@ -10,8 +10,8 @@ describe("T-MCK-02 the mock states what it is", () => {
     expect(description.copies).toContain("Dataverse Web API v9.2");
     // 1.1.0: F-008 added four entity sets; 1.2.0: F-007 added srih_driveid to srih_document (CR-F007-01). Both additive.
     // 1.3.0: F-014 CR-F014-01, additive (change sets, directory sync upsert, In/Above/Under, audit values, four columns).
-    // 1.4.0: F-016 CR-F016-01 (interactions).
-    // 1.5.0: F-034 CR-03, CR-04 (four tables, code patterns for type and sentiment).
+    // 1.4.0: F-016 CR-F016-01 (interactions). 1.5.0: F-027 CR-F027-01 (saved list views).
+    // 1.6.0: F-034 CR-03, CR-04 (four tables, code patterns for type and sentiment; 1.5.0 before the base merge).
     expect(description.contractVersion).toBe("1.5.0");
   });
 

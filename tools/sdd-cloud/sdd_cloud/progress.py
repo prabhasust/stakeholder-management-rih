@@ -13,7 +13,8 @@ While the stage runs, one background thread in the job (StageWatch) does three t
   The same facts go to the log as one line;
 - every CHECKPOINT_SECONDS, it writes `checkpoint.bundle`: the worktree as it is, committed from a
   temporary index on top of the branch's head. Like every upload, it is scanned for secrets first
-  (FR-45, FR-34).
+  (FR-45, FR-34). A build round that ends brings the next checkpoint forward at once (the
+  overnight retrospective of 11 Dec 2026, item 7), and so does a job that crashes (entrypoint.py).
 
 `sdd-cloud peek` reads the record and the checkpoint (cli.py).
 
@@ -45,6 +46,8 @@ FOLLOW_SECONDS = 10
 
 # In the job's repository only, so a checkpoint is never on the feature branch.
 CHECKPOINT_REF = "refs/sdd-cloud/checkpoint"
+# Where the driver logs each build round, one line a round (tools/sdd.py, ROUNDS_LOG).
+ROUNDS_LOG = Path(".sdd-verify") / "build-rounds.log"
 # A task line of tasks.md, counted as the driver counts them (tools/sdd.py, task_counts).
 TASK_LINE = re.compile(r"^\s*[-*]\s*\[([ xX])\]\s*T\d+", re.MULTILINE)
 
@@ -131,6 +134,14 @@ def progress_text(record: dict, now: dt.datetime) -> str:
 
 
 # The checkpoint ---------------------------------------------------------------------------------
+
+def rounds_logged(worktree: Path) -> int:
+    """How many build rounds the driver has logged in the worktree so far; 0 before the first."""
+    try:
+        return len((Path(worktree) / ROUNDS_LOG).read_bytes().splitlines())
+    except OSError:
+        return 0
+
 
 def write_checkpoint(worktree: Path, since: str, exclude: list, identity: tuple, bundle: Path) -> str:
     """Commit the worktree as it is on top of its head, from a temporary index, point
@@ -236,11 +247,14 @@ class StageWatch:
         began = time.monotonic()
         next_progress = began                                    # the first record comes at once
         next_checkpoint = began + self.intervals["checkpoint"]
+        rounds = rounds_logged(self.worktree)
         while not self.stopped.wait(self.intervals["follow"]):
             self.safely("copy the stage log", self.follower.copy_new_lines)
-            if time.monotonic() >= next_checkpoint:
+            rounds_now = rounds_logged(self.worktree)
+            if rounds_now > rounds or time.monotonic() >= next_checkpoint:   # a round ended, or it is time
                 self.safely("write a checkpoint", self.write_checkpoint)
                 next_checkpoint = time.monotonic() + self.intervals["checkpoint"]
+                rounds = rounds_now
             if time.monotonic() >= next_progress:
                 self.safely("write progress", self.write_progress)
                 next_progress = time.monotonic() + self.intervals["progress"]

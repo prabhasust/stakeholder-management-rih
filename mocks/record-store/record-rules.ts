@@ -35,6 +35,9 @@ export const PARENT_COLUMN: Record<string, string> = {
   srih_riskrelations: "srih_risk@odata.bind",
   // F-021: a history row takes its commitment's scope and level, and the scope change moves it with the commitment.
   srih_commitmenthistories: "srih_commitment@odata.bind",
+  // F-024: a document's link and history rows take its scope and level, and the scope change moves them with it.
+  srih_documentlinks: "srih_document@odata.bind",
+  srih_documenthistories: "srih_document@odata.bind",
 };
 
 export interface RuleOutcome {
@@ -138,6 +141,37 @@ export function withRiskRating(entitySet: string, body: ColumnValues, stored: Co
   const consequence = body.srih_consequence ?? stored.srih_consequence;
   const rating = typeof likelihood === "number" && typeof consequence === "number" ? likelihood * consequence : null;
   return { ...body, srih_rating: rating };
+}
+
+// ----- RS-25, RS-26: a document's parent and its links (F-024) -----
+
+const DOCUMENT_PARENT_COLUMNS = ["srih_parenttable", "srih_parentrecord"];
+/** The entity set of each table a document can be linked to (the `linkedTable` words of data-model section 2). */
+const LINKED_TABLE_SET: Record<string, string> = {
+  account: "accounts", srih_interaction: "srih_interactions", srih_commitment: "srih_commitments",
+  srih_risk: "srih_risks", srih_issue: "srih_issues", srih_position: "srih_positions",
+};
+
+/** RS-25: the record a document is stored with is set at create and never changed. */
+function checkDocumentParentUnchanged(row: StoredRow, body: ColumnValues): Reply | undefined {
+  if (row.entitySet !== "srih_documents") return undefined;
+  const changed = DOCUMENT_PARENT_COLUMNS.find((column) => body[column] !== undefined && body[column] !== row.columns[column]);
+  return changed ? ruleRefusal("RS-25", changed, "The record a document is stored with is set when it is created and never changed.") : undefined;
+}
+
+/**
+ * RS-26: a link to a record is made only when the record has the document's scope and level (store copy of the rule
+ * of the backend; early warning only). `filled` already carries the document's scope and level from RS-02.
+ */
+function checkDocumentLinkAccess(context: OperationContext, entitySet: string, filled: ColumnValues): Reply | undefined {
+  if (entitySet !== "srih_documentlinks") return undefined;
+  const linkedSet = LINKED_TABLE_SET[String(filled.srih_linkedtable)];
+  const linked = linkedSet ? findVisibleRow(context, linkedSet, String(filled.srih_linkedrecord)) : undefined;
+  if (!linked) return ruleRefusal("RS-26", "srih_linkedrecord", "The record to link does not exist.");
+  const access = accessOf(linked);
+  const wanted = optionsOf(String(access.scope), String(access.sensitivity));
+  const same = filled.srih_scope === wanted.srih_scope && filled.srih_sensitivity === wanted.srih_sensitivity;
+  return same ? undefined : ruleRefusal("RS-26", "srih_linkedrecord", "The record to link must have the same scope and level as the document.");
 }
 
 // ----- RS-01, RS-02, RS-03: scope and sensitivity at creation -----
@@ -388,6 +422,7 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
   const rules = [
     entitySet === "srih_links" ? checkLink(context, filled) : undefined,
     checkNoRetiredValue(context, filled),
+    checkDocumentLinkAccess(context, entitySet, filled),
     entitySet === "srih_interactions" ? checkInteractionType(context, undefined, filled) : undefined,
     checkCodesNameActiveRows(context, entitySet, undefined, filled),
     entitySet === "contacts" ? checkHubUserPair(context, filled) : undefined,
@@ -430,6 +465,7 @@ export function refuseChange(context: OperationContext, row: StoredRow, body: Co
   const refusal = checkVersion(context, row)
     ?? checkNoRestore(row, body)
     ?? checkNoScopeChange(row, body)
+    ?? checkDocumentParentUnchanged(row, body)
     ?? checkShape(row.entitySet, body)
     ?? checkNoRetiredValue(context, body)
     ?? (row.entitySet === "srih_interactions" ? checkInteractionType(context, row, body) : undefined)

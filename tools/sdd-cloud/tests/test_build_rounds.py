@@ -38,6 +38,18 @@ def patch_applies(*options: str) -> bool:
                           capture_output=True).returncode == 0
 
 
+def on_the_base() -> bool:
+    """Whether the base has this proposal: what the patch adds is in this checkout's own files. The owner applied it on
+    10 Dec 2026 (3722cad55c), and the PR80 patch (cffbedce8e) then changed the same files, so the patch text matches
+    them neither forward nor in reverse. From then on these tests read the real files (T104)."""
+    def has(name: str, text: str) -> bool:
+        return text in (REPO_ROOT / name).read_text()
+    return (has("workflows/sdd-feature-governed.yml", 'sdd.py" another-round')
+            and has("workflows/sdd-revise.yml", "id: build-rounds-r")
+            and has("tools/sdd.py", 'add("another-round", cmd_another_round')
+            and has("sdd-cloud.yaml", '"retry:build-rounds"'))
+
+
 @pytest.fixture(scope="module")
 def patched(tmp_path_factory) -> Path:
     """Copies of the files the patch changes, with the patch applied. Once a person has applied it
@@ -164,8 +176,8 @@ def calls(project: Path) -> list[str]:
 
 
 # ------------------------------------------------------------------------- the patch and its shape
-def test_build_rounds_the_patch_applies_to_this_branch_or_is_already_applied():
-    assert patch_applies() or patch_applies("--reverse"), \
+def test_build_rounds_the_patch_applies_to_this_branch_or_is_on_the_base():
+    assert on_the_base() or patch_applies() or patch_applies("--reverse"), \
         "the base files changed since the patch was made: make it again (docs/proposals/build-rounds.md)"
 
 
@@ -195,7 +207,8 @@ def test_build_rounds_every_loop_stops_at_five_rounds_on_its_own_round_check(pat
     steps = yaml.safe_load((patched / "workflows" / name).read_text())["steps"]
 
     found = {step["id"]: step for step, _ in nested_steps(steps) if step.get("type") == "do-while"}
-    assert sorted(found) == sorted(loops)
+    # The proposal's loops, and on the base any later one (PR80's build-rounds-3), each held to the same rule (T104).
+    assert set(loops) <= set(found) and (on_the_base() or sorted(found) == sorted(loops))
     for loop in found.values():
         check = loop["steps"][-1]
         assert loop["max_iterations"] == ROUND_LIMIT

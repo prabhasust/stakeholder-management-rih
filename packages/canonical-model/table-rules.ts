@@ -40,13 +40,16 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "escalation-event": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },
   "risk-relation": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },
   document: { kind: "no-parent" },
+  "document-link": { kind: "child-of", parentField: "document", parentTables: ["document"] },
+  "document-history": { kind: "child-of", parentField: "document", parentTables: ["document"] },
   "relationship-assignment": { kind: "child-of", parentField: "stakeholder", parentTables: STAKEHOLDER_TABLES },
   assessment: { kind: "child-of", parentField: "stakeholder", parentTables: STAKEHOLDER_TABLES },
   "capture-item": { kind: "no-parent" },
   "briefing-pack": { kind: "no-parent" },
   "briefing-source": { kind: "child-of", parentField: "briefingPack", parentTables: ["briefing-pack"] },
   // The target of a suggestion can be a record of any table, so the parent field names it.
-  "ai-suggestion": { kind: "child-of", parentField: "targetRecord", parentTables: [] },
+  // F-020 CR-F020-01: a log row is a child of the record it is about, then of the record it became (data-model 3).
+  "ai-suggestion": { kind: "child-of", parentField: "targetRecord", parentTables: ["capture-item", "interaction", "link", "commitment"] },
   "knowledge-session": { kind: "no-parent" },
   "migration-batch": { kind: "no-parent" },
   "migration-row": { kind: "child-of", parentField: "migrationBatch", parentTables: ["migration-batch"] },
@@ -72,4 +75,6 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "calendar-read-point": { kind: "no-parent" },
   "capture-rate": { kind: "no-parent" },
   "waiting-attachment": { kind: "no-parent" },
+  // F-027: hub-wide and general; the owner-only rule narrows it to one user.
+  "personal-view": { kind: "no-parent" },
 };

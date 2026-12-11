@@ -16,6 +16,7 @@ import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
 import { RelationshipSessionProvider } from "../features/relationships/relationship-session-provider";
 import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
+import { DocumentSessionProvider } from "../features/documents/document-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { AccountabilitySessionProvider } from "../features/accountability/accountability-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
@@ -100,9 +101,11 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
                 <CaptureSignInProvider signIn={captureSignIn}>
                   <CommitmentSessionProvider signIn={riskSignIn}>
                     <AccountabilitySessionProvider signIn={riskSignIn}>
-                      <AdminSessionProvider client={admin}>
-                        <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
-                      </AdminSessionProvider>
+                      <DocumentSessionProvider signIn={riskSignIn}>
+                        <AdminSessionProvider client={admin}>
+                          <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                        </AdminSessionProvider>
+                      </DocumentSessionProvider>
                     </AccountabilitySessionProvider>
                   </CommitmentSessionProvider>
                 </CaptureSignInProvider>

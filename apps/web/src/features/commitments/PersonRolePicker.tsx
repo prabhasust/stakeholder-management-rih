@@ -13,12 +13,14 @@ const sideOf = (person: FoundRecord) => (person.personType === "internal" ? "cli
 interface PersonRolePickerProps {
   person: FoundRecord | undefined;
   role: string;
+  /** The words on the role field; F-024's document dialog says "Role", as the link is to a document. */
+  roleLabel?: string;
   /** Choosing another person clears the role, so a role of the wrong side is never kept. */
   onPerson: (person: FoundRecord | undefined) => void;
   onRole: (roleId: string, roleName: string) => void;
 }
 
-export function PersonRolePicker({ person, role, onPerson, onRole }: PersonRolePickerProps) {
+export function PersonRolePicker({ person, role, roleLabel = "Role on this commitment", onPerson, onRole }: PersonRolePickerProps) {
   const register = useRegisterClient();
   const [roles, setRoles] = useState<RoleChoice[]>([]);
   const roleId = useId();
@@ -42,7 +44,7 @@ export function PersonRolePicker({ person, role, onPerson, onRole }: PersonRoleP
       <RecordSearch label="Search people" search={findPeople} chosen={person} onChoose={(found) => { onPerson(found); onRole("", ""); }} />
       {person !== undefined && (
         <div className="commitment-field">
-          <label htmlFor={roleId}>Role on this commitment</label>
+          <label htmlFor={roleId}>{roleLabel}</label>
           <select id={roleId} value={role} onChange={(event) => onRole(event.target.value, fitting.find((each) => each.id === event.target.value)?.name ?? "")}>
             <option value="">Choose a role</option>
             {fitting.map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}

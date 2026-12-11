@@ -211,6 +211,28 @@ variable "nightly_timeout" {
   }
 }
 
+# The gate suite (spec FR-59, NFR-16; DEC-SDDC-GATE-01; tasks T079).
+
+variable "gate_suite_shards" {
+  description = "Shards of the unit and integration suite in one gate suite. The job runs this many tasks plus one for gitleaks and the browser specs. Must equal gate_suite.shards in sdd-cloud.yaml. DEC-SDDC-GATE-01 (the owner, 11 Dec 2026): 8."
+  type        = number
+  default     = 8
+  validation {
+    condition     = var.gate_suite_shards >= 1 && var.gate_suite_shards <= 20 && floor(var.gate_suite_shards) == var.gate_suite_shards
+    error_message = "gate_suite_shards must be a whole number from 1 to 20."
+  }
+}
+
+variable "gate_suite_timeout" {
+  description = "Longest run of one gate suite task, in seconds with an s. PROPOSAL: 30 minutes, past NFR-16's 25, so a task that hangs ends and the report says incomplete."
+  type        = string
+  default     = "1800s"
+  validation {
+    condition     = can(regex("^[0-9]+s$", var.gate_suite_timeout))
+    error_message = "gate_suite_timeout must be a number of seconds followed by s, for example 1800s."
+  }
+}
+
 # The coordinator (phase 4; plan section 13).
 
 variable "coordinate_timeout" {
@@ -221,4 +243,52 @@ variable "coordinate_timeout" {
     condition     = can(regex("^[0-9]+s$", var.coordinate_timeout))
     error_message = "coordinate_timeout must be a number of seconds followed by s, for example 3600s."
   }
+}
+
+variable "enable_build_trigger" {
+  description = "Build the job image in Cloud Build when a person pushes a tag matching build_trigger_tag (T055). Off: the owner builds with `sdd-cloud image build`."
+  type        = bool
+  default     = false
+}
+
+variable "build_trigger_repository" {
+  description = "The Cloud Build repository the trigger watches: projects/<project>/locations/<region>/connections/<connection>/repositories/<repository>. The owner connects it once in the console. Empty while the trigger is off."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.build_trigger_repository == "" || can(regex("^projects/[^/]+/locations/australia-[a-z0-9-]+/connections/[^/]+/repositories/[^/]+$", var.build_trigger_repository))
+    error_message = "build_trigger_repository must be projects/<project>/locations/australia-.../connections/<connection>/repositories/<repository>: a repository connected in Australia (NFR-05)."
+  }
+  validation {
+    condition     = !var.enable_build_trigger || var.build_trigger_repository != ""
+    error_message = "enable_build_trigger needs build_trigger_repository: connect the repository to Cloud Build first (T055)."
+  }
+}
+
+variable "build_trigger_tag" {
+  description = "A regular expression for the tags whose push starts a build (T055)."
+  type        = string
+  default     = "^sdd-cloud-image-.+$"
+}
+
+variable "enable_egress_allow_list" {
+  description = "Send every job's traffic through the sdd-egress network, which allows out only egress_allowed_domains and Google APIs (T056). Off: Cloud Run's own egress. Costs money while on (network.tf)."
+  type        = bool
+  default     = false
+}
+
+variable "egress_allowed_domains" {
+  description = "The sites the jobs may reach on HTTPS when the egress allow list is on, as exact host names (no wildcards: Cloud NGFW FQDN objects do not take them)."
+  type        = list(string)
+  default     = ["api.anthropic.com", "registry.npmjs.org"]
+  validation {
+    condition     = length(var.egress_allowed_domains) > 0 && alltrue([for name in var.egress_allowed_domains : can(regex("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", name))])
+    error_message = "egress_allowed_domains must be exact host names, such as api.anthropic.com: no wildcard, scheme, path or port."
+  }
+}
+
+variable "egress_subnet_range" {
+  description = "The private address range of the sdd-egress subnet. Each running task takes addresses from it, so keep it at /24 or larger."
+  type        = string
+  default     = "10.80.0.0/24"
 }

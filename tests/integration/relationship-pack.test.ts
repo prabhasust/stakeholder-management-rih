@@ -231,7 +231,10 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
   it("fr_027 every earlier row of the records seed is unchanged", () => {
     const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${PATHS.recordsSeed}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as ReturnType<typeof recordsSeed>;
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
-    for (const record of before.records) expect(now.get(record.itemId), record.itemId).toEqual(record);
+    // F-027, merged with the base after F-025, appends the FILTER-014 marker to one interaction's private note
+    // (DEC-F027-01); that change is its own, so the marker is dropped before the comparison.
+    const withoutF027Marker = (record: unknown): unknown => (record === undefined ? undefined : JSON.parse(JSON.stringify(record).replaceAll(" OPINION-MARKER-CON10-014", "")));
+    for (const record of before.records) expect(withoutF027Marker(now.get(record.itemId)), record.itemId).toEqual(record);
   });
 
   it("fr_027 the earlier features' answer keys are unchanged but for the pack version and the hashes of the seed files", () => {

@@ -91,9 +91,11 @@ describe("T-MCK-08 the description says what the mock copies, applies and leaves
     expect(description.rules.filter((rule) => !rule.appliedByMock).map((rule) => rule.ruleId)).toEqual(["DS-03", "DS-04", "DS-05", "DS-07"]);
     expect(description.changeNotifications).toMatch(/not copied/);
     expect(description.changeNotifications).toMatch(/no subscription/);
-    for (const part of ["version history", "check-in", "upload sessions", "sharing links", "retention labels", "recycle bin"]) {
+    for (const part of ["version history", "check-in", "upload sessions", "sharing links", "holds (f-008 d-q5)", "recycle bin"]) {
       expect(description.leftOut.join(" ").toLowerCase(), part).toContain(part);
     }
+    // F-024 CR-F024-03 D: retention labels are applied through the labels mock, so they are no longer on the list.
+    expect(description.leftOut.join(" ").toLowerCase()).not.toContain("retention labels");
     expect(description.simulated).toBe(true);
   });
 });

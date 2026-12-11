@@ -30,16 +30,17 @@ function sampleValue(table: TableName, field: string): unknown {
 }
 
 describe("T-MAP-01 every table is mapped", () => {
-  it("knows the entity set of each of the 31 tables, and the table of each entity set", () => {
+  it("knows the entity set of each of the 34 tables, and the table of each entity set", () => {
     // The 25 tables of FS section 5.2, F-023's three that hang from a risk (CR-F023-01), F-021's commitment history
-    // (CR-F021-01) and F-034's two reference tables, interaction type and rating value (CR-03).
-    expect(TABLE_NAMES).toHaveLength(31);
+    // (CR-F021-01), F-024's document link and document history (CR-F024-01 part B), F-027's saved views (CR-F027-01)
+    // and F-034's two reference tables, interaction type and rating value (CR-03).
+    expect(TABLE_NAMES).toHaveLength(34);
     for (const table of TABLE_NAMES) expect(tableOfEntitySet(entitySetOf(table)), table).toBe(table);
   });
 
   it("agrees with the contract on which tables exist", () => {
     const sets = Object.keys(((loadContract().document.components.schemas.Record as Record<string, unknown>)["x-schema-by-entity-set"]) as object);
-    // The 31 business tables, the four security tables F-008 adds (CR-F008-03), F-018's four (CR-F018-01) and F-034's two (CR-04).
+    // The 34 business tables, the four security tables F-008 adds (CR-F008-03), F-018's four (CR-F018-01) and F-034's two (CR-04).
     expect([...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES, ...ADMIN_TABLE_NAMES].map((table) => entitySetOf(table)).sort()).toEqual(sets.sort());
   });
 });

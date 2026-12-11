@@ -229,6 +229,45 @@ export interface Document extends RecordBase, Responsible {
   documentType?: string;
   sensitivityLabel?: string;
   documentDate?: string;
+  /** F-024 CR-F024-01 A: the record the document is stored with. Set at create and never changed (RS-25). */
+  parentTable?: DocumentParentTable;
+  parentRecord?: string;
+  /** The retention label's display name; empty when it was not applied. */
+  retentionLabel?: string;
+  /** Whether both labels were applied. A row without it reads as `not_applied`. */
+  labelState?: "applied" | "not_applied";
+  /** The name the user chose, without the id prefix SharePoint holds. */
+  fileName?: string;
+  /** Bytes, 1 to 4,194,304. */
+  fileSize?: number;
+  /** Soft delete and archive are one store action: `state` archived, with the kind here (F-024 DEC-F024-05). */
+  removal?: "soft-deleted" | "archived" | null;
+}
+
+/** The record kinds a document can be stored with, as the store names them (F-024 data-model section 1). */
+export type DocumentParentTable = "contact" | "account" | "srih_interaction" | "srih_commitment" | "srih_risk" | "srih_issue" | "srih_position";
+
+/** A document linked to a further record (not a person: a person is linked by `link` with a role). Ended by archive. */
+export interface DocumentLink extends RecordBase {
+  document?: string;
+  linkedTable?: Exclude<DocumentParentTable, "contact">;
+  linkedRecord?: string;
+}
+
+export type DocumentHistoryAction =
+  "uploaded" | "changed" | "linked" | "unlinked" | "person-linked" | "person-unlinked" | "responsible-changed" | "soft-deleted" | "archived" | "label-retried";
+
+/** One change of a document. Created and read, never changed (RS-27). */
+export interface DocumentHistory extends RecordBase {
+  document?: string;
+  action?: DocumentHistoryAction;
+  field?: "title" | "documentType" | "documentDate" | "topics" | "responsiblePerson" | null;
+  fromValue?: string | null;
+  toValue?: string | null;
+  linkedTable?: DocumentParentTable | null;
+  linkedRecord?: string | null;
+  actedBy?: string;
+  actedOn?: string;
 }
 
 export interface RelationshipAssignment extends RecordBase {
@@ -268,6 +307,8 @@ export interface CaptureItem extends RecordBase {
   sharedIdentity?: string | null;
   /** The user's typed note: opinion text, hidden from a user without the column profile. */
   noteText?: string | null;
+  /** F-020: the state of the AI proposal as JSON (`AiProposalState`); never a suggested value. Empty when there is none. */
+  aiProposal?: string | null;
 }
 
 // The four tables F-018 adds beside the capture item (data-model §3 to §6). Each row belongs to one user.
@@ -314,6 +355,15 @@ export interface WaitingAttachment extends RecordBase {
   nextAttemptAt?: string;
   delayAlerted?: boolean;
   labelAlerted?: boolean;
+}
+
+/** F-027 CR-F027-01: one user's saved filters for one list screen (data-model section 8.1). */
+export interface PersonalViewRow extends RecordBase, Responsible {
+  listId?: string;
+  name?: string;
+  /** The saved filter values as a JSON array of `{name, value, recordTable?}`. */
+  filters?: string;
+  chartColumn?: string | null;
 }
 
 export interface BriefingPack extends RecordBase {
@@ -424,6 +474,10 @@ export interface AiFieldMode extends RecordBase {
   mode?: "off" | "suggest" | "auto";
   approvedBy?: string;
   approvedOn?: string;
+  /** F-020: the privacy sign-off a sentiment field mode needs (who, when, and the record that shows it). */
+  privacySignOffSigner?: string;
+  privacySignOffDate?: string;
+  privacySignOffReference?: string;
 }
 
 // The four tables of F-008 (CR-F008-03, data-model.md section 2 of that feature). Lists are held as JSON text.
@@ -537,6 +591,8 @@ export interface TableTypes {
   "escalation-event": EscalationEvent;
   "risk-relation": RiskRelation;
   document: Document;
+  "document-link": DocumentLink;
+  "document-history": DocumentHistory;
   "relationship-assignment": RelationshipAssignment;
   assessment: Assessment;
   "capture-item": CaptureItem;
@@ -564,6 +620,7 @@ export interface TableTypes {
   "calendar-read-point": CalendarReadPoint;
   "capture-rate": CaptureRate;
   "waiting-attachment": WaitingAttachment;
+  "personal-view": PersonalViewRow;
 }
 
 export type TableName = keyof TableTypes;
@@ -579,6 +636,10 @@ export const TABLE_NAMES = [
   "risk-escalation", "escalation-event", "risk-relation",
   // F-021 CR-F021-01 part C: one table that hangs from a commitment.
   "commitment-history",
+  // F-024 CR-F024-01 part B: two tables that hang from a document.
+  "document-link", "document-history",
+  // F-027 CR-F027-01: a user's saved list filters.
+  "personal-view",
 ] as const satisfies readonly TableName[];
 
 /** The four tables F-008 adds (CR-F008-03). They are not business records, so they are not in `TABLE_NAMES`. */
@@ -632,10 +693,12 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "risk-escalation": fieldsOf<RiskEscalation>()([...BASE_FIELDS, "risk", "entryType", "level", "actedBy", "actedOn", "note"]),
   "escalation-event": fieldsOf<EscalationEvent>()([...BASE_FIELDS, "risk", "riskTitle", "riskRating", "level", "flaggedBy", "flaggedOn", "recipients", "notNotifiedCount"]),
   "risk-relation": fieldsOf<RiskRelation>()([...BASE_FIELDS, "risk", "relatedTable", "relatedRecord"]),
-  document: fieldsOf<Document>()([...BASE_FIELDS, "responsiblePerson", "title", "url", "driveId", "driveItemId", "documentType", "sensitivityLabel", "documentDate"]),
+  document: fieldsOf<Document>()([...BASE_FIELDS, "responsiblePerson", "title", "url", "driveId", "driveItemId", "documentType", "sensitivityLabel", "documentDate", "parentTable", "parentRecord", "retentionLabel", "labelState", "fileName", "fileSize", "removal"]),
+  "document-link": fieldsOf<DocumentLink>()([...BASE_FIELDS, "document", "linkedTable", "linkedRecord"]),
+  "document-history": fieldsOf<DocumentHistory>()([...BASE_FIELDS, "document", "action", "field", "fromValue", "toValue", "linkedTable", "linkedRecord", "actedBy", "actedOn"]),
   "relationship-assignment": fieldsOf<RelationshipAssignment>()([...BASE_FIELDS, "stakeholder", "internalUser", "assignmentType", "start", "end"]),
   assessment: fieldsOf<Assessment>()([...BASE_FIELDS, "stakeholder", "statusRating", "sentiment", "power", "proximity", "interest", "urgency", "priorityScore", "comment", "assessedBy", "assessedOn"]),
-  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText"]),
+  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText", "aiProposal"]),
   "briefing-pack": fieldsOf<BriefingPack>()([...BASE_FIELDS, "subject", "timeFrame", "roleFilter", "status", "generatedBy", "generatedOn", "exportLink", "body"]),
   "briefing-source": fieldsOf<BriefingSource>()([...BASE_FIELDS, "briefingPack", "sourceRecord", "quotedLineReference"]),
   "ai-suggestion": fieldsOf<AiSuggestion>()([...BASE_FIELDS, "targetRecord", "field", "suggestedValue", "sources", "action", "user", "time"]),
@@ -649,7 +712,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "measure-result": fieldsOf<MeasureResult>()([...BASE_FIELDS, "measure", "met", "checkedOn", "checkedBy", "note"]),
   "weekly-activity": fieldsOf<WeeklyActivity>()([...BASE_FIELDS, "weekStart", "user", "mark"]),
   setting: fieldsOf<Setting>()([...BASE_FIELDS, "key", "value", "description"]),
-  "ai-field-mode": fieldsOf<AiFieldMode>()([...BASE_FIELDS, "table", "column", "mode", "approvedBy", "approvedOn"]),
+  "ai-field-mode": fieldsOf<AiFieldMode>()([...BASE_FIELDS, "table", "column", "mode", "approvedBy", "approvedOn", "privacySignOffSigner", "privacySignOffDate", "privacySignOffReference"]),
   "elevation-request": fieldsOf<ElevationRequestRow>()([...BASE_FIELDS, "requestId", "requesterId", "role", "scopesOpened", "levelsOpened", "reason", "requestedMinutes", "submittedAt"]),
   "elevation-step": fieldsOf<ElevationStepRow>()([...BASE_FIELDS, "stepId", "requestId", "step", "at", "actorId", "detailCode", "toolRequestId", "toolDecidedAt"]),
   "security-event-outbox": fieldsOf<SecurityEventOutboxRow>()([...BASE_FIELDS, "eventKey", "event", "status", "attempts", "nextAttemptAt", "lastErrorCategory"]),
@@ -661,6 +724,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
     "queryFrom", "queryTo", "entriesReturned", "detail", "page",
   ]),
   "incomplete-move": fieldsOf<IncompleteMoveRow>()(["id", "documentId", "fromScope", "fromSensitivity", "toScope", "toSensitivity", "requestId", "state"]),
+  "personal-view": fieldsOf<PersonalViewRow>()([...BASE_FIELDS, "responsiblePerson", "listId", "name", "filters", "chartColumn"]),
   "calendar-opt-in": fieldsOf<CalendarOptIn>()([...BASE_FIELDS, "user", "decision", "decidedAt", "recordedBy", "decidedUnderAccess"]),
   "calendar-read-point": fieldsOf<CalendarReadPoint>()([...BASE_FIELDS, "user", "optIn", "readUpTo", "failedRuns"]),
   "capture-rate": fieldsOf<CaptureRate>()([...BASE_FIELDS, "user", "captureItem", "countedOn", "confirmed"]),

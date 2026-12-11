@@ -37,14 +37,21 @@ describe("View source panel (UI-06)", () => {
     expect(within(panel).queryByRole("link")).toBeNull();
   });
 
-  it("fr_023 a document shows its type and Open in SharePoint, as a link that keeps the page private", async () => {
-    renderPanel(async () => ({ outcome: "opened", sourceType: "document", title: "Network briefing", date: "2026-11-02T00:00:00.000Z", documentType: "Briefing", openUrl: "https://sharepoint.invalid/network/general" }), "document");
+  // F-024 CR-F024-06: a document source opens the hub's document page, inside the app, which decides again who may open it.
+  it("fr_023 a document shows its type and Open document, a link to its page in the hub", async () => {
+    renderPanel(async () => ({ outcome: "opened", sourceType: "document", title: "Network briefing", date: "2026-11-02T00:00:00.000Z", documentType: "Briefing", openUrl: "/documents/drive-network/sim-SRC-005" }), "document");
     fireEvent.click(screen.getByRole("button", { name: "View source" }));
-    const link = await screen.findByRole("link", { name: "Open in SharePoint" });
-    expect(link.getAttribute("href")).toBe("https://sharepoint.invalid/network/general");
-    expect(link.getAttribute("target")).toBe("_blank");
-    expect(link.getAttribute("rel")).toContain("noopener");
+    const link = await screen.findByRole("link", { name: "Open document" });
+    expect(link.getAttribute("href")).toBe("/documents/drive-network/sim-SRC-005");
+    expect(link.getAttribute("target")).toBeNull();
     expect(screen.getByText(/Briefing/)).toBeTruthy();
+  });
+
+  it("fr_017 a document source never links to an outside address, even an https one", async () => {
+    renderPanel(async () => ({ outcome: "opened", sourceType: "document", title: "Network briefing", openUrl: "https://sharepoint.invalid/network/general" }), "document");
+    fireEvent.click(screen.getByRole("button", { name: "View source" }));
+    await screen.findByTestId("source-panel");
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
   it("g3_item_2 a link that is not https is never offered, whatever the door gave", async () => {

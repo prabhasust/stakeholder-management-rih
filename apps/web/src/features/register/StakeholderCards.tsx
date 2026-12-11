@@ -25,6 +25,15 @@ function cardWords(card: StakeholderCard) {
   };
 }
 
+/** The columns a personal view's chart can count (F-027 FR-022). */
+export type ChartField = "organisation" | "status" | "primaryOwner";
+
+/** A card's value in one of them, in the words the list shows. */
+export function chartValueOf(card: StakeholderCard, field: ChartField): string {
+  if (field === "status") return gridPersonOf(card).status.word;
+  return cardWords(card)[field];
+}
+
 function NameLink({ card }: { card: StakeholderCard }) {
   return <InAppLink path={recordPathOf(card.kind, card.id)} previewOf={{ kind: card.kind, id: card.id }}>{card.displayName}</InAppLink>;
 }

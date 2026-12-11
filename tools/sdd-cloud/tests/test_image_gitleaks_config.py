@@ -4,10 +4,15 @@ implementation-notes.md T004).
 
 The key-like values are random and made at run time, so no secret-looking text is committed.
 The /usr paths in the config cannot be made on a laptop; the image's self-test covers them.
+
+gitleaks skips a value with a common word inside it ("auto", "form" and the like). A random
+token_urlsafe value has one now and then, so these tests failed about 1 run in 60 (11 Dec 2026, T105).
+`key_like` puts a digit between every two letters, and uses no vowels, so no word can appear.
 """
 import json
 import secrets
 import shutil
+import string
 import subprocess
 
 import pytest
@@ -29,14 +34,22 @@ def findings(folder):
     return [(item["RuleID"], item["File"]) for item in json.loads(report.read_text())]
 
 
+CONSONANTS = "".join(letter for letter in string.ascii_letters if letter.lower() not in "aeiouy")
+
+
+def key_like(pairs: int) -> str:
+    """A random key of `pairs` consonant-digit pairs: high in entropy, with no word that gitleaks would skip."""
+    return "".join(secrets.choice(CONSONANTS) + secrets.choice(string.digits) for _ in range(pairs))
+
+
 def manifest_with_a_key():
-    return json.dumps({"name": "Probe", "key": secrets.token_urlsafe(48)}, indent=1)
+    return json.dumps({"name": "Probe", "key": key_like(32)}, indent=1)
 
 
 def test_a_key_in_an_ordinary_file_is_found(tmp_path):
     scanned = tmp_path / "scanned"
     (scanned / "opt" / "sdd-cloud").mkdir(parents=True)
-    (scanned / "opt" / "sdd-cloud" / "settings.py").write_text(f'api_key = "{secrets.token_urlsafe(24)}"\n')
+    (scanned / "opt" / "sdd-cloud" / "settings.py").write_text(f'api_key = "{key_like(16)}"\n')
     assert [rule for rule, _ in findings(scanned)] == ["generic-api-key"]
 
 

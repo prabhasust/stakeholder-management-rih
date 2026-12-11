@@ -238,7 +238,9 @@ describe("TS-37 the register's people and organisations come from the reference 
         // F-018 adds one hidden field to one setting (capture-pack-change.ts); it is taken out before comparing.
         const unchanged = JSON.stringify(withoutCaptureNoteField(now.get(record.itemId))) === JSON.stringify(record.mockSeedForm);
         const markerOnly = JSON.stringify(now.get(record.itemId)) === JSON.stringify(withF019Marker(record.mockSeedForm));
-        return !unchanged && !markerOnly;
+        // F-027 plants FILTER-014's marker the same way, in one more interaction's hidden notes (DEC-F027-01).
+        const f027Marker = JSON.stringify(now.get(record.itemId)).replace(" OPINION-MARKER-CON10-014", "") === JSON.stringify(withoutCaptureNoteField(record.mockSeedForm));
+        return !unchanged && !markerOnly && !f027Marker;
       })
       .map((record) => record.itemId);
     expect(changed).toEqual([]);

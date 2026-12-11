@@ -24,6 +24,20 @@ export interface LoggedSource {
   sensitivity: Level;
 }
 
+/**
+ * F-020 (data-model section 9): a capture proposal request is about one capture item, so its entry names that item, not a
+ * question, and says how many rows the request stored. The item's own scope and level go on the event.
+ */
+export interface CaptureSubject {
+  door: "capture";
+  /** The store's table name of the item (the access log and the event allow only letters, digits and underscores). */
+  table: string;
+  id: string;
+  rows: number;
+  scope: string;
+  sensitivity: Level;
+}
+
 export interface AiQueryEntry {
   /** The asker's directory id, from the verified token. */
   user: string;
@@ -31,6 +45,8 @@ export interface AiQueryEntry {
   aiOutcome: AiOutcome;
   /** The sources the answer was built from; empty for every outcome but `answered`. */
   sources: readonly LoggedSource[];
+  /** Set by the capture door; the assistant's questions leave it out. */
+  subject?: CaptureSubject;
 }
 
 export interface AiQueryEntryDependencies {
@@ -41,7 +57,9 @@ export interface AiQueryEntryDependencies {
 
 /** The event's detail: the outcome, the door, the request and the row count; `permissionTest=failed` only for `denied`. */
 export function eventDetailOf(entry: AiQueryEntry): string {
-  const detail = `step=${entry.aiOutcome};door=${ASSISTANT_DOOR};requestId=${entry.requestId};rows=${entry.sources.length}`;
+  const door = entry.subject?.door ?? ASSISTANT_DOOR;
+  const rows = entry.subject?.rows ?? entry.sources.length;
+  const detail = `step=${entry.aiOutcome};door=${door};requestId=${entry.requestId};rows=${rows}`;
   return entry.aiOutcome === "denied" ? `${detail};permissionTest=failed` : detail;
 }
 
@@ -51,24 +69,25 @@ export function eventDetailOf(entry: AiQueryEntry): string {
  */
 export async function writeAiQueryEntry(dependencies: AiQueryEntryDependencies, entry: AiQueryEntry): Promise<boolean> {
   const { eventResult, entryOutcome } = resultsOf(entry.aiOutcome);
+  const { subject } = entry;
   const written = await dependencies.accessLog.write({
     caller: { objectId: entry.user },
     requestId: entry.requestId,
     action: "ai-query",
     outcome: entryOutcome,
-    recordTable: QUESTION_TABLE,
-    recordIds: entry.sources.map((source) => source.id),
-    recordCount: entry.sources.length,
+    recordTable: subject?.table ?? QUESTION_TABLE,
+    recordIds: subject ? [subject.id] : entry.sources.map((source) => source.id),
+    recordCount: subject ? 1 : entry.sources.length,
     detail: `aiOutcome=${entry.aiOutcome}`,
   });
   if (!written.written) return false;
 
-  const level = mostRestrictiveOf(entry.sources);
+  const level = subject ?? mostRestrictiveOf(entry.sources);
   const time = (dependencies.now ?? (() => new Date()))().toISOString();
   try {
     const event = buildSecurityEvent({
       time, source: "srih-hub", type: "ai.query", user: entry.user, scope: level.scope, sensitivity: level.sensitivity,
-      record: { table: QUESTION_TABLE, id: entry.requestId }, result: eventResult, detail: eventDetailOf(entry),
+      record: { table: subject?.table ?? QUESTION_TABLE, id: subject?.id ?? entry.requestId }, result: eventResult, detail: eventDetailOf(entry),
     });
     await dependencies.securityEvents.insert(`ai.query:${entry.requestId}`, event, time);
     return true;
