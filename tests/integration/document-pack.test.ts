@@ -15,6 +15,7 @@ import { loadPhraseBanks } from "../../data/synthetic/local-interactions";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { PUBLIC_SOURCE_KINDS } from "../helpers/public-sources-data";
+import { withoutF033HiddenField } from "../support/f033-earlier-rows";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, type Row, type SeedRecord } from "../support/register-pack";
 
 const GENERATED = "data/synthetic/generated";
@@ -76,6 +77,32 @@ function withLastPhraseTakenBack(item: SourceItem): SourceItem {
     const phrase = phrases.find((candidate) => body.endsWith(` ${candidate}`));
     expect(phrase, `${item.itemId} holds the phrase F-020 placed on it`).toBeDefined();
     if (form && phrase) form.body = body.slice(0, -(phrase.length + 1));
+  }
+  return copy;
+}
+
+/**
+ * F-033, merged with the base after F-020, changes five earlier items by design, and nothing else among them:
+ * - it replaces the two access plants of the notes and workbooks mocks (T024, CR-F033-06 B and C): PLANT-ACCESS-011 and
+ *   PLANT-ACCESS-012 become a notes page and a workbook naming seeded hub users. They are left out by id;
+ * - it marks the one unverified person and organisation as brought in from ARIA (`srih_source` "aria-extract",
+ *   CR-F033-06 E) and adds its one opinion field to the setting `access.hiddenFields` (CR-F033-01 D;
+ *   tests/support/f033-earlier-rows.ts). Both are taken back before the hash, so those three items are still checked
+ *   byte for byte.
+ * The digest below is taken from the base pack (F-020 merged, before F-033) the same way, with the two plants left out.
+ */
+const F033_REPLACED_PLANTS = ["PLANT-ACCESS-011", "PLANT-ACCESS-012"];
+const F033_MIGRATED_SOURCE = "aria-extract";
+const EARLIER_SOURCE = "synthetic pack";
+const EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_AND_F033 = "32e127fafd9a6f9be2ab00b19a77de42a505e0bb73d631e032840af63e98549e";
+
+/** The item with F-033's two value changes taken back: the earlier source of an unverified row, the setting's own list. */
+function withF033ChangesTakenBack(item: SourceItem): SourceItem {
+  const copy = JSON.parse(JSON.stringify(item)) as SourceItem;
+  for (const key of ["realInterfaceForm", "mockSeedForm"] as const) {
+    const form = withoutF033HiddenField(copy[key]);
+    if (form?.srih_verified === false && form.srih_source === F033_MIGRATED_SOURCE) form.srih_source = EARLIER_SOURCE;
+    copy[key] = form;
   }
   return copy;
 }
@@ -337,6 +364,8 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
     // DEC-F020-MERGE-01: the 25 items F-020 places among the earlier ones are left out by id, each of them present.
     for (const itemId of F020_PLACED_ITEMS) expect(pack.items.some((item) => item.itemId === itemId), itemId).toBe(true);
     const earlier = pack.items.filter((item) => !F020_PLACED_ITEMS.includes(item.itemId)).slice(0, EARLIER_ITEM_COUNT);
+    // F-033 replaces two earlier plants: each is still in its place among the earlier items, and is left out by id.
+    for (const itemId of F033_REPLACED_PLANTS) expect(earlier.some((item) => item.itemId === itemId), itemId).toBe(true);
     for (const itemId of [...F020_GAINED_PHRASE, ...F020_LOST_PHRASE]) expect(earlier.some((item) => item.itemId === itemId), itemId).toBe(true);
     // The re-pointed item keeps its place; only its viewers changed (F-027).
     expect(earlier.some((item) => item.itemId === F027_REPOINTED_ITEM)).toBe(true);
@@ -346,8 +375,9 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
     // DEC-F020-MERGE-01: the phrase F-020 moved onto each of the 14 sources is taken back; the 14 it moved off are
     // compared as they are, against the base digest with their phrase taken back.
     const withoutF020 = withoutF027.map((item) => (F020_GAINED_PHRASE.includes(item.itemId) ? withLastPhraseTakenBack(item) : item));
-    const lines = withoutF020.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
-    expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027_AND_F020);
+    const withoutF033 = withoutF020.filter((item) => !F033_REPLACED_PLANTS.includes(item.itemId)).map(withF033ChangesTakenBack);
+    const lines = withoutF033.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
+    expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_AND_F033);
   });
 
   it("syn_chk_11 the pack stays within the schema item limit and the Local pack counts reconcile (npm run reconcile)", () => {
