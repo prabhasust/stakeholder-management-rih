@@ -435,3 +435,8 @@ Update the F-035 plan documents to the merged ids: records rules RS-29 and RS-30
 - Red first: with a digest route planted in memory in the route list (`listWeeklyDigest GET /api/v1/activity/digest`) the route case failed (exit 1, 1 failed, 4 passed). Plant removed: both files pass (`npx vitest run tests/system/activity-no-digest.test.ts tests/system/activity-door-inventory.test.ts --maxWorkers=2`, exit 0, 13 tests). The planted case stays as the first test, so the check proves it still bites.
 - `check_traceability.py --feature 035 --stage implement`: "Requirements without tests: none", TRACEABILITY PASSED.
 - Not covered on purpose: the "Weekly digest" card on Home (F-025, `HomeBoard.tsx`) is an empty placeholder, not a route, screen or job; F-031 fills it.
+
+### T083 (FR-008, FR-010, FR-022, FR-023, NFR-RF-01, NFR-INT-13)
+- `evidence/threat-model-check.md`: each of T-01 to T-18 and F1 to F5 names its test (file and test name; 65 citations, each found with a grep in this run) or its residual. T-17 is the named residual (OI-F035-02 sandbox; DEC-F035-05 option b), with its mock half tested.
+- Observed this run: gitleaks over `25cb7a50c..HEAD` exit 0, 33 commits, 0 findings; `check_residency.py` exit 0 (0 region problems); `check_graph_scopes.py` exit 0; 11 static threat files (unit, contract, scans) exit 0, 279 tests.
+- Inferred: the system, integration and browser files the check names passed in the cloud gate suite at the code gate; they were not rerun here, by instruction, because other test-heavy work runs on this laptop.
