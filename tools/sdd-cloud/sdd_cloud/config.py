@@ -29,7 +29,7 @@ SECONDS_PER_UNIT = {"h": 3600, "m": 60}
 
 # Spec FR-59: the gate suite's settings, and the placeholders the job fills in each command.
 GATE_SUITE_KEYS = ("shards", "setup", "unit", "browser", "browser_folder", "browser_always")
-GATE_SUITE_OPTIONAL_KEYS = ("deadline_minutes",)
+GATE_SUITE_OPTIONAL_KEYS = ("deadline_minutes", "extra_branches")
 GATE_SUITE_PLACEHOLDERS = {"unit": ("{shard}", "{shards}", "{report}"), "browser": ("{specs}",)}
 DURATION_PATTERN = re.compile(r"^(\d+)([hm])$")
 
@@ -174,7 +174,10 @@ def read_gate_suite(settings: dict | None) -> dict | None:
     if deadline is not None and (isinstance(deadline, bool) or not isinstance(deadline, (int, float)) or deadline <= 0):
         raise ConfigError(f"gate_suite deadline_minutes is '{deadline}': it must be a number of minutes above 0, "
                           "under the job's timeout (T097).")
-    return {**settings, "browser_always": list(settings["browser_always"])}
+    extra = settings.get("extra_branches", [])
+    if not isinstance(extra, list) or not all(isinstance(name, str) and name.strip() for name in extra):
+        raise ConfigError("gate_suite extra_branches must be a list of branch names, such as [main] (T098).")
+    return {**settings, "browser_always": list(settings["browser_always"]), "extra_branches": list(extra)}
 
 
 def read_merge_step(settings: dict | None) -> dict | None:

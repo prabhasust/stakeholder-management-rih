@@ -560,6 +560,29 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### T096 to T098: gate suite fixes after the first real suite (11 Dec 2026)
+
+- **Why:** the coordinator ran the first real gate suite on F-037 (suite `F-037-20261211T000031-e2e9`, `sdd/F-037` at `af204253d8`, merge base `66ecad248e`), and asked for three fixes, tests first, in separate commits. "Run nothing against features." I ran nothing against F-037 or the bucket. I read its tested commit in this repository with `git show`.
+- **T096, logs next to the report:** `--report` copies each task's `log.txt`, and each shard's vitest `report.json`, into `task-<n>/` next to `report.md`. That includes the failure messages a person needs: the report itself names failed tests only.
+- **T097, shards that hang, die or are stopped:**
+  - The three quiet shards were still running when the report was first joined. The coordinator joined it again at 00:34 UTC: all 8 shards had reported (1,363 files, 35 failed, wall time 28.4 min), the slowest after 1,694 s of the task's 1,800 s. Still, a task stored its log and result only at its end, so a task that hung past the timeout, or was killed for memory, would have left only `started.json`; with `max_retries = 1`, Cloud Run would then have run it again.
+  - `sdd_cloud/vitest_progress.mjs` is a vitest reporter the job adds to the unit command. Checked with vitest 4.0.15 (Observed): `onTestRunStart` receives every file, not the shard's. So the reporter asks vitest's own sequencer for the shard's share, and its plan then equals the files in vitest's report, shard by shard.
+  - While a command runs, the task:
+    - uploads its progress and log while they change, at most every 15 s, and prints each progress line for Cloud Logging;
+    - stops the command's process group at `gate_suite.deadline_minutes` (29, a minute under the 30-minute timeout; F-037's slowest shard took 1,694 s) or on SIGTERM;
+    - stores what it has. As PID 1 in the container, Python would otherwise ignore SIGTERM.
+  - The report lists the files with no result, marking which were running. Each shard gets a note: why it ended, what was running, and the memory (cgroup v2).
+  - A shard that ended early is `incomplete`, unless a file it ran failed.
+- **T098, failures from the job's environment:** a read of the 21 files that had failed when the report was first joined (35 once all 8 shards reported), at `af204253d8` (Inferred from the code, not from failure messages, which the stored vitest reports hold):
+  - **Environment, 1 file:** `tests/system/accountability-offline.test.ts:59` runs `git merge-base HEAD main`, and the job's clone had only the feature's branch. The fix: `gate_suite.extra_branches: [main]`. The bundle carries `main`, and the job makes it a local branch at the laptop's head; `main` is an ancestor of the base, so the bundle barely grows. Every other git read in the tests names a fixed commit in the feature's own history, which the bundle already has.
+  - **Real at that commit, 2 files** (checked by reading both commits, Observed):
+    - `tests/security/foundation-scan.test.ts`: F-037's `tests/unit/public-sources-shared-interface.test.ts` adds a `token:` literal that its secret pattern matches; there is no hit at the merge base.
+    - `tests/unit/design-words.test.ts` expects a sentence in `HomeBoard.tsx` that is in `HomeRowCards.tsx` at both commits, a known base failure (`governance/packs/constitution/amendment-notes.md`).
+  - **Load, about 17 files:** tests on vitest's default 5 s timeout (`vitest.config.ts` sets none) that build the pack, start the system or make many calls: identity-seed-review, supplied-list-build and -leak, generate-directory, observability, proxy-log, mock-boundary, the system tests, the timing tests (reports-fault-slow 9.3 s, local-smoke-start), and the offline files whose nested vitest runs reached their 600 s limits. web-direct-call-boundary and start-command are unclear (a scan result; fixed ports).
+  - The laptop's own full-suite evidence runs with `--maxWorkers=3`. A cloud shard runs vitest's default workers, and the offline files start more.
+  - **Not done, for the coordinator and the owner:** fewer workers per shard, more shards, or more memory each trade wall time (NFR-16) or CPU quota (DEC-SDDC-GATE-01). Decide from the failure messages, which `--report` now brings back. The 14 further failures in the three shards that reported late are not classified here. The coordinator's later asks are T099 to T101: still running is not failed; shards balanced by time; a named list of cloud-environment failures, shown apart from other failures and never as passed.
+- **Owner steps:** rebuild the image (the job's side of T097 and T098). `--report` and the bundle's extra branch work from the laptop at once.
+
 ### T090 to T095: parallel code gates, part D, the merge train (11 Dec 2026)
 
 - **Decisions:** the owner in this session's chat:

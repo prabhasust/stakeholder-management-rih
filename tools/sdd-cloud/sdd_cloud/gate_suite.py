@@ -107,19 +107,21 @@ def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, 
     and `train` ({train, car, features}), which the request and the report carry. Returns (the suite id, what it
     did and the next command)."""
     settings = config.gate_suite
+    extra = extra_branch_heads(Path(repo), settings.get("extra_branches", []))
     head = run_git(Path(repo), "rev-parse", "--verify", "-q", f"refs/heads/{branch}")
     merge_base = run_git(Path(repo), "merge-base", config.base_branch, branch)
     suite_id = new_suite_id(feature_id)
     folder = gate_suite_folder(suite_id)
     with tempfile.TemporaryDirectory() as temporary:
         bundle = Path(temporary) / "feature.bundle"
-        create_bundle(Path(repo), bundle, [branch])
+        create_bundle(Path(repo), bundle, [branch, *extra])
         store.put_file(f"{folder}/feature.bundle", bundle)
     specs = browser_specs(repo, merge_base, head, settings["browser_folder"], settings["browser_always"])
     request = {"suite": suite_id, "feature": feature_id, "branch": branch, "head": head, "merge_base": merge_base,
                "base_branch": config.base_branch, "shards": settings["shards"], "setup": settings["setup"],
                "unit": settings["unit"], "browser": settings["browser"], "specs": specs,
-               "deadline_minutes": settings.get("deadline_minutes"), "started_at": now_text()}
+               "deadline_minutes": settings.get("deadline_minutes"), "extra_branches": extra,
+               "started_at": now_text()}
     if train:
         request["train"] = train
     store.put_bytes(f"{folder}/request.json", json.dumps(request, indent=2).encode())
@@ -131,6 +133,20 @@ def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, 
         f"specs ({', '.join(specs)}), as execution {execution.rsplit('/', 1)[-1]}.",
         f"Next, in about 20 minutes: sdd-cloud gate-suite {feature_id} --report {suite_id}",
     ])
+
+
+def extra_branch_heads(repo: Path, names: list) -> dict:
+    """Each branch the suite's tests read by name (T098), at its head on the laptop. The bundle carries them, and the
+    job makes each a local branch, as the laptop's checkout has it. A branch this checkout lacks is refused before
+    anything is sent: the tests that read it would fail on the laptop too."""
+    heads = {}
+    for name in names:
+        try:
+            heads[name] = run_git(repo, "rev-parse", "--verify", "-q", f"refs/heads/{name}")
+        except GitError:
+            raise SuiteRefused(f"gate_suite extra_branches names {name}, and this checkout has no branch {name}. "
+                               "Fetch it, or take it out of sdd-cloud.yaml.") from None
+    return heads
 
 
 def new_suite_id(feature_id: str) -> str:
@@ -181,6 +197,8 @@ def restore_feature(store, work: Path, request: dict) -> tuple[Path, Path]:
     store.get_file(f"{gate_suite_folder(request['suite'])}/feature.bundle", bundle)
     run_git(work, "clone", "-q", "--branch", request["branch"], str(bundle), str(repo))
     run_git(repo, "checkout", "-q", "--detach", request["head"])
+    for name, head in request.get("extra_branches", {}).items():   # T098: as the laptop's checkout has them
+        run_git(repo, "branch", "-f", name, head)
     return repo, bundle
 
 

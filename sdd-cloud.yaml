@@ -85,9 +85,12 @@ laptop_only: []                            # spec FR-58, Q13: empty since the ow
 # deadline_minutes (T097): a task stops its command this long after it started and stores what it has, so a
 # shard that hangs still reports. Keep it under the job's timeout (gate_suite_timeout, 1800s in the Terraform),
 # with a minute to store the results: F-037's slowest shard took 1,694 s (11 Dec 2026).
+# extra_branches (T098): branches the tests read by name, which the job's checkout would otherwise lack:
+# tests/system/accountability-offline.test.ts runs `git merge-base HEAD main`.
 gate_suite:
   shards: 8
   deadline_minutes: 29
+  extra_branches: [main]
   setup: npm ci --silent
   unit: npx vitest run --shard={shard}/{shards} --reporter=default --reporter=json --outputFile.json={report}
   browser: npx playwright test --config tests/e2e/playwright.config.ts {specs}

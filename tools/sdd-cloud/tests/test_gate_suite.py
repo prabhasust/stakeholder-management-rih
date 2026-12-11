@@ -130,7 +130,8 @@ def test_fr59_the_gate_suite_settings_are_read_from_sdd_cloud_yaml(tmp_path):
 
 @pytest.mark.parametrize("change", [{"shards": 0}, {"shards": "eight"}, {"unit": "npx vitest run"},
                                     {"browser": "npx playwright test"}, {"setup": None},
-                                    {"deadline_minutes": 0}, {"deadline_minutes": "soon"}])
+                                    {"deadline_minutes": 0}, {"deadline_minutes": "soon"},
+                                    {"extra_branches": "main"}, {"extra_branches": [""]}])
 def test_fr59_gate_suite_settings_that_cannot_work_are_refused(tmp_path, change):
     settings = {key: value for key, value in {**gate_suite_settings(), **change}.items() if value is not None}
 
@@ -292,6 +293,41 @@ def test_fr59_a_unit_task_without_a_report_gives_incomplete(tmp_path):
     store.put_bytes(f"gate-suite/{suite_id}/task-1/result.json", json.dumps({**result, "files": None}).encode())
 
     assert suite_report(store, suite_id)["verdict"] == "incomplete"
+
+
+# Branches the suite's tests read (T098) ------------------------------------------------------------------------------
+# F-037's first real suite (11 Dec 2026): tests/system/accountability-offline.test.ts runs `git merge-base HEAD main`,
+# and the job's clone had only the feature's branch.
+
+READS_MAIN = "git merge-base HEAD main && echo packages installed"
+
+
+def test_fr59_the_job_has_each_extra_branch_the_suites_tests_read(tmp_path):
+    repo, _ = laptop_with_feature(tmp_path)
+    git(repo, "branch", "main", BASE_BRANCH)
+    config = write_settings(repo, {**gate_suite_settings(shards=2), "setup": READS_MAIN, "extra_branches": ["main"]})
+    store, runner = FolderObjectStore(tmp_path / "bucket"), FakeJobRunner()
+    start_suite(repo, FEATURE_ID, config, store, runner)
+    suite_id = runner.runs[0]["overrides"]["SDD_GATE_SUITE"]
+
+    run_every_task(tmp_path, store, suite_id)
+
+    main_head = git(repo, "rev-parse", "main").strip()
+    request = json.loads(store.read(f"gate-suite/{suite_id}/request.json")[0])
+    assert request["extra_branches"] == {"main": main_head}
+    assert [result_of(store, suite_id, index)["exit_code"] for index in range(3)] == [0, 0, 0]
+    assert main_head in store.read(f"gate-suite/{suite_id}/task-0/log.txt")[0].decode()   # the merge base, found
+    assert suite_report(store, suite_id)["verdict"] == "passed"
+
+
+def test_fr59_an_extra_branch_the_laptop_does_not_have_is_refused_before_anything_is_sent(tmp_path):
+    repo, _ = laptop_with_feature(tmp_path)
+    config = write_settings(repo, {**gate_suite_settings(shards=2), "extra_branches": ["main"]})
+    store, runner = FolderObjectStore(tmp_path / "bucket"), FakeJobRunner()
+
+    with pytest.raises(SuiteRefused, match="extra_branches names main"):
+        start_suite(repo, FEATURE_ID, config, store, runner)
+    assert runner.runs == [] and store.list("gate-suite/") == []
 
 
 # A shard that hangs, is killed or is stopped (T097) ---------------------------------------------------------

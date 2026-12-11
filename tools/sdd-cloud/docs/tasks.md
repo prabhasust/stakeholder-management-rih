@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 98 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T098). T059 to T074 were added after the first draft; they sit in their
+**Size:** 101 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -190,13 +190,16 @@ Part D is the merge train (FR-63). The owner said to start it on 11 Dec 2026 ("S
 - [x] T094 [FR-63] Build `sdd-cloud train --report`: each car's verdict, and whether it counts for its feature's gate. — `sdd_cloud/train.py`, `sdd_cloud/cli.py` — verified by: T090's report tests pass
 - [x] T095 [FR-63] Build a train on real history in a throwaway clone, with the real generator, and record the result. — `implementation-notes.md` — verified by: review
 
-## Gate suite fixes after the first real suite (T096 to T098)
+## Gate suite fixes after the first real suite (T096 to T101)
 
 The coordinator ran the first real gate suite on F-037 (11 Dec 2026, suite `F-037-20261211T000031-e2e9`, `sdd/F-037` at `af204253d8`) and asked for three fixes in separate commits, tests first. Observed in its report: three of eight shards never reported (512 of 1,363 files with no result); 21 failed files, many of which look like the job's environment rather than the code; and `--report` brought back only `report.md` and `report.json`.
 
 - [x] T096 [FR-60] `--report` brings each task's log, and each shard's vitest report, back next to the report. — `sdd_cloud/gate_suite.py` — verified by: the new report test passes
 - [x] T097 [FR-59, FR-60] A shard that is killed or hangs still says what it ran: a progress reporter lists the shard's files and each one's start and end, the task uploads its progress and log while they change (at most every 15 seconds), stops at its deadline or Cloud Run's SIGTERM and stores what it has, and the report names the files with no result, the files running when it stopped, and the memory in use. — `sdd_cloud/gate_suite.py`, `sdd_cloud/vitest_progress.mjs`, `sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: tests with a stand-in vitest that hangs, dies, or is killed or stopped; the reporter in the repository's own vitest
-- [ ] T098 [FR-59] The cloud job runs the suite as the laptop does where the difference is the job's own (refs, tools, environment); failures that still come only from the job's environment are a named list in `sdd-cloud.yaml` that the report shows apart from real failures. — `sdd_cloud/gate_suite.py`, `sdd-cloud.yaml`, `image/` — verified by: tests; the next real suite
+- [x] T098 [FR-59] The job's checkout has the branches the suite's tests read by name (`gate_suite.extra_branches`; `accountability-offline` reads `main`). F-037's 21 failures read at `af204253d8` and classified in `implementation-notes.md`. — `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: tests; the next real suite
+- [ ] T099 [FR-59] `--report` says a task with no result is still running while it is within its time (the deadline, or the job's timeout), and when to try again; the verdict is `running`, not `failed`, until every task has reported or run out of time. — `sdd_cloud/gate_suite.py` — verified by: tests
+- [ ] T100 [FR-59, NFR-16] Shards balanced by time: each shard gets about the same seconds of test files, from the times of earlier suites, so no shard nears the task's limit and the wall time meets NFR-16's 25 minutes. — `sdd_cloud/gate_suite.py` — verified by: tests; the next real suite's shard times
+- [ ] T101 [FR-59, FR-60] A named list of failures known to come from the cloud job's environment, in `sdd-cloud.yaml`, each with its reason; the report shows them apart from other failures, and never as passed. — `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py` — verified by: tests
 
 | Requirement | Tasks |
 |---|---|
@@ -211,7 +214,7 @@ The coordinator ran the first real gate suite on F-037 (11 Dec 2026, suite `F-03
 | FR-46 to FR-52 (coordination) | T031 to T034, T048 to T052 |
 | FR-53 to FR-55 (portability) | T001, T002, T011, T012, T013, T014, T053, T054 |
 | NFR-01 to NFR-05 (security, residency) | T004, T008, T013, T027, T028, T035, T056, T058, T063, T064 |
-| FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080, T096 to T098 |
+| FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080, T096 to T101 |
 | FR-61 (parallel code gates, part B) | T081 to T085 |
 | FR-62 (parallel code gates, part C) | T086 to T089 |
 | FR-63 (parallel code gates, part D) | T090 to T095 |
