@@ -244,3 +244,29 @@ variable "coordinate_timeout" {
     error_message = "coordinate_timeout must be a number of seconds followed by s, for example 3600s."
   }
 }
+
+variable "enable_build_trigger" {
+  description = "Build the job image in Cloud Build when a person pushes a tag matching build_trigger_tag (T055). Off: the owner builds with `sdd-cloud image build`."
+  type        = bool
+  default     = false
+}
+
+variable "build_trigger_repository" {
+  description = "The Cloud Build repository the trigger watches: projects/<project>/locations/<region>/connections/<connection>/repositories/<repository>. The owner connects it once in the console. Empty while the trigger is off."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.build_trigger_repository == "" || can(regex("^projects/[^/]+/locations/australia-[a-z0-9-]+/connections/[^/]+/repositories/[^/]+$", var.build_trigger_repository))
+    error_message = "build_trigger_repository must be projects/<project>/locations/australia-.../connections/<connection>/repositories/<repository>: a repository connected in Australia (NFR-05)."
+  }
+  validation {
+    condition     = !var.enable_build_trigger || var.build_trigger_repository != ""
+    error_message = "enable_build_trigger needs build_trigger_repository: connect the repository to Cloud Build first (T055)."
+  }
+}
+
+variable "build_trigger_tag" {
+  description = "A regular expression for the tags whose push starts a build (T055)."
+  type        = string
+  default     = "^sdd-cloud-image-.+$"
+}

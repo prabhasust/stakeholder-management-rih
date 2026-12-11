@@ -61,3 +61,14 @@ def test_nfr05_a_location_outside_australia_or_missing_fails(tmp_path, name, pro
 
     assert result.returncode == 1
     assert problem in result.stdout
+
+def test_nfr05_a_build_trigger_with_no_location_fails(tmp_path):
+    # T055: a Cloud Build trigger with no location is a global one, whose builds may run outside Australia.
+    state = {"values": {"root_module": {"resources": [
+        {"address": "google_cloudbuild_trigger.image[0]", "mode": "managed", "type": "google_cloudbuild_trigger",
+         "values": {"name": "sdd-cloud-image", "filename": "tools/sdd-cloud/image/cloudbuild.yaml"}}]}}}
+
+    result = run_check(tmp_path, state)
+
+    assert result.returncode == 1
+    assert "google_cloudbuild_trigger.image[0] has no location" in result.stdout
