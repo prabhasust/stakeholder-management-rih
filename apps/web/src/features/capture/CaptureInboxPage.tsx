@@ -10,6 +10,9 @@ import { navigate } from "../../shared/shell/routing";
 import { EmptyNote } from "../../shared/theme-components/EmptyNote";
 import { Page } from "../../shared/theme-components/Page";
 import { useMediaQuery } from "../../shared/theme-components/useMediaQuery";
+import { ImportOneNoteDialog } from "../migration/ImportOneNoteDialog";
+import { ListExport } from "../migration/ListExport";
+import { createOneNoteClient } from "../migration/onenote-client";
 import { AddNotesDialog } from "./AddNotesDialog";
 import { createCaptureClient } from "./capture-client";
 import { announceInboxChanged } from "./capture-events";
@@ -40,6 +43,8 @@ function Inbox({ signIn, itemId }: { signIn: NonNullable<ReturnType<typeof useCa
   const sideBySide = useMediaQuery(SIDE_BY_SIDE);
   const [chosen, setChosen] = useState<string | undefined>(itemId);
   const [addingNotes, setAddingNotes] = useState(false);
+  const [importingOneNote, setImportingOneNote] = useState(false);
+  const oneNoteClient = useMemo(() => createOneNoteClient(signIn), [signIn]);
   // Discarded here and perhaps still in the list that was read before the discard.
   const [discarded, setDiscarded] = useState<readonly string[]>([]);
   const items = inbox.items.filter((item) => !discarded.includes(item.id));
@@ -64,6 +69,12 @@ function Inbox({ signIn, itemId }: { signIn: NonNullable<ReturnType<typeof useCa
     open(id);
   }
 
+  /** The imported pages are in the list and the header count once the inbox is read again. */
+  function afterImporting() {
+    announceInboxChanged();
+    inbox.reload();
+  }
+
   const review = chosen === undefined ? null : (
     <CaptureReview key={chosen} client={client} itemId={chosen} matchingSwitchedOn={inbox.matchingSwitchedOn} onDiscarded={afterDiscard} />
   );
@@ -80,7 +91,14 @@ function Inbox({ signIn, itemId }: { signIn: NonNullable<ReturnType<typeof useCa
   if (inbox.status === "failed") return <Page><ErrorState message={INBOX_WORDS.loadFailed} onTryAgain={inbox.reload} /></Page>;
   const isEmpty = items.length === 0 && chosen === undefined;
   return (
-    <Page actions={<SecondaryButton label={NOTES_WORDS.title} onClick={() => setAddingNotes(true)} />}>
+    <Page actions={(
+      <>
+        <SecondaryButton label={NOTES_WORDS.title} onClick={() => setAddingNotes(true)} />
+        <SecondaryButton label={INBOX_WORDS.importOneNote} onClick={() => setImportingOneNote(true)} />
+        {/* F-033 CR-F033-04 B: the user's own inbox, when the backend lists `capture-inbox` for them. */}
+        <ListExport listId="capture-inbox" />
+      </>
+    )}>
       {isEmpty ? (
         <EmptyNote icon="inbox" text={inbox.matchingSwitchedOn ? INBOX_WORDS.emptyWithMatching : INBOX_WORDS.emptyWithoutMatching} />
       ) : (
@@ -93,6 +111,7 @@ function Inbox({ signIn, itemId }: { signIn: NonNullable<ReturnType<typeof useCa
         </div>
       )}
       {addingNotes && <AddNotesDialog client={client} onAdded={afterAdding} onClose={() => setAddingNotes(false)} />}
+      {importingOneNote && <ImportOneNoteDialog client={oneNoteClient} onClose={() => setImportingOneNote(false)} onImported={afterImporting} />}
     </Page>
   );
 }

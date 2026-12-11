@@ -35,6 +35,7 @@ export const INBOX_WORDS = {
   emptyWithMatching: "Nothing to confirm. Add notes, or wait for calendar matching.",
   emptyWithoutMatching: "Nothing to confirm. Add notes to start.",
   loadFailed: "The hub could not read your capture inbox.",
+  importOneNote: "Import from OneNote",
   listName: "Items to confirm",
   more: "Show more",
   back: "Back to the capture inbox",

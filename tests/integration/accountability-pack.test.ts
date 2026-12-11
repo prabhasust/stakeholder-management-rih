@@ -11,6 +11,7 @@ import { layoutAccountability, type LaidCase } from "../../data/synthetic/accoun
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { hubUsers, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -125,7 +126,13 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // F-027, merged with the base after F-026, appends the FILTER-014 marker to one interaction's private note
     // (DEC-F027-01); that change is its own, so the marker is dropped before the comparison.
     const withoutF027Marker = (form: unknown): string => canonicalJson(form).replaceAll(" OPINION-MARKER-CON10-014", "");
-    const changed = before.filter((record) => withoutF027Marker(now.get(record.itemId)?.mockSeedForm) !== withoutF027Marker(record.mockSeedForm)).map((record) => record.itemId);
+    // F-033, merged with the base after F-026, changes two values and nothing else (tests/support/f033-earlier-rows.ts:
+    // CR-F033-06 E and CR-F033-01 D); both sides leave them out, as commitment-pack fr_032 does.
+    const comparable = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>): string =>
+      withoutF027Marker(withoutF033Changes(form, earlierForm));
+    const changed = before
+      .filter((record) => comparable(now.get(record.itemId)?.mockSeedForm, record.mockSeedForm) !== comparable(record.mockSeedForm, record.mockSeedForm))
+      .map((record) => record.itemId);
     expect(changed).toEqual([]);
     const newIds = new Set(createAccountabilityItems(hubUsers() as never).map((item) => item.itemId));
     // F-024, merged with the base after F-026, adds its own documents, their links and history rows and its settings, all

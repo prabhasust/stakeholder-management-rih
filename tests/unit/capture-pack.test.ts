@@ -13,6 +13,7 @@ import { compileJsonSchema, loadJsonSchema } from "../helpers/contract-validator
 import { PACK_VERSION } from "../helpers/pack-version";
 import { CASE_CHECKS } from "../support/capture-pack-cases";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { isF033SourceChange, withoutF033Changes } from "../support/f033-earlier-rows";
 import {
   captureItems, DAY, eventsOf, fieldsOf, key, KEY_PATH, messagesOf, notes, optedIn, outlookRecords, packFile, PLAN_PATH,
   seedFile, T, userOf, type Address, type CalendarEvent, type Message, type OutlookRecord,
@@ -194,7 +195,7 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     // F-018 took 2.15.0; F-021 merged after it and took 2.16.0; F-025 merged after F-021 and took 2.17.0; F-026 merged after F-025
     // and took 2.18.0; F-024 merged after F-026 and took 2.19.0; F-027 merged after F-024 and took 2.20.0; F-037 merged
     // after F-027 and took 2.21.0; F-040 merged after F-037 and took 2.22.0; F-020 merged after F-040 and took 2.23.0;
-    // F-033 and F-035 take 2.24.0 and F-015 takes 2.25.0, so F-034 takes 2.26.0 at its base merge (pack-version.ts).
+    // F-033 merged after F-020 and took 2.24.0, F-035 also takes 2.24.0 and F-015 takes 2.25.0, so F-034 takes 2.26.0 at its base merge (pack-version.ts).
     expect(PACK_VERSION).toBe("2.26.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
@@ -267,6 +268,10 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     // F-021 (merged after F-018) changes one value in four records, checked exactly in commitment-pack.test.ts (TS-38):
     // the three commitments stored "overdue" and the `commitment.reminders` setting. Only that one value is left out.
     const withoutF021Value = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>) => {
+      // F-033 (CR-F033-06 E, pack 2.18.0): two values are left out and nothing else (tests/support/f033-earlier-rows.ts):
+      // `srih_source` of the one unverified person and organisation, and F-033's one field in the setting `access.hiddenFields`.
+      form = withoutF033Changes(form, earlierForm);
+      if (isF033SourceChange(earlierForm)) return form;
       if (earlierForm.srih_status === "overdue") { const { srih_status: _status, ...rest } = form ?? {}; return rest; }
       if (earlierForm.srih_key === "commitment.reminders") { const { srih_value: _value, ...rest } = form ?? {}; return rest; }
       return form;

@@ -23,6 +23,8 @@ export const OPINION_FIELDS = [
   "assessment.statusRating", "assessment.sentiment", "assessment.power", "assessment.proximity", "assessment.interest",
   "assessment.urgency", "assessment.priorityScore", "assessment.comment",
   "captureItem.noteText",
+  // F-033 CR-F033-01 part D: what the AI proposes from a session transcript is an opinion field.
+  "sessionProposal.proposedValues",
 ];
 
 /** The seven rows, keyed by setting key, each value already parsed from its JSON text. */

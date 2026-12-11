@@ -10,7 +10,9 @@
     {"ruleId": "R11", "kinds": ["audit-event", "document-labels"], "seedTargets": ["SYS-010"]},
     {"ruleId": "R12", "kinds": ["directory-change", "policy-item", "consultation"], "seedTargets": ["SYS-013"]},
     {"ruleId": "R13", "kinds": ["submission"], "seedTargets": ["SYS-023"]},
-    {"ruleId": "R14", "kinds": ["hub-event-record", "hub-event-message"], "seedTargets": ["SYS-020"]}
+    {"ruleId": "R14", "kinds": ["hub-event-record", "hub-event-message"], "seedTargets": ["SYS-020"]},
+    {"ruleId": "R15", "kinds": ["notes-page"], "seedTargets": ["SYS-005"]},
+    {"ruleId": "R16", "kinds": ["workbook"], "seedTargets": ["SYS-022"]}
   ],
   "plantRules": {"access": "R5", "filter": "R6", "writeAttempt": "R8", "faultFixture": "R9"},
   "connectorSystems": {

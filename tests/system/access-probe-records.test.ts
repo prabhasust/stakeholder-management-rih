@@ -11,10 +11,13 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RECORD_DOORS } from "../../mocks/ring-fence-probe/door-registry";
 import { runProbeCli } from "../../mocks/ring-fence-probe/probe";
+import { profileWithBackendRateLimit } from "../helpers/assistant-ask";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+// The probe asks every registered door as every seeded user, which is more requests than the default per-user limit lets
+// through a minute (F-033 added seven doors); a raised test-only limit keeps each attempt a real refusal, not a throttle wait.
+beforeAll(async () => { system = await startSystem({ profilePath: profileWithBackendRateLimit(9_000), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 async function probe(argv: string[]): Promise<{ code: number; line: string }> {

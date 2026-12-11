@@ -33,12 +33,21 @@ export interface PackItem {
     | "directory-change" | "policy-item" | "consultation" | "submission"
     // F-040: a record that exists only to be referred to by a message, and a message about it. Seeded to SYS-020 only.
     | "hub-event-record" | "hub-event-message"
+    // F-033 (CR-F033-06 A): the notes seed (SYS-005) and the workbooks seed (SYS-022). `aria-row` and `session-transcript` are
+    // kinds of the migration files, which are written under generated/migration and never become a pack item or a seed record.
+    | "notes-page" | "workbook" | "aria-row" | "session-transcript"
     // F-034 (T015): the administration tables of CR-03 and CR-04.
     | "interaction-type" | "rating-value" | "weekly-activity" | "ai-suggestion" | "measure-result";
   /** `hub-event-record` only: the record and the dated facts its messages follow from (F-040). */
   hubEventRecord?: HubEventRecordDetail;
   /** `hub-event-message` only (F-040). */
   hubEventMessage?: HubEventMessageDetail;
+  /** F-033: the user whose notebook or drive holds a notes page or workbook (seed schemas notes-seed and workbooks-seed). */
+  ownerUserId?: string;
+  /** F-033, notes pages: the Graph `userRole` per permitted viewer. */
+  notebookRole?: Record<string, "Owner" | "Contributor" | "Reader">;
+  /** F-033: the id of the injection trap this notes page carries (seed `plant.kind` is `injection-trap`). */
+  trapId?: string;
   /** F-034 (FS-MIG-01, FS-MIG-03): set on the one commitment with no due date, which the pack says came from the old system. Not a store column. */
   migratedLegacy?: true;
   /** Present only on the hub-only records F-005 adds, which seed SYS-006 and no other target (ADR-004). */
@@ -59,7 +68,8 @@ export interface PackItem {
   permittedViewers: string[];
   interaction?: InteractionDetail;
   commitment?: CommitmentDetail;
-  plant?: { plantKind: "access" | "filter"; plantId: string };
+  /** `hiddenFromUserId`: F-033's notes and workbooks access plants only, the seeded user who must not see it. */
+  plant?: { plantKind: "access" | "filter"; plantId: string; hiddenFromUserId?: string };
   /** Content type 26 (flow-run) only: minutes from T, re-based when a mock run is created (SYN-SEED-03). */
   startOffsetMinutes?: number;
   endOffsetMinutes?: number;

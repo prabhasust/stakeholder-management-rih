@@ -161,6 +161,8 @@ export interface RecordStoreMock {
    * with no door, rule or history. A reset puts it back.
    */
   changeRow(runId: string, entitySet: string, id: string, columns: ColumnValues): void;
+  /** Test hook (F-033 export volume): adds rows as stored, each given its own id; a reset removes them. */
+  addRows(runId: string, entitySet: string, rows: ColumnValues[], idOf: (row: ColumnValues, position: number) => string): void;
   auditActions(runId: string, id: string): string[];
   /** F-020 (RS-28e): the security events raised by refused writes to the AI Suggestion log (row id, rule id, time; no value). */
   securityEvents(runId: string): Array<{ rowId: string; ruleId: string; time: string }>;
@@ -532,6 +534,10 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       Object.assign(row.columns, columns);
     },
     securityEvents: (runId) => [...(storeOf(runId)?.securityEvents() ?? [])],
+    addRows(runId, entitySet, rows, idOf) {
+      const store = storeOf(runId);
+      rows.forEach((row, position) => { store?.insert(entitySet, idOf(row, position), row, "test-hook"); });
+    },
     auditActions: (runId, id) => storeOf(runId)?.auditActionsOf(id) ?? [],
     associationCount: (runId, id, navigation) => storeOf(runId)?.associationCount(id, navigation) ?? 0,
     setWritable: (runId, entitySet, writable) => storeOf(runId)?.setWritable(entitySet, writable),

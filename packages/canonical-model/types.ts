@@ -297,6 +297,10 @@ export interface Assessment extends RecordBase {
 export interface CaptureItem extends RecordBase {
   sourceType?: string;
   sourceReference?: string;
+  /** A OneNote page's title (F-033 CR-F033-03): sensitive; emptied at dismiss and confirm. Absent for other sources. */
+  sourceTitle?: string | null;
+  /** A OneNote page's last-changed time (F-033 CR-F033-03). Absent for other sources. */
+  sourceChangedAt?: string | null;
   proposedMatches?: string;
   proposedSummaryAndFields?: string;
   status?: "new" | "confirmed" | "dismissed";
@@ -401,19 +405,85 @@ export interface KnowledgeSession extends RecordBase {
   recordsProposed?: number;
   recordsConfirmed?: number;
   transcriptLink?: string;
+  /** F-033 CR-F033-01 part C (data-model 3.1). */
+  title?: string;
+  heldOn?: string;
+  status?: SessionStatus;
+  spotCheckBy?: string | null;
+  spotCheckAt?: string | null;
+  spotCheckNote?: string | null;
 }
 
+/** The states of a knowledge session, in order (data-model 3.1). */
+export type SessionStatus = "planned" | "held" | "proposed" | "confirmed" | "closed";
+
+export type MigrationSource = "aria-extract" | "se-master-spreadsheet";
+export type MigrationFileKind = "organisations" | "people" | "history" | "contacts";
+export type MigrationBatchStatus = "staged" | "checking" | "checked" | "loading" | "loaded" | "signed-off";
+
+/** One import of one file or workbook table (data-model 1.1). F-033 CR-F033-01 part A. */
 export interface MigrationBatch extends RecordBase {
-  source?: string;
-  status?: string;
+  source?: MigrationSource;
+  status?: MigrationBatchStatus;
+  templateCode?: string;
+  fileKind?: MigrationFileKind;
+  sourceName?: string;
+  startedBy?: string;
+  rowCount?: number;
+  /** A JSON list of the names of the columns left out; never a value (FR-003). */
+  discardedColumns?: string;
+  signedOffBy?: string | null;
+  signedOffAt?: string | null;
+  /** A JSON `ReconciliationReport`, written once at sign-off. */
+  reconciliation?: string | null;
 }
 
+export type MigrationCheckResult = "unchecked" | "passed" | "exception";
+export type MigrationExceptionReason = "organisation-not-matched" | "duplicate-ambiguous";
+export type MigrationOutcome = "loaded" | "merged" | "rejected";
+export type MigrationRejectReason =
+  | "person-has-left" | "outside-your-scope" | "required-field-missing" | "organisation-not-matched"
+  | "duplicate-ambiguous" | "interaction-incomplete" | "rejected-by-steward";
+export type StewardAction = "accept" | "merge" | "reject";
+
+/** One row of a batch (data-model 1.2). F-033 CR-F033-01 part B. */
 export interface MigrationRow extends RecordBase {
   migrationBatch?: string;
+  /** Kept for compatibility with the table as F-005 made it; F-033 does not use it. */
   status?: string;
   matchResult?: string;
   verified?: boolean;
   rowData?: string;
+  rowNumber?: number;
+  sourceKey?: string;
+  checkResult?: MigrationCheckResult;
+  exceptionReason?: MigrationExceptionReason | null;
+  outcome?: MigrationOutcome | null;
+  reason?: MigrationRejectReason | null;
+  stewardAction?: StewardAction | null;
+  stewardActionBy?: string | null;
+  stewardActionAt?: string | null;
+  stewardNote?: string | null;
+  chosenOrganisation?: string | null;
+  mergeTarget?: string | null;
+  loadedRecord?: string | null;
+  conflicts?: string | null;
+}
+
+export type SessionProposalKind = "person" | "interaction" | "issue" | "state-of-play";
+export type SessionProposalStatus = "open" | "accepted" | "edited" | "rejected";
+
+/** One thing the AI proposes from a session transcript (data-model 3.2). F-033 CR-F033-01 part D. */
+export interface SessionProposal extends RecordBase {
+  knowledgeSession?: string;
+  proposalKind?: SessionProposalKind;
+  proposedValues?: string;
+  sourcePassage?: string | null;
+  linkTo?: string | null;
+  status?: SessionProposalStatus;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  createdRecord?: string | null;
 }
 
 export interface Topic extends RecordBase {
@@ -600,6 +670,7 @@ export interface TableTypes {
   "briefing-source": BriefingSource;
   "ai-suggestion": AiSuggestion;
   "knowledge-session": KnowledgeSession;
+  "session-proposal": SessionProposal;
   "migration-batch": MigrationBatch;
   "migration-row": MigrationRow;
   topic: Topic;
@@ -640,6 +711,8 @@ export const TABLE_NAMES = [
   "document-link", "document-history",
   // F-027 CR-F027-01: a user's saved list filters.
   "personal-view",
+  // F-033 CR-F033-01 part D: one table that hangs from a knowledge session.
+  "session-proposal",
 ] as const satisfies readonly TableName[];
 
 /** The four tables F-008 adds (CR-F008-03). They are not business records, so they are not in `TABLE_NAMES`. */
@@ -698,13 +771,14 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "document-history": fieldsOf<DocumentHistory>()([...BASE_FIELDS, "document", "action", "field", "fromValue", "toValue", "linkedTable", "linkedRecord", "actedBy", "actedOn"]),
   "relationship-assignment": fieldsOf<RelationshipAssignment>()([...BASE_FIELDS, "stakeholder", "internalUser", "assignmentType", "start", "end"]),
   assessment: fieldsOf<Assessment>()([...BASE_FIELDS, "stakeholder", "statusRating", "sentiment", "power", "proximity", "interest", "urgency", "priorityScore", "comment", "assessedBy", "assessedOn"]),
-  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText", "aiProposal"]),
+  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "sourceTitle", "sourceChangedAt", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText", "aiProposal"]),
   "briefing-pack": fieldsOf<BriefingPack>()([...BASE_FIELDS, "subject", "timeFrame", "roleFilter", "status", "generatedBy", "generatedOn", "exportLink", "body"]),
   "briefing-source": fieldsOf<BriefingSource>()([...BASE_FIELDS, "briefingPack", "sourceRecord", "quotedLineReference"]),
   "ai-suggestion": fieldsOf<AiSuggestion>()([...BASE_FIELDS, "targetRecord", "field", "suggestedValue", "sources", "action", "user", "time"]),
-  "knowledge-session": fieldsOf<KnowledgeSession>()([...BASE_FIELDS, "participant", "facilitator", "date", "recordsProposed", "recordsConfirmed", "transcriptLink"]),
-  "migration-batch": fieldsOf<MigrationBatch>()([...BASE_FIELDS, "source", "status"]),
-  "migration-row": fieldsOf<MigrationRow>()([...BASE_FIELDS, "migrationBatch", "status", "matchResult", "verified", "rowData"]),
+  "knowledge-session": fieldsOf<KnowledgeSession>()([...BASE_FIELDS, "participant", "facilitator", "date", "recordsProposed", "recordsConfirmed", "transcriptLink", "title", "heldOn", "status", "spotCheckBy", "spotCheckAt", "spotCheckNote"]),
+  "session-proposal": fieldsOf<SessionProposal>()([...BASE_FIELDS, "knowledgeSession", "proposalKind", "proposedValues", "sourcePassage", "linkTo", "status", "decidedBy", "decidedAt", "createdRecord"]),
+  "migration-batch": fieldsOf<MigrationBatch>()([...BASE_FIELDS, "source", "status", "templateCode", "fileKind", "sourceName", "startedBy", "rowCount", "discardedColumns", "signedOffBy", "signedOffAt", "reconciliation"]),
+  "migration-row": fieldsOf<MigrationRow>()([...BASE_FIELDS, "migrationBatch", "status", "matchResult", "verified", "rowData", "rowNumber", "sourceKey", "checkResult", "exceptionReason", "outcome", "reason", "stewardAction", "stewardActionBy", "stewardActionAt", "stewardNote", "chosenOrganisation", "mergeTarget", "loadedRecord", "conflicts"]),
   topic: fieldsOf<Topic>()([...BASE_FIELDS, "name", "parent", "active"]),
   category: fieldsOf<Category>()([...BASE_FIELDS, "name", "parent", "active"]),
   "interaction-type": fieldsOf<InteractionType>()([...BASE_FIELDS, "code", "name", "internalOnly", "active"]),

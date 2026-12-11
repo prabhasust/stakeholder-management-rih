@@ -12,6 +12,7 @@ import { dereference, loadContractFile, operationsOf, type Json } from "../helpe
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { AI_CAPTURE_DOORS_NOT_BUILT } from "../support/ai-capture-doors";
 import { COMMITMENT_DOORS_NOT_BUILT } from "../support/commitment-doors";
+import { MIGRATION_DOORS_NOT_BUILT } from "../support/migration-doors";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
 
 let system: StartedSystem;
@@ -114,9 +115,11 @@ async function inventory(): Promise<{ checked: number; findings: Finding[] }> {
       // F-021's doors answer 501 until their tasks build them; tests/support/commitment-doors.ts lists exactly those, and
       // commitment-door-inventory.test.ts fails if a built door stays listed, so this allowance only shrinks.
       // F-020's one door still to build (finishCaptureFollowUps, T052) is listed the same way in tests/support/ai-capture-doors.ts.
+      // F-033's doors answer 501 until their tasks build them; tests/support/migration-doors.ts lists exactly those.
       const operationId = String(resolved.operationId);
       const notBuiltYet = (contract.feature === "F-021" && COMMITMENT_DOORS_NOT_BUILT.includes(operationId))
-        || (contract.feature === "F-020" && AI_CAPTURE_DOORS_NOT_BUILT.includes(operationId));
+        || (contract.feature === "F-020" && AI_CAPTURE_DOORS_NOT_BUILT.includes(operationId))
+        || (contract.feature === "F-033" && MIGRATION_DOORS_NOT_BUILT.includes(operationId));
       if (reply.status === 501 && notBuiltYet) continue;
       if (reply.status === 501) findings.push({ operation: name, status: 501, why: "not implemented" });
       else if (reply.status === 503) findings.push({ operation: name, status: 503, why: "unavailable with no fault set" });
