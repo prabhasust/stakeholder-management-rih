@@ -9,7 +9,9 @@ feature's worktree, the step:
    feature's do not all come after the base's highest. The feature's added numbers move, in order, after it;
 2. rewrites those numbers only in lines the feature added, never in a never-rewrite path (human-owned files,
    packs) or a generated folder, and commits that as one commit;
-3. merges the base.
+3. merges the base. With `regenerate` set (FR-62), the generated paths take the base's copy and are regenerated
+   from the merged code before the merge commit; then the driver's `seed_record` command writes the review
+   records of seeds regenerated only for a new version.
 
 It stops for a person, changing nothing, when the renumbering would change an artifact approved at a `stop_for`
 gate (the spec gate: AGENTS.md makes a stale spec approval a stop). Running it again renumbers nothing more,
@@ -404,10 +406,20 @@ def moves_lines(renumberings: list) -> list:
 
 # How the step resolved a conflict, for the report and the merge commit's message.
 NEWER_NUMBER = "the feature's newer number kept"
+BASE_LAST = "the base's lines, with the base's last number set again"
 APPENDED = "appended: the base's entries, then the feature's"
 # How many lines of a command's output a stop message quotes, and how many regenerated files the report names.
 OUTPUT_LINES_SHOWN = 15
 REGENERATED_SHOWN = 20
+
+
+@dataclass(frozen=True)
+class ConflictRules:
+    """What the step needs to resolve a conflict: the series, the files that are numbered lists (their set_in
+    files), and the base's last number of each series that has a last_taken_as line."""
+    series: list
+    numbered_lists: set
+    base_last: dict
 
 
 @dataclass
@@ -439,9 +451,10 @@ def merge_base_branch(worktree: Path, feature_id: str, base_branch: str, series:
     regenerate = settings.get("regenerate")
     rebuilt = settings["generated"] if regenerate else []
     to_resolve = [path for path in conflicted if not under(path, rebuilt)]
-    numbered_lists = {path for one in series for path in one.set_in}
+    rules = ConflictRules(series, {path for one in series for path in one.set_in},
+                          base_last_numbers(worktree, base_ref, series))
     left_alone = settings["never_rewrite"] + settings["generated"]
-    resolved, unresolved = resolve_conflicts(worktree, to_resolve, series, numbered_lists, left_alone)
+    resolved, unresolved = resolve_conflicts(worktree, to_resolve, rules, left_alone)
     merged = Merged(resolved=resolved, stopped_on=unresolved)
     if not unresolved and to_resolve:
         run_git(worktree, "add", "--", *to_resolve)
@@ -534,8 +547,17 @@ def record_seeds(repo: Path, config, feature_id: str, command: str) -> tuple:
     return said, None
 
 
-def resolve_conflicts(worktree: Path, conflicted: list, series: list, numbered_lists: set,
-                      left_alone: list) -> tuple:
+def base_last_numbers(worktree: Path, base_ref: str, series: list) -> dict:
+    """Series name to the base's highest number, for each series with a last_taken_as line."""
+    found = {}
+    for one in series:
+        numbers = numbers_at(worktree, base_ref, one) if one.last_taken_as else set()
+        if numbers:
+            found[one.name] = max(numbers, key=sort_key)
+    return found
+
+
+def resolve_conflicts(worktree: Path, conflicted: list, rules: ConflictRules, left_alone: list) -> tuple:
     """Resolve each conflicted file in place where every conflict in it follows a rule. A path under
     `left_alone` is always a person's. Returns ("path: how" for each resolved file, the paths left for a
     person)."""
@@ -543,7 +565,7 @@ def resolve_conflicts(worktree: Path, conflicted: list, series: list, numbered_l
     for path in conflicted:
         ours_to_resolve = not under(path, left_alone) and both_sides_changed(worktree, path)
         text = read_text(worktree / path) if ours_to_resolve else None
-        result = resolved_text(text, series, path in numbered_lists) if text is not None else None
+        result = resolved_text(text, rules, path in rules.numbered_lists) if text is not None else None
         if result is None or (path.endswith(".json") and not parses_as_json(result[0])):
             unresolved.append(path)
             continue
@@ -567,7 +589,7 @@ def parses_as_json(text: str) -> bool:
         return False
 
 
-def resolved_text(text: str, series: list, numbered_list: bool) -> tuple | None:
+def resolved_text(text: str, rules: ConflictRules, numbered_list: bool) -> tuple | None:
     """The file with each conflict resolved by a rule, and the rules used; None when a conflict follows none."""
     lines = GIT_LINE.findall(text)
     out, used, index = [], set(), 0
@@ -577,7 +599,7 @@ def resolved_text(text: str, series: list, numbered_list: bool) -> tuple | None:
             index += 1
             continue
         hunk = read_conflict(lines, index)
-        resolution = resolve_conflict(*hunk[:3], series, numbered_list) if hunk else None
+        resolution = resolve_conflict(*hunk[:3], rules, numbered_list) if hunk else None
         if not resolution:
             return None
         out.extend(resolution[0])
@@ -603,10 +625,14 @@ def read_conflict(lines: list, start: int) -> tuple | None:
     return sections[0], sections[1], sections[2], index
 
 
-def resolve_conflict(ours: list, ancestor: list, theirs: list, series: list, numbered_list: bool) -> tuple | None:
-    """(the resolved lines, how), or None when neither rule applies."""
-    if newer_number_only(ours, ancestor, theirs, series):
+def resolve_conflict(ours: list, ancestor: list, theirs: list, rules: ConflictRules,
+                     numbered_list: bool) -> tuple | None:
+    """(the resolved lines, how), or None when no rule applies."""
+    if newer_number_only(ours, ancestor, theirs, rules.series):
         return ours, NEWER_NUMBER
+    base_lines = base_lines_with_last_number(ours, ancestor, theirs, rules)
+    if base_lines is not None:
+        return base_lines, BASE_LAST
     appended = appended_entries(ours, ancestor, theirs) if numbered_list else None
     return (appended, APPENDED) if appended is not None else None
 
@@ -623,6 +649,20 @@ def newer_number_only(ours: list, ancestor: list, theirs: list, series: list) ->
         if len(masked) == 1 and feature_numbers and base_numbers and max(feature_numbers) > max(base_numbers):
             return True
     return False
+
+
+def base_lines_with_last_number(ours: list, ancestor: list, theirs: list, rules: ConflictRules) -> list | None:
+    """The feature changed nothing here but a line naming the base's last number (BASE_PACK_VERSION), while the
+    base changed more (the comment above it names features). The base's lines win, with that line set to the
+    base's last number again, as the renumbering set it. None when the feature changed anything else."""
+    for one in rules.series:
+        last = rules.base_last.get(one.name)
+        if last is None:
+            continue
+        feature, before = (one.last_taken_as.sub("", "".join(side)) for side in (ours, ancestor))
+        if feature == before:
+            return [one.last_taken_as.sub(lambda match: with_number(match, last), line) for line in theirs]
+    return None
 
 
 def appended_entries(ours: list, ancestor: list, theirs: list) -> list | None:

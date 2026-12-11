@@ -49,8 +49,8 @@ def pack_json(version: str) -> str:
     return f'{{\n  "packId": "test-pack",\n  "packVersion": "{version}",\n  "fixedSeed": "2026-12-01"\n}}\n'
 
 
-def pack_version_ts(base_version: str) -> str:
-    return f'// The pack version the tests expect (synthetic).\nexport const BASE_PACK_VERSION = "{base_version}";\n'
+def pack_version_ts(base_version: str, comment: str = "The pack version the tests expect (synthetic).") -> str:
+    return f'// {comment}\nexport const BASE_PACK_VERSION = "{base_version}";\n'
 
 
 def schema(version: str) -> str:
@@ -273,6 +273,19 @@ def test_fr61_the_report_says_what_was_renumbered_and_what_to_re_approve(tmp_pat
         assert line in report
     assert f"{SPEC_FOLDER}/plan.md (G3)" in report
     assert f"{SPEC_FOLDER}/spec.md" not in report
+
+
+def test_fr62_where_the_base_rewrote_the_lines_around_the_base_last_number_the_base_lines_win(tmp_path):
+    # The T089 replay on real code: F-024's merge rewrote the comment above BASE_PACK_VERSION (it names features),
+    # and the feature changed only the version line below it. Both fall in one conflict.
+    base_comment = "F-901 holds 2.19.0 on the base, so the next feature takes 2.20.0 (synthetic)."
+    repo, worktree, config = two_features(
+        tmp_path, base_extra={"tests/helpers/pack-version.ts": pack_version_ts("2.18.0", comment=base_comment)})
+
+    report = merge_step(repo, FEATURE_ID, config)
+
+    assert read(worktree, "tests/helpers/pack-version.ts") == pack_version_ts("2.19.0", comment=base_comment)
+    assert "tests/helpers/pack-version.ts: the base's lines, with the base's last number set again" in report
 
 
 def test_fr61_a_change_to_an_approved_spec_stops_the_step_before_any_commit(tmp_path):
