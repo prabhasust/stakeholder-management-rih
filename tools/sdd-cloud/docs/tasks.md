@@ -207,7 +207,7 @@ On 11 Dec 2026 `chore/sdd-cloud` was brought up to the base (`003dc1b424`), whos
 
 - [x] T102 [FR-27] Class the 12 stages that DEC-SDDC-PR80-01 added to `sdd-feature-governed.yml` (round 3, `pr-ready`, `below-80-accepted`) as heavy, like round 2's, so a cloud retry of them is accepted. — `sdd-cloud.yaml` — verified by: `tests/test_stage_classes.py`
 - [x] T103 [FR-47] The delegation tests commit their synthetic DLG-001, and sdd-cloud's own check of the features DLG-001 names reads it from the same place as the driver (the main checkout's HEAD). — `sdd_cloud/agent_context.py`, tests — verified by: tests
-- [ ] T104 The proposal tests check the base's real files once a patch is on the base, not the patch text. — tests — verified by: tests
+- [x] T104 The proposal tests check the base's real files once a patch is on the base, not the patch text. — tests — verified by: tests
 
 | Requirement | Tasks |
 |---|---|
