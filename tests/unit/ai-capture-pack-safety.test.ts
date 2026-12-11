@@ -1,5 +1,5 @@
 // F-020 T014 (TS T-PACK-03, T-PACK-04; FR-038, SYN-SAF-01, SYN-SAF-02, SYN-SAF-08, SYN-SAF-09, SYN-TIM-01, SIM-DAT-01,
-// SIM-DAT-03, SIM-DAT-06, SIM-DAT-09): the pack stays safe, repeatable and versioned after F-020 adds its cases. Pack 2.17.0
+// SIM-DAT-03, SIM-DAT-06, SIM-DAT-09): the pack stays safe, repeatable and versioned after F-020 adds its cases. Pack 2.23.0
 // is in every seed, each new capture item carries the access facts, the text is invented, simulated and professional,
 // and the Local counts still reconcile. Written before the generator: it fails until T017.
 import { readdirSync, readFileSync } from "node:fs";
@@ -11,8 +11,11 @@ import { aiKey, aiPrompts, captureRowsById, casesWith, proposalsOfSeed } from ".
 import { outlookRecords, packFile, seedFile } from "../support/capture-pack-seeds";
 import { readJsonIfThere, recordsOf, scopeOf, sensitivityOf } from "../support/register-pack";
 
-/** F-020 takes the next minor version after F-021's 2.16.0 (DEC-F020-12). */
-const F020_PACK_VERSION = "2.17.0";
+/**
+ * F-020 took the next minor version after F-021's 2.16.0 (DEC-F020-12), 2.17.0. Since the base merge of 11 Dec it takes
+ * 2.23.0: F-037 holds 2.21.0 on the base and F-040 takes 2.22.0 ahead of F-020.
+ */
+const F020_PACK_VERSION = "2.23.0";
 const SIMULATION_DOMAIN = /@(evo-sim|gov-sim)\.example$/;
 /** Words a professional record does not use about a person; the invented text must hold none (SYN-SAF-08). */
 const UNPROFESSIONAL = /\b(idiot|stupid|useless|incompetent|liar|hate|disgrace|pathetic)\b/i;
@@ -25,7 +28,7 @@ function sourceRecords() {
 }
 
 describe("T-PACK-03 the pack version (SYN-SEED-04)", () => {
-  it("fr_038 this build is pack 2.17.0", () => {
+  it("fr_038 this build is pack 2.23.0", () => {
     expect(PACK_VERSION).toBe(F020_PACK_VERSION);
   });
 

@@ -651,3 +651,41 @@ Each file was run alone with `npm test -- <file>`, one after another (**Observed
 ### Decision (coordinator under DLG-001, 10 Dec 2026): FR-037 item 4 trap count, option 3 of the trap-move stop note
 
 The round-2 decision to move the 3 document traps into emails or meetings is withdrawn. The approved baseline counts 15 injection traps across emails and documents (SYN v1.3 section 9.6, "Injection traps: 15", "Emails and documents containing hidden instructions"; NFR-AI-08 15 traps; integration simulation IT-37 "emails and documents"). The pack holds exactly that: 12 traps in email and meeting sources, which are the F-020 capture cases in the ai-capture answer key, and 3 trap documents, which F-007 (document store) and F-019 (assistant) test. FR-037 item 4 is met by the 15 traps in the pack. The F-020 key keeps its 12 trap cases; no trap moves, no trap is added, and no F-007 or F-019 test changes. The stop note governance/stops/2026-12-10-F-020-trap-move-breaks-f007-f019.md is resolved by this decision; its patch is not applied. T017 stays open only for its full-suite check (T091).
+
+## Base merge 11 Dec
+
+- **Merged** `chore/sdd-factory-setup` at `9ff017794b` (F-024, F-025, F-026, F-027 and F-037 with their replanning; 408
+  commits) for the code gate, merge commit `af8cd6d9a9`. Both sides kept, base first and F-020 after: the generator
+  (F-025 relationship, F-026 accountability, F-024 document and F-037 public-source items, then the F-020 AI capture
+  items, last again; the safety texts and the writing audit list both), the record-store rule list and `SPEC.md`, the
+  mock personas (F-037 feeds and portal, then the F-020 log writer), the records mock test seams (`changeRow`, then
+  `securityEvents`), the start-up options (`reportsHarness`, then `simulationNow`), the npm scripts (the base speed
+  scripts, the AI capture speed script; `generate:api-types` is the base list plus the AI capture contract), the door
+  convention check (accountability and document contracts, then the AI capture contract), the ring-fence surface list
+  and the framework pack item check (the F-020 items are taken off the end before the F-037 items are checked).
+  `docs/architecture/architecture.md` is the base file whole with the F-020 section appended. Generated files and the
+  F-006 and F-009 schema constants were taken from the base, then rebuilt and raised. No file under `governance/`
+  conflicted.
+- **Number moves (Observed):**
+  - Architecture: F-020 was section 20; the base holds F-025 as 20, F-026 as 21, F-024 as 22, F-027 as 23 and F-037 as
+    24, and F-040 takes 25, so F-020 is section **26** (26.1 to 26.8, references inside it renumbered).
+  - Pack version: 2.17.0 to **2.23.0** (F-037 holds 2.21.0 on the base; F-040 takes 2.22.0 and merges first).
+    `BASE_PACK_VERSION` is 2.22.0, so `PACK_VERSION` is 2.23.0. The `const` and history text in the F-006 and F-009
+    schemas, the F-018 capture-pack expectation, `F020_PACK_VERSION` in `tests/unit/ai-capture-pack-safety.test.ts`
+    and the reports-seed comment follow.
+  - Records rule: the AI Suggestion log rule **RS-24 is now RS-28** (parts RS-28a to RS-28e); the base holds F-025 as
+    RS-24 and F-024 as RS-25 to RS-27. Commit `e0ece6bdab` moves it in the mock, its refusal texts and security events,
+    the connector and backend comments, the F-020 tests, `mocks/record-store/SPEC.md`, the rule list test and
+    architecture section 26.
+  - Seed routing: none moved; F-020 adds no routing rule (the base ends at R13, F-040 takes R14).
+  - Mock port: none; F-020 adds no mock port (3443 to 3450 and 3452 on the base, 3451 for F-040).
+  - F-009 change records: config `reviewRecordId` set to `GEN-009-R19`.
+- **Regenerated:** `npm run generate` from the merged code at 2.23.0, 3,650 items; a second run changed nothing.
+- **Review ids not yet as planned (Observed):** the generator numbers both ids from this branch's generation log: the
+  base log ends at `GEN-027` and `GEN-009-R17`, so the seeds built now carry **`GEN-028`** and **`GEN-009-R18`**, the
+  ids F-040 takes. The planned ids `GEN-029` and `GEN-009-R19` come only after F-040 is on the base and this branch
+  merges the base again; the seed hashes then change. The review records are the product owner's to write.
+- **Left for a person (not edited here, hashed or human-owned):** `plan.md`, `data-model.md`, `research.md`,
+  `threat-model.md`, `tasks.md` and the other F-020 plan documents, the ADRs and change requests under
+  `specs/020-ai-capture-inbound/architecture/`, and `governance/decisions/WVR-F020-01-ai-suggestion-log-writer.md`
+  still say RS-24 (now RS-28) and architecture section 20 (now 26).
