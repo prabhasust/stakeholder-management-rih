@@ -12,7 +12,7 @@ import { DEFAULT_CONNECTOR_SETTINGS } from "../../connectors/record-store/settin
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { createRecordStoreMock } from "../../mocks/record-store/server";
 import { MockRunManager } from "../../mocks/shared/run-manager";
-import type { MigrationTarget } from "./f034-existing-environment";
+import type { MigrationTarget } from "./migration-target";
 
 const FULL_SEED = "data/synthetic/seeds/sys-006.json";
 const PRE_MIGRATION_SEED = "data/synthetic/generated/pre-migration-sys-006.json";

@@ -21,16 +21,13 @@ import type { RecordStoreConnector } from "../../connectors/record-store/record-
 import { createServiceCallContext, type CallContext, type CountQuery, type ListQuery, type ServiceCallContext, type StoredRecord } from "../../connectors/record-store/port";
 import { createRequestContext } from "../../connectors/shared/request-context";
 import type { TableName } from "../../packages/canonical-model/types";
+import type { MigrationTarget } from "./migration-target";
 import { startMigrationMock } from "./mock-target";
 
 // ----- what the steps work on -----
 
-/** What a step is given: the connector, the hub administrator's context, and (for `check`) the service identity's. */
-export interface MigrationTarget {
-  connector: RecordStoreConnector;
-  admin: CallContext;
-  service?: ServiceCallContext;
-}
+// MigrationTarget lives in ./migration-target (shared with ./mock-target without an import cycle).
+export type { MigrationTarget } from "./migration-target";
 
 /** The four coded fields of data-model section 2.4 item 6. */
 const CODED_FIELDS = [
