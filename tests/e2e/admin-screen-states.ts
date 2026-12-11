@@ -104,6 +104,8 @@ async function showPeriod(page: Page, from: number, to: number): Promise<void> {
 }
 
 const HUB: AdminRole = "hub_administrator";
+/** How long a picture state waits for a slow list read before it fails: a wait for the state, not a speed budget. */
+const PICTURE_WAIT_MILLISECONDS = 30_000;
 
 /** A state that clicks low on the page leaves it scrolled: back to the top, where the SIMULATED DATA tag is (as the risk dialogs do). */
 const fromTheTop = (state: AdminState): AdminState => ({
@@ -125,7 +127,13 @@ export const ADMIN_STATES: readonly AdminState[] = ([
   { id: "admin-reference-retired", row: 1, state: "list with a retired value", role: HUB, address: "/admin/reference-lists",
     open: async (page) => { await openReferenceLists(page); await pickList(page, "Role"); await expect(page.getByTestId("reference-value-row").filter({ hasText: "Retired" }).first()).toBeVisible(); } },
   { id: "admin-reference-status-scale", row: 1, state: "Status scale", role: HUB, address: "/admin/reference-lists",
-    open: async (page) => { await openReferenceLists(page); await pickList(page, "Status scale"); await expect(page.getByRole("button", { name: "Add value" })).toHaveCount(0); } },
+    // The rows are waited for first: "Add value" is also absent while the list loads, so the check alone pictured loading.
+    open: async (page) => {
+      await openReferenceLists(page);
+      await pickList(page, "Status scale");
+      await expect(page.getByTestId("reference-value-row").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Add value" })).toHaveCount(0);
+    } },
   { id: "admin-reference-field-refusal", row: 1, state: "form with a field refusal", role: HUB, address: "/admin/reference-lists",
     open: async (page) => {
       await openAddForm(page);
@@ -244,7 +252,9 @@ export const ADMIN_STATES: readonly AdminState[] = ([
       await moveTo(page, "/stakeholders");
       const role = page.getByRole("combobox", { name: /role seen/i });
       await expect(role).toBeVisible();
-      await expect(role.locator("option", { hasText: "(no longer in use)" }).first()).toBeAttached();
+      // The retired roles come from the list read, which took over 5 s under this run's load in two of four picture runs
+      // (12 Dec). A picture waits for its state; speed is not judged here (WVR-PERF-01).
+      await expect(role.locator("option", { hasText: "(no longer in use)" }).first()).toBeAttached({ timeout: PICTURE_WAIT_MILLISECONDS });
     } },
   // 9. Changed: a record page (CR-15), a retired name with "(Retired)".
   { id: "record-page-retired-name", row: 9, state: "a retired name with (Retired)", role: "engager", user: () => retiredCategoryIssue().viewer,
