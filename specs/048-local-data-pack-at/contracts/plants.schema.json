@@ -75,8 +75,8 @@
           "visibleTo": {"type": "string"},
           "hiddenFrom": {"type": "string"}
         },
-        "$comment": "F-006 (T033, FR-022): a records plant (CON-08) names seeded hub users by hub user id; every other connector's plant keeps the two mock personas until its feature re-points it. F-019 (DEC-F019-03) re-points the assistant's plant (CON-11) the same way. F-027 (CR-F027-08) re-points the reports plant (CON-10, ACCESS-018) the same way.",
-        "if": {"properties": {"targetConId": {"enum": ["CON-08", "CON-11", "CON-10"]}}},
+        "$comment": "F-006 (T033, FR-022): a records plant (CON-08) names seeded hub users by hub user id; every other connector's plant keeps the two mock personas until its feature re-points it. F-019 (DEC-F019-03) re-points the assistant's plant (CON-11) the same way. F-027 (CR-F027-08) re-points the reports plant (CON-10, ACCESS-018) the same way. F-033 (CR-F033-06 C) does the same for the notes (CON-06) and workbooks (CON-07) plants.",
+        "if": {"properties": {"targetConId": {"enum": ["CON-08", "CON-11", "CON-10", "CON-06", "CON-07"]}}},
         "then": {"properties": {
           "visibleTo": {"pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"},
           "hiddenFrom": {"pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"}

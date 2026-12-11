@@ -6,6 +6,7 @@ import type { ConnectorResult } from "../../../../connectors/shared/result";
 import type { RegisterReader } from "../register/register-reads";
 import { asOneCaptureRead } from "./capture-logging";
 import { ownItems } from "./capture-records";
+import { ONENOTE_PAGE } from "./onenote-page";
 import type { ProposedFields } from "./fit-to-column";
 import { automaticReplyPrefixes, marksOf } from "./review-marks";
 
@@ -23,6 +24,10 @@ function canberraDate(instant: string): string {
 }
 
 function summaryOf(item: StoredRecord, prefixes: readonly string[]) {
+  if (item.sourceType === ONENOTE_PAGE) {
+    // A OneNote item keeps its title and changed time and nothing to propose, so it has no marks (F-033).
+    return { id: item.id, sourceType: ONENOTE_PAGE, title: String(item.sourceTitle ?? ""), date: String(item.sourceChangedAt ?? item.createdOn), marks: [] as string[] };
+  }
   const fields = JSON.parse(String(item.proposedSummaryAndFields)) as ProposedFields;
   const sourceType = String(item.sourceType);
   // A note has no subject of its own, and its first words are not shown outside the review.
@@ -41,7 +46,7 @@ export function readInboxPage(reader: RegisterReader, pageSize: number, cursor?:
   return asOneCaptureRead(reader, "listCaptureItems", async (): Promise<ConnectorResult<InboxPage>> => {
     const page = await ownItems(reader.request, {
       where: { status: "new" }, orderBy: { field: "createdOn", direction: "desc" },
-      fields: ["sourceType", "proposedSummaryAndFields", "createdOn"], pageSize, cursor,
+      fields: ["sourceType", "proposedSummaryAndFields", "createdOn", "sourceTitle", "sourceChangedAt"], pageSize, cursor,
     });
     if (page.status === "failure") return page;
     const prefixes = await automaticReplyPrefixes(reader);

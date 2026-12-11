@@ -176,7 +176,7 @@ function checkNavigationRows(profile: EnvironmentProfile): void {
   const keys = profile.shell.navigation.map((row) => row.itemKey);
   const isCatalogue = keys.length === NAVIGATION_ITEM_KEYS.length && keys.every((key, index) => key === NAVIGATION_ITEM_KEYS[index]);
   if (!isCatalogue) {
-    throw new ProfileError("The setting shell.navigation must name each of the 15 navigation items exactly once, in catalogue order.");
+    throw new ProfileError("The setting shell.navigation must name each of the 17 navigation items exactly once, in catalogue order.");
   }
 }
 

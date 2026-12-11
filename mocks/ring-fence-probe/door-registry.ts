@@ -100,6 +100,11 @@ export const RECORD_DOORS = [
   // F-024 T014 (CR-F024-02 C): the four document read doors under `records-interface`. The content door is
   // `document-content`, one of the document doors below.
   "document-tab", "document-one", "document-history", "document-settings",
+  // F-033 T096: the seven read doors, added with their calls now that each door is built (added early they pushed this
+  // probe's run past its 600 s test limit, implementation-notes.md). The doors that take a batch or a session id are asked
+  // with the hidden target's id: a hidden one answers 404, a refusal.
+  "migration-batches", "migration-rows", "migration-conflicts", "migration-reconciliation",
+  "knowledge-sessions", "session-proposals", "onenote-notebooks",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -176,6 +181,14 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "risk-settings") return send("GET", "/api/v1/risks/settings", token);
   if (door === "risk-contact-list") return send("GET", "/api/v1/risks/settings/escalation-contacts/elt", token);
   if (door === "risk-page") return send("GET", `/api/v1/risks/${id}`, token);
+  // F-033's seven read doors (T096).
+  if (door === "migration-batches") return send("GET", "/api/v1/migration/batches?pageSize=100", token);
+  if (door === "migration-rows") return send("GET", `/api/v1/migration/batches/${id}/rows?pageSize=100`, token);
+  if (door === "migration-conflicts") return send("GET", `/api/v1/migration/batches/${id}/conflicts?pageSize=100`, token);
+  if (door === "migration-reconciliation") return send("GET", `/api/v1/migration/batches/${id}/reconciliation`, token);
+  if (door === "knowledge-sessions") return send("GET", "/api/v1/knowledge-sessions?pageSize=100", token);
+  if (door === "session-proposals") return send("GET", `/api/v1/knowledge-sessions/${id}/proposals`, token);
+  if (door === "onenote-notebooks") return send("GET", "/api/v1/onenote/notebooks", token);
   // F-025's read doors. The page door is asked for the target's own kind; a hidden or wrong-kind id answers 404, a refusal.
   if (door === "relationship-assessments") return send("GET", `/api/v1/relationships/${target.table === "organisation" ? "organisations" : "people"}/${id}/assessments`, token);
   if (door === "relationship-priority") return send("GET", "/api/v1/relationships/priority?pageSize=100", token);

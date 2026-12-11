@@ -1,0 +1,21 @@
+{
+  "$id": "srih:canonical/session-proposal",
+  "title": "Session proposal (one thing the AI proposes from a session transcript; decided only by the session's participant; CR-F033-01 D)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_sessionproposal",
+  "x-scope-rule": "child-of:srih_knowledgesession",
+  "x-includes": ["common"],
+  "x-required-on-create": ["knowledgeSession", "proposalKind", "status"],
+  "properties": {
+    "knowledgeSession": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "proposalKind": { "type": "string", "enum": ["person", "interaction", "issue", "state-of-play"], "x-data-class": "general" },
+    "proposedValues": { "type": "string", "maxLength": 8000, "x-data-class": "opinion", "x-secured": true },
+    "sourcePassage": { "type": ["string", "null"], "maxLength": 1000, "x-data-class": "sensitive" },
+    "linkTo": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+    "status": { "type": "string", "enum": ["open", "accepted", "edited", "rejected"], "x-data-class": "general" },
+    "decidedBy": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general-personal" },
+    "decidedAt": { "type": ["string", "null"], "format": "date-time", "x-data-class": "general-personal" },
+    "createdRecord": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" }
+  }
+}

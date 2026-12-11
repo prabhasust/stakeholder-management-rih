@@ -75,7 +75,7 @@ const F051_WORDS: Array<[string, string]> = [
   ["apps/web/src/features/shell/components/pages/greeting.ts", "Good morning"],
   ["apps/web/src/features/shell/components/pages/greeting.ts", "Good afternoon"],
   ["apps/web/src/features/shell/components/pages/greeting.ts", "Good evening"],
-  ["apps/web/src/features/shell/components/pages/HomeBoard.tsx", "Your next meetings with stakeholders will appear here."],
+  ["apps/web/src/features/shell/components/pages/HomeRowCards.tsx", "Your next meetings with stakeholders will appear here."],
   ["apps/web/src/features/shell/components/pages/HomeBoard.tsx", "A weekly summary of what changed will appear here."],
   ["apps/web/src/features/shell/components/pages/HomeRowCards.tsx", "Overdue items and records due for review will appear here."],
   ["apps/web/src/features/shell/components/pages/HomeRowCards.tsx", "Commitments due in the next 7 days will appear here."],

@@ -8,6 +8,7 @@ import { ListPager, showingWords } from "../../shared/records/ListPager";
 import { EmptyState } from "../../shared/shell/EmptyState";
 import { IconTile } from "../../shared/theme-components/IconTile";
 import { Page } from "../../shared/theme-components/Page";
+import { ListExport } from "../migration/ListExport";
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
 import type { RiskRow } from "./risk-client";
@@ -48,7 +49,7 @@ export function EscalatedRisks() {
   const read = useRegisterRead(`escalated-risks:${cursor ?? ""}`, () => client.listEscalatedRisks({ cursor }));
   return (
     <section data-testid="escalated-risks" aria-label="Escalated risks">
-      <Page description="Risks escalated to ELT or Board, newest first.">
+      <Page description="Risks escalated to ELT or Board, newest first." actions={<ListExport listId="escalated-risks" />}>
         <InAppLink path={RISKS_PATH}>Back to all risks</InAppLink>
         <ReadStateView state={read.state} tryAgain={read.tryAgain}>
           {(page) => (

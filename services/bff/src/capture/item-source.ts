@@ -12,6 +12,7 @@ import { ownItem } from "./capture-records";
 import { listedFileOf, type ProposedFields } from "./fit-to-column";
 import { instantOf } from "./inbox-items";
 import { proposedAttachment } from "./item-review";
+import { ONENOTE_PAGE, readPageOf, titleOf } from "./onenote-page";
 import type { SaveContext } from "./save-to-inbox";
 
 const MOST_SUBJECT = 200;
@@ -99,6 +100,22 @@ async function meetingOriginal(context: SourceContext, item: StoredRecord): Prom
   return shown(openedMeeting(read.value));
 }
 
+/**
+ * A OneNote page, read now as its owner and shown as plain text, never kept (F-033 FR-019, FR-042). The page's text is opinion
+ * text, so a user without the column profile is shown nothing of it. A page that is gone is `source_gone`.
+ */
+async function pageSource(context: SourceContext, reference: string): Promise<SourceReply> {
+  const { notes, reader } = context;
+  if (!notes) return shown({ outcome: "unavailable" });
+  if (!(await reader.user()).holdsColumnProfile) return shown({ outcome: "no_source" });
+  const read = await readPageOf(notes, reference);
+  if (read.status === "failure") {
+    const gone = read.error.category === "not_found" || read.error.category === "forbidden";
+    return shown({ outcome: gone ? "source_gone" : "unavailable" });
+  }
+  return shown({ outcome: "opened", subject: titleOf(read.value), bodyText: read.value.text.slice(0, MOST_BODY), openInOutlookUrl: null });
+}
+
 export async function viewItemSource(context: SourceContext, itemId: string): Promise<SourceReply> {
   const { reader } = context;
   const found: ConnectorResult<StoredRecord> = await asOneCaptureRead(reader, "getCaptureItemSource",
@@ -109,5 +126,6 @@ export async function viewItemSource(context: SourceContext, itemId: string): Pr
   if (item.status !== "new") return { kind: "closed" };
   if (item.sourceType === "email") return emailSource(context, String(item.sourceReference));
   if (item.sourceType === "calendar-event") return meetingOriginal(context, item);
+  if (item.sourceType === ONENOTE_PAGE) return pageSource(context, String(item.sourceReference));
   return shown({ outcome: "no_source" });
 }
