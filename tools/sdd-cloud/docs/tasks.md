@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 101 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101). T059 to T074 were added after the first draft; they sit in their
+**Size:** 104 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T104). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -200,6 +200,14 @@ The coordinator ran the first real gate suite on F-037 (11 Dec 2026, suite `F-03
 - [x] T099 [FR-59] `--report` says a task with no result is still running while it is within its time (the deadline, or the job's timeout), and when to try again; the verdict is `running`, not `failed`, until every task has reported or run out of time. — `sdd_cloud/gate_suite.py` — verified by: tests
 - [x] T100 [FR-59, NFR-16] Shards balanced by time: each shard gets about the same seconds of test files, from the times of earlier suites, so no shard nears the task's limit and the wall time meets NFR-16's 25 minutes. — `sdd_cloud/gate_suite.py`, `sdd_cloud/vitest_balanced.config.mjs`, `sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: tests, one with the repository's own vitest; the next real suite's shard times
 - [x] T101 [FR-59, FR-60] A named list of failures known to come from the cloud job's environment, in `sdd-cloud.yaml`, each with its reason; the report shows them apart from other failures, and never as passed. — `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py` — verified by: tests
+
+## Fixes on the base's driver (T102 to T104)
+
+On 11 Dec 2026 `chore/sdd-cloud` was brought up to the base (`003dc1b424`), whose driver has the owner's PR80, DLG-001 and seed-record patches. The sdd-cloud suite then had 9 failures; the coordinator asked for these fixes in this order, one commit each.
+
+- [x] T102 [FR-27] Class the 12 stages that DEC-SDDC-PR80-01 added to `sdd-feature-governed.yml` (round 3, `pr-ready`, `below-80-accepted`) as heavy, like round 2's, so a cloud retry of them is accepted. — `sdd-cloud.yaml` — verified by: `tests/test_stage_classes.py`
+- [ ] T103 [FR-47] The delegation tests commit their synthetic DLG-001, and sdd-cloud's own check of the features DLG-001 names reads it from the same place as the driver (the main checkout's HEAD). — `sdd_cloud/agent_context.py`, tests — verified by: tests
+- [ ] T104 The proposal tests check the base's real files once a patch is on the base, not the patch text. — tests — verified by: tests
 
 | Requirement | Tasks |
 |---|---|
