@@ -366,3 +366,9 @@ Update the F-035 plan documents to the merged ids: records rules RS-29 and RS-30
   - **T083:** (1) `tests/security/access-mock-parity.test.ts` line 107 allows `commitment-history.closureNote`, but the mock names the field `commitmentHistory.closureNote`. No pack change can fix this, and DEC-F035-COORD-02 says F-021's test is not changed. A person decides: change that one literal, or rename the mock's field. (2) `gitleaks detect --source . --config .gitleaks.toml --no-banner` needs a permission approval this run does not have (**not run**).
   - **T084:** its final checks include a green `npm test` and the access tests, so it waits on the T083 decision.
 - **Not run in this session:** build, lint, type check, tests (no code changed since run 7's results above).
+
+### DEC-F035-COORD-07 (11 Dec 2026 18:00): run 8 blockers after the base merge
+- The closureNote name mismatch of run 8 (T083 item 1) is gone: after the base merge, tests/security/access-mock-parity.test.ts already names `commitmentHistory.closureNote`, the name the mock uses. Re-run it; what remains is the follow, mention and noted rows that COORD-05 covers.
+- T002 deviation accepted (no `npm ci`); the coordinator runs the full suite in the cloud gate suite at the code gate.
+- The six tracked test-results files deleted by Playwright are restored by the coordinator; do not commit their deletion.
+- This round: COORD-05 (parity), COORD-04 (post cards), COORD-06 (documents), then T083 and T084. T076 stays deferred (WVR-PERF-01).
