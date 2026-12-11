@@ -22,6 +22,7 @@ import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { LocalVaultStandIn, type SecretStore } from "../../connectors/shared/secret-store";
 import { DEFAULT_ASSISTANT_MOCK_PORT } from "../../mocks/assistant/server";
 import { DEFAULT_REPORTS_MOCK_PORT } from "../../mocks/reports/server";
+import { DEFAULT_MESSAGING_MOCK_PORT } from "../../mocks/azure-integration/server";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
 import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
 import { createOutlookMailMock, DEFAULT_OUTLOOK_MAIL_MOCK_PORT } from "../../mocks/outlook-mail/server";
@@ -59,6 +60,7 @@ import {
 } from "../simulated-assistant-services";
 import { createSimulatedReportsServices, startSimulatedReportsMock, type ReportsHarness, type StartedReportsMock } from "../simulated-reports-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
+import { MESSAGING_IDENTITY_CLIENT, startSimulatedMessagingMock, type StartedMessagingMock } from "../simulated-messaging-services";
 import { webhookSettingsFromVariables } from "../../services/bff/src/saas/settings";
 import { createSimulatedSaasServices,type SaasHarnessOptions, type SimulatedSaasServices } from "../simulated-saas-services";
 import type { AccessEventFacts } from "../../services/bff/src/access/security-events";
@@ -81,6 +83,8 @@ export interface PortPlan {
   assistant: number;
   /** F-027: the reports mock (DEC-F027-14: 3449, because 3443 to 3448 are taken). */
   reports: number;
+  /** F-040: the messaging mock (SYS-020). DEC-F040-08 chose 3448; it moved to 3451 at the base merge, as F-041 holds 3448. */
+  messaging: number;
   /**F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
   outlookMail: number;
   outlookCalendar: number;
@@ -140,6 +144,8 @@ export interface SystemContext {
   assistantMock?: StartedAssistantMock;
   /** F-027: the reports mock, its run, and the identity that signs the viewers' tokens for it. */
   reportsMock?: StartedReportsMock;
+  /** F-040: the messaging mock, its run and CON-22's token address. */
+  messagingMock?: StartedMessagingMock;
   /** F-019 (T022): the documents mock's address and run, for the backend's reads of a document source as the user. */
   documentsMock?: StartedDocumentsMock;
   /** F-018: the labels mock run that knows each file the documents mock stores, so CON-05 can label it. */
@@ -211,8 +217,9 @@ function seedNames(): string[] {
  * F-019: the assistant seed is served by its own part, `assistant-mock`, not by a readiness-only `mock-SYS-009`.
  * F-041: the SaaS seed likewise, by `saas-product-mock`. F-027: the reports seed, by `reports-mock`.
  * F-037 (CR-F037-04): the feeds and portal seeds likewise, by `public-feeds-mock` and `consultation-portal-mock`.
+ * F-040: the messaging seed, by `messaging-mock`.
  */
-const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-008", "sys-009", "sys-013", "sys-017", "sys-023"]);
+const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-008", "sys-009", "sys-013", "sys-017", "sys-020", "sys-023"]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
 function getStatus(url: string, certificate: Buffer): Promise<number> {
@@ -264,8 +271,10 @@ const identityMock: SystemPart = {
   async start(context) {
     const { profile } = context;
     // The CON-01 credential is made here, each start, and lives only in memory (F-004 FR-013, NFR-SEC-A06).
+    // CON-22 has its own client and credential, made the same way (F-040 ADR-F040-04).
     const secrets = new LocalVaultStandIn({
       [profile.directoryConnector.credentialName]: randomUUID(),
+      [MESSAGING_IDENTITY_CLIENT.credentialName]: randomUUID(),
       // F-041 (FR-002): the SaaS service key and webhook secret, 32 random bytes each, made at this start only.
       "saas-service-key": randomBytes(32).toString("base64url"),
       "saas-webhook-secret": randomBytes(32).toString("base64url"),
@@ -281,6 +290,7 @@ const identityMock: SystemPart = {
       sessionTimeoutMinutes: profile.session.timeoutMinutes,
       connectorClientId: profile.directoryConnector.clientId,
       connectorCredentialName: profile.directoryConnector.credentialName,
+      messagingClient: MESSAGING_IDENTITY_CLIENT,
     });
     await listenOnLoopback(identity.server, context.ports.identity);
     const url = `https://127.0.0.1:${portOf(identity.server)}`;
@@ -371,6 +381,28 @@ const reportsMock: SystemPart = {
     return {
       name: "reports-mock", url: started.url, stop: started.close,
       ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The reports mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-040's messaging mock (SYS-020). It trusts the identity mock's run keys, so it starts after the identity mock. */
+const messagingMock: SystemPart = {
+  name: "messaging-mock",
+  async start(context) {
+    const identity = needed(context.identity, "The identity mock");
+    const started = await startSimulatedMessagingMock({
+      manager: needed(context.manager, "Mock control"),
+      identity,
+      identityUrl: `https://127.0.0.1:${portOf(identity.server)}`,
+      port: context.ports.messaging,
+    });
+    context.messagingMock = started;
+    return {
+      name: "messaging-mock", url: started.url, stop: started.close,
+      ready: async () => {
+        const status = await getStatus(`${started.url}/_srih/health`, context.tls.cert);
+        if (status !== 200) throw new Error(`The messaging mock's health check answered ${status}.`);
+      },
     };
   },
 };
@@ -702,6 +734,7 @@ export function systemDefinition(): SystemStep[] {
     documentStore,
     assistantMock,
     reportsMock,
+    messagingMock,
     outlookMail,
     outlookCalendar,
     publicFeedsMock,
@@ -750,6 +783,7 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     documents: Number(env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT),
     assistant: Number(env.ASSISTANT_MOCK_PORT ?? DEFAULT_ASSISTANT_MOCK_PORT),
     reports: Number(env.REPORTS_MOCK_PORT ?? DEFAULT_REPORTS_MOCK_PORT),
+    messaging: Number(env.MESSAGING_MOCK_PORT ?? DEFAULT_MESSAGING_MOCK_PORT),
     outlookMail: Number(env.OUTLOOK_MAIL_MOCK_PORT ?? DEFAULT_OUTLOOK_MAIL_MOCK_PORT),
     outlookCalendar: Number(env.OUTLOOK_CALENDAR_MOCK_PORT ?? DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT),
     publicFeeds: Number(env.PUBLIC_FEEDS_MOCK_PORT ?? DEFAULT_PUBLIC_FEEDS_MOCK_PORT),

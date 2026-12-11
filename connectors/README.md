@@ -35,3 +35,9 @@ Both act as a fixed service identity (never a user), only read, and are tested a
 `mocks/sys-013-public-feeds/` and `mocks/sys-023-consultation-portal/`. No connector is set to live, and `sandbox` is
 refused because none exists. Run book: `docs/runbook-f037.md`; what a person proves before live:
 `specs/037-public-feeds-and-consultation/sandbox-handoff.md`.
+
+## Connectors (F-040)
+
+| Connector | Target | Specification | State |
+|---|---|---|---|
+| `azure-integration` (CON-22) | SYS-020, acting as its own service identity | [`azure-integration/SPEC.md`](azure-integration/SPEC.md) | Built, simulated mode only; sends nothing until a data class is recorded for SYS-020 |

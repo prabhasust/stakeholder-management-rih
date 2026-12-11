@@ -25,6 +25,11 @@ export interface IdentityMockSettings {
   connectorClientId: string;
   connectorCredentialName: string;
   secrets: SecretStore;
+  /**
+   * F-040 (ADR-F040-04): CON-22's own service identity. It gets an application token for one of `audiences` at a time,
+   * with no role, so it can never read the directory. Absent: the mock does not know the client.
+   */
+  messagingClient?: { clientId: string; credentialName: string; audiences: string[] };
   /** F-009: the planned directory changes the engine intake may play. Absent: the pack's `sys-001-changes.json`. */
   changeRecordsPath?: string;
   /** Tests point the change records' review check at a temporary seeds folder and log. */

@@ -61,9 +61,11 @@ describe("seed reconciliation with the pack", () => {
       const routed = itemsForTarget(seed.targetSysId, pack.items);
       // F-017: the mail and calendar seeds hold one copy of each routed message or meeting per owner, so their count
       // is the copies the routed items give (mail-calendar-forms.ts), still with two fixtures.
-      const expected = isOutlookTarget(seed.targetSysId)
+      // F-040: the messaging seed holds one record for each routed message and none for the records they are about.
+      let expected = isOutlookTarget(seed.targetSysId)
         ? deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).length
         : routed.length;
+      if (name === "sys-020.json") expected = routed.filter((item) => item.kind === "hub-event-message").length;
       // F-027: the reports seed (SYS-008) holds the report rows built from the records seed, so it holds more than it is routed.
       if (seed.targetSysId === "SYS-008") expect(seed.records.length, name).toBeGreaterThanOrEqual(expected + FIXTURES_PER_SEED);
       else expect(seed.records, name).toHaveLength(expected + FIXTURES_PER_SEED);

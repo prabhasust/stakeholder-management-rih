@@ -87,4 +87,5 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   // F-037 (CR-F037-04): the two public-source mocks stand in for SYS-013 and SYS-023.
   { path: "specs/037-public-feeds-and-consultation/contracts/public-feeds-mock.openapi.yaml", reason: "Mock contract: stands in for the public feeds source (SYS-013); the CON-15 connector calls it." },
   { path: "specs/037-public-feeds-and-consultation/contracts/consultation-portal-mock.openapi.yaml", reason: "Mock contract: stands in for the consultation portal (SYS-023); the CON-16 connector calls it." },
+  { path: "specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml", reason: "Vendor interface: the Service Bus runtime REST and Logic Apps request trigger slice that the CON-22 connector calls; the messaging mock copies it." },
 ];

@@ -1,0 +1,14 @@
+gate: G5
+feature: 040-azure-integration-services-connector
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/040-azure-integration-services-connector/tasks.md
+    sha256: "1a07adb83007f63beec52372c1b2881bff7271d9d8b14e43fa7457ff5e4c4422"
+  - path: governance/packs/040-azure-integration-services-connector/G5-pack.md
+    sha256: "8b8fe961ab86853f44641d4365eae9ccee90450beb73c21a406c06a4ef3601e8"
+notes: "G5 (code) approved for F-040 Azure Integration Services connector by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-040), 11 Dec 2026. 47 of 50 tasks ticked (94 percent).\n\nThe pr review blocking finding (10 Dec: T042 pack version not raised, T043 final run after seed records not done) is resolved by the code-gate work, Observed: base merged twice (509fdad87b, f56c384ca5 after F-037), pack 2.22.0 (8a3c66b3bd, 5598e98458), seed review records GEN-028 and GEN-009-R18 under WVR-SEED-01 (1cc705bc41), T-SEED-05 case in tests/unit/all-seeds-pack-version.test.ts passes, and the full suite ran: cloud gate suite F-040-20261211T011455-3596 at 1cc705bc41, 1,391 files, 1,358 passed, 24.8 min, gitleaks 0, browser smoke 7 specs exit 0. T042 and T043 are done in substance; their boxes stay for the record. T050 (one stale sentence in implementation-notes) is a documents-only follow-up.\nThe 33 failed files re-run alone on the laptop: 24 pass; 9 fail, all known and none in F-040 code: worktree environment (access-offline, relationship-offline, mock-boundary, web-direct-call-boundary), base (design-words), accepted at F-024 and F-026 (relationship-budgets, 3 cases), and two base tests of F-025 that time out at 5,013 ms under load (relationship-heat-map fr_013 cell list) and pass on other runs (relationship-priority, count-by-organisation-type passed alone).\nMerge fallout fixed: 1a49b8945e and 176c3c150d (T-SEED-07 fingerprints of the merged base). Seed routing R12 to R14, architecture section 25, messaging mock port 3451 (all distinct). Type check, web type check, lint, build exit 0 (helpers). gitleaks merge-base..HEAD 0 (Observed). F-040 changes no browser spec or web file.\nPlan documents re-approved here as STALE by the merge: plan.md and tasks.md T014 still say R12; pack versions in plan documents. Follow-ups: T050 sentence; base tests within 1 s of the 5 s default timeout (relationship-heat-map, relationship-priority, count-by-organisation-type, commitment-timeline-kind) need a decision on explicit timeouts."

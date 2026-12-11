@@ -2,7 +2,7 @@
   "source": "F-009 change-record generator configuration (T008; FR-019, FR-020, FR-021; data-model.md sections 2, 8 and 9). Keys, picks and offsets only: a user is picked by account kind, persona, storyline role, role or clearance, and `nth` counts matches in the identity seed's account order. No name is written here. The movers, the two leavers and the hub administrator are the seeded owners of hub records, so each owns at least one record (FR-020 item 1). The elevation support roles open the hub's own scopes, because the F-008 simulation settings hold placeholder scopes only.",
   "configVersion": "1.0.0",
   "generatorVersion": "1.0.0",
-  "reviewRecordId": "GEN-009-R17",
+  "reviewRecordId": "GEN-009-R18",
   "reviewFolder": "governance/approvals/009-joiners-movers-and-leavers",
   "changes": [
     {"changeId": "CHG-SIM-001", "changeKind": "history_leave", "offsetDays": -45, "pick": {"accountKind": "disabled_leaver"}},

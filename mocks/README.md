@@ -71,3 +71,9 @@ user, and refuses every other identity. Tests start both on free ports (`tests/h
 engine intakes are registered by `startSimulationEnvironment`: the engine plays a directory change, a consultation or a
 lodging into its own run, and `ScenarioRun.connectorAccess()` gives a connector a credential for that run. The environment
 does not yet make the two mocks (T026), so the F-043 samples for these two systems are not yet `pass` in the `local` profile.
+
+## Messaging mock (F-040)
+
+| Mock | Stands in for | Specification | State |
+|---|---|---|---|
+| `azure-integration` | SYS-020 (CON-22) | [`azure-integration/SPEC.md`](azure-integration/SPEC.md) | Built; seeded; started by `npm run start:local` on `https://127.0.0.1:3451` |
