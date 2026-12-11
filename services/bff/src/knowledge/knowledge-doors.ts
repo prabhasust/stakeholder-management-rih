@@ -20,6 +20,7 @@ import type { AreaDoor, AreaDoorServices } from "../api/area-doors";
 import { isOutcome, nextCursorOf, noQuery, pageSizeOf, startOf } from "../api/area-paging";
 import type { RegisterDoorOutcome } from "../api/register-door-call";
 import { clock, keyOf, once, problem, problemOfWrite, readyReader, refused, unavailable, versionOf } from "../api/register-write-doors";
+import { storeWithLabelPacing } from "../documents/label-pacing";
 import { withMigrationChangeRecorded, type MigrationRecording } from "../migration/audit";
 import type { RegisterReader } from "../register/register-reads";
 import { hubUserNamesOf } from "../register/register-facts";
@@ -248,7 +249,8 @@ const attachSessionDocument: AreaDoor = async (services, call) => {
     const documents = services.access.documentStoreFor?.(call.claims, call.requestId);
     if (documents === undefined) return unavailable;
     // The folder is the one for the session's scope and level: F-007 reads them from the session, never from the caller.
-    const stored = await documents.storeDocument({
+    // Stored with F-024's label pacing: transcripts attached close together can use up the label connector's limit.
+    const stored = await storeWithLabelPacing(documents, {
       parent: { table: "knowledge-session", recordId: session.id }, hubDocumentId: documentIdOf(session.id),
       fileName: checked.value.fileName, title: checked.value.fileName.slice(0, 200), documentType: TRANSCRIPT_DOCUMENT_TYPE,
       documentDate: CANBERRA_DATE.format(clock(services)), content: Buffer.from(checked.value.text, "utf8"),
