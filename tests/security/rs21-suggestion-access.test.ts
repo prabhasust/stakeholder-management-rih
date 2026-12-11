@@ -1,4 +1,4 @@
-// T032 (TS-16; FR-014, FS-ACC-03, FS-ACC-04, FS-AIG-04, RS-21, NFR-RF-01): a suggestion is as hidden as the person it names and the
+// T032 (TS-16; FR-014, FS-ACC-03, FS-ACC-04, FS-AIG-04, RS-31, NFR-RF-01): a suggestion is as hidden as the person it names and the
 // draft it belongs to, for every seeded user, through the started system.
 //   - RL-CAPTURE-OUTCOME-HIDDEN: its suggestions are stored, and no user's reading of the interaction or of its suggestions carries the
 //     hidden person's name, id or a count that includes them. `network-general` opens the interaction and gets no row, person or link.
@@ -36,7 +36,7 @@ async function readingsOf(profile: string, caseKey: string) {
   return { suggestions: await read(profile, `/api/v1/interactions/${id}/role-suggestions`), interaction: await read(profile, `/api/v1/interactions/${id}`) };
 }
 
-describe("TS-16 suggestions are as hidden as their person and their draft (RS-21)", () => {
+describe("TS-16 suggestions are as hidden as their person and their draft (RS-31)", () => {
   it("fs_acc_03 RL-CAPTURE-OUTCOME-HIDDEN: the rows exist, and no user's reading carries the hidden person, a link or a count that includes them", async () => {
     // The key holds two entries of this case: the owner's (reads and saves) and the general-only reader's, which is the one that hides.
     const entry = roleLensKey().entries.find((one) => one.caseKey === "RL-CAPTURE-OUTCOME-HIDDEN" && one.user === "network-general")!;

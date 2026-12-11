@@ -121,7 +121,7 @@ const STAKEHOLDER_ROLE_NUMBER: Record<string, number> = { Owner: 1, "Policy sett
 const INTERNAL_PERSON_NUMBER = 7;
 const LEVELS: readonly Sensitivity[] = ["general", "sensitive", "restricted"];
 const higherOf = (first: Sensitivity, second: Sensitivity) => (LEVELS.indexOf(first) >= LEVELS.indexOf(second) ? first : second);
-/** A link, or a suggestion, is as strict as both its ends (RS-03, RS-21): one shared scope, else both scopes. */
+/** A link, or a suggestion, is as strict as both its ends (RS-03, RS-31): one shared scope, else both scopes. */
 const sharedScope = (first: string, second: string) => (first === second ? first : "network-and-retail-facing");
 const isoDate = (daysBeforeT: number) => hubDaysBeforeT(daysBeforeT).slice(0, 10);
 

@@ -11,9 +11,11 @@ import { describeRecordStoreMock } from "../../mocks/record-store/description";
 // F-024 adds RS-25 (a document's parent is fixed), RS-26 (a document link matches its document's access level)
 // and RS-27 (document history rows are never changed), CR-F024-01; F-025 merged first, so it took RS-24. F-020 adds
 // RS-28 (the AI Suggestion log, CR-F020-01 part E; F-025 and F-024 merged first, so it moved from RS-24).
+// F-015 adds RS-31 (a role suggestion takes the stricter access of its record and its person, CR-F015-03); it was RS-21,
+// which F-023 already holds, and F-033 and F-035 take RS-29 and RS-30.
 const RULE_IDS = [
   ...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`),
-  "RS-20", "RS-21", "RS-22", "RS-23", "RS-24", "RS-25", "RS-26", "RS-27", "RS-28",
+  "RS-20", "RS-21", "RS-22", "RS-23", "RS-24", "RS-25", "RS-26", "RS-27", "RS-28", "RS-31",
 ];
 
 function testFiles(directory: string): string[] {
@@ -31,7 +33,7 @@ const titles = testFiles("tests").filter((path) => !path.endsWith("records-mock-
 describe("T-MCK-03 the rule list is complete and each rule has a named test", () => {
   const listed = describeRecordStoreMock().rules;
 
-  it("lists RS-01 to RS-14 and RS-20 to RS-28, each once, with a summary", () => {
+  it("lists RS-01 to RS-14, RS-20 to RS-28 and RS-31, each once, with a summary", () => {
     expect(listed.map((rule) => rule.ruleId).sort()).toEqual(RULE_IDS);
     for (const rule of listed) expect(rule.summary.length).toBeGreaterThan(20);
   });

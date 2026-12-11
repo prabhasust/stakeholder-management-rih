@@ -7,7 +7,7 @@
 //     suggested role, `user` otherwise (I-SUG-3);
 //   - the outcome writes (`accepted`, `edited`, `rejected`, with the user and the time, both set here) that go in the SAME change set
 //     as the links, so all of it is saved or none of it (I-SUG-4). A suggestion that is not shown gets no outcome and blocks nothing
-//     (I-SUG-2); a suggestion row is never changed after its outcome is set (RS-21 refuses that in the store).
+//     (I-SUG-2); a suggestion row is never changed after its outcome is set (RS-31 refuses that in the store).
 // A failed read of the settings or of the suggestions is 503 and nothing changes (fail closed).
 import type { ChangeSetWrite, StoredRecord } from "../../../../connectors/record-store/port";
 import type { RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices } from "../api/register-door-call";

@@ -57,7 +57,7 @@ const mockUserOf = (hubUserId: string) => withSettingsAccess(findSeededUser(hubU
 function draftOf(record: { entitySet: string; mockSeedForm: Record<string, unknown> }): { status: unknown; owner: unknown } | undefined {
   const interaction = record.entitySet === "srih_interactions" ? record
     : record.entitySet === "srih_links" ? recordsById.get(String(record.mockSeedForm._srih_artefact_value ?? ""))
-    // F-015 RS-21: a role suggestion follows the draft it is about (its target is `interaction:<id>`).
+    // F-015 RS-31: a role suggestion follows the draft it is about (its target is `interaction:<id>`).
     : record.entitySet === "srih_aisuggestions" ? recordsById.get(String(record.mockSeedForm.srih_targetrecord ?? "").replace(/^interaction:/, "")) : undefined;
   return interaction?.entitySet === "srih_interactions"
     ? { status: interaction.mockSeedForm.srih_status, owner: interaction.mockSeedForm._srih_responsibleperson_value } : undefined;

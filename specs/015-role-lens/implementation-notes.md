@@ -298,3 +298,11 @@ Start with `services/bff/src/api/interaction-write-doors.ts` (the one door fix),
 - **Probably load or time, to re-run alone:** the FR-030 port-in-use tests, `returns success after the wait`, `does not warn with a larger maximum age`, and `document-store-offline` `passes` (77 s).
 - Pass when re-run alone (Observed): `tests/unit/f009-pack.test.ts`, `directory-safety`, `interaction-pack-items`, `outlook-seeds`.
 - **Next human action:** decide the F-019 source-limit question above, and run the failed files against the base to split what F-015 broke from what the base merge brought.
+
+## Base merge before the code gate (11 Dec): ids moved
+The base (`chore/sdd-factory-setup`, with F-037, F-040, F-020 and F-024 merged) was merged into this branch before the code gate.
+- **Records-mock rule RS-21 is now RS-31.** RS-21 is F-023's append-only rule (and F-018's owner-only rule) on the base; F-020
+  holds RS-28, and F-033 and F-035 take RS-29 and RS-30. The refusal texts (`SRIH:RS-31:<column>`), the mock code and comments,
+  the tests, the mock SPEC.md row and rule list, and architecture section 28 follow. The plan documents keep the old id.
+- **Architecture section 24 is now section 28** (the base holds 24 to 26; F-033 and F-035 take 27).
+- **Pack 2.25.0** (F-020 holds 2.23.0; F-033 takes 2.24.0). The role lens items join last, after F-020's AI capture items.

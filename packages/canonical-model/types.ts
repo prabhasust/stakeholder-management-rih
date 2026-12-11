@@ -384,7 +384,7 @@ export interface BriefingSource extends RecordBase {
 export interface AiSuggestion extends RecordBase {
   targetRecord?: string;
   field?: string;
-  /** F-015 RS-21: the person a role suggestion is about. Needed when `field` is "roles"; never changed after create. */
+  /** F-015 RS-31: the person a role suggestion is about. Needed when `field` is "roles"; never changed after create. */
   suggestedPerson?: string;
   /** Takes the data class of the target field named by targetRecord and field. */
   suggestedValue?: string | null;

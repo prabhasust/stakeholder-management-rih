@@ -10,7 +10,7 @@ export type ScopeRule =
   /** The link takes the stricter of its artefact and its person (RS-03). */
   | { kind: "link-stricter"; artefactField: string; personField: string }
   /**
-   * F-015 RS-21: a role suggestion takes the stricter access of the record it is about and the person it names, as a
+   * F-015 RS-31: a role suggestion takes the stricter access of the record it is about and the person it names, as a
    * link does (RS-03). With no person (a suggestion for another field) it follows its target, as `child-of` does.
    */
   | { kind: "suggestion-stricter"; parentField: string; personField: string }

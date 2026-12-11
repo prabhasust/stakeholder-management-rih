@@ -125,7 +125,7 @@ function planOf(store: RecordStore, record: StoredRow): MovePlan {
 }
 
 /**
- * Every row whose parent is this record, in each child table (RS-02). F-015 RS-21: also every role suggestion that is
+ * Every row whose parent is this record, in each child table (RS-02). F-015 RS-31: also every role suggestion that is
  * about this record as the person it names, so the move reaches a suggestion from either end. A row is listed once.
  */
 function childrenOf(store: RecordStore, id: string): StoredRow[] {
@@ -207,7 +207,7 @@ function applyMove(context: OperationContext, plan: MovePlan, target: ScopeTarge
 }
 
 /**
- * RS-21: a role suggestion takes the stricter access of the record it is about and the person it names, as they are now
+ * RS-31: a role suggestion takes the stricter access of the record it is about and the person it names, as they are now
  * (after the move), pending or decided. With no person it takes its target's values alone.
  */
 function suggestionAccessOf(store: RecordStore, suggestion: StoredRow): ColumnValues {

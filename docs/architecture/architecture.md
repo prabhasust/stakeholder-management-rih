@@ -6563,7 +6563,7 @@ Access log not writable -> 503 log_unavailable; the request's line says log_unav
 
 No new external system, connector, identity or direct call. New for F-015: three read doors, lens inputs on four
 existing read doors (timeline, removed list, record list, record search), suggestion decisions on F-016's save, a second
-yes-or-no on F-016's hidden-links question, one column and one rule (RS-21) on `srih_aisuggestion`, kept by the
+yes-or-no on F-016's hidden-links question, one column and one rule (RS-31) on `srih_aisuggestion`, kept by the
 scope-change action.
 
 ### 28.2 Containers (delta)
@@ -6589,13 +6589,13 @@ Contracts: every served read door carries x-srih-role-lens (coverage check)
 Connectors
   CON-08: + ai-suggestion.suggestedPerson; hasHiddenLinks -> {hidden, hiddenWithoutRole}; change sets with ai-suggestion updates
 Mocks
-  records mock: + RS-21 (suggestion takes the stricter access of interaction and person; kept by the scope-change
+  records mock: + RS-31 (suggestion takes the stricter access of interaction and person; kept by the scope-change
                 action; hidden with another's draft); srih_HasHiddenLinks answers HasHiddenLinksWithoutRole
 ```
 
 **Trust boundaries**: **B1** browser ↔ backend (user token; every door decides; the lens arrives as two role ids or a
 `lens` body and is checked for side). **B2** backend ↔ CON-08 as the signed-in user (row security in the store; the mock
-applies its copies RS-03, RS-09, RS-20, RS-21). No other boundary is crossed.
+applies its copies RS-03, RS-09, RS-20, RS-31). No other boundary is crossed.
 
 ### 28.3 Data flows
 
@@ -6655,7 +6655,7 @@ Store fault -> 503 / 429 -> W-10; nothing partial
 Web app -> Backend: GET /api/v1/interactions/D (F-016) and GET /api/v1/interactions/D/role-suggestions
 Backend -> CON-08: read D as U (404 if another's draft, hidden, removed)
 Backend -> F-019: field modes capture-item.people, capture-item.roles; AI switch (as U)
-Backend -> CON-08: ai-suggestion where targetRecord = interaction:D, field = roles, action null (as U; RS-21 applies)
+Backend -> CON-08: ai-suggestion where targetRecord = interaction:D, field = roles, action null (as U; RS-31 applies)
 Backend -> CON-08: D's links; suggested people whereIn id (as U); roles whereIn id
 Backend -> Backend: keep S1-S4; role null when F-016 FR-015 would not allow it; cut to the cap (research R-12)
 Backend --> Web app: 200 {suggestions, more}
@@ -6710,7 +6710,7 @@ Web app -> Backend: F-006 scope-change request for interaction D or person P (to
 Backend -> F-006: decide the change; write the log entry
 Backend -> CON-08: srih_ChangeScopeAndSensitivity (as U)
 Store: moves the record; re-sets its children and links; then, in the same transaction, every suggestion whose
-       targetRecord or suggestedPerson is that record gets the stricter values of both ends (RS-21)
+       targetRecord or suggestedPerson is that record gets the stricter values of both ends (RS-31)
 Backend --> Web app: reply as today (ChildrenReset counts each suggestion once)
 
 Failure paths:
@@ -6726,7 +6726,7 @@ loopback in simulated mode.
 ### 28.6 Rollback (F-015)
 
 Revert the F-015 merge: the lens, the three doors and the lens inputs go; F-016's interaction contract returns to 1.0.0;
-the mock loses RS-21, its scope-change handling and the second answer. The `suggestedPerson` column, if already added in
+the mock loses RS-31, its scope-change handling and the second answer. The `suggestedPerson` column, if already added in
 a real store, stays unused (additive); a real rule that is already there stays, as it only narrows who reads. Rebuild pack 2.12.0 with `npm run generate`. No data migration.
 
 ### 28.7 Sources

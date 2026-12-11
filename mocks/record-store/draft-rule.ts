@@ -30,7 +30,7 @@ function isDraftOfSomeoneElse(store: RecordStore, interaction: StoredRow, me: st
 }
 
 /**
- * RS-20: whether the row is another user's draft interaction, or a link to one. F-015 RS-21 adds a role suggestion
+ * RS-20: whether the row is another user's draft interaction, or a link to one. F-015 RS-31 adds a role suggestion
  * whose target is such a draft, hidden the same way. Any other row is not.
  */
 export function isAnotherUsersDraft(store: RecordStore, user: SeededHubUser, row: StoredRow): boolean {

@@ -57,7 +57,7 @@ plan said 2.12.0, which later features have moved past).
 - `getRoleLensChoices` reads one draft-owner record for each link of a retired role the reader returns (7 on the Local pack, 10 store
   calls in all); the plan's first budget of 2 was wrong and is corrected in `nfr-verification-plan.md`.
 - The scope-change action has no route until F-049.
-- RS-21 and the hidden role-less question are proved on the mock only; see `evidence/sandbox-handoff.md`.
+- RS-31 and the hidden role-less question are proved on the mock only; see `evidence/sandbox-handoff.md`.
 
 ## 6. Check it works
 

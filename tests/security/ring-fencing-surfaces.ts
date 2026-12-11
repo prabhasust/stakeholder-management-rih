@@ -363,7 +363,7 @@ export const ROLE_LENS_SURFACES: readonly RingFencingSurface[] = [
   { id: "lens-answer-key-sweep", builtBy: "F-015", checkedBy: "tests/system/role-lens-answer-key.test.ts",
     roleRule: "Every answer-key surface for every seeded user lists the key's records, none of its canaries, and a subset of All contexts" },
   { id: "role-suggestions", builtBy: "F-015", checkedBy: "tests/security/rs21-suggestion-access.test.ts",
-    roleRule: "A suggested person and role is read only by the draft's owner, only when the person may be opened, and is hidden again when the person or draft moves out of reach (RS-21)" },
+    roleRule: "A suggested person and role is read only by the draft's owner, only when the person may be opened, and is hidden again when the person or draft moves out of reach (RS-31)" },
   { id: "confirm-refusal", builtBy: "F-015", checkedBy: "tests/system/role-lens-confirm.test.ts",
     roleRule: "One sentence that names, counts and identifies nobody hidden; one yes or no from the store; an access log entry per question" },
 ];
