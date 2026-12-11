@@ -62,7 +62,7 @@ tests. `npm run start:local` does **not** yet mount them (task T099 is not done)
 
 | Mock | Stands in for | Specification | State |
 |---|---|---|---|
-| `sys-013-public-feeds` | SYS-013 (CON-15): directory changes, policy items, open consultations | [feeds mock specification](../specs/037-public-feeds-and-consultation/mock-specifications/feeds-mock.md) | Built; seed `sys-013`; port 3448 when started (the start part is not built yet, T027) |
+| `sys-013-public-feeds` | SYS-013 (CON-15): directory changes, policy items, open consultations | [feeds mock specification](../specs/037-public-feeds-and-consultation/mock-specifications/feeds-mock.md) | Built; seed `sys-013`; port 3452 when started (the start part is not built yet, T027) |
 | `sys-023-consultation-portal` | SYS-023 (CON-16): lodge a submission, read its receipt | [portal mock specification](../specs/037-public-feeds-and-consultation/mock-specifications/portal-mock.md) | Built; seed `sys-023`; port 3450 when started (the start part is not built yet, T027) |
 
 Each has its own loopback listener, request log (names only) and five fault modes, and accepts only a credential issued on

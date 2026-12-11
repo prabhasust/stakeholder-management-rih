@@ -298,3 +298,13 @@ Observed from `.sdd-verify/verify.log`: 48 files and 67 tests failed in a 3,370 
 - **Foundation scan (F-001):** `tests/security/foundation-scan.test.ts` found a secret-like literal, the unissued token
   `MOCK-TOKEN-...` in `tests/unit/public-sources-shared-interface.test.ts` (**Observed**). The value now starts with
   `test-only-`, which the scan allows; the test still shows a token nobody issued is refused. The scan is not changed.
+- **Port move, DEC-F037-MERGE-02 (coordinator under DLG-001):** with the portal on 3450, the start-command test then
+  failed with `saas-product-mock ... EADDRINUSE 127.0.0.1:3448` (**Observed**; it passed on the base `66ecad248e`,
+  which has no F-037). F-041 merged first and holds 3448 for its SaaS mock (DEC-F041-14). The public feeds mock
+  (SYS-013) moves to **3452**: `DEFAULT_PUBLIC_FEEDS_MOCK_PORT` (so the `PUBLIC_FEEDS_MOCK_PORT` default), the
+  `PortPlan` comment, the CON-15 base address in `infra/profiles/proposed/public-sources.simulation.json`, the F-037
+  tests that pin it (`public-sources-settings`, `public-sources-deployment`, `public-sources-contract-files`,
+  `public-sources-outbound`), `mocks/README.md`, the runbook, the release notes and section 24 of the architecture
+  document. The F-041 lines and `tests/security/saas-web-isolation.test.ts` are not changed. The same hashed plan
+  documents listed under DEC-F037-MERGE-01 and the server address in `contracts/public-feeds-mock.openapi.yaml`
+  still say 3448; they are left for a person.

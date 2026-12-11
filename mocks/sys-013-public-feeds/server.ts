@@ -1,6 +1,7 @@
 // The public feeds mock (SYS-013): stands in for the three reads of SIM v1.5 section 5.4 (staff directory, policy items,
 // consultations) that CON-15 uses. Test code, never deployed (NFR-INT-10). It has its own loopback listener
-// (ADR-F037-01; port 3448 when started, 0 in tests), accepts only credentials issued on a run of seed `sys-013`, keeps
+// (ADR-F037-01; port 3452 when started, 0 in tests; 3448 is the F-041 SaaS mock, DEC-F037-MERGE-02), accepts only
+// credentials issued on a run of seed `sys-013`, keeps
 // its own request log and applies its own faults. What it applies and leaves out: description.ts.
 import { loadContractChecks } from "../shared/contract-checks";
 import { faultSettingsFrom, type FaultSettings } from "../shared/public-source-faults";
@@ -12,7 +13,7 @@ import { createFeedsAnswer } from "./routes";
 import { FeedsState } from "./state";
 
 export const SEED_NAME = "sys-013";
-export const DEFAULT_PUBLIC_FEEDS_MOCK_PORT = 3448;
+export const DEFAULT_PUBLIC_FEEDS_MOCK_PORT = 3452;
 // The largest body is the feed-mode control: `{ "mode": ... }`. Over 4 KiB is refused with 413.
 const MAX_BODY_BYTES = 4 * 1024;
 

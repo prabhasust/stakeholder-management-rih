@@ -89,7 +89,7 @@ describe.each(OPERATIONS)("$name", (operation: OperationUnderTest) => {
     it.each([
       ["a location that is not exactly Australia", { processingLocation: "Australia and Singapore" }],
       ["an address with user information that hides the host", { baseAddress: "http://127.0.0.1:80@other.example/" }],
-      ["plain http to localhost", { baseAddress: "http://localhost:3448" }],
+      ["plain http to localhost", { baseAddress: "http://localhost:3452" }],
       ["plain http to another host", { baseAddress: "http://other.example/" }],
       ["https with a user name and password", { baseAddress: "https://user:pass@gov-sim.example/" }],
     ])("fr_014 %s is not_allowed connector_disabled, with no request and no credential asked for", async (_what, change) => {

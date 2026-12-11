@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** The ways a deployment file could name one of the two mocks: folder, part name, mock name or port. */
-const MOCK_NAMES = /sys-013-public-feeds|sys-023-consultation-portal|public-feeds-mock|consultation-portal-mock|mock-SYS-013|mock-SYS-023|\b3448\b|\b3450\b/i;
+const MOCK_NAMES = /sys-013-public-feeds|sys-023-consultation-portal|public-feeds-mock|consultation-portal-mock|mock-SYS-013|mock-SYS-023|\b3452\b|\b3450\b/i;
 /** An import of anything under `mocks/`, from any depth. */
 const IMPORT_OF_MOCKS = /from\s+["'](?:\.{1,2}\/)*(?:[^"']*\/)?mocks\//;
 const PRODUCT_FOLDERS = ["apps", "services", "connectors", "packages"];

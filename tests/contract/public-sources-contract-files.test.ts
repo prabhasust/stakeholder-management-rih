@@ -136,7 +136,7 @@ describe("T-CTR-00 the seed schema (FR-025, SIM-MCK-01)", () => {
 
 describe("T-CTR-00 the settings schema (FR-008, FR-014)", () => {
   const validateSettings = compile(SETTINGS_SCHEMA_PATH);
-  const source = { sourceId: "SYS-013-feeds-mock", baseAddress: "http://127.0.0.1:3448", processingLocation: "Australia" };
+  const source = { sourceId: "SYS-013-feeds-mock", baseAddress: "http://127.0.0.1:3452", processingLocation: "Australia" };
   const settings = {
     settingsVersion: "1.0.0",
     connectors: { "CON-15": { mode: "simulated", approvedSources: [source] }, "CON-16": { mode: "simulated", approvedSources: [] } },

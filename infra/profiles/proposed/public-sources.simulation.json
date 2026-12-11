@@ -6,7 +6,7 @@
       "approvedSources": [
         {
           "sourceId": "SYS-013-feeds-mock",
-          "baseAddress": "http://127.0.0.1:3448",
+          "baseAddress": "http://127.0.0.1:3452",
           "processingLocation": "Australia",
           "locationDescription": "loopback on the developer workstation or CI runner"
         }

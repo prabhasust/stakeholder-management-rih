@@ -9,7 +9,7 @@ import {
 
 const feedsSource: ApprovedSource = {
   sourceId: "SYS-013-feeds-mock",
-  baseAddress: "http://127.0.0.1:3448",
+  baseAddress: "http://127.0.0.1:3452",
   processingLocation: "Australia",
   locationDescription: "loopback on the developer workstation or CI runner",
 };
@@ -51,11 +51,11 @@ describe("T-MODE-02 only simulated and live are valid; sandbox does not exist (F
 
 describe("T-LOC-01 a source is enabled only when its location is exactly Australia (FR-018)", () => {
   it("fr_018 Australia enables the source", () => {
-    expect(checkSource([sourceAt("http://127.0.0.1:3448")], "SYS-013-feeds-mock").ok).toBe(true);
+    expect(checkSource([sourceAt("http://127.0.0.1:3452")], "SYS-013-feeds-mock").ok).toBe(true);
   });
 
   it.each(["Australia and Singapore", "australia", "Australia (loopback)"])("fr_018 '%s' does not enable it", (location) => {
-    const check = checkSource([sourceAt("http://127.0.0.1:3448", location)], "SYS-013-feeds-mock");
+    const check = checkSource([sourceAt("http://127.0.0.1:3452", location)], "SYS-013-feeds-mock");
     expect(check).toMatchObject({ ok: false, reason: "connector_disabled" });
   });
 });
@@ -71,7 +71,7 @@ describe("T-SRC-01 the approved list and the address rule (FR-008, FR-014)", () 
 
   it.each([
     "http://127.0.0.1:80@other.example/",
-    "http://localhost:3448",
+    "http://localhost:3452",
     "http://other.example/",
     "https://user:pass@gov-sim.example/",
   ])("fr_014 the listed address %s is connector_disabled", (address) => {
@@ -80,7 +80,7 @@ describe("T-SRC-01 the approved list and the address rule (FR-008, FR-014)", () 
 
   it("fr_014 https on a host and plain http on 127.0.0.1 are accepted, and the parsed address is returned", () => {
     const loopback = checkSource([feedsSource], "SYS-013-feeds-mock");
-    expect(loopback.ok && loopback.baseUrl.origin).toBe("http://127.0.0.1:3448");
+    expect(loopback.ok && loopback.baseUrl.origin).toBe("http://127.0.0.1:3452");
     expect(checkSource([sourceAt("https://feeds.gov-sim.example")], "SYS-013-feeds-mock").ok).toBe(true);
   });
 });
