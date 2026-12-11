@@ -18,3 +18,11 @@ export function isF034Row(itemId: string): boolean {
 export function rowsWithoutF034(entitySet: string): Row[] {
   return recordsOf(entitySet).filter((record) => !isF034Row(record.itemId)).map((record) => record.mockSeedForm);
 }
+
+/**
+ * The row ids of F-034's administration rows in one entity set, read from the column that holds each row's own id (for
+ * example `srih_commitmentid`). A system test sees rows by these ids, not by item id.
+ */
+export function f034RowIdsOf(entitySet: string, idColumn: string): Set<string> {
+  return new Set(recordsOf(entitySet).filter((record) => isF034Row(record.itemId)).map((record) => String(record.mockSeedForm[idColumn])));
+}
