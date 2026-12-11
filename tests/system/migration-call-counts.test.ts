@@ -91,11 +91,10 @@ describe("TS-41 store calls per step (NFR-PERF-10)", () => {
     expect(over).toEqual([]);
   }, 600_000);
 
-  // KNOWN MISS, reported for a person (implementation-notes.md, Round 22): measured 44 calls for 5 rows (budget 18), 20 for 5 (18) and
-  // 68 for 12 (39). The check step asks F-014's `likelyDuplicates` once per person row, and that is a search and a read of its own, so a
-  // step of N rows makes more than 3N reads. `it.fails` keeps the miss visible: this test goes red the day the check meets the budget,
-  // and the person who fixes it changes it to `it`.
-  it.fails("nfr_perf_10 check makes at most 3 store calls per row plus 3 per step", async () => {
+  // The budgets are 18, 18 and 39 calls for the pack's 5, 5 and 12 rows. The check step used to ask F-014's `likelyDuplicates` once per
+  // person row (a search and a read each: 44, 20 and 68 calls). It now reads the visible people once a step and matches in memory
+  // (`DuplicateCache`), so the calls grow with the pages read, not with the rows. These are call counts, not a speed test.
+  it("nfr_perf_10 check makes at most 3 store calls per row plus 3 per step", async () => {
     const over = (await measureTheRehearsal()).filter((run) => run.checkCalls > 3 * run.rows + 3 * run.checkSteps).map(describeMeasured);
     expect(over).toEqual([]);
   }, 600_000);

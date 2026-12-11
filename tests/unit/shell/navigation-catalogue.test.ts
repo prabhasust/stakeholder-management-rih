@@ -9,7 +9,8 @@ import {
 } from "../../../packages/navigation-catalogue";
 
 describe("navigation catalogue (FS §9.3)", () => {
-  it("holds 15 items in 5 groups, in FS §9.3 order, with the paths of data-model.md 1.2", () => {
+  // F-033 CR-F033-04 part A adds Knowledge sessions (Engagement) and Migration review (Care): 17 items.
+  it("holds 17 items in 5 groups, in FS §9.3 order, with the paths of data-model.md 1.2", () => {
     expect(NAVIGATION_CATALOGUE.map((item) => [item.groupKey, item.itemKey, item.title, item.path])).toEqual([
       ["my-work", "home", "Home", "/"],
       ["my-work", "capture-inbox", "Capture inbox", "/capture-inbox"],
@@ -22,9 +23,11 @@ describe("navigation catalogue (FS §9.3)", () => {
       ["engagement", "positions", "Positions", "/positions"],
       ["engagement", "risks", "Risks", "/risks"],
       ["engagement", "accountability", "Accountability", "/accountability"],
+      ["engagement", "knowledge-sessions", "Knowledge sessions", "/knowledge-sessions"],
       ["insight", "dashboards", "Dashboards", "/dashboards"],
       ["insight", "briefings", "Briefings", "/briefings"],
       ["care", "data-quality", "Data quality", "/data-quality"],
+      ["care", "migration", "Migration review", "/migration"],
       ["care", "admin", "Admin", "/admin"],
     ]);
     expect(NAVIGATION_GROUPS.map((group) => group.title)).toEqual(["My work", "Relationships", "Engagement", "Insight", "Care"]);
@@ -32,9 +35,9 @@ describe("navigation catalogue (FS §9.3)", () => {
 
   // F-014 CR-F014-03 builds Stakeholders and Organisations, F-016 CR-F016-04 builds Interactions, F-023 CR-F023-04
   // builds Risks, F-018 CR-F018-05 builds the Capture inbox, F-021 CR-F021-04 builds Commitments, F-025 CR-F025-05 builds
-  // Priority map; every other item is still not built.
-  it("marks home, capture inbox, commitments, stakeholders, organisations, priority map, interactions and risks as built, and nothing else", () => {
-    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "capture-inbox", "my-commitments", "stakeholders", "organisations", "priority-map", "interactions", "risks"]);
+  // Priority map, F-033 CR-F033-04 part A builds Knowledge sessions and Migration review; every other item is still not built.
+  it("marks home, capture inbox, commitments, stakeholders, organisations, priority map, interactions, risks, knowledge sessions and migration review as built, and nothing else", () => {
+    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "capture-inbox", "my-commitments", "stakeholders", "organisations", "priority-map", "interactions", "risks", "knowledge-sessions", "migration"]);
   });
 });
 

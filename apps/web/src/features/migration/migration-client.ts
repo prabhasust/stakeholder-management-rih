@@ -31,7 +31,7 @@ export interface MigrationClient {
   actOnRow: (action: WriteAction, id: string, row: MigrationRow, body: RowAction) => Promise<MigrationRow>;
   getConflicts: (id: string, cursor?: string) => Promise<{ lines: ConflictLine[]; nextCursor?: string }>;
   getReconciliation: (id: string) => Promise<ReconciliationReport>;
-  signOff: (action: WriteAction, batch: MigrationBatch) => Promise<MigrationBatch>;
+  signOff: (action: WriteAction, batch: MigrationBatch) => Promise<{ id: string; version: string }>;
 }
 
 const PAGE_SIZE = 25;
@@ -54,6 +54,6 @@ export function createMigrationClient(signIn: BackendDoorOptions): MigrationClie
       send(batchPath(id, `/rows/${encodeURIComponent(row.id)}/action`), { method: "POST", headers: keyed(action, row.version), body }) as Promise<MigrationRow>,
     getConflicts: (id, cursor) => get(batchPath(id, `/conflicts${queryText({ pageSize: PAGE_SIZE, cursor })}`)),
     getReconciliation: (id) => get(batchPath(id, "/reconciliation")),
-    signOff: (action, batch) => send(batchPath(batch.id, "/sign-off"), { method: "POST", headers: keyed(action, batch.version) }) as Promise<MigrationBatch>,
+    signOff: (action, batch) => send(batchPath(batch.id, "/sign-off"), { method: "POST", headers: keyed(action, batch.version) }) as Promise<{ id: string; version: string }>,
   };
 }

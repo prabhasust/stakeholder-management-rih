@@ -83,8 +83,11 @@ Over the limit: 413 `payload_too_large`, nothing read. **Tests**: TS-05, TS-17. 
 | E | ≥ 1 migrated person and organisation `verified: false`, `source: "aria-extract"` in the records seed at T | Story 2 sc. 10 | records seed derivation |
 | F | Required counts (local and pilot) in `reconciliation/local-required-values.json` and the answer key | FR-052 | that file |
 | G | `pack.json` 2.17.0 → 2.18.0 (re-read the base first); every seed re-derived; every existing mock's start-up test passes | FR-053 | `config/pack.json`, `seeds/*.json` |
+| H | Extend the F-048 required-values schema (`specs/048-local-data-pack-at/contracts/required-values.schema.json`, read by `tests/contract/required-values.test.ts`) so it accepts the five F-033 values `V-NOTES-PAGES`, `V-WORKBOOKS`, `V-ARIA-FILES`, `V-SESSION-TRANSCRIPTS`, `V-UNVERIFIED-AT-T`: five new `population` values, sections `9.4` and `9.5`, status `added-by-F-033`. Additive only, as CR-F024-07 did; no other value changes (coordinator decision under DLG-001, 11 Dec 2026, pr feedback 3 item 1) | FR-052 | F-048 schema |
 
-**Tests**: TS-28 to TS-30, TS-33. **Rollback**: revert and `npm run generate` (rebuilds 2.17.0).
+**Reviewer note**: the feedback calls this "part G", but part G above already means the pack version raise (T025 cites it), so it is recorded as part H. Say if you want them renumbered.
+
+**Tests**: TS-28 to TS-30, TS-33. **Rollback**: revert and `npm run generate` (rebuilds 2.17.0); revert the schema edit.
 
 ## CR-F033-07 — F-013 started system: two mock parts, two gateways, served contracts
 

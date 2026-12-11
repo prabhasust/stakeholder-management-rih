@@ -6,6 +6,7 @@ import { LoadingState } from "../../shared/components/LoadingState";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { StatusChip } from "../../shared/components/StatusChip";
 import { ListPager } from "../../shared/records/ListPager";
+import { TableScroll } from "./TableScroll";
 import type { MigrationBatch } from "./migration-client";
 import { countsWords, MIGRATION_WORDS, SOURCE_WORDS, STATUS_TONES, STATUS_WORDS } from "./migration-messages";
 
@@ -25,6 +26,7 @@ interface BatchListProps {
 
 function BatchTable({ batches, onOpen }: { batches: readonly MigrationBatch[]; onOpen: (batchId: string) => void }) {
   return (
+    <TableScroll label="Migration batches">
     <table>
       <caption className="visually-hidden">Migration batches, newest first</caption>
       <thead>
@@ -45,6 +47,7 @@ function BatchTable({ batches, onOpen }: { batches: readonly MigrationBatch[]; o
         ))}
       </tbody>
     </table>
+    </TableScroll>
   );
 }
 

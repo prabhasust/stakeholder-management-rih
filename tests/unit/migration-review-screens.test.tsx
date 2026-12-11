@@ -5,7 +5,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BatchList, type BatchListView } from "../../apps/web/src/features/migration/BatchList";
-import { BatchView } from "../../apps/web/src/features/migration/BatchPage";
+import { BatchPage, BatchView } from "../../apps/web/src/features/migration/BatchPage";
+import type { RegisterClient } from "../../apps/web/src/features/register/register-client";
+import { RegisterSessionProvider } from "../../apps/web/src/features/register/register-session";
 import { installDialogStandIn } from "../helpers/dialog-stand-in";
 import { StartImportDialog } from "../../apps/web/src/features/migration/StartImportDialog";
 import { MigrationSessionProvider } from "../../apps/web/src/features/migration/migration-session-provider";
@@ -126,6 +128,31 @@ describe("UI-03 the batch page", () => {
     expect(migrationRefusalWords("exceptions_open")).toBe("Act on every exception before you load.");
     expect(migrationRefusalWords("batch_closed")).toBe("This batch is signed off and can't be changed.");
     expect(migrationRefusalWords("something_else")).toBeUndefined();
+  });
+});
+
+describe("UI-03 the batch page signs a batch off", () => {
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+  // The contract's signOffMigrationBatch answers with a WriteResult (id and version), not the batch. Found by the TS-39 journey: the page
+  // used the answer as the batch, so it never showed who signed off. It must read the batch again.
+  it("fr_015 reads the batch again after sign-off and then shows who signed it off, with no button left", async () => {
+    let signedOff = false;
+    const signedOffBatch = batch(1, { status: "signed-off", version: "2", signedOffBy: { id: ID(900), displayName: "Test Steward" }, signedOffAt: "2026-11-27T01:00:00.000Z" });
+    const fetchImpl = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(url);
+      if (init?.method === "POST" && path.endsWith("/sign-off")) { signedOff = true; return json({ id: ID(1), version: "2" }); }
+      if (path.includes("/rows")) return json({ rows: [] });
+      return json(signedOff ? signedOffBatch : batch(1, { status: "loaded" }));
+    }) as unknown as typeof fetch;
+    render(
+      <RegisterSessionProvider client={{} as RegisterClient} user={{ id: ID(900), displayName: "Test Steward" }}>
+        <MigrationSessionProvider signIn={{ getToken: async () => "test-token", fetchImpl }}><BatchPage batchId={ID(1)} /></MigrationSessionProvider>
+      </RegisterSessionProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Sign off" }));
+    expect(await screen.findByText(/Signed off by Test Steward/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sign off" })).toBeNull();
   });
 });
 

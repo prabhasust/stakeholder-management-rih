@@ -1,0 +1,4 @@
+/* F-033 (NFR-005): the migration tables are wider than a phone, so each sits in its own box that scrolls sideways and the page does not. */
+.migration-table-scroll { overflow-x: auto; max-width: 100%; }
+.migration-table-scroll table { width: 100%; border-collapse: collapse; }
+.migration-table-scroll th, .migration-table-scroll td { padding: var(--space-1) var(--space-sm); text-align: left; border-bottom: 1px solid var(--component-divider-border); }
