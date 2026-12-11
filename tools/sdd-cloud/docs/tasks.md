@@ -199,7 +199,7 @@ The coordinator ran the first real gate suite on F-037 (11 Dec 2026, suite `F-03
 - [x] T098 [FR-59] The job's checkout has the branches the suite's tests read by name (`gate_suite.extra_branches`; `accountability-offline` reads `main`). F-037's 21 failures read at `af204253d8` and classified in `implementation-notes.md`. — `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: tests; the next real suite
 - [x] T099 [FR-59] `--report` says a task with no result is still running while it is within its time (the deadline, or the job's timeout), and when to try again; the verdict is `running`, not `failed`, until every task has reported or run out of time. — `sdd_cloud/gate_suite.py` — verified by: tests
 - [x] T100 [FR-59, NFR-16] Shards balanced by time: each shard gets about the same seconds of test files, from the times of earlier suites, so no shard nears the task's limit and the wall time meets NFR-16's 25 minutes. — `sdd_cloud/gate_suite.py`, `sdd_cloud/vitest_balanced.config.mjs`, `sdd_cloud/config.py`, `sdd-cloud.yaml` — verified by: tests, one with the repository's own vitest; the next real suite's shard times
-- [ ] T101 [FR-59, FR-60] A named list of failures known to come from the cloud job's environment, in `sdd-cloud.yaml`, each with its reason; the report shows them apart from other failures, and never as passed. — `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py` — verified by: tests
+- [x] T101 [FR-59, FR-60] A named list of failures known to come from the cloud job's environment, in `sdd-cloud.yaml`, each with its reason; the report shows them apart from other failures, and never as passed. — `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py` — verified by: tests
 
 | Requirement | Tasks |
 |---|---|

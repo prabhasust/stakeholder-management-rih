@@ -28,7 +28,7 @@ from sdd_cloud.cli import main
 from sdd_cloud.config import ConfigError, load_config
 from sdd_cloud.gate_suite import (PROGRESS_REPORTER, SUITE_JOB, SuiteRefused, browser_specs, latest_suite,
                                   memory_in_use, read_progress, report_text, start_suite, suite_report, task_part,
-                                  unit_command, write_balancing_config)
+                                  next_step, unit_command, write_balancing_config)
 
 STAND_INS = FIXTURES / "stand-in-suite"
 ALWAYS = ["sign-in.spec.ts", "shell-frame.spec.ts"]
@@ -136,7 +136,8 @@ def test_fr59_the_gate_suite_settings_are_read_from_sdd_cloud_yaml(tmp_path):
                                     {"browser": "npx playwright test"}, {"setup": None},
                                     {"deadline_minutes": 0}, {"deadline_minutes": "soon"},
                                     {"extra_branches": "main"}, {"extra_branches": [""]},
-                                    {"balance": "count"}])
+                                    {"balance": "count"}, {"known_cloud_failures": "apps/d.test.ts"},
+                                    {"known_cloud_failures": [{"file": "apps/d.test.ts"}]}])
 def test_fr59_gate_suite_settings_that_cannot_work_are_refused(tmp_path, change):
     settings = {key: value for key, value in {**gate_suite_settings(), **change}.items() if value is not None}
 
@@ -645,6 +646,50 @@ def test_fr59_the_balancing_sequencer_gives_each_shard_about_the_same_seconds_in
         planned.append(seen["planned"])
     assert planned == [["tests/heavy.test.js", "tests/d.test.js"],
                        ["tests/b.test.js", "tests/c.test.js", "tests/new.test.js", "tests/e.test.js"]]
+
+
+# Failures known to come from the cloud job's environment (T101) -------------------------------------------------------
+# The coordinator, 11 Dec 2026: name the failures that come from the cloud job's environment, and show them apart from
+# the others. They still fail the suite: a person decides at the gate, with the laptop's run of those files.
+
+KNOWN = [{"file": "apps/d.test.ts", "why": "needs a fixed port the cloud job's network does not give"}]
+
+
+def suite_with(tmp_path, suite_files: str, known: list):
+    _, store, _, suite_id = started_suite(tmp_path, settings={"known_cloud_failures": known}, suite_files=suite_files)
+    run_every_task(tmp_path, store, suite_id)
+    return suite_report(store, suite_id)
+
+
+def test_fr60_a_known_cloud_failure_is_shown_apart_and_still_fails_the_suite(tmp_path):
+    failing = SUITE_FILES.replace("apps/d.test.ts passed", "apps/d.test.ts failed").replace(
+        "packages/a.test.ts passed", "packages/a.test.ts failed")
+
+    report = suite_with(tmp_path, failing, KNOWN)
+
+    assert report["verdict"] == "failed"
+    assert [item["file"] for item in report["known_cloud_failures"]] == ["apps/d.test.ts"]
+    text = report_text(report)
+    other = text.split("## Failed tests")[1].split("## ")[0]
+    apart = text.split("## Failed, known to fail only in the cloud job")[1].split("## ")[0]
+    assert "packages/a.test.ts" in other and "apps/d.test.ts" not in other
+    assert "apps/d.test.ts" in apart and KNOWN[0]["why"] in apart
+    assert "2 failed (1 of them a known cloud failure, listed apart)" in text
+
+
+def test_fr60_when_only_known_cloud_failures_failed_the_next_step_is_the_laptop_run(tmp_path):
+    report = suite_with(tmp_path, SUITE_FILES.replace("apps/d.test.ts passed", "apps/d.test.ts failed"), KNOWN)
+
+    assert report["verdict"] == "failed"
+    assert next_step(report) == (f"Next: only known cloud failures failed. Run them on the laptop and cite both "
+                                 f"reports at {FEATURE_ID}'s pr gate: npx vitest run apps/d.test.ts")
+
+
+def test_fr60_a_known_cloud_failure_that_passed_is_noted_for_the_list(tmp_path):
+    report = suite_with(tmp_path, SUITE_FILES, KNOWN)
+
+    assert report["verdict"] == "passed" and report["known_cloud_failures"] == []
+    assert any("apps/d.test.ts is listed as a known cloud failure and passed" in note for note in report["notes"])
 
 
 def test_fr59_a_job_with_too_few_tasks_says_so(tmp_path):

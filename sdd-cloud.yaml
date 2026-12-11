@@ -94,6 +94,10 @@ gate_suite:
   deadline_minutes: 29
   extra_branches: [main]
   balance: time
+  # known_cloud_failures (T101): test files that fail only in the cloud job, each with why. The report shows them
+  # apart from other failures; they still fail the suite. Add one only from its failure message (task-<n>/report.json
+  # next to the report), and only when it passes on the laptop. Empty until then.
+  known_cloud_failures: []
   setup: npm ci --silent
   unit: npx vitest run --shard={shard}/{shards} --reporter=default --reporter=json --outputFile.json={report}
   browser: npx playwright test --config tests/e2e/playwright.config.ts {specs}

@@ -29,7 +29,7 @@ SECONDS_PER_UNIT = {"h": 3600, "m": 60}
 
 # Spec FR-59: the gate suite's settings, and the placeholders the job fills in each command.
 GATE_SUITE_KEYS = ("shards", "setup", "unit", "browser", "browser_folder", "browser_always")
-GATE_SUITE_OPTIONAL_KEYS = ("deadline_minutes", "extra_branches", "balance")
+GATE_SUITE_OPTIONAL_KEYS = ("deadline_minutes", "extra_branches", "balance", "known_cloud_failures")
 GATE_SUITE_PLACEHOLDERS = {"unit": ("{shard}", "{shards}", "{report}"), "browser": ("{specs}",)}
 DURATION_PATTERN = re.compile(r"^(\d+)([hm])$")
 
@@ -177,6 +177,11 @@ def read_gate_suite(settings: dict | None) -> dict | None:
     if settings.get("balance", "time") != "time":
         raise ConfigError(f"gate_suite balance is '{settings['balance']}': the one way is time (T100), or leave it out "
                           "for vitest's own split.")
+    known = settings.get("known_cloud_failures", [])
+    if not isinstance(known, list) or not all(isinstance(item, dict) and set(item) == {"file", "why"}
+                                              and all(str(value).strip() for value in item.values()) for item in known):
+        raise ConfigError("gate_suite known_cloud_failures must be a list of {file, why}: the test file, and why it "
+                          "fails only in the cloud job (T101).")
     extra = settings.get("extra_branches", [])
     if not isinstance(extra, list) or not all(isinstance(name, str) and name.strip() for name in extra):
         raise ConfigError("gate_suite extra_branches must be a list of branch names, such as [main] (T098).")

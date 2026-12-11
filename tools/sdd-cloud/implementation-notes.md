@@ -560,7 +560,7 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
-### T096 to T098: gate suite fixes after the first real suite (11 Dec 2026)
+### T096 to T101: gate suite fixes after the first real suite (11 Dec 2026)
 
 - **Why:** the coordinator ran the first real gate suite on F-037 (suite `F-037-20261211T000031-e2e9`, `sdd/F-037` at `af204253d8`, merge base `66ecad248e`), and asked for three fixes, tests first, in separate commits. "Run nothing against features." I ran nothing against F-037 or the bucket. I read its tested commit in this repository with `git show`.
 - **T096, logs next to the report:** `--report` copies each task's `log.txt`, and each shard's vitest `report.json`, into `task-<n>/` next to `report.md`. That includes the failure messages a person needs: the report itself names failed tests only.
@@ -581,7 +581,24 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   - **Load, about 17 files:** tests on vitest's default 5 s timeout (`vitest.config.ts` sets none) that build the pack, start the system or make many calls: identity-seed-review, supplied-list-build and -leak, generate-directory, observability, proxy-log, mock-boundary, the system tests, the timing tests (reports-fault-slow 9.3 s, local-smoke-start), and the offline files whose nested vitest runs reached their 600 s limits. web-direct-call-boundary and start-command are unclear (a scan result; fixed ports).
   - The laptop's own full-suite evidence runs with `--maxWorkers=3`. A cloud shard runs vitest's default workers, and the offline files start more.
   - **Not done, for the coordinator and the owner:** fewer workers per shard, more shards, or more memory each trade wall time (NFR-16) or CPU quota (DEC-SDDC-GATE-01). Decide from the failure messages, which `--report` now brings back. The 14 further failures in the three shards that reported late are not classified here. The coordinator's later asks are T099 to T101: still running is not failed; shards balanced by time; a named list of cloud-environment failures, shown apart from other failures and never as passed.
-- **Owner steps:** rebuild the image (the job's side of T097 and T098). `--report` and the bundle's extra branch work from the laptop at once.
+- **T099, still running is not failed** (the coordinator's ask, 11 Dec 2026): a task with no result is `running` while within its time. Its time is its deadline and a minute, or the job's 30-minute timeout for a request without a deadline. A task not yet started is `waiting`. The verdict is then `running`, never `failed`, with the time to try again. Past its time, the note says when the task should have reported.
+- **T100, shards balanced by time** (the coordinator's ask; NFR-16):
+  - Observed in F-037's report: vitest's own split gave each shard about 170 files, and shard 3 got 7,112 s of them (risk-offline 1,330 s, document-offline 1,211 s, commitment-offline 1,081 s, and two more over 700 s) against 911 s in shard 6. Longest first to the shard with the fewest seconds gives about 3,190 s to each of the 8 shards.
+  - With `balance: time`, the laptop sends each file's newest time from its earlier reports. The job runs each shard with `--config node_modules/.sdd-gate/vitest.config.mjs`: a copy of `vitest_balanced.config.mjs` that imports the repository's own configuration and only adds a sequencer.
+  - The sequencer splits by seconds and starts the longest files first. A cloud checkout has no vitest cache, so vitest's own order would otherwise go by file size.
+  - Checked with vitest 4.0.15 (Observed):
+    - in a test with real vitest, the split equals the expected one;
+    - with the wrapper, the product's own configuration lists the same 1,179 files as without it;
+    - a product test file runs and passes through it, with its `globalSetup`;
+    - the checkout stays clean (node_modules is ignored).
+  - Still true: the longest file (1,330 s) bounds a shard's time. Shortening that file is part E's.
+- **T101, known cloud failures:** `gate_suite.known_cloud_failures: [{file, why}]`.
+  - The report shows a listed file that failed in its own section, with why. It still fails the suite.
+  - When only listed files failed, the next step is the laptop run of those files.
+  - A listed file that passed gets a note to take it off.
+  - The list is empty: add a file only from its failure message, and only if it passes on the laptop.
+- **Disk (11 Dec 2026):** the Mac's disk filled (198 MB free) during these runs. I removed this session's 7.1 GB of throwaway replay clones from its scratchpad. 7 to 8 GB stay free on a 228 GB disk, which a long e2e or suite run on the laptop can use up.
+- **Owner steps:** rebuild the image: the job's side of T097, T098 and T100. `--report`, the bundle's extra branch, the times and T099's and T101's report work from the laptop at once.
 
 ### T090 to T095: parallel code gates, part D, the merge train (11 Dec 2026)
 

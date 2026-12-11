@@ -134,6 +134,7 @@ def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, 
                "base_branch": config.base_branch, "shards": settings["shards"], "setup": settings["setup"],
                "unit": settings["unit"], "browser": settings["browser"], "specs": specs,
                "deadline_minutes": settings.get("deadline_minutes"), "extra_branches": extra, "balance": balance,
+               "known_cloud_failures": settings.get("known_cloud_failures", []),
                "started_at": now_text()}
     if train:
         request["train"] = train
@@ -528,9 +529,11 @@ def suite_report(store, suite_id: str, now: dt.datetime | None = None) -> dict:
         "last_finished_at": max(finished, default=None),
         "wall_minutes": minutes_between(request["started_at"], max(finished, default=None)),
         "tasks": tasks, "files": files, "no_result": missing,
+        "known_cloud_failures": known_cloud_failures(files, request),
         "slowest": sorted(files, key=lambda item: -item["seconds"])[:SLOWEST_SHOWN],
         "gitleaks_range": f"{request['merge_base']}..{request['head']}", "findings": checks.get("findings", []),
-        "specs": request["specs"], "notes": notes(tasks, shards), "train": request.get("train"),
+        "specs": request["specs"], "notes": notes(tasks, shards) + known_but_passed(files, request),
+        "train": request.get("train"),
         "try_again_after": max((task["has_until"] for task in tasks if still_running(task)), default=None),
     }
 
@@ -575,6 +578,19 @@ def ended_early(task: dict) -> bool:
     no_report = task["part"] == "unit" and task.get("step") == "unit" and not task.get("vitest_report",
                                                                                          task.get("files") is not None)
     return bool(task.get("stopped")) or no_report
+
+
+def known_cloud_failures(files: list, request: dict) -> list:
+    """The failed files that the settings name as failing only in the cloud job (T101), each with why. They still
+    fail the suite: shown apart so a person reads the other failures first, and runs these on the laptop."""
+    why = {item["file"]: item["why"] for item in request.get("known_cloud_failures", [])}
+    return [{**item, "why": why[item["file"]]} for item in files if item["status"] == "failed" and item["file"] in why]
+
+
+def known_but_passed(files: list, request: dict) -> list:
+    passed = {item["file"] for item in files if item["status"] == "passed"}
+    return [f"{item['file']} is listed as a known cloud failure and passed: take it off known_cloud_failures"
+            for item in request.get("known_cloud_failures", []) if item["file"] in passed]
 
 
 def task_failed(task: dict) -> bool:
@@ -685,6 +701,9 @@ def report_text(report: dict) -> str:
     """The report as Markdown, for the coordinator and the person at the pr gate."""
     files, shards = report["files"], report["shards"]
     failed = [item for item in files if item["status"] == "failed"]
+    known = report.get("known_cloud_failures") or []
+    others = [item for item in failed if item["file"] not in {entry["file"] for entry in known}]
+    apart = f" ({len(known)} of them a known cloud failure, listed apart)" if known else ""
     checks = report["tasks"][-1]
     wall = "not finished" if report["wall_minutes"] is None else f"{report['wall_minutes']} min"
     lines = [
@@ -695,7 +714,7 @@ def report_text(report: dict) -> str:
         f"- **Started:** {report['started_at']}; **last task finished:** {report['last_finished_at'] or 'none yet'}; "
         f"**wall time:** {wall} (NFR-16: {GOAL_MINUTES} min or less)",
         f"- **Unit and integration suite:** {len(files)} files in {shards} shards: {len(files) - len(failed)} passed, "
-        f"{len(failed)} failed" + (f"; {len(report['no_result'])} more with no result" if report["no_result"] else ""),
+        f"{len(failed)} failed{apart}" + (f"; {len(report['no_result'])} more with no result" if report["no_result"] else ""),
         *([f"- **Still running:** try again after {report['try_again_after']}"] if report["try_again_after"] else []),
         f"- **gitleaks** over `{report['gitleaks_range']}`: {len(report['findings'])} finding(s)",
         f"- **Browser specs** ({checks_word(checks)}): {', '.join(report['specs'])}",
@@ -705,8 +724,12 @@ def report_text(report: dict) -> str:
     lines += ["", "## Tasks", "", "| Task | Part | Result | Seconds | Log |", "|---|---|---|---|---|"]
     lines += [f"| {task['task']} | {describe_part(task['part'], task['shard'], shards)} | {task_word(task)} "
               f"| {task.get('seconds', '')} | {task.get('log', '')} |" for task in report["tasks"]]
-    if failed:
-        lines += ["", "## Failed tests", ""] + [f"- `{item['file']}`: {name}" for item in failed for name in item["failed"]]
+    if others:
+        lines += ["", "## Failed tests", ""] + [f"- `{item['file']}`: {name}" for item in others for name in item["failed"]]
+    if known:
+        lines += ["", "## Failed, known to fail only in the cloud job", "",
+                  "Named in gate_suite.known_cloud_failures. They still fail the suite: run them on the laptop.", ""]
+        lines += [f"- `{item['file']}` ({item['why']}): {name}" for item in known for name in item["failed"]]
     if report["no_result"]:
         lines += ["", "## Files with no result", "",
                   "In a shard that ended early or went quiet (see Notes). Running: it was running then.", ""]
@@ -805,9 +828,22 @@ def next_step(report: dict) -> str:
         return f"Next: whether this counts for {feature}'s pr gate: sdd-cloud train --report {report['train']['train']}"
     if report["verdict"] == "passed":
         return f"Next: cite this report at {feature}'s pr gate; it holds for commit {report['commit'][:12]} only."
+    if report["verdict"] == "failed" and only_known_failures(report):
+        files = " ".join(item["file"] for item in report["known_cloud_failures"])
+        return (f"Next: only known cloud failures failed. Run them on the laptop and cite both reports at {feature}'s "
+                f"pr gate: npx vitest run {files}")
     if report["verdict"] == "failed":
         return f"Next: read the failed tests and findings in the report; after the fix, sdd-cloud gate-suite {feature}"
     return f"Next: a task or file has no result past its time (see the notes); start a new suite: sdd-cloud gate-suite {feature}"
+
+
+def only_known_failures(report: dict) -> bool:
+    """Every failure is a known cloud failure: no other failed file, no gitleaks finding, and no failed task step."""
+    known = {item["file"] for item in report.get("known_cloud_failures") or []}
+    failed = {item["file"] for item in report["files"] if item["status"] == "failed"}
+    steps_failed = any(task["state"] == "reported" and task["exit_code"] != 0 and not ended_early(task)
+                       and not (task["part"] == "unit" and task.get("files")) for task in report["tasks"])
+    return bool(known) and failed == known and not report["findings"] and not steps_failed
 
 
 def now_text() -> str:
