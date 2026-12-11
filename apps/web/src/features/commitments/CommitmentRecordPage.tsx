@@ -29,6 +29,7 @@ import { CommitmentHistory } from "./CommitmentHistory";
 import { CommitmentPeople } from "./CommitmentPeople";
 import { OwnerDialog } from "./OwnerDialog";
 import { RemoveDialog } from "./RemoveDialog";
+import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
 import { navigate } from "../../shared/shell/routing";
 import "../register/register.css";
 import "./commitments.css";
@@ -156,6 +157,8 @@ function CommitmentContent({ commitment, outcome, onSaved, onReload }: ContentPr
           </Card>
         </div>
       </div>
+      {/* F-024 (CR-F024-04 B): the Documents tab, below the related lists. */}
+      {recordPageSlotsOf("commitment").documentsTab?.(commitment)}
       {dialog === "close" && <CloseDialog {...shared} onDone={(reply) => done(reply, commitmentSuccessWords({ outcome: "closed" }))} />}
       {dialog === "cancel" && <CancelDialog {...shared} onDone={(reply) => done(reply, commitmentSuccessWords({ outcome: "cancelled" }))} />}
       {dialog === "owner" && <OwnerDialog {...shared} onDone={(reply) => done(reply, "Owner changed.")} />}

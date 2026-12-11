@@ -9,9 +9,8 @@ import Ajv2020 from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
 import { userSeesRecord } from "../../data/synthetic/access-answer-key";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
-import { callBackend, type DoorReply } from "../helpers/record-doors";
+import { callBackend, type DoorReply, type StartedBackend } from "../helpers/record-doors";
 import { dereference, followRef, type Json } from "../helpers/openapi-refs";
-import type { StartedSystem } from "../helpers/started-system";
 import { DEFAULT_LOCAL_PROFILE } from "../../scripts/local-system/start-system";
 import { PATHS, recordsSeed, type Row, type SeedRecord } from "./register-pack";
 
@@ -116,6 +115,8 @@ const ID_COLUMN: Record<string, string> = {
   accounts: "accountid", contacts: "contactid", srih_links: "srih_linkid", srih_interactions: "srih_interactionid",
   srih_roles: "srih_roleid", srih_stakeholdergroups: "srih_stakeholdergroupid", srih_categories: "srih_categoryid",
   srih_relationshipassignments: "srih_relationshipassignmentid",
+  // The records a page lists as linked (F-026 put them in the register key).
+  srih_commitments: "srih_commitmentid", srih_issues: "srih_issueid", srih_risks: "srih_riskid",
 };
 
 export interface SeedRow { id: string; entitySet: string; row: Row; record: SeedRecord }
@@ -190,17 +191,17 @@ function queryOf(parameters: Record<string, string | number | boolean | undefine
 }
 
 export const registerDoors = {
-  listStakeholders: (system: StartedSystem, token: string, query: StakeholderQuery = {}, requestId?: string) =>
+  listStakeholders: (system: StartedBackend, token: string, query: StakeholderQuery = {}, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/register/stakeholders${queryOf({ ...query })}`, { requestId }),
-  searchStakeholders: (system: StartedSystem, token: string, body: Record<string, unknown>, requestId?: string) =>
+  searchStakeholders: (system: StartedBackend, token: string, body: Record<string, unknown>, requestId?: string) =>
     callBackend(system, token, "POST", "/api/v1/register/stakeholders/search", { body, requestId }),
-  getPersonRecord: (system: StartedSystem, token: string, id: string, requestId?: string) =>
+  getPersonRecord: (system: StartedBackend, token: string, id: string, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/register/people/${id}`, { requestId }),
-  getOrganisationRecord: (system: StartedSystem, token: string, id: string, requestId?: string) =>
+  getOrganisationRecord: (system: StartedBackend, token: string, id: string, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/register/organisations/${id}`, { requestId }),
-  listOrganisationPeople: (system: StartedSystem, token: string, id: string, query: { includeArchived?: boolean; pageSize?: number; cursor?: string } = {}, requestId?: string) =>
+  listOrganisationPeople: (system: StartedBackend, token: string, id: string, query: { includeArchived?: boolean; pageSize?: number; cursor?: string } = {}, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/register/organisations/${id}/people${queryOf({ ...query })}`, { requestId }),
-  listReferenceValues: (system: StartedSystem, token: string, list: string, query: { includeRetired?: boolean; pageSize?: number; cursor?: string } = {}, requestId?: string) =>
+  listReferenceValues: (system: StartedBackend, token: string, list: string, query: { includeRetired?: boolean; pageSize?: number; cursor?: string } = {}, requestId?: string) =>
     callBackend(system, token, "GET", `/api/v1/register/reference-values/${list}${queryOf({ ...query })}`, { requestId }),
 };
 
@@ -222,7 +223,7 @@ export interface Card {
 }
 
 /** Every card of a list, following nextCursor; fails the test when a page is not 200. */
-export async function allCards(system: StartedSystem, token: string, query: StakeholderQuery = {}): Promise<Card[]> {
+export async function allCards(system: StartedBackend, token: string, query: StakeholderQuery = {}): Promise<Card[]> {
   const cards: Card[] = [];
   let cursor: string | undefined;
   let pages = 0;
@@ -237,7 +238,7 @@ export async function allCards(system: StartedSystem, token: string, query: Stak
 }
 
 /** Every person card of an organisation's people list, following nextCursor. */
-export async function allOrganisationPeople(system: StartedSystem, token: string, id: string): Promise<Card[]> {
+export async function allOrganisationPeople(system: StartedBackend, token: string, id: string): Promise<Card[]> {
   const cards: Card[] = [];
   let cursor: string | undefined;
   let pages = 0;
@@ -254,7 +255,7 @@ export async function allOrganisationPeople(system: StartedSystem, token: string
 export interface ReferenceValueReply { id: string; list: string; name: string; active: boolean; version: string }
 
 /** Every value of one reference list, following nextCursor. */
-export async function allReferenceValues(system: StartedSystem, token: string, list: string, includeRetired: boolean): Promise<ReferenceValueReply[]> {
+export async function allReferenceValues(system: StartedBackend, token: string, list: string, includeRetired: boolean): Promise<ReferenceValueReply[]> {
   const values: ReferenceValueReply[] = [];
   let cursor: string | undefined;
   let pages = 0;

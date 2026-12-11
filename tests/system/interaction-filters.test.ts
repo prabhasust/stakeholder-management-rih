@@ -12,11 +12,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
-  interactionContractErrors, interactionDoors, keyFilterCases, keyPersonTimelines, keyTimelines, onRunDayDate, problemWithoutRequestId, timelinePages,
+  interactionContractErrors, interactionDoors, keyFilterCases, keyNow, keyPersonTimelines, keyTimelines, onRunDayDate, problemWithoutRequestId, timelinePages,
   type CaseTimeline, type KeyFilterCase, type TimelineEntryReply,
 } from "../support/interaction-doors";
 import { personHiddenFrom } from "../support/interaction-writes";
-import { seedRow, sweepProfilePath } from "../support/register-doors";
+import { keySeedView } from "../support/interaction-pack";
+import { hubUser, seedRow, sweepProfilePath } from "../support/register-doors";
 
 let system: StartedSystem;
 let runDay: Date;
@@ -51,7 +52,11 @@ const keyViews = (): CaseTimeline[] => [...new Map(keyTimelines()
   .filter((timeline) => timeline.expect === "ok")
   .map((timeline) => [`${timeline.seededUser} ${timeline.recordId}`, timeline])).values()];
 
-const seedColumn = (id: string, column: string) => String(seedRow(id)?.row[column] ?? "");
+const view = keySeedView(Date.parse(keyNow()));
+/** The commitments on a timeline, by the key's rule over the records seed (the key file names the interactions only). */
+const commitmentsOf = (timeline: CaseTimeline): string[] => view.timelineOfRecord(hubUser(timeline.seededUser), timeline.recordType, view.byId.get(timeline.recordId)!).commitmentIds ?? [];
+
+const seedColumn =(id: string, column: string) => String(seedRow(id)?.row[column] ?? "");
 
 /** Sends the filters and expects exactly these entries, in the order the unfiltered timeline gives them. */
 async function expectFiltered(timeline: CaseTimeline, filters: Record<string, string>, expectedIds: readonly string[]): Promise<void> {
@@ -150,7 +155,9 @@ describe("TS-09 one filter at a time, with the expected entries from the key and
         if (onlyInSummary !== undefined) triedInSummaryOnly += 1;
         for (const word of [wordsOf(subject)[0], onlyInSummary].filter((candidate): candidate is string => candidate !== undefined)) {
           const q = word.toUpperCase();
-          await expectFiltered(timeline, { q }, timeline.entries.filter((candidate) => textOfEntry(candidate.id).includes(q.toLowerCase())).map((candidate) => candidate.id));
+          // The commitment kind keeps the keyword filter (F-021 TB-01): the commitments whose title holds the word stay.
+          const kept = commitmentsOf(timeline).filter((id) => String(view.byId.get(id)?.row.srih_title ?? "").toLowerCase().includes(q.toLowerCase()));
+          await expectFiltered(timeline, { q }, [...timeline.entries.filter((candidate) => textOfEntry(candidate.id).includes(q.toLowerCase())).map((candidate) => candidate.id), ...kept]);
         }
       }
     }

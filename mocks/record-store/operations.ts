@@ -3,10 +3,11 @@
 // the HTTP layer sends it. RS-09 and RS-10 apply to every route here; RS-11 and RS-12 to writes.
 import { canSeeRow, isColumnHiddenFrom } from "./access-rules";
 import { isOwnerOnlyTable, prepareOwnedCreate, refuseOwnedChange, refuseOwnedDelete } from "./capture-owner-rule";
+import { refuseUserWriteOfLog } from "./ai-suggestion-user-rule";
 import { hubUserOf } from "./draft-rule";
 import { isPartyOnlyTable, refuseCreateInAnotherName } from "./party-only-rule";
 import { alternateKeyOf, columnNamesOf, idColumnOf } from "./columns";
-import { malformedPage, withDuplicateRow } from "./faults";
+import { malformedPage, pageSizeForFault, withDuplicateRow } from "./faults";
 import {
   paginate, parseCounterToken, parseFilter, parseOrderBy, parsePrefer, parseSelect, QueryError, sortRows,
   withQueryParameter, withoutQueryParameters, type PreferOptions, type RowPredicate,
@@ -21,18 +22,20 @@ import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, typ
 
 // A record's address, with or without the host and the Web API path, as the real service accepts it.
 const ASSOCIATION_TARGET = /^(?:https:\/\/[^/]+)?(?:\/api\/data\/v9\.2)?\/[a-z_]+\([0-9a-f-]{36}\)$/;
-const NAVIGATIONS = ["srih_interaction_topic", "srih_interaction_document", "srih_commitment_consulted", "srih_commitment_informed"];
+const NAVIGATIONS = ["srih_interaction_topic", "srih_interaction_document", "srih_document_topic", "srih_commitment_consulted", "srih_commitment_informed"];
 // The table each relationship leads to, so a related row can be found from the address the association stored.
 const NAVIGATION_TARGET_SET: Record<string, string> = {
-  srih_interaction_topic: "srih_topics", srih_interaction_document: "srih_documents",
+  srih_interaction_topic: "srih_topics", srih_interaction_document: "srih_documents", srih_document_topic: "srih_topics",
   srih_commitment_consulted: "contacts", srih_commitment_informed: "contacts",
 };
 // The table each relationship hangs from, so `listRelated` serves only the pairs the contract declares: an interaction's
-// topics (F-016) and documents (F-018), and a commitment's consulted and informed people (F-021).
+// topics (F-016) and documents (F-018), a commitment's consulted and informed people (F-021), and a document's topics (F-024).
 const NAVIGATION_OWNER_SET: Record<string, string> = {
-  srih_interaction_topic: "srih_interactions", srih_interaction_document: "srih_interactions",
+  srih_interaction_topic: "srih_interactions", srih_interaction_document: "srih_interactions", srih_document_topic: "srih_documents",
   srih_commitment_consulted: "srih_commitments", srih_commitment_informed: "srih_commitments",
 };
+/** The topics relationship of the tables that have one: an interaction (F-016) and a document (F-024). */
+const TOPICS_NAVIGATION_OF_SET: Record<string, string> = { srih_interactions: "srih_interaction_topic", srih_documents: "srih_document_topic" };
 
 // RS-10: a column the caller may not read reads as null, in a filter as in a reply, so a filter on a
 // hidden column cannot be used to find out its value.
@@ -132,7 +135,7 @@ function changeEntries(context: OperationContext, entitySet: string, selected: s
 }
 
 function pageReply(context: OperationContext, entitySet: string, entries: ColumnValues[], prefer: PreferOptions): Reply {
-  const page = paginate(entries, parseCounterToken(context.query.get("$skiptoken")), prefer.pageSize);
+  const page = paginate(entries, parseCounterToken(context.query.get("$skiptoken")), pageSizeForFault(context.faultMode, prefer.pageSize));
   const linkTo = (query: string): string => `${context.origin}${context.pathname}?${query}`;
   const withoutSkip = withoutQueryParameters(context.rawQuery, ["$skiptoken"]);
   const body: Record<string, unknown> = {
@@ -198,10 +201,10 @@ export function listRecords(context: OperationContext, entitySet: string): Reply
 function expanded(context: OperationContext, row: StoredRow, shaped: ColumnValues): ColumnValues {
   const expand = context.query.get("$expand");
   if (expand === null) return shaped;
-  const asked = /^srih_interaction_topic\(\$select=([a-z_,]+)\)$/.exec(expand);
-  if (!asked || row.entitySet !== "srih_interactions") throw new QueryError("This $expand is not supported.");
-  const columns = asked[1].split(",");
-  return { ...shaped, srih_interaction_topic: relatedRows(context, "srih_interaction_topic", row.id).map((topic) => shapeRow(topic, columns, context)) };
+  const asked = /^(srih_interaction_topic|srih_document_topic)\(\$select=([a-z_,]+)\)$/.exec(expand);
+  if (!asked || TOPICS_NAVIGATION_OF_SET[row.entitySet] !== asked[1]) throw new QueryError("This $expand is not supported.");
+  const columns = asked[2].split(",");
+  return { ...shaped, [asked[1]]: relatedRows(context, asked[1], row.id).map((topic) => shapeRow(topic, columns, context)) };
 }
 
 /** readRecord: one row by id. A hidden record and a missing one get the same 404 (RS-09). */
@@ -235,7 +238,7 @@ function createRecord(context: OperationContext, entitySet: string, id: string, 
   // RS-21 first: a create naming another user is answered before the store looks at anything.
   const owned = prepareOwnedCreate(context.userId, entitySet, body);
   if (owned.refusal) return owned.refusal;
-  // RS-26 (F-035): a follow, mention or noted mark is written in the caller's own name only.
+  // RS-30 (F-035): a follow, mention or noted mark is written in the caller's own name only.
   const inAnotherName = refuseCreateInAnotherName(hubUserOf(context.user), entitySet, body);
   if (inAnotherName) return inAnotherName;
   // The caller picked the id, so a retried create must not make a second record (412 = it exists).
@@ -257,6 +260,9 @@ function changeRecord(context: OperationContext, row: StoredRow, body: ColumnVal
 
 /** writeRecord: create (`If-None-Match: *`), change (`If-Match`) or archive (`statecode` 1). */
 export function writeRecord(context: OperationContext, entitySet: string, id: string, body: ColumnValues): Reply {
+  // RS-28a first: a user token never writes the AI Suggestion log, whatever the role or the record.
+  const logRefusal = refuseUserWriteOfLog(context.store, entitySet, id);
+  if (logRefusal) return logRefusal;
   if (headerText(context.headers["if-none-match"]) === "*") return createRecord(context, entitySet, id, body);
   // RS-21 before the row is looked for: no user changes these rows, whether or not they can see one.
   const appendOnly = refuseUpdateOfAppendOnly(entitySet);
@@ -267,6 +273,8 @@ export function writeRecord(context: OperationContext, entitySet: string, id: st
 
 /** deleteRecord: kept because the real interface has it; CON-08 never calls it. Audited (FR-028). */
 export function deleteRecord(context: OperationContext, entitySet: string, id: string): Reply {
+  const logRefusal = refuseUserWriteOfLog(context.store, entitySet, id);
+  if (logRefusal) return logRefusal;
   const unprivileged = refuseDeleteByPrivilege(entitySet);
   if (unprivileged) return unprivileged;
   const row = findVisibleRow(context, entitySet, id);
@@ -361,7 +369,7 @@ export function countRecordsByScope(caller: AccessLogCaller, entitySet: string, 
   const cell = COUNT_FILTER.exec(filter ?? "");
   if (!cell) return badRequestReply("SRIH:RS-17:$filter The filter must name one scope and one sensitivity.");
   // RS-21 (F-018): owner-only rows are not counted; the service identity learns nothing about them.
-  // RS-26 (F-035): party-only rows are not counted either.
+  // RS-30 (F-035): party-only rows are not counted either.
   if (isOwnerOnlyTable(entitySet) || isPartyOnlyTable(entitySet)) return { status: 200, body: "0", headers: { "content-type": "text/plain" } };
   const [, scope, sensitivity] = cell;
   const count = caller.store.rowsOf(entitySet).filter((row) => {

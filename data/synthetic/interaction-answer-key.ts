@@ -123,7 +123,7 @@ export function seedViewOf(rows: readonly SeedRowInput[], nowMilliseconds: numbe
   };
 
   const timelineOfRecord = (user: SeededHubUserEntry, recordType: "person" | "organisation", focus: Held, parentOf: ParentOf = seededParentOf) => {
-    if (!sees(user, focus)) return { recordType, recordId: focus.id, entries: [], expect: "not_found" as const, all: [] as TimelineEntry[] };
+    if (!sees(user, focus)) return { recordType, recordId: focus.id, entries: [], commitmentIds: [] as string[], expect: "not_found" as const, all: [] as TimelineEntry[] };
     const unitIds = recordType === "person" ? [] : [focus.id, ...visibleDescendantIds(user, focus.id, parentOf)];
     const personIds = new Set(recordType === "person" ? [focus.id] : of("contacts").filter((person) => unitIds.includes(String(person.row._parentcustomerid_value)) && sees(user, person)).map((person) => person.id));
     const entries = inOrder(interactions.filter((interaction) => !isRemoved(interaction) && sees(user, interaction)
@@ -131,7 +131,12 @@ export function seedViewOf(rows: readonly SeedRowInput[], nowMilliseconds: numbe
       .map((interaction) => entryOf(user, interaction)));
     const pageBreaksAt25 = Array.from({ length: Math.floor((entries.length - 1) / PAGE_SIZE) }, (_, index) => (index + 1) * PAGE_SIZE);
     const stripped = entries.map(({ occurredAt: _occurredAt, ...entry }) => entry);
-    return { recordType, recordId: focus.id, entries: stripped, ...(pageBreaksAt25.length > 0 ? { pageBreaksAt25 } : {}), ...(recordType === "organisation" ? { rollUpComplete: true } : {}), expect: "ok" as const, all: entries };
+    // The commitments that join the timeline as their own kind (F-021 FR-026): open or done, not removed, each linked to a person
+    // of this timeline. A cancelled one is not an entry (UI-02). Their order is F-021's key's; here only which ones are named.
+    const commitmentIds = of("srih_commitments").filter((commitment) => commitment.row.statecode !== REMOVED && commitment.row.srih_status !== "cancelled"
+      && sees(user, commitment) && (linksOf.get(commitment.id) ?? []).some((link) => personIds.has(String(link.row._srih_person_value)) && sees(user, link)))
+      .map((commitment) => commitment.id).sort();
+    return { recordType, recordId: focus.id, entries: stripped, commitmentIds, ...(pageBreaksAt25.length > 0 ? { pageBreaksAt25 } : {}), ...(recordType === "organisation" ? { rollUpComplete: true } : {}), expect: "ok" as const, all: entries };
   };
 
   return { byId, of, linksOf, organisations, sees, isRemoved, timelineOfRecord };
@@ -242,6 +247,14 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
     ];
   };
 
+  /**
+   * The commitment kind keeps the keyword filter only (F-021 FR-026, TB-01): with only `q` chosen, the timeline's commitments whose
+   * title holds it stay; with any other filter chosen they all go.
+   */
+  const commitmentsKept = (timeline: ReturnType<typeof timelineOf>, filters: KeyFilters): string[] =>
+    filters.q === undefined || Object.keys(filters).some((name) => name !== "q") ? []
+      : (timeline.commitmentIds ?? []).filter((id) => String(byId.get(id)?.row.srih_title ?? "").toLowerCase().includes(filters.q!.toLowerCase()));
+
   /** The filter combinations of one timeline, with the entries each gives, in the timeline's order. */
   const filtersOf =(timeline: ReturnType<typeof timelineOf>) => {
     const entries = timeline.all;
@@ -262,7 +275,7 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
       { type: types[0], ...(roles[0] ? { role: roles[0] } : {}) },
       ...peopleOwnerAndKeywordSets(entries, timeline.recordId),
     ];
-    return sets.map((filters) => ({ timeline: timeline.recordId, filters, entryIds: entries.filter((entry) => matches(entry, filters)).map((entry) => entry.id), choices }));
+    return sets.map((filters) => ({ timeline: timeline.recordId, filters, entryIds: [...entries.filter((entry) => matches(entry, filters)).map((entry) => entry.id), ...commitmentsKept(timeline, filters)], choices }));
   };
 
   /** The old and the new parent's timelines once the branch has moved (Story 2 sc. 4: under its current parent only). */
@@ -272,7 +285,7 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
     if (!branch || !newParent) throw new Error(`interaction-key-move-target-missing ${move.branch} ${move.to}`);
     const parentAfterMove: ParentOf = (organisation) => (organisation.id === branch.id ? newParent.id : seededParentOf(organisation));
     return [move.from, move.to].map((organisation) => {
-      const { all: _all, ...timeline } = timelineOf(user, { organisation }, parentAfterMove);
+      const { all: _all, commitmentIds: _commitmentIds, ...timeline } = timelineOf(user, { organisation }, parentAfterMove);
       return timeline;
     });
   };
@@ -416,7 +429,7 @@ export function createInteractionAnswerKey(source: InteractionAnswerKeyInputs): 
     }
     return {
       caseId: planCase.caseId, seededUser: user.hubUserId,
-      ...(timelines.length > 0 ? { timelines: timelines.map(({ all: _all, ...timeline }) => timeline) } : {}),
+      ...(timelines.length > 0 ? { timelines: timelines.map(({ all: _all, commitmentIds: _commitmentIds, ...timeline }) => timeline) } : {}),
       ...(planCase.filters ? { filters: timelines.flatMap(filtersOf) } : {}),
       ...(planCase.move ? { timelinesAfterMove: timelinesAfterMove(user, planCase.move) } : {}),
       ...(planCase.drafts ? {

@@ -1,0 +1,12 @@
+gate: G2
+feature: 037-public-feeds-and-consultation
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/037-public-feeds-and-consultation/spec.md
+    sha256: "a241ec10b8927d2121f1ee6fa0746a5fa78a9915048e698b2d26edcc24956bca"
+notes: "Approved with conditions. Independent review pass 3: 0 blocking. Q1 to Q5 stand as decided in spec feedback 1. Conditions carried to G3 (plan): OI-02 (SYS-023 purpose text and F-045 description change requests, product owner and catalogue owner) and OI-04 (receipt identifier class, catalogue owner and compliance owner) answered before the plan relies on them; until then the most restrictive reading applies. OI-01 (submissions tracker) and OI-05 (submission drafts and review comments) go to the product owner at replanning. A-07 is confirmed as written."

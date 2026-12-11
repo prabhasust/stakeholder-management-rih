@@ -21,7 +21,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from sdd_cloud.gitops import pathspec_without, run_git
+from sdd_cloud.gitops import GitError, pathspec_without, run_git
 from sdd_cloud.layout import local_lease_copy
 from sdd_cloud.png import Picture, read_png, write_png
 from sdd_cloud.state_archive import FeatureState
@@ -155,6 +155,9 @@ def check_pictures(repo: Path, feature_id: str, config, scripts: list | None = N
     worktree = FeatureState(repo, feature_id, []).worktree
     if not worktree.exists():
         raise PicturesRefused(f"{feature_id} has not started: there is no worktree to check.")
+    if not own_worktree(worktree):
+        raise PicturesRefused(f"{worktree} is no longer a git worktree (the feature was merged, or its worktree "
+                              "removed), so there is nothing to check. Run the check before the merge.")
     pictures = changed_pictures(worktree, config.base_branch)
     if not pictures:
         return f"{feature_id} changes no picture since it left {config.base_branch}: nothing to check."
@@ -172,6 +175,16 @@ def check_pictures(repo: Path, feature_id: str, config, scripts: list | None = N
     differing = sum(1 for result in results.values() if result is None or result.differs)
     return (f"{feature_id}: {differing} of {len(results)} pictures differ between the laptop and the cloud. "
             f"Read .sdd/review/{feature_id}/{TABLE} before deciding the pr gate.")
+
+
+def own_worktree(folder: Path) -> bool:
+    """True if `folder` is the top of its own git worktree. After a merge the folder can be left
+    without one (T036 finding 5); git then works on the main checkout around it instead."""
+    try:
+        top = run_git(folder, "rev-parse", "--show-toplevel")
+    except GitError:
+        return False
+    return Path(top).resolve() == Path(folder).resolve()
 
 
 def retake_and_compare(worktree: Path, pictures: list, scripts: list, everything: list, environ) -> dict:

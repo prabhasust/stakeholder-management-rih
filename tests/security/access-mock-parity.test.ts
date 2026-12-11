@@ -104,7 +104,7 @@ describe("T-PAR-01 the hub decision and the mock's copy on every recordVisibilit
       if (row.visible && [...hubEmpty].sort().join() !== expectedEmpty) differences.push(`hub fields ${row.hubUserId} ${record.itemId}`);
       // F-021 (OI-F021-06): the mock also hides a history row's closure note from a user without the column profile, the most
       // restrictive reading, because the seeded `access.hiddenFields` does not name it. This one difference is known and wanted.
-      const mockAlsoHides = record.entitySet === "srih_commitmenthistories" && !hub.holdsColumnProfile ? ["commitment-history.closureNote"] : [];
+      const mockAlsoHides = record.entitySet === "srih_commitmenthistories" && !hub.holdsColumnProfile ? ["commitmentHistory.closureNote"] : [];
       const expectedMockEmpty = [...new Set([...row.emptyFields, ...mockAlsoHides])].sort().join();
       if (row.visible && [...mockEmptyFields(mock, record.entitySet)].sort().join() !== expectedMockEmpty) differences.push(`mock fields ${row.hubUserId} ${record.itemId}`);
     }

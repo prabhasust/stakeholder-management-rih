@@ -39,6 +39,8 @@ describe("FR-004 the build is the same on every machine", () => {
     for (const name of names) {
       const bytes = readFileSync(join(first, name));
       expect(bytes.equals(readFileSync(join(second, name))), name).toBe(true);
+      // F-024: a Word, Excel or PowerPoint file is a binary zip package, so a CR byte can be a checksum or length byte, not a line end.
+      if (/[\\/]uploads[\\/].*\.(docx|xlsx|pptx)$/.test(name)) continue;
       expect(bytes.includes(13), `${name} has no CR`).toBe(false);
     }
   });

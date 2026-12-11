@@ -45,6 +45,8 @@ export function backendDoor(base: string, options: BackendDoorOptions): SendToDo
       if (problem.kind === "not_signed_in") options.onNotSignedIn?.();
       throw problem;
     }
+    // "Done, with nothing to say": a delete.
+    if (reply.status === 204) return undefined;
     return reply.json().catch(() => {
       throw new RecordsProblem("unavailable");
     });

@@ -271,6 +271,15 @@ The log has no assertion text, so none of these causes is confirmed.
 
 **Next human action:** decide whether to keep the regenerated `data/synthetic/` files. Then re-run `f009-pack`, `commitment-pack` and the started-system file one at a time, with a longer timeout for the 5 s cases.
 
+## Update (fix-failures, current attempt)
+
+**Observed:** I re-ran `tests/system/started-system-helper.test.ts` on its own. 3 of 4 tests fail with the same error: `The seed GEN-025 has no review record yet. A person must review it and write the record at governance/approvals/004-sign-in-with-entra/directory-review-GEN-025.yaml.` This is the root cause of the started-system failures in `.sdd-verify/verify.log` (local-start*, start-command, access-started-backend, local-smoke-start, register-write-faults, risk-faults, commitment-faults, f009-every-change-kind). The backend never starts, so those tests fail or skip.
+
+**Likely trigger (inferred):** the uncommitted regenerated `data/synthetic/` files change the seed set (for example `config/directory-changes.json` now has `reviewRecordId` GEN-009-R15 and `seed-routing.json` changed). The new seed GEN-025 has no review record.
+
+**Not fixed:** the review record is under `governance/approvals/**`, which is human-owned, so I wrote none. I changed no code or test.
+
+**Next human action:** review seed GEN-025 and write the record, or discard the uncommitted `data/synthetic/` regeneration. Then re-run the failed files.
 ## Update (fix-failures, this attempt)
 
 I could not re-run any test: `npx vitest` needs approval in this session and I did not bypass it. I changed no code or test.

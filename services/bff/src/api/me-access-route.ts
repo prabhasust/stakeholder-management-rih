@@ -4,7 +4,7 @@
 // every request is decided again on the server (FR-003). A user whose groups give no role is refused 403, and the
 // refusal is logged by the service identity like every other (AM-01, AM-13).
 import type { ServerResponse } from "node:http";
-import type { AccessLogListPort, CountCell, RegisterStorePort, ScopeChangePort } from "../../../../connectors/record-store/port";
+import type { AccessLogListPort, AiLogWriterCallContext, AiLogWriterPort, CountCell, RegisterStorePort, ScopeChangePort } from "../../../../connectors/record-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import { accessOf, areasFor, type AllowedAreas } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
@@ -50,10 +50,26 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    */
   documentStoreFor?: SourceGateways["documentsFor"];
   /**
+   * F-024: the names on F-008's retention label list (its `retentionLabels` setting, read through CON-12), which a
+   * document retention mapping may name. Absent, a change of that mapping answers 503 (fail closed).
+   */
+  retentionLabelNames?: () => Promise<readonly string[]>;
+  /**
+   * F-024 (FR-016): the client tenant's SharePoint host, which a document's edit address must be on. A setting a person
+   * enters for sandbox and live (T099); absent in simulated mode, where no document has an edit address.
+   */
+  sharePointTenantHost?: string;
+  /**
    * F-018: the signed-in user's own calendar, for capture only (F-016 reads no calendar, DEC-F016-09). Absent, capture
    * reads no meeting (fail closed).
    */
   calendarFor?: (claims: VerifiedClaims, requestId: string) => UserCalendar;
+  /**
+   * F-020 (CR-F020-01): the one identity that creates AI Suggestion log rows, and the port it does it through. The
+   * context is made for each request so the rows carry that request's id. Absent, a proposal cannot be stored and the
+   * capture proposal door answers `not_available` (fail closed).
+   */
+  aiLogWriter?: { port: AiLogWriterPort; contextFor(requestId: string): AiLogWriterCallContext };
 }
 
 /** The reply body (contract schema MyAccess): roles, menu areas, and per record-kind class the actions held somewhere. */

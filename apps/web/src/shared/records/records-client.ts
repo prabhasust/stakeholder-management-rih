@@ -42,6 +42,8 @@ export class RecordsProblem extends Error {
     public readonly field?: string,
     public readonly retryAfterSeconds?: number,
     public readonly detail?: string,
+    /** The reply's problem type by name, for a screen with words for one that `kind` folds into another. */
+    public readonly typeName?: string,
   ) {
     super(kind);
   }
@@ -159,7 +161,7 @@ export async function problemFromReply(reply: Response): Promise<RecordsProblem>
   const name = type.startsWith(problemTypePrefix) ? type.slice(problemTypePrefix.length) : "";
   // A type the web app does not know is treated as `unavailable`: nothing is shown as loaded or saved.
   const kind: ProblemKind = knownKinds.has(name) ? (name as ProblemKind) : "unavailable";
-  return new RecordsProblem(kind, typeof field === "string" ? field : undefined, retryAfterSeconds, typeof detail === "string" ? detail : undefined);
+  return new RecordsProblem(kind, typeof field === "string" ? field : undefined, retryAfterSeconds, typeof detail === "string" ? detail : undefined, name || undefined);
 }
 
 function listAddress(table: string, query: ListQuery): string {

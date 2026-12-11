@@ -124,5 +124,9 @@ export function opinionFieldsOf(table: TableName): string[] {
 /** The opinion fields a returned row shows the user: not hidden from them, and holding a value. Names only. */
 export function openedOpinionFieldsOf(user: UserAccess, table: TableName, row: RecordFields): string[] {
   const hidden = hiddenFieldsOf(user, table);
-  return opinionFieldsOf(table).filter((field) => !hidden.includes(field) && row[field] !== null && row[field] !== undefined);
+  const opened = opinionFieldsOf(table).filter((field) => !hidden.includes(field) && row[field] !== null && row[field] !== undefined);
+  // F-020 (FR-015, data-model 3.1): a log row's `suggestedValue` takes the class of its target field, so the value of the
+  // `sentiment` row is an opinion although the column is not one. Reading it is logged like any other opinion field.
+  const isSentimentValue = table === "ai-suggestion" && row.field === "sentiment" && row.suggestedValue !== null && row.suggestedValue !== undefined;
+  return isSentimentValue && !hidden.includes("suggestedValue") ? [...opened, "suggestedValue"] : opened;
 }

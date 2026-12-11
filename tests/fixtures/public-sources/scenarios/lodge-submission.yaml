@@ -1,0 +1,11 @@
+# T057 (FR-021, US3-6): a simulation-cast person lodges a submission, which the portal mock makes as a seeded hub user.
+scenario: A cast person lodges a consultation submission
+mode: step
+steps:
+  - id: lodge
+    at: Tue 10:00
+    event: user.action
+    action: lodge-submission
+    user: sim.engager01@evo-sim.example
+    item: PACK-ITEM-740003
+trace: [FR-021, US3-6]

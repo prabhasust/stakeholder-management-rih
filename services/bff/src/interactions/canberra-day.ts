@@ -25,6 +25,12 @@ export function startOfCanberraDay(day: string): number {
   return canberraMidnight(midnightIfUtcOf(day));
 }
 
+/** The Canberra day, "YYYY-MM-DD", that an instant falls on (F-027: the month a report counts an interaction in). */
+export function canberraDayOf(instant: Date): string {
+  const parts = Object.fromEntries(wallClock.formatToParts(instant).map((part) => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
 /** The instant the day after a Canberra day starts: the end of that day, not included. */
 export function startOfNextCanberraDay(day: string): number {
   // Counted in milliseconds, not written out as text: the day after 9999-12-31 has no YYYY-MM-DD form.

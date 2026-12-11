@@ -24,6 +24,17 @@ describe("pack version of every seed", () => {
     }
   });
 
+  // T-SEED-05 (F-040 T042): F-040 adds the messaging seed (sys-020), so there are 25 seed files and each one is raised.
+  it("T-SEED-05 records the pack version in all 25 seed files, the messaging seed among them", () => {
+    const names = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
+    expect(names).toHaveLength(25);
+    expect(names).toContain("sys-020.json");
+    for (const name of names) {
+      const seed = JSON.parse(readFileSync(join("data/synthetic/seeds", name), "utf8")) as { packVersion: string };
+      expect(seed.packVersion, name).toBe(PACK_VERSION);
+    }
+  });
+
   // F-007 raised 2.3.0 to 2.4.0 (rule D4, DEC-F007-02); F-009 and F-013 each raise it one more minor version to the
   // same 2.5.0 (F-009 plan.md; F-013 GEN-010, CR-F013-03), so after their merge it is one shared 2.5.0.
   // F-014 raises it to 2.6.0 (DEC-F014-06), F-017 by one more minor version to 2.7.0 (DEC-F017-14; code gate

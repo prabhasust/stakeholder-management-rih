@@ -22,6 +22,9 @@ import type { UserMail } from "../outlook/mail-gateway";
 import type { RegisterReader } from "../register/register-reads";
 import { recordedInteractions } from "./already-recorded";
 import { captureAccessOf, type CaptureAccess } from "./capture-access";
+import { confirmAiPart, type AiConfirmation } from "./ai/confirm-ai-part";
+import { runFollowUps } from "./ai/follow-ups";
+import { isCurrentVersion } from "./ai/proposal-state";
 import { withIdentityLock } from "./capture-locks";
 import { withCaptureChangeRecorded, type CaptureRecording } from "./capture-logging";
 import { ownRateRecords, ownWaitingAttachments } from "./capture-records";
@@ -36,10 +39,14 @@ const OPERATION = "confirmCaptureItem";
 // The note text is hidden by the access layer from a user without the column profile.
 const ITEM_FIELDS = [
   "sourceType", "status", "sourceReference", "sharedIdentity", "interaction", "scope", "sensitivity", "noteText",
+  // F-020: the proposal's state, and the item's people, which the checks of the AI suggestions are made against.
+  "aiProposal", "proposedMatches", "proposedSummaryAndFields",
 ];
 const MOST_NAME = 255;
 
 export interface ConfirmContext extends CaptureRecording {
+  /** The user's sign-in address, which F-020 needs to find the source's people again when it checks the AI suggestions. */
+  userAddress: string;
   mail?: UserMail;
   documents?: UserDocuments;
 }
@@ -120,7 +127,7 @@ async function namedRecordsProblem(reader: RegisterReader, input: InteractionInp
 }
 
 async function changeSetsFor(
-  context: ConfirmContext, { item, request }: DecidedConfirm, source: ConfirmedSource, send: Send,
+  context: ConfirmContext, { item, request }: DecidedConfirm, source: ConfirmedSource, send: Send, ai?: AiConfirmation,
 ): Promise<ConfirmChangeSets | Refused> {
   const { reader } = context;
   const user = await reader.user();
@@ -133,10 +140,11 @@ async function changeSetsFor(
   const sharedIdentity = item.sharedIdentity ? String(item.sharedIdentity) : null;
   return confirmChangeSets(
     {
-      interactionWrites: confirmedInteractionWrites(request.input, user.hubUserId, source.acceptance, sharedIdentity, idOf),
+      interactionWrites: confirmedInteractionWrites(request.input, user.hubUserId, source.acceptance, sharedIdentity, idOf, ai?.decisions),
       itemUpdate: {
         action: "update", table: "capture-item", id: item.id, version: item.version,
-        changes: { status: "confirmed", interaction: interactionId, ...EMPTIED_VALUES },
+        // F-020 (CR-F020-03 b): the outcomes wait on the item until the second phase writes them to the log.
+        changes: { status: "confirmed", interaction: interactionId, ...EMPTIED_VALUES, ...(ai && { aiProposal: JSON.stringify(ai.confirming) }) },
       },
       waiting: {
         itemId: item.id, interactionId, messageRef: String(item.sourceReference), user: user.hubUserId,
@@ -188,6 +196,8 @@ interface Saved {
   sets: ConfirmChangeSets;
   written: ChangeSetResult;
   keptFiles: ConfirmedSource["keptFiles"];
+  /** The item was left `confirming`: the second phase of confirm has outcomes to record. */
+  hasFollowUps: boolean;
 }
 
 /** Checks everything, then writes the confirm change set: all of it or none. */
@@ -200,9 +210,12 @@ async function saveInteraction(
   if (refusedAsRecorded) return { refusal: refusedAsRecorded };
   const source = await confirmedSourceOf(context.mail, item, request.attachments);
   if ("refusal" in source) return source;
+  // F-020: the user's decisions on the AI suggestions are checked before F-016's checks of the people and roles they changed.
+  const ai = await confirmAiPart({ ...context, groupsOfNamedUser: services.groupsOfNamedUser }, item, request, idFromKey(send, "interaction"));
+  if ("refusal" in ai) return ai;
   const refusedReference = await namedRecordsProblem(reader, request.input);
   if (refusedReference) return { refusal: refusedReference };
-  const sets = await changeSetsFor(context, decided, source, send);
+  const sets = await changeSetsFor(context, decided, source, send, ai.confirmation);
   if ("refusal" in sets) return sets;
 
   // F-035 (CR-F035-03 C): the same `interaction-confirmed` entries as F-016's confirm. Their ids come from the confirmation (the
@@ -224,7 +237,7 @@ async function saveInteraction(
     }),
   });
   if (written.status === "failure") return { refusal: problemOfWrite(reader, written) };
-  return { sets, written: written.value, keptFiles: source.keptFiles };
+  return { sets, written: written.value, keptFiles: source.keptFiles, hasFollowUps: ai.confirmation !== undefined };
 }
 
 export async function confirmCapture(
@@ -237,7 +250,8 @@ export async function confirmCapture(
     const isOwnRepeat = item.status === "confirmed" && wasSent(services, send);
     return isOwnRepeat ? confirmedEarlier(reader, String(item.interaction)) : ITEM_CLOSED;
   }
-  if (item.version !== version) return problem("conflict");
+  // F-020: the version before a proposal request's claim is still the item's (the claim wrote it while the screen was open).
+  if (!isCurrentVersion(item, version)) return problem("conflict");
 
   const interactionId = idFromKey(send, "interaction");
   const closedHere = await confirmClosedHere(reader, interactionId);
@@ -247,7 +261,21 @@ export async function confirmCapture(
   const saved = await withIdentityLock(lockedOn, () => saveInteraction(context, decided, confirmSend));
   if ("refusal" in saved) return saved.refusal;
 
-  return confirmed(reader, interactionId, await storeKeptFiles(context, item.id, saved));
+  const attachments = await storeKeptFiles(context, item.id, saved);
+  if (saved.hasFollowUps) await finishFollowUpsNow(context, services, item.id);
+  return confirmed(reader, interactionId, attachments);
+}
+
+/**
+ * The second phase of confirm, straight after the interaction is saved (ADR-F020-04). Whatever happens here the confirm has
+ * succeeded: an item it could not finish is finished by a later run. A run that is already going for this user is left alone.
+ */
+async function finishFollowUpsNow(context: ConfirmContext, services: RegisterDoorServices, itemId: string): Promise<void> {
+  try {
+    await runFollowUps({ reader: context.reader, securityEvents: context.securityEvents, now: context.now, services }, itemId);
+  } catch {
+    // Left for the next run: the item still says `confirming`.
+  }
 }
 
 /** Stores what it can of the kept files now. The interaction is saved whatever happens here (FR-024). */

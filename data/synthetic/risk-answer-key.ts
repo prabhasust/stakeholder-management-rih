@@ -37,6 +37,8 @@ export interface RiskAnswerKeyInputs {
   users: readonly SeededHubUserEntry[];
   /** The risks earlier features seeded: the register lists them too (FR-026 item 4). */
   earlierRiskItems: readonly PackItem[];
+  /** The link rows that point at those risks (F-026's links, for one). */
+  earlierLinkItems?: readonly PackItem[];
   hiddenFields: readonly string[];
 }
 
@@ -48,12 +50,19 @@ const REFUSED_CONFIGURATION: ConfigurationId = "band-without-level";
 const EDIT_ANY_ROLES = ["se_lead", "data_steward"];
 const CLEAR_NOTE = "The matter was resolved.";
 
-const listedOfItem = (item: PackItem): Listed => {
+/** A risk another feature seeded, as the register reads it: its escalation and the links that point at it come from the items given. */
+const listedOfItem = (item: PackItem, linkItems: readonly PackItem[] = []): Listed => {
   const row = item.mockSeedForm;
+  const escalated = row.srih_escalated === true;
+  const links = linkItems.filter((link) => link.mockSeedForm._srih_artefact_value === row.srih_riskid).map((link) => ({
+    id: String(link.mockSeedForm.srih_linkid), number: 0, linkCaseId: "", personId: String(link.mockSeedForm._srih_person_value),
+    roleId: String(link.mockSeedForm._srih_role_value), scope: link.scope, sensitivity: link.sensitivity, daysBeforeT: 0,
+  }));
   return {
     id: String(row.srih_riskid), title: String(row.srih_title), likelihood: Number(row.srih_likelihood), consequence: Number(row.srih_consequence),
     rating: Number(row.srih_rating), status: row.srih_status === "closed" ? "closed" : "open", archived: row.statecode === 1,
-    ownerId: String(row._srih_responsibleperson_value), categoryId: null, scope: item.scope, sensitivity: item.sensitivity, escalation: null, links: [],
+    ownerId: String(row._srih_responsibleperson_value), categoryId: null, scope: item.scope, sensitivity: item.sensitivity, links,
+    escalation: escalated ? { level: String(row.srih_escalatedto) as Level, byId: String(row._srih_escalatedby_value), on: String(row.srih_escalatedon) } : null,
   };
 };
 
@@ -64,7 +73,7 @@ export function createRiskAnswerKey(inputs: RiskAnswerKeyInputs): RiskAnswerKey 
   const { layout } = inputs;
   const { userIds, matrices, contacts } = layout;
   const users = new Map(inputs.users.map((user) => [user.hubUserId, user]));
-  const listed: Listed[] = [...layout.risks, ...inputs.earlierRiskItems.map(listedOfItem)];
+  const listed: Listed[] = [...layout.risks, ...inputs.earlierRiskItems.map((item) => listedOfItem(item, inputs.earlierLinkItems))];
   const riskOf = (caseId: string) => layout.risks.find((risk) => risk.caseId === caseId)!;
 
   const sees = (userId: string, entitySet: string, scope: string, sensitivity: Sensitivity) => userSeesRecord(users.get(userId)!, entitySet, scope, sensitivity);

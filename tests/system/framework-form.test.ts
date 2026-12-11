@@ -7,7 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { resolveSeededUserId, seededUsers } from "../../data/synthetic/seeded-users";
-import { ROLE_RIGHTS, type RoleId } from "../../packages/access-model";
+import { grantCoversTable, ROLE_RIGHTS, type RoleId } from "../../packages/access-model";
 import { frameworkKey } from "../helpers/framework-key";
 import { callBackend, listDoor, recordDoor, type DoorReply, type RecordView } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
@@ -40,13 +40,28 @@ const changeCalls = (on: StartedSystem, requestIds?: readonly string[]) => on.re
   entry.outcome.startsWith("writeRecord:") && entry.fieldNames.includes("srih_title")
   && (requestIds === undefined || requestIds.includes(entry.requestIdentifier)));
 
+/**
+ * The key user and issue the first search found. The backend allows 120 requests a minute from one address (DG-23), and
+ * a search reads every issue of each key user before the first editor: since F-026 that is 19 reads, and this file
+ * searches seven times. Later calls read only the remembered issue again, for its current version.
+ */
+let foundEditor: { user: string; id: string } | undefined;
+
 /** A key user and an issue they may edit, found through the read door's allowedActions. */
 async function editorAndIssue(on: StartedSystem): Promise<{ user: string; token: string; record: RecordView }> {
+  if (foundEditor !== undefined) {
+    const token = await on.tokenFor(foundEditor.user);
+    const reply = await recordDoor(on, token, "issue", foundEditor.id, ["title"]);
+    if (reply.status === 200 && (reply.body as RecordView).allowedActions.includes("edit")) return { user: foundEditor.user, token, record: reply.body };
+  }
   for (const entry of frameworkKey().lists.find((list) => list.table === "issue")!.users) {
     const token = await on.tokenFor(entry.user);
     for (const { id } of entry.visible.slice(0, 40)) {
       const reply = await recordDoor(on, token, "issue", id, ["title"]);
-      if (reply.status === 200 && (reply.body as RecordView).allowedActions.includes("edit")) return { user: entry.user, token, record: reply.body };
+      if (reply.status === 200 && (reply.body as RecordView).allowedActions.includes("edit")) {
+        foundEditor = { user: entry.user, id };
+        return { user: entry.user, token, record: reply.body };
+      }
     }
   }
   throw new Error("No key user may edit any of the issues they see.");
@@ -56,7 +71,7 @@ async function editorAndIssue(on: StartedSystem): Promise<{ user: string; token:
 async function viewOnlyUserAndIssue(on: StartedSystem): Promise<{ token: string; record: RecordView }> {
   const viewOnly = seededUsers().find((user) =>
     user.roles.some((role) => BUSINESS_VIEW_ROLES.includes(role))
-    && !user.roles.some((role) => ROLE_RIGHTS[role as RoleId].edit.some((grant) => grant.kindClass === "business")));
+    && !user.roles.some((role) => ROLE_RIGHTS[role as RoleId].edit.some((grant) => grant.kindClass === "business" && grantCoversTable(grant, undefined))));
   if (!viewOnly) throw new Error("No seeded user is view-only on business records.");
   const token = await on.tokenFor(viewOnly.hubUserId);
   const page = await listDoor(on, token, "issue", { fields: ["title"], pageSize: 1 });

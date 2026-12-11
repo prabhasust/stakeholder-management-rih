@@ -104,13 +104,16 @@ test("FR-030 a failed confirm keeps what was entered, and so does a changed item
 test("CAP-10 a confirm saves one interaction and takes the item out of the inbox", async ({ page }) => {
   await offerNoMeetings(page);
   await openSaved(page);
+  // Pack 2.17.0 (F-020) seeds more items into this user's inbox, so the test counts what is left instead of expecting none.
+  const inbox = page.getByRole("listbox", { name: "Items to confirm" }).getByRole("option");
+  const before = await inbox.count();
   await completeThePeople(page);
   await page.getByLabel("Sensitivity (Required)").selectOption("general");
   await page.getByRole("button", { name: "Confirm and save" }).click();
 
   await expect(page.getByText("Saved as an interaction.")).toBeVisible();
-  await expect(page.getByRole("option")).toHaveCount(0);
-  await expect(page.getByTestId("header-place-capture-inbox")).toBeEmpty();
+  await expect(inbox).toHaveCount(before - 1);
+  await expect(page.getByTestId("header-place-capture-inbox")).toContainText(String(before - 1));
   await page.getByRole("link", { name: "Open the interaction" }).click();
   await expect(page.getByTestId("page-title")).toHaveText("Interaction");
 });
@@ -118,6 +121,9 @@ test("CAP-10 a confirm saves one interaction and takes the item out of the inbox
 test("FR-017 Discard asks first, then removes the item", async ({ page }) => {
   await offerNoMeetings(page);
   await openSaved(page);
+  // Pack 2.17.0 (F-020) seeds more items into this user's inbox, so the test counts what is left instead of expecting an empty inbox.
+  const inbox = page.getByRole("listbox", { name: "Items to confirm" }).getByRole("option");
+  const before = await inbox.count();
   await page.getByRole("button", { name: "Discard" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("Discard this item? Nothing from it will be kept.");
@@ -126,7 +132,7 @@ test("FR-017 Discard asks first, then removes the item", async ({ page }) => {
 
   await page.getByRole("button", { name: "Discard" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Discard" }).click();
-  await expect(page.getByText("Nothing to confirm.", { exact: false })).toBeVisible();
+  await expect(inbox).toHaveCount(before - 1);
 });
 
 test("TS-07 Add person opens the register's form, and the new person joins the review with what was typed kept", async ({ page }) => {

@@ -14,3 +14,14 @@ export const AI_ENABLED_FIELDS: readonly AiEnabledField[] = ["summary", "sentime
 export function isAiEnabledField(table: string, column: string): boolean {
   return AI_ENABLED_FIELDS.some((field) => field.table === table && field.column === column);
 }
+
+export type FieldModeWord = "off" | "suggest";
+
+/**
+ * The mode of a field that has no row. F-019 read `suggest` for every field; F-020 makes sentiment the one exception, `off`,
+ * until a person has switched it on after the privacy review (SM-01, Q4). One function, so the route that reads a mode and
+ * the door that asks the assistant cannot disagree about what "no row" means.
+ */
+export function defaultModeOf(table: string, column: string): FieldModeWord {
+  return table === "capture-item" && column === "sentiment" ? "off" : "suggest";
+}

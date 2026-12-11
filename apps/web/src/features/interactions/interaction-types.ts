@@ -516,10 +516,7 @@ export interface components {
             fromName?: string;
             organiserName?: string;
             documentType?: string;
-            /**
-             * Format: uri
-             * @description The source system's own link
-             */
+            /** @description For a document source, the hub document page /documents/{driveId}/{itemId} (F-024 CR-F024-06). Otherwise the source system's own link, https only (G3 item 2); null in simulated mode when the mock gives none. */
             openUrl?: string | null;
             /** @description source_not_yours only. */
             ownerName?: string;
