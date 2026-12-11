@@ -221,7 +221,7 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "admin-success-measures") return send("GET", "/api/v1/admin/success-measures", token);
   if (door === "admin-reference-retired") return send("GET", "/api/v1/register/reference-values/role?includeRetired=true", token);
   if (door === "admin-access-report") return send("GET", "/bff/v1/security/access-report", token);
-  return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
+  return send("GET", "/api/v1/register/reference-values/category?pageSize=100", token);
 }
 
 /**
