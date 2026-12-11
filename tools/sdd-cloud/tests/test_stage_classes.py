@@ -21,7 +21,7 @@ CONFIG = load_config(REPO_ROOT / "sdd-cloud.yaml")
 
 def launched_workflows() -> list[str]:
     """The workflow files the driver starts as a feature's (or pseudo-feature's) run."""
-    lines = [line for line in (REPO_ROOT / "tools" / "sdd.py").read_text().splitlines() if "launch(" in line]
+    lines = [line for line in (REPO_ROOT / CONFIG.driver).read_text().splitlines() if "launch(" in line]
     return sorted({name for line in lines for name in re.findall(r'"(sdd-[a-z-]+\.yml)"', line)})
 
 
