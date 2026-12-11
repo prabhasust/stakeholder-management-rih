@@ -22,7 +22,7 @@ const EXPECTED_SUPPORT_ADMINS_WITHOUT_SCOPE = 2;
 const GENERATION_PLAN_PATH = "data/synthetic/config/local-generation-plan.json";
 const SYS_010_CONNECTOR_ID = "CON-12";
 const EXPECTED_FIXTURES_PER_MOCK = 2;
-const MOCKS = ["sys-010", "sys-011", "sys-012"] as const;
+const MOCKS = ["sys-010", "sys-011", "sys-012", "sys-020"] as const;
 
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;

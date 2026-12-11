@@ -27,6 +27,8 @@ const OUTLOOK_PART_FOR_SEED: Record<string, string> = {
   "sys-017": "saas-product-mock",
   // F-037 (CR-F037-04): the feeds and portal seeds are served by their own parts.
   "sys-013": "public-feeds-mock", "sys-023": "consultation-portal-mock",
+  // F-040: the messaging seed is served by its own part.
+  "sys-020": "messaging-mock",
 };
 const partForSeed = (seed: string) => OUTLOOK_PART_FOR_SEED[seed] ?? `mock-${seed.toUpperCase()}`;
 const start = (lines: string[] = []) => startSystem({ write: (line) => lines.push(line), outputFolder: mkdtempSync(join(tmpdir(), "f043-start-")) });
