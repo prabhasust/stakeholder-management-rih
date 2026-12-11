@@ -98,6 +98,63 @@ export function isReminderCheckCallContext(context: unknown): context is Reminde
     && (context as ReminderCheckCallContext).identity?.kind === "service";
 }
 
+// ----- F-020 CR-F020-01 / RS-28: the AI Suggestion log writer's context (DEC-F020-02, ADR-F020-05) -----
+
+const AI_LOG_WRITER_MARK: unique symbol = Symbol("record-store-ai-log-writer-call");
+
+/**
+ * The `ai-suggestion-log-writer` calling. It writes rows of the AI Suggestion log and nothing else: a user's token never
+ * writes that log, and this identity reads no record (RS-28a to RS-28d). Like the other service contexts it has a private
+ * mark, so a user's context cannot be passed where this is asked for.
+ */
+export interface AiLogWriterCallContext {
+  readonly [AI_LOG_WRITER_MARK]: true;
+  identity: ConnectorIdentity & { kind: "service" };
+  /** The writer identity's own token (a run-bound mock token in simulated mode). Never logged. */
+  aiLogWriterToken: string;
+  requestContext: RequestContext;
+}
+
+export function createAiLogWriterCallContext(reference: string, aiLogWriterToken: string, requestContext: RequestContext): AiLogWriterCallContext {
+  return { [AI_LOG_WRITER_MARK]: true, identity: { kind: "service", reference }, aiLogWriterToken, requestContext };
+}
+
+/** Whether a context was made by createAiLogWriterCallContext (a cast is not). */
+export function isAiLogWriterCallContext(context: unknown): context is AiLogWriterCallContext {
+  return typeof context === "object" && context !== null && (context as AiLogWriterCallContext)[AI_LOG_WRITER_MARK] === true
+    && (context as AiLogWriterCallContext).identity?.kind === "service";
+}
+
+/** One row of the AI Suggestion log as the writer creates it: no outcome, and no scope or level (the store copies the item's). */
+export interface NewAiSuggestionRow {
+  /** Made by the caller from the item, the request and the row's place, so a retried write never doubles a row. */
+  id: string;
+  targetRecord: string;
+  field: string;
+  suggestedValue: string;
+  sources: string;
+  time: string;
+  user: string;
+}
+
+/**
+ * What the writer sets on one row when the item is closed (RS-28b): its outcome, once. `targetRecord` moves the row to the
+ * record the same confirm made, and `emptied` clears the value and the sources; the store allows that only with `rejected`.
+ */
+export interface AiSuggestionOutcome {
+  id: string;
+  action: "accepted" | "edited" | "rejected";
+  targetRecord?: string;
+  emptied?: boolean;
+}
+
+/** The writer's operations of CON-08. The rows of one call are written together, all or none. */
+export interface AiLogWriterPort {
+  createAiSuggestionRows(context: AiLogWriterCallContext, rows: NewAiSuggestionRow[]): Promise<ConnectorResult<{ written: number }>>;
+  /** The outcome set of a confirm, and the dismissal set of a dismiss (at most 52 rows). */
+  setAiSuggestionOutcomes(context: AiLogWriterCallContext, outcomes: AiSuggestionOutcome[]): Promise<ConnectorResult<{ written: number }>>;
+}
+
 /** What step 1 of the reminder read gives for one commitment: facts only, never a title, description, note, link or history. */
 export interface ReminderFacts {
   id: string;

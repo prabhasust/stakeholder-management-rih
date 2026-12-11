@@ -30,6 +30,7 @@ import {
   isAuditCallContext, isDirectorySyncCallContext, type AuditCallContext, type ChangeSetResult, type ChangeSetWrite,
   type DirectorySyncCallContext, type HierarchyPageQuery, type InternalPersonFields, type RegisterStorePort,
   isReminderCheckCallContext, type ReminderCheckCallContext, type ReminderCheckPort, type ReminderFacts,
+  isAiLogWriterCallContext, type AiLogWriterCallContext, type AiLogWriterPort, type AiSuggestionOutcome, type NewAiSuggestionRow,
 } from "./port";
 import type { RecordStoreConnectorSettings } from "./settings";
 import { interpretVendorReply, type VendorReply } from "./vendor-errors";
@@ -48,6 +49,8 @@ const FIXED_AT_CREATION = ["scope", "sensitivity"];
 /** F-014 (ADR-F014-02): a change set holds 2 to 10 writes; F-016 (CR-F016-01 F) raises that to 60. */
 const MIN_CHANGE_SET_WRITES = 2;
 const MAX_CHANGE_SET_WRITES = 60;
+/** F-020 (data-model 5.1): one proposal holds at most 52 rows, so its change set stays below the store's 60. */
+const MAX_AI_LOG_ROWS = 52;
 /** The most pages of related rows one call follows (100 rows a page): more than an interaction's topics, or its 250 documents. */
 const MAX_RELATED_PAGES = 10;
 /** F-021 RS-23: the step 1 columns of the reminder read, and the setting row it reads (ADR-F021-07). */
@@ -83,7 +86,7 @@ function requireWithin(value: number | undefined, minimum: number, maximum: numb
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
 export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
 
-export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort {
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort, AiLogWriterPort {
   private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
@@ -711,6 +714,62 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       const version = reply.headers.etag;
       if (!id || typeof version !== "string") return refuse();
       return { id, version };
+    });
+  }
+
+  // ----- F-020 CR-F020-01 / RS-28: the AI Suggestion log writer -----
+
+  /**
+   * Creates the rows of one proposal, all or none: one row on its own, two or more as one change set. Any context but one
+   * made by createAiLogWriterCallContext is refused `not_allowed` before a request is built, and outside simulated mode the
+   * writer is `unavailable` until a person has run T-SBX-03 against the real store (WVR-F020-01).
+   */
+  public async createAiSuggestionRows(context: AiLogWriterCallContext, rows: NewAiSuggestionRow[]): Promise<ConnectorResult<{ written: number }>> {
+    const refusal = !isAiLogWriterCallContext(context) ? makeFailure("not_allowed") : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked("createAiSuggestionRows", context, refusal, async () => {
+      requireWithin(rows?.length, 1, MAX_AI_LOG_ROWS, "rows");
+      const sender: CallContext = { identity: context.identity, userToken: context.aiLogWriterToken, requestContext: context.requestContext };
+      const writes = rows.map(({ id, ...fields }): ChangeSetWrite => ({ action: "create", table: "ai-suggestion", id, fields }));
+      if (writes.length === 1) {
+        const [{ id, fields }] = writes as Array<Extract<ChangeSetWrite, { action: "create" }>>;
+        const body = toWriteBody("ai-suggestion", this.approvedFields("ai-suggestion", fields));
+        await this.write(sender, "ai-suggestion", id, {
+          method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("ai-suggestion")}(${id})`, headers: { "If-None-Match": "*" }, body,
+        }, body);
+      } else {
+        const requests = writes.map((write, index) => this.changeSetRequestOf(write, index));
+        const reply = await this.guarded(isRepeatableForWrite, () => this.attempt(sender, { method: "POST", path: `${DATA_API_PATH}/$batch`, body: { requests } }));
+        this.checkAgainstContract("ChangeSetResponse", reply.body);
+      }
+      return { written: rows.length };
+    });
+  }
+
+  /**
+   * Sets the outcome of rows of the log, all or none (RS-28b). `If-Match: *` says "a row that is there": the writer reads no
+   * row (RS-28d), so it holds no version, and a write must never create a row it names. The store refuses a row whose outcome
+   * is already set (409), so a second set changes nothing. Guarded like the create: a context made by createAiLogWriterCallContext
+   * and simulated mode only, until a person has run T-SBX-03 (WVR-F020-01).
+   */
+  public async setAiSuggestionOutcomes(context: AiLogWriterCallContext, outcomes: AiSuggestionOutcome[]): Promise<ConnectorResult<{ written: number }>> {
+    const refusal = !isAiLogWriterCallContext(context) ? makeFailure("not_allowed") : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked("setAiSuggestionOutcomes", context, refusal, async () => {
+      requireWithin(outcomes?.length, 1, MAX_AI_LOG_ROWS, "outcomes");
+      const sender: CallContext = { identity: context.identity, userToken: context.aiLogWriterToken, requestContext: context.requestContext };
+      const writes = outcomes.map(({ id, action, targetRecord, emptied }): ChangeSetWrite => ({
+        action: "update", table: "ai-suggestion", id, version: "*",
+        changes: { action, ...(targetRecord !== undefined && { targetRecord }), ...(emptied && { suggestedValue: "", sources: "" }) },
+      }));
+      if (writes.length === 1) {
+        const [{ id, changes }] = writes as Array<Extract<ChangeSetWrite, { action: "update" }>>;
+        const body = toWriteBody("ai-suggestion", this.approvedFields("ai-suggestion", changes));
+        await this.write(sender, "ai-suggestion", id, { method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("ai-suggestion")}(${id})`, headers: { "If-Match": "*" }, body }, body);
+      } else {
+        const requests = writes.map((write, index) => this.changeSetRequestOf(write, index));
+        const reply = await this.guarded(isRepeatableForWrite, () => this.attempt(sender, { method: "POST", path: `${DATA_API_PATH}/$batch`, body: { requests } }));
+        this.checkAgainstContract("ChangeSetResponse", reply.body);
+      }
+      return { written: outcomes.length };
     });
   }
 

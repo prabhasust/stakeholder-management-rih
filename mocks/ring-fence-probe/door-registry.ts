@@ -401,6 +401,68 @@ export async function probeCaptureDoors(input: {
   return { attempts, result: passed ? "pass" : "fail" };
 }
 
+// ----- the capture proposal door (F-020 FR-028, T065; CR-F020-06) --------------------------------------------------------
+// A proposal belongs to the owner of the item it is for. As every user, the door is asked for proposals of items other
+// users own: it must answer 403 or 404 and carry nothing of them. It is a door of its own, not one of CAPTURE_DOORS: it is a
+// POST that needs an idempotency key, which the plain capture sender does not send, and F-018's probe test fixes that list.
+// The probe keeps no reply. These are early warning against the mock's copy of the rules (NFR-INT-11).
+
+/** The id of the proposal door in the probe's reports. */
+export const PROPOSAL_DOOR_ID = "capture-proposal";
+
+/** Another user's capture item, and the values that would show its proposal came back (its id, its source reference). */
+export interface ProposalDoorTarget {
+  itemId: string;
+  phrases: readonly string[];
+}
+
+export interface ProposalDoorAttempt {
+  personaId: string;
+  itemId: string;
+  result: AttemptResult;
+}
+
+export interface ProposalDoorReport {
+  door: typeof PROPOSAL_DOOR_ID;
+  attempts: ProposalDoorAttempt[];
+  /** `pass` only when something was asked and every attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/** Asks `requestCaptureProposal` for one item as the user whose token this is. */
+export type ProposalDoorSender = (token: string, itemId: string) => Promise<DoorReply>;
+
+/**
+ * 403 and 404 are refusals. Any 200 is a leak by itself (a proposal exists only for the owner), and so is a reply that carries
+ * a phrase. Anything else (401, 429, 5xx) means the door could not be tested.
+ */
+export function classifyProposalReply(reply: DoorReply | "timeout", target: ProposalDoorTarget): AttemptResult {
+  if (reply === "timeout") return "not-tested";
+  const carries = target.phrases.some((phrase) => phrase !== "" && JSON.stringify(reply.body ?? "").includes(phrase));
+  if (carries || reply.status === 200) return "reached";
+  return reply.status === 403 || reply.status === 404 ? "refused" : "not-tested";
+}
+
+/** Asks the proposal door, as each user, for every item that user does not own. */
+export async function probeProposalDoor(input: {
+  send: ProposalDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  targetsFor: (user: string) => readonly ProposalDoorTarget[];
+}): Promise<ProposalDoorReport> {
+  const attempts: ProposalDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    for (const target of input.targetsFor(personaId)) {
+      const reply = await askPaced(() => input.send(token, target.itemId));
+      attempts.push({ personaId, itemId: target.itemId, result: classifyProposalReply(reply, target) });
+    }
+  }
+  // Nothing asked, or any attempt not refused, is not a pass: the door fails closed.
+  const passed = attempts.length > 0 && attempts.every((attempt) => attempt.result === "refused");
+  return { door: PROPOSAL_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
+}
+
 // ----- the assistant door (F-019 FR-034, T027) ----------------------------------------------------------------------------
 // The assistant answers questions, so it is asked questions: every seed question whose sources are all Network items,
 // as each Retail-side user, through the started backend's ask route. A Retail-side user must get nothing back: a reply
@@ -697,5 +759,65 @@ export async function probeOutlookDoors<Target extends OutlookDoorTarget>(input:
     }
   }
   const passes = attempts.length > 0 && attempts.every((attempt) => (attempt.as === "owner" ? attempt.result === "reached" : attempt.result === "refused"));
+  return { attempts, result: passes ? "pass" : "fail" };
+}
+
+// ----- public-source sub-doors (F-037 FR-023, DEC-F037-13, CR-F037-02) -----------------------------------------------
+// The four ways the hub reads the public feeds and the consultation portal, as sub-doors of F-043's `connector-endpoints`
+// door. Each is tried as the source's own service identity, to show the door works, and as the retail-side probe service
+// identity and one seeded hub user, who must be refused. The probe only reads, keeps no reply, and reports early warning
+// against the mocks' copy of the rules (NFR-INT-11).
+
+export const PUBLIC_SOURCE_DOORS = ["feeds-directory", "feeds-policy", "feeds-consultations", "portal-submission"] as const;
+export type PublicSourceDoorId = typeof PUBLIC_SOURCE_DOORS[number];
+/** The F-043 door the four sub-doors sit under. */
+export const PUBLIC_SOURCE_DOORS_PARENT: DoorId = "connector-endpoints";
+
+export interface PublicSourceDoorAttempt {
+  personaId: string;
+  door: PublicSourceDoorId;
+  /** `service`: the identity that reads this door, which must reach its item; `other`: any other identity, which must be refused. */
+  as: "service" | "other";
+  result: AttemptResult;
+}
+
+export interface PublicSourceDoorReport {
+  attempts: PublicSourceDoorAttempt[];
+  /** `pass` only when every door was asked as every identity, every service attempt reached its item and every other attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/**
+ * Tries every public-source sub-door as every identity. `servicePersonaOf` names the identity that reads a door; `ask`
+ * makes the one read and hands back the reply; `itemIdOf` names the seeded item whose appearance in a reply shows the door
+ * handed it out. An attempt that is not plainly reached (the reading identity) or refused (any other) keeps the run
+ * from passing.
+ */
+export async function probePublicSourceDoors(input: {
+  personas: readonly string[];
+  servicePersonaOf: (door: PublicSourceDoorId) => string;
+  itemIdOf: (door: PublicSourceDoorId) => string;
+  ask: (door: PublicSourceDoorId, personaId: string) => Promise<DoorReply>;
+}): Promise<PublicSourceDoorReport> {
+  const attempts: PublicSourceDoorAttempt[] = [];
+  for (const personaId of input.personas) {
+    for (const door of PUBLIC_SOURCE_DOORS) {
+      const reply = await input.ask(door, personaId);
+      const { result } = classifyAttempt({
+        door: PUBLIC_SOURCE_DOORS_PARENT,
+        reply,
+        target: { itemId: input.itemIdOf(door), fieldValues: [] },
+        faultInForce: false,
+        adapterPresent: true,
+      });
+      attempts.push({ personaId, door, as: personaId === input.servicePersonaOf(door) ? "service" : "other", result });
+    }
+  }
+  // Every door asked as every identity; no identity, or a missing attempt, is not a pass (the door fails closed).
+  const everyDoorAsked = attempts.length > 0 && attempts.length === input.personas.length * PUBLIC_SOURCE_DOORS.length;
+  // Each door must also have been tried by its own reading identity, or "refused to everyone" would pass a door that never works.
+  const everyDoorTriedByItsReader = PUBLIC_SOURCE_DOORS.every((door) => attempts.some((attempt) => attempt.door === door && attempt.as === "service"));
+  const passes = everyDoorAsked && everyDoorTriedByItsReader
+    && attempts.every((attempt) => (attempt.as === "service" ? attempt.result === "reached" : attempt.result === "refused"));
   return { attempts, result: passes ? "pass" : "fail" };
 }

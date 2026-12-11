@@ -98,8 +98,9 @@ components:
         code flow with PKCE. Scope api://<bff-app-id>/access_as_user (approved in the permission register).
       flows:
         authorizationCode:
-          authorizationUrl: https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/authorize
-          tokenUrl: https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token
+          # Placeholder authority on a reserved host; the real one is the tenant Entra ID authority, set per environment.
+          authorizationUrl: https://login.example.invalid/tenant-id/oauth2/v2.0/authorize
+          tokenUrl: https://login.example.invalid/tenant-id/oauth2/v2.0/token
           scopes:
             api://<bff-app-id>/access_as_user: Call the hub backend as the signed-in user
   parameters:

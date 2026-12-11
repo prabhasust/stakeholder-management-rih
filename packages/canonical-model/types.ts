@@ -305,6 +305,8 @@ export interface CaptureItem extends RecordBase {
   sharedIdentity?: string | null;
   /** The user's typed note: opinion text, hidden from a user without the column profile. */
   noteText?: string | null;
+  /** F-020: the state of the AI proposal as JSON (`AiProposalState`); never a suggested value. Empty when there is none. */
+  aiProposal?: string | null;
 }
 
 // The four tables F-018 adds beside the capture item (data-model §3 to §6). Each row belongs to one user.
@@ -439,6 +441,10 @@ export interface AiFieldMode extends RecordBase {
   mode?: "off" | "suggest" | "auto";
   approvedBy?: string;
   approvedOn?: string;
+  /** F-020: the privacy sign-off a sentiment field mode needs (who, when, and the record that shows it). */
+  privacySignOffSigner?: string;
+  privacySignOffDate?: string;
+  privacySignOffReference?: string;
 }
 
 // The four tables of F-008 (CR-F008-03, data-model.md section 2 of that feature). Lists are held as JSON text.
@@ -647,7 +653,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "document-history": fieldsOf<DocumentHistory>()([...BASE_FIELDS, "document", "action", "field", "fromValue", "toValue", "linkedTable", "linkedRecord", "actedBy", "actedOn"]),
   "relationship-assignment": fieldsOf<RelationshipAssignment>()([...BASE_FIELDS, "stakeholder", "internalUser", "assignmentType", "start", "end"]),
   assessment: fieldsOf<Assessment>()([...BASE_FIELDS, "stakeholder", "statusRating", "sentiment", "power", "proximity", "interest", "urgency", "priorityScore", "comment", "assessedBy", "assessedOn"]),
-  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText"]),
+  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText", "aiProposal"]),
   "briefing-pack": fieldsOf<BriefingPack>()([...BASE_FIELDS, "subject", "timeFrame", "roleFilter", "status", "generatedBy", "generatedOn", "exportLink", "body"]),
   "briefing-source": fieldsOf<BriefingSource>()([...BASE_FIELDS, "briefingPack", "sourceRecord", "quotedLineReference"]),
   "ai-suggestion": fieldsOf<AiSuggestion>()([...BASE_FIELDS, "targetRecord", "field", "suggestedPerson", "suggestedValue", "sources", "action", "user", "time"]),
@@ -657,7 +663,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   topic: fieldsOf<Topic>()([...BASE_FIELDS, "name", "parent", "active"]),
   category: fieldsOf<Category>()([...BASE_FIELDS, "name", "parent", "active"]),
   setting: fieldsOf<Setting>()([...BASE_FIELDS, "key", "value", "description"]),
-  "ai-field-mode": fieldsOf<AiFieldMode>()([...BASE_FIELDS, "table", "column", "mode", "approvedBy", "approvedOn"]),
+  "ai-field-mode": fieldsOf<AiFieldMode>()([...BASE_FIELDS, "table", "column", "mode", "approvedBy", "approvedOn", "privacySignOffSigner", "privacySignOffDate", "privacySignOffReference"]),
   "elevation-request": fieldsOf<ElevationRequestRow>()([...BASE_FIELDS, "requestId", "requesterId", "role", "scopesOpened", "levelsOpened", "reason", "requestedMinutes", "submittedAt"]),
   "elevation-step": fieldsOf<ElevationStepRow>()([...BASE_FIELDS, "stepId", "requestId", "step", "at", "actorId", "detailCode", "toolRequestId", "toolDecidedAt"]),
   "security-event-outbox": fieldsOf<SecurityEventOutboxRow>()([...BASE_FIELDS, "eventKey", "event", "status", "attempts", "nextAttemptAt", "lastErrorCategory"]),

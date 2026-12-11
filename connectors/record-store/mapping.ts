@@ -259,6 +259,30 @@ export function knownClassOf(table: TableName, field: string): string | undefine
   return mappingOf(table).fields.get(field)?.dataClass;
 }
 
+// F-020 CR-F020-01 (data-model 3.1): the class of an AI suggestion's value, fixed for each target field. Every capture-item
+// field the AI proposes is restricted (as `proposedSummaryAndFields` is) except sentiment, which is an opinion.
+const SUGGESTED_VALUE_CLASSES: Record<string, string> = {
+  "capture-item:sentiment": "opinion",
+  "interaction:sentiment": "opinion",
+  "interaction:summary": "sensitive",
+  "interaction:topics": "general-personal",
+  "interaction:organisations": "general-personal",
+  "link:people": "general-personal",
+  "link:roles": "general-personal",
+  "commitment:deadlines": "general",
+};
+const CAPTURE_ITEM_FIELDS = ["summary", "topics", "people", "organisations", "roles", "deadlines"];
+
+/**
+ * The class of the value of an AI suggestion about `field` of a record in `targetTable`, or nothing for a pair the
+ * model does not list. A caller that gets nothing must not store the value: it has no class to be filtered by.
+ */
+export function suggestedValueClassOf(targetTable: string, field: string): string | undefined {
+  const listed = SUGGESTED_VALUE_CLASSES[`${targetTable}:${field}`];
+  if (listed) return listed;
+  return targetTable === "capture-item" && CAPTURE_ITEM_FIELDS.includes(field) ? "restricted" : undefined;
+}
+
 /** True when the table has the field and a caller may send it. */
 export function isWritableField(table: TableName, field: string): boolean {
   return mappingOf(table).fields.get(field)?.writeColumn !== undefined;

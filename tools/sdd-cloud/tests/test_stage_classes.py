@@ -21,7 +21,7 @@ CONFIG = load_config(REPO_ROOT / "sdd-cloud.yaml")
 
 def launched_workflows() -> list[str]:
     """The workflow files the driver starts as a feature's (or pseudo-feature's) run."""
-    lines = [line for line in (REPO_ROOT / "tools" / "sdd.py").read_text().splitlines() if "launch(" in line]
+    lines = [line for line in (REPO_ROOT / CONFIG.driver).read_text().splitlines() if "launch(" in line]
     return sorted({name for line in lines for name in re.findall(r'"(sdd-[a-z-]+\.yml)"', line)})
 
 
@@ -80,6 +80,11 @@ def test_every_classified_stage_can_happen():
     ("retry:review-pr", "heavy"),          # the pr review runs the full test suite once
     ("retry:implement-2", "heavy"),
     ("retry:round2-needed", "heavy"),      # may start round 2's build
+    # DEC-SDDC-PR80-01 (11 Dec 2026): a retry in round 3's block re-runs the whole block, which builds (T102)
+    ("retry:round3-needed", "heavy"),
+    ("retry:implement-3", "heavy"),
+    ("retry:below-80-accepted", "heavy"),
+    ("retry:pr-ready", "heavy"),
     ("revise:convergence", "heavy"),       # after the revision, round 2 builds
     ("revise:constitution", "light"),
 ])

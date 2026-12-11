@@ -6,6 +6,11 @@ import { RecordsProblem } from "../../shared/records/records-client";
 import { useSave } from "../../shared/records/useSave";
 import { Callout } from "../../shared/theme-components/Callout";
 import { useTypeChoices } from "../interactions/useTypeChoices";
+import { nameOfValue, waitingValues } from "./ai/ai-confirm-part";
+import { AI_WORDS } from "./ai/ai-capture-messages";
+import { isShown, summaryOf } from "./ai/proposal-values";
+import { valueElementId } from "./ai/ProposalPanel";
+import type { ProposalLoad } from "./ai/useProposal";
 import type { CaptureClient, CaptureReviewView, CaptureSourceView } from "./capture-client";
 import { announceInboxChanged } from "./capture-events";
 import { confirmDownWords, ITEM_CHANGED, refusalWords, REVIEW_WORDS } from "./capture-messages";
@@ -19,6 +24,8 @@ interface ReviewEditorProps {
   review: CaptureReviewView;
   source: CaptureSourceView | undefined;
   matchingSwitchedOn: boolean;
+  /** F-020: the AI proposal, asked for by the page so that its header can say "AI suggestion". */
+  proposal: ProposalLoad;
   /** Reads the item again after the hub said it had changed. */
   readAgain: () => Promise<void>;
   onSaved: (interactionId: string) => void;
@@ -27,12 +34,13 @@ interface ReviewEditorProps {
 
 const DISMISS_FIRST_MARKS = ["automatic_reply", "no_known_stakeholder", "meeting_cancelled"];
 
-export function ReviewEditor({ client, review, source, matchingSwitchedOn, readAgain, onSaved, onDiscarded }: ReviewEditorProps) {
+export function ReviewEditor({ client, review, source, matchingSwitchedOn, proposal, readAgain, onSaved, onDiscarded }: ReviewEditorProps) {
   const types = useTypeChoices();
   const { state, save } = useSave();
   const [values, setValues] = useState(() => initialValuesOf(review));
   const [problems, setProblems] = useState<Partial<Record<RequiredField, string>>>({});
   const [rolesChecked, setRolesChecked] = useState(false);
+  const [aiChecked, setAiChecked] = useState(false);
   const controls = useRef<FieldControls>({});
   const original = useRef<HTMLDivElement>(null);
 
@@ -42,6 +50,12 @@ export function ReviewEditor({ client, review, source, matchingSwitchedOn, readA
   const filesNotListed = opened === undefined ? review.filesNotListedCount ?? 0 : 0;
   const sourceGone = source?.outcome === "source_gone" || review.marks.includes("source_gone");
   const needingRole = peopleNeedingRole(values.rows);
+  // The original marks the parts the AI's summary used (FR-007). Only a shown proposal has a summary.
+  const proposedView = proposal.status === "settled" && isShown(proposal.view) ? proposal.view : undefined;
+  const highlights = proposedView === undefined ? [] : summaryOf(proposedView)?.spans ?? [];
+  // The values still waiting for a decision. The words appear once confirm was pressed, and go as each value is decided.
+  const waiting = proposedView === undefined ? [] : waitingValues(proposedView, values.decisions);
+  const waitingWords = aiChecked && waiting.length > 0 ? AI_WORDS.unresolved(waiting.map(nameOfValue)) : undefined;
 
   const failedEntry = state.results.find((entry) => entry.result.state === "failed");
   const failed = failedEntry?.result;
@@ -80,9 +94,16 @@ export function ReviewEditor({ client, review, source, matchingSwitchedOn, readA
     setRolesChecked(true);
     const firstAtFault = REQUIRED_FIELDS.find((name) => found[name] !== undefined);
     if (firstAtFault !== undefined) controls.current[firstAtFault]?.focus();
-    if (firstAtFault !== undefined || needingRole.length > 0) return;
+    if (firstAtFault !== undefined) return;
+    // F-020 AIC-04: every value shown needs a decision before anything is sent; the focus goes to the first one waiting.
+    setAiChecked(true);
+    if (waiting.length > 0) {
+      document.getElementById(valueElementId(waiting[0].valueId))?.querySelector("button")?.focus();
+      return;
+    }
+    if (needingRole.length > 0) return;
 
-    const body = confirmBodyOf(values, review, files, types.hiddenFields ?? []);
+    const body = confirmBodyOf(values, review, files, types.hiddenFields ?? [], proposedView);
     await sendChange("confirm", JSON.stringify([review.version, body]), async (idempotencyKey) => {
       const result = await client.confirmItem({ idempotencyKey }, review.id, review.version, body);
       announceInboxChanged();
@@ -112,12 +133,12 @@ export function ReviewEditor({ client, review, source, matchingSwitchedOn, readA
       {sourceGone && <Callout tone="amber"><span role="status">{REVIEW_WORDS.sourceGone}</span></Callout>}
       <div className="capture-cards">
         <div ref={original} tabIndex={-1} className="capture-original">
-          <SourceCard review={review} source={source} matchingSwitchedOn={matchingSwitchedOn} formIsShown={canSave} />
+          <SourceCard review={review} source={source} matchingSwitchedOn={matchingSwitchedOn} formIsShown={canSave} highlights={highlights} />
         </div>
         {canSave && (
           <ReviewForm
             review={review} values={values} setValues={setValues} types={types} files={files} filesNotListed={filesNotListed}
-            problems={problems} controls={controls.current}
+            problems={problems} controls={controls.current} proposal={proposal} onShowSource={showSource}
             peopleError={rolesChecked && needingRole.length > 0 ? REVIEW_WORDS.roleNeeded(needingRole) : undefined}
           />
         )}
@@ -129,7 +150,7 @@ export function ReviewEditor({ client, review, source, matchingSwitchedOn, readA
         onDiscard={() => void discard()}
         onReviewSource={showSource}
         busy={state.saving}
-        problem={failure}
+        problem={waitingWords ?? failure}
       />
     </>
   );

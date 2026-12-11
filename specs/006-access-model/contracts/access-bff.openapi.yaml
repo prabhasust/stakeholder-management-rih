@@ -575,6 +575,8 @@ components:
             - urn:srih:problem:not_sent
             - urn:srih:problem:payload_too_large
             - urn:srih:problem:unsupported_media_type
+            # CR-F020-02 (c) (F-020, T057): sentiment suggestions cannot be switched on outside a simulation (422).
+            - urn:srih:problem:privacy_sign_off_required
           x-data-class: general
         title: {type: string, maxLength: 200, x-data-class: general}
         status: {type: integer, x-data-class: general}

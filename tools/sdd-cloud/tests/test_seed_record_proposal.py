@@ -118,8 +118,16 @@ def seed_review_check_accepts(repo, seed_path, section, generation_id) -> bool:
             and named is not None and named.group(1) == sha((repo / seed_path).read_bytes()))
 
 
-def test_the_patch_applies_to_this_branch_or_is_already_applied():
-    assert patch_applies() or patch_applies("--reverse")
+def on_the_base() -> bool:
+    """Whether the base has this proposal: the driver has `sdd seed-record`. The owner applied it on 11 Dec 2026
+    (4e7b786bf4); the PR80 and --worktree patches then changed the same lines, so the patch text matches the driver
+    neither forward nor in reverse. The other tests here then run the real driver (T104)."""
+    driver = (REPO_ROOT / "tools" / "sdd.py").read_text()
+    return 'add("seed-record", cmd_seed_record' in driver and "def cmd_seed_record(a)" in driver
+
+
+def test_the_patch_applies_to_this_branch_or_is_on_the_base():
+    assert on_the_base() or patch_applies() or patch_applies("--reverse")
 
 
 def test_a_version_only_seed_gets_a_committed_record_that_the_seed_check_accepts(seeds, tmp_path):
