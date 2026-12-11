@@ -1,1 +1,1 @@
-{"entries":[{"order":1,"sha256":"981263868ee21aaa1e536f7df344d5d46b5415164f318942707a8e24a299723b","step":"relationship-answer-key"},{"order":2,"sha256":"44c5ca54cf6d4fa793d3b649dab0190e74ed8d3730645bfd316fce2804438cab","step":"relationship-items"}],"packVersion":"2.24.0"}
+{"entries":[{"order":1,"sha256":"b574f55dc2556d6649904e0d050eb1211406198faf8fdc5a7865f1eada165912","step":"relationship-answer-key"},{"order":2,"sha256":"44c5ca54cf6d4fa793d3b649dab0190e74ed8d3730645bfd316fce2804438cab","step":"relationship-items"}],"packVersion":"2.27.0"}

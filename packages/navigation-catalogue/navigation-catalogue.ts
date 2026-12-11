@@ -36,6 +36,7 @@ export type NavigationItemKey =
   | "home"
   | "capture-inbox"
   | "my-commitments"
+  | "feed"
   | "stakeholders"
   | "organisations"
   | "priority-map"
@@ -79,6 +80,8 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "my-work", itemKey: "home", title: "Home", path: "/", built: true },
   { groupKey: "my-work", itemKey: "capture-inbox", title: "Capture inbox", path: "/capture-inbox", built: true },
   { groupKey: "my-work", itemKey: "my-commitments", title: "Commitments", path: "/my-commitments", built: true },
+  // F-035 CR-F035-05 A (DEC-F035-COORD-01): the activity feed sits under My work, after Commitments.
+  { groupKey: "my-work", itemKey: "feed", title: "Activity feed", path: "/feed", built: true },
   { groupKey: "relationships", itemKey: "stakeholders", title: "Stakeholders", path: "/stakeholders", built: true },
   { groupKey: "relationships", itemKey: "organisations", title: "Organisations", path: "/organisations", built: true },
   { groupKey: "relationships", itemKey: "priority-map", title: "Priority map", path: "/priority-map", built: true },

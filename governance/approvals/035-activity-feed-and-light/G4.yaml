@@ -1,0 +1,12 @@
+gate: G4
+feature: 035-activity-feed-and-light
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-12"
+conditions: []
+artifacts:
+  - path: specs/035-activity-feed-and-light/tasks.md
+    sha256: "298d54de966241d737a626be7824b517c6dcc7c48f6ff5504d711c1200235230"
+notes: "Updated during implementation; re-approved at the code gate."

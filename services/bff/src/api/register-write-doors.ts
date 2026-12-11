@@ -25,6 +25,7 @@ import type { VerifiedClaims } from "../auth/token-verifier";
 import { decideAction, refusal, type Decision, type RecordFacts } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { refuse, withChangeLogged } from "../access/access-logging-steps";
+import { entriesFor, type DoorChange } from "../activity/door-entries";
 import { accessOfNamedUser, mayChangePrimaryOwner, mayOpen, newAssignment } from "../register/owners";
 import { factsOf, storeTableOf } from "../access/record-facts";
 import { likelyDuplicates } from "../register/duplicates";
@@ -236,6 +237,8 @@ async function createWithOwner(
   const writes: ChangeSetWrite[] = [
     { action: "create", table, id, fields: { ...fields, responsiblePerson: owner, verified: true, source: "hub" } },
     newAssignment(table, id, owner, "primary-owner", randomUUID(), now),
+    // F-035 (CR-F035-03 A): the activity entry is saved with the record, or neither is.
+    ...await entriesFor(reader, [{ recordTable: table, record: id, change: "created", revision: "created" }], now),
   ];
   const written = await withChangeLogged(reader.request, {
     operation, action: "create", storeTable: storeTableOf(table), id: undefined, call: () => reader.applyChangeSet(writes), newIdOf: () => id,
@@ -243,15 +246,40 @@ async function createWithOwner(
   return written.status === "success" ? { id } : { refusal: problemOfWrite(reader, written) };
 }
 
-/** One update of a stored record with the version the form read (If-Match). */
+/**
+ * The activity entries of an update (CR-F035-03 A): a move to another organisation is `moved-organisation`; any other
+ * field sent is `details-updated` (field names only; opinion fields never reach an entry, so such an update adds none).
+ * `revision` is the version the change starts from: it is fixed by the change, so a retry meets the entry already written.
+ */
+function updateChanges(table: StakeholderTable, id: string, version: string, sent: RecordFields): DoorChange[] {
+  const { organisation, ...others } = sent;
+  const changes: DoorChange[] = [];
+  if (table === "person" && typeof organisation === "string") {
+    changes.push({ recordTable: table, record: id, change: "moved-organisation", revision: version, related: organisation });
+  }
+  const fieldNames = Object.keys(others);
+  if (fieldNames.length > 0) changes.push({ recordTable: table, record: id, change: "details-updated", revision: version, fieldNames });
+  return changes;
+}
+
+/**
+ * One update of a stored record with the version the form read (If-Match). When the update has activity entries, it and
+ * they are one change set, all or none; otherwise it is the one update as before. `sent` names what the user sent
+ * (before any renaming helper fields were added), so an entry names only fields the user chose.
+ */
 async function updateWithVersion(
-  reader: RegisterReader, operation: string, table: StakeholderTable, id: string, version: string, changes: RecordFields,
+  reader: RegisterReader, operation: string, table: StakeholderTable, id: string, version: string, changes: RecordFields, sent: RecordFields, now: Date,
 ): Promise<RegisterDoorOutcome | undefined> {
-  const written = await withChangeLogged(reader.request, {
-    operation, action: "edit", storeTable: storeTableOf(table), id, call: () => reader.request.store.updateRecord(table, id, version, changes),
-  });
+  const entries = await entriesFor(reader, updateChanges(table, id, version, sent), now);
+  const call = () => entries.length === 0
+    ? reader.request.store.updateRecord(table, id, version, changes)
+    : reader.applyChangeSet([{ action: "update", table, id, version, changes }, ...entries]);
+  const written = await withChangeLogged<unknown>(reader.request, { operation, action: "edit", storeTable: storeTableOf(table), id, call });
   return written.status === "success" ? undefined : problemOfWrite(reader, written);
 }
+
+/** The fields of a body without one name. */
+const omit = (fields: RecordFields, name: string): RecordFields => Object.fromEntries(Object.entries(fields).filter(([key]) => key !== name));
 
 export const clock = (services: RegisterDoorServices) => (services.now ?? (() => new Date()))();
 const refusalOf = <T>(check: InputCheck<T>) => (check.ok ? undefined : refused(check.field));
@@ -308,7 +336,9 @@ export async function updatePersonDoor(services: RegisterDoorServices, call: Reg
       const organisationRefusal = await organisationProblem(reader, changes.organisation, "organisation");
       if (organisationRefusal) return organisationRefusal;
     }
-    const failed = await updateWithVersion(reader, "updatePerson", "person", id, version, changes);
+    // A person already in that organisation is not "moved" (the stored one was read for the edit decision above).
+    const sent = decided.row.organisation === changes.organisation ? omit(changes, "organisation") : changes;
+    const failed = await updateWithVersion(reader, "updatePerson", "person", id, version, changes, sent, clock(services));
     return failed ?? pageAfterChange(services, call, page, id, false);
   });
 }
@@ -383,6 +413,7 @@ export async function updateOrganisationDoor(services: RegisterDoorServices, cal
     const referenceRefusal = await referencesProblem(reader, input.value);
     if (referenceRefusal) return referenceRefusal;
     const { name, ...others } = input.value as Record<string, unknown>;
+    // The entry names the rename too (`name` is a field the user sent); the former-name helper fields are not.
     if (Object.hasOwn(others, "parentOrganisation")) {
       const moveRefusal = await moveProblem(reader, id, others.parentOrganisation);
       if (moveRefusal) return moveRefusal;
@@ -390,7 +421,7 @@ export async function updateOrganisationDoor(services: RegisterDoorServices, cal
     const changes: RecordFields = { ...others, ...(typeof name === "string" ? renameFieldsOf(decided.row.name, name, clock(services)) : {}) } as RecordFields;
     // The same name sent again is no change: nothing is written and the page is read as it is.
     if (Object.keys(changes).length === 0) return pageAfterChange(services, call, page, id, false);
-    const failed = await updateWithVersion(reader, "updateOrganisation", "organisation", id, version, changes);
+    const failed = await updateWithVersion(reader, "updateOrganisation", "organisation", id, version, changes, { ...others, ...(typeof name === "string" ? { name } : {}) } as RecordFields, clock(services));
     return failed ?? pageAfterChange(services, call, page, id, false);
   });
 }

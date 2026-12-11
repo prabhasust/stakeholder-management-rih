@@ -22,6 +22,7 @@ export type ScopeRule =
   | { kind: "held-move"; documentField: string };
 
 const STAKEHOLDER_TABLES = ["organisation", "person"] as const;
+const ACTIVITY_PARENT_TABLES = ["person", "organisation", "issue", "commitment"] as const;
 
 export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "stakeholder-group": { kind: "reference" },
@@ -35,6 +36,11 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "position-version": { kind: "child-of", parentField: "position", parentTables: ["position"] },
   commitment: { kind: "no-parent" },
   "commitment-history": { kind: "child-of", parentField: "commitment", parentTables: ["commitment"] },
+  // F-035: each row names its record by a table and an id, so the parent is one of four tables (the mock reads both columns).
+  activity: { kind: "child-of", parentField: "record", parentTables: ACTIVITY_PARENT_TABLES },
+  follow: { kind: "child-of", parentField: "record", parentTables: ["person", "organisation", "issue"] },
+  mention: { kind: "child-of", parentField: "record", parentTables: ACTIVITY_PARENT_TABLES },
+  "noted-mark": { kind: "child-of", parentField: "record", parentTables: ACTIVITY_PARENT_TABLES },
   risk: { kind: "no-parent" },
   "risk-escalation": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },
   "escalation-event": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },

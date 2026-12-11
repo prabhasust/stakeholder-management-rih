@@ -137,6 +137,12 @@ export function ownerColumnOf(entitySet: string): string | undefined {
   return name ? (schemas()[name] as { "x-owner-column"?: string })["x-owner-column"] : undefined;
 }
 
+/** F-035 (RS-37): the columns naming every user a row belongs to, first the one who wrote it; none for any other table. */
+export function partyColumnsOfEntitySet(entitySet: string): string[] {
+  const name = schemaNameOfEntitySet(entitySet);
+  return name ? ((schemas()[name] as { "x-party-columns"?: string[] })["x-party-columns"] ?? []) : [];
+}
+
 /**
  * The interaction types the contract names as the defaults (`x-default-types` on `srih_interactiontype`): the list in
  * force while the setting `interaction.types` does not exist (F-016 CR-F016-01 part A).

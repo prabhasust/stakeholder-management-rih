@@ -62,6 +62,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/018-capture/contracts/capture-bff.openapi.yaml", servedBy: "backend", feature: "F-018" },
   // F-020 T087: the proposal door (finishCaptureFollowUps answers 501 until T052).
   { path: "specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml", servedBy: "backend", feature: "F-020" },
+  // F-035 T033: the activity feed doors (ten operations; each answers 501 until its door task lands, T041 to T068).
+  { path: "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml", servedBy: "backend", feature: "F-035" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other

@@ -142,6 +142,9 @@ describe("t_seed_07 nothing else changes", () => {
   // sys-022 (its notes and workbooks seeds, T024), sys-006 (two values of earlier rows, tests/support/f033-earlier-rows.ts),
   // sys-001 and sys-001-changes (generation and review ids only, GEN-030 and GEN-009-R20); and it adds its five required
   // values (T025 part F, V-NOTES-PAGES to V-UNVERIFIED-AT-T). Every other fingerprint and volume is unchanged.
+  // F-035, merged after F-033, re-records the same way, after diffing each against the base 25cb7a50c: sys-006 adds only its
+  // activity, follow, mention and noted-mark rows, the feed canary interaction and its commitment history rows 8101 to 8105;
+  // sys-008 adds only the feed canary interaction; sys-001 and sys-001-changes differ only in GEN-031 and GEN-009-R21.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

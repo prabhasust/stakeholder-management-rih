@@ -58,11 +58,11 @@ interface ProfileShape {
 /** Same-origin file under /assets/ only: no address, no `..` (FE-21, FE-25). */
 const SAME_ORIGIN_LOGO_PATH = /^\/assets\/[a-z0-9-]{1,64}\.(svg|png)$/;
 
-/** The build stops, with this plain message, when the navigation rows are not the 15 catalogue items in order. */
+/** The build stops, with this plain message, when the navigation rows are not the 16 catalogue items in order. */
 function checkNavigationRows(rows: ShellWebSettings["navigation"]): void {
   const keys = rows.map((row) => row.itemKey);
   const matches = keys.length === NAVIGATION_ITEM_KEYS.length && keys.every((key, index) => key === NAVIGATION_ITEM_KEYS[index]);
-  if (!matches) throw new Error("The setting shell.navigation must name each of the 17 navigation items exactly once, in catalogue order.");
+  if (!matches) throw new Error("The setting shell.navigation must name each of the 18 navigation items exactly once, in catalogue order.");
 }
 
 /** Picks the allow-listed public fields from an environment profile. Used by the build. */

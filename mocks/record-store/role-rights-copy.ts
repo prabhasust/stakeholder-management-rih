@@ -39,6 +39,12 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   // F-024: likewise for a document's link and history rows.
   srih_documentlinks: "business",
   srih_documenthistories: "business",
+  // F-035 CR-F035-02 B: the mock judges `view` only; who may write is the access model's rule (actor is the caller), and
+  // the refusal of a change to an entry or a mention is RS-36 (table-privileges.ts).
+  srih_activities: "business",
+  srih_follows: "business",
+  srih_mentions: "business",
+  srih_notedmarks: "business",
   // F-025 CR-F025-01 part C: the mock judges `view` only, so the owner rule for creating an assessment and the refusal of
   // edit and delete are not copied here; the refusal of a change at the store is RS-24 (table-privileges.ts).
   srih_assessments: "business",

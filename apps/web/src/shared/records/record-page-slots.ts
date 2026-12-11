@@ -8,7 +8,8 @@ import type { RecordView } from "./records-client";
 export interface RecordPageTab {
   id: string;
   label: string;
-  content: (record: RecordView) => ReactNode;
+  /** Given the record's id only: a tab a feature adds works for every kind of record page (person, organisation, commitment). */
+  content: (record: Pick<RecordView, "id">) => ReactNode;
 }
 
 export interface RecordPageSlots {
@@ -30,7 +31,7 @@ export interface RecordPageSlots {
 }
 
 /** The order a record page's tabs take, whoever adds them (UI-27). A tab with another id keeps its place after these. */
-export const RECORD_TAB_ORDER = ["summary", "details", "roles-seen", "timeline", "commitments", "documents"] as const;
+export const RECORD_TAB_ORDER = ["summary", "details", "roles-seen", "timeline", "activity", "commitments", "documents"] as const;
 
 /** The tabs in the order of `RECORD_TAB_ORDER`; tabs it does not name keep the order given, after the named ones. */
 export function orderRecordTabs<T extends { id: string }>(tabs: readonly T[]): T[] {
@@ -52,6 +53,11 @@ export function registerRecordPageSlots(table: string, slots: RecordPageSlots): 
     for (const name of Object.keys(slots) as Array<keyof RecordPageSlots>) delete kept[name];
     slotsByTable.set(table, kept);
   };
+}
+
+/** The tabs features added to a table's record page, drawn for this record, in the order they were registered. */
+export function registeredTabsOf(table: string, record: Pick<RecordView, "id">): Array<{ id: string; label: string; content: ReactNode }> {
+  return (slotsByTable.get(table)?.tabs ?? []).map((tab) => ({ id: tab.id, label: tab.label, content: tab.content(record) }));
 }
 
 /** The filled slots of a table's record page (none when no feature fills any). */

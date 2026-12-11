@@ -16,7 +16,7 @@ import { startSystem, type StartedSystem } from "../helpers/started-system";
 
 let system: StartedSystem;
 // The probe asks every registered door as every seeded user, which is more requests than the default per-user limit lets
-// through a minute (F-033 added seven doors); a raised test-only limit keeps each attempt a real refusal, not a throttle wait.
+// through a minute (F-033 added seven doors, F-035 five); a raised test-only limit keeps each attempt a real refusal, not a throttle wait.
 beforeAll(async () => { system = await startSystem({ profilePath: profileWithBackendRateLimit(9_000), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 

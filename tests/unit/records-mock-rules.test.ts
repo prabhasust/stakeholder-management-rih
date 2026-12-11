@@ -12,9 +12,11 @@ import { describeRecordStoreMock } from "../../mocks/record-store/description";
 // and RS-27 (document history rows are never changed), CR-F024-01; F-025 merged first, so it took RS-24. F-020 adds
 // RS-28 (the AI Suggestion log, CR-F020-01 part E; F-025 and F-024 merged first, so it moved from RS-24). F-033 adds
 // RS-29 (a session proposal is decided only by its participant, CR-F033-01 part E; it was RS-25 before the base merge).
+// F-035 adds RS-36 (entries and mentions are never changed or archived) and RS-37 (a follow, mention or noted mark is
+// seen only by the users it names), CR-F035-01; F-015 holds RS-31 and F-034 RS-32 to RS-35, so F-035 takes the next two.
 const RULE_IDS = [
   ...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`),
-  "RS-20", "RS-21", "RS-22", "RS-23", "RS-24", "RS-25", "RS-26", "RS-27", "RS-28", "RS-29",
+  "RS-20", "RS-21", "RS-22", "RS-23", "RS-24", "RS-25", "RS-26", "RS-27", "RS-28", "RS-29", "RS-36", "RS-37",
 ];
 
 function testFiles(directory: string): string[] {
@@ -32,7 +34,7 @@ const titles = testFiles("tests").filter((path) => !path.endsWith("records-mock-
 describe("T-MCK-03 the rule list is complete and each rule has a named test", () => {
   const listed = describeRecordStoreMock().rules;
 
-  it("lists RS-01 to RS-14 and RS-20 to RS-29, each once, with a summary", () => {
+  it("lists RS-01 to RS-14, RS-20 to RS-29, RS-36 and RS-37, each once, with a summary", () => {
     expect(listed.map((rule) => rule.ruleId).sort()).toEqual(RULE_IDS);
     for (const rule of listed) expect(rule.summary.length).toBeGreaterThan(20);
   });

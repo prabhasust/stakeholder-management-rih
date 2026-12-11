@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-033" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-033" | "F-035" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -282,6 +282,27 @@ export const MIGRATION_SURFACES: readonly RingFencingSurface[] = [
 ];
 
 /**
+ * F-035's activity surfaces (FR-008, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; CR-F035-02 part C). In their
+ * own list, as F-025's are. The tests named are written by later F-035 tasks (T027, T035, T044, T052, T057, T062, T066).
+ */
+export const ACTIVITY_SURFACES: readonly RingFencingSurface[] = [
+  { id: "activity-feed", builtBy: "F-035", checkedBy: "tests/system/activity-feed.test.ts",
+    roleRule: "The record set and every record an item names are read as the user; an item whose record or related record the user may not open is left out; no counts" },
+  { id: "activity-record", builtBy: "F-035", checkedBy: "tests/system/activity-record.test.ts",
+    roleRule: "The record is read as the user first (one 404 for hidden and missing); related records are read as the user" },
+  { id: "activity-following", builtBy: "F-035", checkedBy: "tests/system/activity-follow.test.ts",
+    roleRule: "Follows are party-only; each is listed only while the user may open its record now" },
+  { id: "activity-social", builtBy: "F-035", checkedBy: "tests/system/activity-follow.test.ts",
+    roleRule: "The record is read as the user first (one 404 for hidden and missing)" },
+  { id: "activity-colleagues", builtBy: "F-035", checkedBy: "tests/system/activity-mention.test.ts",
+    roleRule: "Active internal hub users only, never the caller and never a stakeholder record" },
+  { id: "activity-mention", builtBy: "F-035", checkedBy: "tests/system/activity-mention.test.ts",
+    roleRule: "The record is read as the caller; each colleague's access is checked; a colleague who may not open it is reported as not sent, without a reason" },
+  { id: "activity-noted", builtBy: "F-035", checkedBy: "tests/system/activity-noted.test.ts",
+    roleRule: "The item's records are read as the caller; marks are party-only; 'Noted by' lists only noters who may still open the record" },
+];
+
+/**
  * F-016's interaction surfaces (FR-011, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; T008). In their own list,
  * as F-014's are, so F-006's pack stays as F-006 built it.
  */
@@ -364,7 +385,7 @@ export const AI_CAPTURE_SURFACES: readonly RingFencingSurface[] = [
 
 /** What happens to a surface built after this list (FR-036). */
 export const LATER_SURFACES_RULE =
-  "Each later surface (AI context, documents, reports, the activity feed, notifications) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
+  "Each later surface (AI context, documents, reports, notifications; the activity feed is in ACTIVITY_SURFACES, F-035) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
 
 interface SeededUser { hubUserId: string; scopes: string[] }
 

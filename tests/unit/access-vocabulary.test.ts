@@ -17,6 +17,8 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   "document-link": "business", "document-history": "business",
   // F-027 CR-F027-01: a user's saved list filters.
   "personal-view": "business",
+  // F-035 CR-F035-02 part B: the four tables of the feed, follows, mentions and noted marks are class `business`.
+  activity: "business", follow: "business", mention: "business", "noted-mark": "business",
   "relationship-assignment": "business", assessment: "business", "capture-item": "business", "briefing-pack": "business",
   "briefing-source": "business", "ai-suggestion": "business", "knowledge-session": "business", "migration-batch": "business",
   "migration-row": "business",

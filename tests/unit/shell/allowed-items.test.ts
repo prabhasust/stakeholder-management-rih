@@ -13,14 +13,16 @@ const rows = (JSON.parse(readFileSync("tests/fixtures/environment-profiles/simul
 }).shell.navigation;
 
 const BUSINESS_ITEMS = [
-  "my-commitments", "stakeholders", "organisations", "priority-map", "interactions",
+  // "feed" (F-035 CR-F035-05 B) is listed for the six roles that view business records.
+  "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions",
   "issues", "positions", "risks", "accountability", "dashboards", "briefings",
 ];
 
 // F-033 CR-F033-04 part A: Knowledge sessions for S&E leads and data stewards, Migration review for data stewards.
 // They sit in catalogue order: Knowledge sessions after Accountability, Migration review after Data quality.
+// "feed" (F-035) is listed for these two roles as for every role that views business records.
 const businessItemsWithSessions = [
-  "my-commitments", "stakeholders", "organisations", "priority-map", "interactions",
+  "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions",
   "issues", "positions", "risks", "accountability", "knowledge-sessions", "dashboards", "briefings",
 ];
 

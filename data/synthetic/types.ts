@@ -35,7 +35,9 @@ export interface PackItem {
     | "hub-event-record" | "hub-event-message"
     // F-033 (CR-F033-06 A): the notes seed (SYS-005) and the workbooks seed (SYS-022). `aria-row` and `session-transcript` are
     // kinds of the migration files, which are written under generated/migration and never become a pack item or a seed record.
-    | "notes-page" | "workbook" | "aria-row" | "session-transcript";
+    | "notes-page" | "workbook" | "aria-row" | "session-transcript"
+    // F-035 (T009): the feed's entries, follows, mentions and noted marks.
+    | "activity" | "follow" | "mention" | "noted-mark";
   /** `hub-event-record` only: the record and the dated facts its messages follow from (F-040). */
   hubEventRecord?: HubEventRecordDetail;
   /** `hub-event-message` only (F-040). */

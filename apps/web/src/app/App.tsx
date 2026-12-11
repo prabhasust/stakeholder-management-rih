@@ -13,6 +13,7 @@ import { InteractionSessionProvider } from "../features/interactions/interaction
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
 import { RelationshipSessionProvider } from "../features/relationships/relationship-session-provider";
+import { ActivitySessionProvider } from "../features/activity/activity-session-provider";
 import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
 import { DocumentSessionProvider } from "../features/documents/document-session-provider";
 import { MigrationSessionProvider } from "../features/migration/migration-session-provider";
@@ -98,7 +99,10 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
                       <DocumentSessionProvider signIn={riskSignIn}>
                         {/* F-033: the Migration review screens sign in the same way; their client is built when one is opened. */}
                         <MigrationSessionProvider signIn={riskSignIn}>
-                          <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                          {/* F-035: the activity screens sign in the same way; their client is built when one of them is opened. */}
+                          <ActivitySessionProvider signIn={riskSignIn}>
+                            <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                          </ActivitySessionProvider>
                         </MigrationSessionProvider>
                       </DocumentSessionProvider>
                     </AccountabilitySessionProvider>

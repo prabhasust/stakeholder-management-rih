@@ -48,6 +48,7 @@ import { riskOperationTakesBody, riskRouteOf, type RiskDoorServices } from "./ap
 import { serveRelationshipDoor } from "./api/relationship-door-registry";
 import { relationshipOperationTakesBody, relationshipRouteOf, type RelationshipDoorServices } from "./api/relationship-doors";
 import { serveCommitmentDoor } from "./api/commitment-door-registry";
+import { activityOperationTakesBody, activityRouteOf, serveActivityDoor, type ActivityDoorServices } from "./api/activity-doors";
 import { registerCommitmentFollowUp } from "./commitments/commitment-follow-up";
 import { commitmentOperationTakesBody, commitmentRouteOf, type CommitmentDoorServices } from "./api/commitment-doors";
 import { serveDocumentDoor } from "./api/document-door-registry";
@@ -305,7 +306,8 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "interaction-removed" | "interaction-source" | "interaction-types" | "timeline-query" | "risk-read" | "risk-write"
   | "commitment-read" | "commitment-write" | "document-read" | "document-write" | "accountability-read" | "saas-send" | "saas-changes" | "saas-health"
   | "capture-read" | "capture-query" | "capture-write" | "relationship-read" | "relationship-write" | "dashboards" | "dashboard-export"
-  | "personal-view-read" | "personal-view-write" | "personal-view-delete" | "area-read" | "area-query" | "area-write";
+  | "personal-view-read" | "personal-view-write" | "personal-view-delete" | "area-read" | "area-query" | "area-write"
+  | "activity-read" | "activity-write";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -352,6 +354,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-026's accountability doors (CR-F026-03): GET on the three paths only. Any other method is not claimed, so it is the
   // router's 404 with no store call (FR-008).
   if (accountabilityRouteOf(method, path)) return "accountability-read";
+  // F-035's activity doors, split the same way. Only `sendMention` takes a body; the other four changes carry no body.
+  const activityRoute = activityRouteOf(method, path);
+  if (activityRoute) return activityOperationTakesBody(activityRoute.operation) ? "activity-write" : "activity-read";
   if ((method === "POST" && path === INTERACTIONS_PATH) || (method === "PATCH" && INTERACTION_ONE_PATH.test(path))) return "interaction-write";
   if (method === "POST" && INTERACTION_CONFIRM_PATH.test(path)) return "interaction-confirm";
   if (method === "POST" && INTERACTION_REMOVAL_PATH.test(path)) return "interaction-removal";
@@ -380,10 +385,10 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
-  "capture-write", "document-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write",
+  "capture-write", "document-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write"];
 /** A relationship body holds a comment of 4,000 characters and a few short fields; over this is 413 (contract TooLarge). */
 const MAX_RELATIONSHIP_BODY_CHARACTERS = 8_000;
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
@@ -395,7 +400,7 @@ const MAX_UPLOAD_BODY_CHARACTERS = 5_600_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = [
   "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "accountability-read", "saas-changes",
-  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query",
+  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read",
 ];
 /** A saved view holds up to 20 filters of up to 200 characters each. */
 const MAX_PERSONAL_VIEW_BODY_CHARACTERS = 8_000;
@@ -476,6 +481,7 @@ export function createBackendServer(options: BackendOptions): Server {
   const viewReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // F-027's export routes keep the first status and request identifier for a repeat, never the file.
   const exportReplies: ExportReplies = { kept: createIdempotentReplies<KeptExport>(), inFlight: new Map() };
+  const activityReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const calendarMatchingSwitchedOn = isMatchingSwitchedOn(options.calendarMatchingTestSwitch);
   // F-033: the four area switches are read once, here, at start (T015).
   const areaSwitches = readAreaSwitches(process.env, profile.mode);
@@ -596,6 +602,8 @@ export function createBackendServer(options: BackendOptions): Server {
         if (apiRoute === "relationship-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
         // F-033's contract declares a 413 for a body over its limit (CR-F033-05); nothing has been read past the limit.
         if (apiRoute === "area-write" && read.reason === "too_large" && areaRouteOf(request.method, url.pathname)?.answersTooLarge) return refuse(response, "payload_too_large", "body_too_large", requestId);
+        // F-035's contract declares a 413 for a sendMention body over the limit; nothing has been saved.
+        if (apiRoute === "activity-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
         return refuse(response, "bad_request", "bad_request", requestId, undefined, BODY_NAMING_ROUTES.includes(apiRoute) ? "body" : undefined);
       }
       body = read.ok ? read.value : undefined;
@@ -880,6 +888,21 @@ export function createBackendServer(options: BackendOptions): Server {
       const { kind, retryAfterSeconds, field, detail } = served.problem;
       // A stale If-Match is 412 (contract Conflict). A conflict that names a reason (`detail`) is a 409 of the contract's StateConflict.
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { detail, conflictStatus: detail === undefined && field === undefined ? 412 : undefined });
+    }
+    if (apiRoute === "activity-read" || apiRoute === "activity-write") {
+      const services: ActivityDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: activityReplies, whoCanSee, now: options.relationshipClock,
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+        isKnownHubUser: (hubUserId) => options.membership.record().entries.has(hubUserId),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = activityRouteOf(request.method, url.pathname)!;
+      const served = await serveActivityDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      // A reused Idempotency-Key names itself in `field` and stays 409 (contract KeyReused).
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
     }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);

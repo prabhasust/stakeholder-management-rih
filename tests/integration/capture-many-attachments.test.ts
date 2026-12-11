@@ -89,7 +89,10 @@ describe("TS-49 250 files, 27 links and every topic", () => {
     const confirmed = await confirmEmail(250, { changes: mostLinks() });
 
     // An email has no rate record. With 6 topics, 24 references fit beside the interaction (data-model §9.2).
-    expect(confirmed.sizes.slice(0, 5)).toEqual([60, 60, 60, 60, 50]);
+    // F-035 (DEC-F035-09 option a, interaction-entries.ts) writes the activity entries of a confirmed interaction in sets of
+    // their own BEFORE the interaction's set: here 43, one for each of the 27 linked people and 16 organisations. The sets of
+    // references follow, and each still holds at most 60 writes.
+    expect(confirmed.sizes.slice(0, 5)).toEqual([43, 60, 60, 60, 60]);
     expect(confirmed.references()).toHaveLength(250);
     expect(new Set(confirmed.references().map((row) => row.id)).size).toBe(250);
     expect(confirmed.remainder()).toMatchObject({ state: "archived" });

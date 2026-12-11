@@ -40,7 +40,15 @@ export const PARENT_COLUMN: Record<string, string> = {
   srih_documenthistories: "srih_document@odata.bind",
   // F-033: a proposal takes its session's scope and level.
   srih_sessionproposals: "srih_knowledgesession@odata.bind",
+  // F-035: a row names its record by a table and an id (two plain columns), so the parent is read from the pair.
+  srih_activities: "srih_record",
+  srih_follows: "srih_record",
+  srih_mentions: "srih_record",
+  srih_notedmarks: "srih_record",
 };
+
+// F-035: the column holding the record's table, beside the `srih_record` id column.
+const RECORD_TABLE_COLUMN = "srih_recordtable";
 
 export interface RuleOutcome {
   /** Set when a rule refused the write. */
@@ -71,6 +79,11 @@ function parentTarget(entitySet: string, body: ColumnValues): Target | undefined
   if (column === "srih_targetrecord") {
     const [table, id] = String(body[column] ?? "").split(":");
     const parentSet = table ? entitySetOfTable(table) : undefined;
+    return parentSet && id ? { entitySet: parentSet, id } : undefined;
+  }
+  if (column === "srih_record") {
+    const parentSet = entitySetOfTable(String(body[RECORD_TABLE_COLUMN] ?? ""));
+    const id = String(body[column] ?? "").toLowerCase();
     return parentSet && id ? { entitySet: parentSet, id } : undefined;
   }
   return targetOf(body[column]);
