@@ -560,6 +560,54 @@ Anything the builder needs to record that is not a ticked box in `docs/tasks.md`
   12 allow rules to `.claude/settings.json`. The tests are in `test_agent_rules_proposal.py`.
   Nothing human-owned was changed.
 
+### T090 to T095: parallel code gates, part D, the merge train (11 Dec 2026)
+
+- **Decisions:** the owner in this session's chat:
+  - "Start part D";
+  - asked how a train's throwaway branches get their seed records, "Driver patch (Recommended)": `sdd seed-record F-NNN --worktree <train folder>`, which the owner applies (`docs/proposals/seed-record-worktree.patch`). WVR-SEED-01 says the records are written "through the driver".
+- **`sdd-cloud train F-A F-B [F-C]`**, on the laptop:
+  - It refuses before building anything:
+    - fewer than two features, or more than `train.max_cars` (3);
+    - a feature named twice, a missing branch, or a feature the cloud holds;
+    - no regenerating merge step, or a `train.link` folder the checkout lacks.
+  - It builds one car per feature, in order: `sdd-train/<train>/<n>-F-NNN` from the feature's head, in its own folder under `.sdd/trains/`. The folder borrows the main checkout's `node_modules` through a link.
+    - The merge step (`merge_into`, T091) merges the base, or the car before it. It renumbers, regenerates, and has the driver write the seed records with `--worktree`.
+    - The folder goes afterwards; the branch stays.
+  - It stops building at the first car the merge step cannot prepare; the cars before it still run. If the driver does not know `--worktree` yet, the stop names the patch.
+  - It starts one gate suite per built car on the car's branch (`send_suite`). The request and the suite report carry the train. It keeps `.sdd/coordinator/trains/<train>/train.json`.
+  - The features' own branches and worktrees never change. The job and its image do not change: the job already checks out the branch its request names.
+- **`sdd-cloud train --report [TRAIN]`:** each car's suite verdict, and whether it counts for its feature's pr gate. A car counts only when:
+  - its suite passed;
+  - the feature's head is still the one tested;
+  - every earlier car's feature is merged into the base or unchanged, and none is rejected (the driver's `sdd status`).
+  - A void reason shows whatever the suite's state, so a rejected F-A tells F-B at once to run on its own.
+  - `report.md` adds each car's merge-step account: renumbering, artifacts to re-approve, and lines a person checks.
+- **Tests (Observed):**
+  - `test_train.py`, 27 tests: synthetic repositories, the merge step's stand-in generator and driver, and the job's entrypoint with the stand-in vitest.
+  - `test_seed_record_worktree_proposal.py`, 6 tests: the real driver, patched in a copy as the base has it, run end to end.
+- **A train on real code** (Observed, a throwaway `--shared` clone at today's base `80931e4a98`, pack 2.19.0). The setup:
+  - the real generator ran, and the real driver was patched with `--worktree` in the clone's own working tree only;
+  - suites went to a fake runner and a local folder;
+  - three synthetic features: F-902 changes a document; F-901 takes 2.20.0 with F-024's ten-line pattern and regenerates (seeds not yet recorded); F-903 does the same as F-901 with its own prose.
+  - The train ran F-902, then F-901, then F-903, in 27 s to build and send.
+  - **Car 1, F-902:** it already had the base, so nothing was merged.
+  - **Car 2, F-901 on top of F-902:**
+    - It merged and regenerated: 64 generated files differ from the base's.
+    - The driver wrote and committed two seed records in the car's folder, `directory-review-GEN-026` and `change-records-review-GEN-009-R16`.
+    - Its generated files match F-901's own except the generation log. There the two reviews go from `pending` to `approved`, with the records' hashes.
+  - **Car 3, F-903 on top of car 2:**
+    - It renumbered 2.20.0 to 2.21.0 in 6 files.
+    - It would have resolved `pack.json` and the three answer-key schemas.
+    - It stopped on `tests/helpers/pack-version.ts` and `tests/unit/capture-pack.test.ts`, whose prose names features. A person resolves those.
+  - The features' branches were unchanged, the cars' folders were gone, and each suite request named its car's branch and head.
+- **Limits a person should know:**
+  - Two features that both take a pack version still meet in the prose lines that name features: the comment above `BASE_PACK_VERSION` and the capture-pack test's comment. So in a train, the second version-taker stops for a person, as at a hand merge. Part B's proposal still stands: if those comments named no feature, the step would merge them.
+  - A train holds at most 3 cars: each car's suite takes `gate_suite.shards + 1` tasks of the heavy size at once. The owner's CPU quota check covers `max_cars` times that.
+  - A car's result is for the combination it tested. When an earlier feature merges, the later feature's own merge step should give the same tree, unless the base moved in other ways, for example a replanning merge. The report does not compare trees; it checks heads, merges and rejections, as FR-63 says.
+  - Before the owner applies the driver patch, any car whose merge needs seed records stops before its suite.
+  - The cars' branches stay after a train (`sdd-train/<train>/…`). They are refs only and cost little; a person can delete them with `git branch -D` once the train's gates are decided.
+- **Found, not changed:** `sdd seed-record` without `--worktree`, for a feature with no worktree in the driver's state, reads `Path("")` as the folder it runs in (noted in the proposal).
+
 ### T086 to T089: parallel code gates, part C, regeneration inside the merge step (11 Dec 2026)
 
 - **Decision:** the owner in this session's chat, "Start part C". `tools/sdd.py` does not change: the

@@ -188,7 +188,7 @@ Part D is the merge train (FR-63). The owner said to start it on 11 Dec 2026 ("S
 - [x] T092 [FR-63] Propose `sdd seed-record F-NNN --worktree <train folder>` as a patch for the owner, with its note. — `docs/proposals/seed-record-worktree.patch`, `.md` — verified by: the patch tests pass on a copy of the driver
 - [x] T093 [FR-63, NFR-15] Build `sdd-cloud train F-A F-B …`: the cars, a gate suite per car, the train record, and the `train` settings. — `sdd_cloud/train.py`, `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py`, `sdd_cloud/cli.py`, `sdd-cloud.yaml` — verified by: T090's train tests pass
 - [x] T094 [FR-63] Build `sdd-cloud train --report`: each car's verdict, and whether it counts for its feature's gate. — `sdd_cloud/train.py`, `sdd_cloud/cli.py` — verified by: T090's report tests pass
-- [ ] T095 [FR-63] Build a train on real history in a throwaway clone, with the real generator, and record the result. — `implementation-notes.md` — verified by: review
+- [x] T095 [FR-63] Build a train on real history in a throwaway clone, with the real generator, and record the result. — `implementation-notes.md` — verified by: review
 
 | Requirement | Tasks |
 |---|---|
