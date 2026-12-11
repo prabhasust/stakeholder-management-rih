@@ -738,3 +738,39 @@ Generated data took the base side and was then regenerated with `npm run generat
   `listExportRouteOf` in `server.ts`. The paths do not overlap (`/api/v1/exports...` and `/api/v1/dashboards/...`).
 - **Seed reviews needed (not written):** the regenerated pack asks for directory review `GEN-030` and change-records
   review `GEN-009-R20` (both pack 2.24.0). They are the product owner's to write.
+
+## Fix: note and transcript texts name cast people by reference (11 Dec 2026; FR-015, SYN-SAF-01)
+
+**Defect.** `PLANNED_PAGES` and `TRANSCRIPT_LINES` in `data/synthetic/migration-answer-key.ts` wrote cast display names
+as literal text (for example the planned name of GOV-001 in NOTE-001), and the ARIA history rows wrote a fixed staff
+email made from a planned name. A build with a supplied name list replaces or rejects planned candidates, but these
+literal names still reached the pack, so `tests/security/supplied-list-leak.test.ts` failed.
+
+**How to read this change.**
+1. `data/synthetic/migration-answer-key.ts`: `withCastNames` (new, beside `castById`) replaces `{GOV-001}` with the
+   name the screened cast holds and `{EVO-001.given}` with its given name only. The page texts and transcript lines now
+   hold only these references. The history rows' staff email is made from the cast name of EVO-001. Every expected
+   value (castPersonId, roles, topics, organisations) is unchanged.
+2. `data/synthetic/notes-items.ts` and `data/synthetic/migration-items.ts`: the page text and the transcript pass
+   through `withCastNames` with the cast of the build; `createNotesItems` now takes the cast, and `generate-pack.ts`
+   passes `registerInputs.cast`, the same screened cast the workbooks and ARIA files already use.
+3. `tests/unit/migration-cast-references.test.ts` (new): the case table holds no cast name, and the names of a renamed
+   cast reach the notes page, the transcript and the history file.
+
+No existing helper fills cast names into free text (other generators read `inventedName` from the cast directly), so
+one small function was added. Organisation names are not screened (`name-screening.ts`: organisation is never used),
+so they stay literal. The default build gives the same names as before: `npm run generate` changed no output.
+
+**Observed results.**
+- Before: `supplied-list-leak.test.ts` exit 1 (1 failed, 2 passed: a rejected candidate name in `pack.json`); the new
+  unit test exit 1 (3 failed).
+- After: both exit 0 (6 passed). `npm run generate` twice: exit 0, no generated file changed. `npm run validate`
+  exit 0. `tsc --noEmit` exit 0. `npm run lint` exit 0.
+- Leak, `f009-pack` and the 32 migration, notes and onenote test files outside `tests/system`: 29 files passed, 5
+  failed. Four need a started system, which stops on the missing seed review record `GEN-030`. One,
+  `notes-workbooks-mock-boundary`, fails on ports 3449 and 3450 in `infra/profiles/proposed/public-sources.simulation.json`,
+  a file this fix does not touch (from the base merge port move).
+
+**Open item for a person.** The ARIA and S&E rows also hold invented names of people who are not in the cast (the new,
+unverified contacts, for example in ARIA-P-006 and R3). They are not drawn through name screening, so a supplied list
+does not check them. Whether they should be is a decision for a person.

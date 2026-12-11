@@ -488,7 +488,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-033 (FR-054, SYN-KEY-04): the migration answer key first, from its case tables and the records seed's people rows,
   // then the notes pages and workbooks it describes. The ARIA files and the transcript are made at write time from the same tables.
   const migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, registerInputs.cast, registerInputs.organisations, earlierRelationshipRows);
-  const migrationItems = [...createNotesItems(access.loadedForm), ...createWorkbookItems(access.loadedForm, registerInputs.cast, registerInputs.organisations)];
+  const migrationItems = [...createNotesItems(access.loadedForm, registerInputs.cast), ...createWorkbookItems(access.loadedForm, registerInputs.cast, registerInputs.organisations)];
   const migrationFiles = createMigrationFiles(registerInputs.cast, registerInputs.organisations);
   const migrationGenerationLog: MigrationGenerationLog = {
     packVersion: config.packVersion,
