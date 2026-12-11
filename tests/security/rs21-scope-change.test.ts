@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { scopeKeyOf, sensitivityKeyOf } from "../../mocks/record-store/columns";
 import { API, startRecordsMock, type RunningRecordsMock } from "../support/records-mock-client";
+import { createAiLogWriterCallContext } from "../../connectors/record-store/port";
 import { RecordStoreConnector } from "../../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS } from "../../connectors/record-store/settings";
 import { createRequestContext } from "../../connectors/shared/request-context";
@@ -45,14 +46,19 @@ async function arrange() {
   // the test then shows what the person's scope decides, not what the draft rule hides.
   const interaction = ok(await connector.createRecord(maker(), "interaction", sample.interaction({ responsiblePerson: networkOnly.hubUserId })));
   const person = ok(await connector.createRecord(maker(), "person", sample.person()));
-  const suggest = async () => ok(await connector.createRecord(maker(), "ai-suggestion", {
-    targetRecord: `interaction:${interaction.id}`, field: "roles", suggestedValue: seedRoleId("stakeholder"), suggestedPerson: person.id,
-  }));
+  // A user token never writes the AI Suggestion log (RS-28a): the log writer makes and decides the rows (DEC-F015-COORD-02).
+  const writer = () => createAiLogWriterCallContext("ai-suggestion-log-writer", (records.run as unknown as { aiLogWriterToken: string }).aiLogWriterToken, { requestIdentifier: randomUUID() });
+  const suggest = async () => {
+    const row = {
+      id: randomUUID() as string, targetRecord: `interaction:${interaction.id}`, field: "roles", suggestedValue: seedRoleId("stakeholder"), sources: "",
+      time: "2026-12-10T00:00:00Z", user: sample.person().responsiblePerson as string, suggestedPerson: person.id,
+    };
+    ok(await connector.createAiSuggestionRows(writer(), [row]));
+    return row;
+  };
   const pending = await suggest();
   const decided = await suggest();
-  ok(await connector.updateRecord(maker(), "ai-suggestion", decided.id, decided.version, {
-    action: "accepted", user: sample.person().responsiblePerson, time: "2026-12-10T01:00:00Z",
-  }));
+  ok(await connector.setAiSuggestionOutcomes(writer(), [{ id: decided.id, action: "accepted", user: decided.user, time: "2026-12-10T01:00:00Z" }]));
   return { interaction, person, pending, decided };
 }
 

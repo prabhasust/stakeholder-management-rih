@@ -62,7 +62,9 @@ describe("T-PRP-06 no proposal request without a user", () => {
     expect(matched.status, matched.text).toBe(200);
     expect(mockCalls(system), "the assistant is asked nothing by save or matching").toHaveLength(0);
     expect(captureCalls(system)).toHaveLength(0);
-    expect(system.records.readRows("srih_aisuggestions")).toHaveLength(0);
+    // Only rows about capture items: F-015's seeded role suggestions share the table and are not capture proposals.
+    const captureRows = system.records.readRows("srih_aisuggestions").filter((row) => String(row.srih_targetrecord ?? "").startsWith("capture-item:"));
+    expect(captureRows).toHaveLength(0);
   });
 
   it("fr_030 opening an item (F-018's door) asks the assistant nothing either: only the proposal door does", async () => {

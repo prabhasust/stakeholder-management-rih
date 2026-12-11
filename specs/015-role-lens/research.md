@@ -189,20 +189,20 @@ Inventory of the base at `b97e7df` (**Observed** by reading registrations, pages
 - **Decision (ADR-F015-04, CR-F015-03 part A; proposal for the architect, security lead and compliance owner at G3)**:
   - a role suggestion is a row with `field: "roles"`, a new lookup column **`suggestedPerson`** (uuid, general,
     required when `field` is `roles`), and `suggestedValue` = the suggested role id;
-  - new store rule **RS-21**: a row with `suggestedPerson` set takes **the stricter sensitivity and the shared scope, or
+  - new store rule **RS-31**: a row with `suggestedPerson` set takes **the stricter sensitivity and the shared scope, or
     both scopes, of its target record and that person**, as a link does (RS-03); it is hidden with its target when the
     target is another user's draft (as RS-20 hides links). It refuses a create with `field` `roles` and no person, a
     later change of `suggestedPerson` or `targetRecord`, and a change to an outcome already recorded;
-  - **RS-21 holds after a scope change** (review B1): the existing action `srih_ChangeScopeAndSensitivity` treats a
+  - **RS-31 holds after a scope change** (review B1): the existing action `srih_ChangeScopeAndSensitivity` treats a
     suggestion as a child of its target only (`scope-change.ts` `childrenOf`, `applyMove`, **Observed**). It is changed
-    to re-set by RS-21 every suggestion whose **target or `suggestedPerson`** is the record that moves, in the same
+    to re-set by RS-31 every suggestion whose **target or `suggestedPerson`** is the record that moves, in the same
     transaction, pending or decided. The real action is part of DEC-F015-03;
   - the backend also checks, as the user, that the person opens before it shows a suggestion (defence in depth, and the
     only check in simulated mode that the mock does not copy wrongly).
 - **Why a store rule**: only the store binds every reader, including report and AI sources that F-027 and F-028 build
   later (constitution P7). A backend-only filter would bind only the backend's own doors.
 - **Effect on F-020**: F-020 writes `suggestedPerson` when it creates a role suggestion (OI-F015-06 carried to F-020).
-- **Records mock**: RS-21 copied into `record-rules.ts` as an early warning (NFR-INT-11); the real rule is reviewed by
+- **Records mock**: RS-31 copied into `record-rules.ts` as an early warning (NFR-INT-11); the real rule is reviewed by
   the security lead before it is built (same pattern as ADR-F016-09), recorded as **DEC-F015-03**.
 - **Alternatives**: backend-only check (rejected: does not bind reports and AI sources); encode the person in
   `suggestedValue` text (rejected: the store cannot use text for access); a separate suggestion table per field

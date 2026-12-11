@@ -756,9 +756,12 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     return this.runChecked("setAiSuggestionOutcomes", context, refusal, async () => {
       requireWithin(outcomes?.length, 1, MAX_AI_LOG_ROWS, "outcomes");
       const sender: CallContext = { identity: context.identity, userToken: context.aiLogWriterToken, requestContext: context.requestContext };
-      const writes = outcomes.map(({ id, action, targetRecord, emptied }): ChangeSetWrite => ({
+      const writes = outcomes.map(({ id, action, targetRecord, emptied, user, time }): ChangeSetWrite => ({
         action: "update", table: "ai-suggestion", id, version: "*",
-        changes: { action, ...(targetRecord !== undefined && { targetRecord }), ...(emptied && { suggestedValue: "", sources: "" }) },
+        changes: {
+          action, ...(targetRecord !== undefined && { targetRecord }), ...(emptied && { suggestedValue: "", sources: "" }),
+          ...(user !== undefined && { user }), ...(time !== undefined && { time }),
+        },
       }));
       if (writes.length === 1) {
         const [{ id, changes }] = writes as Array<Extract<ChangeSetWrite, { action: "update" }>>;

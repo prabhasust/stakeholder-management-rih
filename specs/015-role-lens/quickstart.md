@@ -6,7 +6,7 @@ Simulated mode only: no tenant, no internet, synthetic data only. Commands are t
 ## Prerequisites
 
 1. Node.js `24.18.0`, npm `11.16.0`; `npm ci`.
-2. The feature branch holds pack 2.13.0: `npm run generate`, `npm run validate`,
+2. The feature branch holds pack 2.25.0: `npm run generate`, `npm run validate`,
    `npm run reconcile` all pass.
 
 ## Scenarios

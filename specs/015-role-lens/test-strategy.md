@@ -25,7 +25,7 @@ is labelled so in the G5 pack.
 | TS-12 | system | `tests/system/role-change-reflected.test.ts` | a role changed through F-016's form on a confirmed interaction shows on the lens and Roles seen at the next read | Story 4 sc. 5 |
 | TS-13 | unit (web) | `apps/web/src/features/interactions/suggested-rows.test.tsx` | rows with mark and "Confirm"; row with no role; on 503 W-18 with "Try again", no Save offered, typed input kept, and a successful retry brings the rows and Save; W-19 on an undecided row; W-21 when `more`; body sends `suggestion` and `rejectedSuggestions`, never a role source | FR-014; Story 5 sc. 1, 4 |
 | TS-14 | system | `tests/system/role-lens-coverage.test.ts` | the FR-005 check passes on the base; **its fixture door with no marker fails and is named**; its fixture page without the lens fails; fixture with lens + own filter passes | FR-005; SC-005 |
-| TS-15 | contract | `tests/contract/record-store-contract.test.ts` (extended) | `suggestedPerson` column; `{HasHiddenLinks, HasHiddenLinksWithoutRole}` reply; the question runs as the user; RS-21 refuses a role suggestion with no person, a changed person or target, and a changed outcome | CR-F015-03 |
+| TS-15 | contract | `tests/contract/record-store-contract.test.ts` (extended) | `suggestedPerson` column; `{HasHiddenLinks, HasHiddenLinksWithoutRole}` reply; the question runs as the user; RS-31 refuses a role suggestion with no person, a changed person or target, and a changed outcome | CR-F015-03 |
 | TS-16 | security | `tests/security/rs21-suggestion-access.test.ts` | per seeded user, rows of a not-openable person hidden before and after the outcome (RL-CAPTURE-OUTCOME-HIDDEN: its owner network-cleared reads the row; **network-general** opens the interaction and gets no row, person, link or count); another user's draft's rows hidden | FR-010, FR-014; Story 5 sc. 11; SC-004 |
 | TS-17 | system | `tests/system/role-lens-faults.test.ts` | for each new or changed door and store operation: down, slow (10-second delay), throttled (429), bad data, duplicate → plain busy reply, nothing partial, no change lost; data class filter test; request-id test (one id web → mock log) | FR-016, FR-017; SC-009 |
 | TS-18 | security | probe, ring-fencing pack, canary sweep | `npm run probe` over the new doors and lens variants; ring-fencing pack with LS-01 to LS-08; canary sweep with each role chosen → 0 canaries out of scope | FR-010; IT-30 |
@@ -41,7 +41,7 @@ is labelled so in the G5 pack.
 
 **Speed**: no long speed run here (WVR-PERF-01); the 3-second target is measured in the end-to-end pass before F-036.
 
-**Evidence labels**: results on the records mock are **Observed (simulated, early warning)**. RS-21 and the second
+**Evidence labels**: results on the records mock are **Observed (simulated, early warning)**. RS-31 and the second
 hidden-links answer are proved only by a person's sandbox run (connector-impact.md).
 
 ## Sources used

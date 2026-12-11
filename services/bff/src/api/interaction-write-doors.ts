@@ -31,7 +31,8 @@ import { isRemoved } from "../interactions/interaction-view";
 import type { RegisterReader } from "../register/register-reads";
 import { checkSource } from "../interactions/source-view";
 import { SettingsUnavailable, shownRoleSuggestions } from "../role-lens/role-suggestions";
-import { suggestionPlanOf } from "../role-lens/suggestion-outcomes";
+import { lostOutcomesOf, suggestionPlanOf } from "../role-lens/suggestion-outcomes";
+import { writeOutcomes } from "../capture/ai/ai-suggestion-log";
 import { TimelineReadFailure } from "../timeline/entry-kinds";
 import { CONFIRM_RULE_SENTENCES } from "../interactions/confirm-rules";
 import { confirmRuleProblem, linkedRowsOf, peopleProblem, topicsProblem, typeProblem, type LinkedPair } from "./interaction-references";
@@ -325,7 +326,16 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
     const plan = await suggestionPlanOf(services, call, reader, token, id, stored, input.value, (await reader.user()).hubUserId, clock(services));
     // A save sent again after its reply was lost finds its suggestions already decided, so the plan refuses them. The hub cannot tell
     // that from a wrong request, so after an earlier send it says what it says for a moved version: it could not confirm.
-    if ("kind" in plan) return wasSent(services, send) && plan.kind === "problem" && plan.problem.kind === "bad_request" ? problem("outcome_unknown") : plan;
+    if ("kind" in plan) {
+      if (!(wasSent(services, send) && plan.kind === "problem" && plan.problem.kind === "bad_request")) return plan;
+      // The links may have been saved while the outcomes were not: the same body finishes them, and the reply is still the lost-reply one.
+      const current = await currentLinksOf(reader, id);
+      if (current !== undefined && services.access.aiLogWriter !== undefined) {
+        const lost = await lostOutcomesOf(reader, id, input.value, current.map(pairOfLink), (await reader.user()).hubUserId, clock(services));
+        if (lost.length > 0) await writeOutcomes(services.access, reader.request.caller.requestId, lost);
+      }
+      return problem("outcome_unknown");
+    }
 
     // A new date moves every link of the interaction with it (data-model: a link's date is the interaction's).
     const writes = await changedLinkWrites(reader, id, stored, input.value);
@@ -336,7 +346,9 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
         write.fields.roleSource = "ai-confirmed";
       }
     }
-    writes.push(...plan.writes);
+    // The outcomes are not in this change set: only the log writer writes the log (RS-28a), so they follow the links. Without a
+    // writer nothing is saved (fail closed).
+    if (plan.outcomes.length > 0 && services.access.aiLogWriter === undefined) return unavailable;
     if (topics !== undefined) writes.push(...topicWrites(id, heldTopics, topics));
     // The interaction's own row goes first, on the version the form read: a stale version stops the whole change set.
     writes.unshift({ action: "update", table: "interaction", id, version, changes: rowChangesOf(input.value) });
@@ -347,6 +359,12 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
     // After an earlier send of this change, a moved version may be our own work: the hub says it cannot tell, and never
     // that someone else changed it.
     if ("kind" in applied) return sentBefore && applied.kind === "problem" && applied.problem.kind === "conflict" ? problem("outcome_unknown") : applied;
+    // The links are saved; now the writer records what the user decided about each suggestion, all or none. If that fails the
+    // links stand and the hub says it could not confirm the outcome, as it does for a lost reply; it never says the save failed.
+    if (plan.outcomes.length > 0) {
+      const recorded = await writeOutcomes(services.access, reader.request.caller.requestId, plan.outcomes);
+      if (recorded === "no_writer" || recorded.status === "failure") return problem("outcome_unknown");
+    }
     const now = await versionNow(reader, id);
     return "version" in now ? { kind: "ok", body: { id, version: now.version } } : now;
   });

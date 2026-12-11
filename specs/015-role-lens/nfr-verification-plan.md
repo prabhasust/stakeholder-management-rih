@@ -7,7 +7,7 @@
 | NFR-002 (NFR-UX-01, 04, 05, 06, 09) | WCAG 2.1 AA; keyboard; announced; not colour alone; FS 9.7; Year 8 | `contracts/role-lens-ui.md` §7; words §3 | TS-20 (axe, keyboard, screen-reader names), TS-21 pictures at 390 and 1440 | G5 |
 | NFR-UX-10 | plain busy message, no change lost | W-10, W-18; lens choice kept; one change set | TS-17, TS-26 | G5 |
 | NFR-003 (NFR-SEC-D07, NFR-INT-09, 10, 11) | synthetic only; offline; mock not proof | pack by script; simulated mode; evidence labels | TS-22, TS-25; G5 pack labels | G5 |
-| NFR-RF-01 | ring fence holds on every lens surface | links read as the user; RS-21 | TS-16, TS-18 | G5 (mock); sandbox by a person |
+| NFR-RF-01 | ring fence holds on every lens surface | links read as the user; RS-31 | TS-16, TS-18 | G5 (mock); sandbox by a person |
 | NFR-DAT-01 | who acted on a suggestion and when | `user`, `time` on the entry; access log | TS-10 | G5 |
 | NFR-AI-06 | AI output labelled | `AiSuggestedMark` | TS-13, TS-20, TS-21 | G5 |
 

@@ -80,7 +80,7 @@
         { "type": "commitment", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
         { "type": "issue", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
         { "type": "risk", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
-        { "type": "document", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
+        { "type": "document", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true, "noLinks": true },
         { "type": "position", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true }
       ],
       "links": [{ "person": "NG0", "role": "Owner" }, { "person": "NS0", "role": "Policy setter" }, { "person": "NS0", "role": "Regulator" }, { "person": "NR0", "role": "Customer / developer" }]

@@ -8,8 +8,8 @@ spec's governance flags "Scores, ranks, profiles or records opinion about a pers
 | Data | Class | New? | Purpose | Who sees it |
 |---|---|---|---|---|
 | The role a named person played on a record (link) | general (FS 5.2, F-005) | existing | narrow lists to records where someone held a role | only users who may open the link (RS-03) |
-| Suggested person and role on a draft (`srih_aisuggestion`, `suggestedPerson`) | general-personal: an inference about a named person | existing table, new column and new use | let the draft's owner confirm, change or remove a role an AI proposed | the draft's owner, only if they may open the person (S1, S2, RS-21) |
-| Outcome, who acted, when | general-personal (`user`) | existing fields, new use | accountability for AI output (FS-AIC-03, NFR-DAT-01) | readers of the entry under RS-21 |
+| Suggested person and role on a draft (`srih_aisuggestion`, `suggestedPerson`) | general-personal: an inference about a named person | existing table, new column and new use | let the draft's owner confirm, change or remove a role an AI proposed | the draft's owner, only if they may open the person (S1, S2, RS-31) |
+| Outcome, who acted, when | general-personal (`user`) | existing fields, new use | accountability for AI output (FS-AIC-03, NFR-DAT-01) | readers of the entry under RS-31 |
 | Lens choice | general (role ids) | new, browser session only | keep the filter while moving between pages | the signed-in user's own tab |
 
 No opinion field is added or shown. No score, rank or sentiment. Nothing is sent outside the hub. No new identifier.
@@ -33,7 +33,7 @@ No opinion field is added or shown. No score, rank or sentiment. Nothing is sent
 
 | Risk | Control | Test |
 |---|---|---|
-| A suggestion reveals a person to a user not cleared for them | S2 + RS-21 | TS-16 |
+| A suggestion reveals a person to a user not cleared for them | S2 + RS-31 | TS-16 |
 | A role is recorded as AI-confirmed when the person chose it | backend derives role source | TS-10 |
 | A user reads role history across records they could not otherwise link | links read as the user only | TS-08, TS-18 |
 

@@ -12,13 +12,13 @@ only to a user who may open both, before and after the outcome. Reports and AI s
 ## Decision
 - Add the lookup column `suggestedPerson` to `srih_aisuggestion` (required when `field` is `roles`); a role suggestion's
   `suggestedValue` holds only the role id.
-- New store rule **RS-21**: a row with `suggestedPerson` set takes the stricter sensitivity of its target and its person,
+- New store rule **RS-31**: a row with `suggestedPerson` set takes the stricter sensitivity of its target and its person,
   and their shared scope or both scopes (as RS-03 for a link), and is hidden with its target when that is another user's
   draft (as RS-20). The real rule is reviewed by the security lead before it is built (DEC-F015-03); the records mock
   copies it as early warning (NFR-INT-11).
-- RS-21 refuses a role suggestion with no person, a later change of its person or target, and a change to a recorded
+- RS-31 refuses a role suggestion with no person, a later change of its person or target, and a change to a recorded
   outcome.
-- **A later scope or sensitivity change keeps the rule**: `srih_ChangeScopeAndSensitivity` re-sets by RS-21 every
+- **A later scope or sensitivity change keeps the rule**: `srih_ChangeScopeAndSensitivity` re-sets by RS-31 every
   suggestion whose target **or** suggested person moves (today it copies the target's values and never looks at the
   person). The real action is reviewed with the rule (DEC-F015-03).
 - The backend also checks, as the user, that the person opens before showing a suggestion (defence in depth).

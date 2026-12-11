@@ -2,7 +2,9 @@
 // every new or changed CON-08 operation of F-015 gives the plain failure for each of the five fault modes and loses no
 // change, never sends a field of a class the store is not approved for, and carries one request identifier from the
 // caller to the mock's request log. The door part of TS-17 (T038) is in role-lens-door-faults.test.ts: it needs the whole started system, not this connector harness.
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
+import { createAiLogWriterCallContext } from "../../connectors/record-store/port";
 import type { ConnectorResult } from "../../connectors/shared/result";
 import type { ConnectorDiagnostic } from "../../connectors/shared/request-context";
 import { classOf } from "../../connectors/record-store/mapping";
@@ -22,26 +24,34 @@ interface Operation {
 }
 
 const CHANGE_SET_LINK_ID = "00000000-0000-4000-8000-0000000000a1";
-const OUTCOME = { action: "accepted", user: sample.person().responsiblePerson, time: "2026-12-10T01:00:00Z" } as const;
+const OUTCOME = { action: "accepted", user: sample.person().responsiblePerson as string, time: "2026-12-10T01:00:00Z" } as const;
+
+const SECOND_LINK_ID = "00000000-0000-4000-8000-0000000000a2";
+
+// A user token never writes the AI Suggestion log (RS-28a): role suggestions are made and decided by the log writer
+// (DEC-F015-COORD-02), so the two log operations are the writer's and the change set holds the user's link writes only.
+const writerOf = (h: ConnectorHarness) => createAiLogWriterCallContext(
+  "ai-suggestion-log-writer", (h.running.run as unknown as { aiLogWriterToken: string }).aiLogWriterToken, { requestIdentifier: randomUUID() },
+);
+const roleRowOf = (a: Arranged, id = randomUUID()) => ({
+  id, targetRecord: `interaction:${a.interactionId}`, field: "roles", suggestedValue: seedRoleId("stakeholder"), sources: "",
+  time: "2026-12-10T00:00:00Z", user: sample.person().responsiblePerson as string, suggestedPerson: a.personId,
+});
+const linkOf = (a: Arranged, id: string) => ({
+  action: "create" as const, table: "link" as const, id,
+  fields: { person: a.personId, artefact: `interaction:${a.interactionId}`, role: seedRoleId("stakeholder"), roleSource: "user" as const },
+});
 
 const OPERATIONS: Operation[] = [
+  { name: "createAiSuggestionRows (role suggestion with suggestedPerson)", kind: "write", call: (h, a) => h.connector.createAiSuggestionRows(writerOf(h), [roleRowOf(a)]) },
   {
-    name: "createRecord (ai-suggestion with suggestedPerson)", kind: "write",
-    call: (h, a) => h.connector.createRecord(h.as(MAKER), "ai-suggestion", {
-      targetRecord: `interaction:${a.interactionId}`, field: "roles", suggestedValue: seedRoleId("stakeholder"), suggestedPerson: a.personId,
-    }),
-  },
-  {
-    name: "updateRecord (ai-suggestion outcome)", kind: "write",
-    call: (h, a) => h.connector.updateRecord(h.as(MAKER), "ai-suggestion", a.suggestionId, a.suggestionVersion, OUTCOME),
+    name: "setAiSuggestionOutcomes (role suggestion outcome)", kind: "write",
+    call: (h, a) => h.connector.setAiSuggestionOutcomes(writerOf(h), [{ id: a.suggestionId, ...OUTCOME }]),
   },
   { name: "hasHiddenLinks (two answers)", kind: "read", call: (h, a) => h.connector.hasHiddenLinks(h.as(MAKER), a.interactionId) },
   {
-    name: "applyChangeSet (link write beside a suggestion outcome)", kind: "write",
-    call: (h, a) => h.connector.applyChangeSet(h.as(MAKER), [
-      { action: "create", table: "link", id: CHANGE_SET_LINK_ID, fields: { person: a.personId, artefact: `interaction:${a.interactionId}`, role: seedRoleId("stakeholder"), roleSource: "ai-confirmed" } },
-      { action: "update", table: "ai-suggestion", id: a.suggestionId, version: a.suggestionVersion, changes: OUTCOME },
-    ]),
+    name: "applyChangeSet (two link writes)", kind: "write",
+    call: (h, a) => h.connector.applyChangeSet(h.as(MAKER), [linkOf(a, CHANGE_SET_LINK_ID), linkOf(a, SECOND_LINK_ID)]),
   },
 ];
 
@@ -58,11 +68,10 @@ async function startWith(mode: FaultMode): Promise<{ started: ConnectorHarness; 
   harness = started;
   const interaction = ok(await started.connector.createRecord(started.as(MAKER), "interaction", sample.interaction()));
   const person = ok(await started.connector.createRecord(started.as(MAKER), "person", sample.person()));
-  const suggestion = ok(await started.connector.createRecord(started.as(MAKER), "ai-suggestion", {
-    targetRecord: `interaction:${interaction.id}`, field: "roles", suggestedValue: seedRoleId("stakeholder"), suggestedPerson: person.id,
-  }));
+  const arranged = { interactionId: interaction.id, personId: person.id, suggestionId: randomUUID(), suggestionVersion: "" };
+  ok(await started.connector.createAiSuggestionRows(writerOf(started), [roleRowOf(arranged, arranged.suggestionId)]));
   started.running.setFault(mode);
-  return { started, arranged: { interactionId: interaction.id, personId: person.id, suggestionId: suggestion.id, suggestionVersion: suggestion.version } };
+  return { started, arranged };
 }
 
 /** A suggestion's outcome is recorded whole or not at all: a failed call leaves it pending. */
@@ -83,9 +92,8 @@ describe.each(OPERATIONS)("TS-17 five fault modes: $name", (operation) => {
     const result = await operation.call(started, arranged);
     expect(result.status === "failure" && result.error.category).toBe("timeout");
     await new Promise((resolve) => setTimeout(resolve, 500)); // let the mock finish its delay
-    const linked = started.running.mock.readRow(started.running.run.runId, "srih_links", CHANGE_SET_LINK_ID) !== undefined;
-    const decided = suggestionAction(started, arranged.suggestionId) !== null;
-    if (operation.name.startsWith("applyChangeSet")) expect(decided).toBe(linked); // the link and the outcome stand or fall together
+    const linkedIn = (id: string) => started.running.mock.readRow(started.running.run.runId, "srih_links", id) !== undefined;
+    if (operation.name.startsWith("applyChangeSet")) expect(linkedIn(CHANGE_SET_LINK_ID)).toBe(linkedIn(SECOND_LINK_ID)); // both links stand or neither
   });
 
   it("throttled gives throttled and loses no change", async () => {
@@ -111,7 +119,7 @@ describe.each(OPERATIONS)("TS-17 five fault modes: $name", (operation) => {
     const before = rowCount();
     const result = await operation.call(started, arranged);
     expect(result.status).toBe("success");
-    if (operation.name.startsWith("createRecord")) {
+    if (operation.name.startsWith("createAiSuggestionRows")) {
       expect(rowCount()).toBe(before + 1); // this one is added once, not twice
     }
   });
@@ -126,10 +134,9 @@ describe("TS-17 data class filter and request identifier on the new operations",
     harness = started;
     const interaction = ok(await started.connector.createRecord(started.as(MAKER), "interaction", sample.interaction()));
     const person = ok(await started.connector.createRecord(started.as(MAKER), "person", sample.person()));
-    const saved = ok(await started.connector.createRecord(started.as(MAKER), "ai-suggestion", {
-      targetRecord: `interaction:${interaction.id}`, field: "roles", suggestedValue: seedRoleId("stakeholder"), suggestedPerson: person.id,
-    }));
-    ok(await started.connector.updateRecord(started.as(MAKER), "ai-suggestion", saved.id, saved.version, OUTCOME));
+    const saved = roleRowOf({ interactionId: interaction.id, personId: person.id, suggestionId: "", suggestionVersion: "" });
+    ok(await started.connector.createAiSuggestionRows(writerOf(started), [saved]));
+    ok(await started.connector.setAiSuggestionOutcomes(writerOf(started), [{ id: saved.id, ...OUTCOME }]));
     const received = started.running.manager.status(started.running.run.runId)?.requestLog ?? [];
     const classesSeen = new Set(received.flatMap((entry) => entry.dataClasses));
     // `by-target-field` is the label of a suggestion's value, whose class is the one of the field it is about (RS-10).

@@ -25,23 +25,23 @@ Table `srih_aisuggestion`, canonical `ai-suggestion`. One row proposes **one per
 |---|---|---|---|
 | `targetRecord` | text ≤ 300 | general | `interaction:<id>` of a Draft interaction when created |
 | `field` | text ≤ 100 | general | `roles` for a role suggestion (this feature reads only these rows) |
-| `suggestedPerson` | uuid, lookup to `srih_person` | general | **New (CR-F015-03 A)**. Required when `field` is `roles`. Drives RS-21 |
+| `suggestedPerson` | uuid, lookup to `srih_person` | general | **New (CR-F015-03 A)**. Required when `field` is `roles`. Drives RS-31 |
 | `suggestedValue` | text ≤ 4,000 | by target field (`roles`: general) | The suggested role id (uuid as text) |
 | `sources` | text ≤ 4,000 | general | Written by F-020; not read here |
 | `action` | `accepted`, `edited`, `rejected` or null | general | Null while **pending** |
 | `user` | uuid | general-personal | The hub user who acted; null while pending |
 | `time` | date-time | general | When they acted; **set by the backend** in the save (no store rule sets it); null while pending |
 
-**Access (RS-21, new)**: a row with `suggestedPerson` set takes the stricter sensitivity of its target and that person,
+**Access (RS-31, new)**: a row with `suggestedPerson` set takes the stricter sensitivity of its target and that person,
 and their shared scope or both scopes, as a link does (RS-03). It is hidden with its target when the target is another
 user's draft (as RS-20 hides a link). A reader who may open the interaction but not the person does not see the row.
 
-**RS-21 on writes**: refused (400 `SRIH:RS-21:<column>`) are a create with `field` `roles` and no `suggestedPerson`, a
+**RS-31 on writes**: refused (400 `SRIH:RS-31:<column>`) are a create with `field` `roles` and no `suggestedPerson`, a
 change of `suggestedPerson` or `targetRecord` after the create, and any change of `action`, `user` or `time` once
 `action` is set.
 
-**RS-21 on a scope or sensitivity change** (F-006's `srih_ChangeScopeAndSensitivity`): every suggestion whose target
-**or** `suggestedPerson` is the record that moves is re-set by RS-21 from both ends as they now are, in the same
+**RS-31 on a scope or sensitivity change** (F-006's `srih_ChangeScopeAndSensitivity`): every suggestion whose target
+**or** `suggestedPerson` is the record that moves is re-set by RS-31 from both ends as they now are, in the same
 transaction, whether it is pending or decided. The reply's `ChildrenReset` and the log entry count each such row once.
 
 ### States
@@ -51,7 +51,7 @@ pending (action null) --save: row kept with the suggested role--------> accepted
 pending              --save: row kept with another role-------------> edited     (link created, roleSource user)
 pending              --save: row removed (rejectedSuggestions)-------> rejected   (no link)
 pending              --not shown (I-SUG-2) and never acted on--------> pending    (forever; no outcome is ever recorded)
-accepted | edited | rejected : final; never changed again (RS-21 refuses it)
+accepted | edited | rejected : final; never changed again (RS-31 refuses it)
 ```
 
 **Shown** (derived, never stored; FR-014 and FR-015). A pending role suggestion is shown to reader U only when all hold:
@@ -59,7 +59,7 @@ accepted | edited | rejected : final; never changed again (RS-21 refuses it)
 | # | Condition | Checked by |
 |---|---|---|
 | S1 | the target is a Draft and U is its `responsiblePerson` | F-016's draft rule (CR-F016-02 A; RS-20) |
-| S2 | U may open `suggestedPerson` | read as U through CON-08 (and RS-21 in the store) |
+| S2 | U may open `suggestedPerson` | read as U through CON-08 (and RS-31 in the store) |
 | S3 | the draft has no active link for `suggestedPerson` | links read as U |
 | S4 | the field modes `capture-item.people` and `capture-item.roles` are not `off`, and the AI switch is on | F-019 settings, read as U |
 | S5 | it is among the first `cap` by suggestion id of those passing S1 to S4, where `cap = max(0, floor((39 - K - K0) / 2))`, `K` the draft's links U reads and `K0` those with no role (research R-12 "Size") | `role-suggestions.ts` |
@@ -75,7 +75,7 @@ shown as a row, with `role: null` (no pre-filled role, no "AI suggested" mark; S
   interaction and person; the backend derives it, the body never sends it.
 - **I-SUG-4**: the link writes and the outcome writes of one save are one change set: all or none.
 - **I-SUG-5**: no surface gives `suggestedPerson` or the suggested role to a reader who may not open the person
-  (constitution P7; RS-21 in the store; S2 in the backend).
+  (constitution P7; RS-31 in the store; S2 in the backend).
 
 ## 3. Role lens choice (browser only)
 
@@ -114,7 +114,7 @@ Per side: active roles in `order`; then each retired role of that side that at l
 `retired: true`. The user's currently chosen role of that side is always included, held by a link or not. The reply never
 says how many links hold a role.
 
-## 5. Synthetic pack: the F-015 seed step (pack 2.13.0)
+## 5. Synthetic pack: the F-015 seed step (pack 2.25.0)
 
 Made by `data/synthetic/role-lens-items.ts` from `data/synthetic/config/role-lens-plan.json`, after
 `data/synthetic/role-lens-answer-key.ts` has written `data/synthetic/answer-key/role-lens-answer-key.json` (generation
@@ -136,7 +136,7 @@ Persons come only from the cast; no new person. Seeded users are F-016's test-us
 
 G is a Network person the owner may open, so the recorded acceptance is one the hub can produce (S2); the reader,
 cleared to general only, may open the interaction and neither G, G's link nor the suggestion row (the row is sensitive
-by RS-21).
+by RS-31).
 
 **Split (FR-018 item 1)**: the stakeholder-role links on **all records this step creates** number exactly 20, split
 Policy setter 7, Customer / developer 6, Owner 3, Regulator 4 (35%, 30%, 15%, 20%), balanced by the generator with extra
@@ -215,7 +215,7 @@ interaction stays Draft.
 | Suggestion outcome values | `accepted`, `edited`, `rejected` (field `action`) |
 | Role source values | `user`, `ai-confirmed` (field `roleSource`) |
 | Store answer fields | `HasHiddenLinks`, `HasHiddenLinksWithoutRole` |
-| New store column and rule | `suggestedPerson` (read `_srih_suggestedperson_value`, write `srih_suggestedperson@odata.bind`), RS-21 |
+| New store column and rule | `suggestedPerson` (read `_srih_suggestedperson_value`, write `srih_suggestedperson@odata.bind`), RS-31 |
 | Refusal reasons | `confirm_rule_role_missing` (reused), `suggestion_not_decided`, `suggestion_not_shown`, `role_side_mismatch` (reused), `not_on_list` (reused) |
 | Contract marker | `x-srih-role-lens`: `required`, `served-by:<operationId>`, `not-a-list` (with `x-srih-role-lens-reason`) or `no-six-type-records`; on every served read door |
 | Surfaces | LS-01 to LS-08 (`research.md` R-04) |

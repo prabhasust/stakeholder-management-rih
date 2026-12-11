@@ -34,9 +34,9 @@ coordinator under DLG-001).
    same change set.
 5. **Confirm closes F-016's open item** (ADR-F015-03): the store's hidden-links question gives a second yes or no, so a
    hidden link with no role is refused with the missing-role sentence (OI-F015-04).
-6. **Suggestions bound for every reader** (ADR-F015-04): a `suggestedPerson` column and store rule RS-21 (OI-F015-07).
+6. **Suggestions bound for every reader** (ADR-F015-04): a `suggestedPerson` column and store rule RS-31 (OI-F015-07).
 7. **Coverage check** (ADR-F015-06): `x-srih-role-lens` marker on every served read door plus a rendered-route check.
-8. **Pack 2.13.0**: a role-lens seed step and answer key; 7 new interactions, everything else reused (R-14).
+8. **Pack 2.25.0** (planned as 2.13.0; the base took the numbers between): a role-lens seed step and answer key; 7 new interactions, everything else reused (R-14).
 
 Five change requests on merged features (CR-F015-01 to CR-F015-05), all additive; CR-F015-03 part A is a schema change
 (new column, new rule) and needs the security lead.
@@ -89,10 +89,10 @@ and where the evidence is. "Open" means a named decision closes it; it is not ma
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Pass (plan) | every FR, NFR and SC maps to a component and a test | "Requirement-to-design map"; `test-strategy.md` |
 | P2 Readable by the human pair | GTE-READ-01 | Pass (plan) | small modules named for their job (`lens-input.ts`, `lens-match.ts`, `lens-choices.ts`, `role-suggestions.ts`, `suggestion-outcomes.ts`); glossary terms; "How to read this change" per PR | "Project structure" |
 | P3 Simplest solution; one definition | none in catalogue (review E06) | Pass (plan) | **Reused**: F-016's role post-filter, F-014's `LinkedLists` and roll-up, F-013 conventions and list blocks, F-019 field modes, `browser-marks.ts`, `FilterPills`. **First definitions** (shared, named): `services/bff/src/role-lens/`, `apps/web/src/shared/role-lens/`, `AiSuggestedMark`, `RoleLensChoice`, `x-srih-role-lens` (RDC-14). Others' artefacts changed by CR only (CR-F015-01 to -05) | "Cross-feature dependencies"; "Simplicity check" |
-| P4 Deliberate system boundaries | GTE-ARCH-01, GTE-INT-05 | Pass | web → backend only; backend → CON-08 as the user; no direct call | "Integration decisions"; architecture §16 |
+| P4 Deliberate system boundaries | GTE-ARCH-01, GTE-INT-05 | Pass | web → backend only; backend → CON-08 as the user; no direct call | "Integration decisions"; architecture §28 |
 | P5 Contracts before implementation | GTE-ARCH-03 | **Open** (first task) | `role-lens-bff.openapi.yaml`, `role-lens-ui.md`, `role-lens-answer-key.schema.json` and the CR deltas are written before code. The answer-key schema passed `jq empty`; the OpenAPI file parses and its cross-file `$ref`s resolve (**Observed**, a temporary Vitest check). Spectral with `.spectral.yaml` has **not** run (the command needed a permission this run did not have): a person or CI runs it. **TS-01 is the first task** | `contracts/*`; TS-01; G3 pack |
 | P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04, GTE-INT-05 | Pass (plan) | every read and write as the signed-in user; no service identity; role source and outcome derived by the backend, never from the body; no secret in browser code; no Graph scope | `threat-model.md` T-09, T-13 |
-| P7 One access rule on every surface | GTE-RF-01 | Pass (early warning only); real-store parts **Open** (DEC-F015-02, DEC-F015-03) | links read as the user; counts after the filter; RS-21 binds every reader of a suggestion; every lens surface in the ring-fencing pack, probe and canary sweep | `ring-fencing-residency.md`; TS-08, TS-16, TS-18 |
+| P7 One access rule on every surface | GTE-RF-01 | Pass (early warning only); real-store parts **Open** (DEC-F015-02, DEC-F015-03) | links read as the user; counts after the filter; RS-31 binds every reader of a suggestion; every lens surface in the ring-fencing pack, probe and canary sweep | `ring-fencing-residency.md`; TS-08, TS-16, TS-18 |
 | P8 Privacy and accountable AI | GTE-PRV-01 | Pass (plan); REG-003/REG-004 **Open** (DEC-F015-05) | D12 drafted; no AI runs; no auto mode; "AI suggested" mark; outcome, who and when recorded | `privacy-assessment.md` |
 | P9 Data stays in Australia | GTE-RES-01 | Pass (local only) | loopback; no new region or service | "Processing location" |
 | P10 Test first, synthetic, served when started | GTE-DATA-01, GTE-TEST-01, GTE-SPEC-02, GTE-ARCH-03 | Pass (plan) | failing test first per TS id; pack by script, key before items; every new or changed door reached through `startSystem`; read doors probed | `test-strategy.md`; TS-22, TS-23, TS-18 |
@@ -102,7 +102,7 @@ and where the evidence is. "Open" means a named decision closes it; it is not ma
 | P14 Cost is a design input | GTE-COST-01 | Pass | zero new cash cost with the reason per line; cost owner named as an assumption (DEC-F015-06) | `cost-model.md` |
 | P15 Approved technology only | GTE-ARCH-04 | Pass | no new package or service (`technology-radar.yaml` 2.7.0, SHA-256 `9f509be5d13a`) | Technical Context |
 | P16 Client-neutral core | GTE-ARCH-02 | Pass | roles are configuration rows; client roles are labelled placeholders (A-04); words in one file | ADR-F015-01; data-model §5 |
-| P17 Architecture artefacts current | none in catalogue (E02/G3) | Pass | `docs/architecture/architecture.md` §16: context, containers, trust boundaries, flows, six sequences with failure paths | architecture §16 |
+| P17 Architecture artefacts current | none in catalogue (E02/G3) | Pass | `docs/architecture/architecture.md` §28: context, containers, trust boundaries, flows, six sequences with failure paths | architecture §28 |
 | P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | Pass | no new backend; CON-08 and the records mock changed together (CR-F015-03); live refused | `connector-impact.md` |
 | P19 Nothing leaves on its own | GTE-INT-04 | Pass | nothing is sent outside the hub | — |
 | P20 Records in approved homes | GTE-ARCH-02 | Pass | records only in Dataverse; the lens choice is not a record (browser session only) | `data-model.md` §3 |
@@ -125,20 +125,20 @@ F-006, F-010, F-013, F-019, F-048 and F-051. F-015 consumes merged features only
 | F-016 | timeline and its role post-filter; `getTimeline`, `listRemovedInteractions`, `updateInteraction`, `confirmInteraction`; `confirm-rules.ts` and its sentences; `peopleWithoutRole`; `PeopleGrid`, `InteractionForm`; `srih_HasHiddenLinks` (ADR-F016-09) | no lens input (nor in the entry-kind contract), no suggestion input, hidden role-less link answered with the wrong sentence: **CR-F015-01**, **CR-F015-03 B** |
 | F-013 | record-door conventions; `listRecords`; `ListFilterBar` slot; `RecordList`; proving pages; `startSystem`; served contracts; route inventory | no lens on list or search, no marker convention: **CR-F015-02 A** (RDC-14) |
 | F-005 | CON-08, records mock, canonical schemas, change sets, `srih_aisuggestion` | no person column on a suggestion; access only from the target: **CR-F015-03 A, C** |
-| F-006 | access reads and changes, the scope-change action, access log, ring-fencing pack, canary sweep | the action does not keep RS-21: **CR-F015-03 A**; new surfaces: **CR-F015-04 B, C** |
+| F-006 | access reads and changes, the scope-change action, access log, ring-fencing pack, canary sweep | the action does not keep RS-31: **CR-F015-03 A**; new surfaces: **CR-F015-04 B, C** |
 | F-004, F-008, F-009, F-012, F-028 | their served read doors | no `x-srih-role-lens` marker: **CR-F015-02 C** (marker lines only) |
 | F-043 | `DoorRegistry` | new door ids: **CR-F015-04 A** |
 | F-019 | AI field modes (`capture-item.people`, `capture-item.roles`), `readAiSwitch` | field-mode reader not exported: **CR-F015-05** |
 | F-050, F-051 | `browser-marks.ts`, `FilterPills`, `EmptyState`, `Icon`, tokens, design system §12.1 | new session key; design system rows: **CR-F015-04 E, F** |
 | F-010 | shell, sign-out path | none (sign-out already clears session marks) |
-| F-048, F-016 pack | generator, cast, reconcile, writing audit, F-016's draft cases | role-lens cases: `role-lens-items.ts`, pack 2.13.0 |
+| F-048, F-016 pack | generator, cast, reconcile, writing audit, F-016's draft cases | role-lens cases: `role-lens-items.ts`, pack 2.25.0 |
 
 **Needed from a dependency that it does not provide yet**: none beyond the five CRs above.
 
 **Handed to later features**: F-018 (role choice in capture review uses `AiSuggestedMark`), F-020 (writes
 `suggestedPerson`; OI-F015-06), F-021 to F-024 and F-026 (their list doors carry `x-srih-role-lens: required` and their
 pages show `RoleLens`; the coverage check fails otherwise), F-023 (its own role filter combines with the lens, FR-022),
-F-027 and F-028 (read suggestions under RS-21), F-030 (briefing role filter may reuse `RoleLensChoice`), the first
+F-027 and F-028 (read suggestions under RS-31), F-030 (briefing role filter may reuse `RoleLensChoice`), the first
 feature filling a six-type Home card (OI-F015-02).
 
 **New shared modules named for later features**: `services/bff/src/role-lens/` (`lens-input.ts`, `lens-match.ts`,
@@ -190,7 +190,7 @@ services/bff/src/
 ├── assistant/ai-controls-routes.ts   # CR-F015-05 export
 └── server.ts                    # mount the three new doors
 
-connectors/record-store/  mocks/record-store/          # CR-F015-03 (suggestedPerson, RS-21, scope change, hasHiddenLinks)
+connectors/record-store/  mocks/record-store/          # CR-F015-03 (suggestedPerson, RS-31, scope change, hasHiddenLinks)
 packages/canonical-model/schemas/ai-suggestion.schema.json, table-rules.ts   # CR-F015-03 A
 
 apps/web/src/
@@ -220,17 +220,18 @@ import) → F-006 access → CON-08. The web lens lives in `shared/` because eve
 
 ## Architecture views
 
-`docs/architecture/architecture.md` §16 (added in this plan): context and container deltas, trust boundaries, data
+`docs/architecture/architecture.md` §28 (planned as §16, then §24; the base holds §24 to §26 and F-033 and F-035 take §27): context and container deltas, trust boundaries, data
 flows and six text sequences, each with its failure path (S1 choose a role on a person page, S2 a paged list with the
 lens, S3 open a draft with suggestions, S4 save decisions, S5 confirm with a hidden role-less link, S6 a scope change
-that re-sets suggestions). §16 follows the base's sections (merge `9c46ed07`).
+that re-sets suggestions). §28 follows the base's sections. S4 now saves the links as the user and then the outcomes as the
+log writer (ADR-F015-05, changed 11 Dec 2026).
 
 ## Integration decisions
 
 | Touchpoint | Target | Connector | Pattern | Matrix row (IA-01) | Mock exists? | Sandbox | Contract file | Sequence |
 |---|---|---|---|---|---|---|---|---|
 | Lens reads (links, roles, records), roles offered | SYS-006 | CON-08 | BFF + connector, as the user | "hub access rules applied?" yes; "joins or reshapes?" yes; "ring-fenced?" yes | Yes (records mock) | UST tenant, a person | `role-lens-bff.openapi.yaml`; CR-F015-01, -02 | §16.4 S1, S2 |
-| Role suggestions read | SYS-006 | CON-08 | BFF + connector, as the user | same; "AI output about a person?" yes | Yes, changed (RS-21) | a person, after DEC-F015-03 | `role-lens-bff.openapi.yaml`; CR-F015-03 A | §16.4 S3 |
+| Role suggestions read | SYS-006 | CON-08 | BFF + connector, as the user | same; "AI output about a person?" yes | Yes, changed (RS-31) | a person, after DEC-F015-03 | `role-lens-bff.openapi.yaml`; CR-F015-03 A | §16.4 S3 |
 | Scope or sensitivity change | SYS-006 | CON-08 (`changeScopeAndSensitivity`) | BFF + connector, as the user | same | Yes, changed | a person, after DEC-F015-03 | CR-F015-03 A | §16.4 S6 |
 | Save with suggestion decisions | SYS-006 | CON-08 (`applyChangeSet`) | BFF + connector, as the user | same | Yes | a person | CR-F015-01 C; CR-F015-03 C | §16.4 S4 |
 | Confirm with hidden-links question | SYS-006 | CON-08 (`hasHiddenLinks`) | BFF + connector, as the user | same | Yes, changed | a person, after DEC-F015-02 | CR-F015-03 B | §16.4 S5 |
@@ -255,7 +256,7 @@ None. The web app calls only the backend-for-frontend.
   after the filter; "All contexts" equals the unfiltered door (FR-009); a record read by id ignores the lens.
 - **Roles offered**: active roles from the reference list; a retired role only if a visible link holds it, or the
   caller has already chosen it.
-- **Suggestions**: draft owner only (F-016's draft rule, RS-20); suggested person read as the user (S2); RS-21 in the
+- **Suggestions**: draft owner only (F-016's draft rule, RS-20); suggested person read as the user (S2); RS-31 in the
   store, on create and after every scope or sensitivity change; AI settings read as the user (S4). Not shown → not
   named, counted or blocking. At most 19 are shown at a time, fewer on a draft that already has links (research R-12).
 - **Writes**: F-016's sequence unchanged (decide, log, one change set as the user, `If-Match`, `Idempotency-Key`); role
@@ -269,7 +270,7 @@ Surface list and assessment: `ring-fencing-residency.md`.
 ## Threat model summary
 
 Top threats (full list `threat-model.md`): T-02 a hidden link revealed by the difference between filtered and
-unfiltered lists (links read as the user; TS-08); T-07 a suggestion naming a person the owner may not open (S2 + RS-21;
+unfiltered lists (links read as the user; TS-08); T-07 a suggestion naming a person the owner may not open (S2 + RS-31;
 TS-16); T-17 a scope change leaving a suggestion too widely readable (TS-27); T-09 a body claiming "AI confirmed" (derived role source; TS-10); T-10 link saved without its outcome (one
 change set; TS-10); T-12 refusal revealing hidden people (fixed sentence, yes or no only; TS-11); T-14 mock passes, real
 store leaks (security lead review, sandbox by a person; evidence labelled early warning).
@@ -297,7 +298,7 @@ store leaks (security lead review, sandbox by a person; evidence labelled early 
   outcome is in the access log; no new alert.
 - **Rollback**: revert the F-015 merge. The web lens, the three doors and the lens parameters disappear; F-016's
   contract returns to 1.0.0 (the CR fields are additive, so no stored data depends on them). The `suggestedPerson`
-  column stays in the store (additive, unused); RS-21 and the scope-change change in the mock go with the revert (a real
+  column stays in the store (additive, unused); RS-31 and the scope-change change in the mock go with the revert (a real
   store that has the rule keeps it: it only narrows who reads a suggestion). Rebuild pack 2.12.0 with
   `npm run generate`. Links already created with `ai-confirmed` stay valid (F-005 enum). No data migration.
 
@@ -308,13 +309,13 @@ store leaks (security lead review, sandbox by a person; evidence labelled early 
 | ADR-F015-01 | lens is a backend filter over visible links | architect | G3 | Proposed |
 | ADR-F015-02 | lens choice as a session mark | architect | G3 | Proposed |
 | ADR-F015-03 | second yes or no from `srih_HasHiddenLinks` (OI-F015-04) | architect, security lead | G3 | Proposed |
-| ADR-F015-04 | `suggestedPerson` + RS-21 (OI-F015-07) | architect, security lead, compliance owner | G3 | Proposed |
+| ADR-F015-04 | `suggestedPerson` + RS-31 (OI-F015-07) | architect, security lead, compliance owner | G3 | Proposed |
 | ADR-F015-05 | suggestion decisions in F-016's save | architect | G3 | Proposed |
 | ADR-F015-06 | lens coverage check | tech lead | G3 | Proposed |
 | CR-F015-01 to CR-F015-05 | changes to F-016, F-013, F-014, F-005, F-006, F-043, F-050/51, F-019 artefacts | owners of those artefacts | G3 | Proposed |
 | DEC-F015-01 | bring the base into `sdd/F-015` | coordinator | before tasks | **Done**: `9c46ed07` |
 | DEC-F015-02 | security lead reviews the Dataverse rule for `HasHiddenLinksWithoutRole` before it is built; sandbox test by a person | security lead | before any sandbox build (G5 condition) | Open |
-| DEC-F015-03 | security lead reviews the Dataverse RS-21 column, rule, write refusals and **scope-change action** before build; sandbox test by a person | security lead, compliance owner | before any sandbox build | Open |
+| DEC-F015-03 | security lead reviews the Dataverse RS-31 column, rule, write refusals and **scope-change action** before build; sandbox test by a person | security lead, compliance owner | before any sandbox build | Open |
 | DEC-F015-04 | a six type with no record in the seed | — | — | **Closed**: all six have records in pack 2.12.0 (research R-14) |
 | DEC-F015-05 | REG-003 and REG-004 applicability (profiling view) | compliance owner | G3 | **Open: the one item for the owner** |
 | DEC-F015-06 | who holds the cost-owner role for the pilot (assumed product owner) | G3 approver | G3 | Default confirmed by the coordinator (plan feedback 1) |
@@ -343,7 +344,7 @@ No waiver is needed for this plan.
 | `listRoleSuggestions` | FR-014 | a field on `getInteraction`: suggestions need the AI settings and owner rules; one door keeps F-016's read unchanged |
 | `RoleLens` + session context | FR-002, FR-007 | one component per page: rejected (FR-005 "one shared part") |
 | `AiSuggestedMark` | FR-014, NFR-AI-06 | text only: colour-free mark with icon is required (NFR-UX-04) |
-| `suggestedPerson` + RS-21 | FR-014 access, P7 | backend-only check: does not bind reports and AI sources |
+| `suggestedPerson` + RS-31 | FR-014 access, P7 | backend-only check: does not bind reports and AI sources |
 | `HasHiddenLinksWithoutRole` | FR-012 b | service identity: refused at F-016's gate |
 | coverage check | FR-005 | manual checklist: not automated |
 | `role-lens-items.ts`, answer key, `role-lens-volume.ts` | FR-018 to FR-021 | hand-written fixtures: forbidden (brief) |
@@ -363,17 +364,17 @@ Nothing is added without a requirement.
 | FR-007 | session mark `srih.roleLens` (ADR-F015-02) | TS-19 |
 | FR-008 | `RoleLensEmpty` (W-08, W-09) | TS-20, TS-08 |
 | FR-009 | I-LENS-2; record reads ignore the lens | TS-08 |
-| FR-010 | reads as the user; RS-21; probe, ring-fencing pack, canary sweep | TS-16, TS-18, TS-27 |
+| FR-010 | reads as the user; RS-31; probe, ring-fencing pack, canary sweep | TS-16, TS-18, TS-27 |
 | FR-011 | F-016 rule kept; `suggestion_not_decided` | TS-10, TS-13 |
 | FR-012 | confirm order C1 to C4; `HasHiddenLinksWithoutRole` | TS-11 |
 | FR-013 | no new role form or link-creating route; F-016's form extended | TS-10, TS-23 (route inventory shows none) |
-| FR-014 | `listRoleSuggestions`; `suggestion-outcomes.ts`; one change set; RS-21; cap | TS-09, TS-10, TS-16, TS-27 |
+| FR-014 | `listRoleSuggestions`; `suggestion-outcomes.ts`; one change set; RS-31; cap | TS-09, TS-10, TS-16, TS-27 |
 | FR-015 | S4 (field modes, switch); fail closed | TS-09 |
 | FR-016 | words W-01 to W-21; busy handling | TS-17, TS-20, TS-26 |
 | FR-017 | records mock; five faults; data class filter; request id; start path; probe | TS-17, TS-23, TS-18 |
 | FR-018 | `role-lens-items.ts`, `role-lens-plan.json` (data-model §5) | TS-22 |
 | FR-019 | `role-lens-answer-key.ts`; schema | TS-22, TS-08 |
-| FR-020 | seed with scope, sensitivity, owner; pack 2.13.0; reconcile | TS-22 |
+| FR-020 | seed with scope, sensitivity, owner; pack 2.25.0; reconcile | TS-22 |
 | FR-021 | cast only; simulated marker; WVR-002 writing audit; generation log | TS-22 |
 | FR-022 | lens AND own filter; clear-all leaves the lens | TS-04 |
 | NFR-001 | budgets; timing before F-036 | TS-24; WVR-PERF-01 |

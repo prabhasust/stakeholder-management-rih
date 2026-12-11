@@ -6604,8 +6604,10 @@ applies its copies RS-03, RS-09, RS-20, RS-31). No other boundary is crossed.
    cut / page / count → reply.
 3. Suggestions: form → `listRoleSuggestions` → draft, suggestions, links, people, AI settings read as the user →
    shown rows.
-4. Save: rows + `suggestion` ids + `rejectedSuggestions` → one change set (links with derived role source; suggestion
-   `action`, `user`, `time`).
+4. Save: rows + `suggestion` ids + `rejectedSuggestions` → one change set as the user (links with derived role source),
+   then, as the `ai-suggestion-log-writer`, one call that sets each suggestion's `action`, `user`, `time` (RS-28a: a user
+   token never writes the log; DEC-F015-COORD-02). If that call fails the links stand and the answer is `outcome_unknown`;
+   the same key sent again finishes the outcomes.
 5. Confirm: C1 (visible role-less, shown pending, hidden role-less) → C2 (other hidden) → C3, C4 → status confirmed.
 
 ### 28.4 Text sequences (each with its failure path)
@@ -6683,6 +6685,7 @@ A shown suggestion neither kept nor rejected -> 400 people suggestion_not_decide
 An id not shown for D, a different person, one id twice, kept and rejected -> 400 people suggestion_not_shown (one body)
 The same key sent before and the first send may have applied -> outcome_unknown, not either 400
 Store fails inside the change set -> nothing written; suggestions stay pending -> F-016's busy message
+Store fails when the log writer sets the outcomes (links already saved) -> outcome_unknown; the same key sent again sets them
 Stale version -> 412 (F-016)
 Writes stay within 60 because the shown suggestions are capped
 ```

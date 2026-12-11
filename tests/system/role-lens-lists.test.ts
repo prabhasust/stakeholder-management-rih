@@ -142,7 +142,7 @@ describe("TS-06 the removed list with a lens (LS-05)", () => {
       }
     }
     expect(countEntryRunCheck()).toBeGreaterThan(0);
-  });
+  }, 60_000); // one call for each entry and choice of the key: more than the 5-second default
 });
 
 const countEntryRunCheck = () => entriesFor(["RL-ROLES-ON-TYPES"]).filter((one) => (one.surfaces ?? []).some((surface) => surface.surface === "LS-05")).length;

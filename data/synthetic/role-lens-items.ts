@@ -30,6 +30,8 @@ export interface PlanInteraction {
 export interface RecordSelector {
   type: "interaction" | "commitment" | "issue" | "risk" | "document" | "position";
   interactionType?: string; status?: string; scope: string; sensitivity: Sensitivity; pick: number; unlinked?: boolean; canary?: boolean;
+  /** The record belongs to the case but takes none of its person links (DEC-F015-COORD-03: it must not show on those people's Documents tabs). */
+  noLinks?: boolean;
 }
 export interface PlanAddedCase {
   caseKey: string; fr018Item: number; kind: string;
@@ -318,7 +320,7 @@ export function layoutRoleLens(inputs: RoleLensInputs): RoleLensLayout {
         records.push(record);
         const wanted: PlanLink[] = entry.personRoles ? entry.personRoles[at].roles.map((role) => ({ person: entry.personRoles![at].person, role })) : entry.links ?? [];
         // The case's links go on every record, or (client roles) only where the plan names them for that record.
-        for (const link of wanted) caseLinks.push(addLink(entry.caseKey, record, link.person, link.role, linkTypeOf(record.type), plan.daysBeforeT));
+        for (const link of selector.noLinks ? [] : wanted) caseLinks.push(addLink(entry.caseKey, record, link.person, link.role, linkTypeOf(record.type), plan.daysBeforeT));
       });
     }
     return { caseKey: entry.caseKey, fr018Item: entry.fr018Item, records, links: caseLinks };

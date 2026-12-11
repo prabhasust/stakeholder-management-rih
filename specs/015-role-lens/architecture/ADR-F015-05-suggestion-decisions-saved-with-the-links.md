@@ -18,8 +18,14 @@ builds no second role form and no new route that creates a link (FR-013).
 - A retry whose earlier send may have applied answers `outcome_unknown`, never "not shown".
 - The door derives each new link's `roleSource` (`ai-confirmed` when the row's role equals the suggested role, else
   `user`); the body never carries it.
-- The link writes and the suggestion updates (`action`, `user`, `time`) go into F-016's one change set (`applyLogged`),
-  all or none; a failed save leaves the entry pending and makes no link.
+- **Changed 11 Dec 2026 (DEC-F015-COORD-02, security lead, option B).** F-020's rule RS-28a stays: a user token never writes
+  the AI Suggestion log. So the link writes go in F-016's one change set (`applyLogged`) as the user, and then the outcomes
+  (`action`, `user`, `time`) are set by the log writer (`ai-suggestion-log-writer`), all or none, in one call. The two are no
+  longer one change set. A failed link write makes no link and leaves every entry pending. If the outcome call fails after the
+  links are saved, the links stand and the save answers `outcome_unknown`; a send with the same key then finishes the
+  outcomes (`lostOutcomesOf`) for rows still pending whose link is held, and answers `outcome_unknown` again. Without a writer
+  and with a decision to record, nothing is saved (503). The writer also creates a role suggestion (target
+  `interaction:<id>`, field `roles`, the person), which takes the stricter access of the two ends (RS-31).
 
 ## Options considered
 1. **Extend F-016's save (chosen)**: one save, one change set, one place that creates links.

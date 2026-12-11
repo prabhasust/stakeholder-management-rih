@@ -11,11 +11,11 @@ filtered or counted.
 | LS-02, LS-04, LS-08 `getTimeline` + `lens` | interactions by role | as F-016 (RS-20 drafts) | as F-016 | yes / yes / yes |
 | LS-05 `listRemovedInteractions` + lens | removed interactions by role | as F-016 (right holders, in scope) | as F-016 | yes / yes / yes |
 | LS-06, LS-07 `listRecords` and `searchRecords` + lens | issues, commitments by role (simulated only) | as F-013 | as F-013 | yes / yes / yes |
-| Scope or sensitivity change of a person or an interaction | who may read a suggestion row afterwards | RS-21 re-applied by the action to rows whose target or person moves | real action: security lead review (DEC-F015-03) | mock: TS-27; real store by a person in sandbox |
+| Scope or sensitivity change of a person or an interaction | who may read a suggestion row afterwards | RS-31 re-applied by the action to rows whose target or person moves | real action: security lead review (DEC-F015-03) | mock: TS-27; real store by a person in sandbox |
 | `getRoleLensChoices` | role names; retired roles held by a visible link | reference data; retired roles checked through visible links | — | probe yes |
-| `listRoleSuggestions`, form rows | suggested person and role on the user's own draft | draft owner only; person must open; RS-21 | backend reads the person as the user | yes / yes / yes |
+| `listRoleSuggestions`, form rows | suggested person and role on the user's own draft | draft owner only; person must open; RS-31 | backend reads the person as the user | yes / yes / yes |
 | Confirm refusal | one sentence; one yes or no from the store | as the user; no name, count, id | access log entry per question | yes (TS-11) |
-| `srih_aisuggestion` in the store (every reader: screens, routes, reports, exports, AI sources) | the suggested person and role | **RS-21** (stricter of interaction and person; hidden with another user's draft) | real store: security lead review (DEC-F015-03) | mock yes; real store by a person in sandbox |
+| `srih_aisuggestion` in the store (every reader: screens, routes, reports, exports, AI sources) | the suggested person and role | **RS-31** (stricter of interaction and person; hidden with another user's draft) | real store: security lead review (DEC-F015-03) | mock yes; real store by a person in sandbox |
 
 **Retail-facing and Network**: a Network user choosing any role sees no Retail-facing record, canary or count
 (Story 2 sc. 3; TS-18). A record whose only link in the role is hidden is not listed for that role (RL-HIDDEN-ONLY-LINK;
@@ -37,7 +37,7 @@ No new region, service, SaaS product or AI model.
 
 ## Open
 
-- RS-21 in the real store and the second hidden-links answer: security lead review before build (DEC-F015-02,
+- RS-31 in the real store and the second hidden-links answer: security lead review before build (DEC-F015-02,
   DEC-F015-03); sandbox proof by a person.
 
 ## Sources used

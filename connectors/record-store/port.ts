@@ -135,6 +135,8 @@ export interface NewAiSuggestionRow {
   sources: string;
   time: string;
   user: string;
+  /** F-015 (DEC-F015-COORD-02): set only on a role suggestion, whose target is `interaction:<id>` and whose field is `roles`. */
+  suggestedPerson?: string;
 }
 
 /**
@@ -146,6 +148,9 @@ export interface AiSuggestionOutcome {
   action: "accepted" | "edited" | "rejected";
   targetRecord?: string;
   emptied?: boolean;
+  /** F-015: who decided a role suggestion and when. The hub sets both; the store accepts them only on a role suggestion. */
+  user?: string;
+  time?: string;
 }
 
 /** The writer's operations of CON-08. The rows of one call are written together, all or none. */
