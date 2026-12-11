@@ -9,6 +9,7 @@ import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-cata
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { CaptureShellParts, captureProfilePage, registerCapturePages } from "../../capture/capture-registrations";
 import { useCaptureSignIn } from "../../capture/capture-sign-in";
+import { registerDashboardsPage } from "../../dashboards/dashboards-registrations";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
@@ -18,6 +19,8 @@ import { registerRelationshipPages } from "../../relationships/relationship-regi
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
 import { registerMigrationPages } from "../../migration/migration-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
+import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
+import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
@@ -137,6 +140,15 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-021 (CR-F021-04): the commitment pages, "Add commitment" and "New commitment", registered the same way.
   useState(registerCommitmentPages);
   useEffect(() => registerCommitmentPages(), []);
+  // F-024 (CR-F024-04): the Documents tab of five record pages, registered the same way.
+  useState(registerDocumentPages);
+  useEffect(() => registerDocumentPages(), []);
+  // F-026 (FR-011): the accountability page, registered the same way.
+  useState(registerAccountabilityPages);
+  useEffect(() => registerAccountabilityPages(), []);
+  // F-027 (CR-F027-04): the Dashboards page, registered the same way.
+  useState(registerDashboardsPage);
+  useEffect(() => registerDashboardsPage(), []);
   // F-033 (CR-F033-04 part A): the Migration review and Knowledge sessions pages, registered the same way.
   useState(registerMigrationPages);
   useEffect(() => registerMigrationPages(), []);
@@ -186,7 +198,9 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
   // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here for capture users.
   const profile = captureProfilePage(path, useCaptureSignIn());
-  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? pageFor(decision, path, home);
+  // F-024 (FR-017): a document's page is not a menu item either; its address is answered here.
+  const documentView = decision.kind === "not_found" ? documentPage(path) : undefined;
+  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? documentView ?? pageFor(decision, path, home);
   const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);

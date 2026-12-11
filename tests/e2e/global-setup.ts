@@ -65,9 +65,17 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // F-018: the mail mock's run, so the capture speed check can make mail slow (TS-45).
   process.env.SRIH_E2E_MAIL_RUN_ID = system.outlook.mail.runId;
   process.env.SRIH_E2E_MAIL_CREDENTIAL = system.mockRunCredential(system.outlook.mail.runId);
+  // F-024: the documents mock's run, and the labels mock run, so the upload form spec can set the store's fault modes (T067).
+  process.env.SRIH_E2E_DOCUMENTS_RUN_ID = system.documents.runId;
+  process.env.SRIH_E2E_DOCUMENTS_CREDENTIAL = system.mockRunCredential(system.documents.runId);
+  process.env.SRIH_E2E_LABELS_RUN_ID = system.labels.runId;
+  process.env.SRIH_E2E_LABELS_CREDENTIAL = system.mockRunCredential(system.labels.runId);
   // F-028: the assistant mock's run and the hub administrator's token, so the pane specs can set a fault or switch AI off.
   process.env.SRIH_E2E_ASSISTANT_RUN_ID = system.assistant.runId;
   process.env.SRIH_E2E_ASSISTANT_CREDENTIAL = system.assistant.controlCredential;
+  // F-027: the reports mock's run, so the dashboard speed check can make the reporting service slow (T063).
+  process.env.SRIH_E2E_REPORTS_RUN_ID = system.reports.runId;
+  process.env.SRIH_E2E_REPORTS_CREDENTIAL = system.reports.runCredential;
   process.env.SRIH_E2E_ADMIN_TOKEN = await system.tokenFor(ASSISTANT_TEST_USERS.hubAdministrator);
   process.env.SRIH_E2E_BFF_URL = system.addresses.backend ?? "";
   return () => system.stop();

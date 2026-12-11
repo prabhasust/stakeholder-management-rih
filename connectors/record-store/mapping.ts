@@ -50,7 +50,7 @@ const LOOKUP_TARGETS: Record<string, string> = {
   organisation: "accounts", person: "contacts", role: "srih_roles", category: "srih_categories",
   issue: "srih_issues", currentApprovedVersion: "srih_positionversions", position: "srih_positions",
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
-  risk: "srih_risks", interaction: "srih_interactions", commitment: "srih_commitments",
+  risk: "srih_risks", interaction: "srih_interactions", commitment: "srih_commitments", document: "srih_documents",
   knowledgeSession: "srih_knowledgesessions",
 };
 // A polymorphic lookup says which table it points at, as `<table>:<id>`.
@@ -260,6 +260,30 @@ export function knownClassOf(table: TableName, field: string): string | undefine
   return mappingOf(table).fields.get(field)?.dataClass;
 }
 
+// F-020 CR-F020-01 (data-model 3.1): the class of an AI suggestion's value, fixed for each target field. Every capture-item
+// field the AI proposes is restricted (as `proposedSummaryAndFields` is) except sentiment, which is an opinion.
+const SUGGESTED_VALUE_CLASSES: Record<string, string> = {
+  "capture-item:sentiment": "opinion",
+  "interaction:sentiment": "opinion",
+  "interaction:summary": "sensitive",
+  "interaction:topics": "general-personal",
+  "interaction:organisations": "general-personal",
+  "link:people": "general-personal",
+  "link:roles": "general-personal",
+  "commitment:deadlines": "general",
+};
+const CAPTURE_ITEM_FIELDS = ["summary", "topics", "people", "organisations", "roles", "deadlines"];
+
+/**
+ * The class of the value of an AI suggestion about `field` of a record in `targetTable`, or nothing for a pair the
+ * model does not list. A caller that gets nothing must not store the value: it has no class to be filtered by.
+ */
+export function suggestedValueClassOf(targetTable: string, field: string): string | undefined {
+  const listed = SUGGESTED_VALUE_CLASSES[`${targetTable}:${field}`];
+  if (listed) return listed;
+  return targetTable === "capture-item" && CAPTURE_ITEM_FIELDS.includes(field) ? "restricted" : undefined;
+}
+
 /** True when the table has the field and a caller may send it. */
 export function isWritableField(table: TableName, field: string): boolean {
   return mappingOf(table).fields.get(field)?.writeColumn !== undefined;
@@ -397,7 +421,7 @@ export function archiveBody(table: TableName): Json {
 }
 
 /** The tables whose removal is written with `state`, so a restore clears it in the same update (RS-12). */
-const TABLES_WITH_REMOVAL: readonly TableName[] = ["interaction", "commitment"];
+const TABLES_WITH_REMOVAL: readonly TableName[] = ["interaction", "commitment", "document"];
 
 /**
  * The value a write sets to restore a removed interaction (F-016 CR-F016-01 part B) or commitment (F-021 CR-F021-01
@@ -423,6 +447,8 @@ export function fieldOfColumn(table: TableName, column: string): string | undefi
 const ASSOCIATIONS: Record<string, { table: TableName; navigation: string; targetSet: string }> = {
   topics: { table: "interaction", navigation: "srih_interaction_topic", targetSet: "srih_topics" },
   documents: { table: "interaction", navigation: "srih_interaction_document", targetSet: "srih_documents" },
+  // F-024 CR-F024-01 part C: a document's topics, on the same footing as an interaction's.
+  documentTopics: { table: "document", navigation: "srih_document_topic", targetSet: "srih_topics" },
   consulted: { table: "commitment", navigation: "srih_commitment_consulted", targetSet: "contacts" },
   informed: { table: "commitment", navigation: "srih_commitment_informed", targetSet: "contacts" },
 };
@@ -439,6 +465,20 @@ export function relatedOf(table: TableName, relationship: string): { navigation:
   const association = ASSOCIATIONS[relationship];
   if (!association || association.table !== table) return undefined;
   return { navigation: association.navigation, relatedTable: tableOfEntitySet(association.targetSet) };
+}
+
+/** The topics relationship of the tables that have one, and the word it is asked for by (`topics`, or `documentTopics`). */
+const TOPICS_RELATIONSHIP_OF: Partial<Record<TableName, string>> = { interaction: "topics", document: "documentTopics" };
+
+/** The address word of a table's topics, or nothing when the table has none (only interactions and documents do). */
+export function topicsNavigationOf(table: TableName): string | undefined {
+  const relationship = TOPICS_RELATIONSHIP_OF[table];
+  return relationship === undefined ? undefined : ASSOCIATIONS[relationship].navigation;
+}
+
+/** The relationship word of a table's topics, for `associationOf`. */
+export function topicsRelationshipOf(table: TableName): string | undefined {
+  return TOPICS_RELATIONSHIP_OF[table];
 }
 
 // ----- change history (the audit rows) -----

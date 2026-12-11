@@ -23,3 +23,21 @@ No specific backend or live target is implemented by F-002.
 Each connector is tested against its mock by the shared conformance tests
 (`tests/support/conformance-targets.ts`). No connector is set to live.
 `npm run start:local` does not yet mount the F-008 mocks.
+
+## Public sources (F-037)
+
+| Connector | Target | Specification | State |
+|---|---|---|---|
+| `public-sources` (CON-15, `createPublicFeedsConnector`) | SYS-013 public directory and policy feeds | [CON-15](../specs/037-public-feeds-and-consultation/connector-specifications/CON-15.md), [`public-sources/SPEC.md`](public-sources/SPEC.md) | Built, simulated mode only. Reads directory changes, policy items and open consultations; sends only public values |
+| `public-sources` (CON-16, `createConsultationPortalConnector`) | SYS-023 consultation and submissions portal | [CON-16](../specs/037-public-feeds-and-consultation/connector-specifications/CON-16.md), [`public-sources/SPEC.md`](public-sources/SPEC.md) | Built, simulated mode only. Reads a submission's receipt; has no lodge, change or withdraw operation |
+
+Both act as a fixed service identity (never a user), only read, and are tested against their mocks in
+`mocks/sys-013-public-feeds/` and `mocks/sys-023-consultation-portal/`. No connector is set to live, and `sandbox` is
+refused because none exists. Run book: `docs/runbook-f037.md`; what a person proves before live:
+`specs/037-public-feeds-and-consultation/sandbox-handoff.md`.
+
+## Connectors (F-040)
+
+| Connector | Target | Specification | State |
+|---|---|---|---|
+| `azure-integration` (CON-22) | SYS-020, acting as its own service identity | [`azure-integration/SPEC.md`](azure-integration/SPEC.md) | Built, simulated mode only; sends nothing until a data class is recorded for SYS-020 |

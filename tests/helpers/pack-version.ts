@@ -3,10 +3,10 @@
 // branch is rebased onto a base that has already taken a later version, only BASE_PACK_VERSION changes here.
 
 /**
- * The last version already taken: F-025 holds 2.17.0 on this branch (merged after F-021), so F-033 takes the next, 2.18.0.
+ * The last version already taken: F-020 holds 2.23.0 on the base (merged 11 Dec), so F-033 takes the next, 2.24.0.
  * The number is final only when the base is merged at the code gate (pr feedback 1, decision 3).
  */
-export const BASE_PACK_VERSION = "2.17.0";
+export const BASE_PACK_VERSION = "2.23.0";
 
 /** The next minor version after `version`: 2.8.0 gives 2.9.0. */
 export function nextMinorVersion(version: string): string {

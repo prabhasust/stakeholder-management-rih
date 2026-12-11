@@ -1,6 +1,6 @@
 // The notes mock: stands in for the Microsoft Graph v1.0 OneNote read slice CON-06 uses (SYS-005; FR-044, FR-045).
 // Test code, never deployed to a client (FR-046, SIM-MCK-18). It answers only the five read routes of
-// contracts/onenote-graph.openapi.yaml, over TLS 1.2 or higher on loopback (127.0.0.1:3449 by default), to mock tokens
+// contracts/onenote-graph.openapi.yaml, over TLS 1.2 or higher on loopback (127.0.0.1:3453 by default; DEC-F033-MERGE-01 moved it off 3449, which the F-027 reports mock holds), to mock tokens
 // it issued for a live run. What it applies and leaves out: description.ts and S/mock-specifications/notes-mock.md.
 //
 // One call goes: find the route -> check the token and its kind (ON-03) -> the self-throttle (ON-05) -> the run's
@@ -23,7 +23,7 @@ import { NotebookStore, type PlacedPage } from "./notebook-store";
 import { SELF_THROTTLE, SelfThrottle } from "./self-throttle";
 
 const SEED_NAME = "sys-005";
-export const DEFAULT_ONENOTE_NOTES_MOCK_PORT = 3449;
+export const DEFAULT_ONENOTE_NOTES_MOCK_PORT = 3453;
 // The exact query values the contract fixes; a caller that sends others has not used the contract (400).
 const NOTEBOOK_SELECT = "id,displayName,userRole,lastModifiedDateTime";
 const SECTION_SELECT = "id,displayName";

@@ -28,6 +28,10 @@ The same list is `RULES` in `description.ts`. Source: `data-model.md` section 5.
 | DS-09 | Yes | the same 404 body for a hidden and a missing item |
 | DS-10 | Yes | 403 `accessDenied` on a read-only user's `DELETE` or move out of the folder |
 
+## What it leaves out (F-024 change, CR-F024-03 D)
+
+The list is `LEFT_OUT` in `description.ts`. Retention labels are no longer on it: the store step of CON-05 applies the retention label through the SYS-010 labels mock in the same CON-12 call as the sensitivity label, and `relabelDocument` applies them again. The item now reads "Holds (F-008 D-Q5)": only holds stay out. This mock still holds no label itself; the labels live in the SYS-010 mock.
+
 ## Where it differs from the approved specification
 
 None found at T033 (compared with `mock-specification.md` after T031). Two readings are recorded in `specs/007-document-store-connector/implementation-notes.md` §3: `getDelta` returns changed files only, not folders; and a label change recorded by the SYS-010 route names the site as `hub`, because F-008's label store does not keep a document's scope.

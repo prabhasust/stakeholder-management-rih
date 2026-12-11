@@ -1,6 +1,6 @@
 // What an interaction's page shows of its files (FR-021, FR-024): the documents the user may open, and the user's own
 // kept files that are not stored. The caller has already checked that the user may open the interaction.
-import { openUrlOf } from "../interactions/source-view";
+import { documentPageAddressOf } from "../documents/document-address";
 import type { RegisterReader } from "../register/register-reads";
 import type { ReadResult } from "../register/visible-organisation";
 import { ownWaitingAttachments } from "./capture-records";
@@ -39,13 +39,14 @@ export async function documentsOf(reader: RegisterReader, interactionId: string)
   if (related.status === "failure") return { ok: false as const, failure: related };
   const ids = related.value.records.map((record) => record.id).slice(0, MOST_DOCUMENTS);
   const read = await reader.listIn("document", "id", ids, {
-    fields: ["title", "url", "documentDate", "sensitivityLabel", "scope", "sensitivity"],
+    fields: ["title", "driveId", "driveItemId", "documentDate", "sensitivityLabel", "scope", "sensitivity"],
   });
   if (!read.ok) return read;
   const documents = read.value.filter((row) => row.sensitivityLabel)
     .map((row) => ({
       id: row.id, title: String(row.title), sensitivity: String(row.sensitivity), documentDate: String(row.documentDate),
-      openUrl: openUrlOf(row.url),
+      // F-024 CR-F024-06: the row opens the hub's document page, which decides again who may open it.
+      openUrl: documentPageAddressOf({ driveId: String(row.driveId), itemId: String(row.driveItemId) }),
     }))
     .sort((first, second) => first.title.localeCompare(second.title));
   return { ok: true as const, value: { documents } };

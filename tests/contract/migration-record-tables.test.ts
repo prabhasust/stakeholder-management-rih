@@ -4,7 +4,7 @@
 // observes: a stored value that reads back, a refusal with its category and rule, or a row another scope cannot see.
 //   create, read, update, list of the four tables, with the data-model fields (§1.1, §1.2, §3.1, §3.2);
 //   a batch or a row written in one scope is not readable from the other (RS-09, FR-010);
-//   a proposal's decision is written only by the session's participant (RS-25, FR-029);
+//   a proposal's decision is written only by the session's participant (RS-29, FR-029);
 //   the new shapes under the five fault modes (SIM-MCK-05).
 // A person runs this same file in sandbox mode (OI-F033-05). Test data: the pack's hub users and organisations.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -182,7 +182,7 @@ describe("TS-31 session proposal (CR-F033-01 D): the new table", () => {
   });
 });
 
-describe("TS-31 a proposal is decided only by the session's participant (FR-029, RS-25)", () => {
+describe("TS-31 a proposal is decided only by the session's participant (FR-029, RS-29)", () => {
   const decision = (): RecordFields => ({ status: "accepted", decidedBy: participantUser(), decidedAt: "2026-12-14T02:00:00.000Z" });
 
   it("us5_s4 the participant's decision is stored", async () => {
@@ -193,11 +193,11 @@ describe("TS-31 a proposal is decided only by the session's participant (FR-029,
     expect(read).toMatchObject({ status: "accepted", decidedBy: participantUser() });
   });
 
-  it("us5_s5 any other user, the steward included, is refused not_allowed (403) by RS-25 and the proposal stays open", async () => {
+  it("us5_s5 any other user, the steward included, is refused not_allowed (403) by RS-29 and the proposal stays open", async () => {
     const session = await createSession(participantUser());
     const proposal = ok(await harness.connector.createRecord(lead(), PROPOSAL, proposalFields(session.id)));
     const refused = await harness.connector.updateRecord(lead(), PROPOSAL, proposal.id, proposal.version, decision());
-    expect(refusalOf(refused)).toMatchObject({ category: "not_allowed", ruleId: "RS-25" });
+    expect(refusalOf(refused)).toMatchObject({ category: "not_allowed", ruleId: "RS-29" });
     expect(harness.running.mock.readRow(harness.running.run.runId, PROPOSAL_ENTITY_SET, proposal.id)).toMatchObject({ srih_status: "open" });
   });
 });

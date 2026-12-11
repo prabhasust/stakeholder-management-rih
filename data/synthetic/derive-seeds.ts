@@ -5,6 +5,8 @@ import { DOCUMENTS_TARGET, deriveDocumentsSeedItems, type DocumentsSeedContext }
 import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
 import { RECORDS_TARGET, deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type OutlookSeedContext } from "./mail-calendar-forms";
+import { MESSAGING_TARGET, createMessagingFaultFixtures, deriveMessagingSeedRecords } from "./messaging-seed";
+import { derivePublicSourcesRecords, isPublicSourcesTarget } from "./public-sources-seed";
 import { SAAS_TARGET, saasSeedForms, type SaasForms } from "./saas-items";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
@@ -87,6 +89,11 @@ export function deriveMockSeed(
     targetConId,
     records: [],
   };
+  // F-040: the messaging seed holds one record for each message, with its own two fault fixtures.
+  if (targetSysId === MESSAGING_TARGET) {
+    const messages = deriveMessagingSeedRecords(targetItems);
+    return { ...seed, records: [...messages, ...createMessagingFaultFixtures(messages)] };
+  }
   // The records store (SYS-006) holds table rows, so its items are turned into rows (F-005, hub-records.ts).
   // The documents store (SYS-004) holds files in folders, so its items get a place, a parent and a type (F-007).
   // The mail and calendar stores (SYS-002, SYS-021) hold one Graph-shaped copy per owner (F-017, mail-calendar-forms.ts).
@@ -97,6 +104,9 @@ export function deriveMockSeed(
     return { ...seed, records: [...outlookRecords, ...createFaultFixtures(targetSysId, outlookRecords, planted)] };
   }
   if (targetSysId === SAAS_TARGET) return { ...seed, records: deriveSaasRecords(targetItems, items, itemsToKeepOutOfCopies) };
+  // F-037 (CR-F037-05): the public feeds and the consultation portal hold records of exactly the seed schema's fields. A
+  // pack with none of their items (an older or smaller one) is seeded the generic way, with fixtures only.
+  if (isPublicSourcesTarget(targetSysId) && targetItems.length > 0) return { ...seed, records: derivePublicSourcesRecords(targetSysId, targetItems, items) };
   const records = targetSysId === DOCUMENTS_TARGET && documentsContext
     ? deriveDocumentsSeedItems(targetItems, items, documentsContext)
     : targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : deriveSeedItem(item));
@@ -285,6 +295,20 @@ export function isFaultFixture(record: { mockSeedForm: Record<string, unknown> }
   return typeof record.mockSeedForm.faultFixtureId === "string";
 }
 
+const REPORTS_TARGET = "SYS-008";
+
+/**
+ * The reports seed's own reconciliation: its rows are made from the records seed, so the check here is its shape and that
+ * the plant the pack routes to it is present. The seed build rules (`reportsSeedProblems`) hold the rest at build time.
+ */
+function reconcileReportsSeed(pack: Pick<SyntheticDataPack, "items">, seed: MockSeed): boolean {
+  const rows = seed.records.filter((record) => !isFaultFixture(record));
+  const routedIds = itemsForTarget(REPORTS_TARGET, pack.items).map((item) => item.itemId);
+  return seed.report !== undefined && seed.rowRules?.length === 7 && rows.length > 0
+    && rows.every((row) => typeof row.mockSeedForm.table === "string" && typeof row.mockSeedForm.sourceRecordId === "string")
+    && routedIds.every((itemId) => rows.some((row) => row.itemId === itemId));
+}
+
 /** Rejects a seed that is not exactly the items routed to it, or that names another pack or version (DEC-06). */
 export function reconcileSeedWithPack(
   pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "items">,
@@ -296,11 +320,17 @@ export function reconcileSeedWithPack(
   if (!seed.seedName || !/^[-A-Za-z0-9]+$/.test(seed.seedName)) return false;
   if (!/^SYS-[0-9]+$/.test(seed.targetSysId) || !/^CON-[0-9]+$/.test(seed.targetConId)) return false;
   if (!Array.isArray(seed.records)) return false;
+  // F-027: the reports seed (SYS-008) is built from the records seed, not from routed pack items (reports-seed.ts), so it
+  // is checked on its own: it names the report, holds the seven row rules and every row follows a record of the pack.
+  if (seed.targetSysId === REPORTS_TARGET) return reconcileReportsSeed(pack, seed);
   const routed = itemsForTarget(seed.targetSysId, pack.items);
   const found = seed.records.filter((record) => !isFaultFixture(record));
   // F-017: a mail or calendar seed must be exactly the per-owner records its routed items give, in order.
-  if (isOutlookTarget(seed.targetSysId)) {
-    const expected = deriveOutlookSeedRecords(seed.targetSysId, routed, outlookContext ?? loadOutlookSeedContext());
+  // F-040: the messaging seed must be exactly the records its routed messages give; a source record gives none.
+  if (isOutlookTarget(seed.targetSysId) || seed.targetSysId === MESSAGING_TARGET) {
+    const expected = seed.targetSysId === MESSAGING_TARGET
+      ? deriveMessagingSeedRecords(routed)
+      : deriveOutlookSeedRecords(seed.targetSysId, routed, outlookContext ?? loadOutlookSeedContext());
     return found.length === expected.length && expected.every((record, index) => canonicalJson(found[index]) === canonicalJson(record));
   }
   if (found.length !== routed.length) return false;

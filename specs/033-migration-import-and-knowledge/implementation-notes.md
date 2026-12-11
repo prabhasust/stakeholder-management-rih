@@ -709,3 +709,32 @@ Only this section was added to `implementation-notes.md`. Read "BLOCKED" under R
 **Not run this session:** `npm run type-check` (started, output not seen), `vitest --changed`, the browser smoke set, the full `npm test`, `gitleaks`, `check_residency.py`, `check_graph_scopes.py`, `check_traceability.py`.
 
 **Decision needed from a person:** as in Round 26.
+
+## Base merge before the code gate (11 Dec 2026)
+
+**How to read this change.** `chore/sdd-factory-setup` (501 commits, pack 2.23.0) was merged into the F-033 stage branch.
+Generated data took the base side and was then regenerated with `npm run generate`. Lists, registries, route tables,
+`App.tsx`, `Shell.tsx`, the navigation catalogue and test lists keep both sides, base entries first.
+
+- **Pack version:** F-033 moves from 2.18.0 to **2.24.0**, the next free minor above the base's 2.23.0
+  (`tests/helpers/pack-version.ts` now has `BASE_PACK_VERSION = "2.23.0"`). The F-033 tests that named 2.18.0
+  (`pack-version-migration`, `notes-workbooks-seeds`) now take `PACK_VERSION` from that helper.
+- **Port move, DEC-F033-MERGE-01:** the base holds 3449 (F-027 reports mock) and 3450 (F-037 consultation portal mock).
+  The notes mock (SYS-005, CON-06) moves to **3453** and the workbooks mock (SYS-022, CON-07) to **3454**: the two
+  `DEFAULT_*_MOCK_PORT` values, the CON06 and CON07 simulated-address defaults, the two mock `SPEC.md` files, the
+  `PortPlan` comment and section 27 of the architecture document. The hashed plan documents (ADR-F033-07, CON-06.md,
+  CON-07.md, `notes-workbooks-ports.md`, the two Graph contracts, `research.md`, `quickstart.md`, `tasks.md`, the mock
+  specifications) still say 3449 and 3450; they are left for a person.
+- **Records-mock rule renumbered:** the base took RS-25 to RS-28 (F-024, F-020). F-033's proposal-decision rule moves
+  from RS-25 to **RS-29** (`record-rules.ts`, `description.ts`, `SPEC.md`, `records-mock-rules.test.ts`,
+  `migration-record-tables.test.ts`).
+- **Seed routing renumbered:** the base took R12 to R14 (F-037, F-040). F-033's notes and workbooks routing rules move
+  from R12 and R13 to **R15** and **R16**; no code names them.
+- **Architecture document:** F-033's section moves from 21 to **27** (the base holds 21 to 26).
+- **Access model:** F-033's grants are kept beside F-027's `personal-view` grants. The engager's export stays
+  `own-saved-view` (CR-F033-02 E), which still allows nothing. F-027 has now built saved views (`personal-view`), so
+  whether `own-saved-view` should now mean an F-027 Personal View is **a decision for a person**; nothing was changed.
+- **Name clash:** the base has `exportRouteOf` (F-027 dashboard export); F-033's list export route is imported as
+  `listExportRouteOf` in `server.ts`. The paths do not overlap (`/api/v1/exports...` and `/api/v1/dashboards/...`).
+- **Seed reviews needed (not written):** the regenerated pack asks for directory review `GEN-030` and change-records
+  review `GEN-009-R20` (both pack 2.24.0). They are the product owner's to write.

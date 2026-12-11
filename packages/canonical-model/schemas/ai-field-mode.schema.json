@@ -12,6 +12,9 @@
     "column": { "type": "string", "maxLength": 100, "x-data-class": "general" },
     "mode": { "type": "string", "enum": ["off", "suggest", "auto"], "x-data-class": "general" },
     "approvedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
-    "approvedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+    "approvedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "privacySignOffSigner": { "type": "string", "maxLength": 200, "x-data-class": "general-personal" },
+    "privacySignOffDate": { "type": "string", "format": "date", "x-data-class": "general" },
+    "privacySignOffReference": { "type": "string", "maxLength": 200, "x-data-class": "general" }
   }
 }

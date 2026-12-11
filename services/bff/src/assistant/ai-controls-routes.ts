@@ -1,4 +1,6 @@
 // F-019 T029: the hub administrator's AI controls (FR-018, FR-019; data-model §4; contracts/assistant-bff.openapi.yaml).
+// F-020 T057 (CR-F020-02 b, c; FR-023, FR-012): a field with no row reads its default, which is `off` for sentiment only, and
+// sentiment is switched to Suggest only in a simulation, with the privacy sign-off kept on the row (data-model section 8, SM-01 to SM-05).
 //
 //   GET /api/v1/ai/switch                          readAiSwitch       any hub role
 //   PUT /api/v1/ai/switch                          changeAiSwitch     hub_administrator (F-006's grant on configuration)
@@ -22,7 +24,8 @@ import type { BackendAccessServices } from "../api/me-access-route";
 import type { ProblemKind } from "../api/problem";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { UserRecordStore } from "../records/records-gateway";
-import { isAiEnabledField } from "./ai-enabled-fields";
+import type { EnvironmentProfile } from "../config/environment-profile";
+import { defaultModeOf, isAiEnabledField } from "./ai-enabled-fields";
 import { AI_SWITCH_KEY, readAiSwitch } from "./ai-switch";
 
 /** What every AI control route needs. */
@@ -30,7 +33,16 @@ export interface AiControlServices {
   access: BackendAccessServices;
   settingsReader: AccessSettingsReader;
   now?: () => Date;
+  /**
+   * Whether the hub runs as a simulation (`isSimulationProfile`). Sentiment may be switched on only there (SM-02). Missing
+   * means no, so a caller that forgets to say never opens the gate.
+   */
+  inSimulation?: boolean;
 }
+
+/** A simulation is a profile in `simulated` mode in the `developer` or `simulation` environment (DEC-F020-11). */
+export const isSimulationProfile = (profile: Pick<EnvironmentProfile, "mode" | "environment">): boolean =>
+  profile.mode === "simulated" && (profile.environment === "developer" || profile.environment === "simulation");
 
 export interface AiControlCall {
   claims: VerifiedClaims;
@@ -75,13 +87,22 @@ async function refusalOfChange(services: AiControlServices, call: AiControlCall,
   return problem(logged ? "not_allowed" : "log_unavailable");
 }
 
+/**
+ * The entry's `detail` accepts only a fixed set of keys and a plain value (F-006 data-model section 8), so the sign-off
+ * reference is kept under the `action` key, with every other character turned into `_` and cut to fit. The row keeps it whole.
+ */
+const signOffDetailOf = (reference: string) => `;action=sign_off_ref:${reference.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 51)}`;
+
 /** Writes the allowed settings-change entry; false when it could not be written (then nothing may be saved). */
-async function logChange(services: AiControlServices, call: AiControlCall, table: string, rowId: string | undefined, settingKey: string, oldValue: unknown, newValue: unknown) {
+async function logChange(
+  services: AiControlServices, call: AiControlCall, table: string, rowId: string | undefined, settingKey: string,
+  oldValue: unknown, newValue: unknown, signOffReference?: string,
+) {
   const entry: AccessLogEntryInput = {
     caller: { objectId: call.claims.oid }, requestId: call.requestId, action: "settings-change", outcome: "allowed", receipt: "action",
     recordTable: table, recordIds: rowId ? [rowId] : [], recordCount: 0, settingKey,
     oldValueHash: valueHash(oldValue), newValueHash: valueHash(newValue),
-    detail: `adminRole=hub_administrator;door=${BFF_DOOR};requestId=${call.requestId}`,
+    detail: `adminRole=hub_administrator;door=${BFF_DOOR};requestId=${call.requestId}${signOffReference === undefined ? "" : signOffDetailOf(signOffReference)}`,
   };
   const written = await services.access.accessLog.write(entry);
   return { written, entry };
@@ -170,17 +191,70 @@ export async function listAiFieldModesRoute(services: AiControlServices, call: A
   return { kind: "reply", body: { fieldModes } };
 }
 
-/** GET /api/v1/ai/field-modes/{table}/{column}: the field's mode, `suggest` when none is set (FS-AIG-02). */
+/** GET /api/v1/ai/field-modes/{table}/{column}: the field's mode; with no row, its default (`suggest`, but `off` for sentiment). */
 export async function readAiFieldModeRoute(services: AiControlServices, call: AiControlCall, table: string, column: string): Promise<RouteOutcome> {
   if (!isAiEnabledField(table, column)) return problem("bad_request", "column");
   const store = storeAsUser(services, call);
   if (!store) return problem("unavailable");
   const row = await fieldModeRow(store, table, column);
   if (row === "unavailable") return problem("unavailable");
-  return { kind: "reply", body: (row && fieldModeOf(row)) ?? { table, column, mode: "suggest" } };
+  return { kind: "reply", body: (row && fieldModeOf(row)) ?? { table, column, mode: defaultModeOf(table, column) } };
 }
 
-/** PUT /api/v1/ai/field-modes/{table}/{column} with `{mode, approverName?}`. */
+// ----- the sentiment gate (F-020 SM-02 to SM-05) -----
+
+/** What the privacy review records when sentiment is switched on in a simulation (data-model section 8). */
+interface PrivacySignOff {
+  signer: string;
+  date: string;
+  reference: string;
+}
+
+const MOST_SIGN_OFF_TEXT = 200;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const isSentiment = (table: string, column: string) => table === "capture-item" && column === "sentiment";
+const isPlainText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "" && value.length <= MOST_SIGN_OFF_TEXT;
+/** A date that exists: `2026-02-30` has the shape of one and is not one. */
+const isRealDate = (text: string) => ISO_DATE.test(text) && new Date(`${text}T00:00:00Z`).toISOString().startsWith(text);
+
+/** The sign-off as sent, or undefined when a part is missing, empty, too long or not a date, or another property is present. */
+function signOffOf(value: unknown): PrivacySignOff | undefined {
+  if (!hasOnlyProperties(value, ["signer", "date", "reference"])) return undefined;
+  const { signer, date, reference } = value;
+  return isPlainText(signer) && isPlainText(date) && isRealDate(date) && isPlainText(reference) ? { signer, date, reference } : undefined;
+}
+
+/** Outside a simulation, Suggest for sentiment is refused whatever was entered: the refusal is logged, then answered 422 (SM-03). */
+async function refuseSentimentOutsideSimulation(services: AiControlServices, call: AiControlCall): Promise<RouteOutcome> {
+  const logged = await logRefusal(services.access, {
+    objectId: call.claims.oid, requestId: call.requestId, action: "settings-change", receipt: "action", recordTable: FIELD_MODE_TABLE,
+  });
+  return logged ? problem("privacy_sign_off_required", "privacySignOff") : problem("log_unavailable");
+}
+
+/**
+ * The checks that belong to the sign-off, once the mode is `off` or `suggest`. The answer is a refusal to give, or the sign-off
+ * to record: in a simulation it is optional, and when it is sent every part must be there.
+ */
+async function gateOf(
+  services: AiControlServices, call: AiControlCall, change: { table: string; column: string; mode: "off" | "suggest"; sent: unknown },
+): Promise<RouteOutcome | { signOff?: PrivacySignOff }> {
+  const switchesSentimentOn = isSentiment(change.table, change.column) && change.mode === "suggest";
+  if (switchesSentimentOn && !services.inSimulation) return refuseSentimentOutsideSimulation(services, call);
+  if (change.sent === undefined) return {};
+  // A sign-off belongs to the one change it is made for.
+  if (!switchesSentimentOn) return problem("bad_request", "privacySignOff");
+  const signOff = signOffOf(change.sent);
+  return signOff === undefined ? problem("bad_request", "privacySignOff") : { signOff };
+}
+
+/** The columns a sign-off is kept in on the field mode row. */
+const signOffColumnsOf = (signOff: PrivacySignOff | undefined) => signOff === undefined ? {} : {
+  privacySignOffSigner: signOff.signer, privacySignOffDate: signOff.date, privacySignOffReference: signOff.reference,
+};
+
+/** PUT /api/v1/ai/field-modes/{table}/{column} with `{mode, approverName?, privacySignOff?}`. */
 export async function changeAiFieldModeRoute(
   services: AiControlServices, call: AiControlCall, table: string, column: string, body: unknown,
 ): Promise<RouteOutcome> {
@@ -189,22 +263,29 @@ export async function changeAiFieldModeRoute(
   const refused = await refusalOfChange(services, call, store, FIELD_MODE_TABLE);
   if (refused) return refused;
   if (!isAiEnabledField(table, column)) return problem("bad_request", "column");
-  if (!hasOnlyProperties(body, ["mode"], ["approverName"]) || !["off", "suggest", "auto"].includes(String(body.mode))) return problem("bad_request", "mode");
+  if (!hasOnlyProperties(body, ["mode"], ["approverName", "privacySignOff"]) || !["off", "suggest", "auto"].includes(String(body.mode))) return problem("bad_request", "mode");
   if (body.approverName !== undefined && (typeof body.approverName !== "string" || body.approverName.length > 200)) return problem("bad_request", "approverName");
   // Manifest decision 1: `auto` is held as a value but never set in this build; naming an approver does not change that.
   if (body.mode === "auto") return problem("auto_not_available");
   const mode = body.mode as "off" | "suggest";
+  const gate = await gateOf(services, call, { table, column, mode, sent: body.privacySignOff });
+  if ("kind" in gate) return gate;
 
   const row = await fieldModeRow(store, table, column);
   if (row === "unavailable") return problem("unavailable");
   const settingKey = `ai.fieldMode:${table}.${column}`;
-  const { written, entry } = await logChange(services, call, FIELD_MODE_TABLE, row?.id === undefined ? undefined : String(row.id), settingKey, row?.mode ?? "suggest", mode);
+  const { written, entry } = await logChange(
+    services, call, FIELD_MODE_TABLE, row?.id === undefined ? undefined : String(row.id), settingKey,
+    row?.mode ?? defaultModeOf(table, column), mode, gate.signOff?.reference,
+  );
   if (!written.written) return problem("log_unavailable");
   const approvedOn = (services.now ?? (() => new Date()))().toISOString();
   const fields = { mode, approvedBy: call.claims.oid, approvedOn };
+  // The reply is the contract's AiFieldMode; the sign-off is kept on the row and not given back.
+  const stored = { ...fields, ...signOffColumnsOf(gate.signOff) };
   const saved = row
-    ? await store.updateRecord("ai-field-mode", row.id, row.version, fields)
-    : await store.createRecord("ai-field-mode", { table, column, scope: "hub-wide", sensitivity: "general", ...fields });
+    ? await store.updateRecord("ai-field-mode", row.id, row.version, stored)
+    : await store.createRecord("ai-field-mode", { table, column, scope: "hub-wide", sensitivity: "general", ...stored });
   if (saved.status === "failure") {
     await services.access.accessLog.write({ ...entry, outcome: "failed" });
     return problem(saved.error.category === "conflict" ? "conflict" : "unavailable");

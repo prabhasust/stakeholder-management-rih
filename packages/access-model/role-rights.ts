@@ -31,7 +31,9 @@ import type { Action, KindClass, RoleId } from "./vocabulary";
 export type GrantCondition =
   | "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated" | "unverified-stakeholder"
   | "soft-delete" | "archive" | "owned-stakeholder-link" | "risk-escalation"
-  | "migration" | "knowledge-session" | "session-participant" | "own-saved-view";
+  | "migration" | "knowledge-session" | "session-participant" | "own-saved-view"
+  /** F-027 CR-F027-02: a Personal View row. It asks nothing more; the owner-only rule narrows it to its owner. */
+  | "personal-view";
 
 export interface Grant {
   kindClass: KindClass;
@@ -41,61 +43,73 @@ export interface Grant {
 const on = (kindClass: KindClass, condition: GrantCondition = "any"): Grant => ({ kindClass, condition });
 const businessInScope = on("business");
 const configuration = on("configuration");
+/** F-027: the one grant that is about a single table rather than its whole class. */
+const personalView = on("business", "personal-view");
+
+/** The only table the `personal-view` condition decides. */
+export const PERSONAL_VIEW_TABLE = "srih_personalview";
+
+/**
+ * Whether a grant says anything about this table. A `personal-view` grant says nothing about the rest of its class,
+ * so a check that asks only "may this role act on this class?" must leave it out (no table given).
+ */
+export const grantCoversTable = (grant: Grant, table: string | undefined): boolean =>
+  grant.condition !== "personal-view" || table === PERSONAL_VIEW_TABLE;
 
 /** Configuration `view` for every role holder (FR-006): reference rows are readable by every user who holds a role. */
 export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readonly Grant[]>>>> = {
   engager: {
-    view: [businessInScope, configuration],
-    create: [on("business", "own")],
-    edit: [on("business", "own"), on("business", "session-participant")],
+    view: [businessInScope, configuration, personalView],
+    create: [on("business", "own"), personalView],
+    edit: [on("business", "own"), personalView, on("business", "session-participant")],
     approve: [],
     // F-033 CR-F033-02 E: from "own records" to "own saved view". No saved view exists until F-027, so none is allowed.
     export: [on("business", "own-saved-view")],
-    delete: [],
+    delete: [personalView],
   },
   relationship_owner: {
-    view: [businessInScope, configuration],
-    create: [businessInScope],
-    edit: [on("business", "owned-stakeholder"), on("business", "owned-stakeholder-link"), on("business", "session-participant")],
+    view: [businessInScope, configuration, personalView],
+    create: [businessInScope, personalView],
+    edit: [on("business", "owned-stakeholder"), on("business", "owned-stakeholder-link"), personalView, on("business", "session-participant")],
     approve: [],
     export: [businessInScope],
-    delete: [],
+    delete: [personalView],
   },
   se_lead: {
-    view: [businessInScope, configuration],
-    create: [businessInScope, on("business", "knowledge-session")],
-    edit: [businessInScope],
+    view: [businessInScope, configuration, personalView],
+    create: [businessInScope, personalView, on("business", "knowledge-session")],
+    edit: [businessInScope, personalView],
     approve: [on("business", "risk-escalation")],
     export: [businessInScope],
     // F-016 CR-F016-02 B: the S&E Lead soft-deletes an interaction; archiving one is the Data Steward's.
-    delete: [on("business", "soft-delete")],
+    delete: [on("business", "soft-delete"), personalView],
   },
   approver: {
-    view: [businessInScope, configuration],
-    create: [],
-    edit: [on("business", "in-review")],
+    view: [businessInScope, configuration, personalView],
+    create: [personalView],
+    edit: [on("business", "in-review"), personalView],
     approve: [on("business", "position-version")],
     export: [businessInScope],
-    delete: [],
+    delete: [personalView],
   },
   data_steward: {
-    view: [businessInScope, configuration],
-    create: [businessInScope, on("business", "migration"), on("business", "knowledge-session")],
-    edit: [businessInScope, on("business", "migration"), on("business", "session-participant")],
+    view: [businessInScope, configuration, personalView],
+    create: [businessInScope, personalView, on("business", "migration"), on("business", "knowledge-session")],
+    edit: [businessInScope, personalView, on("business", "migration"), on("business", "session-participant")],
     // F-014 CR-F014-06 (FR-025): the data steward confirms an unverified organisation or person. The confirm door
     // also asks `edit`, so only a steward who may update the record confirms it.
     // F-033 CR-F033-02 A and B: the steward also approves a migration batch or row, and holds the session spot-check.
     approve: [on("business", "unverified-stakeholder"), on("business", "migration"), on("business", "knowledge-session")],
     export: [businessInScope],
-    delete: [on("business", "archive")],
+    delete: [on("business", "archive"), personalView],
   },
   executive: {
-    view: [businessInScope, configuration],
-    create: [],
-    edit: [],
+    view: [businessInScope, configuration, personalView],
+    create: [personalView],
+    edit: [personalView],
     approve: [],
     export: [businessInScope],
-    delete: [],
+    delete: [personalView],
   },
   // The hub administrator, compliance reviewer and support administrator hold no right on the business class (D5).
   // One exception, CR-F009-04: the support administrator may view business records while an approved elevation is

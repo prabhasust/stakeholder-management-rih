@@ -1,0 +1,28 @@
+gate: G3
+feature: 026-accountability-view
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/026-accountability-view/cost-model.md
+    sha256: "0e4d31343abf2d598a64423d90b849b6a021ab14546842a13a8367eececd1596"
+  - path: specs/026-accountability-view/data-model.md
+    sha256: "2385ea68b154dd69fa442d652d9e76be54b5260d2b6eae402d495941819ece38"
+  - path: specs/026-accountability-view/plan.md
+    sha256: "8f7770d55c60b2fbd3431b8af564096db5d310a51f5db98849268ca796f9fbcc"
+  - path: specs/026-accountability-view/quickstart.md
+    sha256: "4a7d8e64aa52a2f6b740d0cb1db817c737eba2fef67972d6b45218bdbf73feeb"
+  - path: specs/026-accountability-view/research.md
+    sha256: "25bc510b86ee55c5edd19db620e2351a05ec436a958fbcc8423aa815de36a166"
+  - path: specs/026-accountability-view/threat-model.md
+    sha256: "ce50d0a7c2019b5e6245aea9384f42f0acf3c6d8d7e3d5f8717c72d5e3840cf2"
+  - path: specs/026-accountability-view/contracts/accountability-answer-key.schema.json
+    sha256: "c51c333f2a2900f84b3055efbb2d69c602069a1ddf11eaee6691b36610bca24d"
+  - path: specs/026-accountability-view/contracts/accountability-bff.openapi.yaml
+    sha256: "fd4559ac33a26deb0ec64543730aa8268bcc19b52d479ea210e4b757519ee302"
+  - path: specs/026-accountability-view/contracts/accountability-screens-ui.md
+    sha256: "f89a85f9f116f417743c2b28077bc67370dc07f031e9a8e7e4baa9dd918beecd"
+notes: "G3 (plan) approved for F-026 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (the record names F-026 since a8defb19, expires 18 Dec), 10 Dec 2026.\n\nReview pass 2: 0 blocking. The pass 1 blocking point is fixed: column replaces status only under all-open; in every other case the link sends the board status and the column, so the count shown equals the rows the link opens (TS-09 checks it under every status). The cursor and query threat rows, the mock-confusion line, package.json, the sandbox timing note, the address mapping and the distinct items wording are in.\n\nDecisions confirmed: DEC-F026-01 to DEC-F026-06 as written in the plan; pack version one value in config/pack.json, the final number set by merge order (F-025 and F-027 also extend the pack).\n\nCarried to tasks (Worth fixing of pass 2): give the answer key a field for the paired column total check; TS-25 covers each door that returns a cursor; plain wording for the status and column sentence in the contract.\n\nCarried to the code gate for the product owner as security lead: the access log records every restricted row the view reads (up to 1,000 per table), including rows not shown. Open items OI-F026-01 to OI-F026-04 (D14, REG-003, E09 for pack text, sandbox hierarchy) stay open and are not marked passed."

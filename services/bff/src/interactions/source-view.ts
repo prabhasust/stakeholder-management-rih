@@ -5,12 +5,14 @@
 //   email           CON-02 `readSavedMessage` from the user's own mailbox.
 //   calendar event  not read at all until the product owner approves CR-F016-06 (DEC-F016-09): the answer is fixed.
 //   document        CON-05 `readDocumentDetails`; the gateway has already checked the folder against the user's access.
+//                   Its link is the hub's document page (F-024 CR-F024-06), not the SharePoint address.
 //
 // The mail connector answers `not_found` both for "no such message" and for "not in your mailbox", so a user who is not
 // the interaction's owner is always told "not yours", whether or not the message exists (DEC-F016-10: it must not be
 // possible to find out that someone else's mail exists). Only the owner is told "gone", for mail and for documents.
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { SharedErrorCategory } from "../../../../connectors/shared/types";
+import { documentPageAddressOf } from "../documents/document-address";
 import type { SourceGateways } from "./source-gateways";
 import { parseSourceReference, type ParsedSource, type SourceType } from "./source-reference";
 
@@ -86,12 +88,13 @@ async function readDocument(gateways: SourceGateways, claims: VerifiedClaims, re
   if (documents === undefined) return { kind: "unavailable" };
   const read = await documents.readDocumentDetails({ driveId: source.driveId, itemId: source.itemId });
   if (read.status === "failure") return isRefusalOfItem(read.error.category) ? { kind: "refused" } : { kind: "unavailable" };
-  const { title, documentDate, documentType, webUrl } = read.value;
+  const { title, documentDate, documentType } = read.value;
   return {
     kind: "opened",
     view: {
       outcome: "opened", sourceType: "document", title: title.slice(0, MOST_TITLE), date: dateTimeOf(documentDate),
-      ...(documentType === null ? {} : { documentType: documentType.slice(0, MOST_DOCUMENT_TYPE) }), openUrl: openUrlOf(webUrl),
+      ...(documentType === null ? {} : { documentType: documentType.slice(0, MOST_DOCUMENT_TYPE) }),
+      openUrl: documentPageAddressOf(source),
     },
   };
 }

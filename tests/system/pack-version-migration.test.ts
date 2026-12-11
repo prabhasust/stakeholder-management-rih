@@ -4,8 +4,10 @@
 // writes the G5 pack. Written first: it fails because every seed records 2.17.0.
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { PACK_VERSION } from "../helpers/pack-version";
 
-const NEW_PACK_VERSION = "2.18.0";
+// The base merge of 11 Dec moved F-033 from 2.18.0 to the next free minor above the base (tests/helpers/pack-version.ts).
+const NEW_PACK_VERSION = PACK_VERSION;
 const SEEDS = "data/synthetic/seeds";
 const seedNames = () => readdirSync(SEEDS).filter((name) => name.endsWith(".json"));
 const read = (path: string) => JSON.parse(readFileSync(path, "utf8")) as { packVersion?: string };

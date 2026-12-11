@@ -44,6 +44,12 @@ export interface ConversationClient {
   /** Sends the question into that conversation and reads every reply activity until the stream ends. */
   askInConversation(attempt: ConversationAttempt, conversationId: string, questionText: string): Promise<ConversationResponse>;
   /**
+   * Sends one event activity into that conversation (F-020: the capture proposal request) and reads every reply activity
+   * until the stream ends. Optional so that a stand-in made for questions alone still fits; the connector refuses a
+   * capture request when it is missing.
+   */
+  sendEventInConversation?(attempt: ConversationAttempt, conversationId: string, event: { name: string; value: unknown }): Promise<ConversationResponse>;
+  /**
    * Reachability only, with no token and no question: a request to `check.path` (a path on the assistant's address)
    * whose status is compared by the caller. Which path and method is the factory's choice (connector specification §3).
    */
@@ -110,6 +116,8 @@ export function createConversationClient(options: ConversationClientOptions): Co
     startConversation: (attempt) => post(conversations, attempt, { emitStartConversationEvent: false }),
     askInConversation: (attempt, conversationId, questionText) =>
       post(`${conversations}/${encodeURIComponent(conversationId)}`, attempt, { activity: { type: "message", text: questionText, textFormat: "plain" } }),
+    sendEventInConversation: (attempt, conversationId, event) =>
+      post(`${conversations}/${encodeURIComponent(conversationId)}`, attempt, { activity: { type: "event", name: event.name, value: event.value } }),
     checkReachable: (check) => send(check.method, new URL(check.path, origin), undefined, { ...options.extraHeaders }),
   };
 }

@@ -241,7 +241,9 @@ describe("TS-37 the register's people and organisations come from the reference 
         const unchanged = JSON.stringify(withoutF033Changes(withoutCaptureNoteField(now.get(record.itemId)), record.mockSeedForm))
           === JSON.stringify(withoutF033Changes(record.mockSeedForm, record.mockSeedForm));
         const markerOnly = JSON.stringify(now.get(record.itemId)) === JSON.stringify(withF019Marker(record.mockSeedForm));
-        return !unchanged && !markerOnly;
+        // F-027 plants FILTER-014's marker the same way, in one more interaction's hidden notes (DEC-F027-01).
+        const f027Marker = JSON.stringify(now.get(record.itemId)).replace(" OPINION-MARKER-CON10-014", "") === JSON.stringify(withoutCaptureNoteField(record.mockSeedForm));
+        return !unchanged && !markerOnly && !f027Marker;
       })
       .map((record) => record.itemId);
     expect(changed).toEqual([]);

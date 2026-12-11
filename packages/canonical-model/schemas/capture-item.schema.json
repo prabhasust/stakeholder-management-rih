@@ -19,6 +19,7 @@
     "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
     "interaction": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
     "sharedIdentity": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "x-data-class": "general" },
-    "noteText": { "type": ["string", "null"], "maxLength": 4000, "x-data-class": "opinion", "x-secured": true }
+    "noteText": { "type": ["string", "null"], "maxLength": 4000, "x-data-class": "opinion", "x-secured": true },
+    "aiProposal": { "type": ["string", "null"], "maxLength": 8000, "x-data-class": "restricted" }
   }
 }

@@ -29,9 +29,17 @@ export interface PackItem {
     | "capture-item" | "calendar-opt-in" | "calendar-read-point" | "capture-rate"
     // F-021 (T024): a commitment's history of due date, owner and status changes.
     | "commitment-history"
+    // F-037 (CR-F037-05, ADR-F037-04): the public feeds (SYS-013) and the consultation portal (SYS-023).
+    | "directory-change" | "policy-item" | "consultation" | "submission"
+    // F-040: a record that exists only to be referred to by a message, and a message about it. Seeded to SYS-020 only.
+    | "hub-event-record" | "hub-event-message"
     // F-033 (CR-F033-06 A): the notes seed (SYS-005) and the workbooks seed (SYS-022). `aria-row` and `session-transcript` are
     // kinds of the migration files, which are written under generated/migration and never become a pack item or a seed record.
     | "notes-page" | "workbook" | "aria-row" | "session-transcript";
+  /** `hub-event-record` only: the record and the dated facts its messages follow from (F-040). */
+  hubEventRecord?: HubEventRecordDetail;
+  /** `hub-event-message` only (F-040). */
+  hubEventMessage?: HubEventMessageDetail;
   /** F-033: the user whose notebook or drive holds a notes page or workbook (seed schemas notes-seed and workbooks-seed). */
   ownerUserId?: string;
   /** F-033, notes pages: the Graph `userRole` per permitted viewer. */
@@ -71,7 +79,25 @@ export interface PackItem {
   documentLabel?: DocumentLabelDetail;
 }
 
-export type AuditOperation = "read" | "change" | "export" | "permission_change" | "admin_action";
+/** A commitment, position or risk a message may be about. It holds no title or text; offsets are days from T. */
+export interface HubEventRecordDetail {
+  recordKind: "commitment" | "position" | "risk";
+  recordId: string;
+  dueOffsetDays?: number;
+  submittedOffsetDays?: number;
+  decidedOffsetDays?: number;
+  decision?: "approved" | "returned";
+  escalatedOffsetDays?: number;
+}
+
+export interface HubEventMessageDetail {
+  eventKind: string;
+  aboutItemId: string;
+  eventTimeOffsetMinutes: number;
+  entityRole: "queue" | "topic";
+}
+
+export type AuditOperation ="read" | "change" | "export" | "permission_change" | "admin_action";
 
 /** An audit event of the SYS-010 seed. A staff account is the actor; the object is a pack document. */
 export interface AuditDetail {

@@ -78,7 +78,10 @@ describe("T-DM-13 a fresh run holds the nine FS section 5.4 defaults and no clie
     const riskKeys = ["risks.matrix", "risks.escalationContacts.elt", "risks.escalationContacts.board"];
     // F-025 adds the priority weights and the needs-attention statuses; its own tests check them.
     const relationshipKeys = ["relationships.priorityWeights", "relationships.attentionStatuses"];
-    const otherFeatureKeys: readonly string[] = [...accessKeys, "records.listPageSize", "interaction.types", "ai.enabled", "assistant.suggestedQuestions", ...riskKeys, ...relationshipKeys];
+    // F-024 adds the document types, the allowed file types and the retention mapping; its own tests check them
+    // (document-pack.test.ts, document-settings*.test.ts).
+    const documentKeys = ["documents.types", "documents.allowedFileTypes", "documents.retentionMapping"];
+    const otherFeatureKeys: readonly string[] = [...accessKeys, "records.listPageSize", "interaction.types", "ai.enabled", "assistant.suggestedQuestions", ...riskKeys, ...relationshipKeys, ...documentKeys];
     const settings = allSettings.filter((setting) => !otherFeatureKeys.includes(String(setting.key)));
     expect(Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))).toEqual({
       "statusRating.scale": "Strong, Steady, Cooling, At risk",
