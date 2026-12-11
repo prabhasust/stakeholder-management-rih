@@ -80,6 +80,8 @@ Fixing the time per shard is the other gain. A shard cannot finish before its lo
 
 **Owners.** The change touches `vitest.config.ts` (F-004) and the offline tests of 14 features: F-005, F-006, F-007, F-014, F-017, F-019, F-021, F-023, F-024, F-025, F-026, F-028, F-041 and F-050. So it is one change across features, not one feature's task.
 
+**Since this report's commit:** F-020 merged `tests/integration/ai-capture-offline.test.ts` into the base. It works the same way (`vitest.ai-capture-offline.config.ts`) and took 181 s in F-020's suite, so P1 covers it too: 15 offline tests and about 7,400 s.
+
 ### P2. Fault suites: run the cases that each start their own system concurrently
 
 **Saves about 2,000 to 3,000 s (Inferred).**
