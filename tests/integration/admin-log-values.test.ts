@@ -49,7 +49,7 @@ function worldWith(options: { failAppendNumber?: number } = {}): World {
     newId: () => { ids += 1; return `10000000-0000-4000-8000-${String(ids).padStart(12, "0")}`; },
   });
   const request = {
-    caller: { objectId: ADMIN, tokenGroups: [], requestId: REQUEST, signedInUser: { reference: ADMIN, token: "t" } },
+    caller: { objectId: ADMIN, tokenGroups: [], requestId: REQUEST, signedInUser: { reference: ADMIN, token: "test-only-token" } },
     store: {},
     dependencies: {
       accessLog, gateway: {}, settingsReader: {},

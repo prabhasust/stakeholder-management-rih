@@ -95,7 +95,7 @@ describe("the table", () => {
   });
 
   it("us9_s2 Next page asks for the next token, and Previous page goes back to the earlier one", async () => {
-    const client = fakeClient(({ pageToken }) => (pageToken === undefined ? page([entry(1)], "offset-1") : page([entry(2)])));
+    const client = fakeClient(({ pageToken }) => (pageToken === undefined ? page([entry(1)], "test-only-offset-1") : page([entry(2)])));
     show(client);
     setPeriod(FROM, TO);
     show_();
@@ -103,7 +103,7 @@ describe("the table", () => {
     expect((screen.getByRole("button", { name: "Previous page" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Next page" }));
     await screen.findByTestId("access-report-row-00000002-0000-4000-8000-000000000000");
-    expect(client.readAccessReport).toHaveBeenLastCalledWith(expect.objectContaining({ pageToken: "offset-1" }));
+    expect(client.readAccessReport).toHaveBeenLastCalledWith(expect.objectContaining({ pageToken: "test-only-offset-1" }));
     expect((screen.getByRole("button", { name: "Next page" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
     await waitFor(() => expect(screen.queryByTestId("access-report-row-00000001-0000-4000-8000-000000000000")).not.toBeNull());
