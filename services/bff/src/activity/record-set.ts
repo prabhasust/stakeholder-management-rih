@@ -57,24 +57,30 @@ async function followedCandidates(reader: RegisterReader, me: string): Promise<R
   return { ok: true, value: capped(onceEach(refs), FOLLOWED_CAP, read.value.complete) };
 }
 
-/** `person:<id>` or `organisation:<id>`, the text an assignment keeps for its stakeholder. */
-function stakeholderRefOf(text: unknown): RecordRef | undefined {
-  const [table, id] = String(text).split(":");
-  return STAKEHOLDER_TABLES.includes(table) && id ? { table: table as SetTable, id } : undefined;
+/**
+ * The records an assignment's stakeholder may be. A write names it as `person:<id>` or `organisation:<id>`, but the store gives
+ * it back as a bare id, which does not say which table it is in. A bare id is therefore tried as both: the read as the user
+ * that follows (`onlyOpenable`) keeps only the table that really holds it, so a wrong guess adds nothing.
+ */
+function stakeholderRefsOf(text: unknown): RecordRef[] {
+  const [first, second] = String(text).split(":");
+  if (second !== undefined) return STAKEHOLDER_TABLES.includes(first) && second ? [{ table: first as SetTable, id: second }] : [];
+  return first ? STAKEHOLDER_TABLES.map((table) => ({ table: table as SetTable, id: first })) : [];
 }
 
 async function ownedCandidates(reader: RegisterReader, me: string, now: Date): Promise<ReadResult<Candidates>> {
   const assignments = await reader.listAll("relationship-assignment", { where: { internalUser: me }, fields: ["stakeholder", "internalUser", "assignmentType", "end"] });
   if (!assignments.ok) return assignments;
-  const issues = await reader.listAll("issue", { where: { responsiblePerson: me }, fields: ["responsiblePerson"] });
+  // Archived records are read too: an archived record keeps its entries, and its "archived" entry is one of them.
+  const issues = await reader.listAll("issue", { where: { responsiblePerson: me }, fields: ["responsiblePerson"], includeArchived: true });
   if (!issues.ok) return issues;
-  const commitments = await reader.listAll("commitment", { where: { responsiblePerson: me }, fields: ["responsiblePerson"] });
+  const commitments = await reader.listAll("commitment", { where: { responsiblePerson: me }, fields: ["responsiblePerson"], includeArchived: true });
   if (!commitments.ok) return commitments;
 
   const mine = assignments.value.rows.filter((row) => row.internalUser === me);
   const owners: StoredRecord[] = [...currentAssignments(mine, "primary-owner", now), ...currentAssignments(mine, "secondary", now)];
   const refs: RecordRef[] = [
-    ...owners.flatMap((row) => stakeholderRefOf(row.stakeholder) ?? []),
+    ...owners.flatMap((row) => stakeholderRefsOf(row.stakeholder)),
     ...issues.value.rows.map((row) => ({ table: "issue" as const, id: row.id })),
     ...commitments.value.rows.map((row) => ({ table: "commitment" as const, id: row.id })),
   ];

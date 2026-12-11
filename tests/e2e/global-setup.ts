@@ -45,7 +45,8 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // F-023: the local start runs F-014's internal-people sync only after a later directory pick-up, so until then most
   // hub users have no name. The risk review pictures must name them, so that run alone syncs first.
   // F-018: the capture pictures too, so a review names the user's colleagues as a system in use would.
-  if (process.env.RISK_SHOTS === "take" || process.env.CAPTURE_SHOTS) await system.runInternalPeopleSync();
+  // F-035: the activity feed names the colleague who made each change, so its specs sync first (`npm run test:e2e:activity`).
+  if (process.env.RISK_SHOTS === "take" || process.env.CAPTURE_SHOTS || process.env.SRIH_E2E_INTERNAL_PEOPLE === "on") await system.runInternalPeopleSync();
   process.env.SRIH_E2E_WEB_ORIGIN = system.addresses["web-app"];
   process.env.SRIH_E2E_IDENTITY_ORIGIN = system.addresses["identity-mock"];
   process.env.SRIH_E2E_CONTROL_URL = system.addresses["mock-control"];

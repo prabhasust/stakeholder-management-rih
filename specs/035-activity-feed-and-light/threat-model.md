@@ -55,3 +55,9 @@ boundary; LINDDUN per new data flow. Every control names its test; pass and fail
   that at the cost of a second write path (DEC-F035-05).
 - The 30-day window and the mock's rebasing both use the Canberra day; a run across midnight is avoided by the injected
   clock (R-07).
+
+## As-built pointer (T081)
+
+- F-005's control applies to T-14 and T-16: mock tokens work only on mocks, and no mock is deployed to a client environment.
+- Party-only and append-only rows are proved on the records mock only (RS-25, RS-26); the real store's row security is a sandbox
+  check (`sandbox-handoff.md`).

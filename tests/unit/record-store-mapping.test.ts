@@ -1,5 +1,6 @@
 // The field mapping: every field maps both ways with an equal round trip, has one data class, and no vendor
 // column name appears outside mapping.ts (T-MAP-01; FR-008, FR-024, SIM-CON-07).
+// F-035 T009 (BI-15, FR-026): the four activity tables (follow, mention, noted-mark, activity-entry) are held to the same rules.
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadContract } from "../../connectors/record-store/contract";

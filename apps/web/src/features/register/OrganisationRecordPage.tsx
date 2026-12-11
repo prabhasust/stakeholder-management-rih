@@ -10,7 +10,8 @@ import { daysSince, formatDate } from "../../shared/format/date-time";
 import { CountTiles, type CountTile } from "../../shared/records/CountTiles";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { TitleRow } from "../../shared/records/RecordHeader";
-import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
+import { recordPageSlotsOf, registeredTabsOf } from "../../shared/records/record-page-slots";
+import { RegisteredHeaderActions } from "../../shared/records/RegisteredHeaderActions";
 import { QuickLinkRow } from "../../shared/records/QuickLinkRow";
 import { RecordTabs, type RecordTab } from "../../shared/records/RecordPage";
 import { LogInteractionButton } from "./LogInteractionButton";
@@ -118,6 +119,7 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
     { id: "summary", label: "Summary", content: summary },
     { id: "commitments", label: "Commitments", content: <LinkedCommitments commitments={organisation.linked.commitments} /> },
     ...interactionTabsOf("organisation", organisation),
+    ...registeredTabsOf("organisation", organisation),
   ];
   return (
     <article data-testid="organisation-page" className="register-record">
@@ -126,7 +128,13 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
         kind="organisation" name={name} identity={identityFacts(organisation)}
         owner={organisation.owners.primary?.user.displayName ?? REGISTER_WORDS.noPrimaryOwner}
         marks={<RecordBadges organisationStatus={details.organisationStatus} archived={organisation.archived} unverified={organisation.unverified} sensitivity={organisation.sensitivity} />}
-        actions={!organisation.archived && <LogInteractionButton subject={{ recordType: "organisation", recordId: organisation.id }} />}
+        actions={(
+          <>
+            {!organisation.archived && <LogInteractionButton subject={{ recordType: "organisation", recordId: organisation.id }} />}
+            {/* F-035: Follow and Mention a colleague, added by that feature through the registry, after the page's own. */}
+            <RegisteredHeaderActions table="organisation" record={organisation} />
+          </>
+        )}
       >
         {details.earlierName !== null && details.nameChangedOn !== null && (
           <p data-testid="organisation-earlier-name">Previously called {details.earlierName} until {formatDate(details.nameChangedOn)}</p>

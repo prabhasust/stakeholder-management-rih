@@ -8,6 +8,7 @@ import type { ChangeSetResult, StoredRecord } from "../../../../connectors/recor
 import { decideAction, refusal } from "../../../../packages/access-model";
 import { withChangeLogged, withQuestionLogged } from "../access/access-logging-steps";
 import { factsOf, storeTableOf } from "../access/record-facts";
+import { confirmedEntryWrites, planEntrySets, writeSetsOneByOne } from "../activity/interaction-entries";
 import { ALREADY_RECORDED, ITEM_CLOSED, NOTE_MASKED } from "../api/capture-refusals";
 import { confirmRuleProblem, linkedRowsOf, peopleProblem, topicsProblem, typeProblem } from "../api/interaction-references";
 import { idFromKey, noteSent, wasSent, type Send } from "../api/interaction-retries";
@@ -204,6 +205,13 @@ async function saveInteraction(
   const sets = await changeSetsFor(context, decided, source, send);
   if ("refusal" in sets) return sets;
 
+  // F-035 (CR-F035-03 C): the same `interaction-confirmed` entries as F-016's confirm. Their ids come from the confirmation (the
+  // capture item), so a second call writes nothing twice. Those that fit join the confirm set; the rest are written first.
+  const entryWrites = await confirmedEntryWrites(reader, idFromKey(send, "interaction"), item.id, (request.input.people ?? []).map((entry) => entry.person), context.now);
+  if ("failure" in entryWrites) return { refusal: problemOfWrite(reader, entryWrites.failure) };
+  const planned = planEntrySets(entryWrites.entries, sets.confirm.length);
+  sets.confirm.push(...planned.beside);
+
   noteSent(services, send);
   const written = await withCaptureChangeRecorded(context, {
     step: "confirmed", action: "edit", itemId: item.id, scope: String(item.scope),
@@ -211,7 +219,8 @@ async function saveInteraction(
     // The new interaction has its own entry in the access log, beside the item's.
     call: () => withChangeLogged(reader.request, {
       operation: OPERATION, action: "create", storeTable: storeTableOf("interaction"), id: undefined,
-      newIdOf: () => idFromKey(send, "interaction"), call: () => reader.applyChangeSet(sets.confirm),
+      newIdOf: () => idFromKey(send, "interaction"),
+      call: async () => await writeSetsOneByOne((set) => reader.applyChangeSet(set), planned.before) ?? reader.applyChangeSet(sets.confirm),
     }),
   });
   if (written.status === "failure") return { refusal: problemOfWrite(reader, written) };

@@ -95,6 +95,8 @@ export const RECORD_DOORS = [
   "listInteractionTypes",
   // F-018 T017 (CR-F018-06): the documents of one interaction.
   "interaction-documents",
+  // F-035 T026 (CR-F035-02 E): the five activity read doors. The two by record take the target's kind; a hidden or wrong-kind id answers 404.
+  "activity-feed", "activity-record", "activity-following", "activity-social", "activity-colleagues",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -185,6 +187,14 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "getInteractionSource") return send("GET", `/api/v1/interactions/${id}/source`, token);
   if (door === "listInteractionTypes") return send("GET", "/api/v1/interactions/types", token);
   if (door === "interaction-documents") return send("GET", `/api/v1/interactions/${id}/documents`, token);
+  // F-035's five read doors. The record kind in the path is the plural of the target's table; any other table is asked as
+  // a person, which is a refusal too.
+  const activityKind = ({ person: "people", organisation: "organisations", issue: "issues", commitment: "commitments" } as Record<string, string>)[target.table] ?? "people";
+  if (door === "activity-feed") return send("GET", "/api/v1/activity/feed?filter=all&pageSize=100", token);
+  if (door === "activity-record") return send("GET", `/api/v1/activity/records/${activityKind}/${id}?pageSize=100`, token);
+  if (door === "activity-following") return send("GET", "/api/v1/activity/following?pageSize=100", token);
+  if (door === "activity-social") return send("GET", `/api/v1/activity/records/${activityKind}/${id}/social`, token);
+  if (door === "activity-colleagues") return send("GET", `/api/v1/activity/colleagues?q=${encodeURIComponent(target.searchTerm.slice(0, 60))}`, token);
   return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
 }
 

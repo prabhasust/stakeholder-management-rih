@@ -5199,11 +5199,24 @@ Differences from the plan-stage text:
 - **Store calls:** `listNeedsAttention` reads every stakeholder's contact links and interactions through F-014's `contactOf`; it makes 100 or more store calls in the Local pack against the plan's budget of 62, and Home with its row and the needs-attention page load in about 4 to 9 seconds. Not changed here: a person decides (see `implementation-notes.md`, T090).
 - **Heat map colour:** a cell with people takes its column's status-pill class; an empty cell and the "Not assessed" column are the plain card colour.
 
-## 21. F-035 activity feed and light social features (proposal, plan stage)
+## 21. F-035 activity feed and light social features (built in simulated mode; awaiting G5)
 
 **Source**: `specs/035-activity-feed-and-light/plan.md`, ADR-F035-01 to ADR-F035-03, CR-F035-01 to CR-F035-06,
-contracts `activity-bff.openapi.yaml` (10 operations) and `activity-screens-ui.md`. **Status**: Proposal for G3;
-simulated mode only.
+contracts `activity-bff.openapi.yaml` (10 operations) and `activity-screens-ui.md`. **Status**: Checked against the code at
+the implement stage (T081); simulated mode only. The differences from the plan's text are listed here (**Observed** in the
+files named; sequence S1 to S7 are exercised by the system tests `activity-feed`, `activity-follow`, `activity-mention`,
+`activity-noted`, `activity-record`, `activity-faults` and `activity-change-history` under `tests/system/`):
+
+- The five write doors are in three files, not one: `api/activity-write-doors.ts` (follow, stop following), `api/activity-mention-doors.ts`
+  (`sendMention`) and `api/activity-noted-doors.ts` (noted); `listFeed`, `listRecordActivity` and `listColleagues` are in `api/activity-doors.ts`; `getRecordSocial` and `listFollowing` in `api/activity-social-doors.ts`.
+- S4: a mention saves one row per reached colleague, not one change set; a colleague already reached the same Canberra day keeps the
+  first row and its `mentionKey`. A not-sent outcome is written to the F-006 access log (who, when, request id, refusal receipt;
+  no name and no value) **before** any row, and never to the change history (a history entry is a row the colleague could read,
+  FR-008); see `implementation-notes.md`, "Decisions taken by default".
+- The navigation item `feed` is **not** built: F-010's environment-profile contract allows 15 items (CR-F035-05 A and B waits for
+  a person). The feed is reached by its address, from "Records you follow" and from in-app links.
+- The "Activity" tab is registered for person, organisation, commitment and issue pages; a commitment page gains a "Details" tab
+  strip as a result (CR-F035-04 C).
 
 ### 21.1 Context (delta)
 

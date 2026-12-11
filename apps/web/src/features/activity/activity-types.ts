@@ -294,6 +294,7 @@ export interface components {
             /** @description The higher of the record's and the related record's levels (FR-011). */
             sensitivity: components["schemas"]["Sensitivity"];
             trust: components["schemas"]["TrustFacts"];
+            /** @description The feed filters the item belongs to. Empty only on a record's "Activity" tab, for a record the caller may open and neither follows nor owns: the item is then in no filter, and no reason would be true. */
             reasons: ("followed" | "owned" | "mentioned" | "sent")[];
             /** @description Null for a commitment. */
             follow: components["schemas"]["FollowState"] | null;

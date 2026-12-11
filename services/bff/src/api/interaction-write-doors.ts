@@ -24,7 +24,8 @@ import { withChangeLogged, withQuestionLogged } from "../access/access-logging-s
 import { factsOf, storeTableOf } from "../access/record-facts";
 import { newInteractionWrites, sourceFieldsOf, writesHiddenText } from "../interactions/confirmed-write";
 import { idFromKey, noteSent, wasSent, type Send } from "./interaction-retries";
-import { createFailureResult } from "../../../../connectors/shared/result";
+import { createFailureResult, type ConnectorResult } from "../../../../connectors/shared/result";
+import { confirmedEntryWrites, planEntrySets, writeSetsOneByOne } from "../activity/interaction-entries";
 import { isRemoval, removalFacts, REMOVAL_FIELDS, type Removal } from "../interactions/removal";
 import { interactionChangeOf, interactionCreateOf, proposedAccessOf, type InteractionInput, type PersonOnInteraction } from "../interactions/interaction-write-input";
 import { isRemoved } from "../interactions/interaction-view";
@@ -82,11 +83,15 @@ async function versionNow(reader: RegisterReader, id: string): Promise<{ version
  * 60), so it is sent as the single create or update it is.
  */
 async function applyLogged(
-  reader: RegisterReader, operation: string, writes: ChangeSetWrite[],
+  reader: RegisterReader, operation: string, writes: ChangeSetWrite[], entrySets: readonly ChangeSetWrite[][] = [],
 ): Promise<{ id: string } | RegisterDoorOutcome> {
   if (writes.length > MOST_WRITES) return refusedPeopleWith(TOO_MANY_CHANGES);
   const storeTable = storeTableOf("interaction");
   const [first] = writes;
+  // F-035 (CR-F035-03 C): the activity entries that did not fit beside the change are written first, each set alone, and the
+  // change itself last, so no entry is listed before the interaction is confirmed. All of it is one logged change.
+  const withEntrySets = <T>(call: () => Promise<ConnectorResult<T>>) => entrySets.length === 0 ? call : async (): Promise<ConnectorResult<T>> =>
+    await writeSetsOneByOne((set) => reader.applyChangeSet(set), entrySets) ?? call();
   if (writes.length === 1 && first.action === "create") {
     const created = await withChangeLogged(reader.request, {
       operation, action: "create", storeTable, id: undefined,
@@ -96,7 +101,7 @@ async function applyLogged(
   }
   if (writes.length === 1 && first.action === "update") {
     const changed = await withChangeLogged(reader.request, {
-      operation, action: "edit", storeTable, id: first.id, call: () => reader.request.store.updateRecord(first.table, first.id, first.version, first.changes),
+      operation, action: "edit", storeTable, id: first.id, call: withEntrySets(() => reader.request.store.updateRecord(first.table, first.id, first.version, first.changes)),
     });
     return changed.status === "success" ? { id: first.id } : problemOfWrite(reader, changed);
   }
@@ -105,7 +110,7 @@ async function applyLogged(
   const isCreate = first.action === "create";
   const written = await withChangeLogged(reader.request, {
     operation, action: isCreate ? "create" : "edit", storeTable, id: isCreate ? undefined : interactionId,
-    call: () => reader.applyChangeSet(writes), newIdOf: isCreate ? () => interactionId! : undefined,
+    call: withEntrySets(() => reader.applyChangeSet(writes)), newIdOf: isCreate ? () => interactionId! : undefined,
   });
   return written.status === "success" ? { id: interactionId! } : problemOfWrite(reader, written);
 }
@@ -370,8 +375,17 @@ export async function confirmInteractionDoor(services: RegisterDoorServices, cal
     const broken = await hiddenLinkProblem(reader, id) ?? await storedLinksProblem(reader, id, String(stored.interactionType));
     if (broken) return broken;
 
+    // F-035 (CR-F035-03 C): one `interaction-confirmed` entry per linked person and per distinct organisation. The id of each
+    // comes from the change (the interaction and the version it is confirmed from), so a second call writes nothing twice.
+    const links = await currentLinksOf(reader, id);
+    if (links === undefined) return unavailable;
+    const entryWrites = await confirmedEntryWrites(reader, id, version, links.map((link) => String(link.person)), (services.now ?? (() => new Date()))());
+    if ("failure" in entryWrites) return problemOfWrite(reader, entryWrites.failure);
+    const confirmWrite: ChangeSetWrite = { action: "update", table: "interaction", id, version, changes: { status: "confirmed" } };
+    const planned = planEntrySets(entryWrites.entries, 1);
+
     noteSent(services, send);
-    const applied = await applyLogged(reader, "confirmInteraction", [{ action: "update", table: "interaction", id, version, changes: { status: "confirmed" } }]);
+    const applied = await applyLogged(reader, "confirmInteraction", [confirmWrite, ...planned.beside], planned.before);
     if ("kind" in applied) return applied;
     const now = await versionNow(reader, id);
     return "version" in now ? { kind: "ok", body: { id, version: now.version } } : now;

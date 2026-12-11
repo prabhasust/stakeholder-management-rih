@@ -10,6 +10,7 @@ import { seededUsers } from "../../data/synthetic/seeded-users";
 import { SERVED_CONTRACTS, type ServedContract } from "../../scripts/local-system/served-contracts";
 import { dereference, loadContractFile, operationsOf, type Json } from "../helpers/openapi-refs";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { ACTIVITY_DOORS_NOT_BUILT } from "../support/activity-doors";
 import { COMMITMENT_DOORS_NOT_BUILT } from "../support/commitment-doors";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
 
@@ -110,7 +111,9 @@ async function inventory(): Promise<{ checked: number; findings: Finding[] }> {
       // F-021's doors answer 501 until their tasks build them; tests/support/commitment-doors.ts lists exactly those, and
       // commitment-door-inventory.test.ts fails if a built door stays listed, so this allowance only shrinks.
       const notBuiltYet = contract.feature === "F-021" && COMMITMENT_DOORS_NOT_BUILT.includes(String(resolved.operationId));
-      if (reply.status === 501 && notBuiltYet) continue;
+      // F-035's doors are built one task at a time in the same way (tests/support/activity-doors.ts; activity-door-inventory.test.ts).
+      const activityNotBuiltYet = contract.feature === "F-035" && ACTIVITY_DOORS_NOT_BUILT.includes(String(resolved.operationId));
+      if (reply.status === 501 && (notBuiltYet || activityNotBuiltYet)) continue;
       if (reply.status === 501) findings.push({ operation: name, status: 501, why: "not implemented" });
       else if (reply.status === 503) findings.push({ operation: name, status: 503, why: "unavailable with no fault set" });
       else if (reply.status === 404 && !isProblemBody) findings.push({ operation: name, status: 404, why: "no route on a declared path" });

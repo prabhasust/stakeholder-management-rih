@@ -1,4 +1,4 @@
-// F-035 T017 (TS-14 unit part; FR-003, FR-009, FR-010; data-model.md section 2, research R-03, R-12): `activityWriteOf` is the one
+// F-035 T017 (TS-14 unit part; FR-003, FR-009, FR-010, FS-COM-01, FS-COM-03, FS-POS-01, FS-REG-01, FS-REG-06; data-model.md section 2, research R-03, R-12): `activityWriteOf` is the one
 // writer of activity entries. For each change of data-model section 2 it returns exactly the entry the table names, with
 // `actor` the caller and `actorName` the name at the time; field names that are `opinion` in the canonical schemas are
 // dropped, and a change whose names are all opinion gives no entry; a soft delete gives none; and a large interaction's

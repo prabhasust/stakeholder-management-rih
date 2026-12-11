@@ -10,6 +10,9 @@ import { StatusPill } from "../../shared/components/StatusPill";
 import { formatDateTime } from "../../shared/format/date-time";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { RecordActions } from "../../shared/records/RecordHeader";
+import { registeredTabsOf } from "../../shared/records/record-page-slots";
+import { RecordTabs } from "../../shared/records/RecordPage";
+import { RegisteredHeaderActions } from "../../shared/records/RegisteredHeaderActions";
 import { WorkRecordHighlights, type HighlightFact } from "../../shared/records/WorkRecordHighlights";
 import { Card } from "../../shared/theme-components/Card";
 import { ReadStateView } from "../register/ReadStateView";
@@ -72,6 +75,7 @@ function CommitmentContent({ commitment, outcome, onSaved, onReload }: ContentPr
   const client = useCommitmentClient();
   const [dialog, setDialog] = useState<Dialog>();
   const [problem, setProblem] = useState<string>();
+  const [chosenTab, setChosenTab] = useState("details");
   const close = useCallback(() => setDialog(undefined), []);
   const may = commitment.actions;
   const status = statusShown(commitment.status);
@@ -110,6 +114,13 @@ function CommitmentContent({ commitment, outcome, onSaved, onReload }: ContentPr
     madeToFact(commitment.madeTo),
   ];
 
+  const extraTabs = registeredTabsOf("commitment", commitment);
+  const details = (
+    <>
+      <Card title="Details" testId="commitment-details-card"><Notes commitment={commitment} /></Card>
+      <CommitmentHistory commitment={commitment} />
+    </>
+  );
   return (
     <article data-testid="commitment-page" className="register-record">
       <p><InAppLink path={COMMITMENTS_PATH}>Back to commitments</InAppLink></p>
@@ -123,12 +134,18 @@ function CommitmentContent({ commitment, outcome, onSaved, onReload }: ContentPr
       )}
       <WorkRecordHighlights
         title={commitment.title} kind="commitment" sensitivity={commitment.sensitivity} facts={facts}
-        actions={<RecordActions primaryAction={primary} moreActions={more} />}
+        actions={(
+          <>
+            <RecordActions primaryAction={primary} moreActions={more} />
+            {/* F-035: Mention a colleague, added by that feature through the registry, after the page's own. */}
+            <RegisteredHeaderActions table="commitment" record={commitment} />
+          </>
+        )}
       />
       <div className="register-columns">
         <div className="register-column-main">
-          <Card title="Details" testId="commitment-details-card"><Notes commitment={commitment} /></Card>
-          <CommitmentHistory commitment={commitment} />
+          {/* With no tab registered the page is as it was; with one, the page's own content is the "Details" tab (CR-F035-04 C). */}
+          {extraTabs.length === 0 ? details : <RecordTabs tabs={[{ id: "details", label: "Details", content: details }, ...extraTabs]} chosen={chosenTab} onChoose={setChosenTab} />}
         </div>
         <div className="register-column-side">
           <CommitmentPeople commitment={commitment} onSaved={onSaved} onReload={onReload} onChangeOwner={() => setDialog("owner")} />

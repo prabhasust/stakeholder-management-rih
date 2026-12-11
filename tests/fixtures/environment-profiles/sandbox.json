@@ -70,7 +70,7 @@
     "help": { "value": "https://help.hub-sim.example/placeholder", "status": "placeholder" },
     "supportContact": { "value": "Placeholder support contact: support@hub-sim.example", "status": "placeholder" },
     "privacyNotice": {
-      "value": "Placeholder privacy notice. This hub holds information about people you work with.\n\nOnly use it for your work. Ask your hub administrator if you are not sure.",
+      "value": "Placeholder privacy notice. This hub holds information about people you work with.\n\nOnly use it for your work. Ask your hub administrator if you are not sure.\n\nThe hub records which records you follow, the mentions you send and receive, and the updates you mark as noted. The person who made an update can see who marked it as noted. Nobody else can.",
       "status": "placeholder"
     },
     "acknowledgementOfCountry": {

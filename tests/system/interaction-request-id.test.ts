@@ -10,7 +10,19 @@ import { creators, interactionWrites, newInteractionBody, storedVersionOf } from
 import { registerContractErrors, sweepProfilePath } from "../support/register-doors";
 
 let system: StartedSystem;
-const replies = new Map<string, DoorReply>();
+/**
+ * Each reply, and the store calls that carried its request id, taken when the reply is kept. Why at that moment: the records mock
+ * keeps only its latest 100 calls, and the doors that write (F-035 adds an activity entry to each) make more calls than before, so
+ * by the end of the run the first doors' calls have left the log. What is checked is unchanged: the id reached the store.
+ */
+const storeCallsOf = new Map<string, number>();
+class KeptReplies extends Map<string, DoorReply> {
+  override set(door: string, reply: DoorReply): this {
+    storeCallsOf.set(door, system.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId).length);
+    return super.set(door, reply);
+  }
+}
+const replies = new KeptReplies();
 
 beforeAll(async () => {
   system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined });
@@ -68,8 +80,7 @@ describe("the request id on every interaction door (NFR-INT-10)", () => {
     const reply = replies.get(door)!;
     expect(reply.status, reply.text).toBe(status);
     expect(reply.headers["x-request-id"]).toBe(reply.requestId);
-    const storeCalls = system.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId);
-    expect(storeCalls.length, "store calls with this id").toBeGreaterThan(0);
+    expect(storeCallsOf.get(door), "store calls with this id").toBeGreaterThan(0);
     if (!LOGS_ONLY_REFUSALS.includes(door)) expect(accessLogOf(reply), "access log entries with this id").not.toEqual([]);
   });
 

@@ -15,7 +15,8 @@ import { CountTiles, type CountTile } from "../../shared/records/CountTiles";
 import type { DetailField } from "../../shared/records/DetailSections";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { QuickLinkRow } from "../../shared/records/QuickLinkRow";
-import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
+import { recordPageSlotsOf, registeredTabsOf } from "../../shared/records/record-page-slots";
+import { RegisteredHeaderActions } from "../../shared/records/RegisteredHeaderActions";
 import { RecordForm, type SendFieldChange } from "../../shared/records/RecordForm";
 import { RecordTabs, useNarrowScreen } from "../../shared/records/RecordPage";
 import { TitleRow } from "../../shared/records/RecordHeader";
@@ -165,6 +166,8 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
       )}
       {/* Not while editing: the form's Save is then the one primary action. */}
       {!person.archived && !editing && <LogInteractionButton subject={{ recordType: "person", recordId: person.id }} />}
+      {/* F-035: Follow and Mention a colleague, added by that feature through the registry, after the page's own. */}
+      <RegisteredHeaderActions table="person" record={person} />
     </>
   );
   return (
@@ -204,6 +207,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
               ...interactionTabsOf("person", person),
               { id: "details", label: "Details", content: <DetailsSection rows={detailRows(person)} masked={person.maskedFields} /> },
               { id: "roles-seen", label: "Roles seen", content: <RolesSeenSection roles={person.rolesSeen} /> },
+              ...registeredTabsOf("person", person),
             ]} />
           </HistoryListener.Provider>
         </div>

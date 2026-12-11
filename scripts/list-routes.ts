@@ -19,7 +19,9 @@ const ROW_NOT_READY_YET = 6;
 
 /** The feature folders whose pages the rows below cover. A page from a new folder needs a row first. */
 // `ask` is F-028's pane, row 25: it has no address of its own and opens over any page.
-const FEATURES_WITH_ROWS = ["ask", "capture", "commitments", "framework-proving", "interactions", "register", "relationships", "risks", "shell", "style-guide"];
+// `activity` is F-035's feed, Following list and record activity page, answered by address (no navigation item yet); they are
+// counted under row 27 as the later features' pages are. F-051's plan is not edited here; see F-035 implementation-notes.md.
+const FEATURES_WITH_ROWS = ["activity", "ask", "capture", "commitments", "framework-proving", "interactions", "register", "relationships", "risks", "shell", "style-guide"];
 
 const SOURCE = "apps/web/src";
 

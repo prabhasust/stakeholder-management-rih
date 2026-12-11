@@ -47,7 +47,7 @@ const WRITTEN_CHANGES: Record<ActivityRecordTable, readonly string[]> = {
 };
 
 /** The names that may be shown: fields of the table, not opinion, once each, in the order given. */
-function showableNames(table: ActivityRecordTable, names: readonly string[], schemaOf: (table: TableName) => TableSchema, only?: readonly string[]): string[] {
+export function showableNames(table: ActivityRecordTable, names: readonly string[], schemaOf: (table: TableName) => TableSchema, only?: readonly string[]): string[] {
   const properties = mergedProperties(schemaOf(table));
   const kept = names.filter((name) => {
     const property = properties[name];

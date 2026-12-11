@@ -12,9 +12,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RECORD_DOORS } from "../../mocks/ring-fence-probe/door-registry";
 import { runProbeCli } from "../../mocks/ring-fence-probe/probe";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { sweepProfilePath } from "../support/register-doors";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+// The probe asks every registered door once for each user (F-035 added five). Its attempts are the sweep this profile exists for: with
+// the default limit of 120 requests a minute the backend answers 429 and the run waits out each Retry-After past its 600 s limit.
+beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 async function probe(argv: string[]): Promise<{ code: number; line: string }> {

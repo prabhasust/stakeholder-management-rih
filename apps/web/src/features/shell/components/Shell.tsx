@@ -16,6 +16,7 @@ import { registerInteractionPages } from "../../interactions/interaction-registr
 import { registerRegisterPages } from "../../register/register-registrations";
 import { registerRelationshipPages } from "../../relationships/relationship-registrations";
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
+import { activityRoutePage } from "../../activity/activity-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
@@ -135,8 +136,7 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   useEffect(() => registerCapturePages(), []);
   // F-021 (CR-F021-04): the commitment pages, "Add commitment" and "New commitment", registered the same way.
   useState(registerCommitmentPages);
-  useEffect(() => registerCommitmentPages(), []);
-  const notice = usePrivacyNotice();
+  useEffect(() => registerCommitmentPages(), []);  const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));
 
@@ -182,7 +182,9 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
   // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here for capture users.
   const profile = captureProfilePage(path, useCaptureSignIn());
-  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? pageFor(decision, path, home);
+  // F-035 (CR-F035-05): the activity feed's address, answered here until a navigation item can list it (see activity-registrations.tsx).
+  const activity = decision.kind === "not_found" && session.allowedItemKeys.includes("my-commitments") ? activityRoutePage(path) : null;
+  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : activity ?? profile ?? pageFor(decision, path, home);
   const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);

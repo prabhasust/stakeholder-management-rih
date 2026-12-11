@@ -52,6 +52,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml", servedBy: "backend", feature: "F-041" },
   // F-018 T078: the capture doors and an interaction's document list.
   { path: "specs/018-capture/contracts/capture-bff.openapi.yaml", servedBy: "backend", feature: "F-018" },
+  // F-035 T033: the activity feed doors (ten operations; each answers 501 until its door task lands, T041 to T068).
+  { path: "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml", servedBy: "backend", feature: "F-035" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other

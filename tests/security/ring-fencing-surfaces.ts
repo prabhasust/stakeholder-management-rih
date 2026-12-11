@@ -206,7 +206,7 @@ export const ACTIVITY_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Follows are party-only; each is listed only while the user may open its record now" },
   { id: "activity-social", builtBy: "F-035", checkedBy: "tests/system/activity-follow.test.ts",
     roleRule: "The record is read as the user first (one 404 for hidden and missing)" },
-  { id: "activity-colleagues", builtBy: "F-035", checkedBy: "tests/system/activity-colleagues.test.ts",
+  { id: "activity-colleagues", builtBy: "F-035", checkedBy: "tests/system/activity-mention.test.ts",
     roleRule: "Active internal hub users only, never the caller and never a stakeholder record" },
   { id: "activity-mention", builtBy: "F-035", checkedBy: "tests/system/activity-mention.test.ts",
     roleRule: "The record is read as the caller; each colleague's access is checked; a colleague who may not open it is reported as not sent, without a reason" },

@@ -33,6 +33,7 @@ const settingOf = <T>(settingKey: string): T =>
   JSON.parse(String(seed.records.find((record) => record.mockSeedForm.srih_key === settingKey)?.mockSeedForm.srih_value)) as T;
 const OWNING_TEAMS = settingOf<Array<{ groupId: string; scope: string; level: string }>>("identity.hubGroupClearances");
 const LEVELS = ["general", "sensitive", "restricted"];
+const PARTY_ONLY_SETS = ["srih_follows", "srih_mentions", "srih_notedmarks"];
 const BUSINESS_SETS = ["accounts", "contacts", "srih_interactions", "srih_issues", "srih_commitments", "srih_risks", "srih_positions", "srih_positionversions", "srih_assessments", "srih_links"];
 
 const userOf = (hubUserId: string) => key.seededHubUsers.find((user) => user.hubUserId === hubUserId)!;
@@ -171,6 +172,9 @@ describe("Story 2 scenario 4 and FR-009: owning teams and record owner = owning 
   it("exposes as each network and retail-facing record's owner the group named for its (scope, level), read by a cleared user", async () => {
     const wrong: string[] = [];
     for (const record of seed.records.filter((candidate) => candidate.scope === "network" || candidate.scope === "retail-facing")) {
+      // F-035's follow, mention and noted-mark rows are party-only (RS-26): the store shows one only to the users it names, so a
+      // reader chosen by scope and level is rightly answered "not found". They belong to their parties, not to an owning team.
+      if (PARTY_ONLY_SETS.includes(entitySetOf(record))) continue;
       const reader = key.seededHubUsers.find((user) => isVisible(user.hubUserId, idOf(record)));
       if (!reader) continue;
       const entitySet = entitySetOf(record);
