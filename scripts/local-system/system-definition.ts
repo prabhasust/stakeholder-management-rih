@@ -84,7 +84,10 @@ export interface PortPlan {
   /**F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
   outlookMail: number;
   outlookCalendar: number;
-  /** F-037: the public feeds mock (SYS-013, 3448) and the consultation portal mock (SYS-023, 3449). */
+  /**
+   * F-037: the public feeds mock (SYS-013, 3448) and the consultation portal mock (SYS-023, 3450; DEC-F037-MERGE-01
+   * moved it off 3449, which the F-027 reports mock holds).
+   */
   publicFeeds: number;
   consultationPortal: number;
   /** F-041: the SaaS product mock (SYS-017, DEC-F041-14). */

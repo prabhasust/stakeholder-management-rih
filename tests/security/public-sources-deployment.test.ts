@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** The ways a deployment file could name one of the two mocks: folder, part name, mock name or port. */
-const MOCK_NAMES = /sys-013-public-feeds|sys-023-consultation-portal|public-feeds-mock|consultation-portal-mock|mock-SYS-013|mock-SYS-023|\b3448\b|\b3449\b/i;
+const MOCK_NAMES = /sys-013-public-feeds|sys-023-consultation-portal|public-feeds-mock|consultation-portal-mock|mock-SYS-013|mock-SYS-023|\b3448\b|\b3450\b/i;
 /** An import of anything under `mocks/`, from any depth. */
 const IMPORT_OF_MOCKS = /from\s+["'](?:\.{1,2}\/)*(?:[^"']*\/)?mocks\//;
 const PRODUCT_FOLDERS = ["apps", "services", "connectors", "packages"];
@@ -43,7 +43,7 @@ describe("T-SEC-01 the two mocks are named in no client deployment file (FR-022,
     ["a resource named for the feeds mock", "resource app 'Microsoft.App/containerApps@2024-03-01' = { name: 'public-feeds-mock' }"],
     ["a part named for the portal mock", "param part string = 'mock-SYS-023'"],
     ["the folder of a mock", "image: 'registry/mocks/sys-013-public-feeds:1'"],
-    ["the port of the portal mock", "targetPort: 3449"],
+    ["the port of the portal mock", "targetPort: 3450"],
   ])("fr_022 a planted line is caught: %s", (_label, planted) => {
     expect(planted).toMatch(MOCK_NAMES);
     // The same check, run over a real file with the line added, fails.

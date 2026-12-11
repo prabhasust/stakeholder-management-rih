@@ -1,7 +1,7 @@
 // The consultation portal mock (SYS-023): stands in for the portal row of SIM v1.5 section 5.5 (lodge a submission,
 // read its receipt) that CON-16 uses. Test code, never deployed. It has its own loopback listener (ADR-F037-01;
-// port 3449 when started, 0 in tests), accepts only credentials issued on a run of seed `sys-023`, keeps its own
-// request log (a receipt identifier is never written to it, DEC-F037-16) and applies its own faults.
+// port 3450 when started, 0 in tests; 3449 is the F-027 reports mock, DEC-F037-MERGE-01), accepts only credentials
+// issued on a run of seed `sys-023`, keeps its own request log (a receipt identifier is never written to it, DEC-F037-16) and applies its own faults.
 // What it applies and leaves out: description.ts.
 import { loadContractChecks } from "../shared/contract-checks";
 import { faultSettingsFrom, type FaultSettings } from "../shared/public-source-faults";
@@ -13,7 +13,7 @@ import { createPortalAnswer } from "./routes";
 import { PortalState } from "./state";
 
 export const SEED_NAME = "sys-023";
-export const DEFAULT_CONSULTATION_PORTAL_MOCK_PORT = 3449;
+export const DEFAULT_CONSULTATION_PORTAL_MOCK_PORT = 3450;
 // A lodging's text may be up to 20,000 characters; over 64 KiB of body is refused with 413.
 const MAX_BODY_BYTES = 64 * 1024;
 

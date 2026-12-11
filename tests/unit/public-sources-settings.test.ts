@@ -93,7 +93,7 @@ describe("the settings file (FR-008, FR-014, FR-018; data-model section 7)", () 
     expect(settings.connectors["CON-15"].approvedSources).toEqual([feedsSource]);
     expect(settings.connectors["CON-16"].approvedSources).toEqual([{
       sourceId: "SYS-023-portal-mock",
-      baseAddress: "http://127.0.0.1:3449",
+      baseAddress: "http://127.0.0.1:3450",
       processingLocation: "Australia",
       locationDescription: "loopback on the developer workstation or CI runner",
     }]);

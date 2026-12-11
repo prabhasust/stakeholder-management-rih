@@ -5911,7 +5911,7 @@ The routes, containers, trust boundaries, the live re-read and the limits are as
                                              |  Bearer service mock token, x-request-id; only public query values
                                              v
  simulated: feeds mock  http://127.0.0.1:3448  /directory, /policy  (SYS-013, seed sys-013, own listener)
-            portal mock http://127.0.0.1:3449  /gov                 (SYS-023, seed sys-023, own listener)
+            portal mock http://127.0.0.1:3450  /gov                 (SYS-023, seed sys-023, own listener)
             the token says which run is read; runs are held by F-002's run manager
  sandbox: none exists (SIM-SBX-03)      live: refused (an approved public source, https, client only)
                                              ^
@@ -5925,7 +5925,7 @@ No BFF route and no web-app call are added (NFR-INT-06). Nothing writes to the h
 
 ### 24.2 Containers of the started system (delta to §9.2)
 
-`scripts/local-system/system-definition.ts`: the readiness-only parts `mock-SYS-013` and `mock-SYS-023` are replaced by `public-feeds-mock` and `consultation-portal-mock` (ADR-F037-01). `startSimulationEnvironment` makes both mocks on its run manager (built, T026) and registers the engine intake of both on the environment's intake registry (built, T062); the two start parts are built (T027) and listen on the ports below. Each start part opens its mock's own loopback listener (ports 3448 and 3449), creates a run for its service persona (ADR-F037-02) and fails the start if the seed does not load. The shared mock-control router, request log and fault reply helper are not changed.
+`scripts/local-system/system-definition.ts`: the readiness-only parts `mock-SYS-013` and `mock-SYS-023` are replaced by `public-feeds-mock` and `consultation-portal-mock` (ADR-F037-01). `startSimulationEnvironment` makes both mocks on its run manager (built, T026) and registers the engine intake of both on the environment's intake registry (built, T062); the two start parts are built (T027) and listen on the ports below. Each start part opens its mock's own loopback listener (ports 3448 and 3450; DEC-F037-MERGE-01 moved the portal mock off 3449, which the F-027 reports mock holds), creates a run for its service persona (ADR-F037-02) and fails the start if the seed does not load. The shared mock-control router, request log and fault reply helper are not changed.
 
 ### 24.3 Trust boundaries and data flows
 
@@ -6031,7 +6031,7 @@ Credential of another run -> reads that run only, never this one ; expired -> 40
 ```text
 npm run start:local -> startSimulationEnvironment (makes both mocks, registers their intakes)
   -> public-feeds-mock: listen 127.0.0.1:3448 ; create run (MOCK-FEEDS-SERVICE-PERSONA, sys-013)
-  -> consultation-portal-mock: listen 127.0.0.1:3449 ; create run (MOCK-PORTAL-SERVICE-PERSONA, sys-023) -> ready
+  -> consultation-portal-mock: listen 127.0.0.1:3450 ; create run (MOCK-PORTAL-SERVICE-PERSONA, sys-023) -> ready
 
 Failure paths: seed of another pack version -> run refused, start fails ; seed schema fails -> start fails ;
   port in use -> that part fails and the start stops

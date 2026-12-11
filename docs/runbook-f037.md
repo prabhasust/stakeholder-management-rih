@@ -12,14 +12,14 @@
 
 | Step | Command or file | Result |
 |---|---|---|
-| Start every mock with one command | `npm run start:local` | The two start parts `public-feeds-mock` (port 3448) and `consultation-portal-mock` (port 3449) are ready with every other part. **Run** through `startSystem` in `tests/integration/public-sources-start.test.ts` (ready, loopback, seeds loaded, no `mock-SYS-013` or `mock-SYS-023` part) and `tests/security/public-sources-access.test.ts`. `npm run start:local` itself was not run in this session |
+| Start every mock with one command | `npm run start:local` | The two start parts `public-feeds-mock` (port 3448) and `consultation-portal-mock` (port 3450) are ready with every other part. **Run** through `startSystem` in `tests/integration/public-sources-start.test.ts` (ready, loopback, seeds loaded, no `mock-SYS-013` or `mock-SYS-023` part) and `tests/security/public-sources-access.test.ts`. `npm run start:local` itself was not run in this session |
 | Start only the two mocks, in a test, on free ports | `startPublicSources()` in `tests/helpers/public-sources-harness.ts` (port 0 each) | **Run** through `tests/integration/public-feeds-mock.test.ts` and `consultation-portal-mock.test.ts` |
 | Play a scenario into the two mocks and read it with a connector | `startEngineSources()` in `tests/helpers/public-sources-engine.ts` | **Run** through `tests/integration/public-feeds-engine.test.ts` and `consultation-portal-engine.test.ts` |
 
 | Setting | Where | Value in simulation |
 |---|---|---|
-| Mode, approved sources, base addresses, processing location | `infra/profiles/proposed/public-sources.simulation.json` | `simulated`; `http://127.0.0.1:3448` (feeds) and `http://127.0.0.1:3449` (portal); `Australia` |
-| Mock ports | `PUBLIC_FEEDS_MOCK_PORT`, `CONSULTATION_PORTAL_MOCK_PORT` | 3448, 3449 (0 in tests). **Run** through the start test above |
+| Mode, approved sources, base addresses, processing location | `infra/profiles/proposed/public-sources.simulation.json` | `simulated`; `http://127.0.0.1:3448` (feeds) and `http://127.0.0.1:3450` (portal); `Australia` |
+| Mock ports | `PUBLIC_FEEDS_MOCK_PORT`, `CONSULTATION_PORTAL_MOCK_PORT` | 3448, 3450 (0 in tests; 3449 is the F-027 reports mock, DEC-F037-MERGE-01). **Run** through the start test above |
 
 Only `simulated` is valid. `live` is refused in a simulation environment and `sandbox` is refused with the SIM-SBX-03 reason, each as `not_allowed` with rule `connector_disabled` on every read (**Run**: `tests/unit/public-sources-settings.test.ts`). A base address that is not on the approved list, or is a host the rules do not accept, is refused before any request or credential (`source_not_approved` or `connector_disabled`).
 

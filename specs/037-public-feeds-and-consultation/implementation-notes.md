@@ -284,3 +284,14 @@ Observed from `.sdd-verify/verify.log`: 48 files and 67 tests failed in a 3,370 
 - **Regenerated**: `npm run generate` from the merged code, 3,532 items; a second run changed nothing. `sys-001.json` and
   `sys-001-changes.json` equal the base apart from the pack version, the generation id and the review id. The two
   review records for `GEN-027` and `GEN-009-R17` are the product owner's to write.
+- **Port move, DEC-F037-MERGE-01 (coordinator under DLG-001):** F-027 merged first and holds 3449 for its reports mock
+  (DEC-F027-14). After the merge `tests/system/start-command.test.ts` failed with `consultation-portal-mock ...
+  EADDRINUSE 127.0.0.1:3449` (**Observed**; this failing test is the test first). The consultation portal mock
+  (SYS-023) moves to **3450**: `DEFAULT_CONSULTATION_PORTAL_MOCK_PORT` (so the `CONSULTATION_PORTAL_MOCK_PORT`
+  default), the `PortPlan` comment in `system-definition.ts`, the CON-16 base address in
+  `infra/profiles/proposed/public-sources.simulation.json`, the tests that pin it (`public-sources-settings`,
+  `public-sources-deployment`), `mocks/README.md`, `docs/runbook-f037.md`, `docs/release-notes/F-037.md` and
+  section 24 of `docs/architecture/architecture.md`. The F-027 lines are not changed. `plan.md`, `tasks.md` (T027),
+  `research.md`, `data-model.md`, `quickstart.md`, ADR-F037-01, the portal mock specification and the server address
+  in `contracts/consultation-portal-mock.openapi.yaml` still say 3449; they are hashed in G3 and G4, so they are left
+  for a person.
