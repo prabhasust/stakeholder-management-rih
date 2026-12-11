@@ -19,18 +19,20 @@ import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, typ
 
 // A record's address, with or without the host and the Web API path, as the real service accepts it.
 const ASSOCIATION_TARGET = /^(?:https:\/\/[^/]+)?(?:\/api\/data\/v9\.2)?\/[a-z_]+\([0-9a-f-]{36}\)$/;
-const NAVIGATIONS = ["srih_interaction_topic", "srih_interaction_document", "srih_commitment_consulted", "srih_commitment_informed"];
+const NAVIGATIONS = ["srih_interaction_topic", "srih_interaction_document", "srih_document_topic", "srih_commitment_consulted", "srih_commitment_informed"];
 // The table each relationship leads to, so a related row can be found from the address the association stored.
 const NAVIGATION_TARGET_SET: Record<string, string> = {
-  srih_interaction_topic: "srih_topics", srih_interaction_document: "srih_documents",
+  srih_interaction_topic: "srih_topics", srih_interaction_document: "srih_documents", srih_document_topic: "srih_topics",
   srih_commitment_consulted: "contacts", srih_commitment_informed: "contacts",
 };
 // The table each relationship hangs from, so `listRelated` serves only the pairs the contract declares: an interaction's
-// topics (F-016) and documents (F-018), and a commitment's consulted and informed people (F-021).
+// topics (F-016) and documents (F-018), a commitment's consulted and informed people (F-021), and a document's topics (F-024).
 const NAVIGATION_OWNER_SET: Record<string, string> = {
-  srih_interaction_topic: "srih_interactions", srih_interaction_document: "srih_interactions",
+  srih_interaction_topic: "srih_interactions", srih_interaction_document: "srih_interactions", srih_document_topic: "srih_documents",
   srih_commitment_consulted: "srih_commitments", srih_commitment_informed: "srih_commitments",
 };
+/** The topics relationship of the tables that have one: an interaction (F-016) and a document (F-024). */
+const TOPICS_NAVIGATION_OF_SET: Record<string, string> = { srih_interactions: "srih_interaction_topic", srih_documents: "srih_document_topic" };
 
 // RS-10: a column the caller may not read reads as null, in a filter as in a reply, so a filter on a
 // hidden column cannot be used to find out its value.
@@ -196,10 +198,10 @@ export function listRecords(context: OperationContext, entitySet: string): Reply
 function expanded(context: OperationContext, row: StoredRow, shaped: ColumnValues): ColumnValues {
   const expand = context.query.get("$expand");
   if (expand === null) return shaped;
-  const asked = /^srih_interaction_topic\(\$select=([a-z_,]+)\)$/.exec(expand);
-  if (!asked || row.entitySet !== "srih_interactions") throw new QueryError("This $expand is not supported.");
-  const columns = asked[1].split(",");
-  return { ...shaped, srih_interaction_topic: relatedRows(context, "srih_interaction_topic", row.id).map((topic) => shapeRow(topic, columns, context)) };
+  const asked = /^(srih_interaction_topic|srih_document_topic)\(\$select=([a-z_,]+)\)$/.exec(expand);
+  if (!asked || TOPICS_NAVIGATION_OF_SET[row.entitySet] !== asked[1]) throw new QueryError("This $expand is not supported.");
+  const columns = asked[2].split(",");
+  return { ...shaped, [asked[1]]: relatedRows(context, asked[1], row.id).map((topic) => shapeRow(topic, columns, context)) };
 }
 
 /** readRecord: one row by id. A hidden record and a missing one get the same 404 (RS-09). */

@@ -54,5 +54,17 @@ resource "google_storage_bucket" "state" {
     }
   }
 
+  # A gate suite's request, bundle, results and logs (spec FR-60) are kept as long as a run's. The
+  # coordinator's copy of the report stays on the laptop.
+  lifecycle_rule {
+    condition {
+      age            = var.run_retention_days
+      matches_prefix = ["gate-suite/"]
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
   depends_on = [google_project_service.api]
 }

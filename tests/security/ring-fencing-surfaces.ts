@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-025" | "F-026" | "F-028" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -171,6 +171,27 @@ export const COMMITMENT_SURFACES: readonly RingFencingSurface[] = [
 ];
 
 /**
+ * F-024's document surfaces (FR-022, NFR-RF-01; ring-fencing-residency.md; CR-F024-02 C). In their own list, as F-021's
+ * are. `checkedBy` names the test that runs each one; the tests are written by the tasks named in `tasks.md`.
+ */
+export const DOCUMENT_SURFACES: readonly RingFencingSurface[] = [
+  { id: "document-tab", builtBy: "F-024", checkedBy: "tests/system/document-tab.test.ts",
+    roleRule: "Only documents the user may open are listed, and the total and filter values count those rows only; a document being moved, soft-deleted for them or of another level is not listed; a hidden record gives the one 404" },
+  { id: "document-page", builtBy: "F-024", checkedBy: "tests/system/document-page.test.ts",
+    roleRule: "A document the user may not open is the same 404 as a missing id; a hidden linked record or person is not shown, named or counted; Stored with reads Not shown when the parent is hidden" },
+  { id: "document-history", builtBy: "F-024", checkedBy: "tests/system/document-page.test.ts",
+    roleRule: "Read only after the document itself is read as the user; a row naming a hidden record or person is left out" },
+  { id: "document-content", builtBy: "F-024", checkedBy: "tests/system/document-content.test.ts",
+    roleRule: "Open and download return bytes only to a user who may open the document; a restricted read is logged before the first byte and an access log that is down gives 503 and no bytes" },
+  { id: "document-edit-address", builtBy: "F-024", checkedBy: "tests/system/document-page.test.ts",
+    roleRule: "Given only on a page the user may open, to a user who may change the document, for a file type that allows it, and only when the stored address passes the https and host checks" },
+  { id: "document-settings", builtBy: "F-024", checkedBy: "tests/system/document-settings-read.test.ts",
+    roleRule: "A configuration setting: only a user with configuration view reads it and only the hub administrator changes it" },
+  { id: "document-incoming-links", builtBy: "F-024", checkedBy: "tests/system/document-incoming-links.test.ts",
+    roleRule: "An assistant source, a View source link, a capture attachment row and a person or organisation documents section land on the page for a user who may open the document, and on the one 404 for any other" },
+];
+
+/**
  * F-026's accountability surfaces (FR-010, FR-012, NFR-RF-01; ring-fencing-residency.md "Surfaces where a record can be
  * seen"; CR-F026-04). Every number on them counts returned rows only, and a hidden filter value is dropped as an unknown
  * one is, never named.
@@ -214,6 +235,25 @@ export const RELATIONSHIP_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Configuration: every role holder reads; only the hub administrator changes" },
   { id: "register-relationship-status", builtBy: "F-025", checkedBy: "tests/system/relationship-stakeholder-list.test.ts",
     roleRule: "F-014's list rule unchanged; the status only for a holder; the status filter is 400 for anyone else" },
+];
+
+/**
+ * F-027's report surfaces S1 to S6 (FR-016, NFR-RF-01; ring-fencing-residency.md; T038). In their own list, as F-014's
+ * are. The export, board pack and personal view tests are written by later tasks.
+ */
+export const REPORT_SURFACES: readonly RingFencingSurface[] = [
+  { id: "report-view", builtBy: "F-027", checkedBy: "tests/security/reports-ring-fence.test.ts",
+    roleRule: "Only the views of the user's roles, else a logged 403; figures count only rows the reporting service gave the viewer and a live read as the viewer still allows" },
+  { id: "report-drill-through", builtBy: "F-027", checkedBy: "tests/system/reports-drill.test.ts",
+    roleRule: "The same rows as the view, checked again for each request; a hidden or unknown organisation is the same empty page" },
+  { id: "report-filter-choices", builtBy: "F-027", checkedBy: "tests/security/reports-filter-choices.test.ts",
+    roleRule: "Only values on rows the viewer may be shown, with names read as the viewer" },
+  { id: "report-export-file", builtBy: "F-027", checkedBy: "tests/security/reports-export-ring-fence.test.ts",
+    roleRule: "Only a holder of the export right who opens the view; the file holds what the view shows, is logged and goes to the caller only" },
+  { id: "report-board-pack", builtBy: "F-027", checkedBy: "tests/system/reports-board-pack.test.ts",
+    roleRule: "Only a holder of the export right who opens the Board view; the same content and logging as an export" },
+  { id: "report-personal-view", builtBy: "F-027", checkedBy: "tests/security/reports-personal-view-owner.test.ts (T053, not yet built)",
+    roleRule: "The owner only; saved record values are opened again as the owner and the list's own door decides the rows" },
 ];
 
 /**

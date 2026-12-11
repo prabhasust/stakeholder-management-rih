@@ -21,9 +21,10 @@ const readyLine = (part: string) => new RegExp(`^local-start: part=${part}( url=
 // F-019 (CR-F019-05 i4): the assistant seed sys-009 is served by its own part, `assistant-mock`, which replaced the
 // readiness-only `mock-SYS-009`.
 // F-041: the SaaS seed sys-017 likewise, by `saas-product-mock`.
+// F-027 (CR-F027-06): the reports seed sys-008 likewise, by `reports-mock`.
 const OUTLOOK_PART_FOR_SEED: Record<string, string> = {
-  "sys-002": "outlook-mail", "sys-021": "outlook-calendar", "sys-009": "assistant-mock", "sys-017": "saas-product-mock",
-  "sys-020": "messaging-mock",
+  "sys-002": "outlook-mail", "sys-021": "outlook-calendar", "sys-008": "reports-mock", "sys-009": "assistant-mock",
+  "sys-017": "saas-product-mock", "sys-020": "messaging-mock",
 };
 const partForSeed = (seed: string) => OUTLOOK_PART_FOR_SEED[seed] ?? `mock-${seed.toUpperCase()}`;
 const start = (lines: string[] = []) => startSystem({ write: (line) => lines.push(line), outputFolder: mkdtempSync(join(tmpdir(), "f043-start-")) });

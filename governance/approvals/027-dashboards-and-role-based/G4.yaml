@@ -1,0 +1,12 @@
+gate: G4
+feature: 027-dashboards-and-role-based
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/027-dashboards-and-role-based/tasks.md
+    sha256: "ff49233c9cd7601f70a5d8a0cecc1ff38ef87f7a3d9a61f68143eda961920d46"
+notes: "Updated during implementation; re-approved at the code gate."

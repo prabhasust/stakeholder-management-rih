@@ -64,6 +64,8 @@ const KIND_CLASS: Record<string, KindClass> = {
   srih_riskescalations: "business", srih_escalationevents: "business", srih_riskrelations: "business",
   // F-021 (CR-F021-02): a commitment's history is a business record, as the commitment is.
   srih_commitmenthistories: "business",
+  // F-024: a document's links and history are business records, as the document is.
+  srih_documentlinks: "business", srih_documenthistories: "business",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
   "job-action": "configuration", srih_accesslogentry: "report", "run-history": "technical",
 };
@@ -83,7 +85,7 @@ const FIELD_PREFIX: Record<string, string> = {
   srih_riskescalations: "riskEscalation", srih_escalationevents: "escalationEvent", srih_riskrelations: "riskRelation",
   // F-018: the capture tables, so a hidden field of one (captureItem.noteText) comes back empty.
   srih_captureitems: "captureItem", srih_calendaroptins: "calendarOptIn", srih_calendarreadpoints: "calendarReadPoint", srih_capturerates: "captureRate",
-  srih_commitmenthistories: "commitmentHistory",
+  srih_commitmenthistories: "commitmentHistory", srih_documentlinks: "documentLink", srih_documenthistories: "documentHistory",
 };
 
 // ---------------------------------------------------------------------------------------------

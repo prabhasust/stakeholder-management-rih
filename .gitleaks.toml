@@ -21,3 +21,12 @@ tags = ["synthetic-data"]
 [[rules.allowlists]]
 description = "Governance documents and specifications name real organisations on purpose"
 paths = ['''^governance/''', '''^specs/''', '''^docs/''']
+
+# Decision DEC-SEC-SYN-01 (product owner as security lead, 11 Dec 2026): the generated synthetic
+# pack holds random ids and test keys that look like API keys to the generic rule. Only that one
+# rule is skipped, and only in the three generated folders; every other rule still scans them,
+# and the generic rule still scans everything else (code, tests, hand-written fixtures).
+[[allowlists]]
+description = "Generated synthetic pack values are not secrets (DEC-SEC-SYN-01)"
+targetRules = ["generic-api-key"]
+paths = ['''^data/synthetic/(seeds|answer-key|generated)/''']

@@ -20,6 +20,7 @@ import { RiskPeople } from "./RiskPeople";
 import { RiskRelated } from "./RiskRelated";
 import { RiskActionDialog, type RiskAction } from "./RiskActionDialogs";
 import { RiskHighlights } from "./RiskHighlights";
+import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
 import "../register/register.css";
 import "./risks.css";
 
@@ -109,6 +110,8 @@ function RiskContent({ risk, outcome, onSaved, onReload }: RiskContentProps) {
           <EscalationHistory risk={risk} />
         </div>
       </div>
+      {/* F-024 (CR-F024-04 B): the Documents tab, below the related lists. */}
+      {recordPageSlotsOf("risk").documentsTab?.(risk)}
     </article>
   );
 }

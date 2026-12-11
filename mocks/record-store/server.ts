@@ -153,6 +153,11 @@ export interface RecordStoreMock {
   readRows(runId: string, entitySet: string): ColumnValues[];
   /** Test hook (F-023 FR-004): removes one row, to show what a store without it gives. A reset puts it back. */
   removeRow(runId: string, entitySet: string, id: string): void;
+  /**
+   * Test hook (F-027 T-RF-03): changes columns of one row in place, as a change made after the report's last refresh,
+   * with no door, rule or history. A reset puts it back.
+   */
+  changeRow(runId: string, entitySet: string, id: string, columns: ColumnValues): void;
   auditActions(runId: string, id: string): string[];
   associationCount(runId: string, id: string, navigation: string): number;
   /** Test hook (F-006 RS-14): makes the access log or the held-move table refuse writes, until set writable again. */
@@ -490,6 +495,11 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     },
     readRows: (runId, entitySet) => (storeOf(runId)?.rowsOf(entitySet) ?? []).map((row) => ({ ...row.columns })),
     removeRow: (runId, entitySet, id) => storeOf(runId)?.removeForTest(entitySet, id),
+    changeRow: (runId, entitySet, id, columns) => {
+      const row = storeOf(runId)?.find(entitySet, id);
+      if (!row) throw new Error(`The records run holds no ${entitySet} row ${id}.`);
+      Object.assign(row.columns, columns);
+    },
     auditActions: (runId, id) => storeOf(runId)?.auditActionsOf(id) ?? [],
     associationCount: (runId, id, navigation) => storeOf(runId)?.associationCount(id, navigation) ?? 0,
     setWritable: (runId, entitySet, writable) => storeOf(runId)?.setWritable(entitySet, writable),

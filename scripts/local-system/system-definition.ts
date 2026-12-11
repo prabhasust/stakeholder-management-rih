@@ -21,6 +21,7 @@ import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { LocalVaultStandIn, type SecretStore } from "../../connectors/shared/secret-store";
 import { DEFAULT_ASSISTANT_MOCK_PORT } from "../../mocks/assistant/server";
+import { DEFAULT_REPORTS_MOCK_PORT } from "../../mocks/reports/server";
 import { DEFAULT_MESSAGING_MOCK_PORT } from "../../mocks/azure-integration/server";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
 import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
@@ -54,6 +55,7 @@ import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlo
 import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
+import { createSimulatedReportsServices, startSimulatedReportsMock, type ReportsHarness, type StartedReportsMock } from "../simulated-reports-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
 import { MESSAGING_IDENTITY_CLIENT, startSimulatedMessagingMock, type StartedMessagingMock } from "../simulated-messaging-services";
 import { webhookSettingsFromVariables } from "../../services/bff/src/saas/settings";
@@ -76,9 +78,11 @@ export interface PortPlan {
   documents: number;
   /** F-019: the assistant mock (DEC-F019-08: 3447, because F-017's Outlook mocks hold 3445 and 3446). */
   assistant: number;
+  /** F-027: the reports mock (DEC-F027-14: 3449, because 3443 to 3448 are taken). */
+  reports: number;
   /** F-040: the messaging mock (SYS-020). DEC-F040-08 chose 3448; it moved to 3451 at the base merge, as F-041 holds 3448. */
   messaging: number;
-  /** F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
+  /**F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
   outlookMail: number;
   outlookCalendar: number;
   /** F-041: the SaaS product mock (SYS-017, DEC-F041-14). */
@@ -110,6 +114,8 @@ export interface SystemContext {
   backendExtras?: Record<string, unknown>;
   /** F-019 T030: the assistant part's fault-test seams a test harness adds; never set by the command. */
   assistantHarness?: AssistantHarness;
+  /** F-027 T058: the reports part's fault-test seams a test harness adds; never set by the command. */
+  reportsHarness?: ReportsHarness;
   // Filled in by the parts, in order.
   flows?: FlowsMock;
   manager?: MockRunManager;
@@ -126,6 +132,8 @@ export interface SystemContext {
   recordStore?: { mock: RecordStoreMock; runId: string };
   /** F-019: the assistant mock, its run, and the identity that signs the users' tokens for it. */
   assistantMock?: StartedAssistantMock;
+  /** F-027: the reports mock, its run, and the identity that signs the viewers' tokens for it. */
+  reportsMock?: StartedReportsMock;
   /** F-040: the messaging mock, its run and CON-22's token address. */
   messagingMock?: StartedMessagingMock;
   /** F-019 (T022): the documents mock's address and run, for the backend's reads of a document source as the user. */
@@ -194,10 +202,11 @@ function seedNames(): string[] {
 }
 
 /**
- * Seeds served by their own listening part, not by a readiness-only `mock-SYS-…`: the assistant (F-019,
- * `assistant-mock`), the SaaS product (F-041, `saas-product-mock`) and messaging (F-040, `messaging-mock`).
+ * F-019: the assistant seed is served by its own part, `assistant-mock`, not by a readiness-only `mock-SYS-009`.
+ * F-041: the SaaS seed likewise, by `saas-product-mock`. F-027: the reports seed, by `reports-mock`. F-040: the
+ * messaging seed, by `messaging-mock`.
  */
-const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-009", "sys-017", "sys-020"]);
+const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-008", "sys-009", "sys-017", "sys-020"]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
 function getStatus(url: string, certificate: Buffer): Promise<number> {
@@ -336,6 +345,29 @@ const assistantMock: SystemPart = {
     return {
       name: "assistant-mock", url: started.url, stop: started.close,
       ready: async () => { if (!started.mock.seedSummary(started.runId)) throw new Error("The assistant mock has no seed loaded."); },
+    };
+  },
+};
+
+/**
+ * F-027's reports mock (SYS-008), on the same run manager. It trusts the identity mock's run keys, so it starts after
+ * the identity mock. Making its run loads and checks the seed, so a bad seed stops the start (RPT-12).
+ */
+const reportsMock: SystemPart = {
+  name: "reports-mock",
+  async start(context) {
+    const identity = needed(context.identity, "The identity mock");
+    const started = await startSimulatedReportsMock({
+      manager: needed(context.manager, "Mock control"),
+      identity,
+      identityUrl: `https://127.0.0.1:${portOf(identity.server)}`,
+      port: context.ports.reports,
+      harness: context.reportsHarness,
+    });
+    context.reportsMock = started;
+    return {
+      name: "reports-mock", url: started.url, stop: started.close,
+      ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The reports mock has no seed loaded."); },
     };
   },
 };
@@ -544,6 +576,8 @@ const backend: SystemPart = {
         context.assistantHarness,
       ),
       elevation: createSimulatedElevationServices(context.profile.mode),
+      // F-027: CON-10 to the reports mock, with the viewer's own token.
+      reports: createSimulatedReportsServices(context.profile.mode, needed(context.reportsMock, "The reports mock"), context.reportsHarness),
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
       // imports the connector. Its events are queued in this process, like F-006's.
       pickupDirectory: createPickupDirectory(context.profile, needed(context.secrets, "The identity mock"), context.tls.cert),
@@ -652,6 +686,7 @@ export function systemDefinition(): SystemStep[] {
     recordStore,
     documentStore,
     assistantMock,
+    reportsMock,
     messagingMock,
     outlookMail,
     outlookCalendar,
@@ -698,6 +733,7 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     records: Number(env.RECORDS_MOCK_PORT ?? 3443),
     documents: Number(env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT),
     assistant: Number(env.ASSISTANT_MOCK_PORT ?? DEFAULT_ASSISTANT_MOCK_PORT),
+    reports: Number(env.REPORTS_MOCK_PORT ?? DEFAULT_REPORTS_MOCK_PORT),
     messaging: Number(env.MESSAGING_MOCK_PORT ?? DEFAULT_MESSAGING_MOCK_PORT),
     outlookMail: Number(env.OUTLOOK_MAIL_MOCK_PORT ?? DEFAULT_OUTLOOK_MAIL_MOCK_PORT),
     outlookCalendar: Number(env.OUTLOOK_CALENDAR_MOCK_PORT ?? DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT),

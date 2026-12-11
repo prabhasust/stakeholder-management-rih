@@ -14,6 +14,13 @@
     "driveItemId": { "type": "string", "maxLength": 200, "x-data-class": "general" },
     "documentType": { "type": "string", "maxLength": 100, "x-data-class": "general" },
     "sensitivityLabel": { "type": "string", "maxLength": 100, "x-data-class": "general" },
-    "documentDate": { "type": "string", "format": "date", "x-data-class": "general" }
+    "documentDate": { "type": "string", "format": "date", "x-data-class": "general" },
+    "parentTable": { "type": "string", "enum": ["contact", "account", "srih_interaction", "srih_commitment", "srih_risk", "srih_issue", "srih_position"], "x-data-class": "general" },
+    "parentRecord": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "retentionLabel": { "type": "string", "maxLength": 100, "x-data-class": "general" },
+    "labelState": { "type": "string", "enum": ["applied", "not_applied"], "x-data-class": "general" },
+    "fileName": { "type": "string", "minLength": 1, "maxLength": 120, "x-data-class": "general" },
+    "fileSize": { "type": "integer", "minimum": 1, "maximum": 4194304, "x-data-class": "general" },
+    "removal": { "type": ["string", "null"], "enum": ["soft-deleted", "archived", null], "x-data-class": "general" }
   }
 }

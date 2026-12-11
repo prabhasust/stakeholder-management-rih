@@ -893,7 +893,7 @@ components:
         title: {type: string, maxLength: 200, x-data-class: general}
         sensitivity: {$ref: '#/components/schemas/Sensitivity'}
         documentDate: {$ref: '#/components/schemas/Date'}
-        openUrl: {type: [string, 'null'], maxLength: 2000, x-data-class: general}
+        openUrl: {type: [string, 'null'], maxLength: 2000, description: 'The hub document page /documents/{driveId}/{itemId} (F-024 CR-F024-06).', x-data-class: general}
     InteractionDocumentList:
       type: object
       additionalProperties: false

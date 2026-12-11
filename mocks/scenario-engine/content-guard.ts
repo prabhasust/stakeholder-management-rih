@@ -50,6 +50,13 @@ function hubUserIds(): Set<string> {
   return new Set(users.seededHubUsers.map((user) => user.hubUserId));
 }
 
+/**
+ * A bare calendar day, such as a restricted commitment's due date, is not the record's content: every report and log
+ * carries its own run time, so a run on that day would be refused although nothing of the record was copied (seen when
+ * F-027 ran the probe with the clock on the pack's day T, the due date of the restricted commitment PACK-COM-8038).
+ */
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
 function restrictedValues(): string[] {
   const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Sensitive[] };
   const cast = JSON.parse(readFileSync("data/synthetic/generated/simulation/simulation-cast.json", "utf8")) as { items: Sensitive[] };
@@ -57,7 +64,7 @@ function restrictedValues(): string[] {
   return [...pack.items, ...cast.items]
     .filter((item) => item.sensitivity === "restricted")
     .flatMap((item) => contentPhrases(item.realInterfaceForm))
-    .filter((phrase) => !identities.has(phrase));
+    .filter((phrase) => !identities.has(phrase) && !CALENDAR_DAY.test(phrase));
 }
 
 /** A guard for every restricted value in the pack and the cast, and any canary phrases the run knows about. */

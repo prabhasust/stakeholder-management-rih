@@ -80,8 +80,9 @@ export function reconcileCatalogueSeeds(cataloguePath: string, seedPaths: readon
 function hasExactlyTheRoutedItems(seed: SeedFile, pack: PackSummary): boolean {
   // F-017: a mail or calendar seed holds one copy per owner (`SRC-006-U003`), so it is checked against the copies its
   // routed items give, by the same derivation the generator used.
+  // F-027: the reports seed is built from the records seed, not from routed items; its own reconcile checks it.
   // F-040: the messaging seed likewise: only the routed messages are records, not the source records routed with them.
-  if (isOutlookTarget(seed.targetSysId ?? "") || seed.targetSysId === MESSAGING_TARGET) {
+  if (isOutlookTarget(seed.targetSysId ?? "") || seed.targetSysId === "SYS-008" || seed.targetSysId === MESSAGING_TARGET) {
     return reconcileSeedWithPack(pack as unknown as SyntheticDataPack, seed as unknown as MockSeed);
   }
   const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId ?? "")).map((item) => item.itemId).sort();
