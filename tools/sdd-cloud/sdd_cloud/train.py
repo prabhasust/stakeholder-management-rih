@@ -222,7 +222,8 @@ def car_lines(repo: Path, train: dict, car: dict, store, statuses: dict, base_br
     if not car.get("suite"):
         return [f"car {number} {feature}: not built, so no suite; it never counts. Next: {on_its_own}.",
                 *[f"  {line}" for line in car["stopped"].splitlines()]]
-    verdict = suite_report(store, car["suite"])["verdict"]
+    suite = suite_report(store, car["suite"])
+    verdict = suite["verdict"]
     lines = [f"car {number} {feature}: gate suite {car['suite']} {verdict} at {car['head'][:12]} "
              f"({tested_text(train, car)})."]
     void = void_reasons(repo, train, car, statuses, base_branch)
@@ -230,8 +231,10 @@ def car_lines(repo: Path, train: dict, car: dict, store, statuses: dict, base_br
         return lines + [f"  does not count: {'; '.join(void)}. Next: {on_its_own}."]
     if verdict == "failed":
         return lines + [f"  Next: read the failed tests: sdd-cloud gate-suite {feature} --report {car['suite']}"]
+    if verdict == "running":
+        return lines + [f"  still running: try again after {suite['try_again_after']}: sdd-cloud train --report {train['train']}"]
     if verdict != "passed":
-        return lines + ["  not finished: if it started under 30 minutes ago, run this again later."]
+        return lines + [f"  incomplete: a task or file has no result past its time. Next: {on_its_own}."]
     return lines + [f"  counts for {feature}'s pr gate: cite sdd-cloud gate-suite {feature} --report {car['suite']}"]
 
 

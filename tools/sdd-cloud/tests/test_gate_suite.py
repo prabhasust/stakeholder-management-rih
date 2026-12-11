@@ -6,6 +6,7 @@ shards + 1 tasks. Task i runs shard i+1 of the suite; the last task runs gitleak
 and the browser specs. `--report` joins what the tasks stored into one report. The suite and browser
 commands here are stand-ins (fixtures/stand-in-suite), as the stage tests use a stand-in Spec Kit.
 """
+import datetime as dt
 import json
 import os
 import secrets
@@ -113,6 +114,9 @@ def run_every_task(tmp_path, store, suite_id: str, count: int = 3) -> tuple[str,
     for task in done:
         assert task.returncode == 0, task.stdout + task.stderr
     return token, done
+
+
+LATER = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=2)   # a report read long after its tasks' time
 
 
 def result_of(store, suite_id: str, index: int) -> dict:
@@ -270,10 +274,10 @@ def test_fr59_a_failed_browser_run_gives_failed(tmp_path):
 def test_fr59_a_task_with_no_result_gives_incomplete_never_passed(tmp_path):
     _, store, _, suite_id = started_suite(tmp_path)
     token = f"synthetic-{secrets.token_hex(24)}"
-    for index in (0, 2):   # task 1 never reports: it timed out, crashed, or is still running
+    for index in (0, 2):   # task 1 never reports: it never started, two hours on
         run_task(tmp_path, store.folder, suite_id, index, 3, token)
 
-    report = suite_report(store, suite_id)
+    report = suite_report(store, suite_id, now=LATER)
 
     assert report["verdict"] == "incomplete"
     assert "task 1 (shard 2 of 2): no result" in report_text(report)
@@ -283,7 +287,7 @@ def test_fr59_a_failure_outweighs_a_missing_task(tmp_path):
     _, store, _, suite_id = started_suite(tmp_path, extra={"browser-exit.txt": "1"})
     run_task(tmp_path, store.folder, suite_id, 2, 3, "unused")
 
-    assert suite_report(store, suite_id)["verdict"] == "failed"
+    assert suite_report(store, suite_id, now=LATER)["verdict"] == "failed"   # once the other tasks' time is over
 
 
 def test_fr59_a_unit_task_without_a_report_gives_incomplete(tmp_path):
@@ -293,6 +297,77 @@ def test_fr59_a_unit_task_without_a_report_gives_incomplete(tmp_path):
     store.put_bytes(f"gate-suite/{suite_id}/task-1/result.json", json.dumps({**result, "files": None}).encode())
 
     assert suite_report(store, suite_id)["verdict"] == "incomplete"
+
+
+# A task still within its time (T099) ----------------------------------------------------------------------------------
+# The coordinator, 11 Dec 2026: the first report of F-037's suite said "no result" for three shards that were still
+# running; joined again later, all eight had reported. A task with no result is running while it is within its time.
+
+FAILING_SHARD_2 = SUITE_FILES.replace("packages/b.test.ts passed", "packages/b.test.ts failed")
+
+
+def started_minutes_ago(store, suite_id: str, index: int, minutes: float) -> str:
+    """Make task `index` one that started `minutes` ago and has no result yet. Returns its start, as stored."""
+    folder = f"gate-suite/{suite_id}/task-{index}"
+    store.delete(f"{folder}/result.json", store.read(f"{folder}/result.json")[1])
+    started = json.loads(store.read(f"{folder}/started.json")[0])
+    started["started_at"] = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=minutes)).isoformat(timespec="seconds")
+    store.put_bytes(f"{folder}/started.json", json.dumps(started).encode())
+    return started["started_at"]
+
+
+def test_fr59_a_task_within_its_time_is_still_running_and_the_suite_is_not_called_failed(tmp_path, monkeypatch, capsys):
+    repo, store, _, suite_id = started_suite(tmp_path, suite_files=FAILING_SHARD_2)
+    run_every_task(tmp_path, store, suite_id)               # shard 2 has a failed file
+    started_at = started_minutes_ago(store, suite_id, 0, 5)  # the job's timeout: 30 minutes (no deadline set)
+
+    report = suite_report(store, suite_id)
+
+    until = (dt.datetime.fromisoformat(started_at) + dt.timedelta(minutes=30)).isoformat(timespec="seconds")
+    assert report["verdict"] == "running" and report["try_again_after"] == until
+    assert any(note.startswith("task 0 (shard 1 of 2): still running") and until in note for note in report["notes"])
+    assert report_text(report).startswith(f"# Gate suite {suite_id}: RUNNING")
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("SDD_CLOUD_FOLDER", str(store.folder))
+    capsys.readouterr()
+    main(["gate-suite", FEATURE_ID, "--report", suite_id])
+    assert f"Next, after {until}: sdd-cloud gate-suite {FEATURE_ID} --report {suite_id}" in capsys.readouterr().out
+
+
+def test_fr59_a_task_past_its_time_with_no_result_is_no_longer_running(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path, suite_files=FAILING_SHARD_2)
+    run_every_task(tmp_path, store, suite_id)
+    started_minutes_ago(store, suite_id, 0, 45)
+
+    report = suite_report(store, suite_id)
+
+    assert report["verdict"] == "failed"
+    assert any("task 0 (shard 1 of 2): no result" in note and "should have reported by" in note
+               for note in report["notes"])
+
+
+def test_fr59_a_task_with_a_deadline_has_until_a_minute_after_it(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path, settings={"deadline_minutes": 10})
+    run_every_task(tmp_path, store, suite_id)
+
+    started_minutes_ago(store, suite_id, 0, 10.5)
+    assert suite_report(store, suite_id)["verdict"] == "running"
+    started = json.loads(store.read(f"gate-suite/{suite_id}/task-0/started.json")[0])
+    started["started_at"] = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=11.5)).isoformat(timespec="seconds")
+    store.put_bytes(f"gate-suite/{suite_id}/task-0/started.json", json.dumps(started).encode())
+    assert suite_report(store, suite_id)["verdict"] == "incomplete"
+
+
+def test_fr59_tasks_not_started_yet_are_waiting_while_the_suite_is_new(tmp_path):
+    _, store, _, suite_id = started_suite(tmp_path)     # no task has run
+
+    report = suite_report(store, suite_id)
+    assert report["verdict"] == "running"
+    assert any("waiting to start" in note for note in report["notes"])
+
+    report = suite_report(store, suite_id, now=LATER)
+    assert report["verdict"] == "incomplete"
+    assert any("no result: it has not started" in note for note in report["notes"])
 
 
 # Branches the suite's tests read (T098) ------------------------------------------------------------------------------
@@ -399,7 +474,7 @@ def test_fr59_a_shard_killed_outright_leaves_its_last_progress_and_log(tmp_path)
     os.killpg(task.pid, signal.SIGKILL)            # as a container killed for memory: no handler runs
     task.wait()
 
-    report = suite_report(store, suite_id)
+    report = suite_report(store, suite_id, now=LATER)
     assert report["tasks"][0]["state"] == "started" and report["verdict"] == "incomplete"
     assert ("apps/c.test.ts", True) in no_result(report) and ("tests/e.test.ts", False) in no_result(report)
     assert any("last heard" in note and "apps/c.test.ts" in note for note in report["notes"])

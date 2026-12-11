@@ -328,7 +328,8 @@ def test_fr63_a_failed_or_unfinished_suite_never_counts(tmp_path):
 
     report = train_report(repo, train["train"], config, store, statuses={})
 
-    assert "incomplete" in lines_for(report, 1) and "counts" not in lines_for(report, 1)
+    assert "running" in lines_for(report, 1) and "try again after" in lines_for(report, 1)   # just sent (T099)
+    assert "counts" not in lines_for(report, 1)
     assert "failed" in lines_for(report, 2) and "counts" not in lines_for(report, 2)
 
 

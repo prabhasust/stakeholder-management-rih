@@ -48,6 +48,10 @@ CHECK_SECONDS = 1
 UPLOAD_SECONDS = 15
 STOP_GRACE_SECONDS = 3
 PROGRESS_REPORTER = Path(__file__).with_name("vitest_progress.mjs")
+# How long a task with no result counts as running (T099): its deadline and a minute to store what it has, or, for a
+# request without a deadline, the job's timeout (gate_suite_timeout in the Terraform, 1800s by default).
+STORE_MINUTES = 1
+TASK_TIMEOUT_MINUTES = 30
 CGROUP = Path("/sys/fs/cgroup")   # the container's memory, in cgroup v2's files
 GIB = 2 ** 30
 
@@ -433,13 +437,19 @@ def run_checks(request: dict, repo: Path, bundle: Path, env: dict, work: Path, l
 
 # Joining the results (the laptop) -----------------------------------------------------------------------
 
-def suite_report(store, suite_id: str) -> dict:
-    """Every task's result, joined, with the verdict (spec FR-59) and the evidence (FR-60)."""
+def suite_report(store, suite_id: str, now: dt.datetime | None = None) -> dict:
+    """Every task's result, joined, with the verdict (spec FR-59) and the evidence (FR-60). `now` decides which tasks
+    with no result are still within their time (T099); it is the present unless a test says otherwise."""
     request = read_json(store, f"{gate_suite_folder(suite_id)}/request.json")
     if request is None:
         raise SuiteRefused(f"there is no gate suite {suite_id} in the bucket.")
     shards = request["shards"]
-    tasks = [task_state(store, suite_id, index, shards) for index in range(shards + 1)]
+    now = now or dt.datetime.now(dt.timezone.utc)
+    tasks = [task_state(store, suite_id, index, request, now) for index in range(shards + 1)]
+    counts = {task["task_count"] for task in tasks if task.get("task_count")}
+    for task in tasks:   # a job with too few tasks never starts the rest: they are not waiting
+        if task["state"] == "waiting" and counts and task["task"] >= min(counts):
+            task["state"] = "not started"
     files = sorted(({**item, "shard": task["shard"]} for task in tasks for item in task.get("files") or []),
                    key=lambda item: item["file"])
     missing = files_with_no_result(tasks)
@@ -455,11 +465,14 @@ def suite_report(store, suite_id: str) -> dict:
         "slowest": sorted(files, key=lambda item: -item["seconds"])[:SLOWEST_SHOWN],
         "gitleaks_range": f"{request['merge_base']}..{request['head']}", "findings": checks.get("findings", []),
         "specs": request["specs"], "notes": notes(tasks, shards), "train": request.get("train"),
+        "try_again_after": max((task["has_until"] for task in tasks if still_running(task)), default=None),
     }
 
 
-def task_state(store, suite_id: str, index: int, shards: int) -> dict:
-    """The task's result, or what is known when it has none: whether it started."""
+def task_state(store, suite_id: str, index: int, request: dict, now: dt.datetime) -> dict:
+    """The task's result, or what is known when it has none: whether it started, and whether it is still within its
+    time (T099): `running` (started) or `waiting` (not started yet), until `has_until`."""
+    shards = request["shards"]
     folder = gate_suite_task_folder(suite_id, index)
     result = read_json(store, f"{folder}/result.json")
     if result is not None:
@@ -467,13 +480,27 @@ def task_state(store, suite_id: str, index: int, shards: int) -> dict:
     part, shard = task_part(index, shards)
     started = read_json(store, f"{folder}/started.json")
     progress = read_json(store, f"{folder}/progress.json") if started else None
+    began = started["started_at"] if started else request["started_at"]
+    has_until = (dt.datetime.fromisoformat(began) + dt.timedelta(minutes=time_allowed(request))).isoformat(timespec="seconds")
+    within = now < dt.datetime.fromisoformat(has_until)
     state = {"task": index, "part": part, "shard": shard, "shards": shards,
-             "state": "started" if started else "not started", "started_at": (started or {}).get("started_at"),
-             "attempt": (started or {}).get("attempt", 0)}
+             "state": ("running" if within else "started") if started else ("waiting" if within else "not started"),
+             "started_at": (started or {}).get("started_at"), "attempt": (started or {}).get("attempt", 0),
+             "task_count": (started or {}).get("task_count"), "has_until": has_until}
     if progress:   # what the task last uploaded before it went quiet (T097)
         state.update(planned=progress["planned"], files=progress["files"], running=progress["running"],
                      memory=progress.get("memory"), last_heard_at=progress["at"])
     return state
+
+
+def time_allowed(request: dict) -> float:
+    """Minutes a task has to report, from when it started (T099)."""
+    deadline = request.get("deadline_minutes")
+    return deadline + STORE_MINUTES if deadline else TASK_TIMEOUT_MINUTES
+
+
+def still_running(task: dict) -> bool:
+    return task["state"] in ("running", "waiting")
 
 
 def ended_early(task: dict) -> bool:
@@ -491,10 +518,13 @@ def task_failed(task: dict) -> bool:
 
 
 def verdict(tasks: list[dict], missing: list[dict]) -> str:
-    """Spec FR-59: `failed` if anything failed, in a task that reported or in what a quiet task last uploaded;
-    otherwise `incomplete` if a task has no result, a shard has no file list or ended early, or a file has no
-    result; `passed` only when every task reported and nothing failed."""
+    """Spec FR-59: `running` while a task with no result is within its time (T099); then `failed` if anything
+    failed, in a task that reported or in what a quiet task last uploaded; otherwise `incomplete` if a task has no
+    result, a shard has no file list or ended early, or a file has no result; `passed` only when every task reported
+    and nothing failed."""
     reported = [task for task in tasks if task["state"] == "reported"]
+    if any(still_running(task) for task in tasks):   # T099: what failed so far is in the report, not yet a verdict
+        return "running"
     if any(task_failed(task) for task in tasks):
         return "failed"
     if (len(reported) < len(tasks) or missing or any(ended_early(task) for task in reported)
@@ -522,12 +552,17 @@ def notes(tasks: list[dict], shards: int) -> list[str]:
     lines = []
     for task in tasks:
         name = f"task {task['task']} ({describe_part(task['part'], task['shard'], shards)})"
-        if task["state"] == "not started":
+        retry = " (Cloud Run's retry of it)" if task.get("attempt") else ""
+        if task["state"] == "waiting":
+            lines.append(f"{name}: waiting to start; it has until {task['has_until']}")
+        elif task["state"] == "not started":
             lines.append(f"{name}: no result: it has not started")
+        elif task["state"] == "running":
+            lines.append(f"{name}: still running: it started{retry} at {task['started_at']} and has until "
+                         f"{task['has_until']}{last_heard(task)}")
         elif task["state"] == "started":
-            retry = " (Cloud Run's retry of it)" if task.get("attempt") else ""
-            lines.append(f"{name}: no result: it started{retry} at {task['started_at']} and has not finished "
-                         f"(still running, or it timed out or crashed){last_heard(task)}")
+            lines.append(f"{name}: no result: it started{retry} at {task['started_at']} and should have reported by "
+                         f"{task['has_until']} (it timed out, was killed, or crashed){last_heard(task)}")
         elif ended_early(task):
             lines.append(f"{name}: {how_it_ended(task)}, so {what_has_no_result(task)}")
         elif task["part"] == "unit" and task.get("files") is None:
@@ -595,6 +630,7 @@ def report_text(report: dict) -> str:
         f"**wall time:** {wall} (NFR-16: {GOAL_MINUTES} min or less)",
         f"- **Unit and integration suite:** {len(files)} files in {shards} shards: {len(files) - len(failed)} passed, "
         f"{len(failed)} failed" + (f"; {len(report['no_result'])} more with no result" if report["no_result"] else ""),
+        *([f"- **Still running:** try again after {report['try_again_after']}"] if report["try_again_after"] else []),
         f"- **gitleaks** over `{report['gitleaks_range']}`: {len(report['findings'])} finding(s)",
         f"- **Browser specs** ({checks_word(checks)}): {', '.join(report['specs'])}",
     ]
@@ -634,6 +670,8 @@ def train_lines(report: dict) -> list:
 
 
 def task_word(task: dict) -> str:
+    if still_running(task):
+        return f"{task['state']}, until {task['has_until']}"
     if task["state"] != "reported":
         return f"no result ({task['state']})"
     if task.get("stopped"):
@@ -643,7 +681,7 @@ def task_word(task: dict) -> str:
 
 def checks_word(checks: dict) -> str:
     if checks["state"] != "reported":
-        return "no result yet"
+        return task_word(checks)
     if checks.get("stopped"):
         return task_word(checks)
     return f"exit {checks['exit_code']}" if checks.get("step") == "browser" else f"not run: {task_word(checks)}"
@@ -695,14 +733,15 @@ def fetch_task_files(store, suite_id: str, tasks: list, folder: Path) -> None:
 
 def next_step(report: dict) -> str:
     feature = report["feature"]
+    if report["verdict"] == "running":
+        return f"Next, after {report['try_again_after']}: sdd-cloud gate-suite {feature} --report {report['suite']}"
     if report.get("train"):
         return f"Next: whether this counts for {feature}'s pr gate: sdd-cloud train --report {report['train']['train']}"
     if report["verdict"] == "passed":
         return f"Next: cite this report at {feature}'s pr gate; it holds for commit {report['commit'][:12]} only."
     if report["verdict"] == "failed":
         return f"Next: read the failed tests and findings in the report; after the fix, sdd-cloud gate-suite {feature}"
-    return (f"Next: if the suite started under {GOAL_MINUTES + 5} minutes ago, run this again later; "
-            f"otherwise start a new one: sdd-cloud gate-suite {feature}")
+    return f"Next: a task or file has no result past its time (see the notes); start a new suite: sdd-cloud gate-suite {feature}"
 
 
 def now_text() -> str:
