@@ -136,3 +136,10 @@ merge_step:
       set_in: [data/synthetic/config/seed-routing.json]
       set_as: '"ruleId": "R{n}"'
       written_as: ['"ruleId": "R{n}"']
+
+# The merge train (spec FR-63): `sdd-cloud train F-A F-B F-C` builds one throwaway branch per feature, each with the
+# ones before it merged in, and runs a gate suite on each at once. Each car's suite runs gate_suite.shards + 1
+# tasks, so a full train needs max_cars times that within the project's Cloud Run CPU quota (the owner checks it).
+train:
+  max_cars: 3
+  link: [node_modules]                           # each car's folder borrows the main checkout's packages

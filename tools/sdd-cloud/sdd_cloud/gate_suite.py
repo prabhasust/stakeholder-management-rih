@@ -80,9 +80,18 @@ def start_suite(repo: Path, feature_id: str, config, store, runner) -> str:
         raise SuiteRefused("sdd-cloud.yaml has no gate_suite settings. Add them (spec FR-59; DEC-SDDC-GATE-01 sets 8 shards).")
     branch = feature_branch(feature_id)
     try:
-        head = run_git(Path(repo), "rev-parse", "--verify", "-q", f"refs/heads/{branch}")
+        run_git(Path(repo), "rev-parse", "--verify", "-q", f"refs/heads/{branch}")
     except GitError:
         raise SuiteRefused(f"there is no branch {branch} here. Start the feature, or pull it back from the cloud first.") from None
+    return send_suite(repo, feature_id, branch, config, store, runner)[1]
+
+
+def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, train: dict | None = None) -> tuple:
+    """Send the head of `branch` for `feature_id` and start one execution. A train car (FR-63) passes its own branch
+    and `train` ({train, car, features}), which the request and the report carry. Returns (the suite id, what it
+    did and the next command)."""
+    settings = config.gate_suite
+    head = run_git(Path(repo), "rev-parse", "--verify", "-q", f"refs/heads/{branch}")
     merge_base = run_git(Path(repo), "merge-base", config.base_branch, branch)
     suite_id = new_suite_id(feature_id)
     folder = gate_suite_folder(suite_id)
@@ -94,9 +103,11 @@ def start_suite(repo: Path, feature_id: str, config, store, runner) -> str:
     request = {"suite": suite_id, "feature": feature_id, "branch": branch, "head": head, "merge_base": merge_base,
                "base_branch": config.base_branch, "shards": settings["shards"], "setup": settings["setup"],
                "unit": settings["unit"], "browser": settings["browser"], "specs": specs, "started_at": now_text()}
+    if train:
+        request["train"] = train
     store.put_bytes(f"{folder}/request.json", json.dumps(request, indent=2).encode())
     execution = runner.run(SUITE_JOB, {"SDD_GATE_SUITE": suite_id})
-    return "\n".join([
+    return suite_id, "\n".join([
         f"gate suite {suite_id} started for {feature_id}: {branch} at {head[:12]}, merge base {merge_base[:12]} "
         f"on {config.base_branch}.",
         f"It runs {settings['shards']} shards of the unit and integration suite, then gitleaks and {len(specs)} browser "
@@ -225,7 +236,7 @@ def suite_report(store, suite_id: str) -> dict:
         "wall_minutes": minutes_between(request["started_at"], max(finished, default=None)),
         "tasks": tasks, "files": files, "slowest": sorted(files, key=lambda item: -item["seconds"])[:SLOWEST_SHOWN],
         "gitleaks_range": f"{request['merge_base']}..{request['head']}", "findings": checks.get("findings", []),
-        "specs": request["specs"], "notes": notes(tasks, shards),
+        "specs": request["specs"], "notes": notes(tasks, shards), "train": request.get("train"),
     }
 
 
@@ -294,6 +305,7 @@ def report_text(report: dict) -> str:
         f"# Gate suite {report['suite']}: {report['verdict'].upper()}", "",
         f"- **Feature:** {report['feature']}, branch `{report['branch']}` at `{report['commit']}` (the commit tested)",
         f"- **Merge base:** `{report['merge_base']}` on `{report['base_branch']}`",
+        *train_lines(report),
         f"- **Started:** {report['started_at']}; **last task finished:** {report['last_finished_at'] or 'none yet'}; "
         f"**wall time:** {wall} (NFR-16: {GOAL_MINUTES} min or less)",
         f"- **Unit and integration suite:** {len(files)} files in {shards} shards: {len(files) - len(failed)} passed, "
@@ -317,6 +329,17 @@ def report_text(report: dict) -> str:
     lines += [f"| `{item['file']}` | {item['status']} | {item['seconds']} | {item['shard']} |" for item in files]
     lines += ["", "Each task's log is in the state bucket, at the path in the Tasks table."]
     return "\n".join(lines) + "\n"
+
+
+def train_lines(report: dict) -> list:
+    """For a train car (FR-63): what the commit tested holds besides the feature."""
+    train = report.get("train")
+    if not train:
+        return []
+    earlier = train["features"][:train["car"] - 1]
+    on_top = f"on top of {', '.join(earlier)}" if earlier else "with the base merged in"
+    return [f"- **Merge train:** {train['train']}, car {train['car']} of {len(train['features'])}: {report['feature']} "
+            f"{on_top}. Whether it counts for {report['feature']}'s gate: `sdd-cloud train --report {train['train']}`"]
 
 
 def task_word(task: dict) -> str:
@@ -361,6 +384,8 @@ def show_report(repo: Path, feature_id: str, suite_id: str | None, store) -> str
 
 def next_step(report: dict) -> str:
     feature = report["feature"]
+    if report.get("train"):
+        return f"Next: whether this counts for {feature}'s pr gate: sdd-cloud train --report {report['train']['train']}"
     if report["verdict"] == "passed":
         return f"Next: cite this report at {feature}'s pr gate; it holds for commit {report['commit'][:12]} only."
     if report["verdict"] == "failed":

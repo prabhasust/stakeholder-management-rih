@@ -272,7 +272,9 @@ def test_fr63_a_passed_car_counts_while_nothing_it_rests_on_has_changed(tmp_path
         assert "passed" in lines_for(report, number)
         assert f"counts for {car['feature']}'s pr gate" in lines_for(report, number)
         assert car["suite"] in lines_for(report, number)
-    assert (repo / ".sdd" / "coordinator" / "trains" / train["train"] / "report.md").read_text() == report + "\n"
+    written = (repo / ".sdd" / "coordinator" / "trains" / train["train"] / "report.md").read_text()
+    assert written.startswith(report + "\n")
+    assert "### Car 2, F-900" in written and "pack version: 2.19.0 to 2.20.0" in written   # the merge step's account
 
 
 def test_fr63_a_rejected_earlier_feature_voids_the_cars_after_it(tmp_path):

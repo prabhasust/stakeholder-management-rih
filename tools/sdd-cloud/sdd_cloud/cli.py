@@ -53,6 +53,7 @@ from sdd_cloud.nightly import pull_nightly, sync_base
 from sdd_cloud.pictures import PicturesRefused, check_pictures, pictures_reminder
 from sdd_cloud.progress import CHECKPOINT_REF, progress_text
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state
+from sdd_cloud.train import TrainRefused, start_train, train_report
 
 SDD_CLOUD_VERSION = "0.1.0"
 
@@ -526,7 +527,7 @@ def main(argv: list[str]) -> int:
             print(report)
     except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
             ImageBuildRefusal, AuditReadError, PicturesRefused, LogsRefused, SuiteRefused,
-            MergeStepStopped) as refusal:
+            MergeStepStopped, TrainRefused) as refusal:
         print(f"sdd-cloud {name}: {refusal}", file=sys.stderr)
         return 1
     return 0
@@ -546,6 +547,11 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
     if args.command == "merge-step":   # on the laptop only: no bucket, no job
         return merge_step(repo, args.feature_id, config)
     store, driver = open_store(), repo / config.driver
+    if args.command == "train" and args.report is not None:
+        statuses = {row["id"]: row for row in driver_status(repo, config, driver)}
+        return train_report(repo, args.report or None, config, store, statuses)
+    if args.command == "train":
+        return start_train(repo, args.feature_ids, config, store, open_runner(config.region))
     name, email = git_identity(repo)
     who = f"{name} <{email}>"   # logged by the lease commands (FR-26: who broke a lease)
     if args.command == "run" and args.ready:
@@ -633,6 +639,12 @@ def command_line() -> argparse.ArgumentParser:
                             help="join a suite's results into .sdd/coordinator/gate-suite/ (default: the newest suite)")
     commands.add_parser("merge-step", help="merge the base into the feature's branch on the laptop, after "
                         "renumbering what both took since their merge base (spec FR-61)").add_argument("feature_id")
+    train_command = commands.add_parser("train", help="a merge train: each feature on top of the ones before it, on "
+                                        "throwaway branches, with a gate suite on each at once (spec FR-63)")
+    train_command.add_argument("feature_ids", nargs="*", metavar="F-NNN", help="in the order they would merge")
+    train_command.add_argument("--report", nargs="?", const="", metavar="TRAIN",
+                               help="each car's verdict, and whether it counts for its feature's gate "
+                                    "(default: the newest train)")
     draft_command = commands.add_parser("draft", help="the coordinator's draft decision for a gate")
     draft_command.add_argument("feature_id")
     draft_command.add_argument("gate")

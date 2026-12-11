@@ -15,7 +15,7 @@ import yaml
 REQUIRED_KEYS = ("base_branch", "driver", "manifest", "region", "driver_inputs",
                  "worktree_ignored_keep", "stage_classes")
 OPTIONAL_KEYS = ("snapshot_exclude", "timeouts", "slots", "records", "nightly", "coordination",
-                 "image_extra_tools", "laptop_only", "gate_suite", "merge_step")
+                 "image_extra_tools", "laptop_only", "gate_suite", "merge_step", "train")
 
 # Defaults from plan section 3 (PROPOSAL values the owner accepted under spec Q11).
 DEFAULT_TIMEOUTS = {"heavy": "24h", "light": "6h"}
@@ -38,6 +38,10 @@ DURATION_PATTERN = re.compile(r"^(\d+)([hm])$")
 MERGE_STEP_KEYS = ("never_rewrite", "generated", "approvals", "stop_for", "numbers")
 # Spec FR-62: the command that rebuilds the generated paths, and the driver command that records version-only seeds.
 MERGE_STEP_OPTIONAL_KEYS = ("regenerate", "seed_record")
+# Spec FR-63: the merge train. max_cars bounds how many gate suites run at once (the CPU quota); link names
+# folders of the main checkout each car's folder borrows (node_modules, for the regenerate command).
+TRAIN_KEYS = ("max_cars",)
+TRAIN_OPTIONAL_KEYS = ("link",)
 SERIES_KEYS = ("series", "rule", "set_in", "set_as", "written_as")
 SERIES_OPTIONAL_KEYS = ("last_taken_as", "maybe_as")
 NUMBER_RULES = ("integer", "minor")
@@ -68,6 +72,7 @@ class CloudConfig:
     laptop_only: list
     gate_suite: dict | None
     merge_step: dict | None
+    train: dict | None = None
 
 
 def load_config(path: Path) -> CloudConfig:
@@ -100,6 +105,7 @@ def load_config(path: Path) -> CloudConfig:
         laptop_only=list(raw.get("laptop_only") or []),
         gate_suite=read_gate_suite(raw.get("gate_suite")),
         merge_step=read_merge_step(raw.get("merge_step")),
+        train=read_train(raw.get("train")),
     )
 
 
@@ -179,6 +185,20 @@ def read_merge_step(settings: dict | None) -> dict | None:
     for series in settings["numbers"]:
         check_series(series)
     return settings
+
+
+def read_train(settings: dict | None) -> dict | None:
+    """Spec FR-63: the merge train's settings, or None when the file has none."""
+    if settings is None:
+        return None
+    check_known_keys("train", settings, TRAIN_KEYS, TRAIN_KEYS + TRAIN_OPTIONAL_KEYS)
+    cars = settings["max_cars"]
+    if isinstance(cars, bool) or not isinstance(cars, int) or cars < 2:
+        raise ConfigError(f"train max_cars is '{cars}': it must be a whole number, 2 or more (spec FR-63).")
+    link = settings.get("link", [])
+    if not isinstance(link, list) or not all(isinstance(path, str) and path for path in link):
+        raise ConfigError("train link must be a list of folders in the main checkout, such as [node_modules].")
+    return {"max_cars": cars, "link": list(link)}
 
 
 def check_known_keys(where: str, settings: dict, required: tuple, allowed: tuple) -> None:
