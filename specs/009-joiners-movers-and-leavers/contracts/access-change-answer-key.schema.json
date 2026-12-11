@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "access-change-answer-key.schema.json",
-  "title": "Access-change answer key (tests only), pack 2.20.0(raised from 2.5.0 by F-014, DEC-F014-06, to 2.6.0, to 2.7.0 by F-017, CR-F017-05, to 2.8.0 by F-019, CR-F019-06, to 2.9.0 by F-050, to 2.10.0 by F-028, to 2.11.0 by F-051, to 2.12.0 by F-016, to 2.13.0 by F-023, to 2.14.0 by F-041, to 2.15.0 by F-018, to 2.16.0 by F-021 (after F-018 merged first), to 2.17.0 by F-025 (after F-021 merged first), to 2.18.0 by F-026 (after F-025 merged first), to 2.19.0 by F-024 (after F-026 merged first), and to 2.20.0 by F-027 (after F-024 merged first))",
+  "title": "Access-change answer key (tests only), pack 2.21.0(raised from 2.5.0 by F-014, DEC-F014-06, to 2.6.0, to 2.7.0 by F-017, CR-F017-05, to 2.8.0 by F-019, CR-F019-06, to 2.9.0 by F-050, to 2.10.0 by F-028, to 2.11.0 by F-051, to 2.12.0 by F-016, to 2.13.0 by F-023, to 2.14.0 by F-041, to 2.15.0 by F-018, to 2.16.0 by F-021 (after F-018 merged first), to 2.17.0 by F-025 (after F-021 merged first), to 2.18.0 by F-026 (after F-025 merged first), to 2.19.0 by F-024 (after F-026 merged first), to 2.20.0 by F-027 (after F-024 merged first), and to 2.21.0 by F-015 (after F-027 merged first))",
   "description": "SYN-KEY-01, SYN-KEY-04, SYN-KEY-06; FR-021. Written before the changes are generated. Never loaded into the hub (a test checks that no product module imports it). data-model.md §8.",
   "type": "object",
   "additionalProperties": false,
   "required": ["packId", "packVersion", "seedName", "entries"],
   "properties": {
     "packId": {"type": "string", "minLength": 1, "maxLength": 64},
-    "packVersion": {"const": "2.20.0"},
+    "packVersion": {"const": "2.21.0"},
     "seedName": {"const": "access-change-answer-key"},
     "entries": {"type": "array", "minItems": 18, "maxItems": 200, "description": "One per change record (at least 14) and one per elevation scenario (at least 4)", "items": {"$ref": "#/$defs/entry"}}
   },

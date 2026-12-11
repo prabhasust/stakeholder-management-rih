@@ -14,7 +14,7 @@ import { PACK_VERSION } from "../helpers/pack-version";
 
 const SCHEMA_PATH = "specs/027-dashboards-and-role-based/contracts/reports-seed.schema.json";
 // DEC-F027-01: the base minor plus one (T002 read the base 2.15.0). Since the base merge it is the branch's version from
-// pack-version.ts (2.20.0: F-024 holds 2.19.0 on the base).
+// pack-version.ts (2.21.0 on the F-015 branch: F-027 holds 2.20.0 on the base).
 const NEW_PACK_VERSION = PACK_VERSION;
 
 function seedValidator() {

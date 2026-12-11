@@ -1,4 +1,4 @@
-// F-015 T011 (FR-018, FR-020, FR-021): the role lens seed step (pack 2.20.0) made from data/synthetic/config/role-lens-plan.json.
+// F-015 T011 (FR-018, FR-020, FR-021): the role lens seed step (pack 2.21.0) made from data/synthetic/config/role-lens-plan.json.
 // Three parts, all rows of the records seed (SYS-006):
 //   1. the 7 new interactions of data-model section 5 (six drafts, one confirmed), with their links and their pending
 //      role suggestions (`srih_aisuggestions` rows);

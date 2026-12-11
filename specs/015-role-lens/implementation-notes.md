@@ -152,3 +152,29 @@ the F-025 merge), so it is not caused by F-015. The full `npm test` is still for
 `specs/013-record-screens-framework/contracts/records-bff.openapi.yaml`, `.../record-door-conventions.md`,
 `specs/016-interaction-history/contracts/interaction-bff.openapi.yaml` (1.1.0) and `.../record-store-hidden-links.openapi.yaml`.
 `tasks.md` was changed only by ticking boxes.
+
+## Base merge 11 Dec (mid-build)
+
+- **Merged** `chore/sdd-factory-setup` at `66ecad248e` (F-027 dashboards and role-based reporting, with its replanning)
+  into `sdd/F-015` at 12 of 48 tasks, so the generated pack stops clashing with the base. Both sides kept in
+  `data/synthetic/generate-pack.ts` (F-027's reports answer key first, then F-015's role lens key and log). Generated
+  files (answer keys, `generated/`, seeds, inputs) and `data/synthetic/directory/generation-log.json` were taken from the
+  base, then rebuilt. No `governance/approvals/` file clashed. `docs/architecture/architecture.md` is the base file whole
+  with the F-015 section appended.
+- **Number moves (Observed):**
+  - Architecture: F-015 was section 23; the base now holds F-027 as 23, so F-015 is **section 24** (24.1 to 24.7). The
+    approved `tasks.md` (T045) and `analysis.md` still say §23; `tasks.md` is hashed in G4, so it is left for a person.
+  - Pack version: 2.20.0 to **2.21.0** (provisional; F-027 holds 2.20.0 on the base; other features hold 2.21.0 and
+    2.22.0 on their own branches, so the final number is set again at the code-gate merge). `BASE_PACK_VERSION` is
+    2.20.0. The `const` in the F-006 and F-009 schemas, the capture-pack expectation, the reports-seed comment and the
+    `role-lens-items.ts` header follow.
+  - Directory seed review id: `GEN-026` to **`GEN-027`**; F-009 change records: `GEN-009-R16` to **`GEN-009-R17`**
+    (the config `reviewRecordId` matches). The base log ends at `GEN-026` and `GEN-009-R16` (F-027's, with owner review
+    records). The stop note `governance/stops/2026-12-11-F-015-pack-2-20-0-review-records.md` names the old ids; the two
+    records now needed are `directory-review-GEN-027.yaml` and `change-records-review-GEN-009-R17.yaml`, the product
+    owner's to write.
+  - Record store rules (RS-nn): none moved. The RS-21 id clash (F-015, F-018 and F-023) was already recorded before
+    this merge and is unchanged.
+  - Seed routing rules: none moved (the base ends at `R11`; F-015 adds none).
+- **Regenerated**: `npm run generate` from the merged code, 3,575 items; a second run changed nothing. `sys-001.json` and
+  `sys-001-changes.json` equal the base apart from the pack version, the generation id and the review id.
