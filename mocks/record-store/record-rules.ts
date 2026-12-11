@@ -38,6 +38,8 @@ export const PARENT_COLUMN: Record<string, string> = {
   // F-024: a document's link and history rows take its scope and level, and the scope change moves them with it.
   srih_documentlinks: "srih_document@odata.bind",
   srih_documenthistories: "srih_document@odata.bind",
+  // F-033: a proposal takes its session's scope and level.
+  srih_sessionproposals: "srih_knowledgesession@odata.bind",
 };
 
 export interface RuleOutcome {
@@ -451,9 +453,25 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
   return { body: { ...withRiskRating(entitySet, filled), _ownerid_value: owningTeamOf(filled) } };
 }
 
+// ----- RS-29: a proposal is decided only by the session's participant (F-033 CR-F033-01 part E, FR-029; was RS-25) -----
+
+/**
+ * RS-29: a change to a session proposal is refused with 403 unless the caller is the participant the proposal's session
+ * names, whatever the caller's role. Fails closed: a session that cannot be found, or that names no participant, gives
+ * the refusal too. A copy of the access model's `session-participant` condition (CR-F033-02 C): early warning only.
+ */
+export function refuseProposalChangeByNonParticipant(context: OperationContext, row: StoredRow): Reply | undefined {
+  if (row.entitySet !== "srih_sessionproposals") return undefined;
+  const session = context.store.find("srih_knowledgesessions", String(row.columns._srih_knowledgesession_value));
+  const participant = session?.columns._srih_participant_value;
+  if (typeof participant === "string" && participant === context.userId) return undefined;
+  return forbiddenReply("SRIH:RS-29:srih_status Only the participant of the session decides its proposals.");
+}
+
 /** The rules that judge a change to an existing record, in the order they apply. */
 export function refuseChange(context: OperationContext, row: StoredRow, body: ColumnValues): Reply | undefined {
-  const refusal = checkVersion(context, row)
+  const refusal = refuseProposalChangeByNonParticipant(context, row)
+    ?? checkVersion(context, row)
     ?? checkNoRestore(row, body)
     ?? checkNoScopeChange(row, body)
     ?? checkDocumentParentUnchanged(row, body)

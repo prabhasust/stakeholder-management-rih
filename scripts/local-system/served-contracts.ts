@@ -40,6 +40,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml", servedBy: "backend", feature: "F-023" },
   // F-025 T037: the relationship doors (assessments, priority list and map, heat map, needs attention, settings).
   { path: "specs/025-priority-relationship-status-and/contracts/relationship-bff.openapi.yaml", servedBy: "backend", feature: "F-025" },
+  // F-033 T015: the 24 doors of migration, OneNote import, knowledge sessions and export (each answers 501 until its task builds it).
+  { path: "specs/033-migration-import-and-knowledge/contracts/migration-bff.openapi.yaml", servedBy: "backend", feature: "F-033" },
   // F-021 T018: the commitment doors (every operation answers 501 until its door task lands, T061 to T076).
   { path: "specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml", servedBy: "backend", feature: "F-021" },
   // F-024 T042: the document doors (an operation answers 501 until its door task lands, T043 to T091).
@@ -67,6 +69,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other
 // system's interface, which a connector calls and the hub never serves.
 export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
+  { path: "specs/033-migration-import-and-knowledge/contracts/onenote-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph OneNote slice that the notes connector (CON-06) calls; the notes mock copies it." },
+  { path: "specs/033-migration-import-and-knowledge/contracts/excel-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph Excel and drive slice that the workbooks connector (CON-07) calls; the workbooks mock copies it." },
   { path: "specs/002-connector-framework-and-mock/contracts/mock-control.openapi.yaml", reason: "Mock contract: the mock control interface every mock offers to tests, not a hub door." },
   { path: "specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml", reason: "Mock contract: the identity mock stands in for Microsoft Entra ID." },
   { path: "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml", reason: "Vendor interface: the Dataverse Web API slice that the record store connector calls." },

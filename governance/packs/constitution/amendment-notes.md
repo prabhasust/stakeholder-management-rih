@@ -1,12 +1,12 @@
-# Constitution Amendment Notes: F-020 Replanning (AI capture, inbound)
+# Constitution Amendment Notes: F-033 Replanning (Migration, import and knowledge capture)
 
 **Ready for review.** **Decision: no change. The constitution stays at 1.6.0.**
 `.specify/memory/constitution.md` and `constitution.draft.md` are unchanged and byte-identical
-(both SHA-256 `b181f3125d7d…`, **Observed**). The draft is left exactly as it was, as
-`prompts/replan.md` asks when nothing qualifies.
+(both SHA-256 `b181f3125d7d…`, **Observed**).
 
-**For a person to look at first:** follow-up 1 below. Two controls that waiver WVR-F020-01 depends
-on are not in place, and the feature's records do not say so.
+**For a person to look at first:** follow-up 1 below. Accepting or rejecting AI proposals in a
+knowledge session is ticked as built, but nobody can reach it in the started system, and the code
+gate does not say so.
 
 ## Test applied
 
@@ -16,76 +16,72 @@ unworkable. The default is no change, and a MUST is never loosened.
 
 ## Evidence reviewed (Observed by reading the files)
 
-- In full: `implementation-notes.md`, `analysis.md`, `reviews/pr-review.md`, the G6 pack,
-  WVR-F020-01. In part: `tasks.md` (with Phase 14: Convergence, T088 to T091), `change-requests.md`.
-- The G3, G4 and G5 records, with the earlier G3 and G4 in git; DLG-001 in part.
-- `spec.md` and `plan.md` were not read in full (one line of the plan's Constitution Check).
+- In full: `analysis.md`, `reviews/pr-review.md`, the three `pr-feedback` files,
+  `sandbox-handoff.md`, the pictures' `differences.md`, the G5 pack, the G3 to G5 records, DLG-001.
+- In part: `implementation-notes.md` (from "T107 full run" to the end, and the reading guide),
+  `tasks.md` (headings and open tasks), `change-requests.md` (status lines).
+- Not read: `spec.md` and `plan.md`.
+- `tasks.md` has no Convergence phase, so there were no convergence gaps to learn from (follow-up 3).
 
-Run in this stage: `check_gate.py` (G0, baseline, F-020 G4 and G5: passed; G3 of F-018 and F-019:
-failed, follow-up 4) and `check_traceability.py` (failed, follow-up 6). No test was run; test results
-below come from the files (**Inferred**).
+Run in this stage: `check_gate.py` (G0, baseline, F-033 G3 and G5: passed) and
+`check_traceability.py` (failed on FS-R2-18 only, Release 2). No test was run; test results below
+come from the files (**Inferred**).
 
 ## Lessons looked at
 
 | Lesson | Where | Why not a constitution change |
 |---|---|---|
-| The log writer needs one update, and P6 says "create-only" | ADR-F020-05, WVR-F020-01 | One table, covered by a waiver that expires 31 March 2027. Changing P6 would loosen a rule for one feature |
-| A security control was built in the mock only, and recorded as passed | Follow-up 1 | One feature. P10 (served when started) and Article 2 rule 5 already ask for a truthful record. If a later feature repeats it, reconsider |
-| A pack raise missed one review id | T088 | Recurring at pack raises (F-026, F-037 and F-040 notes). Pack tooling and WVR-SEED-01, not a principle |
-| Pack version, rule id (RS-24), section number and seed fingerprints clashed at the base merges | "Base merge 11 Dec" | Recurring, from features built side by side. Covered by P3 and WVR-SEED-01, as F-037's and F-040's notes say |
-| New pack items broke other features' tests that fix the whole pack (F-018, F-024, F-026, F-040) | DEC-F020-MERGE-01 and -02 | Recurring. A test-design fault in those tests, with follow-up 5 |
-| Import cycle in the pack code | T090 | The dependency rule **worked**: the test found it |
-| Full run red, with load timeouts mixed in | T089, T091 | Recurring; a test-settings matter already with its owner |
-| Twelve trap cases in the key, not 15 | PR review, blocking 5 | Decided: the baseline counts emails and documents, so 12 and 3 make 15 |
-| Several tests passed the first time they ran | T042, T055, T059, T060, T064 | P10 **worked**: each is reported, with a reason. The code gate did not rule on them (follow-up 3) |
-| Contrast failures and layout differences found from pictures | T066, T067 | P21 **worked**: contrast fixed, differences recorded (follow-up 3) |
+| A part works only when a test wires it by hand, and is not reported | Follow-up 1 | P10 already says this is "reported as a gap, never as done", and the analysis (H5) warned of it. A lapse in applying a rule, not a missing rule |
+| People's names written as plain text skipped name screening | Notes, two 11 Dec fixes | The existing leak test found it. The fix sends every name through one screening step. One feature; FR-015 and SYN-SAF-01 already require it |
+| That failure was recorded for three rounds as an earlier feature's ("Nothing F-033 wrote contains that name") | Rounds 25 to 27 | It was F-033's. A6 rule 3 already separates Observed from Inferred. One instance |
+| A missed budget was kept behind a test marked as expected to fail | Round 25, B2 | P10 and P12 **worked**: the review blocked it, and the budgets were met unchanged |
+| New pack items broke other features' tests that fix the whole pack | "Fix: earlier tests" | Recurring (also F-018, F-020, F-024, F-026, F-040). A test-design fault; follow-up 5 |
+| Pack version, ports, rule id and section number clashed at the base merge | "Base merge" | Recurring, from features built side by side. Covered by P3 and WVR-SEED-01, as the F-020 and F-037 notes say |
+| Build rounds stopped on seed records and refused commands | Stop notes, feedback 1 and 2 | Tooling. Covered by WVR-SEED-01 and DEC-SDDC-PR80-01 |
+| Page bugs and sideways scrolling found only in the browser | Round 25 | P10 and P21 **worked**: found and fixed |
 
 ## Decisions every later feature must follow
 
-None needs constitution text. "Ask the assistant once, and never make the review wait" (ADR-F020-02)
-and the two-step confirm (ADR-F020-04) are F-020's design. A later feature that uses the AI
-Suggestion log reads ADR-F020-01 and -05 and rule RS-28 (P3).
+None needs constitution text. The steward-driven steps, one workbook per list and the shared call
+guard are F-033's design; a later feature reuses them under P3.
 
 ## Outcome
 
 - No version bump, no amendment log row, and no change to `constitution.draft.md`. `G1-pack.md` is
-  left as it is, as in the earlier no-change replannings; it still describes F-041's amendment.
+  left as it is, as in earlier no-change replannings; it still describes F-041's amendment.
 - Follow-ups for a person, not this file:
-  1. **Product owner, as security lead: two WVR-F020-01 controls are not in place.**
-     - The waiver says every refused write by the log writer raises an F-008 security event. Only the
-       records mock keeps such a list; no code in `services/` or the connector raises the event
-       (**Observed** by search). The notes left it to "a later task", but no task carries it, and
-       T079 records T-LOG-11 as passed on the mock's list.
-     - The waiver says the writer is listed under SYS-006 in the integration catalogue before G4.
-       It is not listed (**Observed**).
-     - Nothing is exposed today: the connector refuses the writer outside simulated mode
-       (**Observed**). Keep that until both are done. The hand-off's sandbox checks
-       (T-SBX-03) name neither, so a person could pass them and miss both.
-  2. **Tech lead: the real store needs the rule the mock has.** After a confirm, the hub empties
-     `aiProposal` on a confirmed item, which F-018's RS-21 refuses. The mock has a narrow exception.
-     The hand-off sets a change request by G5; none is on file (**Observed**). Without it, the
-     second step of a confirm cannot finish on the real store.
-  3. **Code gate: items G5 does not mention** (**Observed**).
-     - The three P10 "passed first time" groups and the F-020 screen differences (value buttons that
-       wrap, names listed twice in AIC-13, and no side-by-side with design-system section 12.3).
-     - The review on file is pass 1, "Not ready, 5 blocking", from before both base merges. G5
-       explains how each point was closed; no second independent pass is on file. Decide with
-       F-037's follow-up 3 and F-040's follow-up 4.
-     - The earlier G3 and G4 notes were replaced at the code gate, as in F-037 and F-040. Git
-       `80e8e39847` holds them. Still in force from G3: sentiment Suggest stays refused outside
-       simulated mode until DEC-F020-16 closes; DEC-F020-17, DEC-F020-18 and PA-01 to PA-05 are
-       open. PA-01 was due before G5.
-  4. **Architect: G3 is stale for F-018 and F-019** (**Observed**). F-020's change requests touch
-     both, but it is not the only cause.
-  5. **PROPOSAL, pack owner:** tests that fix every earlier pack item or a whole seed should check
-     their own feature's items. Each new pack feature now needs a written exception.
-  6. **Housekeeping.** Plan documents still say RS-24 and section 20 (now RS-28 and 26), as G5
-     says. Traceability fails for FS-ADM-03, FS-KCS-02, FS-MIG-05 and FS-R2-12, which are carried,
-     not built. The contrast of the shared `.select-list-item` is F-052's.
-- Still open from earlier rounds: F-040's follow-ups 1 to 6 (git `ca60989339`), F-037's 1 to 7
-  (git `d7ca45821e`), F-027's 1 to 7 (git `57643318d2`; the first needs the security lead), F-024's
-  1 to 5 (git `f184cbd117`), and Part C rule 6 saying the roadmap "is not present in this checkout"
-  (a patch-level fix).
+  1. **Product owner and architect: name who connects F-033 to F-020.** F-033's AI door was held
+     "until F-020 merges" (DEC-F033-01). F-020 has merged, but only tests call
+     `bindProposalSource`, so the started system always answers `ai_unavailable` (**Observed**).
+     Open as a result: T082 (FR-022, FR-023, FR-055, SC-013, part of FR-025; FS-KCS-02 and
+     FS-MIG-05). Also affected: deciding a proposal (FR-024, T085, T086), which is ticked.
+  2. **Product owner: engagers cannot export any list.** "Own saved view" matches nothing, because
+     F-027's saved views are not mapped to it (DEC-F033-COORD-06). This was chosen as the
+     restrictive option. It needs a carrier if FS-MIG-06 is to work for engagers.
+  3. **Code gate: items the records do not settle** (**Observed**).
+     - Convergence was approved on 10 Dec with 0 of 107 tasks built and never ran on the built
+       feature. No G6 record is on file; that note sits inside `G4.yaml`.
+     - The last review on file (pass 3) says "Not ready, 4 blocking". Feedback 3 and G5 deal with
+       them; no later independent pass is on file. Decide with the same point on F-020, F-037 and F-040.
+     - `G4.yaml` names a person as approver with the agent's login. DLG-001 says the agent's
+       decisions are recorded as claude-coordinator.
+     - The G5 pack still describes 95 of 107 tasks and recommends against passing.
+     - T101 and T107 stay unticked because no full green run is on file; G5 accepts targeted re-runs.
+  4. **Record-keeping.** No DEC-F033 decision is in `DECISIONS.md`; the security lead's answers
+     (CR-F033-02 part E, CR-F033-05) exist only in G5's notes, and all seven change requests read
+     "Proposed". No cost decision on 107 tasks against an estimate of 40 was found (P14). Picture
+     differences D1 to D5 are recorded but await the product owner's answer (P21).
+  5. **PROPOSAL, pack owner:** tests that fix every earlier pack item should check only their own
+     feature's items. Repeated from F-020; now a recurring cost in six features. If no one takes
+     this on and it recurs, the next replanning should weigh a rule, as F-041 did for P10.
+  6. **Housekeeping, from G5:** plan documents still say ports 3449 and 3450 and RS-25 (now 3453,
+     3454 and RS-29); OneNote page storing has no label pacing; CAP-02 and CAP-12 pictures fail on
+     the base. The permission-register entries OI-01 and the locations OI-03 are due before any
+     sandbox run.
+- Still open from earlier rounds: F-020's follow-ups 1 to 6 (git `0eb6902d2`; the first needs the
+  security lead), F-040's 1 to 6 (git `ca60989339`), F-037's 1 to 7 (git `d7ca45821e`), F-027's
+  1 to 7 (git `57643318d2`; the first needs the security lead), F-024's 1 to 5 (git `f184cbd117`),
+  and Part C rule 6 saying the roadmap "is not present in this checkout" (a patch-level fix).
 
 ## Sources used
 
@@ -94,16 +90,17 @@ Suggestion log reads ADR-F020-01 and -05 and rule RS-28 (P3).
 | `.specify/memory/constitution.md` | 1.6.0 (current) | `b181f3125d7d` |
 | `governance/packs/constitution/constitution.draft.md` | 1.6.0 (unchanged) | `b181f3125d7d` |
 | `prompts/replan.md` | Unversioned | `1d5e867dbc10` |
-| `specs/020-ai-capture-inbound/tasks.md` | As merged (`e2a3f2a056`) | `6f74a363eb78` |
-| `specs/020-ai-capture-inbound/analysis.md` | As merged | `a9880597b3e9` |
-| `specs/020-ai-capture-inbound/implementation-notes.md` | As merged | `82ed3a0ef7a3` |
-| `specs/020-ai-capture-inbound/reviews/pr-review.md` | Pass 1, as merged | `12ea21f294a9` |
-| `specs/020-ai-capture-inbound/architecture/change-requests.md`, `sandbox-handoff.md` | As merged | not hashed |
-| `governance/approvals/020-ai-capture-inbound/G3.yaml` | 2026-12-11; earlier at `80e8e39847` | `f2d501aed4f5` |
-| `governance/approvals/020-ai-capture-inbound/G4.yaml` | 2026-12-11; earlier at `80e8e39847` | `815b0a67d3df` |
-| `governance/approvals/020-ai-capture-inbound/G5.yaml` | 2026-12-11 | `bb6b57ae7229` |
-| `governance/packs/020-ai-capture-inbound/G6-pack.md` | As merged | `5732527e1094` |
-| `governance/decisions/WVR-F020-01-ai-suggestion-log-writer.md` | Amended 2026-12-11 | `d27d1601e62b` |
+| `specs/033-migration-import-and-knowledge/tasks.md` | As merged (`b874ba765`) | `7de0920bc8ad` |
+| `specs/033-migration-import-and-knowledge/analysis.md` | As merged | `0f20fb1fb661` |
+| `specs/033-migration-import-and-knowledge/implementation-notes.md` | As merged | `02347f8ad6ab` |
+| `specs/033-migration-import-and-knowledge/reviews/pr-review.md` | Pass 3, as merged | `045d06b98dcf` |
+| `specs/033-migration-import-and-knowledge/review/pr-feedback-1.md`, `-2.md`, `-3.md` | As merged | `e2155c90f894`, `31dcac8f6742`, `b4d7e121f975` |
+| `specs/033-migration-import-and-knowledge/sandbox-handoff.md` | As merged | `682eb7402e40` |
+| `specs/033-migration-import-and-knowledge/evidence/pictures/differences.md`, `architecture/change-requests.md` | As merged | not hashed |
+| `governance/approvals/033-migration-import-and-knowledge/G3.yaml` | 2026-12-11 | `a748026dab80` |
+| `governance/approvals/033-migration-import-and-knowledge/G4.yaml` | 2026-12-10 | `87dc1c4cd64e` |
+| `governance/approvals/033-migration-import-and-knowledge/G5.yaml` | 2026-12-11 | `b80de10984db` |
+| `governance/packs/F-033/G5-pack.md` | As merged | `88b4f6a34066` |
 | `governance/decisions/agent-delegation.yaml` (DLG-001) | Approved 2026-12-05 | `c311e07c563a` |
-| `governance/semantics/integration-catalogue.yaml` (SYS-006) | As merged | not hashed |
-| `services/bff/src/capture/ai/`, `connectors/record-store/`, `mocks/record-store/` | As merged | see git `e2a3f2a056` |
+| `governance/decisions/DECISIONS.md` | As merged | `9cae46f503cd` |
+| `services/bff/src/knowledge/proposal-source.ts`, `knowledge-doors.ts` | As merged | see git `b874ba765` |

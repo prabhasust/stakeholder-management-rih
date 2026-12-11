@@ -23,7 +23,7 @@ const MOST_TITLE = 200;
 const CANBERRA_DATE = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" });
 
 /** The attachment's name without the characters a document library refuses, cut so its ending is kept. */
-function libraryNameOf(name: string): string {
+export function libraryNameOf(name: string): string {
   const safe = name.replace(/[/\\:*?"<>|]/g, "-");
   if (safe.length <= MOST_FILE_NAME) return safe || "attachment";
   const ending = /\.[A-Za-z0-9]{1,10}$/.exec(safe)?.[0] ?? "";

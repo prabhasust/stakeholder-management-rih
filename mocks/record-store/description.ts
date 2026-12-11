@@ -61,6 +61,8 @@ const RULES: MockRule[] = [
   // F-020 CR-F020-01 part E (DEC-F020-02). RS-28 is the next free id after F-024 RS-25 to RS-27 (F-025 and F-024 merged
   // first, so the F-020 rule moved from RS-24).
   { ruleId: "RS-28", summary: "Rows of srih_aisuggestions (the AI Suggestion log) are created only by the log writer persona, which sets each row's outcome once (409 outcome_recorded after that) and may re-target a row only to a record the same confirm made (403 target_not_from_this_confirm); no user token writes the log, nothing is deleted, the writer reads no record, and every refused write raises one security event holding the row id, the rule id and the time. While its target is a capture item a row is read only by that item's owner." },
+  // F-033 CR-F033-01 part E: the next free id after F-020's RS-28 (F-024 and F-020 merged first, so it moved from RS-25).
+  { ruleId: "RS-29", summary: "A change to a row of srih_sessionproposals (the decision) is refused with 403 unless the caller is the participant the proposal's session names, whatever their role; a proposal takes its session's scope and level." },
   // F-015 CR-F015-03 A and B. RS-31 is the next free id after F-020's RS-28 and the RS-29 and RS-30 that F-033 and F-035
   // take (it was RS-21, which F-023's and F-018's rules also carry).
   { ruleId: "RS-31", summary: "A role suggestion (srih_aisuggestions with srih_suggestedperson) takes the stricter access of its target record and that person, set by the store on create; a create with field roles and no person is refused, the person and the target never change, and once srih_action is set the action, user and time never change (400 naming the column). The scope change re-sets every suggestion whose target or person moves." },

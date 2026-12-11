@@ -13,11 +13,11 @@ import { closeOpenRows } from "./ai/ai-suggestion-log";
 import { isCurrentVersion } from "./ai/proposal-state";
 import type { CaptureAccess } from "./capture-access";
 import { withCaptureChangeRecorded, type CaptureRecording } from "./capture-logging";
-import { EMPTIED_VALUES } from "./inbox-items";
+import { emptiedValuesOf } from "./inbox-items";
 import { readItemToChange } from "./item-to-change";
 
 export const readItemToDismiss = (reader: RegisterReader, itemId: string) =>
-  readItemToChange(reader, "dismissCaptureItem", itemId, ["status", "scope", "sensitivity", "aiProposal"]);
+  readItemToChange(reader, "dismissCaptureItem", itemId, ["status", "scope", "sensitivity", "sourceType", "aiProposal"]);
 
 /**
  * F-020 (CR-F020-03 c, FR-014, FR-016): every row of the item's proposal is recorded `rejected` and emptied, by the log writer,
@@ -49,7 +49,7 @@ export async function dismissCapture(
   const written = await withCaptureChangeRecorded(recording, {
     step: "dismissed", action: "edit", itemId: item.id, scope: String(item.scope),
     sensitivity: item.sensitivity as CaptureAccess["sensitivity"],
-    call: () => reader.request.store.updateRecord("capture-item", item.id, item.version, { status: "dismissed", ...EMPTIED_VALUES }),
+    call: () => reader.request.store.updateRecord("capture-item", item.id, item.version, { status: "dismissed", ...emptiedValuesOf(item.sourceType) }),
   });
   return written.status === "failure" ? problemOfWrite(reader, written) : dismissed(written.value.version);
 }

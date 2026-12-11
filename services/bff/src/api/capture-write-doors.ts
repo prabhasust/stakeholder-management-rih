@@ -111,6 +111,7 @@ export function saveContextOf(services: CaptureDoorServices, call: CaptureDoorCa
     userAddress: call.claims.preferred_username,
     mail: services.access.sources?.mailFor(call.claims, call.requestId),
     calendar: services.access.calendarFor?.(call.claims, call.requestId),
+    notes: services.access.notesFor?.(call.claims, call.requestId),
     matchingSwitchedOn: services.calendarMatchingSwitchedOn,
     access: services.access,
   };
@@ -157,10 +158,10 @@ export const confirmCaptureItemDoor: CaptureDoor = async (services, call, reader
   if ("refusal" in decided) return decided.refusal;
   const key = call.headers.idempotencyKey!;
   const send = { claims: call.claims, operation: call.route.operation, id: itemId, key };
-  const { mail, securityEvents, now, userAddress } = saveContextOf(services, call, reader);
+  const { mail, notes, securityEvents, now, userAddress } = saveContextOf(services, call, reader);
   return once(services, call, key, () =>
     confirmCapture(
-      { reader, userAddress, mail, securityEvents, now, documents: services.access.documentStoreFor?.(call.claims, call.requestId) },
+      { reader, userAddress, mail, notes, securityEvents, now, documents: services.access.documentStoreFor?.(call.claims, call.requestId) },
       decided, { version: versionOf(call)!, send, services },
     ));
 };

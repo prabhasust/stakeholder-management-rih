@@ -17,6 +17,7 @@ import { registerInteractionPages } from "../../interactions/interaction-registr
 import { registerRegisterPages } from "../../register/register-registrations";
 import { registerRelationshipPages } from "../../relationships/relationship-registrations";
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
+import { registerMigrationPages } from "../../migration/migration-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
 import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
@@ -148,6 +149,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-027 (CR-F027-04): the Dashboards page, registered the same way.
   useState(registerDashboardsPage);
   useEffect(() => registerDashboardsPage(), []);
+  // F-033 (CR-F033-04 part A): the Migration review and Knowledge sessions pages, registered the same way.
+  useState(registerMigrationPages);
+  useEffect(() => registerMigrationPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));

@@ -13,6 +13,7 @@ import { EmptyState } from "../../shared/shell/EmptyState";
 import { navigate } from "../../shared/shell/routing";
 import { FilterPills } from "../../shared/theme-components/FilterPills";
 import { Page } from "../../shared/theme-components/Page";
+import { ListExport } from "../migration/ListExport";
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
 import type { BoardColumnName, CommitmentPage } from "./commitment-client";
@@ -102,7 +103,12 @@ export function CommitmentsPage() {
     <section data-testid="commitments-page" aria-label="Commitments">
       <Page
         description="Commitments you can open. Overdue ones come first."
-        actions={mayCreate ? <PrimaryButton label="New commitment" onClick={() => navigate(NEW_COMMITMENT_PATH)} /> : undefined}
+        actions={(
+          <>
+            {mayCreate && <PrimaryButton label="New commitment" onClick={() => navigate(NEW_COMMITMENT_PATH)} />}
+            <ListExport listId="commitments" />
+          </>
+        )}
         filters={<FilterPills label="View" value={mode} options={MODES} onChange={(value) => state.setFilters({ view: value === "table" ? undefined : value })} />}
       >
         {/* The place for a saved-views menu (FR-022): kept, and empty. */}

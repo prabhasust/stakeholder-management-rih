@@ -9,6 +9,7 @@ import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { createRelationshipItems, isRelationshipRow } from "../../data/synthetic/relationship-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -233,7 +234,16 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     // F-027, merged with the base after F-025, appends the FILTER-014 marker to one interaction's private note
     // (DEC-F027-01); that change is its own, so the marker is dropped before the comparison.
     const withoutF027Marker = (record: unknown): unknown => (record === undefined ? undefined : JSON.parse(JSON.stringify(record).replaceAll(" OPINION-MARKER-CON10-014", "")));
-    for (const record of before.records) expect(withoutF027Marker(now.get(record.itemId)), record.itemId).toEqual(record);
+    // F-033 (merged after F-027) changes two values in earlier rows, and only these are left out of both sides
+    // (tests/support/f033-earlier-rows.ts): `srih_source` of the unverified person and organisation, and F-033's one field in
+    // the setting `access.hiddenFields`. Every other value of every earlier row is still compared.
+    type SeedRow = (typeof before.records)[number];
+    const comparable = (row: SeedRow | undefined, earlierRow: SeedRow): unknown => (row === undefined ? undefined : withoutF027Marker({
+      ...row,
+      mockSeedForm: withoutF033Changes(row.mockSeedForm, earlierRow.mockSeedForm),
+      ...(row.realInterfaceForm === undefined ? {} : { realInterfaceForm: withoutF033Changes(row.realInterfaceForm, earlierRow.mockSeedForm) }),
+    }));
+    for (const record of before.records) expect(comparable(now.get(record.itemId), record), record.itemId).toEqual(comparable(record, record));
   });
 
   it("fr_027 the earlier features' answer keys are unchanged but for the pack version and the hashes of the seed files", () => {

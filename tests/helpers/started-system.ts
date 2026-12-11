@@ -22,7 +22,7 @@ import type { SendRequest, WebhookOutcome } from "../../packages/saas-domain/typ
 import type { SupportAlert } from "../../services/background/src/domain/ports/support-alert-sink";
 import type { WebhookDoorPlan } from "../../mocks/ring-fence-probe/webhook-door-run";
 import { createWebhookStateDoor } from "../stand-ins/saas-webhook-state-door";
-import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlookMocks, type StartedRecordsMock } from "../../scripts/simulated-access-services";
+import { createSimulatedAccessServices, type StartedLabelsRun, type StartedNotesWorkbooksMocks, type StartedOutlookMocks, type StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { BackendAccessServices } from "../../services/bff/src/api/me-access-route";
 import type { SecurityEventOutbox } from "../../packages/security-domain/src/ports";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
@@ -106,6 +106,8 @@ export interface StartedSystem {
   records: RecordsMockControls;
   /** F-017: the mail and calendar mocks, their runs and one delegated token per seeded hub user. */
   outlook: StartedOutlookMocks;
+  /** F-033: the notes and workbooks mocks, their runs and one delegated token per seeded hub user. */
+  notesWorkbooks: StartedNotesWorkbooksMocks;
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
@@ -214,6 +216,8 @@ export interface RecordsMockControls {
   addSeedRows(forms: ReadonlyArray<ColumnValues>): void;
   /** F-027: changes columns of one stored row in place, with no door or rule; `reset()` puts it back. */
   changeRow(entitySet: string, id: string, columns: ColumnValues): void;
+  /** F-033: adds rows as stored (for an export of hundreds of rows); `reset()` removes them. */
+  addRows(entitySet: string, rows: ColumnValues[], idOf: (row: ColumnValues, position: number) => string): void;
   /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
   changeUserAccess(hubUserId: string, changes: UserAccessChanges): void;
   /**
@@ -338,6 +342,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     removeRow: (entitySet, id) => { mock.removeRow(runId, entitySet, id); },
     addSeedRows: (forms) => { mock.addSeedRows(runId, forms); },
     changeRow: (entitySet, id, columns) => { mock.changeRow(runId, entitySet, id, columns); },
+    addRows: (entitySet, rows, idOf) => { mock.addRows(runId, entitySet, rows, idOf); },
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);
@@ -512,6 +517,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     recordsMock: context.recordsMock as StartedRecordsMock,
     records: recordsControls(manager, recordStore),
     outlook: context.outlook as StartedOutlookMocks,
+    notesWorkbooks: context.notesWorkbooks as StartedNotesWorkbooksMocks,
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     reports: reportsControls(context.reportsMock as StartedReportsMock),
@@ -527,7 +533,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       const outlook = context.outlook as StartedOutlookMocks;
       const access = createSimulatedAccessServices("simulated", context.recordsMock as StartedRecordsMock, undefined, {
         outlook, documents: context.documentsMock as StartedDocumentsMock, labels: context.labelsRun,
-      });
+      }, context.notesWorkbooks?.workbooks);
       if (access === undefined || context.hub === undefined) throw new Error("The system started no backend.");
       return { access, securityEvents: context.hub.securityEvents };
     },

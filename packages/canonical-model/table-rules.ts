@@ -57,6 +57,7 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   // commitment it became; data-model 3). F-015: a role suggestion also names a person and takes the stricter of the two.
   "ai-suggestion": { kind: "suggestion-stricter", parentField: "targetRecord", personField: "suggestedPerson" },
   "knowledge-session": { kind: "no-parent" },
+  "session-proposal": { kind: "child-of", parentField: "knowledgeSession", parentTables: ["knowledge-session"] },
   "migration-batch": { kind: "no-parent" },
   "migration-row": { kind: "child-of", parentField: "migrationBatch", parentTables: ["migration-batch"] },
   topic: { kind: "reference" },

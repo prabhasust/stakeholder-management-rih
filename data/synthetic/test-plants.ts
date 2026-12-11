@@ -7,6 +7,9 @@ import { createFlowRunAccessPlantFields } from "./flow-run-items";
 import type { StaffAccount } from "./pack-additions-types";
 import { PackCheckError } from "./local-interactions";
 import type { GenerationPlan, PhraseBanks } from "./local-interactions";
+import { notesAccessPlant } from "./notes-items";
+import { workbookAccessPlant } from "./workbook-items";
+import type { SeededUser } from "./seeded-users";
 import { createSeededRandom } from "./seeded-random";
 import { addSimulatedMarking } from "./simulated-markings";
 import type { PackItem } from "./types";
@@ -54,6 +57,11 @@ export interface PlaceInput {
    * put to the assistant. Left out, every source counts, as before F-020.
    */
   canBeCaptured?: (item: PackItem) => boolean;
+  /**
+   * F-033 (CR-F033-06 C): when given, the notes (CON-06) and workbooks (CON-07) access plants name seeded hub users, one who
+   * may see them and one who may not. Without it they keep the mock-persona form.
+   */
+  seededUsers?: readonly SeededUser[];
 }
 
 export interface PlacedPlants {
@@ -193,6 +201,14 @@ function createAccessPlants(input: PlaceInput): { items: PackItem[]; entries: Pl
   for (const [connector, count] of Object.entries(input.plan.accessPlantSpread as Record<string, number>)) {
     for (let index = 0; index < count; index += 1) {
       const plantId = `ACCESS-${String(entries.length + 1).padStart(3, "0")}`;
+      // F-033: the notes and workbooks plants are real notes pages and workbooks owned by a seeded user.
+      const migrationPlant = input.seededUsers && (connector === "CON-06" || connector === "CON-07")
+        ? (connector === "CON-06" ? notesAccessPlant : workbookAccessPlant)(plantId, input.seededUsers) : undefined;
+      if (migrationPlant) {
+        items.push(migrationPlant.item);
+        entries.push({ plantId, itemId: migrationPlant.item.itemId, targetConId: connector, visibleTo: migrationPlant.visibleTo, hiddenFrom: migrationPlant.hiddenFrom });
+        continue;
+      }
       const { kind, contentType } = PLANT_KIND_FOR_CONNECTOR[connector];
       const form = { title: `Access test record ${plantId}`, body: `Only the test persona may see this ${contentType}.`, contentType };
       // The flows mock serves only flow runs, so the plant for CON-09 is shaped as one (F-012 FR-017).

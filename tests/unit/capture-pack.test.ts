@@ -13,6 +13,7 @@ import { compileJsonSchema, loadJsonSchema } from "../helpers/contract-validator
 import { PACK_VERSION } from "../helpers/pack-version";
 import { CASE_CHECKS } from "../support/capture-pack-cases";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { isF033SourceChange, withoutF033Changes } from "../support/f033-earlier-rows";
 import {
   captureItems, DAY, eventsOf, fieldsOf, key, KEY_PATH, messagesOf, notes, optedIn, outlookRecords, packFile, PLAN_PATH,
   seedFile, T, userOf, type Address, type CalendarEvent, type Message, type OutlookRecord,
@@ -265,6 +266,10 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     // F-021 (merged after F-018) changes one value in four records, checked exactly in commitment-pack.test.ts (TS-38):
     // the three commitments stored "overdue" and the `commitment.reminders` setting. Only that one value is left out.
     const withoutF021Value = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>) => {
+      // F-033 (CR-F033-06 E, pack 2.18.0): two values are left out and nothing else (tests/support/f033-earlier-rows.ts):
+      // `srih_source` of the one unverified person and organisation, and F-033's one field in the setting `access.hiddenFields`.
+      form = withoutF033Changes(form, earlierForm);
+      if (isF033SourceChange(earlierForm)) return form;
       if (earlierForm.srih_status === "overdue") { const { srih_status: _status, ...rest } = form ?? {}; return rest; }
       if (earlierForm.srih_key === "commitment.reminders") { const { srih_value: _value, ...rest } = form ?? {}; return rest; }
       return form;

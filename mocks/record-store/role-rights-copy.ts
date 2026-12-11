@@ -30,6 +30,11 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_riskrelations: "business",
   // F-021: likewise for a commitment's history rows.
   srih_commitmenthistories: "business",
+  // F-033: the migration batch and rows, the knowledge session and its proposals are business records too.
+  srih_migrationbatches: "business",
+  srih_migrationrows: "business",
+  srih_knowledgesessions: "business",
+  srih_sessionproposals: "business",
   srih_documents: "business",
   // F-024: likewise for a document's link and history rows.
   srih_documentlinks: "business",

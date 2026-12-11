@@ -11,6 +11,8 @@
   "properties": {
     "sourceType": { "type": "string", "maxLength": 50, "x-data-class": "general" },
     "sourceReference": { "type": "string", "maxLength": 2000, "x-data-class": "general" },
+    "sourceTitle": { "type": ["string", "null"], "maxLength": 200, "x-data-class": "sensitive" },
+    "sourceChangedAt": { "type": ["string", "null"], "format": "date-time", "x-data-class": "general" },
     "proposedMatches": { "type": "string", "maxLength": 4000, "x-data-class": "general-personal" },
     "proposedSummaryAndFields": { "type": "string", "maxLength": 4000, "x-data-class": "restricted" },
     "status": { "type": "string", "enum": ["new", "confirmed", "dismissed"], "x-data-class": "general" },

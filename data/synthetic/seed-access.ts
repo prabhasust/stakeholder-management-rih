@@ -25,6 +25,9 @@ export interface MockSeedItem {
   sensitivity: Sensitivity;
   responsiblePersonId: string;
   permittedViewers: string[];
+  /** F-033 notes and workbooks seeds only: whose notebook or drive holds the item, and the Graph role per viewer. */
+  ownerUserId?: string;
+  notebookRole?: Record<string, "Owner" | "Contributor" | "Reader">;
   /** Absent on flow-run items, which carry start and end offsets instead. */
   dateOffset?: number;
   startOffsetMinutes?: number;

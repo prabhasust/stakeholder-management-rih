@@ -89,7 +89,8 @@ describe("T-ACT-02 the role matrix (SC-001)", () => {
   }, 300_000);
 
   it("returns no rows for a refused export, and writes one refused entry (Story 1 scenario 5)", async () => {
-    const row = key.accessExpectations.actionOutcomes.find((candidate) => candidate.action === "export" && candidate.kindClass === "business" && candidate.expected === "refused" && candidate.qualifier === "colleague")!;
+    const row = key.accessExpectations.actionOutcomes.find((candidate) => candidate.action === "export" && candidate.kindClass === "business" && candidate.expected === "refused")!;
+    // F-033 CR-F033-02 E: the engager's export is a blank cell now, so the refused export row has no "colleague" qualifier.
     expect(row).toBeDefined();
     const world = new AccessWorld();
     const result = await outcomeOf(world, row);

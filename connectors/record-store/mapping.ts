@@ -42,6 +42,8 @@ const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const USER_LOOKUPS = [
   "responsiblePerson", "steward", "hubUser", "approver", "submittedBy", "approvedBy", "assessedBy",
   "escalatedBy", "actedBy", "flaggedBy", "closedBy", "facilitator", "generatedBy", "internalUser", "user", "participant",
+  // F-033 (CR-F033-01): who started and signed off a batch, who acted on a row, who spot-checked and who decided.
+  "startedBy", "signedOffBy", "stewardActionBy", "spotCheckBy", "decidedBy",
 ];
 const LOOKUP_TARGETS: Record<string, string> = {
   group: "srih_stakeholdergroups", parentGroup: "srih_stakeholdergroups", parentOrganisation: "accounts",
@@ -49,6 +51,7 @@ const LOOKUP_TARGETS: Record<string, string> = {
   issue: "srih_issues", currentApprovedVersion: "srih_positionversions", position: "srih_positions",
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
   risk: "srih_risks", interaction: "srih_interactions", commitment: "srih_commitments", document: "srih_documents",
+  knowledgeSession: "srih_knowledgesessions",
   // F-015 CR-F015-03 A: the person a role suggestion is about.
   suggestedPerson: "contacts",
 };

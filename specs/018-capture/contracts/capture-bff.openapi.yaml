@@ -669,7 +669,7 @@ components:
       x-data-class: general
     CaptureSourceType:
       type: string
-      enum: [email, calendar-event, note]
+      enum: [email, calendar-event, note, onenote-page]
       x-data-class: general
     ReviewMark:
       type: string

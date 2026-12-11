@@ -16,6 +16,7 @@ import {
 } from "../support/register-pack";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { withoutF033Changes } from "../support/f033-earlier-rows";
 
 /** The FR-030 cases, by item, as the spec lists them. The plan must name each one, and the seed must hold it. */
 const REQUIRED_CASES: Record<number, readonly string[]> = {
@@ -236,7 +237,9 @@ describe("TS-37 the register's people and organisations come from the reference 
       .filter((record) => !exempt.has(record.itemId))
       .filter((record) => {
         // F-018 adds one hidden field to one setting (capture-pack-change.ts); it is taken out before comparing.
-        const unchanged = JSON.stringify(withoutCaptureNoteField(now.get(record.itemId))) === JSON.stringify(record.mockSeedForm);
+        // F-033 (pack 2.18.0) changes two values and no others, taken out of both sides (tests/support/f033-earlier-rows.ts).
+        const unchanged = JSON.stringify(withoutF033Changes(withoutCaptureNoteField(now.get(record.itemId)), record.mockSeedForm))
+          === JSON.stringify(withoutF033Changes(record.mockSeedForm, record.mockSeedForm));
         const markerOnly = JSON.stringify(now.get(record.itemId)) === JSON.stringify(withF019Marker(record.mockSeedForm));
         // F-027 plants FILTER-014's marker the same way, in one more interaction's hidden notes (DEC-F027-01).
         const f027Marker = JSON.stringify(now.get(record.itemId)).replace(" OPINION-MARKER-CON10-014", "") === JSON.stringify(withoutCaptureNoteField(record.mockSeedForm));
