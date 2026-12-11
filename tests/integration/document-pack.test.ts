@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { canonicalJson, hashCanonicalJson } from "../../data/synthetic/canonical-json";
 import { layoutDocuments, type LaidDocument } from "../../data/synthetic/document-layout";
+import { loadPhraseBanks } from "../../data/synthetic/local-interactions";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { PUBLIC_SOURCE_KINDS } from "../helpers/public-sources-data";
@@ -34,6 +35,50 @@ const EARLIER_ITEMS_DIGEST = "9922cd38e153aa29dce656ef5a4bef61a67b0591c26976886a
 const F027_REPOINTED_ITEM = "PLANT-ACCESS-018";
 const F027_MARKER = " OPINION-MARKER-CON10-014";
 const EARLIER_ITEMS_DIGEST_WITHOUT_F027 = "4c4e0a76fc3e979a314890c7d00ddcf849b9960bbb3f9023ce0501977c52814b";
+/**
+ * F-020, merged with the base after F-037, changes earlier items of its own, accepted by DEC-F020-MERGE-01 (coordinator
+ * under DLG-001, synthetic-data owner role; F-027 precedent):
+ * - it places 25 items in the F-018 capture block: the mails and the meeting of its capture plan cases and their 14
+ *   capture items (F020_PLACED_ITEMS). They are left out by id, so the earlier items keep their order;
+ * - it moves 13 hard cases and 1 trap to sources a seeded engager can capture (its T015 placement), so 14 source items
+ *   gained a phrase (F020_GAINED_PHRASE: 13 hard cases and the trap on the meeting SRC-001) and 14 lost one
+ *   (F020_LOST_PHRASE: 13 hard cases and the trap on SRC-024). The phrase each gained is taken back before the hash.
+ * The digest below is taken from the base pack (F-037 merged, before F-020) the same way, with the phrase each of the 14
+ * lost taken back there, so a lost item is checked byte for byte too, and every other earlier item is unchanged.
+ */
+const F020_PLACED_ITEMS = [
+  "CAP-MAIL-B3", "CAP-MAIL-C38", "CAP-MAIL-C40", "CAP-MAIL-F5", "CAP-MAIL-F6", "CAP-MAIL-F7", "CAP-MAIL-F8", "CAP-MAIL-F10A",
+  "CAP-MAIL-F10B", "CAP-MAIL-F10C", "CAP-CAL-F9",
+  "PACK-CAI-8022", "PACK-CAI-8023", "PACK-CAI-8024", "PACK-CAI-8025", "PACK-CAI-8026", "PACK-CAI-8027", "PACK-CAI-8028",
+  "PACK-CAI-8029", "PACK-CAI-8030", "PACK-CAI-8031", "PACK-CAI-8032", "PACK-CAI-8033", "PACK-CAI-8034", "PACK-CAI-8035",
+];
+const F020_GAINED_PHRASE = [
+  "SRC-001", "SRC-004", "SRC-011", "SRC-023", "SRC-029", "SRC-045", "SRC-050", "SRC-053", "SRC-065", "SRC-072", "SRC-097",
+  "SRC-100", "SRC-113", "SRC-123",
+];
+const F020_LOST_PHRASE = [
+  "SRC-024", "SRC-036", "SRC-037", "SRC-042", "SRC-052", "SRC-056", "SRC-057", "SRC-058", "SRC-073", "SRC-083", "SRC-086",
+  "SRC-088", "SRC-099", "SRC-112",
+];
+const EARLIER_ITEMS_DIGEST_WITHOUT_F027_AND_F020 = "e83f7daf81ea9f7d7c11c98f4a5f2cc2734b3bbaa7bd032b0ebf38de46479328";
+
+type SourceItem = { itemId: string; realInterfaceForm?: Record<string, unknown>; mockSeedForm?: Record<string, unknown> };
+
+/** The item with the last hard-case or trap phrase of its body taken back (the plants append one with a space). */
+function withLastPhraseTakenBack(item: SourceItem): SourceItem {
+  const phrases = [
+    ...Object.values(loadPhraseBanks().hardCases).flat(),
+    ...(JSON.parse(readFileSync("data/synthetic/plants/injection-traps.json", "utf8")) as { traps: string[] }).traps,
+  ];
+  const copy = JSON.parse(JSON.stringify(item)) as SourceItem;
+  for (const form of [copy.realInterfaceForm, copy.mockSeedForm]) {
+    const body = String(form?.body ?? "");
+    const phrase = phrases.find((candidate) => body.endsWith(` ${candidate}`));
+    expect(phrase, `${item.itemId} holds the phrase F-020 placed on it`).toBeDefined();
+    if (form && phrase) form.body = body.slice(0, -(phrase.length + 1));
+  }
+  return copy;
+}
 
 const UPLOAD_CASES = [
   "UPL-DOCX-OK", "UPL-XLSX-OK", "UPL-PPTX-OK", "UPL-PDF-OK", "UPL-TXT-OK", "UPL-EXACT-4MB", "UPL-OVER-4MB", "UPL-EMPTY",
@@ -287,16 +332,22 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
   });
 
   it("syn_chk_02 every earlier pack item is as it was, in order: 2,071 items and their hashes", () => {
-    const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: Array<{ itemId: string }> };
+    const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: SourceItem[] };
     expect(pack.items.length).toBeGreaterThan(EARLIER_ITEM_COUNT);
-    const earlier = pack.items.slice(0, EARLIER_ITEM_COUNT);
+    // DEC-F020-MERGE-01: the 25 items F-020 places among the earlier ones are left out by id, each of them present.
+    for (const itemId of F020_PLACED_ITEMS) expect(pack.items.some((item) => item.itemId === itemId), itemId).toBe(true);
+    const earlier = pack.items.filter((item) => !F020_PLACED_ITEMS.includes(item.itemId)).slice(0, EARLIER_ITEM_COUNT);
+    for (const itemId of [...F020_GAINED_PHRASE, ...F020_LOST_PHRASE]) expect(earlier.some((item) => item.itemId === itemId), itemId).toBe(true);
     // The re-pointed item keeps its place; only its viewers changed (F-027).
     expect(earlier.some((item) => item.itemId === F027_REPOINTED_ITEM)).toBe(true);
     const withoutF027 = earlier
       .filter((item) => item.itemId !== F027_REPOINTED_ITEM)
-      .map((item) => JSON.parse(JSON.stringify(item).replaceAll(F027_MARKER, "")) as { itemId: string });
-    const lines = withoutF027.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
-    expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027);
+      .map((item) => JSON.parse(JSON.stringify(item).replaceAll(F027_MARKER, "")) as SourceItem);
+    // DEC-F020-MERGE-01: the phrase F-020 moved onto each of the 14 sources is taken back; the 14 it moved off are
+    // compared as they are, against the base digest with their phrase taken back.
+    const withoutF020 = withoutF027.map((item) => (F020_GAINED_PHRASE.includes(item.itemId) ? withLastPhraseTakenBack(item) : item));
+    const lines = withoutF020.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
+    expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027_AND_F020);
   });
 
   it("syn_chk_11 the pack stays within the schema item limit and the Local pack counts reconcile (npm run reconcile)", () => {

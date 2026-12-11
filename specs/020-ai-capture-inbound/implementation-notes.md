@@ -712,3 +712,22 @@ The round-2 decision to move the 3 document traps into emails or meetings is wit
   the F-024 digest the F-027 way (without the 25 items and the 28 phrase changes); (2) change F-020 so that its plan
   cases and capture items are appended last and the base carriers are kept (changes the F-020 answer key and hard case
   placement, T015).
+- **DECISION DEC-F020-MERGE-01 (coordinator, product owner delegate under DLG-001, synthetic-data owner role, 11 Dec;
+  F-027 precedent): option 1 above.** The F-020 changes to earlier pack items are accepted:
+  - 25 items placed among the earlier ones, left out by id: `CAP-MAIL-B3`, `CAP-MAIL-C38`, `CAP-MAIL-C40`,
+    `CAP-MAIL-F5`, `CAP-MAIL-F6`, `CAP-MAIL-F7`, `CAP-MAIL-F8`, `CAP-MAIL-F10A`, `CAP-MAIL-F10B`, `CAP-MAIL-F10C`,
+    `CAP-CAL-F9`, and `PACK-CAI-8022` to `PACK-CAI-8035` (14 capture items).
+  - 14 source items that gained a phrase (13 hard cases; the trap on the meeting `SRC-001`): `SRC-001`, `SRC-004`,
+    `SRC-011`, `SRC-023`, `SRC-029`, `SRC-045`, `SRC-050`, `SRC-053`, `SRC-065`, `SRC-072`, `SRC-097`, `SRC-100`,
+    `SRC-113`, `SRC-123`.
+  - 14 source items that lost a phrase (13 hard cases; the trap on `SRC-024`): `SRC-024`, `SRC-036`, `SRC-037`,
+    `SRC-042`, `SRC-052`, `SRC-056`, `SRC-057`, `SRC-058`, `SRC-073`, `SRC-083`, `SRC-086`, `SRC-088`, `SRC-099`,
+    `SRC-112`.
+  - F-024 TS-31 `syn_chk_02` changed the F-027 way: the 25 items are left out by id; the earlier 2,071 items keep their
+    order; the phrase each of the 14 gained is taken back before hashing, and the new digest
+    `e83f7daf81ea…` is taken from the base pack (F-037 merged, before F-020) with the phrase each of the 14 lost taken back.
+    The same digest comes from the base pack and from this branch's pack (**Observed**), and the base pack with the F-027
+    rule alone still gives the old digest `4c4e0a76fc3e…`. Every other earlier item is checked byte for byte, in order.
+  - After the change (**Observed**): `tests/integration/document-pack.test.ts` 23 of 23 pass. The F-020 pack and safety
+    tests and the pack tests (16 files): 235 passed, 10 skipped, 3 files red, all on the missing `GEN-028` review record.
+    `tsc --noEmit` and `-p apps/web/tsconfig.json` exit 0; eslint on the changed test exit 0.
