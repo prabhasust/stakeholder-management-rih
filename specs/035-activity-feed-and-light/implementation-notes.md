@@ -277,3 +277,9 @@ Blocked after T024 for want of the GEN-024 review record (a human-owned file). A
 - Traceability: `check_traceability.py --feature 035 --stage implement` now lists only FS-DQ-05 without a test; it is out of scope (spec A-06, weekly digest is F-031). BI-15 and FS-POS-01 and the other FS ids were added to two test headers (`record-store-mapping.test.ts`, `activity-writes.test.ts`).
 - Checks: `npm run build` ✔, `npm run lint` ✔, `npm run type-check` ✔ (**Observed**).
 - Not started: T002, T082, T084. Blocked, a person decides: the navigation item `feed` (T025, T036, T043), and the `commitment-page` and `access-mock-parity` failures (F-035 pack's `commitment-history` rows on a soft-deleted commitment; options (a) change the pack, (b) change F-021's key).
+
+## Coordinator decisions (11 Dec 2026, product owner delegate under DLG-001)
+- DEC-F035-COORD-01, navigation item feed (T025, T036, T043): approved. Add the feed item to the F-010 navigation contract and fixtures as the plan says, and update the F-010 tests that list navigation items to expect it for the roles that hold it (expected values change; every other check stays). Same pattern as F-033 CR-F033-04 part A. Then build T025, T036, T043.
+- DEC-F035-COORD-02, commitment-page and access-mock-parity failures: option (a). F-035 changes its own pack rows so no commitment-history row sits on a soft-deleted commitment (or the rows match what F-021 key expects); do not change F-021 code, key or tests. Both tests must pass unchanged.
+- DEC-F035-COORD-03, T076 speed test: do not run it in this feature. The owner rule WVR-PERF-01 (7 Dec) defers speed runs to one end-to-end pass before F-036. Keep the spec file; mark T076 deferred under WVR-PERF-01 in these notes, not ticked.
+- Then T073 and T074 remaining states, T081 remaining documents, T082, T083 (security suite green; access-mock-parity after COORD-02), T002 and T084 last. Tick and commit each task as it passes.
