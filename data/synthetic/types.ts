@@ -28,7 +28,9 @@ export interface PackItem {
     // F-018: the capture records.
     | "capture-item" | "calendar-opt-in" | "calendar-read-point" | "capture-rate"
     // F-021 (T024): a commitment's history of due date, owner and status changes.
-    | "commitment-history";
+    | "commitment-history"
+    // F-037 (CR-F037-05, ADR-F037-04): the public feeds (SYS-013) and the consultation portal (SYS-023).
+    | "directory-change" | "policy-item" | "consultation" | "submission";
   /** Present only on the hub-only records F-005 adds, which seed SYS-006 and no other target (ADR-004). */
   hubRecord?: HubRecordMeta;
   /** The seeded hub user accountable for a hub-only record (FR-021). */

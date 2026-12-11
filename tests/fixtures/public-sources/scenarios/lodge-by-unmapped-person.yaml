@@ -1,0 +1,11 @@
+# T057 (FR-021, US3-6): a cast person the portal mock does not map to a hub user. The step must be refused.
+scenario: An unmapped cast person tries to lodge a submission
+mode: step
+steps:
+  - id: lodge
+    at: Tue 10:00
+    event: user.action
+    action: lodge-submission
+    user: sim.engager02@evo-sim.example
+    item: PACK-ITEM-740003
+trace: [FR-021, US3-6]
