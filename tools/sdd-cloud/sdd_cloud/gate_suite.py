@@ -13,6 +13,8 @@ in one Cloud Run execution (spec FR-59, FR-60, NFR-16; DEC-SDDC-GATE-01; tasks T
   files and each one's start and end; the task uploads that progress and its log while it changes. At its deadline,
   or when Cloud Run sends SIGTERM, it stops the command and stores what it has. So a shard that hangs, is killed or
   is stopped still says which files ran, which was running, and which never started.
+- With `balance: time` (T100), the laptop sends the times of its earlier suites' files, and each shard runs with a
+  vitest sequencer (vitest_balanced.config.mjs) that gives every shard about the same seconds, longest file first.
 - `show_report` (`sdd-cloud gate-suite F-NNN --report`, on the laptop) joins the tasks' results into
   one report under `.sdd/coordinator/gate-suite/`. The verdict is `passed` only when every task
   reported and nothing failed.
@@ -48,6 +50,12 @@ CHECK_SECONDS = 1
 UPLOAD_SECONDS = 15
 STOP_GRACE_SECONDS = 3
 PROGRESS_REPORTER = Path(__file__).with_name("vitest_progress.mjs")
+# Shards balanced by time (T100): the configuration a shard runs with, copied into the checkout's node_modules, where it
+# can import vitest and the repository's own configuration (the first of these names that the checkout has).
+BALANCED_CONFIG = Path(__file__).with_name("vitest_balanced.config.mjs")
+BALANCED_CONFIG_IN_CHECKOUT = Path("node_modules") / ".sdd-gate" / "vitest.config.mjs"
+REPOSITORY_CONFIGS = ("vitest.config.ts", "vitest.config.mts", "vitest.config.js", "vitest.config.mjs",
+                      "vite.config.ts", "vite.config.mts", "vite.config.js", "vite.config.mjs")
 # How long a task with no result counts as running (T099): its deadline and a minute to store what it has, or, for a
 # request without a deadline, the job's timeout (gate_suite_timeout in the Terraform, 1800s by default).
 STORE_MINUTES = 1
@@ -121,10 +129,11 @@ def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, 
         create_bundle(Path(repo), bundle, [branch, *extra])
         store.put_file(f"{folder}/feature.bundle", bundle)
     specs = browser_specs(repo, merge_base, head, settings["browser_folder"], settings["browser_always"])
+    balance = send_times(repo, store, folder) if settings.get("balance") == "time" else None
     request = {"suite": suite_id, "feature": feature_id, "branch": branch, "head": head, "merge_base": merge_base,
                "base_branch": config.base_branch, "shards": settings["shards"], "setup": settings["setup"],
                "unit": settings["unit"], "browser": settings["browser"], "specs": specs,
-               "deadline_minutes": settings.get("deadline_minutes"), "extra_branches": extra,
+               "deadline_minutes": settings.get("deadline_minutes"), "extra_branches": extra, "balance": balance,
                "started_at": now_text()}
     if train:
         request["train"] = train
@@ -135,8 +144,43 @@ def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, 
         f"on {config.base_branch}.",
         f"It runs {settings['shards']} shards of the unit and integration suite, then gitleaks and {len(specs)} browser "
         f"specs ({', '.join(specs)}), as execution {execution.rsplit('/', 1)[-1]}.",
+        split_text(settings, balance),
         f"Next, in about 20 minutes: sdd-cloud gate-suite {feature_id} --report {suite_id}",
     ])
+
+
+def earlier_times(repo: Path) -> tuple[dict, list]:
+    """Each test file's seconds in the gate suites this laptop has reported (T100), the newest time for each file, and
+    those suites, newest first. Times of other features' suites count: most test files are the same."""
+    reports = []
+    for path in (Path(repo) / ".sdd" / "coordinator" / "gate-suite").glob("*/*/report.json"):
+        try:
+            report = json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        if report.get("files"):
+            reports.append(report)
+    reports.sort(key=lambda report: report.get("started_at") or "")
+    seconds = {item["file"]: item["seconds"] for report in reports for item in report["files"]}
+    return seconds, [report["suite"] for report in reversed(reports)]
+
+
+def send_times(repo: Path, store, folder: str) -> dict | None:
+    """Upload the earlier times for the job's balancing sequencer. None when this laptop has none yet."""
+    seconds, suites = earlier_times(repo)
+    if not seconds:
+        return None
+    store.put_bytes(f"{folder}/timings.json", json.dumps(seconds, indent=1, sort_keys=True).encode())
+    return {"by": "time", "files": len(seconds), "from": suites[:5]}
+
+
+def split_text(settings: dict, balance: dict | None) -> str:
+    if balance:
+        return (f"Its shards are balanced by time, from {balance['files']} files' times in earlier suites "
+                f"(newest {balance['from'][0]}).")
+    if settings.get("balance") == "time":
+        return "Its shards are vitest's own split: no earlier suite's times here yet. The next suite balances by time."
+    return "Its shards are vitest's own split."
 
 
 def extra_branch_heads(repo: Path, names: list) -> dict:
@@ -381,6 +425,8 @@ def run_unit_shard(store, folder: str, request: dict, shard: int, repo: Path, en
         return {"exit_code": code, "step": "setup", "files": None, **stop_fields(watch)}
     report = work / "report.json"
     command = unit_command(request["unit"], shard, request["shards"], str(report))
+    if request.get("balance"):
+        command += f" --config {balance_by_time(store, request, repo, work, env)}"
     code = shell(f"{command} --reporter={PROGRESS_REPORTER}", repo, env, log, watch)
     progress = watch.progress()
     log.append("".join(watch.heard))
@@ -391,6 +437,26 @@ def run_unit_shard(store, folder: str, request: dict, shard: int, repo: Path, en
     store.put_file(f"{folder}/report.json", report)
     return {"exit_code": code, "step": "unit", "vitest_report": True, "files": files_from_report(report, repo),
             "planned": progress["planned"], "running": [], "memory": progress["memory"]}
+
+
+def balance_by_time(store, request: dict, repo: Path, work: Path, env: dict) -> str:
+    """T100: fetch the earlier times for the balancing sequencer and write its configuration into the checkout.
+    Returns the configuration's path, relative to the checkout, for `--config`."""
+    times = work / "timings.json"
+    store.get_file(f"{gate_suite_folder(request['suite'])}/timings.json", times)
+    env["SDD_GATE_TIMINGS"] = str(times)
+    return str(write_balancing_config(repo).relative_to(repo))
+
+
+def write_balancing_config(repo: Path) -> Path:
+    """The balancing configuration in the checkout's node_modules (ignored by git), importing the repository's own
+    configuration when the checkout has one."""
+    found = next((name for name in REPOSITORY_CONFIGS if (repo / name).exists()), None)
+    line = f'import repositoryConfig from "../../{found}";' if found else "const repositoryConfig = {};"
+    target = repo / BALANCED_CONFIG_IN_CHECKOUT
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(BALANCED_CONFIG.read_text().replace("\n// REPOSITORY CONFIG\n", f"\n{line}\n", 1))
+    return target
 
 
 def stop_fields(watch: TaskWatch) -> dict:

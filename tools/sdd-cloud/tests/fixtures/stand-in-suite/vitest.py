@@ -52,4 +52,6 @@ Path(report).write_text(json.dumps({"numTotalTests": len(results), "numFailedTes
                                     "startTime": START, "testResults": results}))
 print(f"shard {shard}/{shards}: {len(results)} files, {failed} failed")
 print("claude credential:", "present" if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN") else "absent")
+if os.environ.get("SDD_GATE_TIMINGS"):   # the times a balanced shard is split by (T100)
+    print(f"times: {len(json.loads(Path(os.environ['SDD_GATE_TIMINGS']).read_text()))} files")
 sys.exit(1 if failed else 0)

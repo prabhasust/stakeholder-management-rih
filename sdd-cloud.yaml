@@ -87,10 +87,13 @@ laptop_only: []                            # spec FR-58, Q13: empty since the ow
 # with a minute to store the results: F-037's slowest shard took 1,694 s (11 Dec 2026).
 # extra_branches (T098): branches the tests read by name, which the job's checkout would otherwise lack:
 # tests/system/accountability-offline.test.ts runs `git merge-base HEAD main`.
+# balance: time (T100): each shard gets about the same seconds of test files, from the times in earlier reports under
+# .sdd/coordinator/gate-suite/, longest file first. Without earlier times, or without this key, vitest splits by count.
 gate_suite:
   shards: 8
   deadline_minutes: 29
   extra_branches: [main]
+  balance: time
   setup: npm ci --silent
   unit: npx vitest run --shard={shard}/{shards} --reporter=default --reporter=json --outputFile.json={report}
   browser: npx playwright test --config tests/e2e/playwright.config.ts {specs}

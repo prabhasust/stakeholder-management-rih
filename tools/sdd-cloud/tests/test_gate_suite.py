@@ -28,7 +28,7 @@ from sdd_cloud.cli import main
 from sdd_cloud.config import ConfigError, load_config
 from sdd_cloud.gate_suite import (PROGRESS_REPORTER, SUITE_JOB, SuiteRefused, browser_specs, latest_suite,
                                   memory_in_use, read_progress, report_text, start_suite, suite_report, task_part,
-                                  unit_command)
+                                  unit_command, write_balancing_config)
 
 STAND_INS = FIXTURES / "stand-in-suite"
 ALWAYS = ["sign-in.spec.ts", "shell-frame.spec.ts"]
@@ -135,7 +135,8 @@ def test_fr59_the_gate_suite_settings_are_read_from_sdd_cloud_yaml(tmp_path):
 @pytest.mark.parametrize("change", [{"shards": 0}, {"shards": "eight"}, {"unit": "npx vitest run"},
                                     {"browser": "npx playwright test"}, {"setup": None},
                                     {"deadline_minutes": 0}, {"deadline_minutes": "soon"},
-                                    {"extra_branches": "main"}, {"extra_branches": [""]}])
+                                    {"extra_branches": "main"}, {"extra_branches": [""]},
+                                    {"balance": "count"}])
 def test_fr59_gate_suite_settings_that_cannot_work_are_refused(tmp_path, change):
     settings = {key: value for key, value in {**gate_suite_settings(), **change}.items() if value is not None}
 
@@ -555,6 +556,95 @@ def test_fr59_the_progress_reporter_plans_each_shards_own_files_in_real_vitest(t
         planned_by_shard.append(seen["planned"])
     assert sorted(planned_by_shard[0] + planned_by_shard[1]) == ["tests/one.test.js", "tests/three.test.js",
                                                                   "tests/two.test.js"]
+
+
+# Shards balanced by time (T100) -----------------------------------------------------------------------------------
+# F-037's first suite (11 Dec 2026): vitest's own split gave each shard 170 files, and one shard 7,112 s of them
+# (four of the five slowest files) against 911 s in another; that shard took 1,694 s of the task's 1,800.
+
+def earlier_report(repo, feature_id: str, suite_id: str, started_at: str, seconds: dict) -> None:
+    """A gate suite report this laptop wrote before, as `--report` writes it."""
+    folder = repo / ".sdd" / "coordinator" / "gate-suite" / feature_id / suite_id
+    folder.mkdir(parents=True)
+    files = [{"file": name, "status": "passed", "seconds": value, "failed": [], "shard": 1} for name, value in seconds.items()]
+    (folder / "report.json").write_text(json.dumps({"suite": suite_id, "started_at": started_at, "files": files}))
+
+
+def test_fr59_shards_are_balanced_by_the_newest_times_of_earlier_suites(tmp_path):
+    repo, _ = laptop_with_feature(tmp_path)
+    earlier_report(repo, "F-899", "F-899-20261209T010000-aaaa", "2026-12-09T01:00:00+00:00",
+                   {"packages/a.test.ts": 5.0, "packages/b.test.ts": 9.0})
+    earlier_report(repo, "F-898", "F-898-20261210T010000-bbbb", "2026-12-10T01:00:00+00:00",
+                   {"packages/b.test.ts": 30.0, "apps/c.test.ts": 4.0})
+    config = write_settings(repo, {**gate_suite_settings(shards=2), "balance": "time"})
+    store, runner = FolderObjectStore(tmp_path / "bucket"), FakeJobRunner()
+
+    said = start_suite(repo, FEATURE_ID, config, store, runner)
+
+    suite_id = runner.runs[0]["overrides"]["SDD_GATE_SUITE"]
+    request = json.loads(store.read(f"gate-suite/{suite_id}/request.json")[0])
+    assert request["balance"] == {"by": "time", "files": 3,
+                                  "from": ["F-898-20261210T010000-bbbb", "F-899-20261209T010000-aaaa"]}
+    assert json.loads(store.read(f"gate-suite/{suite_id}/timings.json")[0]) == {
+        "packages/a.test.ts": 5.0, "packages/b.test.ts": 30.0, "apps/c.test.ts": 4.0}
+    assert "balanced by time" in said
+
+
+def test_fr59_without_earlier_times_vitest_splits_the_shards_itself(tmp_path):
+    repo, _ = laptop_with_feature(tmp_path)
+    config = write_settings(repo, {**gate_suite_settings(shards=2), "balance": "time"})
+    store, runner = FolderObjectStore(tmp_path / "bucket"), FakeJobRunner()
+
+    said = start_suite(repo, FEATURE_ID, config, store, runner)
+
+    suite_id = runner.runs[0]["overrides"]["SDD_GATE_SUITE"]
+    assert json.loads(store.read(f"gate-suite/{suite_id}/request.json")[0])["balance"] is None
+    assert "vitest's own split" in said
+
+
+def test_fr59_a_balanced_shard_runs_with_the_balancing_config_and_the_times(tmp_path):
+    repo, _ = laptop_with_feature(tmp_path, extra={"vitest.config.ts": "export default {};\n"})
+    earlier_report(repo, "F-899", "F-899-20261209T010000-aaaa", "2026-12-09T01:00:00+00:00", {"packages/a.test.ts": 5.0})
+    config = write_settings(repo, {**gate_suite_settings(shards=2), "balance": "time"})
+    store, runner = FolderObjectStore(tmp_path / "bucket"), FakeJobRunner()
+    start_suite(repo, FEATURE_ID, config, store, runner)
+    suite_id = runner.runs[0]["overrides"]["SDD_GATE_SUITE"]
+
+    run_every_task(tmp_path, store, suite_id)
+
+    log = store.read(f"gate-suite/{suite_id}/task-0/log.txt")[0].decode()
+    assert "--config node_modules/.sdd-gate/vitest.config.mjs" in log and "times: 1 files" in log
+    written = (tmp_path / "job-work-0" / "feature" / "node_modules" / ".sdd-gate" / "vitest.config.mjs").read_text()
+    assert 'import repositoryConfig from "../../vitest.config.ts";' in written
+    assert suite_report(store, suite_id)["verdict"] == "passed"
+
+
+@pytest.mark.skipif(not REAL_VITEST.exists(), reason="the repository's vitest is not installed (npm ci)")
+def test_fr59_the_balancing_sequencer_gives_each_shard_about_the_same_seconds_in_real_vitest(tmp_path):
+    # The longest file first, each to the shard with the fewest seconds so far. A file with no time counts as the
+    # median (3 here). Expected: shard 1 heavy (10) and d (2); shard 2 b (4), c (3), new (3) and e (1).
+    root = tmp_path / "suite"
+    tests = {name: "test('ok', () => {})\n" for name in ("heavy", "b", "c", "d", "e", "new")}
+    write(root, {f"tests/{name}.test.js": body for name, body in tests.items()})
+    write(root, {"vitest.config.mjs": "export default { test: { globals: true, include: ['**/*.test.js'] } };\n"})
+    (root / "node_modules").mkdir()
+    (root / "node_modules" / "vitest").symlink_to(REAL_VITEST.parent.parent / "vitest")
+    config = write_balancing_config(root)
+    times = tmp_path / "times.json"
+    times.write_text(json.dumps({f"tests/{name}.test.js": value
+                                 for name, value in {"heavy": 10, "b": 4, "c": 3, "d": 2, "e": 1}.items()}))
+    planned = []
+    for shard in (1, 2):
+        progress = tmp_path / f"progress-{shard}.jsonl"
+        run = subprocess.run([str(REAL_VITEST), "run", "--root", str(root), "--config", str(config), f"--shard={shard}/2",
+                              f"--reporter={PROGRESS_REPORTER}"], cwd=root, capture_output=True, text=True, timeout=120,
+                             env={**os.environ, "SDD_GATE_PROGRESS": str(progress), "SDD_GATE_TIMINGS": str(times)})
+        assert run.returncode == 0, run.stdout + run.stderr
+        seen = read_progress(progress, root)
+        assert sorted(item["file"] for item in seen["files"]) == sorted(seen["planned"])   # it ran what it planned
+        planned.append(seen["planned"])
+    assert planned == [["tests/heavy.test.js", "tests/d.test.js"],
+                       ["tests/b.test.js", "tests/c.test.js", "tests/new.test.js", "tests/e.test.js"]]
 
 
 def test_fr59_a_job_with_too_few_tasks_says_so(tmp_path):
