@@ -1,0 +1,32 @@
+gate: G3
+feature: 034-administration
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-12"
+conditions: []
+artifacts:
+  - path: specs/034-administration/cost-model.md
+    sha256: "857a5cbf896f72d8174b60ae228a1070eb9f05effe73f51e36801c60ae760c01"
+  - path: specs/034-administration/data-model.md
+    sha256: "9b1c796c0e68da10a35ec97a606d0095792fc00a3c0c43a2520b0de202ce29c3"
+  - path: specs/034-administration/plan.md
+    sha256: "e2e61e9db9a2f8dabb47e70e5a5a124feaac04aa814f66caac271858db69aa2d"
+  - path: specs/034-administration/quickstart.md
+    sha256: "d64b0cd8e309abaf10e30adf3a469d84063e9df7524a50b9a7d7bd3102f4cb26"
+  - path: specs/034-administration/research.md
+    sha256: "3881dfe342076ef818bb6ae424eb7e1b586c3384a10ec8f49c375d3bd89fc1f9"
+  - path: specs/034-administration/threat-model.md
+    sha256: "4cbc24c98eb9af6dc36ec9fa1839409efa5dc4564b09d4066b23eed19ab59fa0"
+  - path: specs/034-administration/contracts/admin-answer-key.schema.json
+    sha256: "49f0729e056b21bfb0ee35294ba11bc9112b6fb24c4a24c56e95a650f88307ce"
+  - path: specs/034-administration/contracts/admin-area-ui.md
+    sha256: "de430796fbc718b80f335f1bfca57f70eaae3aa13aa718e7a2023db4d5999ebf"
+  - path: specs/034-administration/contracts/admin-bff.openapi.yaml
+    sha256: "efc15ffa53f9fdee815618a4c6025aeb83ce3c526a78dc94dec8092d14432e75"
+  - path: specs/034-administration/contracts/cross-feature-deltas.md
+    sha256: "45fb197d0d6cfd3a009b6cb8f0c7ace996d986f0e7a38042d96fd1c8de98970b"
+  - path: specs/034-administration/contracts/setting-definition.schema.json
+    sha256: "3553ad24c4a2ddc4b64368dc2ae4df0a3a346abf0a53cd378e12b750c4c84e66"
+notes: "Updated during implementation; re-approved at the code gate."

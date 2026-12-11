@@ -51,8 +51,8 @@ export function factsOf(table: TableName, record: RecordFields, linkedDraftOwner
   const text = (value: unknown) => (typeof value === "string" ? value : undefined);
   const kindClass = kindClassOf(storeTable) ?? "technical";
   // A configuration row (a reference value) has no scope or level of its own: it is hub-wide and general, as F-006's
-  // settings target is, so the only question left is the role's right (F-014 T035).
-  const configuration = kindClass === "configuration";
+  // settings target is, so the only question left is the role's right (F-014 T035). So is a totals row (F-034 CR-01).
+  const configuration = kindClass === "configuration" || kindClass === "totals";
   const ownerField = ownerFieldOf(storeTable);
   const partyFields = partyColumnsOf(storeTable);
   const parties = partyFields?.flatMap((field) => text(record[field]) ?? []);

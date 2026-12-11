@@ -31,7 +31,7 @@
     },
     "navigationItemKey": {
       "type": "string",
-      "enum": ["home", "capture-inbox", "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions", "issues", "positions", "risks", "accountability", "dashboards", "briefings", "data-quality", "admin", "migration", "knowledge-sessions"]
+      "enum": ["home", "capture-inbox", "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions", "issues", "positions", "risks", "accountability", "dashboards", "briefings", "data-quality", "admin", "migration", "knowledge-sessions", "access-report"]
     },
     "entry": {
       "type": "object",
@@ -44,7 +44,7 @@
         "displayName": {"type": ["string", "null"], "maxLength": 128},
         "roleIds": {"type": "array", "maxItems": 9, "uniqueItems": true, "items": {"$ref": "#/$defs/hubRoleId"}},
         "roleLabels": {"type": "array", "maxItems": 9, "uniqueItems": true, "description": "Same order and length as roleIds", "items": {"$ref": "#/$defs/hubRoleLabel"}},
-        "navigationItems": {"type": "array", "maxItems": 18, "uniqueItems": true, "items": {"$ref": "#/$defs/navigationItemKey"}},
+        "navigationItems": {"type": "array", "maxItems": 19, "uniqueItems": true, "items": {"$ref": "#/$defs/navigationItemKey"}},
         "seededBackends": {"type": "array", "const": ["SYS-001"]},
         "tests": {
           "type": "array",

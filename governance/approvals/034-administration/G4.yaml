@@ -1,0 +1,12 @@
+gate: G4
+feature: 034-administration
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-12"
+conditions: []
+artifacts:
+  - path: specs/034-administration/tasks.md
+    sha256: "3f82cea41d45d85c6a01cb06e054efdf8482deec36abe9baa30e3a59023a1ada"
+notes: "Updated during implementation; re-approved at the code gate."

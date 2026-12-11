@@ -93,7 +93,8 @@ function packCommitments(): TimelineEntry[] {
   };
   return seed.records
     .map((record) => record.mockSeedForm)
-    .filter((row) => row["@srih.entitySet"] === "srih_commitments" && row.srih_status !== "done")
+    // F-034 (FR-033) seeds one commitment with no due date, brought over from the old system; it has no place in this order.
+    .filter((row) => row["@srih.entitySet"] === "srih_commitments" && row.srih_status !== "done" && row.srih_duedate !== undefined)
     .map((row) => {
       const date = `${String(row.srih_duedate)}T00:00:00Z`;
       const group: TimelineGroup = new Date(date) < NOW ? "overdue" : "upcoming";

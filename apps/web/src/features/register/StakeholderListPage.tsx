@@ -75,13 +75,15 @@ const WAITING_FILTERS: ListFilter[] = [
 
 /**
  * The filter choices: organisations the user may open, the owners (internal people paired with a hub user), the
- * roles (FR-017: people seen in a role; a retired role is offered too, as it still shows on records) and the statuses.
+ * active roles (FR-017: people seen in a role) and the statuses. A retired role is added from the shown page
+ * (`withRetiredRoles`), since it still shows on records but the role list no longer gives it to this user (F-034 CR-13).
  */
 async function filterChoices(client: RegisterClient): Promise<ListFilter[]> {
   const [organisations, owners, roles] = await Promise.all([
     client.listStakeholders({ kind: "organisation", pageSize: 100 }),
     client.listStakeholders({ personType: "internal", pageSize: 100 }),
-    client.listReferenceValues("role", { includeRetired: true, pageSize: 100 }),
+    // F-034 CR-13: only the active roles. The retired ones are the administrator's to ask for; the page brings the ones it saw.
+    client.listReferenceValues("role", { pageSize: 100 }),
   ]);
   return [
     { field: "organisation", label: "organisation", options: organisations.cards.map((card) => ({ value: card.id, label: card.displayName })) },
@@ -97,6 +99,17 @@ async function filterChoices(client: RegisterClient): Promise<ListFilter[]> {
     },
     { field: RELATIONSHIP_FIELD, label: "relationship status", options: STATUS_OPTIONS },
   ];
+}
+
+/** The role filter with the retired roles the shown page reports added, marked in words (F-034 CR-13, D-13 item 3). */
+function withRetiredRoles(filters: ListFilter[], retiredRolesSeen: CardPage["retiredRolesSeen"]): ListFilter[] {
+  if (retiredRolesSeen === undefined || retiredRolesSeen.length === 0) return filters;
+  return filters.map((filter) => {
+    if (filter.field !== "roleSeen") return filter;
+    const known = new Set(filter.options.map((option) => option.value));
+    const retired = retiredRolesSeen.filter((role) => !known.has(role.id)).map((role) => ({ value: role.id, label: `${role.name} (no longer in use)` }));
+    return { ...filter, options: [...filter.options, ...retired] };
+  });
 }
 
 /** One page of the view: search when there is a keyword, otherwise the list with its filters. */
@@ -213,7 +226,8 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
   if (!holder && (view.filter[RELATIONSHIP_FIELD] !== undefined || (state.status === "ready" && state.value.cards.some((card) => card.relationshipStatus != null)))) {
     setHolder(true);
   }
-  const forCaller = knownChoices.filter((filter) => filter.field !== RELATIONSHIP_FIELD || holder);
+  const retiredSeen = state.status === "ready" ? state.value.retiredRolesSeen : undefined;
+  const forCaller = withRetiredRoles(knownChoices, retiredSeen).filter((filter) => filter.field !== RELATIONSHIP_FIELD || holder);
   const offered = chosenKind === "organisation" ? forCaller.filter((filter) => !PERSON_ONLY_FILTERS.includes(filter.field)) : forCaller;
   const filters = kind === "organisation" ? [] : offered;
   // F-027: saved views and their chart, on the full stakeholder list.

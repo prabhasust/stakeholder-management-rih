@@ -31,7 +31,7 @@ import { interactionChangeOf, interactionCreateOf, proposedAccessOf, type Intera
 import { isRemoved } from "../interactions/interaction-view";
 import type { RegisterReader } from "../register/register-reads";
 import { checkSource } from "../interactions/source-view";
-import { confirmRuleProblem, linkedRowsOf, peopleProblem, topicsProblem, typeProblem, type LinkedPair } from "./interaction-references";
+import { confirmRuleProblem, linkedRowsOf, peopleProblem, problemOfInteractionWrite, topicsProblem, typeProblem, type LinkedPair } from "./interaction-references";
 import type { InteractionDoorCall } from "./interaction-doors";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import { keyOf, once, problem, problemOfWrite, readyReader, refused, refusedAndLogged, unavailable, versionOf } from "./register-write-doors";
@@ -92,18 +92,21 @@ async function applyLogged(
   // change itself last, so no entry is listed before the interaction is confirmed. All of it is one logged change.
   const withEntrySets = <T>(call: () => Promise<ConnectorResult<T>>) => entrySets.length === 0 ? call : async (): Promise<ConnectorResult<T>> =>
     await writeSetsOneByOne((set) => reader.applyChangeSet(set), entrySets) ?? call();
+  // The type the interaction write sends, if any: a store refusal of a retired type is answered as one (F-034 FR-026).
+  const sent = first.action === "create" ? first.fields : first.action === "update" ? first.changes : {};
+  const typeCode = typeof sent.interactionType === "string" ? sent.interactionType : undefined;
   if (writes.length === 1 && first.action === "create") {
     const created = await withChangeLogged(reader.request, {
       operation, action: "create", storeTable, id: undefined,
       call: () => reader.request.store.createRecord(first.table, first.fields, first.id), newIdOf: (made) => made.id,
     });
-    return created.status === "success" ? { id: created.value.id } : problemOfWrite(reader, created);
+    return created.status === "success" ? { id: created.value.id } : problemOfInteractionWrite(reader, created, typeCode);
   }
   if (writes.length === 1 && first.action === "update") {
     const changed = await withChangeLogged(reader.request, {
       operation, action: "edit", storeTable, id: first.id, call: withEntrySets(() => reader.request.store.updateRecord(first.table, first.id, first.version, first.changes)),
     });
-    return changed.status === "success" ? { id: first.id } : problemOfWrite(reader, changed);
+    return changed.status === "success" ? { id: first.id } : problemOfInteractionWrite(reader, changed, typeCode);
   }
   // The interaction is the first write of every change set; a create names it once the store has made it.
   const interactionId = "id" in first ? first.id : undefined;
@@ -112,7 +115,7 @@ async function applyLogged(
     operation, action: isCreate ? "create" : "edit", storeTable, id: isCreate ? undefined : interactionId,
     call: withEntrySets(() => reader.applyChangeSet(writes)), newIdOf: isCreate ? () => interactionId! : undefined,
   });
-  return written.status === "success" ? { id: interactionId! } : problemOfWrite(reader, written);
+  return written.status === "success" ? { id: interactionId! } : problemOfInteractionWrite(reader, written, typeCode);
 }
 
 /** POST /interactions. */

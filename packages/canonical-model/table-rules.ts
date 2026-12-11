@@ -62,6 +62,11 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "migration-row": { kind: "child-of", parentField: "migrationBatch", parentTables: ["migration-batch"] },
   topic: { kind: "reference" },
   category: { kind: "reference" },
+  "interaction-type": { kind: "reference" },
+  "rating-value": { kind: "reference" },
+  // F-034 CR-04: both are hub-wide and general; their write rules (RS-22, RS-23) live in the records mock.
+  "measure-result": { kind: "reference" },
+  "weekly-activity": { kind: "reference" },
   setting: { kind: "reference" },
   "ai-field-mode": { kind: "reference" },
   "elevation-request": { kind: "security" },

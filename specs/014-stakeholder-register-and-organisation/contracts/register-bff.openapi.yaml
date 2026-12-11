@@ -1,8 +1,12 @@
 openapi: 3.1.0
 info:
   title: SRIH stakeholder register doors (backend-for-frontend)
-  version: 1.2.0
+  version: 1.3.0
   description: >
+    F-034 CR-06 (D-06, ADR-F034-01), version 1.3.0: nine reference lists (topic, interaction-type, status-rating and
+    sentiment added), a `side` filter on the role list, set order for role, status-rating and sentiment, more fields on
+    a value, reinstate (`active: true`), and `reorderReferenceValues`. A reference value is never deleted: no DELETE
+    is declared on any reference-value path (the store refuses a delete, RS-32).
     F-050 CR-F050-03: every PersonRecordView, OrganisationRecordView and StakeholderCard carries `trust`, and the
     two record doors take `view=card`; the ring fence is turned into words on the server and never returned.
     F-014 FR-001 to FR-027. The doors the stakeholder register's screens use: list and search people and
@@ -588,7 +592,10 @@ paths:
     get:
       operationId: listReferenceValues
       summary: The values of one reference list (FR-026)
-      description: Every role holder (F-006 configuration view). includeRetired false gives the values offered for a new choice.
+      description: >
+        Every role holder (F-006 configuration view). includeRetired false gives the values offered for a new choice.
+        F-034 CR-13: `includeRetired=true` is the hub administrator's alone (F-006 `edit` on the configuration table); any other
+        caller gets 403 `not_allowed`, logged, with an `access.denied` event.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -598,11 +605,12 @@ paths:
           in: query
           required: false
           schema: {type: boolean, default: false, x-data-class: general}
+        - $ref: '#/components/parameters/Side'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: One page of values, by name.
+          description: One page of values, by name; role, status-rating and sentiment by their set order (F-034 CR-06).
           headers:
             X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
             Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
@@ -646,7 +654,7 @@ paths:
     patch:
       operationId: changeReferenceValue
       summary: Rename or retire a value (active false); records holding it keep it (FR-026, BRU-09)
-      description: Hub administrator only (F-006 configuration edit). A retired value is not brought back by this door (no source asks for it).
+      description: Hub administrator only (F-006 configuration edit). `active` false retires a value and `active` true reinstates it (F-034 FR-006). Nothing is ever deleted.
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -668,6 +676,42 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ReferenceValue'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/reference-values/{list}/order:
+    post:
+      operationId: reorderReferenceValues
+      summary: Put the whole list in a new order (F-034 CR-06, FR-002)
+      description: >
+        Hub administrator only (F-006 configuration edit). Role, status-rating and sentiment only; any other list is
+        400 naming list. The body is the whole list in the new order, 1 to 200 values; a missing or extra id, a repeat
+        or more than 200 is 400 naming values. `order` is written 1 upwards on every value whose place changes, in one
+        change set (all or none); a stale version is 412 and nothing changes. The body of this route may be up to
+        24,000 characters of JSON; every other body of this contract stays at 4,000.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/List'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReferenceValueOrder'}
+      responses:
+        '200':
+          description: The first page of the list, in the new order.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReferenceValuePage'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/NotSignedIn'}
         '403': {$ref: '#/components/responses/NotAllowed'}
@@ -727,7 +771,13 @@ components:
       name: list
       in: path
       required: true
-      schema: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status, topic], x-data-class: general}
+      schema: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status, topic, interaction-type, status-rating, sentiment], x-data-class: general}
+    Side:
+      name: side
+      in: query
+      required: false
+      description: F-034 CR-06. The role list only (stakeholder or client); on any other list it is 400 naming side.
+      schema: {type: string, enum: [stakeholder, client], x-data-class: general}
     PersonTypeFilter:
       name: personType
       in: query
@@ -876,6 +926,21 @@ components:
         cards: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/StakeholderCard'}}
         pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
         nextCursor: {$ref: '#/components/schemas/Cursor'}
+        retiredRolesSeen:
+          type: array
+          maxItems: 100
+          description: >
+            F-034 CR-13 (D-13 item 2). The retired roles seen on the people of this page, worked out from the links and
+            interactions the user may open (the rule of a person's Roles seen). The register filter offers them, so it never asks the role
+            list for retired values. Left out when there are none.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, retired]
+            properties:
+              id: {type: string, format: uuid, x-data-class: general}
+              name: {type: string, maxLength: 200, x-data-class: general}
+              retired: {type: boolean, enum: [true], x-data-class: general}
     SearchRequest:
       type: object
       additionalProperties: false
@@ -1163,11 +1228,17 @@ components:
       required: [id, list, name, active, version]
       properties:
         id: {type: string, format: uuid, x-data-class: general}
-        list: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status, topic], x-data-class: general}
+        list: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status, topic, interaction-type, status-rating, sentiment], x-data-class: general}
         name: {type: string, maxLength: 200, x-data-class: general}
         active: {type: boolean, x-data-class: general}
         version: {type: string, maxLength: 100, x-data-class: general}
         side: {type: string, enum: [stakeholder, client], description: The role list only (F-005 role.side; F-016 CR-F016-07)., x-data-class: general}
+        description: {type: string, maxLength: 1500, description: Roles and stakeholder groups only (F-034 CR-06)., x-data-class: general}
+        order: {type: integer, minimum: 0, maximum: 1000, description: The lists with a set order (role, status-rating, sentiment). Never sent on an add or change., x-data-class: general}
+        parent: {type: [string, 'null'], format: uuid, description: A value of the same list; topic, category and stakeholder group., x-data-class: general}
+        liveFromRelease: {type: string, enum: [F, MVP, R2, R3], description: Stakeholder group only., x-data-class: general}
+        internalOnly: {type: boolean, description: Interaction type only (FS-DM-02)., x-data-class: general}
+        code: {type: string, pattern: '^[a-z][a-z0-9-]{1,49}$', description: Interaction type, status-rating and sentiment; made by the door and read only., x-data-class: general}
     ReferenceValuePage:
       type: object
       additionalProperties: false
@@ -1183,13 +1254,37 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
         side: {type: string, enum: [stakeholder, client], description: Roles only (F-005 role.side)., x-data-class: general}
+        description: {type: string, maxLength: 1500, description: Roles and stakeholder groups only., x-data-class: general}
+        parent: {type: string, format: uuid, description: A value of the same list; topic, category and stakeholder group (`parentGroup` in a refusal)., x-data-class: general}
+        liveFromRelease: {type: string, enum: [F, MVP, R2, R3], description: Stakeholder group only., x-data-class: general}
+        internalOnly: {type: boolean, description: Interaction type only., x-data-class: general}
     ReferenceValueChange:
       type: object
       additionalProperties: false
       minProperties: 1
       properties:
         name: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
-        active: {type: boolean, const: false, description: Retire only., x-data-class: general}
+        active: {type: boolean, description: false retires the value; true reinstates it (F-034 FR-006)., x-data-class: general}
+        description: {type: string, maxLength: 1500, x-data-class: general}
+        parent: {type: [string, 'null'], format: uuid, x-data-class: general}
+        liveFromRelease: {type: string, enum: [F, MVP, R2, R3], x-data-class: general}
+        internalOnly: {type: boolean, x-data-class: general}
+    ReferenceValueOrder:
+      type: object
+      additionalProperties: false
+      required: [values]
+      properties:
+        values:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, version]
+            properties:
+              id: {type: string, format: uuid, x-data-class: general}
+              version: {type: string, minLength: 1, maxLength: 100, x-data-class: general}
   responses:
     BadRequest:
       description: >

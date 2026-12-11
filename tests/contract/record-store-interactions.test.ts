@@ -326,14 +326,16 @@ describe("TS-34 and TS-07 (mock part) part E: RS-20, a draft is its owner's alon
 describe("TS-34 part F: a change set of 2 to 60 writes with associate and disassociate (FR-017)", () => {
   const createWrite = (id: string) => ({ action: "create", table: "interaction", id, fields: sample.interaction() });
 
-  it("fr_017 2 and 60 writes are accepted, and 1 or 61 are bad_data before any call", async () => {
+  // F-034 CR-06 raised the most writes of a change set from 60 to 200. Whole interactions are large and the mock reads at
+  // most 64 KB of body, so 200 of them are not sent here; 200 small writes are tested in admin-record-store-connector.test.ts.
+  it("fr_017 2 and 60 writes are accepted, and 1 or 201 are bad_data before any call", async () => {
     for (const count of [2, 60]) {
       const writes = Array.from({ length: count }, () => createWrite(newId()));
       const result = await store.applyChangeSet(lead(), writes);
       expect(result.status, `${count} writes`).toBe("success");
     }
     const before = harness.running.manager.status(runId())?.requestLog?.length ?? 0;
-    for (const count of [1, 61]) {
+    for (const count of [1, 201]) {
       const result = await store.applyChangeSet(lead(), Array.from({ length: count }, () => createWrite(newId())));
       expect(refusalOf(result).category, `${count} writes`).toBe("bad_data");
     }

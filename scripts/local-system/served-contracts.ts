@@ -58,6 +58,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/041-saas-product-connector/contracts/saas-bff.openapi.yaml", servedBy: "backend", feature: "F-041" },
   // F-041 T029: the signed entry point the SaaS product calls.
   { path: "specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml", servedBy: "backend", feature: "F-041" },
+  // F-034 T034: the six administration doors (settings, usage, success measures, manual results).
+  { path: "specs/034-administration/contracts/admin-bff.openapi.yaml", servedBy: "backend", feature: "F-034" },
   // F-018 T078: the capture doors and an interaction's document list.
   { path: "specs/018-capture/contracts/capture-bff.openapi.yaml", servedBy: "backend", feature: "F-018" },
   // F-020 T087: the proposal door (finishCaptureFollowUps answers 501 until T052).

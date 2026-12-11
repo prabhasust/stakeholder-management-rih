@@ -72,6 +72,8 @@ import { DOCUMENT_PLAN_PATH, layoutDocuments, type ExistingFile } from "./docume
 import { documentItemsOf, hasNoLabel, plannedFilesOf } from "./document-items";
 import { createDocumentAnswerKey, type DocumentAnswerKey } from "./document-answer-key";
 import { uploadFilesOf, type UploadFile } from "./document-upload-files";
+import { layoutAdmin, preMigrationSeedOf } from "./admin-items";
+import { createAdminAnswerKey, type AdminAnswerKey } from "./admin-answer-key";
 import {
   createInteractionItems, INTERACTION_PLAN_PATH, interactionInventedTextItemIds, packInteractionsOf, sourceRecordsOf,
   type InteractionInputs, type InteractionPlan, type SeededSourceRecord,
@@ -174,6 +176,8 @@ export interface BuiltPack {
   documents: { answerKey: DocumentAnswerKey; generationLog: DocumentGenerationLog; uploads: UploadFile[] };
   /** F-033: the migration answer key (written before the notes pages and workbooks it describes), its log, and the text of the ARIA and transcript files. */
   migration: { answerKey: MigrationAnswerKey; generationLog: MigrationGenerationLog; files: MigrationFile[] };
+  /** F-034: the administration answer key, written before the administration items, and the log of that order. */
+  admin: { answerKey: AdminAnswerKey; generationLog: AdminGenerationLog; preMigrationRecordsSeed: MockSeed };
   /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
   designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
   /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
@@ -199,6 +203,8 @@ export interface MigrationGenerationLog { packVersion: string; entries: Array<{ 
 export interface ActivityGenerationLog { packVersion: string; entries: Array<{ step: "activity-answer-key" | "activity-items"; order: number; sha256: string }> }
 export interface CaptureGenerationLog { packVersion: string; entries: Array<{ step: "capture-answer-key" | "capture-items"; order: number; sha256: string }> }
 
+/** data/synthetic/generated/admin-generation-log.json: each administration step, in the order written, with its hash. */
+export interface AdminGenerationLog { packVersion: string; entries: Array<{ step: "admin-answer-key" | "admin-items"; order: number; sha256: string }> }
 /** data/synthetic/generated/accountability-generation-log.json: each accountability step, in the order written, with its hash. */
 export interface AccountabilityGenerationLog { packVersion: string; entries: Array<{ step: "accountability-answer-key" | "accountability-items"; order: number; sha256: string }> }
 
@@ -442,6 +448,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   ];
   const documentItems = [...documentFiles, ...documentSys010Items, ...documentRecords];
   const finalDocumentsContext = { ...documentsContext, plannedDocuments: plannedFilesOf(documentLayout) };
+  // F-034 (FR-033): the administration items, last of all (after F-020's), so no earlier item moves. The invented name of who checked a
+  // manual measure result is the display name of a seeded hub user in the identity seed.
+  const displayNameOf = new Map(directory.items.filter((item) => item.directory?.itemKind === "user").map((item) => [String(item.realInterfaceForm.id), String(item.realInterfaceForm.displayName)]));
+  const adminLayout = layoutAdmin({ people: access.seededHubUsers, displayNameOf });
+  const adminItems = adminLayout.items.map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const names: NameInputs = {
     fixedSeed: options.fixedSeed, pools: readJson(inputs.namePools), list: list.entries, resources: loadScreeningResources(inputs.screeningFixtures),
   };
@@ -513,7 +524,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // rows, so it is not laid out against them, and F-025's layout above stays as it was.
   // F-024: the document items join after F-026's accountability items (F-025 and F-026 merged first); no earlier layout reads them.
   // F-020: the AI capture items join after F-024's document items (F-024, F-025 and F-026 merged first).
-  const firstQuestionInputs = questionInputsWithout([...earlierItems, ...relationshipItems, ...accountabilityItems, ...documentItems, ...aiItems]);
+  // F-034: the administration items join after F-020's AI capture items (F-020 merged first).
+  const firstQuestionInputs = questionInputsWithout([...earlierItems, ...relationshipItems, ...accountabilityItems, ...documentItems, ...aiItems, ...adminItems]);
   // F-035 (FR-029): the activity cases are laid out against the records seed of every earlier item, F-025's owner
   // assignments included (who owns a record decides whose feed an entry reaches), and join the pack last, so no earlier item moves.
   // The layout reads the same rows it read before the base merge: the F-026, F-024, F-037, F-040 and F-020 items that now
@@ -575,7 +587,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // (data-model section 6.1), and F-020's AI capture items go after F-040's messaging items.
     // F-033's notes pages and workbooks go after F-020's AI capture items (merged before F-033), and F-035's activity items
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
-    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems, ...relationshipItems, ...accountabilityItems, ...documentItems, ...publicSources.items, ...messagingItems, ...aiItems, ...migrationItems, ...activityItems],
+    // F-034's administration items go last of all (F-020, F-033 and F-035 merged first).
+    items: [...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems, ...relationshipItems, ...accountabilityItems, ...documentItems, ...publicSources.items, ...messagingItems, ...aiItems, ...migrationItems, ...activityItems, ...adminItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
@@ -761,6 +774,17 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       { step: "document-items", order: 2, sha256: hashCanonicalJson(documentItems) },
     ],
   };
+  // F-034 (FR-034, SYN-KEY-01): the administration answer key, over the records seed just derived; written before the admin items.
+  const adminKey = createAdminAnswerKey({
+    packVersion: pack.packVersion, users: access.seededHubUsers, facts: adminLayout.facts, rows: recordsSeedRows, elevationInputs: additions.elevationScenarioInputs,
+  });
+  const adminGenerationLog: AdminGenerationLog = {
+    packVersion: pack.packVersion,
+    entries: [
+      { step: "admin-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(adminKey)}\n`) },
+      { step: "admin-items", order: 2, sha256: hashCanonicalJson(adminItems) },
+    ],
+  };
   const riskGenerationLog: RiskGenerationLog = {
     packVersion: pack.packVersion,
     entries: [
@@ -864,8 +888,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...publicSources.items.map((item) => item.itemId),
       // F-033: the coding agent wrote every notes page, workbook and migration file under WVR-002.
       ...migrationItems.map((item) => item.itemId),
+      // F-034: the coding agent wrote every reference name, the case titles and the case texts under WVR-002.
+      ...adminItems.map((item) => item.itemId),
     ])), report, simulation, additions,
     publicSources: { answerKey: publicSources.answerKey, generationLog: publicSources.generationLog },
+    admin: { answerKey: adminKey, generationLog: adminGenerationLog, preMigrationRecordsSeed: preMigrationSeedOf(recordsSeed, adminItems) },
     capture: { answerKey: captureKey, generationLog: captureGenerationLog },
     aiCapture: { answerKey: aiKey, generationLog: aiGenerationLog, prompts: capturePrompts },
     migration: { answerKey: migrationKey, generationLog: migrationGenerationLog, files: migrationFiles },
@@ -1139,6 +1166,12 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   rmSync(uploadsFolder, { recursive: true, force: true });
   mkdirSync(uploadsFolder, { recursive: true });
   for (const upload of built.documents.uploads) writeFileSync(join(uploadsFolder, upload.name), upload.bytes);
+  // F-034 (FR-034, SYN-KEY-01): the administration answer key, before the administration items, and its log.
+  file(join(places.answerKeyPath, "admin-answer-key.json"), built.admin.answerKey);
+  file(join(places.outputPath, "admin-generation-log.json"), built.admin.generationLog);
+  // T021's input: the records seed as an existing environment holds it before the F-034 migration. Test material only; it
+  // sits beside the pack, not in `seeds/`, so no mock loads it.
+  file(join(places.outputPath, "pre-migration-sys-006.json"), built.admin.preMigrationRecordsSeed);
   // F-050 (FR-051, FR-052, SYN-KEY-01): the design-system answer key, again before the items; then its log and the sample.
   file(join(places.answerKeyPath, "design-system-answer-key.json"), built.designSystem.answerKey);
   file(join(places.outputPath, "design-system-generation-log.json"), built.designSystem.generationLog);

@@ -166,7 +166,7 @@ const LOG_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 /** The canonical fields of an entry; each is stored as `srih_` and its name in lower case (as accessLogBodyOf writes it). */
 const LOG_ENTRY_FIELDS: ReadonlyArray<keyof AccessLogEntryRow> = [
   "actingUser", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds", "recordCount", "partNumber",
-  "partCount", "page", "documentsHeld", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope", "newScope",
+  "partCount", "page", "documentsHeld", "fieldNames", "settingKey", "oldValue", "newValue", "oldValueHash", "newValueHash", "oldScope", "newScope",
   "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "queryRecord", "queryFrom", "queryTo",
   "entriesReturned", "detail",
 ];

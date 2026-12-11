@@ -1,6 +1,7 @@
 // The record operations of the records mock: list (and track changes), read, create or change,
 // delete and associate (FR-002, FR-028, FR-029, FR-030, FR-034, SIM-MCK-07). Each returns a Reply;
 // the HTTP layer sends it. RS-09 and RS-10 apply to every route here; RS-11 and RS-12 to writes.
+import type { IncomingHttpHeaders } from "node:http";
 import { canSeeRow, isColumnHiddenFrom } from "./access-rules";
 import { isOwnerOnlyTable, prepareOwnedCreate, refuseOwnedChange, refuseOwnedDelete } from "./capture-owner-rule";
 import { refuseUserWriteOfLog } from "./ai-suggestion-user-rule";
@@ -15,10 +16,13 @@ import {
 import {
   API_BASE, canSeeStoredRow, etagOf, findVisibleRow, headerText, recordAddress, type OperationContext,
 } from "./operation-context";
-import { checkAccessLogCreate, prepareCreate, refuseAccessLogWriter, refuseChange, withRiskRating } from "./record-rules";
+import { checkAccessLogCreate, prepareCreate, prepareReferenceCreate, refuseAccessLogWriter, refuseChange, withRiskRating } from "./record-rules";
 import { refuseDeleteByPrivilege, refuseUpdateByPrivilege, refuseUpdateOfAppendOnly } from "./table-privileges";
 import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, type RecordStore, type StoredRow } from "./store";
+
+/** F-034 RS-35: the table of usage marks, which only the backend service identity creates in. */
+export const WEEKLY_ACTIVITY_ENTITY_SET = "srih_weeklyactivities";
 
 // A record's address, with or without the host and the Web API path, as the real service accepts it.
 const ASSOCIATION_TARGET = /^(?:https:\/\/[^/]+)?(?:\/api\/data\/v9\.2)?\/[a-z_]+\([0-9a-f-]{36}\)$/;
@@ -367,6 +371,8 @@ const COUNT_FILTER = /^srih_scope eq '(network|retail-facing|hub-wide|network-an
 export function countRecordsByScope(caller: AccessLogCaller, entitySet: string, filter: string | null): Reply {
   if (!caller.isServiceIdentity) return forbiddenReply("SRIH:RS-17:srih_scope Only the backend service identity counts records.");
   const cell = COUNT_FILTER.exec(filter ?? "");
+  // F-034 CR-04: any other filter is read as a CountQuery (equality, In, `ne null`, date ranges), not as a scope cell.
+  if (!cell && filter !== null && filter !== "") return countRecordsByQuery(caller, entitySet, filter);
   if (!cell) return badRequestReply("SRIH:RS-17:$filter The filter must name one scope and one sensitivity.");
   // RS-21 (F-018): owner-only rows are not counted; the service identity learns nothing about them.
   // RS-37 (F-035): party-only rows are not counted either.
@@ -377,6 +383,53 @@ export function countRecordsByScope(caller: AccessLogCaller, entitySet: string, 
     return row.columns.statecode !== ARCHIVED_STATE && access.scope === scope && access.sensitivity === sensitivity;
   }).length;
   return { status: 200, body: String(count), headers: { "content-type": "text/plain" } };
+}
+
+// The columns a count filter names: the word before a comparison, and `PropertyName='...'` of In.
+const FILTER_COLUMN_NAMES = /([A-Za-z_][A-Za-z0-9_]*)\s+(?:eq|ne|gt|ge|lt|le)\b|PropertyName='([A-Za-z0-9_]+)'/g;
+// A filter on a row's links, topics or place in a hierarchy needs rows the count does not read.
+const FILTER_NOT_COUNTED = /\b(?:contains|any)\s*\(|\.(?:Above|Under)\b/;
+
+/**
+ * countRecordsByQuery (F-034 CR-04, RS-17 widened): how many rows of one table a CountQuery filter keeps, as plain text.
+ * Only the backend service identity may ask. The filter reads columns of the table only: an unknown column, a function
+ * on links or a hierarchy is refused. Archived rows are left out unless the filter names `statecode`. No row, column or id
+ * is returned (BRU-09), and an owner-only table counts as 0 as it does for the scope count.
+ */
+function countRecordsByQuery(caller: AccessLogCaller, entitySet: string, filter: string): Reply {
+  if (FILTER_NOT_COUNTED.test(filter)) return badRequestReply("SRIH:RS-17:$filter This filter is not one a count takes.");
+  const declared = columnNamesOf(entitySet);
+  const named = [...filter.matchAll(FILTER_COLUMN_NAMES)].map((match) => match[1] ?? match[2]);
+  const unknown = named.find((column) => !declared.includes(column));
+  if (unknown !== undefined || named.length === 0) return badRequestReply(`SRIH:RS-17:$filter Could not find a property named '${unknown ?? ""}'.`);
+  let predicate: RowPredicate;
+  try {
+    predicate = parseFilter(filter);
+  } catch (error) {
+    if (error instanceof QueryError) return badRequestReply(`SRIH:RS-17:$filter ${error.message}`);
+    throw error;
+  }
+  // F-034 T031: an owner-only table (capture items) is counted too. The usage report's whole-hub capture figures are numbers
+  // only (FR-019, FR-020), and the service identity reads no row; only the scope-cell count above keeps its 0 (RS-21).
+  const keepsArchived = /(?<![/\w])statecode/.test(filter);
+  const count = caller.store.rowsOf(entitySet)
+    .filter((row) => keepsArchived || row.columns.statecode !== ARCHIVED_STATE)
+    .filter((row) => predicate(row.columns, { linksOf: () => [] })).length;
+  return { status: 200, body: String(count), headers: { "content-type": "text/plain" } };
+}
+
+/**
+ * createWeeklyActivity (F-034 RS-35): the backend service identity creates one usage mark under the id it chose. This is
+ * the only record write the service identity may make. A repeat of the same id is 412, which the connector reads as
+ * "already marked" (create only, constitution P6); no update and no delete exist for it.
+ */
+export function createWeeklyActivity(caller: AccessLogCaller, id: string, body: ColumnValues, headers: IncomingHttpHeaders): Reply {
+  if (headerText(headers["if-none-match"]) !== "*") return forbiddenReply("SRIH:RS-35:srih_mark Usage marks are created only; nothing is changed or deleted.");
+  if (caller.store.find(WEEKLY_ACTIVITY_ENTITY_SET, id)) return preconditionFailedReply("A mark with this id already exists.");
+  const outcome = prepareReferenceCreate(WEEKLY_ACTIVITY_ENTITY_SET, body);
+  if (outcome.refusal) return outcome.refusal;
+  caller.store.insert(WEEKLY_ACTIVITY_ENTITY_SET, id, outcome.body, caller.writerId);
+  return { status: 204, headers: { "OData-EntityId": `${caller.origin}${API_BASE}/${WEEKLY_ACTIVITY_ENTITY_SET}(${id})` } };
 }
 
 /** createAccessLogEntry: the service identity appends one entry under the id it sent (RS-15). */

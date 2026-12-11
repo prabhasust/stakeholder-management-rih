@@ -53,8 +53,15 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_role: "configuration",
   srih_topic: "configuration",
   srih_category: "configuration",
+  // F-034 CR-03 (D-01 item 2): the two reference tables for interaction types and rating values.
+  srih_interactiontype: "configuration",
+  srih_ratingvalue: "configuration",
   srih_setting: "configuration",
   srih_aifieldmode: "configuration",
+  // totals (F-034 CR-01): the success measure results and the virtual kind of the whole-hub usage figures. The usage
+  // marks (srih_weeklyactivity) are left out on purpose, so no user token holds any right on them (P7, fail closed).
+  srih_measureresult: "totals",
+  "hub-totals": "totals",
   // report: the access log and the reports built on it
   srih_accesslogentry: "report",
 };

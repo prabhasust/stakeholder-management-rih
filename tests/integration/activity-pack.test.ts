@@ -170,18 +170,19 @@ describe("TS-28 the activity rows of the pack hold the plan's counts (FR-029, FR
 });
 
 describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
-  it("fr_032 two builds are identical, and the seed records the pack version 2.27.0", () => {
+  it("fr_032 two builds are identical, and the seed records the pack version (2.27.0 at F-035, 2.29.0 since F-034)", () => {
     const first = createActivityItems();
     expect(first.length).toBeGreaterThan(100);
     expect(canonicalJson(createActivityItems())).toBe(canonicalJson(first));
-    expect(PACK_VERSION).toBe("2.27.0");
+    // F-035 took 2.27.0; F-034, merged after it (F-015 takes 2.28.0), took 2.29.0 (pack-version.ts).
+    expect(PACK_VERSION).toBe("2.29.0");
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
     for (const item of first) expect(canonicalJson(seeded.get(item.itemId)?.mockSeedForm), item.itemId).toBe(canonicalJson(item.mockSeedForm));
     expect(JSON.parse(readFileSync(PATHS.packConfig, "utf8")).packVersion).toBe(PACK_VERSION);
   });
 
-  it("syn_seed_01 pack 2.27.0 is recorded in every seed the generator writes", () => {
+  it("syn_seed_01 the pack version (2.27.0 at F-035, 2.29.0 since F-034) is recorded in every seed the generator writes", () => {
     for (const name of ["sys-001", "sys-002", "sys-004", "sys-006", "sys-009", "sys-010"]) {
       expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}.json`, "utf8")).packVersion, name).toBe(PACK_VERSION);
     }

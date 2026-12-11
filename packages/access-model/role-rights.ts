@@ -114,9 +114,10 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
   // The hub administrator, compliance reviewer and support administrator hold no right on the business class (D5).
   // One exception, CR-F009-04: the support administrator may view business records while an approved elevation is
   // active for the request, within the elevation's scopes and levels; never export, change or delete.
+  // F-034 CR-01: the whole-hub totals are for the hub administrator alone: view and create, never change or delete.
   hub_administrator: {
-    view: [configuration, on("technical")],
-    create: [configuration],
+    view: [configuration, on("technical"), on("totals")],
+    create: [configuration, on("totals")],
     edit: [configuration],
     approve: [],
     export: [configuration],

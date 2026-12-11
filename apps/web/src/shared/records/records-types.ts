@@ -88,6 +88,21 @@ export interface components {
             maskedFields: string[];
             /** @description The actions F-006 allows this user on this record now (FR-017). Guides the action bar only; every door decides again on the server. */
             allowedActions: components["schemas"]["Action"][];
+            /** @description F-034 CR-15 (D-15). The current name of a code or lookup a field holds, and whether the value is retired, for an `interaction` or an `issue`. An entry is present only for a field that was asked for, is not masked and has a matching reference row, read as the signed-in user; a masked field never has an entry, so its name cannot leak. Left out when there is no entry, or when the reference read failed (the record is still returned). Without an entry a screen shows the stored value as before. */
+            referenceNames?: {
+                interactionType?: {
+                    name: string;
+                    retired: boolean;
+                };
+                sentiment?: {
+                    name: string;
+                    retired: boolean;
+                };
+                category?: {
+                    name: string;
+                    retired: boolean;
+                };
+            };
         };
         RecordPage: {
             records: components["schemas"]["RecordView"][];

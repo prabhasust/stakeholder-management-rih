@@ -26,6 +26,8 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   "session-proposal": "business",
   "stakeholder-group": "configuration", role: "configuration", topic: "configuration", category: "configuration",
   setting: "configuration", "ai-field-mode": "configuration",
+  // F-034 CR-03 (D-01 item 2): the two new reference tables are configuration.
+  "interaction-type": "configuration", "rating-value": "configuration",
 };
 
 function storeTableOf(table: TableName): string {

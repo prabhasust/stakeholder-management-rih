@@ -48,8 +48,11 @@ export function accountabilityItemOf(type: AccountabilityItemType, row: StoredRe
   if (type === "commitment") {
     const facts = dueFactsOf(row);
     const column = boardColumn(facts, today);
+    // A commitment brought over from the old system may have no due date (FS-MIG-01, F-034 FR-033); the contract then
+    // says null, as for an issue or a risk, rather than the word "undefined".
+    const dueDate = typeof row.dueDate === "string" && row.dueDate !== "" ? facts.dueDate : null;
     return {
-      ...shared, dueDate: facts.dueDate, open: isOpenStatus(facts.status), dueState: dueState(facts, today),
+      ...shared, dueDate, open: isOpenStatus(facts.status), dueState: dueState(facts, today),
       boardColumn: column === "done" ? "closed" : column,
     };
   }

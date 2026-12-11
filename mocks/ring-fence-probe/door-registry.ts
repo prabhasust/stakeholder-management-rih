@@ -107,6 +107,9 @@ export const RECORD_DOORS = [
   "knowledge-sessions", "session-proposals", "onenote-notebooks",
   // F-035 T026 (CR-F035-02 E): the five activity read doors. The two by record take the target's kind; a hidden or wrong-kind id answers 404.
   "activity-feed", "activity-record", "activity-following", "activity-social", "activity-colleagues",
+  // F-034 T038 (CR-11): the administration read doors and the access-report page's door. The writes (changeAdminSetting,
+  // addManualMeasureResult) are not asked: the probe only reads.
+  "admin-settings", "admin-setting-one", "admin-usage", "admin-success-measures", "admin-reference-retired", "admin-access-report",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -234,7 +237,14 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "activity-following") return send("GET", "/api/v1/activity/following?pageSize=100", token);
   if (door === "activity-social") return send("GET", `/api/v1/activity/records/${activityKind}/${id}/social`, token);
   if (door === "activity-colleagues") return send("GET", `/api/v1/activity/colleagues?q=${encodeURIComponent(target.searchTerm.slice(0, 60))}`, token);
-  return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
+  // F-034's read doors: each answers a hub administrator with settings and totals only, and every other user with 403.
+  if (door === "admin-settings") return send("GET", "/api/v1/admin/settings", token);
+  if (door === "admin-setting-one") return send("GET", "/api/v1/settings/stale.days", token);
+  if (door === "admin-usage") return send("GET", "/api/v1/admin/usage", token);
+  if (door === "admin-success-measures") return send("GET", "/api/v1/admin/success-measures", token);
+  if (door === "admin-reference-retired") return send("GET", "/api/v1/register/reference-values/role?includeRetired=true", token);
+  if (door === "admin-access-report") return send("GET", "/bff/v1/security/access-report", token);
+  return send("GET", "/api/v1/register/reference-values/category?pageSize=100", token);
 }
 
 /**

@@ -66,10 +66,12 @@ describe("FR-002 / FR-022 access plants", () => {
     for (const record of ordinary) {
       const rows = rowsByRecord.get(rowIdOf(record.mockSeedForm) as string) ?? [];
       // F-018: one capture row is hidden from everyone on purpose (see the constant); it must still be hidden.
+      // F-034 (CR-04): so is every weekly activity row, because that table has no class and no user token holds a right on it.
+      const hiddenFromEveryone = record.itemId === ROW_ITS_OWNER_LOST_ACCESS_TO || record.mockSeedForm["@srih.entitySet"] === "srih_weeklyactivities";
       // F-035 (ADR-F035-03): a follow, mention or noted mark is seen only by the users it names, and scope and clearance still
       // apply to them. On a restricted record the users it names may not be cleared, so no seeded user may see it (FR-013).
       const partyOnlyOnRestricted = PARTY_ONLY_ENTITY_SETS.has(String(record.mockSeedForm["@srih.entitySet"])) && record.sensitivity === "restricted";
-      if (!partyOnlyOnRestricted) expect(rows.some((row) => row.visible), `${record.itemId} grant`).toBe(record.itemId !== ROW_ITS_OWNER_LOST_ACCESS_TO);
+      if (!partyOnlyOnRestricted) expect(rows.some((row) => row.visible), `${record.itemId} grant`).toBe(!hiddenFromEveryone);
       expect(rows.some((row) => !row.visible), `${record.itemId} refusal`).toBe(true);
     }
     // F-016 (pack 2.8.0) adds some 900 rows to this loop, so the default five seconds is not enough. F-025 (pack 2.17.0)

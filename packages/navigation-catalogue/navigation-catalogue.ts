@@ -50,7 +50,8 @@ export type NavigationItemKey =
   | "data-quality"
   | "admin"
   | "migration"
-  | "knowledge-sessions";
+  | "knowledge-sessions"
+  | "access-report";
 
 export interface NavigationGroup {
   groupKey: NavigationGroupKey;
@@ -97,7 +98,9 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "care", itemKey: "data-quality", title: "Data quality", path: "/data-quality", built: false },
   // F-033 (CR-F033-04 part A): Migration review (S19), for the data steward.
   { groupKey: "care", itemKey: "migration", title: "Migration review", path: "/migration", built: true },
-  { groupKey: "care", itemKey: "admin", title: "Admin", path: "/admin", built: false },
+  // F-034 (CR-07): Admin is built; Access report is the compliance reviewer's page, offered to that role only.
+  { groupKey: "care", itemKey: "admin", title: "Admin", path: "/admin", built: true },
+  { groupKey: "care", itemKey: "access-report", title: "Access report", path: "/access-report", built: true },
 ];
 
 /** F-018 (CR-F018-05): a page reached from the user menu, not from the navigation, so it is not a catalogue item. */

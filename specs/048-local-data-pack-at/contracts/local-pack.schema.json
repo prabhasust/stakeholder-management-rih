@@ -33,7 +33,7 @@
       "required": ["itemId", "kind", "scope", "sensitivity", "realInterfaceForm", "mockSeedForm", "simulatedMarking", "dateOffsetDays", "seedTargets", "permittedViewers"],
       "properties": {
         "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
-        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "commitment-history", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation", "capture-item", "calendar-opt-in", "calendar-read-point", "capture-rate", "directory-change", "policy-item", "consultation", "submission", "hub-event-record", "hub-event-message", "notes-page", "workbook", "aria-row", "session-transcript", "activity", "follow", "mention", "noted-mark"]},
+        "kind": {"type": "string", "enum": ["email", "document", "transcript", "meeting", "interaction", "commitment", "commitment-history", "risk", "issue", "export", "flow-run", "directory", "audit-event", "document-labels", "organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation", "capture-item", "calendar-opt-in", "calendar-read-point", "capture-rate", "directory-change", "policy-item", "consultation", "submission", "hub-event-record", "hub-event-message", "notes-page", "workbook", "aria-row", "session-transcript", "activity", "follow", "mention", "noted-mark", "interaction-type", "rating-value", "weekly-activity", "ai-suggestion", "measure-result"]},
         "hubEventRecord": {
           "description": "hub-event-record items only (added by F-040, CR-F040-02, additive): a record that exists only to be referred to by a message. Offsets are days from T.",
           "type": "object",
@@ -61,6 +61,7 @@
             "entityRole": {"type": "string", "enum": ["queue", "topic"]}
           }
         },
+        "migratedLegacy": {"type": "boolean", "const": true, "description": "F-034 (FS-MIG-01, FS-MIG-03): the one commitment with no due date that the pack says came from the old system. Not a store column."},
         "hubRecord": {
           "type": "object",
           "additionalProperties": false,

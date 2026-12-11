@@ -5,6 +5,7 @@
 // BFF makes itself (logEntryId); the security event for the entry is keyed on it, so a caller can never choose it.
 import type { AccessLogEntryInput as StoredEntry, ServiceCallContext } from "../../../../connectors/record-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
+import { ACCESS_SETTING_KEYS, kindClassOf } from "../../../../packages/access-model";
 import type { AccessLogEntryRow } from "../../../../packages/canonical-model/types";
 import { queryAccessLog, type AccessLogQuery, type AccessLogQueryResult, type AccessLogReviewer } from "./access-log-query";
 
@@ -39,6 +40,12 @@ export interface AccessLogEntryInput {
   recordCount?: number;
   fieldNames?: readonly string[];
   settingKey?: string;
+  /**
+   * F-034 CR-05: the old and new value of a change to a configuration or totals row, as text. The writer refuses them
+   * for any other table and for an access setting (checkedValuesOf), so a business value can never reach the log.
+   */
+  oldValue?: string;
+  newValue?: string;
   oldValueHash?: string;
   newValueHash?: string;
   oldScope?: AccessLogEntryRow["oldScope"];
@@ -187,6 +194,7 @@ function sharedFieldsOf(input: AccessLogEntryInput): Omit<StoredEntry, "id"> {
     recordCount: input.recordCount,
     fieldNames: input.fieldNames && input.fieldNames.length > 0 ? input.fieldNames.join(",") : undefined,
     settingKey: input.settingKey,
+    ...checkedValuesOf(input),
     oldValueHash: input.oldValueHash,
     newValueHash: input.newValueHash,
     oldScope: input.oldScope,
@@ -203,6 +211,32 @@ function sharedFieldsOf(input: AccessLogEntryInput): Omit<StoredEntry, "id"> {
     detail: input.detail,
     page: input.page,
   };
+}
+
+/** What the column holds at most, and what a longer stored old value is cut to end with (data-model section 8). */
+export const LOG_VALUE_LIMIT = 4000;
+export const CUT_MARK = "…(cut)";
+
+/** Thrown when an entry carries a value it may not. It is a programming error in a door, so the request fails closed. */
+export class AccessLogValueRefused extends Error {}
+
+/**
+ * F-034 CR-05 (FR-017 holds): `oldValue` and `newValue` are accepted only for a configuration or totals table and not for
+ * an access setting; any other entry carrying one is refused, whatever its text. A stored old value from outside the
+ * doors may be longer than the column: it is cut, so it never blocks a change. A new value is what a door has just
+ * checked, so one over the limit is a door's mistake and is refused too.
+ */
+function checkedValuesOf(input: AccessLogEntryInput): { oldValue?: string; newValue?: string } {
+  if (input.oldValue === undefined && input.newValue === undefined) return {};
+  const kindClass = input.recordTable === undefined ? undefined : kindClassOf(input.recordTable);
+  if (kindClass !== "configuration" && kindClass !== "totals") throw new AccessLogValueRefused("a value may be logged only for a configuration or totals table");
+  if (input.settingKey !== undefined && (ACCESS_SETTING_KEYS as readonly string[]).includes(input.settingKey)) {
+    throw new AccessLogValueRefused("a value may not be logged for an access setting");
+  }
+  if (input.newValue !== undefined && input.newValue.length > LOG_VALUE_LIMIT) throw new AccessLogValueRefused("a new value is longer than the log holds");
+  const oldValue = input.oldValue !== undefined && input.oldValue.length > LOG_VALUE_LIMIT
+    ? `${input.oldValue.slice(0, LOG_VALUE_LIMIT - CUT_MARK.length)}${CUT_MARK}` : input.oldValue;
+  return { oldValue, newValue: input.newValue };
 }
 
 /** AM-15: a value that does not match its pattern is written as its length only, never as the text sent. */

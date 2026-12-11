@@ -7,6 +7,7 @@ import type { MockSeed } from "../shared/seed-loader";
 import type { RowAccess } from "./access-rules";
 import { idColumnOf, scopeKeyOf, sensitivityKeyOf } from "./columns";
 import { canberraDateOf } from "../../packages/commitment-rules/canberra-date";
+import { weekShiftBetween, weekStartOf } from "../../packages/canonical-model/weeks";
 import { owningTeamOf } from "./owning-team";
 
 export type AuditAction = "create" | "change" | "archive" | "delete";
@@ -27,6 +28,9 @@ const COMMITMENT_PEOPLE_MARKERS: ReadonlyArray<{ marker: string; navigation: str
 ];
 const PACK_FILE = "data/synthetic/generated/pack.json";
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+const DAYS_PER_WEEK = 7;
+/** The tables F-034 counts by week; their seed moves by whole weeks so a row stays in the week the pack gave it. */
+const WEEK_SHIFTED_ENTITY_SETS: readonly string[] = ["srih_weeklyactivities", "srih_captureitems", "srih_aisuggestions"];
 const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z)?$/;
 const BIND_SUFFIX = "@odata.bind";
 const RECORD_URI = /^\/[a-z_]+\(([0-9a-f-]{36})\)$/;
@@ -191,6 +195,7 @@ export class RecordStore {
 
   public constructor(seed: MockSeed, simulationNow: Date) {
     const days = daysFromPackAnchor(simulationNow);
+    const weekShiftDays = weekShiftBetween(weekStartOf(new Date(packAnchorMilliseconds())), weekStartOf(simulationNow)) * DAYS_PER_WEEK;
     const createdOn = simulationNow.toISOString();
     for (const record of (seed.records ?? []) as SeedRow[]) {
       const form = record.mockSeedForm;
@@ -203,8 +208,11 @@ export class RecordStore {
       const markers = [ENTITY_SET_MARKER, TOPICS_MARKER, ...COMMITMENT_PEOPLE_MARKERS.map((one) => one.marker)];
       const columns = Object.fromEntries(Object.entries(form).filter(([name]) => !markers.includes(name)));
       // The store sets every record's owning team, seeded rows included (FR-009, record owner = owning team).
+      // F-034 CR-14 (data-model.md 5.1a): the usage tables move by whole weeks, every other table by whole days. A seeded
+      // `createdon` or `modifiedon` is kept (shifted with the rest); a row without them gets the start time.
+      const rowDays = WEEK_SHIFTED_ENTITY_SETS.includes(entitySet) ? weekShiftDays : days;
       const seeded = this.addRow(entitySet, {
-        statecode: ACTIVE_STATE, _ownerid_value: owningTeamOf(columns), ...rebaseDates(columns, days), createdon: createdOn, modifiedon: createdOn,
+        statecode: ACTIVE_STATE, _ownerid_value: owningTeamOf(columns), createdon: createdOn, modifiedon: createdOn, ...rebaseDates(columns, rowDays),
       });
       this.seededIds.add(seeded.id);
       // F-016: an interaction's topics are many-to-many rows, which a seed row cannot hold as a column, so the seed names

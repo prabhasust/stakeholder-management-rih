@@ -170,10 +170,10 @@
         "privacyNotice": {"$ref": "#/$defs/contentValueLong"},
         "acknowledgementOfCountry": {"$ref": "#/$defs/contentValueLong"},
         "navigation": {
-          "description": "FR-006 table: which roles (F-006 role identifiers) see each navigation item. Exactly 18 rows, one per catalogue item, in catalogue order (checked by the loader and the build). F-033 CR-F033-04 part A raised it from 15 by adding knowledge-sessions and migration, and F-035 CR-F035-05 A (DEC-F035-COORD-01) to 18 by adding the item feed.",
+          "description": "FR-006 table: which roles (F-006 role identifiers) see each navigation item. Exactly 19 rows, one per catalogue item, in catalogue order (checked by the loader and the build). F-033 CR-F033-04 part A raised it from 15 by adding knowledge-sessions and migration, and F-035 CR-F035-05 A (DEC-F035-COORD-01) to 18 by adding the item feed; F-034 CR-07 adds access-report (19).",
           "type": "array",
-          "minItems": 18,
-          "maxItems": 18,
+          "minItems": 19,
+          "maxItems": 19,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -251,7 +251,7 @@
     },
     "navigationItemKey": {
       "type": "string",
-      "enum": ["home", "capture-inbox", "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions", "issues", "positions", "risks", "accountability", "dashboards", "briefings", "data-quality", "admin", "migration", "knowledge-sessions"]
+      "enum": ["home", "capture-inbox", "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions", "issues", "positions", "risks", "accountability", "dashboards", "briefings", "data-quality", "admin", "migration", "knowledge-sessions", "access-report"]
     },
     "valueStatus": {"type": "string", "enum": ["placeholder", "client_value"]},
     "contentValueShort": {

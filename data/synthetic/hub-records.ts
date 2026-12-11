@@ -107,6 +107,14 @@ const KIND_CODES = {
   follow: { prefix: "FOL", guid: "0026" },
   mention: { prefix: "MEN", guid: "0027" },
   "noted-mark": { prefix: "NTD", guid: "0028" },
+  // F-034 (T015): the reference tables and usage tables of CR-03 and CR-04. Item ids of these rows are `PACK-ADM-nnnn`
+  // (admin-items.ts), so the prefix is not used for them; it is kept so every kind has the same shape. 0020 to 0024: F-024
+  // holds 001a and 001b on the base, and F-035 and F-015 stage 001c to 001f (001a to 001e before the base merge).
+  "interaction-type": { prefix: "ITY", guid: "0020" },
+  "rating-value": { prefix: "RTV", guid: "0021" },
+  "weekly-activity": { prefix: "WKA", guid: "0022" },
+  "ai-suggestion": { prefix: "AIS", guid: "0023" },
+  "measure-result": { prefix: "MSR", guid: "0024" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -123,6 +131,8 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "commitment-history": "srih_commitmenthistories",
   "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
   activity: "srih_activities", follow: "srih_follows", mention: "srih_mentions", "noted-mark": "srih_notedmarks",
+  "interaction-type": "srih_interactiontypes", "rating-value": "srih_ratingvalues", "weekly-activity": "srih_weeklyactivities",
+  "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -137,6 +147,8 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "commitment-history": "srih_commitmenthistoryid",
   "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
   activity: "srih_activityid", follow: "srih_followid", mention: "srih_mentionid", "noted-mark": "srih_notedmarkid",
+  "interaction-type": "srih_interactiontypeid", "rating-value": "srih_ratingvalueid", "weekly-activity": "srih_weeklyactivityid",
+  "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid",
 };
 
 function rowId(kind: HubKind, number: number): string {
@@ -263,6 +275,9 @@ const SETTINGS: Array<[string, string, string]> = [
   ["stale.days", "60", "A relationship is stale with no confirmed interaction in this many days (FS 5.4)"],
   // F-021 (FR-013, ADR-F021-07): the default schedule as JSON, which the reminder rule reads: 7 days before, 1 day before,
   // on the day, then every 7 days while overdue (FS 5.4).
+  // F-034 (CR-12, DEC-F034-05): the schedule is 7 days before, 1 day before and on the day. F-021 merged first and its
+  // reminder rule and contract read this object form only, so the row keeps it: `[7,1,0]` days before is `[-7,-1,0]` here
+  // (ASSUMPTION A-T015-01 in implementation-notes.md; a person decides whether F-034's list form replaces it).
   ["commitment.reminders", JSON.stringify({ offsetsDays: [-7, -1, 0], overdueEveryDays: 7 }), "Commitment reminders (FS 5.4)"],
 ];
 

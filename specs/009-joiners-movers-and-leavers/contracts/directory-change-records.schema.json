@@ -1,14 +1,14 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "directory-change-records.schema.json",
-  "title": "Planned directory changes (sys-001-changes.json), pack 2.27.0(raised from 2.5.0 by F-014, DEC-F014-06, to 2.6.0, to 2.7.0 by F-017, CR-F017-05, to 2.8.0 by F-019, CR-F019-06, to 2.9.0 by F-050, to 2.10.0 by F-028, to 2.11.0 by F-051, to 2.12.0 by F-016, to 2.13.0 by F-023, to 2.14.0 by F-041, to 2.15.0 by F-018, to 2.16.0 by F-021 (after F-018 merged first), to 2.17.0 by F-025 (after F-021 merged first), to 2.18.0 by F-026 (after F-025 merged first), to 2.19.0 by F-024 (after F-026 merged first), to 2.20.0 by F-027 (after F-024 merged first), to 2.21.0 by F-037 (after F-027 merged first), to 2.22.0 by F-040 (after F-037 merged first), to 2.23.0 by F-020 (after F-040 merged first), to 2.24.0 by F-033 (after F-020 merged first), and to 2.27.0 by F-035 (after F-033 took 2.24.0, F-015 2.25.0 and F-034 2.26.0))",
+  "title": "Planned directory changes (sys-001-changes.json), pack 2.29.0(raised from 2.5.0 by F-014, DEC-F014-06, to 2.6.0, to 2.7.0 by F-017, CR-F017-05, to 2.8.0 by F-019, CR-F019-06, to 2.9.0 by F-050, to 2.10.0 by F-028, to 2.11.0 by F-051, to 2.12.0 by F-016, to 2.13.0 by F-023, to 2.14.0 by F-041, to 2.15.0 by F-018, to 2.16.0 by F-021 (after F-018 merged first), to 2.17.0 by F-025 (after F-021 merged first), to 2.18.0 by F-026 (after F-025 merged first), to 2.19.0 by F-024 (after F-026 merged first), to 2.20.0 by F-027 (after F-024 merged first), to 2.21.0 by F-037 (after F-027 merged first), to 2.22.0 by F-040 (after F-037 merged first), to 2.23.0 by F-020 (after F-040 merged first), to 2.24.0 by F-033 (after F-020 merged first), to 2.27.0 by F-035 (after F-033 took 2.24.0, F-015 2.25.0 and F-034 2.26.0), and to 2.29.0 by F-034 (after F-035 merged first and F-015 took 2.28.0))",
   "description": "SYN 8 content type 24 as dated records (FR-019). Built by script from the cast and the identity seed (FR-023); no prose. Read by the identity mock's engine intake and by tests. data-model.md §2.",
   "type": "object",
   "additionalProperties": false,
   "required": ["packId", "packVersion", "seedName", "simulated", "generation", "changes"],
   "properties": {
     "packId": {"type": "string", "minLength": 1, "maxLength": 64},
-    "packVersion": {"const": "2.27.0"},
+    "packVersion": {"const": "2.29.0"},
     "seedName": {"const": "sys-001-changes"},
     "simulated": {"const": true},
     "generation": {

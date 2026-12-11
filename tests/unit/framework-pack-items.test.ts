@@ -106,7 +106,9 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // F-033 (merged after F-020) appends its notes pages and workbooks after F-020's items, last again (CR-F033-06), and
     // F-035 (merged after F-033) its activity, follow, mention and noted-mark items (ids PACK-ACT, PACK-FOL, PACK-MEN and
     // PACK-NTD) after those. F-035's are taken off the end first, then F-033's; every item before them keeps its position.
-    const allBuiltItems = builtLocalPack().pack.items;
+    // F-034 (merged after F-035) then adds its administration items (PACK-ADM-nnnn, FR-033), last of all, so they are
+    // set aside before that.
+    const allBuiltItems = builtLocalPack().pack.items.filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId));
     let f035Count = 0;
     while (isActivityRow(allBuiltItems[allBuiltItems.length - 1 - f035Count])) f035Count += 1;
     expect(f035Count, "F-035's activity items are the last items").toBeGreaterThan(0);

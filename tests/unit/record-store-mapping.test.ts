@@ -7,7 +7,7 @@ import { loadContract } from "../../connectors/record-store/contract";
 import {
   classOf, entitySetOf, fromRow, tableOfEntitySet, toWriteBody, vendorColumnOf,
 } from "../../connectors/record-store/mapping";
-import { SECURITY_TABLE_NAMES, CAPTURE_TABLE_NAMES, TABLE_FIELDS, TABLE_NAMES, type TableName } from "../../packages/canonical-model/types";
+import { ADMIN_TABLE_NAMES, SECURITY_TABLE_NAMES, CAPTURE_TABLE_NAMES, TABLE_FIELDS, TABLE_NAMES, type TableName } from "../../packages/canonical-model/types";
 import { loadTableSchema, mergedProperties } from "../../packages/canonical-model/schemas";
 
 const SEVEN_CLASSES = ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"];
@@ -31,19 +31,20 @@ function sampleValue(table: TableName, field: string): unknown {
 }
 
 describe("T-MAP-01 every table is mapped", () => {
-  it("knows the entity set of each of the 37 tables, and the table of each entity set", () => {
+  it("knows the entity set of each of the 39 tables, and the table of each entity set", () => {
     // The 25 tables of FS section 5.2, F-023's three that hang from a risk (CR-F023-01), F-021's commitment history
     // (CR-F021-01), F-024's document link and document history (CR-F024-01 part B) and F-027's saved views (CR-F027-01).
-    // F-033 adds the session proposal table (CR-F033-01), which makes 33, and F-035 its four: activity, follow, mention
-    // and noted mark (CR-F035-01), which makes 37.
-    expect(TABLE_NAMES).toHaveLength(37);
+    // F-033 adds the session proposal table (CR-F033-01), which makes 33, F-035 its four: activity, follow, mention
+    // and noted mark (CR-F035-01), which makes 37, and F-034 its two reference tables, interaction type and rating
+    // value (CR-03), which makes 39.
+    expect(TABLE_NAMES).toHaveLength(39);
     for (const table of TABLE_NAMES) expect(tableOfEntitySet(entitySetOf(table)), table).toBe(table);
   });
 
   it("agrees with the contract on which tables exist", () => {
     const sets = Object.keys(((loadContract().document.components.schemas.Record as Record<string, unknown>)["x-schema-by-entity-set"]) as object);
-    // The 32 business tables, the four security tables F-008 adds (CR-F008-03) and F-018's four (CR-F018-01).
-    expect([...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES].map((table) => entitySetOf(table)).sort()).toEqual(sets.sort());
+    // The 34 business tables, the four security tables F-008 adds (CR-F008-03), F-018's four (CR-F018-01) and F-034's two (CR-04).
+    expect([...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES, ...ADMIN_TABLE_NAMES].map((table) => entitySetOf(table)).sort()).toEqual(sets.sort());
   });
 });
 

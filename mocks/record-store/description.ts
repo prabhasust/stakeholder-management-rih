@@ -67,6 +67,13 @@ const RULES: MockRule[] = [
   // F-015 RS-31 and F-034 RS-32 to RS-35; the F-035 rules were RS-25 and RS-26, then RS-29 and RS-30).
   { ruleId: "RS-36", summary: "Rows of srih_activities and srih_mentions are created and read only: every change, archive and delete is refused with 403, for every user. A row of srih_follows, srih_mentions or srih_notedmarks takes the scope and sensitivity of its record (RS-02)." },
   { ruleId: "RS-37", summary: "A row of srih_follows, srih_mentions or srih_notedmarks is seen only by the hub users its party columns name; for anyone else it is as missing (404, left out of lists, search and counts), before scope and level are judged. A create names the caller in its first party column or is answered as missing." },
+  // F-034 CR-03, CR-04. The plan named these RS-20 to RS-23; those ids were taken, so F-034 uses the next free ones:
+  // RS-32 to RS-35 since the base merge (RS-25 to RS-28 before it; F-024 and F-020 hold those, and F-033, F-035 and
+  // F-015 take RS-29 to RS-31).
+  { ruleId: "RS-32", summary: "Nothing is deleted from a reference table, by any caller: a delete is refused with 403 and the value is retired instead." },
+  { ruleId: "RS-33", summary: "A code on an interaction (type, sentiment) or an assessment (sentiment, status rating) must name an active row of its reference table; a retired row is refused with the RS-07 wording. The row's internalOnly decides whether a type needs an external person (FS-DM-02)." },
+  { ruleId: "RS-34", summary: "Rows of srih_measureresults are created and read only: every change, archive and delete is refused with 403, for every user." },
+  { ruleId: "RS-35", summary: "No user token reads or writes srih_weeklyactivities; the backend service identity only creates a mark (If-None-Match: *, a repeat is 412) and may count them; no update and no delete." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.

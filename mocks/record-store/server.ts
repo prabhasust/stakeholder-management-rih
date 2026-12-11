@@ -25,8 +25,8 @@ import { readAuditedChangeHistory, searchOperation, readChangeHistory } from "./
 import { listAccessLogEntries } from "./access-log-list";
 import { hasHiddenLinks } from "./hidden-links";
 import {
-  associateRecords, countRecordsByScope, createAccessLogEntry, deleteRecord, disassociateRecords, listRecords, listRelated, readRecord,
-  writeRecord, type AccessLogCaller,
+  associateRecords, countRecordsByScope, createAccessLogEntry, createWeeklyActivity, deleteRecord, disassociateRecords, listRecords,
+  listRelated, readRecord, WEEKLY_ACTIVITY_ENTITY_SET, writeRecord, type AccessLogCaller,
 } from "./operations";
 import { API_BASE, type OperationContext } from "./operation-context";
 import { accessLogChangeRefusal } from "./record-rules";
@@ -429,6 +429,17 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
         store, isServiceIdentity, writerId: isServiceIdentity ? RECORDS_SERVICE_WRITER_ID : "", origin, groupIds: user?.groupIds,
       };
       return finish(logOperation.run(caller, body, url.searchParams));
+    }
+    // F-034 RS-35: no user token touches usage marks, whatever the route or method.
+    if (user && entitySet === WEEKLY_ACTIVITY_ENTITY_SET) {
+      return finish(forbiddenReply("SRIH:RS-35:srih_mark Usage marks are written and counted by the backend service only."));
+    }
+    // F-034 RS-35: the one record write the service identity makes is the create of a usage mark.
+    const markId = isServiceIdentity && operation?.name === "writeRecord" && entitySet === WEEKLY_ACTIVITY_ENTITY_SET
+      ? RECORD_ROUTE.exec(url.pathname)?.[2]?.toLowerCase() : undefined;
+    if (markId !== undefined) {
+      const caller: AccessLogCaller = { store, isServiceIdentity, writerId: RECORDS_SERVICE_WRITER_ID, origin };
+      return finish(createWeeklyActivity(caller, markId, body, request.headers));
     }
     // The service identity reads no record (constitution 1.2.0 P6): every user route refuses it.
     if (!user || !operation) {

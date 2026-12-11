@@ -57,7 +57,8 @@ function sampleValue(name: string, schema: Json): string {
 
 /** The seeded user, by role, a backend operation is called as: one allowed to use it. */
 function roleFor(path: string): string {
-  if (path.startsWith("/api/v1/access/settings") || path.includes("/scope-change")) return "hub_administrator";
+  // F-034 T-APRB-01: the administration doors are called as the hub administrator, the one role they allow.
+  if (path.startsWith("/api/v1/access/settings") || path.startsWith("/api/v1/admin/") || path.includes("/scope-change")) return "hub_administrator";
   if (path.startsWith("/api/v1/access-log")) return "compliance_reviewer";
   if (path.startsWith("/v1/elevation-requests") || path.startsWith("/v1/security")) return "support_admin";
   return "engager";
@@ -140,6 +141,11 @@ describe("TS-05 door inventory of the started system", () => {
     expect(checked).toBeGreaterThan(0);
     expect(findings.map((finding) => `${finding.operation} → ${finding.status} ${finding.why}`)).toEqual([]);
   }, 120_000);
+
+  it("fr_032 the administration contract is served, so the inventory above calls every F-034 operation (T-APRB-01)", () => {
+    const served = SERVED_CONTRACTS.filter((contract) => contract.feature === "F-034").map((contract) => contract.path);
+    expect(served).toEqual(["specs/034-administration/contracts/admin-bff.openapi.yaml"]);
+  });
 
   it("fr_028 no F-013 operation creates, changes or archives a record", async () => {
     const records = loadContractFile("specs/013-record-screens-framework/contracts/records-bff.openapi.yaml");

@@ -46,6 +46,8 @@ import type { RegisterDoorOutcome, RegisterReplies } from "./api/register-door-c
 import { serveRiskDoor } from "./api/risk-door-registry";
 import { riskOperationTakesBody, riskRouteOf, type RiskDoorServices } from "./api/risk-doors";
 import { serveRelationshipDoor } from "./api/relationship-door-registry";
+import { adminOperationTakesBody, adminOperationTakesQuery, adminRouteOf, serveAdminDoor, type AdminDoorServices } from "./admin/admin-routes";
+import { holdsBusinessRole, type UsageMarker } from "./admin/usage-marks";
 import { relationshipOperationTakesBody, relationshipRouteOf, type RelationshipDoorServices } from "./api/relationship-doors";
 import { serveCommitmentDoor } from "./api/commitment-door-registry";
 import { activityOperationTakesBody, activityRouteOf, serveActivityDoor, type ActivityDoorServices } from "./api/activity-doors";
@@ -152,6 +154,11 @@ export interface BackendOptions {
    * without the outbox, the ask route answers 503 and nothing is sent (fail closed).
    */
   assistant?: AssistantServices;
+  /**
+   * F-034 (D-10): writes the `opened` usage mark after a business-role holder's `GET /api/me` is answered. Absent, no mark is
+   * written and the reply is the same.
+   */
+  usageMarker?: UsageMarker;
   /** F-008's security-event outbox, where the assistant's `ai.query` events go (closes the outbox gap). */
   securityEvents?: SecurityEventOutbox;
   /** F-041: what the SaaS routes need. Without it they answer 503 and nothing leaves the hub (fail closed). */
@@ -272,6 +279,8 @@ const INTERACTIONS_PATH = "/api/v1/interactions";
 // `removed`, `source-documents` and `types` are their own operations, not the id of an interaction.
 const INTERACTION_ONE_PATH = /^\/api\/v1\/interactions\/(?!removed$|source-documents$|types$)([^/]+)$/;
 const MAX_INTERACTION_BODY_CHARACTERS = 32_000;
+/** F-034 CR-06: a reorder names up to 200 values with a version each, so its body may be 24,000 characters; every other register body stays at 4,000. */
+const MAX_REORDER_BODY_CHARACTERS = 24_000;
 // confirmInteraction takes no body (a body is refused), so it is a route of its own, outside BODY_ROUTES.
 const INTERACTION_CONFIRM_PATH = /^\/api\/v1\/interactions\/([^/]+)\/confirm$/;
 // The two source reads (T029): "View source" for one interaction, and the documents a source may be chosen from.
@@ -307,7 +316,8 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "commitment-read" | "commitment-write" | "document-read" | "document-write" | "accountability-read" | "saas-send" | "saas-changes" | "saas-health"
   | "capture-read" | "capture-query" | "capture-write" | "relationship-read" | "relationship-write" | "dashboards" | "dashboard-export"
   | "personal-view-read" | "personal-view-write" | "personal-view-delete" | "area-read" | "area-query" | "area-write"
-  | "activity-read" | "activity-write";
+  | "activity-read" | "activity-write"
+  | "admin-read" | "admin-query" | "admin-write";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -345,6 +355,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-025's relationship doors, split the same way.
   const relationshipRoute = relationshipRouteOf(method, path);
   if (relationshipRoute) return relationshipOperationTakesBody(relationshipRoute.operation) ? "relationship-write" : "relationship-read";
+  // F-034's administration doors: a write takes a body, the usage report takes a query, the others neither.
+  const adminRoute = adminRouteOf(method, path);
+  if (adminRoute) return adminOperationTakesBody(adminRoute.operation) ? "admin-write" : adminOperationTakesQuery(adminRoute.operation) ? "admin-query" : "admin-read";
   // F-021's commitment doors, split the same way.
   // F-024 T042: the document doors, split the same way.
   const documentRoute = documentRouteOf(method, path);
@@ -385,7 +398,7 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
 const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
-  "capture-write", "document-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write",
+  "capture-write", "document-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "admin-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
 const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write"];
@@ -400,7 +413,7 @@ const MAX_UPLOAD_BODY_CHARACTERS = 5_600_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = [
   "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "accountability-read", "saas-changes",
-  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read",
+  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read", "admin-query",
 ];
 /** A saved view holds up to 20 filters of up to 200 characters each. */
 const MAX_PERSONAL_VIEW_BODY_CHARACTERS = 8_000;
@@ -476,6 +489,7 @@ export function createBackendServer(options: BackendOptions): Server {
   const riskReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const commitmentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const relationshipReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const adminReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const captureReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const documentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const viewReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
@@ -590,6 +604,7 @@ export function createBackendServer(options: BackendOptions): Server {
           : apiRoute === "relationship-write" ? MAX_RELATIONSHIP_BODY_CHARACTERS
           : apiRoute === "personal-view-write" ? MAX_PERSONAL_VIEW_BODY_CHARACTERS
           : apiRoute === "area-write" ? areaRouteOf(request.method, url.pathname)?.bodyLimit ?? MAX_SETTINGS_BODY_CHARACTERS
+          : registerRouteOf(request.method, url.pathname)?.operation === "reorderReferenceValues" ? MAX_REORDER_BODY_CHARACTERS
           : captureRouteOf(request.method, url.pathname)?.bodyLimit ?? MAX_SETTINGS_BODY_CHARACTERS;
       const read = await readJsonBody(request, limit);
       // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
@@ -612,7 +627,12 @@ export function createBackendServer(options: BackendOptions): Server {
     }
 
     authLog.write({ eventType: "sign_in.succeeded", outcome: "succeeded", requestId, objectId: outcome.claims.oid, mode: profile.mode });
-    if (apiRoute === "me") return sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
+    if (apiRoute === "me") {
+      sendSignedInUser(response, buildSignedInUser(outcome.claims, outcome.roles, profile), requestId);
+      // D-10: after the reply, so the mark can neither change it nor delay it. It is not waited for and never throws.
+      if (options.usageMarker && holdsBusinessRole(outcome.roles)) void options.usageMarker.markOpened(outcome.claims.oid);
+      return;
+    }
     if (!access) return sendProblem(response, "unavailable", requestId);
 
     if (apiRoute === "saas-send" || apiRoute === "saas-changes" || apiRoute === "saas-health") {
@@ -824,6 +844,19 @@ export function createBackendServer(options: BackendOptions): Server {
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
+    if (apiRoute === "admin-read" || apiRoute === "admin-query" || apiRoute === "admin-write") {
+      const services: AdminDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: adminReplies, now: () => options.membership.clock.now(),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = adminRouteOf(request.method, url.pathname)!;
+      const served = await serveAdminDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      // The admin contract answers a stale If-Match with 412 (DEC-F034-17); a reused Idempotency-Key names itself and stays 409.
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: field === undefined ? 412 : undefined });
     }
     if (apiRoute === "relationship-read" || apiRoute === "relationship-write") {
       const services: RelationshipDoorServices = {

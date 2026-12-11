@@ -145,9 +145,17 @@ export function referenceRowOf(row: StoredRecord): ReferenceRow {
     id: row.id,
     version: String(row.version ?? ""),
     name: typeof row.name === "string" ? row.name : null,
-    parent: typeof row.parent === "string" ? row.parent : null,
+    // A stakeholder group names its parent in `parentGroup`; a category or topic in `parent`.
+    parent: typeof row.parent === "string" ? row.parent : typeof row.parentGroup === "string" ? row.parentGroup : null,
     active: row.active !== false,
     ...(row.side === "stakeholder" || row.side === "client" ? { side: row.side } : {}),
+    // F-034 CR-06: the other columns of the nine lists, present only on the rows that have them.
+    ...(typeof row.description === "string" ? { description: row.description } : {}),
+    ...(typeof row.order === "number" ? { order: row.order } : {}),
+    ...(typeof row.liveFromRelease === "string" ? { liveFromRelease: row.liveFromRelease as "F" | "MVP" | "R2" | "R3" } : {}),
+    ...(typeof row.internalOnly === "boolean" ? { internalOnly: row.internalOnly } : {}),
+    ...(typeof row.code === "string" ? { code: row.code } : {}),
+    ...(typeof row.scale === "string" ? { scale: row.scale } : {}),
   };
 }
 

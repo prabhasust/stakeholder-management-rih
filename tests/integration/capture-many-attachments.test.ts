@@ -8,6 +8,7 @@ import {
   alertReasonsFor, belowHttp, letterMessageId, MINUTE, openedLetterEmail, waitingRowsOf, type Row,
 } from "../support/capture-attachments";
 import { confirmBodyOf, firstOf } from "../support/capture-calls";
+import { f034RowIdsOf } from "../support/f034-admin-rows";
 import { activeRole, externalPersonOf, internalPersonOf, seededTopics } from "../support/interaction-writes";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -38,16 +39,20 @@ async function startAgain(): Promise<void> {
   system.changeMailMessage(owner(), letterMessageId(), (message) => { message.attachments = structuredClone(seededFiles); });
 }
 
-/** 27 links and every active topic (the pack has 6; the door takes 10). */
+/**
+ * 27 links and every active topic of the earlier pack (it has 6; the door takes 10). F-034, merged after F-018, adds four
+ * topics of its own (FR-033, data-model.md section 11); they are left out by id, so the set sizes below stay the same.
+ */
 function mostLinks() {
   const others: string[] = [];
   for (let index = 0; index < 26; index += 1) others.push(externalPersonOf(owner(), others).id);
+  const f034Topics = f034RowIdsOf("srih_topics", "srih_topicid");
   return {
     people: [
       ...others.map((person) => ({ person, role: activeRole("stakeholder").id })),
       { person: internalPersonOf(owner()).id, role: activeRole("client").id },
     ],
-    topics: seededTopics().filter((topic) => topic.active).slice(0, 10).map((topic) => topic.id),
+    topics: seededTopics().filter((topic) => topic.active && !f034Topics.has(topic.id)).slice(0, 10).map((topic) => topic.id),
   };
 }
 

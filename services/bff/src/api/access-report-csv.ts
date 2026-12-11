@@ -7,7 +7,7 @@ import type { AccessLogEntryView } from "../access/access-log-query";
 /** The contract's AccessLogEntry properties, in its order. */
 export const REPORT_COLUMNS: ReadonlyArray<keyof AccessLogEntryView> = [
   "id", "time", "user", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds", "partNumber", "partCount",
-  "page", "documentsHeld", "recordCount", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope", "newScope",
+  "page", "documentsHeld", "recordCount", "fieldNames", "settingKey", "oldValue", "newValue", "oldValueHash", "newValueHash", "oldScope", "newScope",
   "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "queryRecord", "queryFrom", "queryTo", "entriesReturned",
   "detail",
 ];

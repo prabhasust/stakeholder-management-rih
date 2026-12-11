@@ -145,6 +145,12 @@ describe("t_seed_07 nothing else changes", () => {
   // F-035, merged after F-033, re-records the same way, after diffing each against the base 25cb7a50c: sys-006 adds only its
   // activity, follow, mention and noted-mark rows, the feed canary interaction and its commitment history rows 8101 to 8105;
   // sys-008 adds only the feed canary interaction; sys-001 and sys-001-changes differ only in GEN-031 and GEN-009-R21.
+  // F-034, merged with the base after F-035, re-records the same way (DEC-F034-COORD-08), after diffing each against that
+  // base: sys-006 only adds its 91 administration items PACK-ADM-0001 to 0091 (FR-033, tests/support/f034-admin-rows.ts),
+  // every base row unchanged and in order; sys-008 keeps every base row by content and adds three report rows made from
+  // them (one interaction, one link, one commitment), its RPT item ids renumbering after the first; sys-001 and
+  // sys-001-changes differ only in the generation and review ids (GEN-032 and GEN-009-R22). Every other fingerprint and
+  // volume is unchanged.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {
