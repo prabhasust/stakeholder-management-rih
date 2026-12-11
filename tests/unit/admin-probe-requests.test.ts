@@ -15,6 +15,9 @@ describe("the probe's reference-values door (DEC-F034-23)", () => {
     });
     const referenceAsks = asked.filter((path) => path.includes("/register/reference-values/"));
     expect(referenceAsks).toContain("/api/v1/register/reference-values/category?pageSize=100");
-    expect(referenceAsks.some((path) => path.includes("includeRetired"))).toBe(false);
+    // The rule is for the category list every probe user asks. The admin-reference-retired door (T038) asks retired
+    // role values on purpose, for an administrator with the configuration right, so it is not part of this check.
+    const categoryAsks = referenceAsks.filter((path) => path.includes("/reference-values/category"));
+    expect(categoryAsks.some((path) => path.includes("includeRetired"))).toBe(false);
   });
 });
