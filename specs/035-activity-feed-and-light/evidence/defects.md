@@ -25,4 +25,14 @@ Pictures: `npm run test:e2e:shots-activity` (spec `tests/e2e/activity-screenshot
 
 The gap above the "Records you follow" link (row 2) is unchanged and still open for a person; the link is now a second way in, as the navigation item is built.
 
-**Still not pictured (GAP):** the empty feed (M-01; the key holds no user with an empty feed), empty-after-stop, the picker with a colleague who could not be reached (the not-sent words), and the "Noted by" lines seen by an item's author. T073 and T074 are therefore **not ticked**.
+## Round 3 (11 Dec 2026)
+
+**Observed:** `npm run test:e2e:shots-activity` — 15 passed, 0 skipped. The three gaps are now pictured, each at 1440 and 390, opened and compared with `contracts/activity-screens-ui.md`:
+
+| # | Picture | What was seen | Action |
+|---|---|---|---|
+| 10 | `feed-empty-*` | M-01 words "Nothing has changed on the records you follow or own in the last 30 days." with the link "Find a stakeholder to follow". The key has no user with an empty feed, so the spec sends the real reply with `items` emptied (a route in the test; every other field is the backend's). | As specified; none. |
+| 11 | `colleague-picker-not-sent-*` | After Send, the dialog shows "The mention can't be sent to <name>." with no reason (FR-016) and a Close button. The spec moves the colleague from `sent` to `notSent` in the real reply. | As specified; none. |
+| 12 | `noted-by-author-*` | "Noted by" under the card's actions, a list line "<name>, <date>". The key has no seeded note by a colleague, so the spec gives one update a synthetic `notedBy` line in the real reply. | As specified; none. |
+
+Pictures 10 to 12 use a changed reply because the seed holds no such case; they show how the screen draws the reply, not the backend's decision (that is proved by the system tests). "Empty-after-stop" is the same screen as picture 10 and is not taken again. The gap above "Records you follow" (row 2) stays open for a person; it is the page frame's spacing, a shared part.

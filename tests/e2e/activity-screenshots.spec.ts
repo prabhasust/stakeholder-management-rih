@@ -71,16 +71,38 @@ test("feed with a filter chosen, stated in words", async ({ page }) => {
   await shoot(page, "feed-filter-chosen");
 });
 
+const FEED_DOOR = "**/api/v1/activity/feed?*";
+
 test("feed empty (M-01)", async ({ page }) => {
   const user = quietUser();
-  test.skip(user === undefined, "The key has no user with an empty feed.");
-  await signIn(page, user!);
+  await signIn(page, user ?? busyUser());
+  // The key holds no user with an empty feed, so the real reply is sent with its list emptied: every other field is the backend's.
+  if (user === undefined) {
+    await page.route(FEED_DOOR, async (route) => {
+      const reply = await route.fetch();
+      await route.fulfill({ response: reply, json: { ...(await reply.json()), items: [], nextCursor: null } });
+    });
+  }
   await moveTo(page, "/feed");
   await expect(page.getByTestId("feed-empty")).toBeVisible({ timeout: 20_000 });
   await shoot(page, "feed-empty");
 });
 
-const FEED_DOOR = "**/api/v1/activity/feed?*";
+test("noted by, as the author of an update sees it", async ({ page }) => {
+  await signIn(page, busyUser());
+  // The real reply, with one update given a synthetic "noted by" line: the key has no seeded note by a colleague.
+  await page.route(FEED_DOOR, async (route) => {
+    const reply = await route.fetch();
+    const body = await reply.json();
+    const update = body.items.find((item: { itemKind: string }) => item.itemKind !== "mention");
+    if (update !== undefined) update.notedBy = [{ colleague: { id: "00000000-0000-4000-8000-000000000001", displayName: "Sample Colleague" }, notedOn: "2026-12-01T00:00:00Z" }];
+    await route.fulfill({ response: reply, json: body });
+  });
+  await moveTo(page, "/feed");
+  const notedBy = page.getByTestId("noted-by").first();
+  await expect(notedBy).toBeVisible({ timeout: 20_000 });
+  await shoot(page, "noted-by-author", notedBy);
+});
 
 test("feed error (M-05): the backend does not answer", async ({ page }) => {
   await signIn(page, busyUser());
@@ -185,4 +207,24 @@ test("record activity tab, follow control and picker", async ({ page }) => {
   await expect(page.getByTestId("mention-dialog")).toBeVisible();
   await page.getByTestId("mention-dialog").getByRole("combobox").fill("er"); // the search takes 2 to 100 characters
   await shoot(page, "colleague-picker-open");
+});
+
+test("colleague picker: one colleague could not be reached (not sent)", async ({ page }) => {
+  const { user, id } = anOrganisationAndReader();
+  await signIn(page, user);
+  await moveTo(page, `/stakeholders/organisations/${id}`);
+  await untilReadable(page, page.getByRole("button", { name: /^(Follow|Following)$/ }));
+  await page.getByRole("button", { name: "Mention a colleague" }).click();
+  const dialog = page.getByTestId("mention-dialog");
+  await dialog.getByRole("combobox").fill("er");
+  await dialog.getByRole("option").first().click();
+  // The real reply with the colleague moved from sent to notSent, which is what the backend says when they may not open the record.
+  await page.route("**/api/v1/activity/records/*/*/mentions", async (route) => {
+    const reply = await route.fetch();
+    const body = await reply.json();
+    await route.fulfill({ response: reply, json: { ...body, sent: [], notSent: [...body.notSent, ...body.sent] } });
+  });
+  await dialog.getByRole("button", { name: "Send" }).click();
+  await expect(dialog.getByTestId("mention-result")).toBeVisible({ timeout: 20_000 });
+  await shoot(page, "colleague-picker-not-sent");
 });
