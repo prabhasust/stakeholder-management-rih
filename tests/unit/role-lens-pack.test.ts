@@ -182,6 +182,12 @@ describe("TS-22 the step's interactions and links (FR-018 items 1, 2, 6, 7)", ()
       if (entitySet(form) === "srih_aisuggestions") expect(people.has(String(form._srih_suggestedperson_value)), item.itemId).toBe(true);
     }
   });
+
+  it("fr_018 no item of the step is a source of F-019's six-week answer, so that answer keeps its source count (DEC-F015-COORD-05)", () => {
+    const questions = (JSON.parse(readFileSync("data/synthetic/seeds/sys-009.json", "utf8")) as { questionSet: Array<{ questionKind: string; sourceReferences: string[] }> }).questionSet;
+    const sixWeekSources = questions.find((question) => question.questionKind === "six-week")!.sourceReferences;
+    expect(sixWeekSources.filter((itemId) => stepIds().has(itemId))).toEqual([]);
+  });
 });
 
 describe("TS-22 the counts, each naming the set it covers (FR-020; SYN-CHK-08, SYN-CHK-15, SYN-CHK-16)", () => {

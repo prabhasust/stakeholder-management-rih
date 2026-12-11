@@ -1,5 +1,5 @@
 {
-  "_comment": "F-015 role lens: the cases of FR-018 as data (T010, T011). Every invented value below (the placeholder client role name, subjects, summaries) was written by the coding agent under WVR-002 and is recorded in the writing audit. Nothing here is a real name, place or identifier.",
+  "_comment": "F-015 role lens: the cases of FR-018 as data (T010, T011). Every invented value below (the placeholder client role name, subjects, summaries) was written by the coding agent under WVR-002 and is recorded in the writing audit. Nothing here is a real name, place or identifier. DEC-F015-COORD-05: no added link goes on a meeting of the F-019 six-week answer (the last 42 days), so that answer cites none of these items: RL-ROLES-ON-TYPES and RL-CLIENT-ROLES pick meetings older than 42 days, and the Retail-facing restricted canary record of RL-SCOPE-SPREAD is a risk, because the only such interaction is a six-week meeting.",
   "firstNumber": 10001,
   "daysBeforeT": 9,
   "placeholderClientRole": { "name": "Account liaison (placeholder)", "description": "PLACEHOLDER second client role until FS open item O2 is decided (A-03, FR-018 item 3)", "order": 2 },
@@ -76,7 +76,7 @@
     {
       "caseKey": "RL-ROLES-ON-TYPES", "fr018Item": 1, "kind": "one-record-per-type",
       "records": [
-        { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 7 },
+        { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 13 },
         { "type": "commitment", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
         { "type": "issue", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
         { "type": "risk", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
@@ -105,7 +105,7 @@
       "links": [{ "person": "NG0", "role": "Owner" }, { "person": "NG0", "role": "Policy setter" }, { "person": "NG0", "role": "Regulator" }]
     },
     { "caseKey": "RL-CLIENT-ROLES", "fr018Item": 3, "kind": "client-roles-on-internal-people",
-      "records": [{ "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 8 },
+      "records": [{ "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 14 },
                   { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 9 }],
       "links": [{ "person": "internal", "role": "Account liaison (placeholder)" }]
     },
@@ -119,7 +119,7 @@
         { "record": { "type": "interaction", "status": "confirmed", "scope": "network", "sensitivity": "restricted", "pick": 0 }, "person": "NG0", "role": "Regulator" },
         { "record": { "type": "interaction", "status": "confirmed", "scope": "retail-facing", "sensitivity": "general", "pick": 0 }, "person": "RG0", "role": "Regulator" },
         { "record": { "type": "interaction", "status": "confirmed", "scope": "retail-facing", "sensitivity": "sensitive", "pick": 0 }, "person": "RG0", "role": "Regulator" },
-        { "record": { "type": "interaction", "status": "confirmed", "scope": "retail-facing", "sensitivity": "restricted", "pick": 0 }, "person": "RG0", "role": "Regulator", "canary": true }
+        { "record": { "type": "risk", "scope": "retail-facing", "sensitivity": "restricted", "pick": 0, "canary": true }, "person": "RG0", "role": "Regulator", "canary": true }
       ]
     },
     { "caseKey": "RL-HIDDEN-ONLY-LINK", "fr018Item": 5, "kind": "only-regulator-link-is-hidden",
