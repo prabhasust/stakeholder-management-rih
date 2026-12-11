@@ -32,3 +32,11 @@ created; row security for party-only rows; no update or delete on `srih_activiti
 ## Certification
 
 No change to live-mode readiness; certification for live is a person's, in a client environment (NFR-INT-12).
+
+## As built (T081, 11 Dec 2026)
+
+- **Observed:** no CON-08 port operation was added; the four tables are read and written through the operations in the table above, and the
+  contract file gained the four table schemas (T001, T009; listed in `implementation-notes.md`, "Plan documents updated").
+- **Observed:** CON-02 and CON-04 are not called by any F-035 code; `tests/integration/activity-nothing-leaves.test.ts` and
+  `tests/integration/activity-offline.test.ts` pass (no outside call; loopback only).
+- Unchanged: live mode stays refused; sandbox items for a person (OI-F035-02) are still open.

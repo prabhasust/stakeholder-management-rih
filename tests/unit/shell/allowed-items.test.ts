@@ -13,7 +13,8 @@ const rows = (JSON.parse(readFileSync("tests/fixtures/environment-profiles/simul
 }).shell.navigation;
 
 const BUSINESS_ITEMS = [
-  "my-commitments", "stakeholders", "organisations", "priority-map", "interactions",
+  // "feed" (F-035 CR-F035-05 B) is listed for the six roles that view business records.
+  "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions",
   "issues", "positions", "risks", "accountability", "dashboards", "briefings",
 ];
 

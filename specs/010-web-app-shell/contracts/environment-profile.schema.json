@@ -170,10 +170,10 @@
         "privacyNotice": {"$ref": "#/$defs/contentValueLong"},
         "acknowledgementOfCountry": {"$ref": "#/$defs/contentValueLong"},
         "navigation": {
-          "description": "FR-006 table: which roles (F-006 role identifiers) see each navigation item. Exactly 15 rows, one per catalogue item, in catalogue order (checked by the loader and the build).",
+          "description": "FR-006 table: which roles (F-006 role identifiers) see each navigation item. Exactly 16 rows, one per catalogue item, in catalogue order (checked by the loader and the build). 16 since F-035 CR-F035-05 A (DEC-F035-COORD-01): the item feed.",
           "type": "array",
-          "minItems": 15,
-          "maxItems": 15,
+          "minItems": 16,
+          "maxItems": 16,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -251,7 +251,7 @@
     },
     "navigationItemKey": {
       "type": "string",
-      "enum": ["home", "capture-inbox", "my-commitments", "stakeholders", "organisations", "priority-map", "interactions", "issues", "positions", "risks", "accountability", "dashboards", "briefings", "data-quality", "admin"]
+      "enum": ["home", "capture-inbox", "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions", "issues", "positions", "risks", "accountability", "dashboards", "briefings", "data-quality", "admin"]
     },
     "valueStatus": {"type": "string", "enum": ["placeholder", "client_value"]},
     "contentValueShort": {

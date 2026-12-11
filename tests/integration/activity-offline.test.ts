@@ -10,7 +10,7 @@ import { blockOutboundNetwork } from "../support/block-outbound-network";
 
 const RUNS: ReadonlyArray<[string, readonly string[]]> = [
   ["the unit, contract, integration and security suites", ["tests/unit/activity-", "tests/contract/activity-", "tests/contract/record-store-f035", "tests/integration/activity-", "tests/security/activity-"]],
-  ["the first half of the system suites", ["tests/system/access-probe-activity", "tests/system/activity-a", "tests/system/activity-c", "tests/system/activity-d", "tests/system/activity-f"]],
+  ["the first half of the system suites", ["tests/system/access-probe-activity", "tests/system/activity-a", "tests/system/activity-b", "tests/system/activity-c", "tests/system/activity-d", "tests/system/activity-f"]],
   ["the second half of the system suites", ["tests/system/activity-m", "tests/system/activity-n", "tests/system/activity-p", "tests/system/activity-r", "tests/system/activity-s", "tests/system/activity-w"]],
 ];
 

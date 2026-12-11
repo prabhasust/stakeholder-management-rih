@@ -6,6 +6,8 @@ export const NAVIGATION_ICONS: Record<NavigationItemKey, IconName> = {
   home: "home",
   "capture-inbox": "inbox",
   "my-commitments": "commitments",
+  // ASSUMPTION: the existing "list" icon stands for the feed; a new icon would be a design-system change (not in T043).
+  feed: "list",
   stakeholders: "people",
   organisations: "organisations",
   "priority-map": "map",

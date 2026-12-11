@@ -101,15 +101,15 @@
     { "label": "A53", "case": "FEED-8-2", "record": "retPerson", "change": "details-updated", "days": 2, "at": "15:00", "actor": "retailTwo", "fieldNames": ["branch"] },
     { "label": "A54", "case": "FEED-8-5", "record": "netPerson", "change": "details-updated", "days": 1, "at": "16:00", "actor": "ownerB", "fieldNames": ["workEmail", "workPhone"] },
     { "label": "A55", "case": "FEED-5-3", "record": "personSteward", "change": "created", "days": 12, "at": "08:30", "actor": "ownerB" },
-    { "label": "A56", "case": "FEED-5-2", "record": "orgSecondary", "change": "details-updated", "days": 10, "at": "08:40", "actor": "ownerB", "fieldNames": ["name"] }
+    { "label": "A56", "case": "FEED-5-2", "record": "orgSecondary", "change": "details-updated", "days": 10, "at": "08:40", "actor": "ownerB", "fieldNames": ["name"] },
+    { "label": "A57", "case": "FEED-3-3", "record": "deletedCommitment", "change": "archived", "days": 3, "at": "00:00", "actor": "ownerB" }
   ],
   "history": [
     { "label": "H01", "case": "FEED-1-6", "record": "netCommitment", "field": "status", "from": null, "to": "open", "days": 26, "at": "00:00", "by": "ownerB" },
     { "label": "H02", "case": "FEED-1-6", "record": "netCommitment", "field": "status", "from": "open", "to": "in-progress", "days": 8, "at": "00:00", "by": "ownerA" },
     { "label": "H03", "case": "FEED-1-6", "record": "netCommitment", "field": "due-date", "from": "2026-12-14", "to": "2026-12-21", "days": 7, "at": "00:00", "by": "ownerB" },
     { "label": "H04", "case": "FEED-1-6", "record": "netCommitment", "field": "owner", "from": "ownerC", "to": "ownerA", "days": 6, "at": "00:00", "by": "ownerB" },
-    { "label": "H05", "case": "FEED-1-6", "record": "retCommitment", "field": "status", "from": "open", "to": "in-progress", "days": 5, "at": "00:00", "by": "retailOwner" },
-    { "label": "H06", "case": "FEED-3-3", "record": "deletedCommitment", "field": "status", "from": "open", "to": "cancelled", "days": 3, "at": "00:00", "by": "ownerB" }
+    { "label": "H05", "case": "FEED-1-6", "record": "retCommitment", "field": "status", "from": "open", "to": "in-progress", "days": 5, "at": "00:00", "by": "retailOwner" }
   ],
   "follows": [
     { "case": "FEED-4-1", "user": "netGeneral", "record": "netPerson", "since": 28 },

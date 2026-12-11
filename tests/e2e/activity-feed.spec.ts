@@ -37,7 +37,7 @@ const comparable = (text: string): string => text.replace(/\s+/g, " ").trim()
 const sentences = (page: Page) => page.getByTestId("feed-sentence").allInnerTexts().then((texts) => texts.map(comparable));
 const wordsOf = (items: readonly KeyItem[]): string[] => items.map((item) => comparable(item.words));
 
-/** Signs in and opens the feed by its address (the navigation item is blocked: see the fixme below). */
+/** Signs in and opens the feed by its address. */
 async function openFeed(page: Page, user: string): Promise<void> {
   await signInAsSeeded(page, user);
   await moveTo(page, "/feed");
@@ -50,10 +50,8 @@ test("fr_001 the feed opens at /feed with the page title 'Activity feed'", async
   await expect(page.getByRole("heading", { level: 1, name: "Activity feed" })).toBeVisible();
 });
 
-// BLOCKED (implementation-notes.md, "Blocked: navigation item"): F-010's environment-profile contract allows exactly 15 navigation
-// rows, so "Activity feed" cannot be listed under My work until a person changes that contract (CR-F035-05 A and B). When they
-// have, remove `.fixme` and this test is the check.
-test.fixme("fr_001 'Activity feed' is listed under My work and opens the feed", async ({ page }) => {
+// CR-F035-05 A and B (DEC-F035-COORD-01): F-010's contract now allows 16 rows and the item `feed` is listed under My work.
+test("fr_001 'Activity feed' is listed under My work and opens the feed", async ({ page }) => {
   const { user } = userWithLongFeed();
   await signInAsSeeded(page, user);
   const group = page.getByRole("navigation").locator("li, div, section").filter({ hasText: "My work" }).first();

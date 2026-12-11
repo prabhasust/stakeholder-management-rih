@@ -2,15 +2,14 @@
 // `/feed/for/<kind>/<id>`, the Follow and Mention a colleague actions on the header of a record's page, and the "Activity" tab of a
 // person's, organisation's and commitment's page (the record pages draw registered actions and tabs without importing this feature).
 // A commitment is owned, never followed, so it gets no Follow (FR-002), but it can be mentioned and has the tab.
-// DECISION NEEDED (recorded in implementation-notes.md, "Blocked"): F-010's environment-profile contract fixes the navigation at
-// exactly 15 rows, so a navigation item `feed` under My work cannot be added without changing that contract. Until a person decides,
-// the pages are answered by address, as F-018's "Your profile" page is (shell `captureProfilePage`), and are not listed in the navigation.
+// The navigation item `feed` under My work (CR-F035-05 A and B, DEC-F035-COORD-01) opens these pages. The item owns its sub-paths, so
+// `/feed/following` and `/feed/for/<kind>/<id>` come here too, and only for the roles whose navigation row lists `feed`.
 // The screens load when first opened, so the first load of the app stays inside F-010's budget; the small controls do not.
 import { lazy, Suspense } from "react";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { registerRecordHeaderAction } from "../../shared/records/record-header-actions";
 import { registerRecordPageSlots } from "../../shared/records/record-page-slots";
-import type { FeaturePageView } from "../../shared/shell/feature-pages";
+import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/feature-pages";
 import { activityPageOf, recordActivityAddressOf, type ActivityRecordKind } from "./activity-paths";
 import type { ActivityView } from "./ActivityScreens";
 import { FollowAction } from "./FollowAction";
@@ -34,6 +33,8 @@ export function activityRoutePage(path: string): NonNullable<FeaturePageView> | 
   const record = recordActivityAddressOf(path);
   return record === undefined ? null : { title: RECORD_TITLE, content: screen({ record }) };
 }
+
+registerFeaturePage("feed", { ownsSubPaths: true, render: activityRoutePage });
 
 // Registered once, when the app loads. Each action asks the backend whether it is offered, so it shows only where it is.
 registerRecordHeaderAction("person", { id: "follow", render: (record) => <FollowAction kind="people" id={record.id} /> });

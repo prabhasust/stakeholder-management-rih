@@ -9,11 +9,13 @@ import {
 } from "../../../packages/navigation-catalogue";
 
 describe("navigation catalogue (FS §9.3)", () => {
-  it("holds 15 items in 5 groups, in FS §9.3 order, with the paths of data-model.md 1.2", () => {
+  // 16 since F-035 CR-F035-05 A: "Activity feed" sits under My work, after Commitments.
+  it("holds 16 items in 5 groups, in FS §9.3 order, with the paths of data-model.md 1.2", () => {
     expect(NAVIGATION_CATALOGUE.map((item) => [item.groupKey, item.itemKey, item.title, item.path])).toEqual([
       ["my-work", "home", "Home", "/"],
       ["my-work", "capture-inbox", "Capture inbox", "/capture-inbox"],
       ["my-work", "my-commitments", "Commitments", "/my-commitments"],
+      ["my-work", "feed", "Activity feed", "/feed"],
       ["relationships", "stakeholders", "Stakeholders", "/stakeholders"],
       ["relationships", "organisations", "Organisations", "/organisations"],
       ["relationships", "priority-map", "Priority map", "/priority-map"],
@@ -34,7 +36,7 @@ describe("navigation catalogue (FS §9.3)", () => {
   // builds Risks, F-018 CR-F018-05 builds the Capture inbox, F-021 CR-F021-04 builds Commitments, F-025 CR-F025-05 builds
   // Priority map; every other item is still not built.
   it("marks home, capture inbox, commitments, stakeholders, organisations, priority map, interactions and risks as built, and nothing else", () => {
-    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "capture-inbox", "my-commitments", "stakeholders", "organisations", "priority-map", "interactions", "risks"]);
+    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "capture-inbox", "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions", "risks"]);
   });
 });
 
