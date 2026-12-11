@@ -731,3 +731,20 @@ The round-2 decision to move the 3 document traps into emails or meetings is wit
   - After the change (**Observed**): `tests/integration/document-pack.test.ts` 23 of 23 pass. The F-020 pack and safety
     tests and the pack tests (16 files): 235 passed, 10 skipped, 3 files red, all on the missing `GEN-028` review record.
     `tsc --noEmit` and `-p apps/web/tsconfig.json` exit 0; eslint on the changed test exit 0.
+- **Second base merge (Observed):** `chore/sdd-factory-setup` at `9f0d45fecf` (sdd-cloud tooling and F-040), merge commit
+  `4d2776c170`, regenerated in `a7113eb4de` (a further run changed nothing). The F-020 AI capture items now come after
+  the F-040 messaging items; the framework pack item check takes the F-020 tail off first, then checks the 24 F-040
+  items, then the F-037 items. Architecture: F-040 section 25, then F-020 section 26. RS-28 stays (the base ends at
+  RS-27). The seeds carry `GEN-029` and `GEN-009-R19`; `sys-001.json` and `sys-001-changes.json` differ from the base
+  only in pack version and those ids, and their T-SEED-07 fingerprints were updated in `ea749ab8c8`.
+- **DECISION DEC-F020-MERGE-02 (coordinator, product owner delegate under DLG-001, 11 Dec): F-040 T-SEED-07 re-records
+  the five seeds the F-020 capture items change.** F-020 already changed these seeds before the merge (the CAP-MAIL and
+  CAP-CAL plan items, the PACK-CAI capture items, and `captureProposals` in the assistant seed); they become the base
+  seeds when F-020 merges, as F-040 T013 intends. Only these five fingerprints in
+  `tests/fixtures/messaging-seed/seeds-before.json` changed (packVersion left out, as the test hashes them); the check
+  and the SYN section 9 volumes are unchanged:
+  - `sys-002.json` `7a8fbd86a445341ded681c9c9a22a7f7b2b496e2064f22dde0c8795c04838ef7`
+  - `sys-004.json` `ddd005fadc6c06f75b122bf5497823e313568d9d545cb2f1601666b256e02f82`
+  - `sys-006.json` `6fbbde745f8fad19175f5fec10dbecbc2910b6ea9d6795db1f432001d23f070e`
+  - `sys-009.json` `16a251b5bfa1dcaff29742d632c6c0d4c60ef7686d3d668ee1e2cea0c87f44b1`
+  - `sys-021.json` `8ccf029a2800fae4cb99a5f8a114d1e2f9dd9ebf272adcdd44398a27f70ec3be`
