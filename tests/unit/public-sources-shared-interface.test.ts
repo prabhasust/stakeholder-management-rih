@@ -46,7 +46,7 @@ describe("FR-023 a wrong persona or an unknown credential is refused, with one r
     it("fr_023 a credential nobody issued gives unauthorised after one request", async () => {
       const run: SourceRun = harness.newRun("feeds");
       const before = harness.feedsMock.unattributedRequests().length;
-      const { port } = connectFeeds(harness, run, { token: "MOCK-TOKEN-nobody-issued-this" });
+      const { port } = connectFeeds(harness, run, { token: "test-only-token-nobody-issued" });
       const result = await readDirectory(port, feedsContext);
       expect(failureCategoryOf(result)).toBe("unauthorised");
       expect(harness.feedsMock.unattributedRequests().length - before).toBe(1);
@@ -65,7 +65,7 @@ describe("FR-023 a wrong persona or an unknown credential is refused, with one r
     it("fr_023 a credential nobody issued gives unauthorised after one request", async () => {
       const run: SourceRun = harness.newRun("portal");
       const before = harness.portalMock.unattributedRequests().length;
-      const { port } = await connectPortal(harness, run, { token: "MOCK-TOKEN-nobody-issued-this" });
+      const { port } = await connectPortal(harness, run, { token: "test-only-token-nobody-issued" });
       const result = await port.readSubmissionReceipt(portalContext, SEEDED_RECEIPT);
       expect(failureCategoryOf(result)).toBe("unauthorised");
       expect(harness.portalMock.unattributedRequests().length - before).toBe(1);

@@ -295,3 +295,6 @@ Observed from `.sdd-verify/verify.log`: 48 files and 67 tests failed in a 3,370 
   `research.md`, `data-model.md`, `quickstart.md`, ADR-F037-01, the portal mock specification and the server address
   in `contracts/consultation-portal-mock.openapi.yaml` still say 3449; they are hashed in G3 and G4, so they are left
   for a person.
+- **Foundation scan (F-001):** `tests/security/foundation-scan.test.ts` found a secret-like literal, the unissued token
+  `MOCK-TOKEN-...` in `tests/unit/public-sources-shared-interface.test.ts` (**Observed**). The value now starts with
+  `test-only-`, which the scan allows; the test still shows a token nobody issued is refused. The scan is not changed.
