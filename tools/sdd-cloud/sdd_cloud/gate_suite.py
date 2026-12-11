@@ -34,6 +34,8 @@ from sdd_cloud.redact import credential_values, redact_text, scan_commits, scan_
 SUITE_JOB = "sdd-gate-suite"
 GOAL_MINUTES = 25        # NFR-16: the owner's brief asks for a code gate in 20 to 25 minutes
 SLOWEST_SHOWN = 20       # the slowest files in the report; part E proposes cuts from them
+# What `--report` brings back for each task, when the task stored it: its log, and a shard's vitest report.
+TASK_FILES = ("log.txt", "report.json")
 
 
 class SuiteRefused(Exception):
@@ -327,7 +329,8 @@ def report_text(report: dict) -> str:
     lines += [f"| `{item['file']}` | {item['seconds']} | {item['shard']} |" for item in report["slowest"]]
     lines += ["", "## Every file", "", "| File | Result | Seconds | Shard |", "|---|---|---|---|"]
     lines += [f"| `{item['file']}` | {item['status']} | {item['seconds']} | {item['shard']} |" for item in files]
-    lines += ["", "Each task's log is in the state bucket, at the path in the Tasks table."]
+    lines += ["", "Each task's log is in the state bucket, at the path in the Tasks table, and next to this report as "
+                  "task-<n>/log.txt once `--report` has brought it back (with a shard's vitest report, task-<n>/report.json)."]
     return "\n".join(lines) + "\n"
 
 
@@ -372,6 +375,7 @@ def show_report(repo: Path, feature_id: str, suite_id: str | None, store) -> str
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "report.json").write_text(json.dumps(report, indent=2))
     (folder / "report.md").write_text(report_text(report))
+    fetch_task_files(store, suite_id, report["tasks"], folder)
     failed = [item for item in report["files"] if item["status"] == "failed"]
     lines = [f"gate suite {suite_id}: {report['verdict']} at {report['commit'][:12]} "
              f"({len(report['files'])} files, {len(failed)} failed; {len(report['findings'])} gitleaks finding(s); "
@@ -380,6 +384,19 @@ def show_report(repo: Path, feature_id: str, suite_id: str | None, store) -> str
     lines += [f"  slow: {item['file']} {item['seconds']} s" for item in report["slowest"][:5]]
     lines += [f"report: {folder / 'report.md'}", next_step(report)]
     return "\n".join(lines)
+
+
+def fetch_task_files(store, suite_id: str, tasks: list, folder: Path) -> None:
+    """Each task's files that the bucket holds, into task-<n>/ next to the report, so a failure can be read on the
+    laptop (FR-60)."""
+    for task in tasks:
+        stored = gate_suite_task_folder(suite_id, task["task"])
+        for name in TASK_FILES:
+            key = f"{stored}/{name}"
+            if key in store.list(key):
+                target = folder / f"task-{task['task']}" / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                store.get_file(key, target)
 
 
 def next_step(report: dict) -> str:

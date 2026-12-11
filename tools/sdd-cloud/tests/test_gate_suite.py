@@ -317,6 +317,24 @@ def test_fr60_the_report_command_writes_the_report_for_the_coordinator(tmp_path,
     assert json.loads((folder / "report.json").read_text())["verdict"] == "passed"
 
 
+def test_fr60_the_report_brings_each_task_log_back_next_to_the_report(tmp_path, monkeypatch):
+    # The coordinator, after F-037's first real suite (11 Dec 2026): only report.md and report.json came back, so the
+    # failures could not be read on the laptop.
+    repo, store, _, suite_id = started_suite(tmp_path)
+    run_every_task(tmp_path, store, suite_id)
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("SDD_CLOUD_FOLDER", str(store.folder))
+
+    assert main(["gate-suite", FEATURE_ID, "--report", suite_id]) == 0
+
+    folder = repo / ".sdd" / "coordinator" / "gate-suite" / FEATURE_ID / suite_id
+    for index in range(3):
+        stored = store.read(f"gate-suite/{suite_id}/task-{index}/log.txt")[0]
+        assert (folder / f"task-{index}" / "log.txt").read_bytes() == stored
+    assert json.loads((folder / "task-0" / "report.json").read_text())["testResults"]   # vitest's own report
+    assert "next to this report" in (folder / "report.md").read_text()
+
+
 def test_fr59_report_without_a_suite_id_reads_the_newest_suite(tmp_path, monkeypatch):
     repo, store, _, first = started_suite(tmp_path)
     config = load_config(repo / "sdd-cloud.yaml")
