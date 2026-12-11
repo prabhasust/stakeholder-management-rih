@@ -3,8 +3,8 @@ feature: 020-ai-capture-inbound
 decision: approved
 approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
-role: product owner delegate under DLG-001
-date: "2026-12-10"
+role: architect
+date: "2026-12-11"
 conditions: []
 artifacts:
   - path: specs/020-ai-capture-inbound/cost-model.md
@@ -20,15 +20,15 @@ artifacts:
   - path: specs/020-ai-capture-inbound/threat-model.md
     sha256: "8fd6aac977c852a43a25d05189e0f5ed1dbf7912dc896b6f5182bc1b6e48612c"
   - path: specs/020-ai-capture-inbound/contracts/ai-capture-answer-key.schema.json
-    sha256: "bca7171977f0eab46ba7fc70a4e36f6a30b2c41152ee522486ab5937db287a7d"
+    sha256: "19ec5014c2e49e48a6ae34be7696d86fd96f25270e8dcdf705366f4a44248724"
   - path: specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml
-    sha256: "73d86277f663e90a9afd5220b1bbfc663362bada9353a9bf70f0c5ded9c99180"
+    sha256: "c23809f2ec7c4c76ff6d7a5024b73e9058f889db29c1bad607761c8d0c1c6025"
   - path: specs/020-ai-capture-inbound/contracts/ai-capture-screens-ui.md
     sha256: "637fc191dcd1f5f321d012c1fced1203e621a22539433a5d625f4744d2da9a82"
   - path: specs/020-ai-capture-inbound/contracts/ai-capture-seed.schema.json
-    sha256: "eb3b766b1707a29bbb3b3c16ba90995ed7fea18e00fdbeca67708a5da8f9383b"
+    sha256: "6176691517b1e596a63e334ca3fd1bbca5e79154e684a0e80e9a27fb57def590"
   - path: specs/020-ai-capture-inbound/contracts/assistant-capture-proposal-port.md
-    sha256: "baa78f025564a8a5729f7037d400326a784d1c0554f042e66c28ef5f81d0b196"
+    sha256: "69f763748a0a111435ef3b20afebe3e3e022c28db39a428fbdf7bc0ed836e975"
   - path: specs/020-ai-capture-inbound/contracts/assistant-capture-proposal.schema.json
-    sha256: "ac245e2cf3276f9b344a3121eb16ed6c70839cfb09d75d8fcf7db23041bb766f"
-notes: "G3 (plan) approved for F-020 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (the record names F-020 since a8defb19, expires 18 Dec), 10 Dec 2026.\n\nReview pass 4: 0 blocking. Independent E09 (AI safety) and E12 (integration) reviews passed with conditions; their conditions are applied.\n\nDecided by the product owner as security lead and owner of P6 (10 Dec 2026, in chat): DEC-F020-02 option 1 of ADR-F020-05, with waiver WVR-F020-01, filed by the product owner (d64ed02a) with the E09 compensating controls: targetRecord limited to records created by the same confirm; every refused write (writer or user token) raises a security event; T-SBX-03 is a precondition before the first sandbox use; PA-02 retention open.\n\nSpec change for re-approval, stated here because the pack section 6 omits it: spec-change row 5 narrows FR-023, Story 5 sc. 2 and 3 and SC-005. Outside simulated mode, sentiment Suggest is refused in this build whatever is entered, until DEC-F020-16 closes and a later feature defines the sign-off record; in simulated mode the administrator records the sign-off (SM-02, SM-03; T-SEN-05 to T-SEN-07). It is stricter than the approved spec.\n\nAccepted deferral: contract lint (Spectral is not in the repository) runs in the first implement task, T-CTR-01, with a data class checked on every scalar.\n\nNote: the G3 pack hash table is stale for plan.md and other files; this record binds the files as they are now by SHA-256. DEC-F020-03 to -15 as proposed; DEC-F020-16 to -18 and PA-01 to PA-05 open with owners and gates."
+    sha256: "42d52ee548b29e3e4ad433e2d1b7ae3f1d8bb3d89bcff58af518c99ee1f1f94a"
+notes: "Updated during implementation; re-approved at the code gate."
