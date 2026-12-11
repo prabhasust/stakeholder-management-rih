@@ -238,3 +238,6 @@ Evidence is **Observed** (run in this session) unless marked **Inferred** or **n
   - `tests/integration/accountability-pack.test.ts`: expects 138 issues, got 139; the "base seed byte for byte" check lists 139 ids, not 48.
   - `tests/integration/all-hub-users-sign-in.test.ts` (real-seed hub groups) and the earlier-recorded `messaging-seed` fingerprints and `f009-record-not-exposed` allowlist (see the round above). Each needs a decision on the new expected values.
 - No test was skipped or weakened. Build, lint, type check and scan were not re-run.
+
+## Code-gate fix round (12 Dec 2026, pr review pass 2)
+- **NFR-OPS-07 (DEC-F034-COORD-09), Source:** the approved spec puts the monthly service report out of scope. Assumption A-06 (spec "Assumptions") says producing it is a UST service process, not a hub screen, and the spec scope table row reads `NFR-OPS-07 | NFR v1.5 | Out of scope | A-06 | UST service report`. F-034 builds nothing for it, so it has no test. The flag that `check_traceability.py --feature 034 --stage implement` raises for NFR-OPS-07 (no test) is explained by that row; it is not a gap in the build. No governance file was changed.
