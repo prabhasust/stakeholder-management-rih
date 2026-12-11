@@ -15,6 +15,8 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   "commitment-history": "business",
   // F-024 CR-F024-02 part B (T008 expects it, T014 builds it): a document's link and history rows are class `business`.
   "document-link": "business", "document-history": "business",
+  // F-027 CR-F027-01: a user's saved list filters.
+  "personal-view": "business",
   "relationship-assignment": "business", assessment: "business", "capture-item": "business", "briefing-pack": "business",
   "briefing-source": "business", "ai-suggestion": "business", "knowledge-session": "business", "migration-batch": "business",
   "migration-row": "business",

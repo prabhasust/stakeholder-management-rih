@@ -5609,12 +5609,297 @@ Built files (as in 22.2, plus): `services/bff/src/api/document-door-call.ts`, `d
 | `specs/024-documents-and-correspondence/contracts/document-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `14193be7f1d5` |
 
-## 23. F-015 role lens (proposal, plan stage)
+## 23. F-027 dashboards and role-based reporting (proposal, plan stage)
+
+**Proposal (G3).** Source: `specs/027-dashboards-and-role-based/plan.md`, ADR-F027-01 to ADR-F027-05,
+`architecture/change-requests.md` (CR-F027-01 to CR-F027-08). Names as in `specs/027-dashboards-and-role-based/data-model.md`
+and `contracts/`. Every call to the reporting service (SYS-008) is made **as the signed-in viewer** through CON-10; every
+name, "Me" and restricted-count read is a store read as the viewer through CON-08. The browser never contacts the
+reporting service: the hub draws every view from the viewer's rows, in every mode (ADR-F027-01; no direct call,
+NFR-INT-06). Only `general` columns go to or come from SYS-008 (FR-012, DEC-F027-05).
+
+### 23.1 Context (delta)
+
+```mermaid
+flowchart LR
+  viewer([Viewer: executive, S&E lead, engager, relationship owner, approver, data steward]) -->|browser| web[Web app: Dashboards, personal views]
+  board([Board report reader]) -. receives the board pack from a person; never signs in .- viewer
+  web -->|hub token| bff[Backend-for-frontend: reports module]
+  bff -->|CON-10 as the viewer| pbi[(SYS-008 Power BI - sandbox, by a person)]
+  bff -->|CON-10 as the viewer, simulated| mock[(Reports mock, 127.0.0.1:3449)]
+  bff -->|CON-08 as the viewer| dv[(SYS-006 Dataverse: names, Me ids, restricted count, personal views)]
+  bff -->|F-006 access log, F-008 outbox, create-only writer| siem[(SYS-011 security monitoring)]
+  entra[SYS-001 Entra ID / identity mock] -. sign-in; on-behalf-of in sandbox .-> bff
+```
+
+New: CON-10 and the reports mock (SIM §5.16), the dashboards routes, the Dashboards screen, personal views in the list
+framework, the `srih_personalview` table. No direct call from the web app to SYS-008 (ADR-F027-01). SYS-010 (CON-12) is
+**not used**: export files are marked in their content (DEC-F027-12).
+
+### 23.2 Containers and trust boundaries
+
+```mermaid
+flowchart TB
+  subgraph device[User device - B1]
+    dash[apps/web/src/features/dashboards - lazy chunk]
+    pv[apps/web/src/shared/records/personal-views - ListFilterBar, RecordList slots]
+  end
+  subgraph backend[Backend-for-frontend, one process]
+    routes[services/bff/src/reports: dashboard-routes, personal-view-routes]
+    domain[dashboard-views, filters, row-check, areas, figure-rows, report-names, owner-filter, restricted-left-out, report-log]
+    ooxml[services/bff/src/reports/ooxml: zip, xlsx, docx, pptx]
+    f006[F-006 access: canSee, ROLE_RIGHTS, listRecords, readOne, logReturnedRows]
+    con10[connectors/reports - CON-10]
+  end
+  subgraph ms[Microsoft services, as the viewer]
+    pbi[(SYS-008 Power BI dataset with row-level security)]
+    dv[(SYS-006 Dataverse incl. srih_personalview, owner-only)]
+  end
+  subgraph sim[Simulated mode only - B5]
+    mock[mocks/reports, port 3449, seed sys-008]
+  end
+  log[(F-006 access log / F-008 outbox -> SYS-011)]
+  dash -->|HTTPS, hub token| routes
+  pv -->|HTTPS, hub token| routes
+  routes --> domain
+  domain --> ooxml
+  domain --> f006
+  domain --> con10
+  con10 -->|B2: viewer token| pbi
+  con10 -->|B2/B5: mock JWT + run credential| mock
+  f006 -->|B3: CON-08 as the viewer| dv
+  f006 -->|B4: create-only service writer| log
+```
+
+| Container | Trust boundary | What crosses it | Control |
+|---|---|---|---|
+| Dashboards screen, personal-view menu (`apps/web/src/features/dashboards/`, `apps/web/src/shared/records/personal-views/`) | **B1** browser ↔ backend | hub token; views, figures, drill-through rows, files; personal views | F-004 token checks; role → view mapping (`dashboard-views.ts`); export right from `ROLE_RIGHTS`; no secret in the browser |
+| Reports module (`services/bff/src/reports/`, incl. `ooxml/`) | internal | rows in memory for one request only | second check of every row on the record's current scope and level, re-read as the viewer per request (`row-check.ts`, F-006 `canSee`); nothing kept (FR-015) |
+| CON-10 (`connectors/reports/`) | **B2** backend ↔ SYS-008 | ids, one fixed query `EVALUATE '<Table>'`, request id; rows of `general` columns; refresh status | viewer's own token (mock JWT simulated; on-behalf-of token for the Power BI service in sandbox); port refuses a service identity; data-class map from the contract; time limits, retry set, breaker, per-user limit; live refused; sandbox refused until location and permission are recorded |
+| Records store via F-006 (CON-08) | **B3** backend ↔ SYS-006 | organisation, role and topic names; ids of the viewer's own records; restricted ids for the count; personal-view rows | as the viewer; owner-only rule (RS-21) on `srih_personalview`; hidden = unknown |
+| Access log and outbox (F-006, F-008) | **B4** backend ↔ log stores → SYS-011 | one entry per request: ids, counts, detail keys (CR-F027-03); events `record.export`, `access.denied` | create-only service writer (P6); no record content, no names, no excluded-row id |
+| Reports mock (`mocks/reports/`) | **B5** test-only | synthetic rows of seed `sys-008` | mock tokens and run credential only (RPT-01); never deployed; separate folder from the connector |
+
+### 23.3 Data flows
+
+| Flow | From → to | Data (class) | Kept? |
+|---|---|---|---|
+| Open a view | browser → BFF → CON-10 → SYS-008 (or mock) | out: ids, fixed queries, request id (`general`); in: rows of the eight dataset tables (`general` columns only) | no: in memory for one request |
+| Names and "Me" | BFF → CON-08 → SYS-006 as the viewer | organisation, role, topic names (`public`, `general`); ids of the viewer's own records | no |
+| Restricted count | BFF → CON-08 as the viewer (cleared viewers only) | ids and dates of restricted records the viewer may open; only the count leaves the step | count in the log entry only |
+| View reply | BFF → browser | figures, labels, filter choices, refresh status, the restricted-records sentence; never a person's name | no |
+| Export / board pack | BFF → browser | an Office file (marked General or Sensitive; SIMULATED DATA footer in simulated and sandbox) | no: streamed to the caller; the hub sends it to no one |
+| Personal views | browser → BFF → CON-08 | name, list id, saved filters (ids), chart column (`general`); owner (`general-personal`) | yes: `srih_personalview`, owner-only |
+| Log | BFF → access log / outbox → SYS-011 | `security` entries with ids and counts | yes (append-only) |
+
+### 23.4 Text sequences (each with its failure path)
+
+**S1 — Open a view**
+
+```text
+User -> Web: open Dashboards (lazy chunk loads)
+Web -> Backend: GET /api/v1/dashboards (token, X-Request-Id)
+Backend: dashboard-views.ts -> {landingView, views, mayExport, mayProduceBoardPack}
+Web -> Backend: GET /api/v1/dashboards/{view}?filters
+Backend: view opened by the user's roles? parse filters (period default 12 months; engager owner=me)
+Backend -> CON-10 (as the viewer, 9,000 ms budget, in parallel): getViewerRows x 8 tables; getRefreshStatus
+CON-10 -> SYS-008 / mock: POST executeQueries {EVALUATE '<Table>'} with the viewer's token and x-ms-client-request-id
+Backend -> CON-08 (as the viewer, live re-read, fail closed): the records behind the rows, five kinds (account, contact,
+         srih_interaction, srih_commitment, srih_risk), whereIn 100; a row whose record is not returned is dropped
+         (access.mismatch); the store's scope, sensitivity and state replace the row's own (data-model 4.3 step 1;
+         link rows dropped when any referenced record is not kept)
+Backend: row-check.ts drops any row not visible by canSee, restricted, not general/sensitive, archived, draft or removed
+         (diagnostic access.mismatch)
+Backend -> CON-08 (as the viewer): organisation/role/topic names (whereIn 100); owner=me -> own ids (<= 10,000 per kind);
+         cleared to restricted -> restricted ids for leftOut
+Backend: areas.ts counts figures; escalated list from Risks rows (level, escalating role, date)
+Backend -> access log: one entry (action read, door=dashboard-view, view, leftOut, filter keys; ring-fenced ids)
+Backend --> Web: 200 DashboardView {areas, filterChoices, refresh, restrictedNote, simulated}
+
+Failure paths:
+Role opens no dashboard (hub administrator, compliance reviewer, support administrator, board reader, no role),
+  or view not opened by the user's roles -> 403 not_allowed, logged by logRefusal; nothing read
+Filter outside limits (from > to, span > 36 months, not a uuid) -> 400 naming the field; nothing read
+CON-10 timeout after its retry -> 504 timeout ("Dashboards took too long to load. Try again.")
+CON-10 throttled, Retry-After >= time left, or per-user limit -> 429 with Retry-After ("Dashboards are busy right now...")
+CON-10 unavailable (down, 500, breaker open; also 401/403/404 from the service, DEC-F027-23) -> 503 unavailable
+CON-10 bad_data (malformed, unknown column, column class not general, > 100,000 rows) or Me > 10,000 ids -> 502 bad_data
+Records store down during the live re-read, names, Me or restricted count -> 503 unavailable; no partial view (never a
+  view from the rows' own scope and sensitivity alone)
+Per-user limiter refusal -> 429; it does not count toward the shared breaker (T-FLT-07)
+Reply body over CON10_MAX_REPLY_BYTES -> bad_data -> 502 (T-FLT-08)
+Access log not writable -> 503 log_unavailable; nothing returned
+Last refresh failed -> 200 with lastRefreshFailed true ("Figures may be out of date: the last refresh failed.")
+```
+
+**S2 — Drill-through**
+
+```text
+User -> Web: select a figure
+Web -> Backend: GET /api/v1/dashboards/{view}/rows?figure=<FigureId>&filters&pageSize&cursor
+Backend: repeats S1's reads afresh (nothing kept from the view, FR-015), same filters, including the live re-read of the
+         five record kinds as the viewer (fail closed): a record now closed to the viewer leaves no row and no title
+Backend: figure-rows.ts lists the counted rows behind the figure, ordered as the area, paged (1 to 100, default 25)
+Backend: labels never a person's name ("Stakeholder" + organisation name); link only where the hub has a page
+Backend -> access log: one entry (door=dashboard-drill)
+Backend --> Web: 200 FigureRowsPage {rows, nextCursor, restrictedNote}
+
+Failure paths:
+FigureId naming an organisation the viewer may not see -> 200 empty page (never an error that tells it exists)
+Cursor of another query or after a restart -> 400 naming cursor
+Any CON-10, store or log failure -> as S1; no partial page
+```
+
+**S3 — Export and board pack**
+
+```text
+User -> Web: Export (xlsx | docx | pptx), or Produce board pack on the Board view
+Web -> Backend: POST /api/v1/dashboards/{view}/exports {format, filters} (Idempotency-Key)
+             or POST /api/v1/dashboards/board/board-pack {filters}
+Backend: export-right.ts: roles hold the export grant {business, any}; board pack: opens board and holds the right
+Backend: S1's reads afresh -> DashboardView -> export-content.ts -> ooxml writer
+Backend: marking = highest sensitivity among counted rows (General if none); header, footer and srih.sensitivity property;
+         SIMULATED DATA footer in simulated and sandbox; restricted-records sentence; refresh time; no person name
+Backend -> access log: one entry (action export, door=dashboard-export | board-pack, format, view, filters, leftOut,
+         every counted record id in parts); F-008 record.export
+Backend --> Web: 200 file (Content-Disposition, X-Srih-Sensitivity); nothing kept, nothing sent to anyone
+
+Failure paths:
+Engager (export grant own only) or any role without the right -> 403 not_allowed, logged; no read
+Board pack from a role that does not open board -> 403 not_allowed, logged
+Text starting =, +, -, @ -> written with a leading apostrophe as an inline string (no formula)
+File over 20 MB -> 502 bad_data, logged; nothing sent
+Any CON-10, store or log failure -> as S1; no file
+```
+
+**S4 — Personal view save and reopen**
+
+```text
+User -> Web (a list on ListFilterBar or RecordList): Save view {name, filters, chartColumn}
+Web -> Backend: POST /api/v1/personal-views (Idempotency-Key)
+Backend: F-006 create on a personal-view row (grant personal-view, six business roles); scope hub-wide, sensitivity
+         general, owner = caller (set by the backend)
+Backend -> CON-08: create srih_personalview as the user (owner-only table, RS-21)
+Backend --> Web: 201 PersonalView
+Later: Web -> Backend: GET /api/v1/personal-views/{id}
+Backend -> CON-08: read as the owner; each saved value with recordTable -> readOne as the owner
+Backend --> Web: 200 {view, someValuesUnavailable}
+Web: applies filters to the list door; chart pages through the list door (<= 1,000 rows) and counts by chartColumn
+
+Failure paths:
+Another user's view, archived or missing -> 404 (one body); the hub administrator included
+Name already used on that list -> 409 conflict; stale If-Match -> 412
+Role without the grant (hub administrator, compliance reviewer, support administrator) -> 403, logged
+A saved value the owner may no longer open -> removed; "Some saved filter values are no longer available"
+More than 1,000 rows -> no chart; "Too many rows to chart. Narrow the filters."
+Store down -> 503; nothing half saved
+```
+
+**S5 — Reporting-service faults**
+
+```text
+Scenario engine (F-043) -> reports mock: fault mode on (down | slow | throttled | bad_data | duplicate), logged (RPT-11)
+Backend -> CON-10: getViewerRows as in S1
+down (503):      retried once (502, 503, 504, time-out, 429 only) -> unavailable -> 503 to the viewer
+slow (10 s):     attempt ends at 4,000 ms -> one retry -> timeout -> 504 within the 9,000 ms budget
+throttled (429): Retry-After honoured while time is left; Retry-After >= time left -> throttled at once -> 429
+bad_data:        not retried -> 502; nothing from the reply shown; logged
+duplicate:       the same row twice -> de-duplicated by key; counted once
+5 failed calls in a row (timeout, unavailable, throttled only) -> breaker open 30,000 ms -> 503 at once, no call
+mock back -> breaker half-open -> success resets the count; views work with no restart
+
+Failure paths:
+500, 400, 401, 403, 404, connection refused or reset -> not retried (IA-09)
+Any fault -> every other hub screen still works (no shared state with other doors)
+```
+
+**S6 — Mode selection and refusal**
+
+```text
+Backend start -> connectors/reports/index.ts reads settings.ts (the only place the mode is read)
+CON10_MODE=simulated -> https://127.0.0.1:3449; filter location "Australia" (loopback); extra headers = run credential
+CON10_MODE=sandbox (set by a person) -> requires CON10_PROCESSING_LOCATION=Australia and CON10_PERMISSION_APPROVED=true,
+  CON10_SANDBOX_URL, workspace/report/dataset ids, CON10_REQUEST_LIMIT; CON10_MOCK_RUN_CREDENTIAL must be unset
+Sandbox call: Backend -> Entra: on-behalf-of exchange of the viewer's hub token for the Power BI service audience
+  (confidential-client credential used for this exchange only); token held in memory until exp, never logged
+Backend -> CON-10 -> SYS-008 with that token
+
+Failure paths:
+CON10_MODE=live -> refused at start in every simulation environment (selectConnectorMode); nothing starts
+Sandbox with location not Australia or permission not approved -> refused at start, naming each unmet condition
+On-behalf-of exchange fails -> 503 unavailable to the viewer; no SYS-008 call
+```
+
+**S7 — Mock start and seed**
+
+```text
+npm run start:local -> system-definition.ts: reports-mock part (port 3449) replaces the generic mock-SYS-008 readiness part
+Reports mock: loadMockSeed(sys-008) -> assertSeedPackVersion (2.16.0) -> rebase offsets from T -> ready
+Start command waits for every part; reports mock ready within 5 minutes, no network
+Reset -> seed state, empty request log (RPT-12)
+
+Failure paths:
+Seed of another pack version -> mock refuses it -> start command names the part and the reason, stops the parts it
+  started, exits with a failure, never reports ready
+Port 3449 taken -> the same failure, naming the part
+```
+
+### 23.5 Processing locations added by F-027
+
+| Component | Catalogue or radar entry | Data classes | Region | In Australia? |
+|---|---|---|---|---|
+| Dashboards screen, personal-view menu | radar frontend React + TypeScript | general (figures, titles, subjects); names from the hub's own reads | browser, loopback; hosted per F-011 | Yes (local) |
+| BFF reports module, Office writer | radar backend runtime | general; files classed by their marking | loopback; UST Azure Australian region when hosted (F-011) | Yes |
+| CON-10 connector | radar backend runtime | general, sensitive (ids, fixed queries, rows of sensitive records under Q1 option A; the class of a row's subject and title follows its `dataClass`; any other class is `bad_data`) | as the BFF | Yes |
+| SYS-008 Power BI capacity (sandbox) | catalogue `residency: "<confirm capacity region; must be Australia>"` | general, sensitive | **Not recorded** (OI-02) | Unknown: CON-10 refuses sandbox and live until recorded `Australia` |
+| Reports mock | radar: mock services (simulation only) | synthetic | loopback 127.0.0.1:3449, workstation or CI | Yes (no hub data) |
+| CON-08 reads, personal views | SYS-006, F-005 | general, general-personal (owner) | as F-005 | Yes |
+| Log entries (access log, outbox, SYS-011) | F-006, F-008 | security | as those features | Yes |
+| Pack generator, seeds, answer key | F-003 | synthetic | repository / workstation | Yes |
+| Logs and diagnostics | F-002 payload-free | general | as the process | Yes |
+
+### 23.6 Rollback (F-027)
+
+Revert the F-027 merge commit, then restore CR-F027-03's additive access-log detail keys in a follow-up commit. The revert removes the connector, mock, BFF module and routes, the web screen, the personal-view
+menu, the generator extension, the probe door and the eight CR changes together, restores pack `2.15.0` and its seeds
+(then `npm run generate` to confirm), and sets the navigation item back to `built: false`. The `srih_personalview` table
+holds only F-027 rows; in simulated mode it disappears with the run, and in a hosted environment its rows are archived
+before the table is removed. No tenant or cloud resource changes. The follow-up commit restores CR-F027-03's additive
+access-log detail keys so entries already written stay valid. A partial rollback (keeping the pack, removing the connector) is
+not supported.
+
+### 23.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/027-dashboards-and-role-based/plan.md` | plan stage | `d8504a96f8a3` |
+| `specs/027-dashboards-and-role-based/data-model.md` | plan stage | `1c96fae324a5` |
+| `specs/027-dashboards-and-role-based/contracts/reports-bff.openapi.yaml` | 1.0.0 | `2387408a8fd9` |
+| `specs/027-dashboards-and-role-based/contracts/reports-powerbi.openapi.yaml` | 1.0.0 | `0fdafb478286` |
+| `specs/027-dashboards-and-role-based/contracts/reports-port.md` | 1.0.0 | `f38fcf47250a` |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `14193be7f1d5` |
+| `governance/standards/integration-architecture-standard.md` | 2.7.0 | `7b5197993ef7` |
+
+### 23.8 As built (T066, implement stage, simulated mode)
+
+The routes, containers, trust boundaries, the live re-read and the limits are as above, except:
+
+- **Sandbox sign-in (S6) is not built.** The on-behalf-of exchange for the reporting service does not exist: the backend
+  gives the dashboards in simulated mode only (`specs/027-dashboards-and-role-based/sandbox-handoff.md`).
+- **S4.** The routes are `/api/v1/personal-views` and `/api/v1/personal-views/{id}`. A change takes an `Idempotency-Key`
+  and `If-Match`; delete archives the row. Views are offered on the stakeholder list only.
+- **S3.** A file over 20 MB is logged with outcome `failed` before the refusal. A repeated export with the same
+  `Idempotency-Key` gets the first request id and no second file.
+- **S5.** The retry, breaker and limit are in `connectors/reports/resilience.ts`.
+- **The link tables (S1).** A link row whose own scope is open but which names a record the viewer may not open is
+  dropped by the second check, so `access.mismatch` also occurs on ordinary reads.
+
+## 24. F-015 role lens (proposal, plan stage)
 
 **Source**: `specs/015-role-lens/plan.md`, ADR-F015-01 to ADR-F015-06, CR-F015-01 to CR-F015-05.
 **Status**: Proposal for G3. Builds on §15 (F-016) and §14 (F-051). Nothing here is built yet.
 
-### 23.1 Context (delta)
+### 24.1 Context (delta)
 
 ```text
   Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
@@ -5625,7 +5910,7 @@ existing read doors (timeline, removed list, record list, record search), sugges
 yes-or-no on F-016's hidden-links question, one column and one rule (RS-21) on `srih_aisuggestion`, kept by the
 scope-change action.
 
-### 23.2 Containers (delta)
+### 24.2 Containers (delta)
 
 ```text
 Web app
@@ -5656,7 +5941,7 @@ Mocks
 `lens` body and is checked for side). **B2** backend ↔ CON-08 as the signed-in user (row security in the store; the mock
 applies its copies RS-03, RS-09, RS-20, RS-21). No other boundary is crossed.
 
-### 23.3 Data flows
+### 24.3 Data flows
 
 1. Lens choice: user picks a pill → session mark → each list door receives the two role ids.
 2. Filtered list: door → links of the chosen roles (or of the candidate records) read as the user → I-LENS-1 →
@@ -5667,7 +5952,7 @@ applies its copies RS-03, RS-09, RS-20, RS-21). No other boundary is crossed.
    `action`, `user`, `time`).
 5. Confirm: C1 (visible role-less, shown pending, hidden role-less) → C2 (other hidden) → C3, C4 → status confirmed.
 
-### 23.4 Text sequences (each with its failure path)
+### 24.4 Text sequences (each with its failure path)
 
 **S1 — Choose a role on a person page**
 
@@ -5777,18 +6062,18 @@ Store fails part way -> the whole action is undone; record, links and suggestion
 Not allowed to change -> refused as today; nothing moves
 ```
 
-### 23.5 Processing locations added by F-015
+### 24.5 Processing locations added by F-015
 
 None new. All parts run in the browser, the backend-for-frontend and CON-08 already listed in §15.5; the records mock on
 loopback in simulated mode.
 
-### 23.6 Rollback (F-015)
+### 24.6 Rollback (F-015)
 
 Revert the F-015 merge: the lens, the three doors and the lens inputs go; F-016's interaction contract returns to 1.0.0;
 the mock loses RS-21, its scope-change handling and the second answer. The `suggestedPerson` column, if already added in
 a real store, stays unused (additive); a real rule that is already there stays, as it only narrows who reads. Rebuild pack 2.12.0 with `npm run generate`. No data migration.
 
-### 23.7 Sources
+### 24.7 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|

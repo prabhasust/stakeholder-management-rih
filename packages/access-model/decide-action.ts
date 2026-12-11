@@ -1,7 +1,7 @@
 // The access decision for one action on one record (AM-01 to AM-04; FR-003 to FR-006, FR-038). Pure.
 // The order is fixed: no role first (before the record is looked at), then another user's owner-only row (F-018),
 // then visibility, then own draft, then the role-rights table. Every refusal carries the receipt of the dimension that decided it.
-import { ASSESSMENT_TABLE, grantHeld, INTERACTION_TABLE, linkedStakeholderEditsAllowed, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
+import { ASSESSMENT_TABLE, grantCoversTable, grantHeld,INTERACTION_TABLE, linkedStakeholderEditsAllowed, PERSONAL_VIEW_TABLE, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
 import type { UserAccess } from "./user-access";
 import { canSee, isAnotherUsersRow } from "./visibility";
 import { receiptFor, type Action, type KindClass, type Receipt, type RefusalReason, type Scope, type Sensitivity } from "./vocabulary";
@@ -88,7 +88,9 @@ function decideAssessmentAction(user: UserAccess, action: Action, record: Record
 }
 
 function mayCreateAssessment(user: UserAccess, record: RecordFacts): boolean {
-  const holdsCreateRight = user.roles.some((role) => ROLE_RIGHTS[role].create.some((grant) => grant.kindClass === record.kindClass && grantHeld(grant, user)));
+  // F-027: a personal-view grant is a create right on the business class for that one table only, so it is left out here.
+  const holdsCreateRight = user.roles.some((role) => ROLE_RIGHTS[role].create.some((grant) =>
+    grant.kindClass === record.kindClass && grantCoversTable(grant, record.table) && grantHeld(grant, user)));
   return holdsCreateRight && record.stakeholderOwners?.includes(user.hubUserId) === true;
 }
 
@@ -137,6 +139,7 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
     case "while-elevated": return true; // the mark was checked above; visibility already limits it to the elevation
     case "unverified-stakeholder": return STAKEHOLDER_TABLES.includes(record.table) && record.verified === false;
     case "risk-escalation": return record.table === RISK_TABLE;
+    case "personal-view": return record.table === PERSONAL_VIEW_TABLE;
     case "soft-delete": return removalAllowed(record, "soft-delete");
     case "archive": return removalAllowed(record, "archive");
     // An interaction the user is responsible for counts too (DEC-F016-07), so this grant also covers "their own".

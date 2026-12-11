@@ -25,6 +25,7 @@ import type { MailPort } from "../../connectors/outlook-mail/port";
 import type { CalendarPort } from "../../connectors/outlook-calendar/port";
 import { computeProbeResult, probeReportPath, writeProbeReport, type ProbeAttempt, type ProbeReport } from "./probe-report";
 import { matchAccessDenied, type SecurityEventReader } from "./siem-matcher";
+import { reportsDoorFromPlan } from "./reports-door-run";
 import { createTestOnlyDoors } from "./test-only-doors";
 import { TestOnlySiem } from "./test-only-siem";
 import { webhookDoorFromPlan } from "./webhook-door-run";
@@ -437,18 +438,19 @@ function webhookDoorResult(report: ProbeReport, planPath: string | undefined): "
   return rows.every((attempt) => attempt.result === "refused") ? "pass" : "not-run";
 }
 
-const PROBE_OPTIONS = ["--profile", "--record-doors", "--assistant-door", "--webhook-door"];
+const PROBE_OPTIONS = ["--profile", "--record-doors", "--assistant-door", "--webhook-door", "--reports-door"];
 
 interface ProbeArguments {
   profile: TargetProfile;
   planPath?: string;
   assistantPlanPath?: string;
   webhookPlanPath?: string;
+  reportsPlanPath?: string;
 }
 
 /**
  * The command's options: `--profile <local|test-only-target>`, `--record-doors <plan>`, `--assistant-door <plan>`,
- * `--webhook-door <plan>`, each at most once.
+ * `--webhook-door <plan>`, `--reports-door <plan>`, each at most once.
  */
 function parseProbeArguments(argv: readonly string[]): ProbeArguments | undefined {
   const values: Record<string, string> = {};
@@ -461,6 +463,7 @@ function parseProbeArguments(argv: readonly string[]): ProbeArguments | undefine
   if (profile !== "local" && profile !== "test-only-target") return undefined;
   return {
     profile, planPath: values["--record-doors"], assistantPlanPath: values["--assistant-door"], webhookPlanPath: values["--webhook-door"],
+    reportsPlanPath: values["--reports-door"],
   };
 }
 
@@ -494,6 +497,8 @@ export async function runProbeCli(
     const probeOptions = createProbeOptions({ environment, profile: parsed.profile, runId: hex32(), faultedSystems: new Set() });
     // F-041: with a plan, the webhook door is the started system's own entry point.
     if (parsed.webhookPlanPath !== undefined) probeOptions.doors.register(webhookDoorFromPlan(parsed.webhookPlanPath));
+    // F-027: with a plan, the reports door is the started system's dashboards.
+    if (parsed.reportsPlanPath !== undefined) probeOptions.doors.register(await reportsDoorFromPlan(parsed.reportsPlanPath));
     const report = await runProbe(probeOptions);
     const documents = await runDocumentDoorProbe({ manager: environment.manager, wrapPort: options.wrapDocumentPort });
     const documentReport = writeDocumentDoorReport(environment.outputFolder, report.probeReportId, documents);

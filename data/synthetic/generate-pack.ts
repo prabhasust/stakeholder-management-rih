@@ -82,7 +82,9 @@ import { writePayloadFreeAudit } from "./observability";
 import { createPendingPackReview } from "./pack-review";
 import type { MockSeed } from "./seed-access";
 import { buildScreeningRecord, renderNameScreenReport } from "./screening-record";
-import { placePlants } from "./test-plants";
+import { placePlants, plantReportsOpinionMarker } from "./test-plants";
+import { assertReportsSeed, deriveReportsSeed, repointReportsAccessPlant } from "./reports-seed";
+import { createReportsAnswerKey, type ReportsAnswerKey } from "./reports-answer-key";
 import type { PlantsFile, PlacedPlants } from "./test-plants";
 import type { AnswerKeyRecord, OrganisationReference, PackItem, SyntheticDataPack, WorldFact, WritingAuditRecord } from "./types";
 import { buildSimulationCast, withDirectoryCastAdditions } from "./simulation-cast";
@@ -145,6 +147,8 @@ export interface BuiltPack {
   risks: { answerKey: RiskAnswerKey; generationLog: RiskGenerationLog };
   /** F-025: the relationship answer key, written before the relationship items, and the log of that order. */
   relationships: { answerKey: RelationshipAnswerKey; generationLog: RelationshipGenerationLog };
+  /** F-027 (FR-045): the reports answer key, written beside the others; test material only. */
+  reports: { answerKey: ReportsAnswerKey };
   /** F-018: the capture answer key, made before the capture items, and the log of that order (SYN-KEY-04). */
   capture: { answerKey: CaptureAnswerKey; generationLog: CaptureGenerationLog };
   /** F-021: the commitment answer key, written before the commitment items, and the log of that order. */
@@ -281,7 +285,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion,
   });
   // F-019 (DEC-F019-03): ACCESS-019 is re-pointed to two seeded users and also routed to the documents store.
-  const repointed = repointAssistantAccessPlant(placedBeforeF019.items, placedBeforeF019.plants, access.loadedForm);
+  const repointedForAssistant = repointAssistantAccessPlant(placedBeforeF019.items, placedBeforeF019.plants, access.loadedForm);
+  // F-027 (DEC-F027-03): ACCESS-018 is re-pointed the same way, to V2 (may see) and V3 (may not).
+  const repointed = repointReportsAccessPlant(repointedForAssistant.items, repointedForAssistant.plants, access.seededHubUsers);
   checkPackIntegrity(repointed.items, cast.persons);
   // F-017 (DEC-F017-15): mail is capped at sensitive and calendar at general-personal. This runs after the plants are
   // placed, so no canary or trap moves; a canary whose item loses its restriction moves to Retail-facing (A-08).
@@ -308,7 +314,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-005: the hub's own records of the other tables; the seed routing sends them to SYS-006 (rule R10).
   // F-019: FILTER-013's opinion marker goes in one interaction's hidden notes (CR-F019-03).
   const opinionMarker = plantOpinionMarker(createHubRecordItems(access.seededHubUsers, accessSettingRows(access.settings)));
-  const hubItems = opinionMarker.items.map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-027: FILTER-014's marker goes in a second interaction's hidden notes, one a report row is derived from (CR-F027-08).
+  const reportsMarker = plantReportsOpinionMarker(opinionMarker.items, opinionMarker.plant.itemId);
+  const hubItems = reportsMarker.items.map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   // F-028: a new confirmed record whose visible summary holds an injection trap (E09-28-04, SB-07).
   const recordTrapItem = createRecordTrapItem(access.seededHubUsers);
   const recordTrap = { ...recordTrapItem, seedTargets: routeItem(recordTrapItem, routing) };
@@ -321,7 +329,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const placed: PlacedPlants = {
     ...placedBeforeF019,
     items: repointed.items,
-    plants: { ...repointed.plants, filterPlants: [...repointed.plants.filterPlants, opinionMarker.plant] },
+    plants: { ...repointed.plants, filterPlants: [...repointed.plants.filterPlants, opinionMarker.plant, reportsMarker.plant] },
   };
   // F-013 (FR-041): the record screens framework's items, routed like the hub's own records.
   const frameworkItems = createFrameworkItems({
@@ -522,7 +530,15 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const derivedSeeds = seedsWithoutQuestions.map((seed) => (seed.targetSysId === "SYS-009" ? { ...seed, questionSet } : seed));
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
-  const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed));
+  // F-027 (SYN-SEED-01): the reports seed is built from the records seed just derived, not from routed pack items. The
+  // seed build rules SB-RPT-01 to SB-RPT-07 stop the build on any violation.
+  const recordsSeedForReports = derivedSeeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed;
+  const reportsSeed = deriveReportsSeed({
+    packId: pack.packId, packVersion: pack.packVersion, anchorT: config.calendarAnchorT,
+    recordsSeed: recordsSeedForReports, users: access.seededHubUsers, canaries: placed.plants.canaries,
+  });
+  assertReportsSeed(reportsSeed, { recordsSeed: recordsSeedForReports, plants: placed.plants });
+  const seeds = derivedSeeds.map((seed) => (seed.targetSysId === "SYS-001" ? generation.seed : seed.targetSysId === "SYS-008" ? reportsSeed : seed));
   for (const seed of seeds) if (!reconcileSeedWithPack(pack, seed, recordsKey.recordsContext, outlookContext)) throw new PackCheckError(`seed-reconciliation ${seed.seedName}`);
   const answerKeyWithDocuments = addDocumentsAnswerKey(answerKey, seeds, [...sys010Items, ...documentSys010Items]);
 
@@ -544,6 +560,10 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-017: the mail and calendar plants keep the plants listing's two mock personas (F-048's plants contract); the
   // seeded engagers who own them and may not see them are named in the seed records and the answer key (FR-033).
   const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
+  // F-027 (FR-045): the reports answer key, counted from the records seed with F-006's rule applied for each fixed viewer.
+  const reportsKey = createReportsAnswerKey({
+    packVersion: pack.packVersion, anchorT: config.calendarAnchorT, users: access.seededHubUsers, recordsSeed, reportsSeed, plants,
+  });
   const frameworkInputs: FrameworkAnswerKeyInputs = {
     packId: pack.packId,
     packVersion: pack.packVersion,
@@ -758,6 +778,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     commitments: { answerKey: commitmentKey, generationLog: commitmentGenerationLog },
     accountability: { answerKey: accountabilityKey, generationLog: accountabilityGenerationLog },
     documents: { answerKey: documentKey, generationLog: documentGenerationLog, uploads: uploadFiles },
+    reports: { answerKey: reportsKey },
     roleLens: { answerKey: roleLensKey, generationLog: roleLensGenerationLog },
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
@@ -984,6 +1005,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // F-025 (FR-026, SYN-KEY-01): the relationship answer key, before the items it describes, and its log.
   file(join(places.answerKeyPath, "relationship-answer-key.json"), built.relationships.answerKey);
   file(join(places.outputPath, "relationship-generation-log.json"), built.relationships.generationLog);
+  // F-027 (FR-045, SYN-KEY-01): the reports answer key, test material only.
+  file(join(places.answerKeyPath, "reports-answer-key.json"), built.reports.answerKey);
   // F-018 (FR-036): the capture answer key, before the items it describes, and its log.
   file(join(places.answerKeyPath, "capture-answer-key.json"), built.capture.answerKey);
   file(join(places.outputPath, "capture-generation-log.json"), built.capture.generationLog);
