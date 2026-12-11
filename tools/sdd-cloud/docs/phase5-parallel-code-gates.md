@@ -10,6 +10,8 @@
 
 **Part C started (the owner, 11 Dec 2026: "Start part C").** It is tasks T086 to T089. Item 8's `sdd seed-record` is on the base, so part C calls it after the merge commit; `tools/sdd.py` does not change.
 
+**Part D started (the owner, 11 Dec 2026: "Start part D").** It is tasks T090 to T095. Asked in this session's chat how a train's throwaway branches get their seed records, the owner chose "Driver patch (Recommended)": `sdd seed-record F-NNN --worktree <train folder>`, which the owner applies. Until then, a car that needs the driver's seed records stops before its suite. The plan said D comes after A to C have run on real features; A's first real gate suite (T080) is still the owner's, so the train is tested with stand-ins and built on real history without starting real suites.
+
 **Name:** `tasks.md` already has a "Phase 5: portability and hardening" (T053 to T058). In `tasks.md` this work is "Parallel code gates, part A (T075 to T080)", after Phase 5.
 
 ## The problem (Source: the brief)

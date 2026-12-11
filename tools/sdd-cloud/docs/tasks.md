@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 89 tasks: six phases, then parts A to C of the parallel code gates (T075 to T089, 11 Dec 2026). T059 to T074 were added after the first draft; they sit in their
+**Size:** 95 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -179,6 +179,17 @@ Part C regenerates the generated files inside the merge step (FR-62). The owner 
 - [x] T089 [FR-62] Replay the step with the real generator on a past base merge, in a throwaway clone, and record the result. — `implementation-notes.md` — verified by: review
 
 
+## Parallel code gates, part D (T090 to T095)
+
+Part D is the merge train (FR-63). The owner said to start it on 11 Dec 2026 ("Start part D"), and chose how a train's branches get their seed records: a driver patch, `sdd seed-record F-NNN --worktree`, which the owner applies (WVR-SEED-01 says the records are written "through the driver"). The job and its image do not change: a gate suite already checks out the branch its request names.
+
+- [x] T090 [FR-63] Write the failing tests: the cars are built in order on throwaway branches and the features' own branches never change; a later car renumbers after the earlier cars; seed records go through the driver with `--worktree`, and a driver without it stops that car; the train stops building at the first car the merge step cannot prepare; one gate suite per prepared car; the report says which cars count; the refusals. — `tools/sdd-cloud/tests/test_train.py`, `tests/test_seed_record_worktree_proposal.py` — verified by: the tests fail
+- [ ] T091 [FR-63] Let the merge step merge any local branch into any branch's folder, so a car can take the car before it; `sdd-cloud merge-step F-NNN` is unchanged. — `sdd_cloud/merge_step.py` — verified by: the part B and C tests pass
+- [ ] T092 [FR-63] Propose `sdd seed-record F-NNN --worktree <train folder>` as a patch for the owner, with its note. — `docs/proposals/seed-record-worktree.patch`, `.md` — verified by: the patch tests pass on a copy of the driver
+- [ ] T093 [FR-63, NFR-15] Build `sdd-cloud train F-A F-B …`: the cars, a gate suite per car, the train record, and the `train` settings. — `sdd_cloud/train.py`, `sdd_cloud/gate_suite.py`, `sdd_cloud/config.py`, `sdd_cloud/cli.py`, `sdd-cloud.yaml` — verified by: T090's train tests pass
+- [ ] T094 [FR-63] Build `sdd-cloud train --report`: each car's verdict, and whether it counts for its feature's gate. — `sdd_cloud/train.py`, `sdd_cloud/cli.py` — verified by: T090's report tests pass
+- [ ] T095 [FR-63] Build a train on real history in a throwaway clone, with the real generator, and record the result. — `implementation-notes.md` — verified by: review
+
 | Requirement | Tasks |
 |---|---|
 | FR-01 to FR-05 (image) | T004, T019, T067, T068, T073, T074 |
@@ -195,6 +206,7 @@ Part C regenerates the generated files inside the merge step (FR-62). The owner 
 | FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080 |
 | FR-61 (parallel code gates, part B) | T081 to T085 |
 | FR-62 (parallel code gates, part C) | T086 to T089 |
+| FR-63 (parallel code gates, part D) | T090 to T095 |
 | SC-01 | T017, T020 |
 | SC-02, SC-03, SC-05, SC-10 | T036, T047 |
 | SC-06, SC-07, SC-08 | T013, T058 |
