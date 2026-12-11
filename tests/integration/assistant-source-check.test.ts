@@ -138,7 +138,7 @@ describe("T023 the hub's source check through the started system (US2)", () => {
     });
 
     it("a migration row that is not verified", async () => {
-      const batch = await createAsU2("migration-batch", { source: "synthetic-spreadsheet", status: "open" });
+      const batch = await createAsU2("migration-batch", { source: "aria-extract", status: "staged" });
       const row = await createAsU2("migration-row", { migrationBatch: batch.id, status: "matched", verified: false, rowData: "synthetic row" });
       expectWithheld(await askPlanted(U2, [recordUrl("migration-row", row.id)]), "withheld_unapproved_source", 0);
     });

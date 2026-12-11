@@ -18,6 +18,7 @@ import { confirmedInteractionWrites, writesHiddenText } from "../interactions/co
 import { CONFIRM_RULE_SENTENCES } from "../interactions/confirm-rules";
 import { proposedAccessOf, type InteractionInput } from "../interactions/interaction-write-input";
 import type { UserDocuments } from "../documents/documents-gateway";
+import type { UserNotes } from "../onenote/notes-gateway";
 import type { UserMail } from "../outlook/mail-gateway";
 import type { RegisterReader } from "../register/register-reads";
 import { recordedInteractions } from "./already-recorded";
@@ -31,7 +32,8 @@ import { ownRateRecords, ownWaitingAttachments } from "./capture-records";
 import { confirmRequestOf, type ConfirmRequest } from "./confirm-request";
 import { confirmedSourceOf, type ConfirmedSource } from "./confirm-source";
 import { confirmChangeSets, idsTriedAtConfirm, type ConfirmChangeSets } from "./confirm-writes";
-import { EMPTIED_VALUES } from "./inbox-items";
+import { emptiedValuesOf } from "./inbox-items";
+import { ONENOTE_PAGE, storePageDocument, titleOf } from "./onenote-page";
 import { readItemToChange } from "./item-to-change";
 import { storeAtConfirm } from "./waiting-attachments";
 
@@ -48,6 +50,7 @@ export interface ConfirmContext extends CaptureRecording {
   /** The user's sign-in address, which F-020 needs to find the source's people again when it checks the AI suggestions. */
   userAddress: string;
   mail?: UserMail;
+  notes?: UserNotes;
   documents?: UserDocuments;
 }
 
@@ -73,8 +76,9 @@ export async function decideConfirm(reader: RegisterReader, itemId: string, body
   if ("refusal" in found) return found;
   const user = await reader.user();
 
-  // A note's text goes into the interaction's notes, which this user could not see (FR-042).
-  if (found.item.sourceType === "note" && !user.holdsColumnProfile) {
+  // A note's text goes into the interaction's notes, which this user could not see (FR-042). A OneNote page's text is
+  // opinion text too, and it is stored as a document, so it is the same refusal.
+  if ((found.item.sourceType === "note" || found.item.sourceType === ONENOTE_PAGE) && !user.holdsColumnProfile) {
     const logged = await refusedAndLogged(reader, OPERATION, "create", "capture-item", refusal("action_not_allowed"), itemId);
     const logFailed = logged.kind === "problem" && logged.problem.kind === "log_unavailable";
     return { refusal: logFailed ? logged : NOTE_MASKED };
@@ -144,7 +148,7 @@ async function changeSetsFor(
       itemUpdate: {
         action: "update", table: "capture-item", id: item.id, version: item.version,
         // F-020 (CR-F020-03 b): the outcomes wait on the item until the second phase writes them to the log.
-        changes: { status: "confirmed", interaction: interactionId, ...EMPTIED_VALUES, ...(ai && { aiProposal: JSON.stringify(ai.confirming) }) },
+        changes: { status: "confirmed", interaction: interactionId, ...emptiedValuesOf(item.sourceType), ...(ai && { aiProposal: JSON.stringify(ai.confirming) }) },
       },
       waiting: {
         itemId: item.id, interactionId, messageRef: String(item.sourceReference), user: user.hubUserId,
@@ -198,6 +202,8 @@ interface Saved {
   keptFiles: ConfirmedSource["keptFiles"];
   /** The item was left `confirming`: the second phase of confirm has outcomes to record. */
   hasFollowUps: boolean;
+  /** A OneNote page to store as a document now the interaction is saved. */
+  page?: ConfirmedSource["page"];
 }
 
 /** Checks everything, then writes the confirm change set: all of it or none. */
@@ -208,7 +214,7 @@ async function saveInteraction(
   const { item, request } = decided;
   const refusedAsRecorded = await recordedProblem(reader, item);
   if (refusedAsRecorded) return { refusal: refusedAsRecorded };
-  const source = await confirmedSourceOf(context.mail, item, request.attachments);
+  const source = await confirmedSourceOf({ mail: context.mail, notes: context.notes }, item, request.attachments);
   if ("refusal" in source) return source;
   // F-020: the user's decisions on the AI suggestions are checked before F-016's checks of the people and roles they changed.
   const ai = await confirmAiPart({ ...context, groupsOfNamedUser: services.groupsOfNamedUser }, item, request, idFromKey(send, "interaction"));
@@ -237,7 +243,7 @@ async function saveInteraction(
     }),
   });
   if (written.status === "failure") return { refusal: problemOfWrite(reader, written) };
-  return { sets, written: written.value, keptFiles: source.keptFiles, hasFollowUps: ai.confirmation !== undefined };
+  return { sets, written: written.value, keptFiles: source.keptFiles, page: source.page, hasFollowUps: ai.confirmation !== undefined };
 }
 
 export async function confirmCapture(
@@ -261,7 +267,10 @@ export async function confirmCapture(
   const saved = await withIdentityLock(lockedOn, () => saveInteraction(context, decided, confirmSend));
   if ("refusal" in saved) return saved.refusal;
 
-  const attachments = await storeKeptFiles(context, item.id, saved);
+  // F-033: a OneNote page's one document is made after the interaction it belongs to. The reply names it, as it names a stored file.
+  const attachments = saved.page
+    ? [{ name: titleOf(saved.page).slice(0, MOST_NAME), state: await storePageDocument({ ...context, operation: OPERATION }, { itemId: item.id, interactionId, page: saved.page }) }]
+    : await storeKeptFiles(context, item.id, saved);
   if (saved.hasFollowUps) await finishFollowUpsNow(context, services, item.id);
   return confirmed(reader, interactionId, attachments);
 }

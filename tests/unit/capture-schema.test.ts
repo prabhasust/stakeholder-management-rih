@@ -12,6 +12,8 @@ const CAPTURE_ITEM = {
   interaction: "general", sharedIdentity: "general", noteText: "opinion",
   // F-020 (data-model 2.1): the AI proposal's state and stored proposal, srih_aiproposal in the store.
   aiProposal: "restricted",
+  // F-033 CR-F033-03 part A: a OneNote item keeps its page's title and changed time, and nothing of its text.
+  sourceTitle: "sensitive", sourceChangedAt: "general",
 };
 
 const NEW_TABLES = [

@@ -11,13 +11,13 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RECORD_DOORS } from "../../mocks/ring-fence-probe/door-registry";
 import { runProbeCli } from "../../mocks/ring-fence-probe/probe";
+import { profileWithBackendRateLimit } from "../helpers/assistant-ask";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
-import { sweepProfilePath } from "../support/register-doors";
 
 let system: StartedSystem;
-// The probe asks every registered door once for each user (F-035 added five). Its attempts are the sweep this profile exists for: with
-// the default limit of 120 requests a minute the backend answers 429 and the run waits out each Retry-After past its 600 s limit.
-beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
+// The probe asks every registered door as every seeded user, which is more requests than the default per-user limit lets
+// through a minute (F-033 added seven doors, F-035 five); a raised test-only limit keeps each attempt a real refusal, not a throttle wait.
+beforeAll(async () => { system = await startSystem({ profilePath: profileWithBackendRateLimit(9_000), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 async function probe(argv: string[]): Promise<{ code: number; line: string }> {

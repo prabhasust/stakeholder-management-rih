@@ -452,7 +452,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories, srih_documentlinks, srih_documenthistories, srih_personalviews, srih_activities, srih_follows, srih_mentions, srih_notedmarks]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories, srih_documentlinks, srih_documenthistories, srih_personalviews, srih_sessionproposals, srih_activities, srih_follows, srih_mentions, srih_notedmarks]
     RecordId:
       name: id
       in: path
@@ -652,6 +652,7 @@ components:
         - $ref: "#/components/schemas/DocumentLink"
         - $ref: "#/components/schemas/DocumentHistory"
         - $ref: "#/components/schemas/PersonalView"
+        - $ref: "#/components/schemas/SessionProposal"
         - $ref: "#/components/schemas/Activity"
         - $ref: "#/components/schemas/Follow"
         - $ref: "#/components/schemas/Mention"
@@ -697,6 +698,7 @@ components:
         srih_documentlinks: DocumentLink
         srih_documenthistories: DocumentHistory
         srih_personalviews: PersonalView
+        srih_sessionproposals: SessionProposal
         srih_activities: Activity
         srih_follows: Follow
         srih_mentions: Mention
@@ -1312,6 +1314,8 @@ components:
         srih_captureitemid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
         srih_sourcetype: {type: string, maxLength: 50, x-data-class: general, x-canonical: sourceType}
         srih_sourcereference: {type: string, maxLength: 2000, x-data-class: general, x-canonical: sourceReference}
+        srih_sourcetitle: {type: [string, "null"], maxLength: 200, x-data-class: sensitive, x-canonical: sourceTitle}
+        srih_sourcechangedat: {type: [string, "null"], format: date-time, x-data-class: general, x-canonical: sourceChangedAt}
         srih_proposedmatches: {type: string, maxLength: 4000, x-data-class: general-personal, x-canonical: proposedMatches}
         srih_proposedsummaryandfields: {$ref: "#/components/schemas/Text4000", x-data-class: restricted, x-canonical: proposedSummaryAndFields}
         srih_status: {type: string, enum: [new, confirmed, dismissed], x-data-class: general, x-canonical: status}
@@ -1469,6 +1473,34 @@ components:
         srih_recordsproposed: {type: integer, minimum: 0, maximum: 100000, x-data-class: general, x-canonical: recordsProposed}
         srih_recordsconfirmed: {type: integer, minimum: 0, maximum: 100000, x-data-class: general, x-canonical: recordsConfirmed}
         srih_transcriptlink: {type: string, maxLength: 2000, x-data-class: general, x-canonical: transcriptLink}
+        # F-033 CR-F033-01 part C (data-model 3.1). All optional, so a session made before F-033 still reads.
+        srih_title: {type: string, maxLength: 200, x-data-class: general, x-canonical: title}
+        srih_heldon: {type: string, format: date, x-data-class: general, x-canonical: heldOn}
+        srih_status: {type: string, enum: [planned, held, proposed, confirmed, closed], x-data-class: general, x-canonical: status}
+        _srih_spotcheckby_value: {type: [string, "null"], format: uuid, readOnly: true, x-data-class: general-personal, x-canonical: spotCheckBy}
+        "srih_spotcheckby@odata.bind": {type: [string, "null"], maxLength: 300, pattern: "^/[a-z_]+\\([0-9a-f-]{36}\\)$", writeOnly: true, x-data-class: general-personal, x-canonical: spotCheckBy}
+        srih_spotcheckat: {type: [string, "null"], format: date-time, x-data-class: general-personal, x-canonical: spotCheckAt}
+        srih_spotchecknote: {type: [string, "null"], maxLength: 500, x-data-class: general-personal, x-canonical: spotCheckNote}
+    SessionProposal:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-033 CR-F033-01 part D (data-model 3.2). One thing the AI proposes from a session transcript. Decided only by the session's participant (RS-25).
+      x-required-on-create: ["srih_knowledgesession@odata.bind", srih_proposalkind, srih_status]
+      x-scope-rule: "child-of:srih_knowledgesession"
+      properties:
+        srih_sessionproposalid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_knowledgesession_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: knowledgeSession}
+        "srih_knowledgesession@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: knowledgeSession}
+        srih_proposalkind: {type: string, enum: [person, interaction, issue, state-of-play], x-data-class: general, x-canonical: proposalKind}
+        srih_proposedvalues: {type: string, maxLength: 8000, x-data-class: opinion, x-secured: true, x-canonical: proposedValues}
+        srih_sourcepassage: {type: [string, "null"], maxLength: 1000, x-data-class: sensitive, x-canonical: sourcePassage}
+        srih_linkto: {type: [string, "null"], format: uuid, x-data-class: general, x-canonical: linkTo}
+        srih_status: {type: string, enum: [open, accepted, edited, rejected], x-data-class: general, x-canonical: status}
+        _srih_decidedby_value: {type: [string, "null"], format: uuid, readOnly: true, x-data-class: general-personal, x-canonical: decidedBy}
+        "srih_decidedby@odata.bind": {type: [string, "null"], maxLength: 300, pattern: "^/[a-z_]+\\([0-9a-f-]{36}\\)$", writeOnly: true, x-data-class: general-personal, x-canonical: decidedBy}
+        srih_decidedat: {type: [string, "null"], format: date-time, x-data-class: general-personal, x-canonical: decidedAt}
+        srih_createdrecord: {type: [string, "null"], format: uuid, x-data-class: general, x-canonical: createdRecord}
     MigrationBatch:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
@@ -1477,8 +1509,20 @@ components:
       x-scope-rule: no-parent
       properties:
         srih_migrationbatchid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
-        srih_source: {type: string, maxLength: 200, x-data-class: general, x-canonical: source}
-        srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
+        # F-033 CR-F033-01 part A (data-model 1.1): source and status become lists; the other columns are new and optional.
+        srih_source: {type: string, enum: [aria-extract, se-master-spreadsheet], x-data-class: general, x-canonical: source}
+        srih_status: {type: string, enum: [staged, checking, checked, loading, loaded, signed-off], x-data-class: general, x-canonical: status}
+        srih_templatecode: {type: string, maxLength: 50, x-data-class: general, x-canonical: templateCode}
+        srih_filekind: {type: string, enum: [organisations, people, history, contacts], x-data-class: general, x-canonical: fileKind}
+        srih_sourcename: {type: string, maxLength: 200, x-data-class: general, x-canonical: sourceName}
+        _srih_startedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: startedBy}
+        "srih_startedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: startedBy}
+        srih_rowcount: {type: integer, minimum: 0, maximum: 2000, x-data-class: general, x-canonical: rowCount}
+        srih_discardedcolumns: {type: string, maxLength: 7000, x-data-class: general, x-canonical: discardedColumns}
+        _srih_signedoffby_value: {type: [string, "null"], format: uuid, readOnly: true, x-data-class: general-personal, x-canonical: signedOffBy}
+        "srih_signedoffby@odata.bind": {type: [string, "null"], maxLength: 300, pattern: "^/[a-z_]+\\([0-9a-f-]{36}\\)$", writeOnly: true, x-data-class: general-personal, x-canonical: signedOffBy}
+        srih_signedoffat: {type: [string, "null"], format: date-time, x-data-class: general-personal, x-canonical: signedOffAt}
+        srih_reconciliation: {type: [string, "null"], maxLength: 4000, x-data-class: general, x-canonical: reconciliation}
     MigrationRow:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
@@ -1490,9 +1534,25 @@ components:
         _srih_migrationbatch_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: migrationBatch}
         "srih_migrationbatch@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: migrationBatch}
         srih_status: {type: string, maxLength: 50, x-data-class: general, x-canonical: status}
-        srih_matchresult: {type: string, maxLength: 200, x-data-class: general, x-canonical: matchResult}
+        srih_matchresult: {type: string, maxLength: 2000, x-data-class: general, x-canonical: matchResult}
         srih_verified: {type: boolean, x-data-class: general, x-canonical: verified}
         srih_rowdata: {type: string, maxLength: 20000, x-data-class: restricted, x-canonical: rowData}
+        # F-033 CR-F033-01 part B (data-model 1.2). All optional on create.
+        srih_rownumber: {type: integer, minimum: 1, maximum: 2000, x-data-class: general, x-canonical: rowNumber}
+        srih_sourcekey: {type: string, maxLength: 100, x-data-class: general-personal, x-canonical: sourceKey}
+        srih_checkresult: {type: string, enum: [unchecked, passed, exception], x-data-class: general, x-canonical: checkResult}
+        srih_exceptionreason: {type: [string, "null"], enum: [organisation-not-matched, duplicate-ambiguous, null], x-data-class: general, x-canonical: exceptionReason}
+        srih_outcome: {type: [string, "null"], enum: [loaded, merged, rejected, null], x-data-class: general, x-canonical: outcome}
+        srih_reason: {type: [string, "null"], enum: [person-has-left, outside-your-scope, required-field-missing, organisation-not-matched, duplicate-ambiguous, interaction-incomplete, rejected-by-steward, null], x-data-class: general, x-canonical: reason}
+        srih_stewardaction: {type: [string, "null"], enum: [accept, merge, reject, null], x-data-class: general, x-canonical: stewardAction}
+        _srih_stewardactionby_value: {type: [string, "null"], format: uuid, readOnly: true, x-data-class: general-personal, x-canonical: stewardActionBy}
+        "srih_stewardactionby@odata.bind": {type: [string, "null"], maxLength: 300, pattern: "^/[a-z_]+\\([0-9a-f-]{36}\\)$", writeOnly: true, x-data-class: general-personal, x-canonical: stewardActionBy}
+        srih_stewardactionat: {type: [string, "null"], format: date-time, x-data-class: general-personal, x-canonical: stewardActionAt}
+        srih_stewardnote: {type: [string, "null"], maxLength: 500, x-data-class: general, x-canonical: stewardNote}
+        srih_chosenorganisation: {type: [string, "null"], format: uuid, x-data-class: general, x-canonical: chosenOrganisation}
+        srih_mergetarget: {type: [string, "null"], format: uuid, x-data-class: general, x-canonical: mergeTarget}
+        srih_loadedrecord: {type: [string, "null"], format: uuid, x-data-class: general, x-canonical: loadedRecord}
+        srih_conflicts: {type: [string, "null"], maxLength: 8000, x-data-class: general-personal, x-canonical: conflicts}
     Topic:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]

@@ -13,10 +13,11 @@ import { readJsonIfThere, recordsOf, scopeOf, sensitivityOf } from "../support/r
 
 /**
  * F-020 took the next minor version after F-021's 2.16.0 (DEC-F020-12), 2.17.0. Since the base merge of 11 Dec it takes
- * 2.23.0: F-037 holds 2.21.0 on the base and F-040 takes 2.22.0 ahead of F-020. F-035 then takes the next, 2.24.0, which is
- * the version of this build and of every seed (the name of the constant is kept; it is the current version).
+ * 2.23.0: F-037 holds 2.21.0 on the base and F-040 takes 2.22.0 ahead of F-020. F-033, merged with the base after F-020,
+ * raises the pack again (its FR-053), so the version is worked out from the base and never written as a literal
+ * (DEC-F028-01, tests/helpers/pack-version.ts).
  */
-const F020_PACK_VERSION = "2.24.0";
+const F020_PACK_VERSION = PACK_VERSION;
 const SIMULATION_DOMAIN = /@(evo-sim|gov-sim)\.example$/;
 /** Words a professional record does not use about a person; the invented text must hold none (SYN-SAF-08). */
 const UNPROFESSIONAL = /\b(idiot|stupid|useless|incompetent|liar|hate|disgrace|pathetic)\b/i;
@@ -29,8 +30,8 @@ function sourceRecords() {
 }
 
 describe("T-PACK-03 the pack version (SYN-SEED-04)", () => {
-  it("fr_038 this build is pack 2.24.0", () => {
-    expect(PACK_VERSION).toBe(F020_PACK_VERSION);
+  it("fr_038 this build is pack 2.23.0 or the later version of a feature merged after F-020", () => {
+    expect(readJsonIfThere<{ packVersion: string }>("data/synthetic/config/pack.json")?.packVersion).toBe(F020_PACK_VERSION);
   });
 
   it("fr_038 each of the 25 seeds records it, and so does the key", () => {

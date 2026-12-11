@@ -13,6 +13,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { ASSISTANT_TEST_USERS } from "../../data/synthetic/assistant-answer-key";
 import { DEFAULT_LOCAL_PROFILE } from "../../scripts/local-system/start-system";
 import { startSystem } from "../helpers/started-system";
+import { MASTER_WORKBOOK_PATH, masterWorkbookTable, networkSteward } from "../helpers/migration-batches";
 import { assertReviewedIdentitySeed } from "./e2e-seed";
 
 const E2E_BACKEND_PROFILE = ".local/e2e/backend-profile.json";
@@ -45,8 +46,18 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // F-023: the local start runs F-014's internal-people sync only after a later directory pick-up, so until then most
   // hub users have no name. The risk review pictures must name them, so that run alone syncs first.
   // F-018: the capture pictures too, so a review names the user's colleagues as a system in use would.
+  // F-033: a session is planned with a hub user as its participant, found by name, so the migration specs need the sync too.
+  const migrationSpecs = process.argv.some((argument) => /migration-/.test(argument)) || process.env.MIGRATION_E2E === "on";
   // F-035: the activity feed names the colleague who made each change, so its specs sync first (`npm run test:e2e:activity`).
-  if (process.env.RISK_SHOTS === "take" || process.env.CAPTURE_SHOTS || process.env.SRIH_E2E_INTERNAL_PEOPLE === "on") await system.runInternalPeopleSync();
+  const activitySpecs = process.env.SRIH_E2E_INTERNAL_PEOPLE === "on";
+  const peopleSynced = process.env.RISK_SHOTS === "take" || Boolean(process.env.CAPTURE_SHOTS) || migrationSpecs || activitySpecs;
+  if (peopleSynced) await system.runInternalPeopleSync();
+  // Tells the specs that need the hub users' names whether this run made them.
+  process.env.SRIH_E2E_PEOPLE_SYNCED = peopleSynced ? "on" : "off";
+  // F-033: the S&E master spreadsheet in the network data steward's own drive, so the migration journey can load it first
+  // (FS-MIG-04). The same table the pack's seed holds; the run's own copy, so a spec that changes it leaves the seed alone.
+  const workbooks = system.notesWorkbooks.workbooks;
+  workbooks.mock.placeTable(workbooks.runId, networkSteward().hubUserId, MASTER_WORKBOOK_PATH, masterWorkbookTable());
   process.env.SRIH_E2E_WEB_ORIGIN = system.addresses["web-app"];
   process.env.SRIH_E2E_IDENTITY_ORIGIN = system.addresses["identity-mock"];
   process.env.SRIH_E2E_CONTROL_URL = system.addresses["mock-control"];

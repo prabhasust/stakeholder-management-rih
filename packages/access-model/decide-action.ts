@@ -1,7 +1,7 @@
 // The access decision for one action on one record (AM-01 to AM-04; FR-003 to FR-006, FR-038). Pure.
 // The order is fixed: no role first (before the record is looked at), then another user's owner-only row (F-018),
 // then visibility, then own draft, then the role-rights table. Every refusal carries the receipt of the dimension that decided it.
-import { ASSESSMENT_TABLE, grantCoversTable, grantHeld,INTERACTION_TABLE, linkedStakeholderEditsAllowed, PERSONAL_VIEW_TABLE, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
+import { ASSESSMENT_TABLE, grantCoversTable, grantHeld, INTERACTION_TABLE, linkedStakeholderEditsAllowed, ONLY_CONDITION_ON, PERSONAL_VIEW_TABLE, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
 import type { UserAccess } from "./user-access";
 import { canSee, isAnotherUsersRow } from "./visibility";
 import { receiptFor, type Action, type KindClass, type Receipt, type RefusalReason, type Scope, type Sensitivity } from "./vocabulary";
@@ -36,6 +36,11 @@ export interface RecordFacts {
    * read as the user. Absent means not known, and nothing is granted (P7).
    */
   stakeholderOwners?: readonly string[];
+  /**
+   * F-033 CR-F033-02 C: on a session proposal, the hub user id of the session's participant (the person who decides it).
+   * Absent means not known, and nothing is granted (P7).
+   */
+  participant?: string;
   /** F-035 CR-F035-02 A: on a row of a party-only table, every hub user the row names (its `x-party-columns`). */
   parties?: readonly string[];
   /** F-035 CR-F035-02 B: on a row of an activity table, the hub user who wrote it; absent on a system entry. */
@@ -49,6 +54,9 @@ const CHANGING_ACTIONS: readonly Action[] = ["create", "edit", "delete"];
 const PERSON_TABLE = "contact";
 const RISK_TABLE = "srih_risk";
 const COMMITMENT_TABLE = "srih_commitment";
+const MIGRATION_TABLES: readonly string[] = ["srih_migrationbatch", "srih_migrationrow"];
+const SESSION_TABLE = "srih_knowledgesession";
+const PROPOSAL_TABLE = "srih_sessionproposal";
 /** F-035: the four tables of the feed, follows, mentions and noted marks; and the two whose rows their writer may change. */
 const ACTIVITY_TABLES: readonly string[] = ["srih_activity", "srih_follow", "srih_mention", "srih_notedmark"];
 const EDITABLE_ACTIVITY_TABLES: readonly string[] = ["srih_follow", "srih_notedmark"];
@@ -79,7 +87,11 @@ export function decideAction(user: UserAccess, action: Action, record: RecordFac
   // F-035 CR-F035-02 B: the four activity tables add their own rule to the role table.
   const activityDecision = ACTIVITY_TABLES.includes(record.table) ? decideActivityAction(user, action, record) : undefined;
   if (activityDecision) return activityDecision;
-  const granted = user.roles.some((role) => ROLE_RIGHTS[role][action].some((grant) => grantApplies(grant, user, record)));
+  // F-033 CR-F033-02: on a migration or session table one named condition is the only grant that counts.
+  const onlyCondition = ONLY_CONDITION_ON[record.table]?.[action];
+  const granted = user.roles.some((role) => ROLE_RIGHTS[role][action]
+    .filter((grant) => onlyCondition === undefined || grant.condition === onlyCondition)
+    .some((grant) => grantApplies(grant, user, record)));
   return granted ? { allowed: true, receipt: "action" } : refusal("action_not_allowed");
 }
 
@@ -170,6 +182,11 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
     case "unverified-stakeholder": return STAKEHOLDER_TABLES.includes(record.table) && record.verified === false;
     case "risk-escalation": return record.table === RISK_TABLE;
     case "personal-view": return record.table === PERSONAL_VIEW_TABLE;
+    // F-033 CR-F033-02: the table is checked by ONLY_CONDITION_ON in decideAction, so these only need to be true.
+    case "migration": return MIGRATION_TABLES.includes(record.table);
+    case "knowledge-session": return record.table === SESSION_TABLE;
+    case "session-participant": return record.table === PROPOSAL_TABLE && record.participant !== undefined && record.participant === user.hubUserId;
+    case "own-saved-view": return false; // no saved view exists until F-027 (CR-F033-02 E), so no export is granted yet
     case "soft-delete": return removalAllowed(record, "soft-delete");
     case "archive": return removalAllowed(record, "archive");
     // An interaction the user is responsible for counts too (DEC-F016-07), so this grant also covers "their own".

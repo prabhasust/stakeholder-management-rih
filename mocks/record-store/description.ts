@@ -61,6 +61,8 @@ const RULES: MockRule[] = [
   // F-020 CR-F020-01 part E (DEC-F020-02). RS-28 is the next free id after F-024 RS-25 to RS-27 (F-025 and F-024 merged
   // first, so the F-020 rule moved from RS-24).
   { ruleId: "RS-28", summary: "Rows of srih_aisuggestions (the AI Suggestion log) are created only by the log writer persona, which sets each row's outcome once (409 outcome_recorded after that) and may re-target a row only to a record the same confirm made (403 target_not_from_this_confirm); no user token writes the log, nothing is deleted, the writer reads no record, and every refused write raises one security event holding the row id, the rule id and the time. While its target is a capture item a row is read only by that item's owner." },
+  // F-033 CR-F033-01 part E: the next free id after F-020's RS-28 (F-024 and F-020 merged first, so it moved from RS-25).
+  { ruleId: "RS-29", summary: "A change to a row of srih_sessionproposals (the decision) is refused with 403 unless the caller is the participant the proposal's session names, whatever their role; a proposal takes its session's scope and level." },
   // F-035 CR-F035-01. RS-29 and RS-30 are the next free ids after F-020's RS-28 (F-024 and F-020 merged first, so the
   // F-035 rules moved from RS-25 and RS-26).
   { ruleId: "RS-29", summary: "Rows of srih_activities and srih_mentions are created and read only: every change, archive and delete is refused with 403, for every user. A row of srih_follows, srih_mentions or srih_notedmarks takes the scope and sensitivity of its record (RS-02)." },

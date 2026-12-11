@@ -21,8 +21,8 @@ export type RoleSourceOf = (link: PersonOnInteraction) => RoleSource;
 export type SourceAcceptance =
   /** An email or document that was read as the user. */
   | { kind: "checked-by-f016"; source: ParsedSource }
-  /** The reference of the confirming user's own capture item, kept without reading the calendar. */
-  | { kind: "own-capture-item"; sourceType: "calendar-event"; reference: string }
+  /** The reference of the confirming user's own capture item (a meeting, kept without reading the calendar; or a OneNote page, F-033). */
+  | { kind: "own-capture-item"; sourceType: "calendar-event" | "onenote-page"; reference: string }
   | { kind: "note" }
   | { kind: "none" };
 

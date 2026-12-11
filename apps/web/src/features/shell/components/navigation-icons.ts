@@ -20,4 +20,6 @@ export const NAVIGATION_ICONS: Record<NavigationItemKey, IconName> = {
   briefings: "briefings",
   "data-quality": "data-quality",
   admin: "admin",
+  migration: "migration",
+  "knowledge-sessions": "knowledge",
 };

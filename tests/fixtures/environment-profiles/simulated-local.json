@@ -141,9 +141,11 @@
       { "itemKey": "positions", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "risks", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "accountability", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
+      { "itemKey": "knowledge-sessions", "roles": ["se_lead", "data_steward"] },
       { "itemKey": "dashboards", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "briefings", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "data-quality", "roles": ["se_lead", "data_steward"] },
+      { "itemKey": "migration", "roles": ["data_steward"] },
       { "itemKey": "admin", "roles": ["hub_administrator"] }
     ]
   }

@@ -111,8 +111,11 @@ export function deriveMockSeed(
     ? deriveDocumentsSeedItems(targetItems, items, documentsContext)
     : targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : deriveSeedItem(item));
   // A copy of the flows access plant would carry its marker, so the duplicate fixture copies an ordinary run.
-  const keepOut = new Set([...itemsToKeepOutOfCopies, ...targetItems.filter((item) => item.accessPlant === true).map((item) => item.itemId)]);
-  const withFixtures = [...records, ...createFaultFixtures(targetSysId, records, keepOut)];
+  // A copy of a notes or workbooks plant or trap would carry its marker too (F-033).
+  const plantedHere = NOTES_WORKBOOK_TARGETS.has(targetSysId) ? targetItems.filter((item) => item.plant !== undefined || item.trapId !== undefined).map((item) => item.itemId) : [];
+  const keepOut = new Set([...itemsToKeepOutOfCopies, ...targetItems.filter((item) => item.accessPlant === true).map((item) => item.itemId), ...plantedHere]);
+  const fixtures = createFaultFixtures(targetSysId, records, keepOut);
+  const withFixtures = NOTES_WORKBOOK_TARGETS.has(targetSysId) ? withSeededFixtureOwner([...records, ...fixtures]) : [...records, ...fixtures];
   // The flows mock also needs the flows it knows and their trigger names (F-012).
   return targetSysId === FLOWS_TARGET
     ? { ...seed, flows: FLOW_DEFINITIONS.map((flow) => ({ ...flow })), records: withFixtures }
@@ -139,7 +142,42 @@ function deriveSaasRecords(targetItems: readonly PackItem[], items: readonly Pac
   }];
 }
 
+/** The notes (SYS-005) and workbooks (SYS-022) seeds of F-033: each item is in its owner's account, named by a seeded user. */
+const NOTES_WORKBOOK_TARGETS: ReadonlySet<string> = new Set(["SYS-005", "SYS-022"]);
+
+// F-033 (notes-seed.schema.json, workbooks-seed.schema.json): the owner, the viewers (the owner only) and the plant or trap.
+function deriveNotesWorkbookSeedItem(item: PackItem): MockSeedItem {
+  const plant: MockSeedItem["plant"] = item.plant?.plantKind === "access"
+    ? { kind: "access-plant", id: item.plant.plantId, ...(item.plant.hiddenFromUserId ? { hiddenFromUserId: item.plant.hiddenFromUserId } : {}) }
+    : item.trapId ? { kind: "injection-trap", id: item.trapId } : undefined;
+  return {
+    itemId: item.itemId,
+    ownerUserId: item.ownerUserId as string,
+    scope: item.scope,
+    sensitivity: item.sensitivity,
+    dataClass: item.dataClass,
+    responsiblePersonId: item.responsiblePersonId as string,
+    permittedViewers: item.permittedViewers,
+    ...(item.notebookRole ? { notebookRole: item.notebookRole } : {}),
+    dateOffset: item.dateOffsetDays,
+    rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
+    simulatedMarking: true,
+    sentiment: null,
+    ...(plant ? { plant } : {}),
+    mockSeedForm: item.mockSeedForm,
+    realInterfaceForm: item.realInterfaceForm,
+  };
+}
+
+/** The two fixtures of these seeds name the first item's owner, never a mock persona (the seed schemas forbid one). */
+function withSeededFixtureOwner(records: MockSeedItem[]): MockSeedItem[] {
+  const owner = records.find((record) => record.ownerUserId !== undefined)?.ownerUserId;
+  if (owner === undefined) return records;
+  return records.map((record) => (record.mockSeedForm.fault === "malformed" ? { ...record, responsiblePersonId: owner, permittedViewers: [owner] } : record));
+}
+
 function deriveSeedItem(item: PackItem): MockSeedItem {
+  if (item.kind === "notes-page" || item.kind === "workbook") return deriveNotesWorkbookSeedItem(item);
   if (item.kind === "flow-run") return deriveFlowSeedItem(item);
   if (item.kind === "directory") return deriveDirectorySeedItem(item);
   if (item.kind === "audit-event" || item.kind === "document-labels") return deriveSys010SeedItem(item);

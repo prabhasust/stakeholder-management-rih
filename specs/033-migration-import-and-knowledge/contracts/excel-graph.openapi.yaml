@@ -1,0 +1,208 @@
+openapi: 3.1.0
+info:
+  title: Microsoft Graph v1.0 drive item and workbook slice used by CON-07 (consumed vendor interface; copied by the workbooks mock)
+  version: 1.0.0
+  description: >
+    F-033 FR-002, FR-033, FR-034, FR-044; IT-108; SIM-M365-01. Only what CON-07 uses, in the signed-in user's own
+    drive (/me/drive). Shapes are [Confirm] items (research R-12). No operation deletes a file, names another drive or
+    user, or subscribes to changes. The only file creation is the export workbook (PUT with conflictBehavior fail).
+    Replies are validated with x-vendor-extra ignore. Listed in EXCLUDED_CONTRACTS (consumed vendor interface).
+  x-srih-feature: F-033
+  x-vendor-extra: ignore
+servers:
+  - url: https://graph.microsoft.com/v1.0
+    description: sandbox (UST simulation tenant), run by a person
+  - url: https://127.0.0.1:3450/v1.0
+    description: workbooks mock (simulated)
+security:
+  - DelegatedUser: []
+paths:
+  /me/drive/root:/{path}:
+    get:
+      operationId: getItemByPath
+      parameters:
+        - $ref: '#/components/parameters/Path'
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200': {description: The drive item, content: {application/json: {schema: {$ref: '#/components/schemas/DriveItem'}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/drive/root:/{path}:/content:
+    put:
+      operationId: createWorkbookFile
+      parameters:
+        - $ref: '#/components/parameters/Path'
+        - {name: '@microsoft.graph.conflictBehavior', in: query, required: true, schema: {type: string, const: fail}}
+        - $ref: '#/components/parameters/ClientRequestId'
+      requestBody:
+        required: true
+        description: The blank workbook bytes (connectors/excel-workbooks/blank-workbook.ts; ADR-F033-04), at most 65,536 bytes.
+        content: {application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {schema: {type: string, format: binary}}}
+      responses:
+        '201': {description: Created, content: {application/json: {schema: {$ref: '#/components/schemas/DriveItem'}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/drive/items/{itemId}/workbook/createSession:
+    post:
+      operationId: createSession
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/ClientRequestId'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [persistChanges], properties: {persistChanges: {type: boolean, const: true}}}}}
+      responses:
+        '201': {description: Session, content: {application/json: {schema: {type: object, required: [id], properties: {id: {type: string}}}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/drive/items/{itemId}/workbook/closeSession:
+    post:
+      operationId: closeSession
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '204': {description: Closed}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/drive/items/{itemId}/workbook/tables/{tableName}/columns:
+    get:
+      operationId: listTableColumns
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/TableName'
+        - {name: $select, in: query, required: true, schema: {type: string, const: name}}
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200': {description: Columns in order, content: {application/json: {schema: {type: object, required: [value], properties: {value: {type: array, maxItems: 60, items: {type: object, required: [name], properties: {name: {type: string, maxLength: 255}}}}}}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/drive/items/{itemId}/workbook/tables/{tableName}/rows:
+    get:
+      operationId: listTableRows
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/TableName'
+        - {name: $top, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+        - {name: $skip, in: query, schema: {type: integer, minimum: 0}}
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200': {description: Rows, content: {application/json: {schema: {$ref: '#/components/schemas/RowCollection'}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/drive/items/{itemId}/workbook/worksheets/{sheet}/range(address='{address}')/clear:
+    post:
+      operationId: clearRange
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/Sheet'
+        - $ref: '#/components/parameters/Address'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ClientRequestId'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [applyTo], properties: {applyTo: {type: string, const: All}}}}}
+      responses:
+        '204': {description: Cleared}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/drive/items/{itemId}/workbook/worksheets/{sheet}/range(address='{address}'):
+    patch:
+      operationId: writeRange
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/Sheet'
+        - $ref: '#/components/parameters/Address'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ClientRequestId'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [values], properties: {values: {$ref: '#/components/schemas/Values'}}}}}
+      responses:
+        '200': {description: Written, content: {application/json: {schema: {type: object, properties: {address: {type: string}}}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/drive/items/{itemId}/workbook/worksheets/{sheet}/tables/add:
+    post:
+      operationId: addTable
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/Sheet'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ClientRequestId'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [address, hasHeaders], properties: {address: {type: string, maxLength: 50}, hasHeaders: {type: boolean, const: true}}}}}
+      responses:
+        '201': {description: Table, content: {application/json: {schema: {type: object, required: [id, name], properties: {id: {type: string}, name: {type: string}}}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/drive/items/{itemId}/workbook/tables/{tableName}:
+    patch:
+      operationId: renameTable
+      parameters:
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/TableName'
+        - $ref: '#/components/parameters/SessionId'
+        - $ref: '#/components/parameters/ClientRequestId'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [name], properties: {name: {type: string, enum: [SRIHList, SRIHAbout]}}}}}
+      responses:
+        '200': {description: Renamed}
+        default: {$ref: '#/components/responses/GraphError'}
+components:
+  securitySchemes:
+    DelegatedUser:
+      type: http
+      scheme: bearer
+      description: The signed-in user's delegated token (Files.ReadWrite, proposed; OI-01). Simulated mode adds x-mock-token-kind delegated.
+  parameters:
+    Path:
+      name: path
+      in: path
+      required: true
+      description: Relative to the user's drive root; no "..", no leading "/".
+      schema: {type: string, minLength: 1, maxLength: 400, pattern: '^[^\\:*?"<>|]+\.xlsx$'}
+    ItemId: {name: itemId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+    TableName: {name: tableName, in: path, required: true, schema: {type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]{0,99}$'}}
+    Sheet: {name: sheet, in: path, required: true, schema: {type: string, enum: [List, About]}}
+    Address: {name: address, in: path, required: true, schema: {type: string, pattern: '^[A-Z]{1,3}[0-9]{1,6}(:[A-Z]{1,3}[0-9]{1,6})?$'}}
+    SessionId: {name: workbook-session-id, in: header, required: true, schema: {type: string, maxLength: 512}}
+    ClientRequestId: {name: client-request-id, in: header, required: true, schema: {type: string, pattern: '^[A-Za-z0-9-]{1,64}$'}}
+  schemas:
+    DriveItem:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string, maxLength: 512}
+        name: {type: string, maxLength: 255}
+        webUrl: {type: string, maxLength: 2000}
+        file: {type: object}
+    Values:
+      type: array
+      maxItems: 10001
+      items: {type: array, maxItems: 60, items: {type: ['string', 'number', 'boolean', 'null'], maxLength: 4000}}
+    RowCollection:
+      type: object
+      required: [value]
+      properties:
+        value:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [index, values]
+            properties:
+              index: {type: integer, minimum: 0}
+              values: {$ref: '#/components/schemas/Values'}
+    GraphError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+  responses:
+    GraphError:
+      description: 400, 401, 403, 404 (itemNotFound), 409 (nameAlreadyExists), 429 (Retry-After), 500, 502, 503, 504 with the Graph error body.
+      headers:
+        Retry-After: {schema: {type: integer, minimum: 0}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/GraphError'}

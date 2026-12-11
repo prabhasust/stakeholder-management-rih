@@ -11,4 +11,4 @@ relies_on: "governance/approvals/009-joiners-movers-and-leavers/change-records-r
 relies_on_sha256: 33af1b8ff270228da22f30efa7ed6ba45e571473c73d50711f927d9836163104
 earlier_seed_sha256: fc9de227b43c09e8c9cc25d2e03e9cb5c1d4cc0c003b366cfa1464c98f0cca14
 compare: "identical apart from packVersion and reviewRecordId"
-checked: "Version-only regeneration for pack 2.24.0, for F-035. The driver compared data/synthetic/seeds/sys-001-changes.json with the seed approved as GEN-009-R19 (pack 2.23.0): identical apart from the pack version and the review id."
+checked: "Version-only regeneration for pack 2.24.0, for F-033. The driver compared data/synthetic/seeds/sys-001-changes.json with the seed approved as GEN-009-R19 (pack 2.23.0): identical apart from the pack version and the review id."

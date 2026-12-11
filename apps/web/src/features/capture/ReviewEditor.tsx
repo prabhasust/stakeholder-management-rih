@@ -130,7 +130,8 @@ export function ReviewEditor({ client, review, source, matchingSwitchedOn, propo
   return (
     <>
       {review.marks.includes("note_masked") && <Callout tone="amber"><span role="status">{REVIEW_WORDS.noteMasked}</span></Callout>}
-      {sourceGone && <Callout tone="amber"><span role="status">{REVIEW_WORDS.sourceGone}</span></Callout>}
+      {/* A OneNote page says it is gone in its own card, in its own words (the words here are about an email). */}
+      {sourceGone && review.sourceType !== "onenote-page" && <Callout tone="amber"><span role="status">{REVIEW_WORDS.sourceGone}</span></Callout>}
       <div className="capture-cards">
         <div ref={original} tabIndex={-1} className="capture-original">
           <SourceCard review={review} source={source} matchingSwitchedOn={matchingSwitchedOn} formIsShown={canSave} highlights={highlights} />

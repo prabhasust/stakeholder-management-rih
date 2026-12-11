@@ -24,6 +24,22 @@ export interface DuplicateInput {
   name?: string;
 }
 
+/**
+ * Rows a caller read once, so that many checks need no search each (F-033 NFR-PERF-10: the check step matches up to 50 rows a call).
+ * Each list is every row the user may open, read as the user, so matching in memory finds what the search would, and no more.
+ * A list that is missing, or was cut short by the read limit, is left out and the search is used as before. `known`, `checked` and
+ * `tops` carry what one check learned about organisations to the next.
+ */
+export interface DuplicateCache {
+  people?: StoredRecord[];
+  organisations?: StoredRecord[];
+  known: Map<string, OrganisationRow>;
+  checked: Set<string>;
+  tops: Map<string, string | null>;
+}
+
+export const emptyDuplicateCache = (): DuplicateCache => ({ known: new Map(), checked: new Set(), tops: new Map() });
+
 export type DuplicateReason = "same-work-email" | "same-name-and-organisation" | "same-organisation-name";
 
 export interface DuplicateMatch {
@@ -60,7 +76,7 @@ async function rowsFoundFor(reader: RegisterReader, table: TableName, text: stri
 const nameOf = (row: StoredRecord, field: string) => (typeof row[field] === "string" ? String(row[field]) : "");
 
 /** The likely duplicates of a person: same work email, or same name under the same visible top organisation. */
-async function personMatches(reader: RegisterReader, input: DuplicateInput): Promise<Read<DuplicateMatch[]>> {
+async function personMatches(reader: RegisterReader, input: DuplicateInput, cache?: DuplicateCache): Promise<Read<DuplicateMatch[]>> {
   const fields = ["fullName", "workEmail", "organisation"];
   const matches = new Map<string, DuplicateMatch>();
   const add = (row: StoredRecord, reason: DuplicateReason) => {
@@ -70,7 +86,8 @@ async function personMatches(reader: RegisterReader, input: DuplicateInput): Pro
 
   const email = normalised(input.workEmail);
   if (email !== "") {
-    const byEmail = await rowsFoundFor(reader, "person", input.workEmail!, fields);
+    // With the people already read, the exact comparison below is all the search would add.
+    const byEmail = cache?.people ? { ok: true as const, value: cache.people } : await rowsFoundFor(reader, "person", input.workEmail!, fields);
     if (!byEmail.ok) return byEmail;
     for (const row of byEmail.value) if (normalised(row.workEmail) === email) add(row, "same-work-email");
   }
@@ -78,16 +95,15 @@ async function personMatches(reader: RegisterReader, input: DuplicateInput): Pro
   const fullName = normalised(input.fullName);
   if (fullName !== "" && input.organisation !== undefined) {
     // The organisation sent is read as the user first. Hidden and unknown are the same: no name matching at all.
-    const known = new Map<string, OrganisationRow>();
-    const organisations = organisationReaderOf(reader, known, new Set());
+    const organisations = organisationReaderOf(reader, cache?.known ?? new Map<string, OrganisationRow>(), cache?.checked ?? new Set<string>());
     const requested = await requestedOrganisation(organisations, input.organisation);
     if (!requested.ok) return requested;
     if (requested.value.kind === "found") {
-      const byName = await rowsFoundFor(reader, "person", input.fullName!, fields);
+      const byName = cache?.people ? { ok: true as const, value: cache.people } : await rowsFoundFor(reader, "person", input.fullName!, fields);
       if (!byName.ok) return byName;
       const sameName = byName.value.filter((row) => normalised(row.fullName) === fullName && !matches.has(row.id) && row.id !== input.exceptId);
       if (sameName.length > 0) {
-        const tops = new Map<string, string | null>();
+        const tops = cache?.tops ?? new Map<string, string | null>();
         const topOf = async (organisationId: string): Promise<Read<string | null>> => {
           if (tops.has(organisationId)) return { ok: true, value: tops.get(organisationId)! };
           const top = await visibleTop(organisations, organisationId);
@@ -110,10 +126,10 @@ async function personMatches(reader: RegisterReader, input: DuplicateInput): Pro
 }
 
 /** The likely duplicates of an organisation: the same name. */
-async function organisationMatches(reader: RegisterReader, input: DuplicateInput): Promise<Read<DuplicateMatch[]>> {
+async function organisationMatches(reader: RegisterReader, input: DuplicateInput, cache?: DuplicateCache): Promise<Read<DuplicateMatch[]>> {
   const name = normalised(input.name);
   if (name === "") return { ok: true, value: [] };
-  const found = await rowsFoundFor(reader, "organisation", input.name!, ["name"]);
+  const found = cache?.organisations ? { ok: true as const, value: cache.organisations } : await rowsFoundFor(reader, "organisation", input.name!, ["name"]);
   if (!found.ok) return found;
   return {
     ok: true,
@@ -124,8 +140,8 @@ async function organisationMatches(reader: RegisterReader, input: DuplicateInput
 }
 
 /** The likely duplicates the user may open, in a fixed order (by id), at most 20. */
-export async function likelyDuplicates(reader: RegisterReader, input: DuplicateInput): Promise<Read<DuplicateMatch[]>> {
-  const found = input.kind === "person" ? await personMatches(reader, input) : await organisationMatches(reader, input);
+export async function likelyDuplicates(reader: RegisterReader, input: DuplicateInput, cache?: DuplicateCache): Promise<Read<DuplicateMatch[]>> {
+  const found = input.kind === "person" ? await personMatches(reader, input, cache) : await organisationMatches(reader, input, cache);
   if (!found.ok) return found;
   // A fixed order, so two replies with the same matches are the same bytes.
   const sorted = [...found.value].sort((first, second) => first.id.localeCompare(second.id));

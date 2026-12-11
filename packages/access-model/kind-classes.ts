@@ -42,6 +42,8 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_briefingsource: "business",
   srih_aisuggestion: "business",
   srih_knowledgesession: "business",
+  // F-033 CR-F033-02 F: a proposal made in a knowledge session; without a class a table grants nothing (P7).
+  srih_sessionproposal: "business",
   srih_migrationbatch: "business",
   srih_migrationrow: "business",
   // A held move is hidden exactly where its Document is hidden (data-model section 13).

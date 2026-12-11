@@ -12,6 +12,8 @@ import type { AccessSettingsReader } from "../access/access-settings-reader";
 import { logRefusal, type RefusalLogDependencies } from "../access/refusal-log";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { SourceGateways } from "../interactions/source-gateways";
+import type { UserWorkbooks } from "../exports/workbooks-gateway";
+import type { UserNotes } from "../onenote/notes-gateway";
 import type { UserCalendar } from "../outlook/calendar-gateway";
 import type { RecordsGateway } from "../records/records-gateway";
 
@@ -70,6 +72,16 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * capture proposal door answers `not_available` (fail closed).
    */
   aiLogWriter?: { port: AiLogWriterPort; contextFor(requestId: string): AiLogWriterCallContext };
+  /**
+   * F-033: the signed-in user's own workbooks (CON-07), for the S&E master spreadsheet stage. Absent, a workbook stage
+   * answers 503 (fail closed).
+   */
+  workbooksFor?: (claims: VerifiedClaims, requestId: string) => UserWorkbooks;
+  /**
+   * F-033: the signed-in user's own notebooks (CON-06), for the OneNote import and its page reads. Absent, the notebook
+   * doors answer 503 (fail closed).
+   */
+  notesFor?: (claims: VerifiedClaims, requestId: string) => UserNotes;
 }
 
 /** The reply body (contract schema MyAccess): roles, menu areas, and per record-kind class the actions held somewhere. */

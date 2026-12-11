@@ -62,7 +62,7 @@ const SAME_ORIGIN_LOGO_PATH = /^\/assets\/[a-z0-9-]{1,64}\.(svg|png)$/;
 function checkNavigationRows(rows: ShellWebSettings["navigation"]): void {
   const keys = rows.map((row) => row.itemKey);
   const matches = keys.length === NAVIGATION_ITEM_KEYS.length && keys.every((key, index) => key === NAVIGATION_ITEM_KEYS[index]);
-  if (!matches) throw new Error("The setting shell.navigation must name each of the 16 navigation items exactly once, in catalogue order.");
+  if (!matches) throw new Error("The setting shell.navigation must name each of the 18 navigation items exactly once, in catalogue order.");
 }
 
 /** Picks the allow-listed public fields from an environment profile. Used by the build. */

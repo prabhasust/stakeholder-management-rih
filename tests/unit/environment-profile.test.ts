@@ -133,8 +133,7 @@ describe("environment profile loader, version 1.1.0 (F-010)", () => {
     const profile = parseEnvironmentProfile(fixture("simulated"));
     expect(profile.schemaVersion).toBe("1.4.0"); // 1.4.0 since F-050 (CR-F050-01 C)
     expect(profile.identity.hubGroupRoles).toHaveLength(profile.identity.hubGroupIds.length);
-    // 16 since F-035 CR-F035-05 A: the item feed.
-    expect(profile.shell.navigation).toHaveLength(16);
+    expect(profile.shell.navigation).toHaveLength(18); // 17 since F-033 (CR-F033-04 A), 18 since F-035 (CR-F035-05 A: the item feed)
   });
 
   it("refuses a 1.0.0 profile with a plain message", () => {
