@@ -50,7 +50,7 @@ import { buildAiCaptureCases, captureOwnerOf, createAiCaptureItems, type AiCaptu
 import { deriveCapturePrompts, deriveCaptureProposals, sourcesOfSeeds, type CapturePrompt } from "./ai-capture-seed";
 import { loadCapturePlan } from "./capture-plan";
 import { createCaptureItems } from "./capture-items";
-import { createMigrationAnswerKey, type MigrationAnswerKey } from "./migration-answer-key";
+import { createMigrationAnswerKey, withNewContacts, type MigrationAnswerKey } from "./migration-answer-key";
 import { createMigrationFiles, type MigrationFile } from "./migration-items";
 import { createNotesItems } from "./notes-items";
 import { createWorkbookItems } from "./workbook-items";
@@ -487,9 +487,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
   // F-033 (FR-054, SYN-KEY-04): the migration answer key first, from its case tables and the records seed's people rows,
   // then the notes pages and workbooks it describes. The ARIA files and the transcript are made at write time from the same tables.
-  const migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, registerInputs.cast, registerInputs.organisations, earlierRelationshipRows);
-  const migrationItems = [...createNotesItems(access.loadedForm, registerInputs.cast), ...createWorkbookItems(access.loadedForm, registerInputs.cast, registerInputs.organisations)];
-  const migrationFiles = createMigrationFiles(registerInputs.cast, registerInputs.organisations);
+  // The new contacts those files hold are named through the cast's screening, against the same list (FR-015, SYN-SAF-01).
+  const migrationCast = withNewContacts(registerInputs.cast, names);
+  const migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, earlierRelationshipRows);
+  const migrationItems = [...createNotesItems(access.loadedForm, migrationCast), ...createWorkbookItems(access.loadedForm, migrationCast, registerInputs.organisations)];
+  const migrationFiles = createMigrationFiles(migrationCast, registerInputs.organisations);
   const migrationGenerationLog: MigrationGenerationLog = {
     packVersion: config.packVersion,
     entries: [

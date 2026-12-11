@@ -4,7 +4,11 @@
 // what the key says it should give. Test material only: no hub, mock or connector module may name this file.
 // Shape: specs/033-migration-import-and-knowledge/contracts/migration-answer-key.schema.json.
 import { rowIdOf } from "./hub-records";
+import type { NamePools } from "./local-cast";
+import { chooseName, normalFullName, type ScreeningResources } from "./name-screening";
+import type { OfficeHolderEntry } from "./office-holder-list";
 import { namePartsOf, workEmailOf, type CastPerson, type OrganisationReference } from "./register-items";
+import { createSeededRandom, pickFrom } from "./seeded-random";
 import { userMaySee } from "./seed-access";
 import type { SeededUser } from "./seeded-users";
 import type { Sensitivity } from "./types";
@@ -185,6 +189,61 @@ const officialName = (organisations: readonly OrganisationReference[], organisat
   return found.officialName;
 };
 
+// --- new contacts: people the migration files hold who are not in the hub's cast ----------------------
+
+/** What naming a new contact needs: the seed, the name pools, and the screening list and resources the cast used. */
+export interface NewContactNameSource {
+  fixedSeed: string;
+  pools: NamePools;
+  list: readonly OfficeHolderEntry[];
+  resources: ScreeningResources;
+}
+
+/**
+ * The new contacts, by the source row that holds them. The planned name is each one's first candidate; when the
+ * screening rejects it, further candidates are drawn from the name group, as for a cast person (FR-012).
+ */
+const NEW_CONTACTS: ReadonlyArray<{ sourceKey: string; plannedName: string; backgroundGroup: string }> = [
+  { sourceKey: "ARIA-P-006", plannedName: "Beatrice Eastwood", backgroundGroup: "anglo-celtic" },
+  { sourceKey: "ARIA-P-007", plannedName: "Aiko Foley", backgroundGroup: "east-and-southeast-asian" },
+  { sourceKey: "ARIA-P-008", plannedName: "Rani Irvine", backgroundGroup: "south-asian" },
+  { sourceKey: "ARIA-P-011", plannedName: "Khoa Kendall", backgroundGroup: "east-and-southeast-asian" },
+  { sourceKey: "ARIA-P-012", plannedName: "Sakura Hopkins", backgroundGroup: "east-and-southeast-asian" },
+  { sourceKey: "R3", plannedName: "Hui Kendall", backgroundGroup: "east-and-southeast-asian" },
+  { sourceKey: "R4", plannedName: "Julia Hopkins", backgroundGroup: "anglo-celtic" },
+];
+
+/**
+ * The cast with the new contacts added, each named through the same screening as the cast (FR-015, SYN-SAF-01), so a
+ * supplied list that holds a planned name leaves it in no file. A new contact's person id is its source row key.
+ * Throws `NameScreeningError` naming that key when no candidate passes.
+ */
+export function withNewContacts(cast: readonly CastPerson[], source: NewContactNameSource): CastPerson[] {
+  const accepted = new Set(cast.map((person) => normalFullName(person.inventedName, source.resources)));
+  const added = NEW_CONTACTS.map((contact): CastPerson => {
+    const planned = [contact.plannedName];
+    const draw = createSeededRandom(source.fixedSeed, contact.sourceKey);
+    const group = source.pools.groups[contact.backgroundGroup];
+    const chosen = chooseName({
+      personId: contact.sourceKey,
+      nextCandidate: () => planned.shift() ?? `${pickFrom(draw, group.givenNames)} ${pickFrom(draw, group.familyNames)}`,
+      list: source.list,
+      resources: source.resources,
+      acceptedFullNames: accepted,
+    });
+    accepted.add(normalFullName(chosen.name, source.resources));
+    return { personId: contact.sourceKey, personKind: "new-contact", organisationId: "", unit: "", position: "", inventedName: chosen.name };
+  });
+  return [...cast, ...added];
+}
+
+/** A new contact's name cells and work email, from the name the screening chose for this build. */
+const newContactCells = (cast: readonly CastPerson[], sourceKey: string): Pick<PersonCells, "first" | "last" | "email"> => {
+  const name = castById(cast, sourceKey).inventedName;
+  const { given, family } = namePartsOf(name);
+  return { first: given, last: family, email: workEmailOf(name) };
+};
+
 /** Safe, obviously fictional work number; five digits after the exchange so no real number pattern appears. */
 const workPhone = (seed: number) => `(02) 5550 ${String(100 + seed).padStart(4, "0")}`;
 
@@ -256,6 +315,8 @@ export function ariaFiles(cast: readonly CastPerson[], organisations: readonly O
   ];
 
   const lyndon = of("GOV-008");
+  // The older ARIA email of GOV-008 (initial.family) is made from the screened cast name too, never written as text.
+  const lyndonAriaEmail = workEmailOf(`${lyndon.first[0]} ${lyndon.last}`);
   const takada = of("GOV-005");
   const peopleRows: PlannedRow[] = [
     peopleRow("ARIA-P-001", 1, of("GOV-001"), { plantKind: "duplicate-person", expectedCheck: "passed", expectedOutcome: "merged", mergeTargetKey: "GOV-001", expectUnverified: false }),
@@ -264,19 +325,19 @@ export function ariaFiles(cast: readonly CastPerson[], organisations: readonly O
     peopleRow("ARIA-P-003", 3, { ...of("GOV-003"), first: "C" }, { plantKind: "duplicate-person", expectedCheck: "exception", expectedExceptionReason: "duplicate-ambiguous", stewardAction: "merge", expectedOutcome: "merged", mergeTargetKey: "GOV-003", expectUnverified: false }),
     peopleRow("ARIA-P-004", 4, of("GOV-010"), { plantKind: "left", expectedCheck: "rejected", expectedOutcome: "rejected", expectedReason: "person-has-left", expectUnverified: false }, { Status: "Left" }),
     peopleRow("ARIA-P-005", 5, of("GOV-020"), { plantKind: "left", expectedCheck: "rejected", expectedOutcome: "rejected", expectedReason: "person-has-left", expectUnverified: false }, { Status: "Left" }),
-    peopleRow("ARIA-P-006", 6, { first: "Beatrice", last: "Eastwood", organisation: directorate("ORG-ICANB"), title: "Policy Officer", email: "beatrice.eastwood@gov-sim.example" }, { plantKind: "none", expectedCheck: "passed", expectedOutcome: "loaded", expectUnverified: true }),
-    peopleRow("ARIA-P-007", 7, { first: "Aiko", last: "Foley", organisation: "City & Environment Directorate", title: "Project Officer", email: "aiko.foley@gov-sim.example" }, { plantKind: "organisation-missing-or-misspelt", expectedCheck: "exception", expectedExceptionReason: "organisation-not-matched", stewardAction: "accept", expectedOutcome: "loaded", expectUnverified: false }),
-    peopleRow("ARIA-P-008", 8, { first: "Rani", last: "Irvine", organisation: "", title: "Analyst", email: "rani.irvine@gov-sim.example" }, { plantKind: "organisation-missing-or-misspelt", expectedCheck: "rejected", expectedOutcome: "rejected", expectedReason: "required-field-missing", expectUnverified: false }),
+    peopleRow("ARIA-P-006", 6, { ...newContactCells(cast, "ARIA-P-006"), organisation: directorate("ORG-ICANB"), title: "Policy Officer" }, { plantKind: "none", expectedCheck: "passed", expectedOutcome: "loaded", expectUnverified: true }),
+    peopleRow("ARIA-P-007", 7, { ...newContactCells(cast, "ARIA-P-007"), organisation: "City & Environment Directorate", title: "Project Officer" }, { plantKind: "organisation-missing-or-misspelt", expectedCheck: "exception", expectedExceptionReason: "organisation-not-matched", stewardAction: "accept", expectedOutcome: "loaded", expectUnverified: false }),
+    peopleRow("ARIA-P-008", 8, { ...newContactCells(cast, "ARIA-P-008"), organisation: "", title: "Analyst" }, { plantKind: "organisation-missing-or-misspelt", expectedCheck: "rejected", expectedOutcome: "rejected", expectedReason: "required-field-missing", expectUnverified: false }),
     peopleRow("ARIA-P-009", 9, { ...takada, title: "Senior Director" }, {
       plantKind: "disagree", expectedCheck: "passed", expectedOutcome: "merged", mergeTargetKey: "GOV-005", expectUnverified: false,
       conflictLines: [{ field: "positionTitle", spreadsheetValue: takada.title, ariaValue: "Senior Director", hubValue: takada.title, kept: "spreadsheet" }],
     }),
-    peopleRow("ARIA-P-010", 10, { ...lyndon, email: "a.lyndon@gov-sim.example" }, {
+    peopleRow("ARIA-P-010", 10, { ...lyndon, email: lyndonAriaEmail }, {
       plantKind: "disagree", expectedCheck: "passed", expectedOutcome: "merged", mergeTargetKey: "GOV-008", expectUnverified: false,
-      conflictLines: [{ field: "workEmail", spreadsheetValue: lyndon.email, ariaValue: "a.lyndon@gov-sim.example", hubValue: lyndon.email, kept: "spreadsheet" }],
+      conflictLines: [{ field: "workEmail", spreadsheetValue: lyndon.email, ariaValue: lyndonAriaEmail, hubValue: lyndon.email, kept: "spreadsheet" }],
     }),
-    peopleRow("ARIA-P-011", 11, { first: "Khoa", last: "Kendall", organisation: directorate("ORG-ICANB"), title: "Policy Adviser", email: "khoa.kendall@gov-sim.example" }, { plantKind: "none", expectedCheck: "passed", expectedOutcome: "loaded", expectUnverified: true }),
-    peopleRow("ARIA-P-012", 12, { first: "Sakura", last: "Hopkins", organisation: "Infrastrucure Canberra", title: "Officer", email: "sakura.hopkins@gov-sim.example" }, { plantKind: "organisation-missing-or-misspelt", expectedCheck: "exception", expectedExceptionReason: "organisation-not-matched", stewardAction: "accept", expectedOutcome: "loaded", expectUnverified: false }),
+    peopleRow("ARIA-P-011", 11, { ...newContactCells(cast, "ARIA-P-011"), organisation: directorate("ORG-ICANB"), title: "Policy Adviser" }, { plantKind: "none", expectedCheck: "passed", expectedOutcome: "loaded", expectUnverified: true }),
+    peopleRow("ARIA-P-012", 12, { ...newContactCells(cast, "ARIA-P-012"), organisation: "Infrastrucure Canberra", title: "Officer" }, { plantKind: "organisation-missing-or-misspelt", expectedCheck: "exception", expectedExceptionReason: "organisation-not-matched", stewardAction: "accept", expectedOutcome: "loaded", expectUnverified: false }),
   ];
 
   // The staff member's email is made from the cast name, so a renamed person leaves no planned name in the file.
@@ -316,8 +377,8 @@ export function seMasterFile(cast: readonly CastPerson[], organisations: readonl
     rows: [
       row("R1", of("GOV-005"), 1, "Prefers email.", "green", { plantKind: "disagree", expectedCheck: "passed", expectedOutcome: "merged", mergeTargetKey: "GOV-005", expectUnverified: false }),
       row("R2", of("GOV-008"), 2, "Check the address with her.", "amber", { plantKind: "disagree", expectedCheck: "passed", expectedOutcome: "merged", mergeTargetKey: "GOV-008", expectUnverified: false }),
-      row("R3", { first: "Hui", last: "Kendall", organisation: officialName(organisations, "ORG-CMTEDD"), title: "Analyst", email: "hui.kendall@gov-sim.example" }, 3, "New contact from the March event.", "green", { plantKind: "none", expectedCheck: "passed", expectedOutcome: "loaded", expectUnverified: true }),
-      row("R4", { first: "Julia", last: "Hopkins", organisation: "", title: "Officer", email: "julia.hopkins@gov-sim.example" }, 4, "Organisation not recorded.", "red", { plantKind: "organisation-missing-or-misspelt", expectedCheck: "rejected", expectedOutcome: "rejected", expectedReason: "required-field-missing", expectUnverified: false }),
+      row("R3", { ...newContactCells(cast, "R3"), organisation: officialName(organisations, "ORG-CMTEDD"), title: "Analyst" }, 3, "New contact from the March event.", "green", { plantKind: "none", expectedCheck: "passed", expectedOutcome: "loaded", expectUnverified: true }),
+      row("R4", { ...newContactCells(cast, "R4"), organisation: "", title: "Officer" }, 4, "Organisation not recorded.", "red", { plantKind: "organisation-missing-or-misspelt", expectedCheck: "rejected", expectedOutcome: "rejected", expectedReason: "required-field-missing", expectUnverified: false }),
       row("R5", of("GOV-012"), 5, "Long-standing contact.", "green", { plantKind: "duplicate-person", expectedCheck: "passed", expectedOutcome: "merged", mergeTargetKey: "GOV-012", expectUnverified: false }),
     ],
   };

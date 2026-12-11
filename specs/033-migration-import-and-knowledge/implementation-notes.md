@@ -774,3 +774,29 @@ so they stay literal. The default build gives the same names as before: `npm run
 **Open item for a person.** The ARIA and S&E rows also hold invented names of people who are not in the cast (the new,
 unverified contacts, for example in ARIA-P-006 and R3). They are not drawn through name screening, so a supplied list
 does not check them. Whether they should be is a decision for a person.
+
+## Fix: new-contact names pass name screening like cast names (FR-015, SYN-SAF-01)
+
+Coordinator decision (DLG-001, restrictive): every person name the pack writes goes through the same screening as the
+cast names. This closes the open item above.
+
+**How to read this change.**
+1. `data/synthetic/migration-answer-key.ts`: `NEW_CONTACTS` lists the seven new contacts by source row key (ARIA-P-006,
+   -007, -008, -011, -012, R3, R4), each with its planned name as first candidate and a name group to draw from.
+   `withNewContacts` adds them to the cast through `chooseName`, with the same list, resources and accepted names as the
+   cast, so a rejected planned name is replaced by a seeded draw (FR-012). `newContactCells` writes the chosen first
+   name, surname and work email into the rows. The older ARIA email of GOV-008 (ARIA-P-010, `a.lyndon`) is now made
+   from the screened cast name too. No expected value or id changes.
+2. `data/synthetic/generate-pack.ts`: the migration key, notes pages, workbooks and ARIA files are built with that cast.
+3. Tests: `tests/security/supplied-list-leak.test.ts` puts one new-contact name (ARIA-P-006) in the supplied list and
+   searches every output and the console for its two parts with any short separator (cells, CSV, email);
+   `tests/unit/migration-cast-references.test.ts` passes the renamed cast through `withNewContacts`.
+
+As for F-043's simulation cast, the new contacts' rejections are not added to the pack's screening counts, so the
+default build is unchanged: the planned names pass the test list and `npm run generate` changed no output. A
+replacement name is screened against the list and the cast's full names only; it is not also kept apart from a cast
+person with the same surname and initial (a rare draw, only in a supplied-list build).
+
+**Observed results.**
+- Before: `supplied-list-leak.test.ts` exit 1 (1 failed, 2 passed: the new-contact name in `migration/aria-people.csv`).
+- After: leak and cast-references tests exit 0 (6 passed). See the commit for the full check list.
