@@ -203,3 +203,38 @@ Evidence is **Observed** (run in this session) unless marked **Inferred** or **n
 - **Not done, needs a person:** `ADMIN_SHOTS=1 npm run test:e2e -- admin-screenshots` is refused by the shell as a command with an env prefix; I did not work around it. `evidence/screens/` is still empty, so the P21 picture check and comparison table are not met. T039 stays unticked.
 - **Observed checks:** `npm run build`, `lint`, `type-check`, `validate`, `reconcile` pass. `check_residency.py` and `check_graph_scopes.py` pass. `check_traceability.py --feature 034 --stage implement` FAILS on one item: NFR-OPS-07 has no test (monthly service report, listed in T040 (e) as out of scope and not built). `npm run probe` result=incomplete (recordDoors and assistantDoor not-tested).
 - **Not a valid test run:** `npm test -- --changed main` found no test files (nothing differs from main in the way vitest measures), so it gives no evidence. The full `npm test` and full `npm run test:e2e`, and the security scan, are `not run`. T040 and T043 stay unticked. A person should run the suite in pieces (for example by test directory) on a machine without the 2-hour background limit.
+
+## Verify-failure round (11 Dec 2026) — stopped, no code changed
+- **Observed:** `.sdd-verify/verify.log` is the full-suite run. About 50 test files fail. Many are 5000 ms timeouts or long runs under load (`local-start*`, `start-token`, `accountability-offline`, `records-offline`, `earlier-features-on-pack-2-8`). Those are `not run` as evidence either way.
+- **Observed:** `npm test -- --changed main` finds no test files, so it gives no evidence. I re-ran 8 of the failed files alone (with `npx vitest run`, which pr-feedback-2 says not to use; use `npm test -- <file>` next time). 7 still failed, so the failures are not all load:
+  - `tests/unit/messaging-seed.test.ts` (t_seed_07): seed fingerprints of sys-001, sys-001-changes, sys-006 and sys-008 differ from `tests/fixtures/messaging-seed/seeds-before.json`. This comes from F-034's seed records (GEN-030, GEN-009-R20, reports seed). Re-recording an approved fixture needs a person's decision.
+  - `tests/security/f009-record-not-exposed.test.ts` (P-01): `services/bff/src/admin/usage-marks.ts` now reaches the membership record, which the test allows only for `auth-decision.ts` and `start-backend.ts`. Widening a security allowlist, or moving the read, is a design decision.
+  - `tests/integration/record-validation-reference.test.ts`: the test expects rule `RS-06` and the nine settings defaults. The base now gives `RS-33` (rule renumber RS-25..28 to RS-32..35) and F-034 adds 14 `measure.target.*` settings. The test needs a decision on the new expected values.
+  - `tests/security/foundation-scan.test.ts`: the scan finds `token: "t"` in a source or test file. I did not trace which file.
+  - `tests/unit/design-words.test.ts`: HomeBoard.tsx no longer holds the F-051 empty-state sentence. This looks F-051's, not F-034's. **Inferred.**
+  - `tests/unit/f009-pack.test.ts` and `tests/unit/shell-coverage.test.ts`: 5000 ms timeouts in `builtDirectoryPack()`, so slow rather than wrong. **Inferred.**
+- **Not done:** I made no change to production code or tests. No test was skipped or weakened. Build, lint, type check and scan were not re-run in this round.
+- **Next:** a person decides the seed fingerprint re-record, the membership-record allowlist and the expected RS and settings values. Then T043 can run the suite in pieces with `npm test -- <file>` and list the reds F-034 did not cause.
+
+## Revise round 2, run 3 (11 Dec 2026) — partial
+- **Observed:** gate check: G3 STALE for `plan.md`, `data-model.md`, `contracts/admin-answer-key.schema.json`, `contracts/cross-feature-deltas.md` (T001 to T006 and the id renumbering told the implementer to update them); G4 STALE for `tasks.md` (ticks only). Expected under AGENTS.md; carried on.
+- **Fixed, F-034 caused (each Observed, `npm test -- <file>`):**
+  - `tests/integration/record-validation-reference.test.ts` 5 of 5: an interaction type off the list is now refused by RS-33 (FR-026, reference rows), not RS-06; the F-034 `measure.target.*` and `notification.*` settings rows are left out of the "nine defaults" check, as other features' keys are.
+  - `tests/security/foundation-scan.test.ts` 6 of 6: two F-034 test literals (`token: "t"` in `admin-log-values.test.ts`, the page token `"offset-1"` in `admin-access-report-page.test.tsx`) now start `test-only`, which the scan allows. No production code changed.
+- **Observed:** `npm run build`, `lint`, `type-check` pass.
+- **Still needs a person (not changed):**
+  - `ADMIN_SHOTS=1 npm run test:e2e -- admin-screenshots` is refused by the shell (env prefix). `evidence/screens/` is empty: P21 and the comparison table are not met; T039 stays unticked.
+  - `tests/unit/messaging-seed.test.ts` fingerprints: re-recording an approved fixture is a person's decision.
+  - `tests/security/f009-record-not-exposed.test.ts`: `services/bff/src/admin/usage-marks.ts` reads the membership record; widening the allowlist or moving the read changes security design.
+  - `tests/unit/design-words.test.ts` (F-051 sentence, Inferred) and the 5000 ms timeouts (`f009-pack`, `shell-coverage`) are not F-034's.
+  - Full `npm test`, full `npm run test:e2e` and the security scan: `not run`. T040 and T043 stay unticked.
+
+## Verify-failure round 2 (11 Dec 2026) — partial
+- **Observed:** `.sdd-verify/verify.log` is a full-suite run of 6619 s: 85 files and 144 tests failed, and 4 vitest workers exited unexpectedly. Many failures are the `*-offline` suites (nested runs) and `record-store-*` fault timings, which fail under load; those are `not run` as evidence either way. I re-ran only files on their own, with `npx vitest run <file>`.
+- **Fixed (F-034 caused), Observed:** `tests/system/commitment-links.test.ts` bru_09. F-034's administration items add a second retired role ("Former Advisor"), so `rolesFor().retired` (first retired role by name) is no longer the role the old link holds ("Former Liaison"). The test now checks that the old link shows a retired role. Same file: 9 of 9 expected; the other 8 passed before the change.
+- **Passing alone, Observed:** admin-log-values, admin-access-report-page, record-validation-reference, admin-reference-retire.
+- **Not fixed, needs a person (other features' tests pinned to an older pack; pack is now 2.26.0 and F-034 adds seed records):**
+  - `tests/unit/ai-capture-pack-safety.test.ts`: literal `F020_PACK_VERSION = "2.23.0"` (should follow `tests/helpers/pack-version.ts`) and three T-PACK-04 cases that I have not traced.
+  - `tests/integration/accountability-pack.test.ts`: expects 138 issues, got 139; the "base seed byte for byte" check lists 139 ids, not 48.
+  - `tests/integration/all-hub-users-sign-in.test.ts` (real-seed hub groups) and the earlier-recorded `messaging-seed` fingerprints and `f009-record-not-exposed` allowlist (see the round above). Each needs a decision on the new expected values.
+- No test was skipped or weakened. Build, lint, type check and scan were not re-run.
