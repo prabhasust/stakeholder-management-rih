@@ -7011,7 +7011,7 @@ region, service or model.
 
 ### 30.6 Rollback
 
-Revert the F-035 merge commits (the six CRs with them) and run `npm run generate` to rebuild pack 2.17.0. The four tables
+Revert the F-035 merge commits (the six CRs with them) and run `npm run generate` to rebuild the base pack (2.26.0, or the base pack current at the time). The four tables
 keep any rows saved while F-035 was live; nothing reads them after the revert, and a person decides whether to drop
 them. The F-014, F-016, F-018 and F-021 doors stop writing entries. Revert F-022, F-031 or F-032 first if they have
 merged and call `activityWriteOf` or `feed-words.ts`.
