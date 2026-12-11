@@ -139,6 +139,14 @@ function usageInstant(weekStart: string, days: number, slot: number): string {
   return new Date(Date.parse(`${weekStart}T00:00:00Z`) + days * MILLISECONDS_PER_DAY + 2 * MILLISECONDS_PER_HOUR + minutes * 60_000).toISOString();
 }
 
+/** The proposed values of a meeting saved to the inbox (F-018 ProposedFields): one hour from `startsAt`, no files, no marks. */
+function savedMeetingFields(title: string, startsAt: string) {
+  return {
+    origin: "saved", title, interactionType: "meeting", occurredAt: startsAt,
+    endsAt: new Date(Date.parse(startsAt) + MILLISECONDS_PER_HOUR).toISOString(), attachments: [], filesNotListed: 0, storedMarks: [],
+  };
+}
+
 export function layoutAdmin(inputs: AdminInputs): AdminLayout {
   const { people, displayNameOf } = inputs;
   const items: PackItem[] = [];
@@ -275,8 +283,9 @@ export function layoutAdmin(inputs: AdminInputs): AdminLayout {
       const createdon = usageInstant(weekStart, 1 + (index % 5), index);
       const item = add("capture-item", FIRST_ROW + usageWeeks.length * 10 + index, {
         srih_sourcetype: "calendar-event", srih_sourcereference: `ADM-CAP-${plan.offset}-${index + 1}`, srih_status: status,
-        // A waiting item holds its proposed values (F-018); the title is made by rule from the case id, with no prose.
-        ...(status === "new" ? { srih_proposedsummaryandfields: JSON.stringify({ origin: "saved", title: `ADM-CAP-${plan.offset}-${index + 1}` }) } : {}),
+        // A waiting item holds every proposed value a saved meeting holds (F-018 ProposedFields, fit-to-column.ts), or the
+        // inbox cannot list it; the title is made by rule from the case id, with no prose.
+        ...(status === "new" ? { srih_proposedsummaryandfields: JSON.stringify(savedMeetingFields(`ADM-CAP-${plan.offset}-${index + 1}`, createdon)) } : {}),
         _srih_user_value: (index % 2 === 0 ? firstEngager : secondEngager).hubUserId,
         ...(status === "confirmed" ? { _srih_interaction_value: rowId("interaction", 1) } : {}),
         createdon, modifiedon: status === "new" ? createdon : usageInstant(weekStart, 1 + (index % 5), index + 1),
