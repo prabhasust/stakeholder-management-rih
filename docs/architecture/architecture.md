@@ -5449,3 +5449,37 @@ to remove them. Workbooks already exported stay in users' drives (threat model R
 | `specs/033-migration-import-and-knowledge/spec.md` | G2-approved | `92cc668ae574` |
 | `specs/033-migration-import-and-knowledge/plan.md` | plan stage | see G3 pack |
 | `specs/033-migration-import-and-knowledge/contracts/migration-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+
+### 21.8 As built (T103, implement stage)
+
+**Status**: the sequences S1 to S11 above were checked against the code at the implement stage. **Observed**: each file below
+exists and holds the step named; the failure paths of S1 to S10 are the tests named in the second column. Simulated mode only.
+
+| Sequence | Code (built) | Failure paths shown by |
+|---|---|---|
+| S1 Stage an ARIA file | `services/bff/src/migration/stage.ts`, `csv-reader.ts`, `templates.ts` | `tests/system/migration-stage.test.ts`, `tests/unit/migration-csv-reader.test.ts` |
+| S2 Stage the S&E spreadsheet | `migration/stage.ts` with `services/bff/src/exports/workbooks-gateway.ts`, CON-07 `readTable` | `tests/contract/workbooks-connector-read.test.ts` |
+| S3 Check step | `migration/check.ts`, `matching.ts` | `tests/system/migration-check.test.ts`, `tests/security/migration-match-secrecy.test.ts` |
+| S4 Steward action and load | `migration/act.ts`, `load.ts` | `tests/system/migration-load.test.ts` |
+| S5 Reconcile and sign off | `migration/reconcile.ts`, `sign-off.ts`, `audit.ts` | `tests/system/migration-reconcile.test.ts`, `migration-audit.test.ts` |
+| S6 OneNote import | `services/bff/src/onenote/import-step.ts`, `notes-gateway.ts`, `onenote-doors.ts` | `tests/system/onenote-import.test.ts` |
+| S7 Confirm a OneNote capture item | `services/bff/src/capture/` (`onenote-page` source type, CR-F033-03) | `tests/system/onenote-capture-confirm.test.ts` |
+| S8 Knowledge session, AI unavailable | `services/bff/src/knowledge/` (`sessions.ts`, `proposals.ts`, `decide.ts`, `proposal-source.ts`, `knowledge-doors.ts`) | `tests/system/knowledge-ai-unavailable.test.ts`, `knowledge-session.test.ts`, `knowledge-proposals.test.ts` |
+| S9 Export a list | `services/bff/src/exports/export-step.ts`, `export-lists.ts`, `blank-workbook.ts` | `tests/system/export-lists.test.ts`, `export-log-alert.test.ts` |
+| S10 Refresh a workbook | `exports/export-doors.ts`, `export-step.ts` | `tests/system/export-refresh.test.ts` |
+| S11 Start the mocks | `scripts/local-system/system-definition.ts` | `tests/system/notes-workbooks-started.test.ts` |
+
+Deltas from the plan-stage text:
+
+- **Connector framework (T092, T093).** CON-06 and CON-07 share `connectors/shared/call-guard.ts`: the per-user limiter first, then the
+  breaker, then attempts cut off at 8 s and repeated twice at most (reads: throttled, unavailable, timed out; writes: throttled only),
+  inside a 30 s budget, never sooner than `Retry-After`. `health()` is a TLS connect and the breaker state.
+- **One request id (T094).** The backend's `X-Request-Id` goes to each connector as `client-request-id`, and each connector writes one
+  payload-free diagnostic line (`source` `onenote-notes-connector` or `excel-workbooks-connector`) to standard output beside the backend's own.
+- **Area doors.** A plain conflict (no detail, no field) on an area door is sent as 412 (`services/bff/src/server.ts`); the session and
+  proposal doors are in `knowledge/knowledge-doors.ts`, not `knowledge/routes.ts`.
+- **Screens.** The UI-01 to UI-10 components are built; the routes and navigation items for the migration and knowledge screens are
+  held (T053, T055, T087): the navigation catalogue is a human-owned, shared fixture, and adding the items needs F-010 changes.
+- **Ring-fence probe.** The seven F-033 read doors have probe ids and calls (`mocks/ring-fence-probe/door-registry.ts`).
+
+**Processing locations and rollback**: unchanged from §21.5 and §21.6 (no new service, region or model).

@@ -14,6 +14,7 @@ import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
 import { RelationshipSessionProvider } from "../features/relationships/relationship-session-provider";
 import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
+import { MigrationSessionProvider } from "../features/migration/migration-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
@@ -91,7 +92,10 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
               <RelationshipSessionProvider signIn={riskSignIn}>
                 <CaptureSignInProvider signIn={captureSignIn}>
                   <CommitmentSessionProvider signIn={riskSignIn}>
-                    <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                    {/* F-033: the Migration review screens sign in the same way; their client is built when one is opened. */}
+                    <MigrationSessionProvider signIn={riskSignIn}>
+                      <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                    </MigrationSessionProvider>
                   </CommitmentSessionProvider>
                 </CaptureSignInProvider>
               </RelationshipSessionProvider>

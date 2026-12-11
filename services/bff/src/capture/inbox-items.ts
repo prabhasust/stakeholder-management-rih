@@ -33,6 +33,15 @@ export interface ItemMaker extends CaptureRecording {
  */
 export const EMPTIED_VALUES = { proposedMatches: "", proposedSummaryAndFields: "", noteText: null, sharedIdentity: null };
 
+/**
+ * What a OneNote item also gives up when it is closed (F-033 CR-F033-03 part D): the page's title and changed time. Only an
+ * `onenote-page` item has them, so another item's close writes neither.
+ */
+export const EMPTIED_PAGE_VALUES = { sourceTitle: null, sourceChangedAt: null };
+
+/** The values a close of this item empties: the shared ones, and a OneNote page's title and time. */
+export const emptiedValuesOf = (sourceType: unknown) => (sourceType === "onenote-page" ? { ...EMPTIED_VALUES, ...EMPTIED_PAGE_VALUES } : EMPTIED_VALUES);
+
 /** Hashed, so no part of a sender's address is held in the identity. */
 export const sharedIdentityOf = (kind: Source["sourceType"], identity: string): string =>
   createHash("sha256").update(`${kind}:${identity}`).digest("hex");

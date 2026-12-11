@@ -9,7 +9,9 @@ import { AUDIT_LABELS_LIMITS, AuditLabelsConnector } from "../connectors/audit-l
 import { createDocumentStoreConnector, type DocumentLabelsPort } from "../connectors/document-store";
 import { createOutlookCalendarConnector } from "../connectors/outlook-calendar";
 import { createExcelWorkbooksConnector } from "../connectors/excel-workbooks";
+import { createOnenoteNotesConnector } from "../connectors/onenote-notes";
 import { createOutlookMailConnector } from "../connectors/outlook-mail";
+import type { ConnectorDiagnostic } from "../connectors/shared/request-context";
 import { createServiceCallContext } from "../connectors/record-store/port";
 import { RecordStoreConnector } from "../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS, type RecordStoreConnectorSettings } from "../connectors/record-store/settings";
@@ -30,6 +32,7 @@ import { createDocumentsGateway } from "../services/bff/src/documents/documents-
 import type { SourceGateways } from "../services/bff/src/interactions/source-gateways";
 import { createCalendarGateway } from "../services/bff/src/outlook/calendar-gateway";
 import { createWorkbooksGateway, type UserWorkbooks } from "../services/bff/src/exports/workbooks-gateway";
+import { createNotesGateway, type UserNotes } from "../services/bff/src/onenote/notes-gateway";
 import { createMailGateway } from "../services/bff/src/outlook/mail-gateway";
 import { createRecordsGateway } from "../services/bff/src/records/records-gateway";
 import { createInMemorySecurityEventOutbox } from "../tests/support/in-memory-elevation-store";
@@ -73,26 +76,41 @@ export interface StartedNotesWorkbooksMocks {
 }
 
 /**
- * F-033: the notes and workbooks gateways on the two mocks. The workbooks gateway (T039) reads as the signed-in user,
- * with that user's own run token on the workbooks mock. The notes gateway is T062; until it exists the backend holds
- * none and the answer is a refusal, never an empty success (fail closed).
+ * F-033: the notes and workbooks gateways on the two mocks. Each reads as the signed-in user, with that user's own run
+ * token on its mock; a user the run holds no token for gets none, and the connector refuses the call before any request.
  */
-export const NOTES_GATEWAY_NOT_BUILT = "The notes gateway is not built yet (F-033 T062).";
-export function createSimulatedNotesWorkbooksGateways(mocks: StartedNotesWorkbooksMocks): {
-  workbooksFor: (claims: { oid: string }, requestId: string) => UserWorkbooks;
-  notesFor: () => never;
-} {
+function createSimulatedNotes(mock: StartedNotesWorkbooksMocks["notes"], onDiagnostic?: ConnectorDiagnosticSink): (claims: { oid: string }, requestId: string) => UserNotes {
+  const notes = createNotesGateway(
+    createOnenoteNotesConnector({
+      environment: "developer", mode: "simulated", simulatedUrl: mock.baseUrl, processingLocation: "Australia",
+      caCertificatePem: mock.certificatePem, onDiagnostic: onDiagnostic && ((diagnostic) => onDiagnostic("onenote-notes-connector", diagnostic)),
+    }),
+    (claims) => (Object.hasOwn(mock.tokens, claims.oid) ? mock.tokens[claims.oid] : undefined),
+  );
+  return (claims, requestId) => notes.forUser({ reference: claims.oid, token: "" }, requestId);
+}
+
+function createSimulatedWorkbooks(mock: StartedNotesWorkbooksMocks["workbooks"], onDiagnostic?: ConnectorDiagnosticSink): (claims: { oid: string }, requestId: string) => UserWorkbooks {
   const workbooks = createWorkbooksGateway(
     createExcelWorkbooksConnector({
-      environment: "developer", mode: "simulated", simulatedUrl: mocks.workbooks.baseUrl, processingLocation: "Australia",
-      caCertificatePem: mocks.workbooks.certificatePem,
+      environment: "developer", mode: "simulated", simulatedUrl: mock.baseUrl, processingLocation: "Australia",
+      caCertificatePem: mock.certificatePem, onDiagnostic: onDiagnostic && ((diagnostic) => onDiagnostic("excel-workbooks-connector", diagnostic)),
     }),
-    (claims) => (Object.hasOwn(mocks.workbooks.tokens, claims.oid) ? mocks.workbooks.tokens[claims.oid] : undefined),
+    // A user the run holds no token for gets none, and the connector refuses the call before any request.
+    (claims) => (Object.hasOwn(mock.tokens, claims.oid) ? mock.tokens[claims.oid] : undefined),
+    "simulated",
   );
-  return {
-    workbooksFor: (claims, requestId) => workbooks.forUser({ reference: claims.oid, token: "" }, requestId),
-    notesFor: () => { throw new Error(NOTES_GATEWAY_NOT_BUILT); },
-  };
+  return (claims, requestId) => workbooks.forUser({ reference: claims.oid, token: "" }, requestId);
+}
+
+/** Where a connector's one payload-free diagnostic per call goes, with the connector's name (F-033 FR-041, FR-042). */
+export type ConnectorDiagnosticSink = (source: "onenote-notes-connector" | "excel-workbooks-connector", diagnostic: ConnectorDiagnostic) => void;
+
+export function createSimulatedNotesWorkbooksGateways(mocks: StartedNotesWorkbooksMocks, onDiagnostic?: ConnectorDiagnosticSink): {
+  workbooksFor: (claims: { oid: string }, requestId: string) => UserWorkbooks;
+  notesFor: (claims: { oid: string }, requestId: string) => UserNotes;
+} {
+  return { workbooksFor: createSimulatedWorkbooks(mocks.workbooks, onDiagnostic), notesFor: createSimulatedNotes(mocks.notes, onDiagnostic) };
 }
 
 /** The mocks "View source" reads through; both are needed or the source doors answer 503. */
@@ -236,6 +254,12 @@ export function createSimulatedAccessServices(
   onDiagnostic?: RecordStoreConnectorSettings["onDiagnostic"],
   /** F-016: the mail and documents mocks "View source" reads; without them the source doors answer 503. */
   sourceMocks?: StartedSourceMocks,
+  /** F-033: the workbooks mock the S&E master spreadsheet stage reads; without it a workbook stage answers 503. */
+  workbooksMock?: StartedNotesWorkbooksMocks["workbooks"],
+  /** F-033: the notes mock the OneNote import reads; without it the notebook doors answer 503. */
+  notesMock?: StartedNotesWorkbooksMocks["notes"],
+  /** F-033: where the notes and workbooks connectors' diagnostics go; nothing is written when absent. */
+  onConnectorDiagnostic?: ConnectorDiagnosticSink,
 ): BackendAccessServices | undefined {
   if (mode !== "simulated") return undefined;
   const connector = new RecordStoreConnector({
@@ -268,5 +292,7 @@ export function createSimulatedAccessServices(
       documentStoreFor: createSimulatedDocuments(sourceMocks.documents, { gateway }, records.run.tokens, createSimulatedLabels(sourceMocks.labels)),
     }),
     ...(sourceMocks?.outlook.calendar === undefined ? {} : { calendarFor: createSimulatedCalendar(sourceMocks.outlook.calendar) }),
+    ...(workbooksMock === undefined ? {} : { workbooksFor: createSimulatedWorkbooks(workbooksMock, onConnectorDiagnostic) }),
+    ...(notesMock === undefined ? {} : { notesFor: createSimulatedNotes(notesMock, onConnectorDiagnostic) }),
   };
 }

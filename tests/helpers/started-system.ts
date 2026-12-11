@@ -193,6 +193,8 @@ export interface RecordsMockControls {
   readRows(entitySet: string): ColumnValues[];
   /** F-023: removes one stored row, to show a store without it; `reset()` puts it back. */
   removeRow(entitySet: string, id: string): void;
+  /** F-033: adds rows as stored (for an export of hundreds of rows); `reset()` removes them. */
+  addRows(entitySet: string, rows: ColumnValues[], idOf: (row: ColumnValues, position: number) => string): void;
   /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
   changeUserAccess(hubUserId: string, changes: UserAccessChanges): void;
   /**
@@ -303,6 +305,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     readVersion: (entitySet, id) => mock.readVersion(runId, entitySet, id),
     readRows: (entitySet) => mock.readRows(runId, entitySet),
     removeRow: (entitySet, id) => { mock.removeRow(runId, entitySet, id); },
+    addRows: (entitySet, rows, idOf) => { mock.addRows(runId, entitySet, rows, idOf); },
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);
@@ -453,7 +456,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       const outlook = context.outlook as StartedOutlookMocks;
       const access = createSimulatedAccessServices("simulated", context.recordsMock as StartedRecordsMock, undefined, {
         outlook, documents: context.documentsMock as StartedDocumentsMock, labels: context.labelsRun,
-      });
+      }, context.notesWorkbooks?.workbooks);
       if (access === undefined || context.hub === undefined) throw new Error("The system started no backend.");
       return { access, securityEvents: context.hub.securityEvents };
     },

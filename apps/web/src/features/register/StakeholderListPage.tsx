@@ -32,6 +32,7 @@ import type { CardPage, RegisterClient, StakeholderQuery } from "./register-clie
 import { NEW_ORGANISATION_PATH, NEW_PERSON_PATH } from "./register-paths";
 import { useRegisterClient } from "./register-session";
 import { ReadStateView } from "./ReadStateView";
+import { ListExport } from "../migration/ListExport";
 import { StakeholderCards } from "./StakeholderCards";
 import { StakeholderPanel } from "./StakeholderPanel";
 import { useRegisterRead } from "./useRegisterRead";
@@ -223,7 +224,13 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
     <section data-testid="stakeholder-list" aria-label={kind === "organisation" ? "Organisations" : "Stakeholders"}>
       <Page
         description={kind === "organisation" ? "Organisations you can open" : "People and organisations you can open"}
-        actions={mayCreate ? <PrimaryButton label={newLabel} onClick={openNewForm} /> : undefined}
+        actions={(
+          <>
+            {mayCreate && <PrimaryButton label={newLabel} onClick={openNewForm} />}
+            {/* F-033 CR-F033-04 B: the export is of people; it shows only when the backend lists `stakeholders` for this user. */}
+            {kind !== "organisation" && <ListExport listId="stakeholders" />}
+          </>
+        )}
         filters={kind === undefined && (
           <FilterPills
             label="Show"

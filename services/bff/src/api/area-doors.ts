@@ -4,6 +4,7 @@
 // not built yet answers 501 until its task builds it. Kept apart from the routes files so they share one check.
 import { refusal } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
+import type { SecurityEventOutbox } from "../../../../packages/security-domain/src/ports";
 import { refuse } from "../access/access-logging-steps";
 import { storeTableOf } from "../access/record-facts";
 import type { VerifiedClaims } from "../auth/token-verifier";
@@ -40,6 +41,8 @@ export interface AreaRoute {
   operation: string;
   /** The first path value (a batch id or a session id), as sent; each door checks it. */
   id?: string;
+  /** The second path value, where a path has two (a migration row inside its batch), as sent; the door checks it. */
+  secondId?: string;
   /** The body limit in characters, for a door that takes a body. */
   bodyLimit?: number;
   /** True only where the contract declares 413: a body over the limit is then 413, elsewhere it is a bad request. */
@@ -63,7 +66,7 @@ export function areaRouteFinder(area: AreaName, rows: readonly AreaRouteRow[]): 
   return (method, path) => {
     for (const { pattern, path: _path, method: rowMethod, ...rest } of compiled) {
       const match = rowMethod === method ? pattern.exec(path) : null;
-      if (match) return { area, ...rest, id: match[1] };
+      if (match) return { area, ...rest, id: match[1], ...(match[2] === undefined ? {} : { secondId: match[2] }) };
     }
     return undefined;
   };
@@ -71,6 +74,8 @@ export function areaRouteFinder(area: AreaName, rows: readonly AreaRouteRow[]): 
 
 export interface AreaDoorServices extends RegisterDoorServices {
   switches: AreaSwitches;
+  /** F-008's outbox, for the `record.change` event of a change an area door makes (F-033 T052). */
+  securityEvents?: SecurityEventOutbox;
 }
 
 export interface AreaDoorCall {
@@ -78,7 +83,14 @@ export interface AreaDoorCall {
   requestId: string;
   route: AreaRoute;
   method: string;
+  /** What the request carried, so a built door can read its query, its JSON body and its two headers (T041). */
+  query: URLSearchParams;
+  body?: unknown;
+  headers?: { idempotencyKey?: string; ifMatch?: string };
 }
+
+/** One built door of an area. */
+export type AreaDoor = (services: AreaDoorServices, call: AreaDoorCall) => Promise<RegisterDoorOutcome>;
 
 /**
  * The table the refusal is logged against. ASSUMPTION: the access log names a table, and the four areas hold records
@@ -97,7 +109,7 @@ const SWITCHED_OFF = (area: AreaName): RegisterDoorOutcome => ({
  * door's own function when built, else `not_built` (the server answers 501).
  */
 export async function serveAreaDoor(
-  services: AreaDoorServices, call: AreaDoorCall, built: Partial<Record<string, (services: AreaDoorServices, call: AreaDoorCall) => Promise<RegisterDoorOutcome>>>,
+  services: AreaDoorServices, call: AreaDoorCall, built: Partial<Record<string, AreaDoor>>,
 ): Promise<RegisterDoorOutcome> {
   const { area, operation } = call.route;
   if (!services.switches[area]) {

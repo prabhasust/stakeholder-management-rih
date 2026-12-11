@@ -58,6 +58,8 @@ export interface WrittenWorkbook {
   rowCount: number;
   /** Columns left out because their class may not go to SYS-022, by name only. */
   omittedColumns: string[];
+  /** Where a person opens the workbook: an `https://` address, or absent when the drive gave none. */
+  openUrl?: string;
 }
 
 /** What `health()` reports: from a TLS connect only, never a drive read. */

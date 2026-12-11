@@ -1,10 +1,10 @@
 // The Graph client of the Excel workbooks connector, CON-07 (FR-002, NFR-INT-09; contracts/excel-graph.openapi.yaml).
-// It sends one GET on `node:https` with TLS 1.2 or higher, the signed-in user's token and the request identifier as
+// It sends one request on `node:https` with TLS 1.2 or higher, the signed-in user's token and the request identifier as
 // `client-request-id`, and reads the reply. It also checks a reply body against the one contract file (`checkReply`):
 // undeclared properties are dropped, and a body that still does not fit is bad data and is not passed on.
 //
-// It does not decide what a status means, retry or map fields; the connector does that. T072 adds the write methods;
-// until then it can only read, and only at addresses under the configured one.
+// It does not decide what a status means, retry or map fields; the connector does that. It sends GET, and the PUT, POST and
+// PATCH of the export write (T072); it has no DELETE. It reaches only addresses under the configured one.
 import { readFileSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
@@ -23,12 +23,18 @@ export const EXCEL_CONTRACT_PATH = "specs/033-migration-import-and-knowledge/con
  */
 const MAX_REPLY_BYTES = 16 * 1024 * 1024;
 
+const WORKBOOK_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
 export interface GraphRequest {
-  /** The read path only reads (FR-002): there is no other method until T072. */
-  method: "GET";
+  /** There is no DELETE: this connector never removes a file, a sheet or a table (P-05). */
+  method: "GET" | "PUT" | "POST" | "PATCH";
   /** A path under the configured address, already encoded, for example `/me/drive/items/{id}/workbook/tables/{t}/rows`. */
   path: string;
   query?: Record<string, string>;
+  /** The body of a write: a JSON value, sent as JSON, or the blank workbook's bytes, sent as a workbook file. */
+  body?: { json: unknown } | { bytes: Buffer };
+  /** The workbook session a write belongs to, sent as `workbook-session-id`. */
+  sessionId?: string;
   /** The signed-in user's delegated token. */
   token: string;
   /** Sent as `x-mock-token-kind` in simulated mode only (F-008 convention). */
@@ -84,6 +90,12 @@ export class GraphClient {
     };
     // The mock-only header that names the token kind; a real call never sends it.
     if (this.settings.mode === "simulated") headers["x-mock-token-kind"] = request.tokenKind;
+    if (request.sessionId !== undefined) headers["workbook-session-id"] = request.sessionId;
+    const payload = request.body === undefined ? undefined : "json" in request.body ? Buffer.from(JSON.stringify(request.body.json), "utf8") : request.body.bytes;
+    if (payload !== undefined) {
+      headers["content-type"] = request.body !== undefined && "json" in request.body ? "application/json" : WORKBOOK_CONTENT_TYPE;
+      headers["content-length"] = String(payload.length);
+    }
 
     return new Promise<GraphReply>((resolve, reject) => {
       const outgoing = httpsRequest(address, {
@@ -122,7 +134,7 @@ export class GraphClient {
         finish(() => reject(makeFailure("timeout")));
       }, request.attemptTimeoutMilliseconds);
       outgoing.on("error", () => finish(() => reject(makeFailure("unavailable"))));
-      outgoing.end();
+      outgoing.end(payload);
     });
   }
 

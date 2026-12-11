@@ -26,6 +26,18 @@ export interface HeldPage {
   contentHtml: string;
 }
 
+/** What a test plants with `placePage`. */
+export interface PlacedPage {
+  notebookRef: string;
+  notebookName?: string;
+  sectionRef: string;
+  sectionName?: string;
+  id: string;
+  title: string;
+  lastModifiedDateTime?: string;
+  contentHtml: string;
+}
+
 export interface HeldNotebook {
   id: string;
   displayName: string;
@@ -72,6 +84,23 @@ export class NotebookStore {
     this.pages.set(form.id, {
       id: form.id, title: form.title ?? "", lastModifiedDateTime: modified, notebookId: notebookRef, sectionId: sectionRef,
       viewers: [...(record.permittedViewers ?? [])], contentHtml: form.contentHtml ?? "",
+    });
+  }
+
+  /**
+   * Test seam: adds one page of a notebook the user owns, so a test can plant a page the seed does not hold (a page of a
+   * size or shape that must be refused). It changes this run's state only; `resetRun` returns the seed.
+   */
+  public placePage(userId: string, page: PlacedPage): void {
+    const modified = page.lastModifiedDateTime ?? new Date().toISOString();
+    const notebook = this.notebooks.get(page.notebookRef)
+      ?? { id: page.notebookRef, displayName: page.notebookName ?? page.notebookRef, roles: {}, lastModifiedDateTime: modified };
+    notebook.roles[userId] = "Owner";
+    this.notebooks.set(page.notebookRef, notebook);
+    this.sections.set(page.sectionRef, { id: page.sectionRef, displayName: page.sectionName ?? page.sectionRef, notebookId: page.notebookRef });
+    this.pages.set(page.id, {
+      id: page.id, title: page.title, lastModifiedDateTime: modified, notebookId: page.notebookRef, sectionId: page.sectionRef,
+      viewers: [userId], contentHtml: page.contentHtml,
     });
   }
 

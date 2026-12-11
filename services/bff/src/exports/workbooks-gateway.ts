@@ -5,7 +5,7 @@
 // In simulated mode the user's token is not a Graph token, so the gateway maps the user's F-004 `oid` to their own run
 // token on the workbooks mock (`tokenFor`). A user the map does not know gets an empty token, and the connector refuses
 // the call `unauthorised` before any request: the gateway fails closed and never falls back to another user's token.
-import type { AllowedColumn, WorkbooksPort } from "../../../../connectors/excel-workbooks/port";
+import type { AllowedColumn, WorkbooksPort, WriteListRequest } from "../../../../connectors/excel-workbooks/port";
 
 /** The signed-in user, as the gateway receives them from the validated sign-in (F-004). */
 export interface SignedInUser {
@@ -18,9 +18,15 @@ export interface SignedInUser {
 /** Simulated mode only: the user's own run token on the workbooks mock, or undefined for a user the run does not know. */
 export type WorkbooksTokenFor = (claims: { oid: string }) => string | undefined;
 
-/** The port's read operation with the caller already filled in. */
+/** CON07_MODE as the BFF needs to know it: the export's About table carries a simulated-data note while it is `simulated`. */
+export type WorkbooksMode = "simulated" | "sandbox" | "live";
+
+/** The port's operations with the caller already filled in. */
 export interface UserWorkbooks {
+  /** Which mode the connector behind this gateway runs in. */
+  readonly mode: WorkbooksMode;
   readTable(path: string, table: string, allowedColumns: readonly AllowedColumn[]): ReturnType<WorkbooksPort["readTable"]>;
+  writeListTable(request: WriteListRequest): ReturnType<WorkbooksPort["writeListTable"]>;
 }
 
 export interface WorkbooksGateway {
@@ -28,8 +34,11 @@ export interface WorkbooksGateway {
   forUser(user: SignedInUser, requestIdentifier: string): UserWorkbooks;
 }
 
-/** Builds the gateway. `tokenFor` is given in simulated mode only; without it the user's own token is sent as it is. */
-export function createWorkbooksGateway(connector: WorkbooksPort, tokenFor?: WorkbooksTokenFor): WorkbooksGateway {
+/**
+ * Builds the gateway. `tokenFor` is given in simulated mode only; without it the user's own token is sent as it is.
+ * `mode` says which mode the connector runs in; a caller that does not say is treated as live, the strictest (no note).
+ */
+export function createWorkbooksGateway(connector: WorkbooksPort, tokenFor?: WorkbooksTokenFor, mode: WorkbooksMode = "live"): WorkbooksGateway {
   return {
     forUser(user, requestIdentifier) {
       const userToken = tokenFor ? tokenFor({ oid: user.reference }) ?? "" : user.token;
@@ -39,7 +48,9 @@ export function createWorkbooksGateway(connector: WorkbooksPort, tokenFor?: Work
         requestContext: { requestIdentifier },
       };
       return {
+        mode,
         readTable: (path, table, allowedColumns) => connector.readTable(context, path, table, allowedColumns),
+        writeListTable: (request) => connector.writeListTable(context, request),
       };
     },
   };

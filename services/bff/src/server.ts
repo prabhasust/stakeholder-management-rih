@@ -83,8 +83,12 @@ import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
 import type { SaasBackendServices } from "./saas/settings";
 import { createWebhookEntryPoint, SAAS_WEBHOOK_PATH } from "./saas/webhook-route";
 // F-033: the four new areas, each with its own routes and enable switch (T015).
+import { MIGRATION_DOORS } from "./migration/migration-doors";
+import { ONENOTE_DOORS } from "./onenote/onenote-doors";
 import { readAreaSwitches, serveAreaDoor, type AreaDoorServices, type AreaRoute } from "./api/area-doors";
 import { exportRouteOf } from "./exports/routes";
+import { EXPORT_DOORS } from "./exports/export-doors";
+import { KNOWLEDGE_DOORS } from "./knowledge/knowledge-doors";
 import { knowledgeRouteOf } from "./knowledge/routes";
 import { migrationRouteOf } from "./migration/routes";
 import { onenoteRouteOf } from "./onenote/routes";
@@ -431,6 +435,7 @@ export function createBackendServer(options: BackendOptions): Server {
   const calendarMatchingSwitchedOn = isMatchingSwitchedOn(options.calendarMatchingTestSwitch);
   // F-033: the four area switches are read once, here, at start (T015).
   const areaSwitches = readAreaSwitches(process.env, profile.mode);
+  const areaReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   // The access report export (T089): its per-user call limit, continuation tokens and kept CSV replies.
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
   // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
@@ -738,14 +743,16 @@ export function createBackendServer(options: BackendOptions): Server {
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: field === undefined ? 412 : undefined });
     }
     if (apiRoute === "area-read" || apiRoute === "area-query" || apiRoute === "area-write") {
-      const services: AreaDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics, switches: areaSwitches };
+      const services: AreaDoorServices = { access, cursorKey, settingsReader, diagnostics: accessDiagnostics, switches: areaSwitches, replies: areaReplies, securityEvents: options.securityEvents };
       const route = areaRouteOf(request.method, url.pathname)!;
-      // No door of the four areas is built yet: a switched-on door answers 501, a switched-off one 403 and is logged.
-      const served = await serveAreaDoor(services, { claims: outcome.claims, requestId, route, method: request.method ?? "GET" }, {});
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      // Only the migration doors are built so far (T041 on): a switched-on door not built yet answers 501, a switched-off one 403 and is logged.
+      const served = await serveAreaDoor(services, { claims: outcome.claims, requestId, route, method: request.method ?? "GET", query: url.searchParams, body, headers }, { ...MIGRATION_DOORS, ...ONENOTE_DOORS, ...KNOWLEDGE_DOORS, ...EXPORT_DOORS });
       if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field, detail } = served.problem;
-      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { detail });
+      // A stale If-Match is 412 (contract Conflict). A conflict that names a reason (`detail`) is a 409 of the contract's StateConflict.
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { detail, conflictStatus: detail === undefined && field === undefined ? 412 : undefined });
     }
     if (apiRoute === "my-access") {
       const decided = await decideMyAccess(access, settingsReader, outcome.claims, requestId);

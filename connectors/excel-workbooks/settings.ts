@@ -1,14 +1,14 @@
 // The settings of the Excel workbooks connector, CON-07 (FR-038, NFR-INT-03; S/connector-specifications/CON-07.md §8).
 // The one mode setting picks the address and nothing else: the same code runs in simulated and sandbox mode. Live mode
 // is refused everywhere in this repository, and so is a processing location that is not recorded Australia.
-// T092 adds the retry, breaker, limiter and the settings read from the environment; this file holds what the read path
-// needs to be safe now.
+// The retry, call budget, breaker and per-user limiter (T093) are the shared `CallGuard`'s, built from `limits` here.
+import { GRAPH_CONNECTOR_LIMITS, limitsWithLowerValues, SIMULATION_ONLY_REQUEST_LIMIT, type GraphConnectorLimits } from "../shared/call-guard";
 import { selectConnectorMode } from "../shared/mode";
 import type { ConnectorDiagnostic } from "../shared/request-context";
-import type { ConnectorEnvironment, ConnectorMode } from "../shared/types";
+import type { ConnectorEnvironment, ConnectorMode, TargetLimits } from "../shared/types";
 
 /** One attempt is cut off here: below the mock's 10-second slow mode, so `slow` is a time-out (CON-07 §6). */
-export const ATTEMPT_TIMEOUT_MILLISECONDS = 8_000;
+export const ATTEMPT_TIMEOUT_MILLISECONDS = GRAPH_CONNECTOR_LIMITS.attemptTimeoutMilliseconds;
 
 export interface WorkbooksSettings {
   mode: Exclude<ConnectorMode, "live">;
@@ -20,6 +20,10 @@ export interface WorkbooksSettings {
   minTlsVersion: "TLSv1.2";
   processingLocation: "Australia";
   attemptTimeoutMilliseconds: number;
+  /** The retry, call-budget and breaker limits (DEC-F017-05). */
+  limits: GraphConnectorLimits;
+  /** The per-user request limit. **Test-only**: no limit is recorded for the service, so this only proves the limiter works (F-036 sets the headroom). */
+  requestLimit: TargetLimits["rateLimit"];
   /** Receives one payload-free diagnostic per call. Nothing is logged when it is not set. */
   onDiagnostic?: (diagnostic: ConnectorDiagnostic) => void;
 }
@@ -35,6 +39,9 @@ export interface WorkbooksOptions {
   /** CON07_PROCESSING_LOCATION. Must be recorded, and must be Australia. */
   processingLocation?: string;
   caCertificatePem?: string;
+  /** Test-only: lowers the limits so a fault test takes milliseconds. A value above the approved one is ignored. */
+  lowerLimits?: Partial<GraphConnectorLimits>;
+  requestLimit?: TargetLimits["rateLimit"];
   onDiagnostic?: WorkbooksSettings["onDiagnostic"];
 }
 
@@ -63,13 +70,16 @@ export function buildWorkbooksSettings(options: WorkbooksOptions): WorkbooksSett
     if (!options.sandboxUrl) throw new Error("CON-07 in sandbox mode needs CON07_SANDBOX_URL.");
     address = options.sandboxUrl;
   }
+  const limits = limitsWithLowerValues(options.lowerLimits);
   return {
     mode,
     baseUrl: assertHttps(address, "The Excel workbooks address"),
     caCertificatePem: options.caCertificatePem,
     minTlsVersion: "TLSv1.2",
     processingLocation: "Australia",
-    attemptTimeoutMilliseconds: ATTEMPT_TIMEOUT_MILLISECONDS,
+    attemptTimeoutMilliseconds: limits.attemptTimeoutMilliseconds,
+    limits,
+    requestLimit: options.requestLimit ?? SIMULATION_ONLY_REQUEST_LIMIT,
     onDiagnostic: options.onDiagnostic,
   };
 }

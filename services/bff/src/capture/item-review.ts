@@ -7,6 +7,7 @@ import type { ConnectorFailureResult } from "../../../../connectors/shared/resul
 import { failure } from "../access/access-request";
 import { interactionTypesOf } from "../interactions/interaction-types";
 import { isRemoved } from "../interactions/interaction-view";
+import type { UserNotes } from "../onenote/notes-gateway";
 import { hubUserNamesOf } from "../register/register-facts";
 import type { RegisterReader } from "../register/register-reads";
 import type { ReadResult } from "../register/visible-organisation";
@@ -15,6 +16,7 @@ import { sensitivityChoicesOf } from "./capture-access";
 import { withIdentityLock } from "./capture-locks";
 import { asOneCaptureRead, type CaptureRecording } from "./capture-logging";
 import { ownItem } from "./capture-records";
+import { ONENOTE_PAGE, readPageOf, titleOf } from "./onenote-page";
 import type { ListedFile, ListedPeople, ProposedFields } from "./fit-to-column";
 import { proposePeople, type ProposedPerson } from "./people-matching";
 import { automaticReplyPrefixes, marksOf, type ReviewMark } from "./review-marks";
@@ -22,12 +24,15 @@ import { automaticReplyPrefixes, marksOf, type ReviewMark } from "./review-marks
 /** The note text is not among them: it is read on its own, only for a user who holds the column profile. */
 const ITEM_FIELDS = [
   "sourceType", "status", "proposedMatches", "proposedSummaryAndFields", "sharedIdentity", "interaction", "scope", "sensitivity",
+  "sourceReference", "sourceTitle", "sourceChangedAt",
 ];
 const CLOSED_INTERACTION_FIELDS = ["status", "state", "removal", "responsiblePerson", "subject", "occurredAt"];
 
 export interface ReviewContext extends CaptureRecording {
   /** The user's sign-in address, so their own entry among the people is known to be them. */
   userAddress: string;
+  /** The user's own OneNote notebooks, read to open a OneNote item (F-033). */
+  notes?: UserNotes;
 }
 
 /** The contract's CaptureReview: the parts this module reads again after building it are typed. */
@@ -94,8 +99,32 @@ async function reviewOf({ reader, userAddress }: ReviewContext, item: StoredReco
 /** The contract's AlreadyRecorded. */
 const alreadyRecordedOf = ({ kind, interaction, owner }: Recorded) => ({ kind, interactionId: interaction.id, owner });
 
+/**
+ * The review of a OneNote page (F-033 FR-019). The page is read now as its owner, so its title and changed time are as they
+ * are in OneNote, and nothing of it is kept on the item. The page's text is opinion text, so without the column profile it
+ * is not read and the item can only be dismissed, as a pasted note is. A page that cannot be read leaves the stored title and
+ * time, and the item cannot be confirmed.
+ */
+async function pageReview(context: ReviewContext, item: StoredRecord): Promise<ReadResult<Record<string, unknown>>> {
+  const { reader, notes } = context;
+  const user = await reader.user();
+  const base = {
+    id: item.id, version: item.version, status: "new", sourceType: ONENOTE_PAGE, interactionType: null, endsAt: null,
+    people: [], notListedCount: 0, attachments: [], filesNotListedCount: 0, noteText: null,
+    scopeChoices: user.scopes, sensitivityChoices: sensitivityChoicesOf(user),
+  };
+  // Import always sets the changed time; the epoch only stops an item a person edited by hand from failing the whole review.
+  const keptTime = Date.parse(String(item.sourceChangedAt));
+  const kept = { title: String(item.sourceTitle ?? ""), occurredAt: new Date(Number.isNaN(keptTime) ? 0 : keptTime).toISOString() };
+  if (!user.holdsColumnProfile) return { ok: true, value: { ...base, ...kept, marks: ["note_masked"], canConfirm: false } };
+  const read = notes ? await readPageOf(notes, String(item.sourceReference)) : undefined;
+  if (read?.status !== "success") return { ok: true, value: { ...base, ...kept, marks: [], canConfirm: false } };
+  return { ok: true, value: { ...base, title: titleOf(read.value), occurredAt: new Date(read.value.changedAt).toISOString(), marks: [], canConfirm: true } };
+}
+
 /** A waiting item's review, closed or held back when a colleague has already recorded its email or meeting. */
 async function openWaiting(context: ReviewContext, item: StoredRecord): Promise<ReadResult<Record<string, unknown>>> {
+  if (item.sourceType === ONENOTE_PAGE) return pageReview(context, item);
   const review = await reviewOf(context, item);
   if (!review.ok) return review;
   if (item.sourceType === "note") return withNote(context.reader, review.value);

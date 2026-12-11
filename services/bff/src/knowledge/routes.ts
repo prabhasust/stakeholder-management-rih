@@ -16,7 +16,7 @@ export const KNOWLEDGE_ROUTES: readonly AreaRouteRow[] = [
   { method: "POST", path: `${SESSION}/document`, operation: "attachSessionDocument", bodyLimit: ATTACH_DOCUMENT_BODY_LIMIT, answersTooLarge: true },
   { method: "GET", path: `${SESSION}/proposals`, operation: "listSessionProposals", takesQuery: true },
   { method: "POST", path: `${SESSION}/proposals`, operation: "requestSessionProposals" },
-  { method: "POST", path: `${SESSION}/proposals/[^/]+/decision`, operation: "decideSessionProposal", bodyLimit: USUAL_BODY_LIMIT },
+  { method: "POST", path: `${SESSION}/proposals/([^/]+)/decision`, operation: "decideSessionProposal", bodyLimit: USUAL_BODY_LIMIT },
 ];
 
 export const knowledgeRouteOf = areaRouteFinder("knowledge", KNOWLEDGE_ROUTES);

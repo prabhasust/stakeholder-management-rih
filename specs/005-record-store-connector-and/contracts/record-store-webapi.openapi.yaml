@@ -1183,6 +1183,8 @@ components:
         srih_captureitemid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
         srih_sourcetype: {type: string, maxLength: 50, x-data-class: general, x-canonical: sourceType}
         srih_sourcereference: {type: string, maxLength: 2000, x-data-class: general, x-canonical: sourceReference}
+        srih_sourcetitle: {type: [string, "null"], maxLength: 200, x-data-class: sensitive, x-canonical: sourceTitle}
+        srih_sourcechangedat: {type: [string, "null"], format: date-time, x-data-class: general, x-canonical: sourceChangedAt}
         srih_proposedmatches: {type: string, maxLength: 4000, x-data-class: general-personal, x-canonical: proposedMatches}
         srih_proposedsummaryandfields: {$ref: "#/components/schemas/Text4000", x-data-class: restricted, x-canonical: proposedSummaryAndFields}
         srih_status: {type: string, enum: [new, confirmed, dismissed], x-data-class: general, x-canonical: status}

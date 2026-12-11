@@ -5,6 +5,7 @@ import { formatDateTime } from "../../shared/format/date-time";
 import { Card } from "../../shared/theme-components/Card";
 import type { CaptureReviewView, CaptureSourceView } from "./capture-client";
 import { REVIEW_WORDS, SOURCE_WORDS } from "./capture-messages";
+import { OneNoteCaptureReview } from "./OneNoteCaptureReview";
 
 interface SourceCardProps {
   review: CaptureReviewView;
@@ -75,6 +76,7 @@ function NoteOriginal({ noteText, formIsShown }: { noteText: string | null | und
 
 export function SourceCard({ review, source, matchingSwitchedOn, formIsShown }: SourceCardProps) {
   const chip = <span className="kind-chip">{REVIEW_WORDS.sourceChip}</span>;
+  if (review.sourceType === "onenote-page") return <OneNoteCaptureReview review={review} source={source} />;
   if (review.sourceType === "note") {
     return (
       <Card title={SOURCE_WORDS.note} aside={chip}>

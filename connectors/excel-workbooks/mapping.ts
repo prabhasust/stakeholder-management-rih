@@ -21,6 +21,24 @@ export interface GraphTableRow {
  */
 export const WORKBOOKS_READABLE_CLASSES: readonly string[] = ["general", "general-personal"];
 
+/** A text that starts with one of these would be read by Excel as a formula (threat T-04), so a write puts `'` in front of it. */
+const FORMULA_STARTS = ["=", "+", "-", "@"];
+
+/** A cell as it is written: a text that could run as a formula gets a leading `'`, so Excel keeps it as text. */
+export function toWrittenCell(value: CellValue): CellValue {
+  return typeof value === "string" && FORMULA_STARTS.includes(value.charAt(0)) ? `'${value}` : value;
+}
+
+/**
+ * A cell as it is read: the `'` a write put in front of a formula-like text is taken off again (the round trip of TS-25), and
+ * an empty cell is `null`, as the port says. A text the user typed that starts with `'` and then a formula character reads
+ * the same way; that is the price of the rule and is accepted.
+ */
+export function toReadCell(value: CellValue): CellValue {
+  if (value === "") return null;
+  return typeof value === "string" && value.charAt(0) === "'" && FORMULA_STARTS.includes(value.charAt(1)) ? value.slice(1) : value;
+}
+
 export function toWorkbookRow(row: GraphTableRow): WorkbookRow {
   return { rowIndex: row.index, values: [...(row.values[0] ?? [])] };
 }
@@ -38,7 +56,7 @@ export function toWorkbookTable(table: string, columnNames: readonly string[], g
     omittedColumns: columnNames.filter((name) => !readable(name)),
     rows: graphRows.map((graphRow) => {
       const row = toWorkbookRow(graphRow);
-      return { rowIndex: row.rowIndex, values: keptPositions.map((position) => row.values[position]) };
+      return { rowIndex: row.rowIndex, values: keptPositions.map((position) => toReadCell(row.values[position])) };
     }),
   };
 }

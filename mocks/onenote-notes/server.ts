@@ -19,7 +19,7 @@ import {
   DEFAULT_RETRY_AFTER_SECONDS, DEFAULT_SLOW_DELAY_MILLISECONDS, graphError, notFound, replyForFault, sendNotesReply, sleep,
   type NotesReply,
 } from "./faults";
-import { NotebookStore } from "./notebook-store";
+import { NotebookStore, type PlacedPage } from "./notebook-store";
 import { SELF_THROTTLE, SelfThrottle } from "./self-throttle";
 
 const SEED_NAME = "sys-005";
@@ -45,6 +45,8 @@ export interface OnenoteNotesMock {
   endRun(runId: string): boolean;
   /** Returns the run to its seed state and clears its request log (SIM-MCK-06, SIM-MCK-15). */
   resetRun(runId: string): boolean;
+  /** Test seam: plants one page in a notebook the user owns; false when the run is unknown. */
+  placePage(runId: string, userId: string, page: PlacedPage): boolean;
   listen(port: number): Promise<ListeningOutlookMock>;
   describe(): NotesMockDescription;
   requestLog(runId: string): OutlookRequestLogEntry[];
@@ -228,6 +230,11 @@ export function createOnenoteNotesMock(options: OutlookMockOptions): OnenoteNote
     resetRun(runId) {
       const run = manager.getRun(runId);
       return run ? manager.reset(runId, run.personaId) : false;
+    },
+    placePage(runId, userId, page) {
+      const store = storeOf(runId);
+      store?.placePage(userId, page);
+      return store !== undefined;
     },
     listen: (port) => listenOnLoopback(port, handle, graphError(503, "ServiceUnavailable", "The notes mock failed.")),
     describe: describeNotesMock,

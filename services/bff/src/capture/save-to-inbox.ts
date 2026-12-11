@@ -6,6 +6,7 @@ import type { StoredRecord } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import type { SecurityEventOutbox } from "../../../../packages/security-domain/src/ports";
 import type { UserCalendar } from "../outlook/calendar-gateway";
+import type { UserNotes } from "../onenote/notes-gateway";
 import type { UserMail } from "../outlook/mail-gateway";
 import type { RegisterReader } from "../register/register-reads";
 import { currentDecision } from "./calendar-matching";
@@ -27,6 +28,8 @@ export interface SaveContext {
   /** The user's own mailbox and calendar. Without one, that kind of save answers `source_unavailable`. */
   mail?: UserMail;
   calendar?: UserCalendar;
+  /** The user's own OneNote notebooks (F-033), read when a OneNote item is opened or confirmed. */
+  notes?: UserNotes;
   matchingSwitchedOn: boolean;
 }
 

@@ -10,6 +10,8 @@ const CAPTURE_ITEM = {
   sourceType: "general", sourceReference: "general", proposedMatches: "general-personal",
   proposedSummaryAndFields: "restricted", status: "general", user: "general-personal",
   interaction: "general", sharedIdentity: "general", noteText: "opinion",
+  // F-033 CR-F033-03 part A: a OneNote item keeps its page's title and changed time, and nothing of its text.
+  sourceTitle: "sensitive", sourceChangedAt: "general",
 };
 
 const NEW_TABLES = [

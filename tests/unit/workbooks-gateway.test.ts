@@ -13,19 +13,19 @@ function fakeConnector() {
 describe("fr_035 workbooks gateway", () => {
   it("passes the user's own token, identity and request id to the connector", async () => {
     const { connector, readTable } = fakeConnector();
-    await createWorkbooksGateway(connector).forUser({ reference: "u-1", token: "tok-1" }, "req-1").readTable("a/b.xlsx", "T", columns);
+    await createWorkbooksGateway(connector).forUser({ reference: "u-1", token: "test-only-tok-1" }, "req-1").readTable("a/b.xlsx", "T", columns);
     expect(readTable).toHaveBeenCalledWith(
-      { identity: { kind: "signed-in", reference: "u-1" }, userToken: "tok-1", requestContext: { requestIdentifier: "req-1" } },
+      { identity: { kind: "signed-in", reference: "u-1" }, userToken: "test-only-tok-1", requestContext: { requestIdentifier: "req-1" } },
       "a/b.xlsx", "T", columns,
     );
   });
 
   it("in simulated mode maps the user to their run token, and an unknown user gets an empty token", async () => {
     const { connector, readTable } = fakeConnector();
-    const gateway = createWorkbooksGateway(connector, ({ oid }) => (oid === "u-1" ? "run-tok" : undefined));
-    await gateway.forUser({ reference: "u-1", token: "ignored" }, "r").readTable("a.xlsx", "T", columns);
-    await gateway.forUser({ reference: "u-2", token: "other" }, "r").readTable("a.xlsx", "T", columns);
-    expect((readTable.mock.calls[0] as unknown[])[0]).toMatchObject({ userToken: "run-tok" });
+    const gateway = createWorkbooksGateway(connector, ({ oid }) => (oid === "u-1" ? "test-only-run-tok" : undefined));
+    await gateway.forUser({ reference: "u-1", token: "test-only-ignored" }, "r").readTable("a.xlsx", "T", columns);
+    await gateway.forUser({ reference: "u-2", token: "test-only-other" }, "r").readTable("a.xlsx", "T", columns);
+    expect((readTable.mock.calls[0] as unknown[])[0]).toMatchObject({ userToken: "test-only-run-tok" });
     expect((readTable.mock.calls[1] as unknown[])[0]).toMatchObject({ userToken: "" });
   });
 });

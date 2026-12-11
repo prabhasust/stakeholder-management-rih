@@ -11,6 +11,7 @@ import { VISUALLY_HIDDEN } from "../../shared/components/visually-hidden";
 import { formatDate } from "../../shared/format/date-time";
 import { problemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem, type ProblemKind, type WriteAction } from "../../shared/records/records-client";
+import { ListExport } from "../migration/ListExport";
 import type { Removal, RemovedInteraction } from "./interaction-client";
 import { interactionSaveMessage, REMOVAL_WORDS } from "./interaction-messages";
 import { useInteractionClient } from "./interaction-session";
@@ -80,6 +81,8 @@ export function RemovedInteractionsPage({ removal }: { removal: Removal }) {
   return (
     <div className="theme-card">
       {title}
+      {/* F-033 CR-F033-04 B: the removed interactions of this kind (archived or soft-deleted), when the user may export them. */}
+      <ListExport listId="removed-interactions" query={{ filters: { removal } }} />
       {restoreLines.length > 0 && <div role="alert">{restoreLines.map((line) => <p key={line}>{line}</p>)}</div>}
       {!state.isComplete && <p>{REMOVAL_WORDS.notAllShown}</p>}
       {state.items.length === 0 ? (

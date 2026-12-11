@@ -523,7 +523,10 @@ const backend: SystemPart = {
       : undefined;
     const access = createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
       process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);
-    }, sourceMocks);
+    }, sourceMocks, context.notesWorkbooks?.workbooks, context.notesWorkbooks?.notes, (source, diagnostic) => {
+      // The notes and workbooks connectors write the same kind of line: names and numbers only, with the request id (F-033 FR-041).
+      process.stdout.write(`${JSON.stringify({ source, ...diagnostic })}\n`);
+    });
     // A note of each access event beside its sending, so a test can see that a refusal was sent.
     const accessEventFacts: AccessEventFacts[] = [];
     const notedAccess = access && {

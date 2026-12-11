@@ -218,6 +218,44 @@ export async function readChangeHistory(request: AccessRequest, table: TableName
   return request.store.readChangeHistory(table, id);
 }
 
+/**
+ * F-033 T074: the same export decision as `exportRows`, for a list of many pages. It reads page after page as the user, decides
+ * each row, masks, and writes ONE log entry for the whole export (FR-032), not one per page. `mayLeave` is the caller's own rule of
+ * what the destination may hold (F-033: general level, not ring-fenced): a row it refuses is counted in `leftOut` and is neither
+ * returned nor logged, because it does not leave. A list with more than `limit` rows that leave is not exported at all: nothing is
+ * logged because nothing leaves, and the answer says so (`tooMany`). `hiddenFields` names the fields hidden from the user, so
+ * the caller can leave those columns out.
+ */
+export async function exportAllRows(
+  request: AccessRequest, table: TableName, query: ListQuery, limit: number, mayLeave: (record: StoredRecord) => boolean,
+): Promise<ConnectorResult<{ rows: StoredRecord[]; count: number; leftOut: number; tooMany: boolean; hiddenFields: string[] }>> {
+  const checked = await beforeManyRows(request, "export", "export", table, query);
+  if ("status" in checked) return checked;
+  const hiddenFields = hiddenFieldsOf(checked, table);
+  const rows: StoredRecord[] = [];
+  let leftOut = 0;
+  let firstRefusal: { decision: ReturnType<typeof decideAction> } | undefined;
+  let cursor: string | undefined;
+  let last: Awaited<ReturnType<typeof request.store.listRecords>>;
+  do {
+    last = await request.store.listRecords(table, { ...asTheUserMaySearch(table, checked, query), cursor, fields: withFactFields(table, query.fields) });
+    if (last.status === "failure") return last;
+    const visible = await secondCheck(request, checked, table, last.value.records);
+    for (const record of visible) {
+      const decision = decideAction(checked, "export", factsOf(table, record));
+      if (!decision.allowed) firstRefusal ??= { decision };
+      else if (mayLeave(record)) rows.push(record);
+      else leftOut += 1;
+    }
+    if (rows.length > limit) return { ...last, operation: "export", value: { rows: [], count: 0, leftOut, tooMany: true, hiddenFields } };
+    cursor = last.value.nextCursor;
+  } while (cursor !== undefined);
+  if (rows.length === 0 && leftOut === 0 && firstRefusal && !firstRefusal.decision.allowed) return refuse(request, "export", "export", storeTableOf(table), firstRefusal.decision);
+  const refusedRest = firstRefusal && !firstRefusal.decision.allowed ? firstRefusal.decision.receipt : undefined;
+  return (await logReturnedRows(request, { operation: "export", action: "export", user: checked, table, rows, refusedRest }))
+    ?? { ...last, operation: "export", value: { rows, count: rows.length, leftOut, tooMany: false, hiddenFields } };
+}
+
 /** Exports the rows of one table the user may export, masked; every export is logged. */
 export async function exportRows(
   request: AccessRequest, table: TableName, query: ListQuery,

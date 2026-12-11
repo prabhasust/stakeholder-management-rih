@@ -256,6 +256,10 @@ export interface Assessment extends RecordBase {
 export interface CaptureItem extends RecordBase {
   sourceType?: string;
   sourceReference?: string;
+  /** A OneNote page's title (F-033 CR-F033-03): sensitive; emptied at dismiss and confirm. Absent for other sources. */
+  sourceTitle?: string | null;
+  /** A OneNote page's last-changed time (F-033 CR-F033-03). Absent for other sources. */
+  sourceChangedAt?: string | null;
   proposedMatches?: string;
   proposedSummaryAndFields?: string;
   status?: "new" | "confirmed" | "dismissed";
@@ -657,7 +661,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   document: fieldsOf<Document>()([...BASE_FIELDS, "responsiblePerson", "title", "url", "driveId", "driveItemId", "documentType", "sensitivityLabel", "documentDate"]),
   "relationship-assignment": fieldsOf<RelationshipAssignment>()([...BASE_FIELDS, "stakeholder", "internalUser", "assignmentType", "start", "end"]),
   assessment: fieldsOf<Assessment>()([...BASE_FIELDS, "stakeholder", "statusRating", "sentiment", "power", "proximity", "interest", "urgency", "priorityScore", "comment", "assessedBy", "assessedOn"]),
-  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText"]),
+  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "sourceTitle", "sourceChangedAt", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText"]),
   "briefing-pack": fieldsOf<BriefingPack>()([...BASE_FIELDS, "subject", "timeFrame", "roleFilter", "status", "generatedBy", "generatedOn", "exportLink", "body"]),
   "briefing-source": fieldsOf<BriefingSource>()([...BASE_FIELDS, "briefingPack", "sourceRecord", "quotedLineReference"]),
   "ai-suggestion": fieldsOf<AiSuggestion>()([...BASE_FIELDS, "targetRecord", "field", "suggestedValue", "sources", "action", "user", "time"]),

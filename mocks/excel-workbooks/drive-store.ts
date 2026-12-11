@@ -111,6 +111,17 @@ export class DriveStore {
     this.driveOf(record.ownerUserId).set(pathKey(path), workbook);
   }
 
+  /**
+   * Scenario seam (a test puts a file in one user's own drive, as a person would copy it there): a workbook with one
+   * table whose header is row 1. Replaces a file already at that path. Not a route: the hub cannot call it.
+   */
+  public placeTable(userId: string, path: string, table: { sheet: string; name: string; columns: string[]; rows: CellValue[][] }): void {
+    this.holdSeeded({
+      itemId: `PLACED-${this.counter + 1}`, ownerUserId: userId, mockSeedForm: { workbookPath: path },
+      realInterfaceForm: { id: this.nextId("DRV-PLACED"), name: path.split("/").pop() ?? path, tables: [table] },
+    });
+  }
+
   private sheetOf(workbook: HeldWorkbook, sheet: string): Map<string, CellValue> {
     const cells = workbook.sheets.get(sheet) ?? new Map<string, CellValue>();
     workbook.sheets.set(sheet, cells);
@@ -203,6 +214,13 @@ export class DriveStore {
       rows.push(values);
     }
     return rows;
+  }
+
+  /** Scenario seam: one table's header and rows exactly as held (a formula guard `'` is still in front). Not a route. */
+  public tableOf(userId: string, path: string, tableName: string): { columns: string[]; rows: CellValue[][] } | undefined {
+    const workbook = this.findByPath(userId, path);
+    const table = workbook === undefined ? undefined : this.findTable(workbook, tableName);
+    return workbook === undefined || table === undefined ? undefined : { columns: this.columnsOf(workbook, table), rows: this.rowsOf(workbook, table) };
   }
 
   /** What a test may see of a user's drive: ids, paths and counts, never a cell. */

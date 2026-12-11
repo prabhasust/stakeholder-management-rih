@@ -72,6 +72,10 @@ export interface ExcelWorkbooksMock {
   seedSummary(runId: string): { packVersion: string; fileCount: number; tableCount: number } | undefined;
   /** What a test may see of one user's drive: ids, paths and counts, never a cell. */
   drive(runId: string, userId: string): Array<{ id: string; path: string; tableCount: number; cellCount: number }>;
+  /** Scenario seam: puts a file with one table in one user's own drive. A test uses it; the hub has no route to it. */
+  placeTable(runId: string, userId: string, path: string, table: { sheet: string; name: string; columns: string[]; rows: Array<Array<string | number | boolean | null>> }): void;
+  /** Scenario seam: one table of one user's own file, header and rows as held; undefined when there is none. A test uses it. */
+  tableOf(runId: string, userId: string, path: string, table: string): { columns: string[]; rows: Array<Array<string | number | boolean | null>> } | undefined;
 }
 
 type Operation =
@@ -395,5 +399,11 @@ export function createExcelWorkbooksMock(options: WorkbooksMockOptions): ExcelWo
       return store ? { packVersion: store.seedPackVersion, ...store.counts() } : undefined;
     },
     drive: (runId, userId) => storeOf(runId)?.summaryOf(userId) ?? [],
+    tableOf: (runId, userId, path, table) => storeOf(runId)?.tableOf(userId, path, table),
+    placeTable(runId, userId, path, table) {
+      const store = storeOf(runId);
+      if (store === undefined) throw new Error("The workbooks mock has no such run.");
+      store.placeTable(userId, path, table);
+    },
   };
 }

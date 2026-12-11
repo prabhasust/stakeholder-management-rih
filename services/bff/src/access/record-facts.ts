@@ -20,7 +20,9 @@ const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "sub
 /** The store's own table name (`srih_interaction`), which the access model's tables are keyed by. */
 export function storeTableOf(table: TableName): string {
   const entitySet = entitySetOf(table);
-  return entitySet.endsWith("ies") ? `${entitySet.slice(0, -3)}y` : entitySet.slice(0, -1);
+  if (entitySet.endsWith("ies")) return `${entitySet.slice(0, -3)}y`;
+  // F-033: `srih_migrationbatches` is the plural of `srih_migrationbatch`, so a plural in -ches drops its `es`.
+  return entitySet.endsWith("ches") ? entitySet.slice(0, -2) : entitySet.slice(0, -1);
 }
 
 /** Every field of a table the store can return: the whole record, when the caller names no fields. */

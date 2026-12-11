@@ -1,6 +1,7 @@
 // T006 surface part (TS-03 surface part; FR-005, FR-030; CR-F033-02 F): every surface F-033 adds is in the ring-fencing
 // surface list, built by F-033, and each read door has a probe door id, so the ring-fence probe asks it too.
 import { describe, expect, it } from "vitest";
+import { RECORD_DOORS } from "../../mocks/ring-fence-probe/door-registry";
 import { MIGRATION_SURFACES } from "./ring-fencing-surfaces";
 
 /** The nine surfaces of plan.md "Ring-fencing" and migration-screens-ui.md. */
@@ -23,6 +24,10 @@ describe("TS-03 F-033's surfaces are in the ring-fencing list", () => {
     }
   });
 
-  // The probe door ids are added by T096 with each door's call; see the note in mocks/ring-fence-probe/door-registry.ts.
-  it.todo("fr_005 each read door has a probe door id (T096)");
+  // T096 added the probe door ids with each door's call (mocks/ring-fence-probe/door-registry.ts); tests/security/migration-probe.test.ts runs them.
+  it("fr_005 each read door has a probe door id (T096)", () => {
+    expect(RECORD_DOORS).toEqual(expect.arrayContaining([
+      "migration-batches", "migration-rows", "migration-conflicts", "migration-reconciliation", "knowledge-sessions", "session-proposals", "onenote-notebooks",
+    ]));
+  });
 });

@@ -11,6 +11,7 @@ export const SOURCE_KINDS: Record<CaptureItemSummary["sourceType"], { word: stri
   email: { word: "Email", icon: "email" },
   "calendar-event": { word: "Meeting", icon: "calendar" },
   note: { word: "Notes", icon: "briefings" },
+  "onenote-page": { word: "OneNote page", icon: "briefings" },
 };
 
 interface CaptureItemListProps {

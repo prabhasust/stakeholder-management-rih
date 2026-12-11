@@ -17,6 +17,7 @@ import { confirmedInteractionWrites, writesHiddenText } from "../interactions/co
 import { CONFIRM_RULE_SENTENCES } from "../interactions/confirm-rules";
 import { proposedAccessOf, type InteractionInput } from "../interactions/interaction-write-input";
 import type { UserDocuments } from "../documents/documents-gateway";
+import type { UserNotes } from "../onenote/notes-gateway";
 import type { UserMail } from "../outlook/mail-gateway";
 import type { RegisterReader } from "../register/register-reads";
 import { recordedInteractions } from "./already-recorded";
@@ -27,7 +28,8 @@ import { ownRateRecords, ownWaitingAttachments } from "./capture-records";
 import { confirmRequestOf, type ConfirmRequest } from "./confirm-request";
 import { confirmedSourceOf, type ConfirmedSource } from "./confirm-source";
 import { confirmChangeSets, idsTriedAtConfirm, type ConfirmChangeSets } from "./confirm-writes";
-import { EMPTIED_VALUES } from "./inbox-items";
+import { emptiedValuesOf } from "./inbox-items";
+import { ONENOTE_PAGE, storePageDocument, titleOf } from "./onenote-page";
 import { readItemToChange } from "./item-to-change";
 import { storeAtConfirm } from "./waiting-attachments";
 
@@ -40,6 +42,7 @@ const MOST_NAME = 255;
 
 export interface ConfirmContext extends CaptureRecording {
   mail?: UserMail;
+  notes?: UserNotes;
   documents?: UserDocuments;
 }
 
@@ -65,8 +68,9 @@ export async function decideConfirm(reader: RegisterReader, itemId: string, body
   if ("refusal" in found) return found;
   const user = await reader.user();
 
-  // A note's text goes into the interaction's notes, which this user could not see (FR-042).
-  if (found.item.sourceType === "note" && !user.holdsColumnProfile) {
+  // A note's text goes into the interaction's notes, which this user could not see (FR-042). A OneNote page's text is
+  // opinion text too, and it is stored as a document, so it is the same refusal.
+  if ((found.item.sourceType === "note" || found.item.sourceType === ONENOTE_PAGE) && !user.holdsColumnProfile) {
     const logged = await refusedAndLogged(reader, OPERATION, "create", "capture-item", refusal("action_not_allowed"), itemId);
     const logFailed = logged.kind === "problem" && logged.problem.kind === "log_unavailable";
     return { refusal: logFailed ? logged : NOTE_MASKED };
@@ -135,7 +139,7 @@ async function changeSetsFor(
       interactionWrites: confirmedInteractionWrites(request.input, user.hubUserId, source.acceptance, sharedIdentity, idOf),
       itemUpdate: {
         action: "update", table: "capture-item", id: item.id, version: item.version,
-        changes: { status: "confirmed", interaction: interactionId, ...EMPTIED_VALUES },
+        changes: { status: "confirmed", interaction: interactionId, ...emptiedValuesOf(item.sourceType) },
       },
       waiting: {
         itemId: item.id, interactionId, messageRef: String(item.sourceReference), user: user.hubUserId,
@@ -187,6 +191,8 @@ interface Saved {
   sets: ConfirmChangeSets;
   written: ChangeSetResult;
   keptFiles: ConfirmedSource["keptFiles"];
+  /** A OneNote page to store as a document now the interaction is saved. */
+  page?: ConfirmedSource["page"];
 }
 
 /** Checks everything, then writes the confirm change set: all of it or none. */
@@ -197,7 +203,7 @@ async function saveInteraction(
   const { item, request } = decided;
   const refusedAsRecorded = await recordedProblem(reader, item);
   if (refusedAsRecorded) return { refusal: refusedAsRecorded };
-  const source = await confirmedSourceOf(context.mail, item, request.attachments);
+  const source = await confirmedSourceOf({ mail: context.mail, notes: context.notes }, item, request.attachments);
   if ("refusal" in source) return source;
   const refusedReference = await namedRecordsProblem(reader, request.input);
   if (refusedReference) return { refusal: refusedReference };
@@ -215,7 +221,7 @@ async function saveInteraction(
     }),
   });
   if (written.status === "failure") return { refusal: problemOfWrite(reader, written) };
-  return { sets, written: written.value, keptFiles: source.keptFiles };
+  return { sets, written: written.value, keptFiles: source.keptFiles, page: source.page };
 }
 
 export async function confirmCapture(
@@ -238,6 +244,11 @@ export async function confirmCapture(
   const saved = await withIdentityLock(lockedOn, () => saveInteraction(context, decided, confirmSend));
   if ("refusal" in saved) return saved.refusal;
 
+  if (saved.page) {
+    // The page's one document, made after the interaction it belongs to. The reply names it, as it names a stored file.
+    const state = await storePageDocument({ ...context, operation: OPERATION }, { itemId: item.id, interactionId, page: saved.page });
+    return confirmed(reader, interactionId, [{ name: titleOf(saved.page).slice(0, MOST_NAME), state }]);
+  }
   return confirmed(reader, interactionId, await storeKeptFiles(context, item.id, saved));
 }
 

@@ -75,7 +75,8 @@ describe("readTable", () => {
     expect(result.value.columns).toEqual(MAPPED);
     expect(result.value.omittedColumns).toEqual(["Comments", "Status colour"]);
     const keep = MAPPED.map((header) => masterTable.columns.indexOf(header));
-    expect(result.value.rows).toEqual(masterTable.rows.map((row, index) => ({ rowIndex: index, values: keep.map((column) => row[column]) })));
+    // An empty cell is `null` at the port (T072; port contract "null for empty"), so a seeded "" reads as null.
+    expect(result.value.rows).toEqual(masterTable.rows.map((row, index) => ({ rowIndex: index, values: keep.map((column) => (row[column] === "" ? null : row[column])) })));
     // A column that is not allowed never leaves the connector: its values are in no part of the result.
     expect(JSON.stringify(result)).not.toContain("Prefers email.");
     expect(JSON.stringify(result)).not.toContain("amber");
@@ -219,18 +220,12 @@ describe("fault modes that change a read (SIM-MCK-05)", () => {
   });
 });
 
-describe("the stubs the later tasks replace (A-T1, A-T2)", () => {
-  it("health() reports unavailable until T092 builds it", async () => {
-    expect((await connector.health()).state).toBe("unavailable");
-  });
-
-  it("writeListTable refuses unavailable with no request sent, so it can never look like a success", async () => {
-    const before = mock.requestLog(runId).length;
-    const result = await connector.writeListTable(contextFor(steward), {
-      path: "SRIH exports/x.xlsx", list: { columns: [{ header: "Name", dataClass: "general" }], rows: [["A"]] }, about: [], replaceExisting: false,
-    });
-    expect(result.status === "failure" && result.error.category).toBe("unavailable");
-    expect(mock.requestLog(runId)).toHaveLength(before);
+// The writeListTable stub (A-T2) was replaced in T072; tests/contract/workbooks-connector-write.test.ts covers it.
+describe("health (T093 replaced the stub of A-T1)", () => {
+  it("is available when the mock answers a TLS connect, and unavailable when nothing listens", async () => {
+    expect(await connector.health()).toEqual({ state: "available", breaker: "closed" });
+    const nothing = createExcelWorkbooksConnector({ environment: "developer", mode: "simulated", simulatedUrl: "https://127.0.0.1:1/v1.0", processingLocation: "Australia", caCertificatePem: certificatePem });
+    expect((await nothing.health()).state).toBe("unavailable");
   });
 });
 

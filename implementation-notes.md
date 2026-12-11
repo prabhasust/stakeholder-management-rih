@@ -270,3 +270,10 @@ I again could not re-run any test, because `npx vitest` needs approval in this s
 The log has no assertion text, so none of these causes is confirmed.
 
 **Next human action:** decide whether to keep the regenerated `data/synthetic/` files. Then re-run `f009-pack`, `commitment-pack` and the started-system file one at a time, with a longer timeout for the 5 s cases.
+
+## Fix-failures round (verify log, 3372 s full run)
+
+- Fixed: `tests/unit/design-words.test.ts` named `HomeBoard.tsx` for the "Your next meetings..." words. They now live in `HomeRowCards.tsx` (not touched by F-033). One-path test fix.
+- Not fixed, not confirmed: about 45 other failures are 5 s timeouts in a 3372 s full run under load (start-up, seed build, generator and offline tests). Others (f009-pack byte-identity, supplied-list leak, directory-safety) sit in areas F-033 does not change.
+- I could not re-run any test in this session: the sandbox refused `npx vitest` for lack of approval. Nothing here is confirmed by a re-run.
+- Next human action: re-run the failed files alone with a longer timeout (`npx vitest run --testTimeout=60000 <file>`); anything still failing is a real fault.

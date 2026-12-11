@@ -348,7 +348,7 @@ export interface components {
         /** @description A message or event id as Outlook gives it to the add-in (letters, digits, =, +, /, _, -). Never a link, path or mailbox. */
         ItemReference: string;
         /** @enum {string} */
-        CaptureSourceType: "email" | "calendar-event" | "note";
+        CaptureSourceType: "email" | "calendar-event" | "note" | "onenote-page";
         /** @enum {string} */
         ReviewMark: "automatic_reply" | "no_known_stakeholder" | "meeting_cancelled" | "source_gone" | "already_recorded_needs_owner" | "note_masked";
         /** @enum {string} */

@@ -15,7 +15,7 @@ export const MIGRATION_ROUTES: readonly AreaRouteRow[] = [
   { method: "GET", path: BATCH, operation: "getMigrationBatch" },
   { method: "GET", path: `${BATCH}/rows`, operation: "listMigrationRows", takesQuery: true },
   { method: "POST", path: `${BATCH}/check`, operation: "checkMigrationBatch" },
-  { method: "POST", path: `${BATCH}/rows/[^/]+/action`, operation: "actOnMigrationRow", bodyLimit: USUAL_BODY_LIMIT },
+  { method: "POST", path: `${BATCH}/rows/([^/]+)/action`, operation: "actOnMigrationRow", bodyLimit: USUAL_BODY_LIMIT },
   { method: "POST", path: `${BATCH}/load`, operation: "loadMigrationBatch" },
   { method: "GET", path: `${BATCH}/conflicts`, operation: "getConflictReport", takesQuery: true },
   { method: "GET", path: `${BATCH}/reconciliation`, operation: "getReconciliationReport" },
