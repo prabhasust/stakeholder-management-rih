@@ -1,4 +1,4 @@
-// What F-034 (pack 2.26.0) adds to the records seed, so an earlier feature's pinned checks can leave out exactly those rows
+// What F-034 (pack 2.29.0) adds to the records seed, so an earlier feature's pinned checks can leave out exactly those rows
 // and nothing else (pr review pass 2, blocking 3). F-034 adds rows only and changes no earlier row, so every earlier row is
 // still compared in full. Its rows are the administration items of data-model.md section 11 (FR-033; plan CR-12): reference
 // values, settings, assessments, one issue under a retired category, one interaction, links, one commitment with no due
