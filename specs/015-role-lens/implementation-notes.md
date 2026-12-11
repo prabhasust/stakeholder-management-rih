@@ -361,5 +361,10 @@ Each file was run alone on F-015 (fails, Observed) and on the base `chore/sdd-fa
 - **Final run (Observed, --maxWorkers=3, together):** 17 of 19 files pass, `document-offline` included (861 s). `document-store-offline` and `risk-offline` fail in 40 ms before any suite runs: they start `node_modules/vitest/vitest.mjs` from the worktree, which has no `node_modules` of its own (Cannot find module), an environment limit with no code change. Their inner suites pass.
 - Web `tsc -p apps/web/tsconfig.json` fails on `ProposalPanel.tsx` (onenote-page) on the base too; not F-015.
 
+#### Round 14b (DEC-F015-COORD-07 to 09)
+- **COORD-07.** No role-lens case covered the F-023 risk register role filter or the F-025 ASM-ROLES priority list (the key covers LS-01 to LS-08; `listRisks` is a pending door). New `tests/system/role-lens-earlier-filters.test.ts`, expected ids from the case plan: fails with F-015 rows taken out of the run, passes with them (Observed). `relationship-priority` takes F-015 rows out as `relationship-settings` does; its fr_020 times out at 5 s here (4.3 s on the base), a 5 s timeout left unchanged.
+- **COORD-08.** `document-store-calls` is back to the base text and runs with F-015 rows: it fails, 33 calls against 25 (19 without F-015 rows). The extra calls are `GET srih_interactions(<id>)` reads by `draftOwnerOfArtefact` (`services/bff/src/access/access-reads.ts`, F-006/F-016): one per distinct artefact linked to PACK-PER-001, 23 with F-015 rows against 10. No F-015 code is in that path; not changed.
+- **COORD-09.** `relationship-budgets` fails the same 3 tests on the base and here: listNeedsAttention 70 (base) and 79 (F-015) against 62; holder 53 against without 48 on both. Left unchanged.
+
 ### How to read this change (round 14)
 Start with `tests/support/f015-role-lens-rows.ts`, then the `rememberDraftOwners` call in `suggestion-outcomes.ts`, then `record-store-contract.test.ts`.
