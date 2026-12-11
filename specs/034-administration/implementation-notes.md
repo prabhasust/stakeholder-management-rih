@@ -184,3 +184,8 @@ Evidence is **Observed** (run in this session) unless marked **Inferred** or **n
 - Architecture section 22 to **29** (F-024 to F-020 hold 22 to 26).
 - The admin items now join the pack last, after the F-020 AI capture items.
 - ASSUMPTION: F-015 also adds a hub-record kind `ai-suggestion` (code `001c`) on its stage branch; whichever merges second keeps one entry.
+
+## Coordinator note for the next revise round (11 Dec 2026 17:55, product owner delegate under DLG-001)
+- The branch now carries the base merge (stage/F-034: pack 2.26.0, records rules RS-32 to RS-35, hub-record codes 0020 to 0024, architecture section 29, records contract 1.6.0), version-only seed records GEN-030 and GEN-009-R20, and coordinator fixes: MigrationTarget in scripts/migrations/migration-target.ts (import cycle, T-13), fr_008 scoped to the category list (DEC-F034-COORD-07), register door count 21. The earlier fix round was cancelled so this round runs on the current base.
+- Build, in order: DEC-F034-COORD-03 to COORD-06 (above); finish T039 (the remaining screen states and the P21 picture check, in theme v3; speed checks stay deferred under WVR-PERF-01); T040 (runbook and close); update the F-034 plan documents to the merged ids and list them here; T043 last (the whole suite now that the seed records exist; fix every red F-034 caused, list the rest).
+- Do not add scratch tests to tests/ (the cancelled round had added tests/security/zz-scratch-dep.test.ts; it is not carried over).
