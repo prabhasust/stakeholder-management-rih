@@ -142,6 +142,9 @@ describe("t_seed_07 nothing else changes", () => {
   // sys-022 (its notes and workbooks seeds, T024), sys-006 (two values of earlier rows, tests/support/f033-earlier-rows.ts),
   // sys-001 and sys-001-changes (generation and review ids only, GEN-030 and GEN-009-R20); and it adds its five required
   // values (T025 part F, V-NOTES-PAGES to V-UNVERIFIED-AT-T). Every other fingerprint and volume is unchanged.
+  // F-015, merged with the base after F-033, re-records the same way (DEC-F015-COORD-06): sys-006 (its role lens items
+  // added, every earlier row unchanged), sys-008 (the report rows made from those items), sys-001 and sys-001-changes
+  // (generation and review ids only, GEN-031 and GEN-009-R21). sys-009 is the base seed again (DEC-F015-COORD-05).
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {
