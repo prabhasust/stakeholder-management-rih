@@ -131,7 +131,12 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // F-024, merged with the base after F-026, adds its own documents, their links and history rows and its settings, all
     // numbered from 10001 (document-layout.ts). They are left out here, so F-026's rows are still the only other new ones.
     const isF024Row = (itemId: string): boolean => /^PACK-[A-Z]{3}-1\d{4}$/.test(itemId);
-    const added = recordsSeed().records.filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId))
+    // F-020, merged with the base after F-026, adds capture items of its own (the AI capture cases and its capture plan
+    // cases, PACK-CAI-8022 onward; F-018's own capture items are in the base seed). F-026 adds no capture item, so they are
+    // left out here too, and F-026's rows are still the only other new ones.
+    const isF020Row = (itemId: string): boolean => itemId.startsWith("PACK-CAI-");
+    const added = recordsSeed().records
+      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId))
       .map((record) => record.itemId);
     expect(new Set(added)).toEqual(newIds);
   });
