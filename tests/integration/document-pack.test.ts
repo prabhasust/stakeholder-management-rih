@@ -400,9 +400,13 @@ describe("TS-31 safety and the writing audit (FR-030; SYN-SAF-01, SYN-SAF-06, SY
   // F-020, merged with the base after F-037, appends its AI capture items last. They are capture items, which F-024 never
   // makes; they carry the simulation-domain addresses of the mail they were captured from, and F-020's own tests check
   // them (ai-capture-pack-safety). So they are left out the same way.
+  // F-033, merged with the base after F-020, appends its notes pages and workbooks last. F-024 never makes either; the S&E
+  // master spreadsheet and the earlier export workbook hold simulation-domain work emails by design (F-033 data-model.md,
+  // `se-contacts` "Work email"), and F-033's own tests check them (migration-pack-safety). So they are left out too.
+  const F033_KINDS = ["notes-page", "workbook"];
   const newItems = () => (JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: Array<{ itemId: string; kind: string }>; syntheticPersons: never[] })
     .items.slice(EARLIER_ITEM_COUNT)
-    .filter((item) => !(PUBLIC_SOURCE_KINDS as readonly string[]).includes(item.kind) && item.kind !== "capture-item");
+    .filter((item) => !(PUBLIC_SOURCE_KINDS as readonly string[]).includes(item.kind) && item.kind !== "capture-item" && !F033_KINDS.includes(item.kind));
 
   it("fr_030 every new item is marked simulated, safe, free of addresses and barred identifiers", () => {
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { syntheticPersons: never[] };
