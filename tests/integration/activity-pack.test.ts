@@ -13,10 +13,11 @@ import { PACK_VERSION } from "../helpers/pack-version";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
- * The commit whose records seed is pack 2.17.0 with none of F-035's rows: the last commit before the pack was built for F-035.
- * Every earlier row of the seed, and every earlier answer key, must still be what that commit holds.
+ * The commit whose records seed is pack 2.23.0 with none of F-035's rows: the base F-035 was last merged with (it was
+ * 0f233615, pack 2.17.0, before that merge). Every earlier row of the seed, and every earlier answer key, must still be
+ * what that commit holds.
  */
-const BASE_COMMIT = "0f233615";
+const BASE_COMMIT = "2659961d77";
 const T = Date.UTC(2026, 11, 1);
 const DAY = 24 * 60 * 60 * 1000;
 const PLAN_PATH = "data/synthetic/config/activity-plan.json";
@@ -169,18 +170,18 @@ describe("TS-28 the activity rows of the pack hold the plan's counts (FR-029, FR
 });
 
 describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
-  it("fr_032 two builds are identical, and the seed records the pack version 2.18.0", () => {
+  it("fr_032 two builds are identical, and the seed records the pack version 2.24.0", () => {
     const first = createActivityItems();
     expect(first.length).toBeGreaterThan(100);
     expect(canonicalJson(createActivityItems())).toBe(canonicalJson(first));
-    expect(PACK_VERSION).toBe("2.18.0");
+    expect(PACK_VERSION).toBe("2.24.0");
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
     for (const item of first) expect(canonicalJson(seeded.get(item.itemId)?.mockSeedForm), item.itemId).toBe(canonicalJson(item.mockSeedForm));
     expect(JSON.parse(readFileSync(PATHS.packConfig, "utf8")).packVersion).toBe(PACK_VERSION);
   });
 
-  it("syn_seed_01 pack 2.18.0 is recorded in every seed the generator writes", () => {
+  it("syn_seed_01 pack 2.24.0 is recorded in every seed the generator writes", () => {
     for (const name of ["sys-001", "sys-002", "sys-004", "sys-006", "sys-009", "sys-010"]) {
       expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}.json`, "utf8")).packVersion, name).toBe(PACK_VERSION);
     }

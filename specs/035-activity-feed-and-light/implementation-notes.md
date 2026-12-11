@@ -295,3 +295,16 @@ Blocked after T024 for want of the GEN-024 review record (a human-owned file). A
 ## Plan documents updated (run 6)
 
 - `specs/010-web-app-shell/contracts/environment-profile.schema.json` and `shell-answer-key.schema.json` (T043; CR-F035-05 A, B; DEC-F035-COORD-01): 15 to 16 rows, `feed` in the item enum.
+
+## Base merge before the post-card round (2026-12-11)
+
+Merged `chore/sdd-factory-setup` (2659961d77; theme v3, F-016, F-020, F-024, F-026, F-027, F-037, F-040 on it) into `stage/F-035`.
+Numbers that moved because the base had taken them first (all **Observed** in the merged tree):
+
+- Pack 2.18.0 to **2.24.0** (F-020 holds 2.23.0 on the base). `BASE_PACK_VERSION` is 2.23.0; the F-006 and F-009 schema constants, `capture-pack.test.ts` and `activity-pack.test.ts` follow. `activity-pack.test.ts` now compares earlier rows and answer keys with the base tip 2659961d77 (it was 0f233615).
+- Records mock rules RS-25 and RS-26 to **RS-29** and **RS-30** (F-024 took RS-25 to RS-27, F-020 RS-28): `description.ts`, `SPEC.md`, the mock code comments, the canonical types, the record-store contract and the F-035 contract test. The plan documents of this folder still say RS-25 and RS-26.
+- Hub record id codes 001a to 001d to **001c to 001f** (F-024 took 001a and 001b): `data/synthetic/hub-records.ts`.
+- Table count 33 to **36** (`canonical-model.test.ts`, `record-store-mapping.test.ts`).
+- Architecture section 21 is now section **27** (the base holds 21 to 26).
+- Activity items join the pack after the F-020 AI capture items; their layout reads the same earlier rows as before.
+- Change-records config names GEN-009-R20. New seeds GEN-030 (directory) and GEN-009-R20 (change records) need review records before the started-system suites run.
