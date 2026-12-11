@@ -36,6 +36,9 @@
         "listed": { "type": "array", "maxItems": 500, "uniqueItems": true, "items": { "$ref": "#/$defs/itemKey" } },
         "mustNotAppear": { "type": "array", "maxItems": 500, "uniqueItems": true, "items": { "$ref": "#/$defs/itemKey" }, "description": "Items and canaries that must not be listed, named or counted." },
         "empty": { "type": "boolean" },
+        "removal": { "enum": ["archived", "soft-deleted"], "description": "LS-05 only: which removed list." },
+        "more": { "type": "boolean", "description": "A list cut at its limit (100 records of a type) says there are more." },
+        "rollUpComplete": { "type": "boolean", "description": "LS-03 only: false when the organisation page read only its first 300 people." },
         "tileCounts": {
           "type": "object", "additionalProperties": false,
           "properties": { "commitments": { "type": "integer", "minimum": 0 }, "issues": { "type": "integer", "minimum": 0 }, "risks": { "type": "integer", "minimum": 0 } }
@@ -68,7 +71,9 @@
       "additionalProperties": false,
       "required": ["action", "result"],
       "properties": {
+        "name": { "type": "string", "maxLength": 120, "description": "What the attempt is, for the test's title." },
         "action": { "enum": ["save", "confirm"] },
+        "more": { "type": "boolean", "description": "The suggestion read says more are pending than it shows (data-model section 2, S5)." },
         "rows": {
           "type": "array", "maxItems": 40,
           "items": {
@@ -100,6 +105,7 @@
       "properties": {
         "caseKey": { "$ref": "#/$defs/itemKey" },
         "fr018Item": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "step": { "type": "string", "maxLength": 80, "description": "For a case with ordered steps (RL-ROLE-ADMIN, RL-ROLE-CHANGE): the state this entry gives after that step." },
         "inMemory": { "type": "boolean", "description": "True for a case made in memory at test time (role-lens-volume.ts), never seeded." },
         "user": { "$ref": "#/$defs/profile" },
         "rolesOffered": {

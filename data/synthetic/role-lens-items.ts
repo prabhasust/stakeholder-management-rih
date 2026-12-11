@@ -12,6 +12,7 @@ import {
   hubDaysBeforeT, hubRowId, makeHubRecordItem, PLACEHOLDER_CLIENT_ROLE_ID, recordOwnerFor, recordOwnerOfBothScopes, referenceRowPlacement, rowIdOf,
   type Placement, type RecordPerson,
 } from "./hub-records";
+import { PackCheckError } from "./local-interactions";
 import { RETIRED_ROLE_ID, resolveTestUser, type TestUserProfile } from "./register-items";
 import type { PackItem, Sensitivity } from "./types";
 
@@ -75,25 +76,38 @@ const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const idsInFile = (path: string) => new Set(readFileSync(path, "utf8").match(UUID) ?? []);
 
-const EARLIER_KEYS = { register: "data/synthetic/answer-key/register-answer-key.json", interaction: "data/synthetic/answer-key/interaction-answer-key.json", designSystem: "data/synthetic/answer-key/design-system-answer-key.json" } as const;
+const KEY_FOLDER = "data/synthetic/answer-key";
+/**
+ * The answer keys of the earlier features that name records or people: F-014, F-016 and F-051 by the plan, and F-025's plan as
+ * well (found when its layout failed on a person this step had given a confirmed contact). A record or person named by any of
+ * them is never changed. The other features' keys (F-021, F-023, F-024, F-026, F-018, F-013) were tried and name every free
+ * person, so none would be left; their suites are run after generation instead, and each would show a change at once.
+ */
+const EARLIER_KEYS = ["register", "interaction", "design-system"].map((name) => `${KEY_FOLDER}/${name}-answer-key.json`);
+const RELATIONSHIP_PLAN_PATH = "data/synthetic/config/relationship-plan.json";
+/**
+ * F-025's key names every stakeholder, so its plan is read instead: the people whose last contact its layout checks (no contact,
+ * stale at 60, 61 and 74 days, draft only). A confirmed contact given to one of them would break that layout.
+ */
+const RELATIONSHIP_CONTACT_CASES = ["ASM-STALE-60", "ASM-STALE-61", "ASM-STALE-74", "ASM-DRAFT-ONLY", "ASM-NEVER"];
+const relationshipCasePeople = (): string[] => (readJson<{ cases: Array<{ caseId: string; stakeholder: string }> }>(RELATIONSHIP_PLAN_PATH)).cases
+  .filter((one) => RELATIONSHIP_CONTACT_CASES.includes(one.caseId)).map((one) => one.stakeholder);
+const TIMELINE_KEYS = ["interaction", "design-system"].map((name) => `${KEY_FOLDER}/${name}-answer-key.json`);
 
 /**
- * The inputs read from the files on disk. ASSUMPTION: the keys of F-014, F-016 and F-051 are read as they were last
- * written. This step must not change them (a test generates twice and compares), so reading the earlier copy is the same
- * as reading the key this run will write. F-014's key names every organisation of the register, so only F-016's and
- * F-051's organisation ids are barred; a person named by any of the three is barred.
+ * The inputs read from the files on disk. ASSUMPTION: the keys above are read as they were last written. This step must not
+ * change them (a test generates twice and compares), so reading the earlier copy is the same as reading the key this run
+ * will write. F-014's key names every organisation of the register, so only F-016's and F-051's organisation ids are barred
+ * (their timelines are by organisation); a record or person named by any key is barred.
  */
 export function loadRoleLensInputs(users: readonly RecordPerson[], rows: readonly SeedRow[]): RoleLensInputs {
-  const register = idsInFile(EARLIER_KEYS.register);
-  const interaction = idsInFile(EARLIER_KEYS.interaction);
-  const designSystem = idsInFile(EARLIER_KEYS.designSystem);
   return {
     plan: readJson<RoleLensPlan>(ROLE_LENS_PLAN_PATH),
     users,
     profiles: readJson<{ testUserProfiles: Record<string, TestUserProfile> }>("data/synthetic/config/interaction-plan.json").testUserProfiles,
     rows,
-    keyedIds: new Set([...register, ...interaction, ...designSystem]),
-    keyedOrganisationIds: new Set([...interaction, ...designSystem]),
+    keyedIds: new Set([...EARLIER_KEYS.flatMap((path) => [...idsInFile(path)]), ...relationshipCasePeople()]),
+    keyedOrganisationIds: new Set(TIMELINE_KEYS.flatMap((path) => [...idsInFile(path)])),
   };
 }
 
@@ -140,6 +154,8 @@ export interface RoleLensLayout {
   inputs: RoleLensInputs;
   people: Record<string, PersonRef>;
   roleIds: Record<string, string>;
+  /** The seeded internal person every draft links under a client role. */
+  internalPersonId: string;
   newRole: { number: number; id: string; itemId: string; name: string };
   interactions: LaidInteraction[];
   cases: LaidCase[];
@@ -160,7 +176,12 @@ function organisationChain(start: unknown, byId: Map<string, SeedRow>): string[]
   return chain;
 }
 
-/** Eligible people (data-model section 5, rule 1): external, active, in no earlier key, and of an organisation no timeline key is about. */
+/**
+ * Eligible people (data-model section 5, rule 1): external, active, in no earlier key, and of an organisation no timeline key is about.
+ * ASSUMPTION: "the cast" of FR-021 is every person already in the records seed. Only 2 of the seed's government cast people are
+ * still free of earlier keys (one Network, one Retail-facing, both general), so the sensitive and restricted people the cases
+ * need are the F-005 hub fixture contacts (invented, already seeded). Flagged for the reviewer in implementation-notes.md.
+ */
 function eligiblePeople(inputs: RoleLensInputs): SeedRow[] {
   const byId = new Map(inputs.rows.filter((row) => rowIdOf(row.mockSeedForm) !== undefined).map((row) => [idOf(row), row]));
   return inputs.rows.filter((row) => row.mockSeedForm["@srih.entitySet"] === "contacts" && row.mockSeedForm.srih_persontype === "external" && row.mockSeedForm.statecode === 0)
@@ -172,7 +193,10 @@ function resolvePeople(inputs: RoleLensInputs): Record<string, PersonRef> {
   const eligible = eligiblePeople(inputs);
   return Object.fromEntries(Object.entries(inputs.plan.people).map(([slot, wanted]) => {
     const found = eligible.filter((row) => row.scope === wanted.scope && row.sensitivity === wanted.sensitivity)[wanted.pick];
-    if (!found) throw new Error(`role-lens-too-few-eligible-people ${slot} (${wanted.scope} ${wanted.sensitivity} number ${wanted.pick + 1})`);
+    if (!found) {
+      const held = [...new Set(eligible.map((row) => `${row.scope}/${row.sensitivity}`))].map((kind) => `${kind}=${eligible.filter((row) => `${row.scope}/${row.sensitivity}` === kind).length}`).join(" ");
+      throw new PackCheckError(`role-lens-too-few-eligible-people ${slot} (${wanted.scope} ${wanted.sensitivity} number ${wanted.pick + 1}); eligible: ${held || "none"}`);
+    }
     return [slot, { slot, itemId: found.itemId, id: idOf(found), scope: found.scope, sensitivity: found.sensitivity }];
   }));
 }
@@ -188,7 +212,7 @@ function resolveRecord(caseKey: string, selector: RecordSelector, inputs: RoleLe
     .filter((row) => !selector.unlinked || !linked.has(idOf(row)))
     .filter((row) => !selector.canary || JSON.stringify(row.mockSeedForm).includes("CANARY"))
     .sort((first, second) => first.itemId.localeCompare(second.itemId))[selector.pick];
-  if (!found) throw new Error(`role-lens-too-few-eligible-items ${caseKey} (${selector.type} ${selector.scope} ${selector.sensitivity}, number ${selector.pick + 1})`);
+  if (!found) throw new PackCheckError(`role-lens-too-few-eligible-items ${caseKey} (${selector.type} ${selector.scope} ${selector.sensitivity}, number ${selector.pick + 1})`);
   return found;
 }
 
@@ -197,7 +221,7 @@ function extraRoles(plan: RoleLensPlan): string[] {
   const base: Record<string, number> = {};
   for (const interaction of plan.interactions) for (const link of interaction.links) if (link.role && link.role in STAKEHOLDER_ROLE_NUMBER) base[link.role] = (base[link.role] ?? 0) + 1;
   const wanted = Object.entries(plan.split).map(([role, total]) => [role, total - (base[role] ?? 0)] as const);
-  if (wanted.some(([, left]) => left < 0)) throw new Error("role-lens-split-exceeded");
+  if (wanted.some(([, left]) => left < 0)) throw new PackCheckError("role-lens-split-exceeded");
   const queue: string[] = [];
   // Round-robin, so one person's two roles on a record differ.
   for (let round = 0; wanted.some(([, left]) => left > round); round += 1) for (const [role, left] of wanted) if (left > round) queue.push(role);
@@ -241,12 +265,13 @@ export function layoutRoleLens(inputs: RoleLensInputs): RoleLensLayout {
     const own = entry.links.map((link) => addLink(entry.key, record, link.person, link.role, "attendee", entry.daysBeforeT, link.roleSource));
     const used = new Set([...entry.links, ...entry.suggestions].map((link) => link.person));
     const free = entry.extraLinks ? Object.keys(people).filter((slot) => people[slot].scope === "network" && !used.has(slot)) : [];
-    // Two passes: each free person holds at most two roles on a draft, the second different from the first.
-    for (const pass of [0, 1]) {
+    // Three passes: each free person holds at most three roles on a draft, each different from the one before (only 3 network
+    // people are free of earlier keys, so the 20 stakeholder-role links of FR-018 item 1 do not fit on fewer roles each).
+    for (const pass of [0, 1, 2]) {
       for (const slot of free) {
         const taken = own.concat(links.filter((link) => link.caseKey === entry.key)).filter((link) => link.personSlot === slot).map((link) => link.roleName);
         const at = extras.findIndex((role) => !taken.includes(role));
-        if (at < 0 || (pass === 1 && taken.length === 0)) continue;
+        if (at < 0 || (pass > 0 && taken.length === 0)) continue;
         const [role] = extras.splice(at, 1);
         own.push(addLink(entry.key, record, slot, role, "attendee", entry.daysBeforeT));
       }
@@ -265,7 +290,7 @@ export function layoutRoleLens(inputs: RoleLensInputs): RoleLensLayout {
     });
     return { index, number, id: record.id, itemId: record.itemId, plan: entry, owner, links: links.filter((link) => link.caseKey === entry.key), suggestions: rows };
   });
-  if (extras.length > 0) throw new Error(`role-lens-extra-links-do-not-fit ${extras.length} left`);
+  if (extras.length > 0) throw new PackCheckError(`role-lens-extra-links-do-not-fit ${extras.length} left`);
 
   // Part 2: links added to existing items. A record may be used by one case only.
   const linkedRecords = new Set(inputs.rows.filter((row) => row.mockSeedForm["@srih.entitySet"] === "srih_links").map((row) => String(row.mockSeedForm._srih_artefact_value)));
@@ -273,7 +298,7 @@ export function layoutRoleLens(inputs: RoleLensInputs): RoleLensLayout {
   const pick = (caseKey: string, selector: RecordSelector) => {
     const row = resolveRecord(caseKey, selector, inputs, linkedRecords);
     const earlier = usedRecords.get(idOf(row));
-    if (earlier !== undefined) throw new Error(`role-lens-record-used-twice ${row.itemId} by ${earlier} and ${caseKey}`);
+    if (earlier !== undefined) throw new PackCheckError(`role-lens-record-used-twice ${row.itemId} by ${earlier} and ${caseKey}`);
     usedRecords.set(idOf(row), caseKey);
     return { itemId: row.itemId, id: idOf(row), type: selector.type, scope: row.scope, sensitivity: row.sensitivity };
   };
@@ -299,14 +324,14 @@ export function layoutRoleLens(inputs: RoleLensInputs): RoleLensLayout {
     return { caseKey: entry.caseKey, fr018Item: entry.fr018Item, records, links: caseLinks };
   });
 
-  return { plan, inputs, people, roleIds, newRole: { number: plan.firstNumber, id: newRoleId, itemId: `PACK-ROL-${plan.firstNumber}`, name: plan.placeholderClientRole.name }, interactions, cases, links, suggestions };
+  return { plan, inputs, people, roleIds, internalPersonId, newRole: { number: plan.firstNumber, id: newRoleId, itemId: `PACK-ROL-${plan.firstNumber}`, name: plan.placeholderClientRole.name }, interactions, cases, links, suggestions };
 }
 
 function failUnknownRole(caseKey: string, name: string): never {
-  throw new Error(`role-lens-plan-unknown-role ${caseKey} ${name}`);
+  throw new PackCheckError(`role-lens-plan-unknown-role ${caseKey} ${name}`);
 }
 function failUnknownPerson(caseKey: string, slot: string): never {
-  throw new Error(`role-lens-plan-unknown-person ${caseKey} ${slot}`);
+  throw new PackCheckError(`role-lens-plan-unknown-person ${caseKey} ${slot}`);
 }
 
 // ---------------------------------------------------------------------------------------------

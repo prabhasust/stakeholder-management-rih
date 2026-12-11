@@ -8,7 +8,7 @@
   "required": ["packId", "packVersion", "seedName", "entries"],
   "properties": {
     "packId": {"type": "string", "minLength": 1, "maxLength": 64},
-    "packVersion": {"const": "2.19.0"},
+    "packVersion": {"const": "2.20.0"},
     "seedName": {"const": "access-change-answer-key"},
     "entries": {"type": "array", "minItems": 18, "maxItems": 200, "description": "One per change record (at least 14) and one per elevation scenario (at least 4)", "items": {"$ref": "#/$defs/entry"}}
   },

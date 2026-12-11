@@ -70,3 +70,13 @@ No plan, checklist of a later stage or task list exists yet for F-015, so none i
 | T002 | May add an optional `inMemory` marker to `role-lens-answer-key.schema.json` (a feature file) for the in-memory volume cases | Implementer |
 | FR-020 reading (157 limit) | Followed as the pack reconcile set (research R-14); the whole-seed reading cannot hold | Product owner, only if they meant the whole seed |
 | Plan Constitution Check (1.5.0) | Not re-done; re-approve at G5 | Architect |
+
+## PR feedback 1 (round 3)
+
+| Affected | What changed or follows | Who acts |
+|---|---|---|
+| `data-model.md` §5 (people, "9 eligible people") | Out of date: 3 Network people are free of earlier keys at pack 2.20.0, so `role-lens-plan.json` uses `NS0` and `NR0` where it used `NG1`, with up to three roles of one person on a draft. Pack 2.13.0 in §5 is 2.20.0 | Architect, at G5 |
+| `contracts/role-lens-answer-key.schema.json` | Optional `step`, `removal`, `more`, `rollUpComplete`, `name` added | Re-approve at G5 |
+| F-006 and F-009 contract files | Pack-version constant 2.20.0 | Coordinator |
+| `tests/support/interaction-pack.ts` (F-016's helper) | `linkRows()` leaves out F-015's links on records that already existed | F-016's owner, informed |
+| Governance review records | GEN-026 and GEN-009-R16 (stop note in `governance/stops/`) | Product owner |

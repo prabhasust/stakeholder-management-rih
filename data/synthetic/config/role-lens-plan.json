@@ -6,7 +6,6 @@
   "retiredRoleName": "Former Liaison",
   "people": {
     "NG0": { "scope": "network", "sensitivity": "general", "pick": 0 },
-    "NG1": { "scope": "network", "sensitivity": "general", "pick": 1 },
     "NS0": { "scope": "network", "sensitivity": "sensitive", "pick": 0 },
     "NR0": { "scope": "network", "sensitivity": "restricted", "pick": 0 },
     "RG0": { "scope": "retail-facing", "sensitivity": "general", "pick": 0 },
@@ -22,7 +21,7 @@
       "subject": "Draft note of a briefing on feeder works timing",
       "summary": "Draft note kept by its owner. One stakeholder is linked and a second has been suggested for a role.",
       "links": [{ "person": "internal", "role": "client" }, { "person": "NG0", "role": "Policy setter" }],
-      "suggestions": [{ "person": "NG1", "role": "Regulator" }], "extraLinks": true
+      "suggestions": [{ "person": "NS0", "role": "Regulator" }], "extraLinks": true
     },
     {
       "key": "RL-DRAFT-HIDDEN-ROLELESS", "fr018Item": 6, "owner": "network-cleared", "type": "meeting", "status": "draft", "daysBeforeT": 8, "time": "04:00:00Z",
@@ -36,20 +35,20 @@
       "subject": "Draft from a captured email, two roles for one sender",
       "summary": "Draft made from a captured email. One person is suggested in two roles and a second person in one.",
       "links": [{ "person": "internal", "role": "client" }],
-      "suggestions": [{ "person": "NG0", "role": "Policy setter" }, { "person": "NG0", "role": "Regulator" }, { "person": "NG1", "role": "Customer / developer" }], "extraLinks": true
+      "suggestions": [{ "person": "NG0", "role": "Policy setter" }, { "person": "NG0", "role": "Regulator" }, { "person": "NS0", "role": "Customer / developer" }], "extraLinks": true
     },
     {
       "key": "RL-CAPTURE-ACTIONS", "fr018Item": 7, "owner": "network-cleared-2", "type": "email", "status": "draft", "daysBeforeT": 7, "time": "02:00:00Z",
       "subject": "Draft from a captured email, four suggested people",
       "summary": "Draft made from a captured email. Four people are suggested, to be accepted, changed, removed and left.",
       "links": [{ "person": "internal", "role": "client" }],
-      "suggestions": [{ "person": "NG0", "role": "Policy setter" }, { "person": "NG1", "role": "Customer / developer" }, { "person": "NS0", "role": "Regulator" }, { "person": "NR0", "role": "Owner" }], "extraLinks": false
+      "suggestions": [{ "person": "NG0", "role": "Policy setter" }, { "person": "NG0", "role": "Customer / developer" }, { "person": "NS0", "role": "Regulator" }, { "person": "NR0", "role": "Owner" }], "extraLinks": false
     },
     {
       "key": "RL-CAPTURE-NOT-ALLOWED", "fr018Item": 7, "owner": "network-cleared-2", "type": "email", "status": "draft", "daysBeforeT": 6, "time": "01:00:00Z",
       "subject": "Draft from a captured email, suggested roles no longer allowed",
       "summary": "Draft made from a captured email. One suggested role is retired and one is on the wrong side.",
-      "links": [{ "person": "internal", "role": "client" }, { "person": "NG1", "role": "Owner" }],
+      "links": [{ "person": "internal", "role": "client" }, { "person": "NR0", "role": "Owner" }],
       "suggestions": [{ "person": "NG0", "role": "Former Liaison" }, { "person": "NS0", "role": "Account liaison (placeholder)" }], "extraLinks": false
     },
     {
@@ -84,7 +83,7 @@
         { "type": "document", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true },
         { "type": "position", "scope": "network", "sensitivity": "general", "pick": 0, "unlinked": true }
       ],
-      "links": [{ "person": "NG0", "role": "Owner" }, { "person": "NG1", "role": "Policy setter" }, { "person": "NS0", "role": "Regulator" }, { "person": "NR0", "role": "Customer / developer" }]
+      "links": [{ "person": "NG0", "role": "Owner" }, { "person": "NS0", "role": "Policy setter" }, { "person": "NS0", "role": "Regulator" }, { "person": "NR0", "role": "Customer / developer" }]
     },
     { "caseKey": "RL-TWO-ROLES-MEETING", "fr018Item": 2, "kind": "two-roles-one-person",
       "records": [
@@ -96,9 +95,9 @@
         { "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 5 }
       ],
       "personRoles": [
-        { "person": "NG0", "roles": ["Policy setter", "Regulator"] }, { "person": "NG1", "roles": ["Owner", "Customer / developer"] },
+        { "person": "NG0", "roles": ["Policy setter", "Regulator"] }, { "person": "NS0", "roles": ["Owner", "Customer / developer"] },
         { "person": "NS0", "roles": ["Policy setter", "Owner"] }, { "person": "NR0", "roles": ["Regulator", "Customer / developer"] },
-        { "person": "NG0", "roles": ["Owner", "Customer / developer"] }, { "person": "NG1", "roles": ["Policy setter", "Regulator"] }
+        { "person": "NG0", "roles": ["Owner", "Customer / developer"] }, { "person": "NR0", "roles": ["Policy setter", "Regulator"] }
       ]
     },
     { "caseKey": "RL-THREE-ROLES", "fr018Item": 2, "kind": "three-roles-one-meeting",
@@ -112,7 +111,7 @@
     },
     { "caseKey": "RL-RETIRED-ROLE", "fr018Item": 4, "kind": "retired-role-link",
       "records": [{ "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 10 }],
-      "links": [{ "person": "NG1", "role": "Former Liaison" }]
+      "links": [{ "person": "NS0", "role": "Former Liaison" }]
     },
     { "caseKey": "RL-SCOPE-SPREAD", "fr018Item": 5, "kind": "regulator-in-both-scopes",
       "recordLinks": [
@@ -129,8 +128,8 @@
     },
     { "caseKey": "RL-ROLES-SEEN-DIFF", "fr018Item": 8, "kind": "lens-differs-from-roles-seen",
       "records": [{ "type": "interaction", "interactionType": "meeting", "status": "confirmed", "scope": "network", "sensitivity": "general", "pick": 12 }],
-      "links": [{ "person": "NG1", "role": "Owner" }, { "person": "NG0", "role": "Regulator" }],
-      "subjectPerson": "NG1", "role": "Regulator"
+      "links": [{ "person": "NS0", "role": "Owner" }, { "person": "NG0", "role": "Regulator" }],
+      "subjectPerson": "NS0", "role": "Regulator"
     },
     { "caseKey": "RL-NO-LINK", "fr018Item": 9, "kind": "record-with-no-person-link",
       "records": [{ "type": "document", "scope": "network", "sensitivity": "general", "pick": 1, "unlinked": true }], "links": []

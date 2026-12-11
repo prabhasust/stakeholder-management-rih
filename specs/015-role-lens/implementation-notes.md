@@ -1,7 +1,7 @@
 # Implementation notes: Role lens (F-015)
 
-**Needs input** — the implement run is **partial**: Phases 1 and 2 (T001 to T008) are built and tested; T009 to T048 are not
-started. See "Status".
+**Needs input** — the implement run is **partial**: T001 to T012 are built and tested (12 of 48); T013 to T048 are not
+started. Two review records for pack 2.20.0 are a person's to write (see the stop note). See "Status".
 
 ## How to read this change
 
@@ -34,19 +34,50 @@ approval). Each task names its test: read the test first (it says what a caller 
 | T001, T002 | done, tested |
 | T003, T004 | done (written, seen failing, now passing) |
 | T005, T006, T007, T008 | done, tested (see "Open points" for T006's wording) |
-| T009 | **not started** (no `tests/unit/role-lens-pack.test.ts`) |
-| T010 | **partly built, not ticked**: `data/synthetic/config/role-lens-plan.json` exists (plan only). Still missing: `data/synthetic/role-lens-answer-key.ts`, `data/synthetic/answer-key/role-lens-answer-key.json`, `tests/helpers/role-lens-key.ts` |
-| T011 | **partly built, not ticked**: `data/synthetic/role-lens-items.ts` (layout and items, type-checks) exists but is **not wired** into `generate-pack.ts`, no seed update, no pack version bump, `npm run generate` not run |
-| T012 | **built, not ticked**: `data/synthetic/role-lens-volume.ts` type-checks; it has no test yet (T009's volume part) |
-| T013 to T048 | **not started** (lens rule and doors, web lens, person and organisation pages, coverage check, ring-fencing proof, suggestion save and confirm rule, door fault/served/budget proof, closing documents) |
+| T009 | **done (round 3)**: `tests/unit/role-lens-pack.test.ts`, 20 tests. Seen failing first this round (2 of 20: the key had no LS-08 entry for the hidden-only link, and the pack was not yet regenerated), now 20 passed |
+| T010 | **done (round 3)**: `data/synthetic/role-lens-answer-key.ts`, `answer-key/role-lens-answer-key.json`, `tests/helpers/role-lens-key.ts` (`entriesFor`, `countEntryRun`, `expectEntriesRun`, which fails on 0). Schema gained optional `step`, `removal`, `more`, `rollUpComplete`, `name` |
+| T011 | **done (round 3), pack 2.20.0**: wired into `generate-pack.ts` after the document items; `npm run generate`, `validate` and `reconcile` pass. **Two review records are a person's to write: stop note `governance/stops/2026-12-11-F-015-pack-2-20-0-review-records.md` (GEN-026, GEN-009-R16)** |
+| T012 | **done (round 3)**: the volume part of T009 passes (101 records, 301 people, in memory) |
+| T013 to T048 | **not started** (lens rule and doors, web lens, person and organisation pages, coverage check, ring-fencing proof, suggestion save and confirm rule, door fault/served/budget proof, closing documents). Not reached this round: the round went on T010 to T012 and the plan change below |
+
+## Round 3 (apply feedback 1, 2026-12-11): what changed and what a reviewer should know
+
+- **Free people ran out, so the plan changed (ASSUMPTION, for the product owner).** data-model §5 counted 9 eligible people at
+  pack 2.12.0. Today, with F-025's layout also protected (the five people whose last contact its layout checks:
+  `ASM-STALE-60/61/74`, `ASM-DRAFT-ONLY`, `ASM-NEVER`), only 3 Network people are free of earlier keys. The first run linked
+  one of them, and F-025's layout stopped with `relationship-plan-case-not-never-contacted ASM-STALE-60`. `role-lens-plan.json`
+  now has no person `NG1`: where it was used, `NS0` or `NR0` stands in, so two roles of one person on a record, and up to
+  three roles of one person on a draft (`role-lens-items.ts`, three passes), carry the 20 stakeholder-role links. FR-018's
+  items 2 and 7 still hold (checked by T009). Option not taken: add a person to the cast (data-model §5 says no new person).
+- **"The cast" of FR-021 is read as every person already in the records seed.** Only 2 government cast people are free of
+  earlier keys. The sensitive and restricted people the cases need are the F-005 hub fixture contacts ("Synth Contact…"), invented
+  and already seeded. **Reviewer note:** if FR-021 means the government cast only, the plan cannot be met; say so.
+- **Earlier suites unchanged, except one shared helper.** `tests/support/interaction-pack.ts` `linkRows()` now also leaves out
+  the links F-015 adds to records that already existed (as F-026's issue links are), because F-016's "every link names a
+  person and an interaction" and "cast names" checks were written before links on positions and on fixture people. F-015's own
+  links on interactions it creates stay in. F-016's test files are not edited.
+- **Version churn (as at F-024's bump):** `pack.json` 2.20.0, `directory-changes.json` review id R16, `tests/helpers/pack-version.ts`
+  (`BASE_PACK_VERSION` 2.19.0), the F-018 pack test's literal, the three F-006/F-009 schema constants.
+- **The key holds no per-role totals.** T009 says "equal the key's per-role totals"; the key has none (T010 does not list them),
+  so T009 counts the 20 links and checks each share against FR-018 item 1's bands, which it restates from the spec.
+- **Order of a list in the key is an ASSUMPTION**: interactions newest first, other types by item id. T014's tests that find the
+  hub's order differs compare as a set and say so; they do not edit the key.
+- **Not committed.** `prompts/apply-feedback.md` rule 4 says do not commit; feedback 1 asks for one commit per task. I followed the rule;
+  the coordinator can commit T009 to T012 (one commit each is not possible after the fact, they share files).
+
+### Checks this round (Observed)
+
+`npm run generate`, `validate`, `reconcile`: pass. `npm run build`, `npm run lint`, `npm run type-check`: pass. `npm test -- <file>`:
+`tests/unit/role-lens-pack.test.ts` 20 of 20; and passing (after re-running timeouts alone): the interaction, register, relationship,
+accountability, commitment, risk, document, records, framework, capture, design-system and families pack and key suites, the pack-version
+suites, `tests/security/access-ring-fencing-pack.test.ts`, `answer-key-not-loaded` and `answer-key-isolation`. Security scan (gitleaks): **not run**
+(needs approval in this session). The full `npm test`, browser specs and the smoke set: **not run** (G5 round).
 
 Why nothing from T009 on is ticked: a task is ticked only when its test failed first and now passes. T010's key must give the
 expected list of each surface LS-01 to LS-08 for each seeded user, worked out from the seed under F-006's rule; it was not
 written, and a key without those lists would not meet T010. The note under "Open points" about the earlier run stands.
 
-**Next run starts at T009**: write `tests/unit/role-lens-pack.test.ts` and see it fail, then T010 (key and helper, key written
-before the items), then wire `role-lens-items.ts` after the document items in `generate-pack.ts` (the layout needs the rows of
-every earlier step, as F-025's does), bump the pack version, run `npm run generate`, `validate`, `reconcile`.
+**Next run starts at T013** (unit tests for the lens input and match rule). T009 to T012 are done (see "Round 3").
 
 ## Progress
 
