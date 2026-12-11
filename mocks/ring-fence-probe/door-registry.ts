@@ -100,6 +100,9 @@ export const RECORD_DOORS = [
   // F-024 T014 (CR-F024-02 C): the four document read doors under `records-interface`. The content door is
   // `document-content`, one of the document doors below.
   "document-tab", "document-one", "document-history", "document-settings",
+  // F-015 T030 (CR-F015-04 A to C): the role lens on the doors it joins, and its own three read doors. Each lens door is asked
+  // with the first external role the user is offered; a reply that carries a record the user may not open is a leak.
+  "lens-choices", "lens-linked-person", "lens-linked-organisation", "lens-timeline", "lens-removed", "lens-record-list", "lens-record-search",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -142,8 +145,41 @@ function documentRecordKindOf(table: string): string {
   return kinds[table] ?? "person";
 }
 
+/**
+ * One read through a lens door: the roles the user is offered are read first (`getRoleLensChoices`), and the first external role
+ * goes on the lensed read. A user with no role on offer, or no answer, makes the reply of the choices read the door's reply, which
+ * carries no record, so a refusal is reported as one.
+ */
+async function askLensDoor(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
+  const choices = await send("GET", "/api/v1/role-lens/choices", token);
+  if (door === "lens-choices") return choices;
+  const role = ((choices.body as { externalRoles?: Array<{ id: string }> } | undefined)?.externalRoles ?? [])[0]?.id;
+  if (role === undefined) return choices;
+  const id = encodeURIComponent(target.id);
+  const table = encodeURIComponent(target.table);
+  const field = encodeURIComponent(target.nameField);
+  const recordType = target.table === "organisation" ? "organisation" : "person";
+  if (door === "lens-linked-person") return send("GET", `/api/v1/register/people/${id}/linked-records?externalRole=${role}`, token);
+  if (door === "lens-linked-organisation") return send("GET", `/api/v1/register/organisations/${id}/linked-records?externalRole=${role}`, token);
+  if (door === "lens-timeline") return send("POST", "/api/v1/timeline/query", token, { recordType, recordId: target.id, pageSize: 100, lens: { externalRole: role } });
+  if (door === "lens-removed") return send("GET", `/api/v1/interactions/removed?removal=soft-deleted&pageSize=100&externalRole=${role}`, token);
+  // The lens is for the six record types only: on any other target (a person, an organisation) the door answers 400 for a lens,
+  // which the probe cannot read as a refusal. There the same read is asked with no lens, so the target is still tried.
+  const lensed = LENS_TABLES.has(target.table);
+  if (door === "lens-record-list") return send("GET", `/api/v1/records/${table}?fields=${field}&pageSize=100&includeArchived=true${lensed ? `&externalRole=${role}` : ""}`, token);
+  return send("POST", `/api/v1/records/${table}/search`, token, { keyword: target.searchTerm, fields: [target.nameField], pageSize: 100, ...(lensed ? { lens: { externalRole: role } } : {}) });
+}
+
+/** The six record types a lens may be sent on (the BFF's `LENS_RECORD_TABLES`; a mock does not import the BFF). */
+const LENS_TABLES: ReadonlySet<string> = new Set(["interaction", "issue", "commitment", "risk", "document", "position"]);
+
+const LENS_DOORS: ReadonlySet<string> = new Set([
+  "lens-choices", "lens-linked-person", "lens-linked-organisation", "lens-timeline", "lens-removed", "lens-record-list", "lens-record-search",
+]);
+
 /** One read through one record door, as the user. */
 function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
+  if (LENS_DOORS.has(door)) return askLensDoor(send, door, token, target);
   const table = encodeURIComponent(target.table);
   const field = encodeURIComponent(target.nameField);
   if (door === "record-list") return send("GET", `/api/v1/records/${table}?fields=${field}&pageSize=100&includeArchived=true`, token);

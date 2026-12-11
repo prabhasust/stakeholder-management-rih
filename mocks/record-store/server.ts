@@ -153,6 +153,8 @@ export interface RecordStoreMock {
   readRows(runId: string, entitySet: string): ColumnValues[];
   /** Test hook (F-023 FR-004): removes one row, to show what a store without it gives. A reset puts it back. */
   removeRow(runId: string, entitySet: string, id: string): void;
+  /** Test hook (F-015 TS-06): adds seed rows after the start, as the pack's rows are added. A reset removes them. */
+  addSeedRows(runId: string, forms: ReadonlyArray<ColumnValues>): void;
   /**
    * Test hook (F-027 T-RF-03): changes columns of one row in place, as a change made after the report's last refresh,
    * with no door, rule or history. A reset puts it back.
@@ -495,6 +497,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     },
     readRows: (runId, entitySet) => (storeOf(runId)?.rowsOf(entitySet) ?? []).map((row) => ({ ...row.columns })),
     removeRow: (runId, entitySet, id) => storeOf(runId)?.removeForTest(entitySet, id),
+    addSeedRows: (runId, forms) => storeOf(runId)?.addSeedRecordsForTest(forms.map((mockSeedForm) => ({ mockSeedForm }))),
     changeRow: (runId, entitySet, id, columns) => {
       const row = storeOf(runId)?.find(entitySet, id);
       if (!row) throw new Error(`The records run holds no ${entitySet} row ${id}.`);

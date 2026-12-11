@@ -199,14 +199,17 @@ const entitySetOfSeed = (record: MockSeedItem) => String(record.mockSeedForm["@s
 /** A draft interaction of someone else, or a link to one. Any other record is not. */
 function isOthersDraft(user: SeededHubUserEntry, record: MockSeedItem, draftOwners: ReadonlyMap<string, string>): boolean {
   const kind = entitySetOfSeed(record);
-  const draftId = kind === "srih_interactions" ? String(rowIdOf(record.mockSeedForm)) : kind === "srih_links" ? String(record.mockSeedForm._srih_artefact_value ?? "") : "";
+  // F-015 RS-21: a role suggestion of a draft is the owner's alone (its target is `interaction:<id>`).
+  const draftId = kind === "srih_interactions" ? String(rowIdOf(record.mockSeedForm)) : kind === "srih_links" ? String(record.mockSeedForm._srih_artefact_value ?? "")
+    : kind === "srih_aisuggestions" ? String(record.mockSeedForm.srih_targetrecord ?? "").replace(/^interaction:/, "") : "";
   const owner = draftOwners.get(draftId.toLowerCase());
   return owner !== undefined && owner !== user.hubUserId.toLowerCase();
 }
 
 /** A capture record of someone else. A record of any other table is not. */
 function isOthersCapture(user: SeededHubUserEntry, record: MockSeedItem): boolean {
-  if (!OWNER_ONLY_KINDS.has(entitySetOfSeed(record))) return false;
+  // A role suggestion has no user of its own: it follows its draft (isOthersDraft), not this rule.
+  if (!OWNER_ONLY_KINDS.has(entitySetOfSeed(record)) || entitySetOfSeed(record) === "srih_aisuggestions") return false;
   return String(record.mockSeedForm._srih_user_value ?? "").toLowerCase() !== user.hubUserId.toLowerCase();
 }
 

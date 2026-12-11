@@ -19,6 +19,8 @@ export type OrganisationRecordView = Schemas["OrganisationRecordView"];
 export type ReferenceValuePage = Schemas["ReferenceValuePage"];
 export type TreeView = Schemas["TreeView"];
 export type LinkedLists = Schemas["LinkedLists"];
+/** F-015 `listLinkedRecords`' reply (role-lens contract LinkedRecordsView). */
+export interface LinkedRecordsView { linked: LinkedLists; rollUpComplete: boolean }
 export type LinkedRecord = Schemas["LinkedRecord"];
 export type RoleSeen = Schemas["RoleSeen"];
 export type OwnersSection = Schemas["OwnersSection"];
@@ -86,6 +88,8 @@ export interface RegisterClient {
   searchStakeholders: (search: StakeholderSearch) => Promise<SearchPage>;
   getPersonRecord: (id: string) => Promise<PersonRecordView>;
   getOrganisationRecord: (id: string) => Promise<OrganisationRecordView>;
+  /** F-015: the linked lists of a person ("people") or organisation, kept to the records with the chosen role(s) (CR-F015-02 B). */
+  listLinkedRecords: (kind: "people" | "organisations", id: string, lens: { internalRole?: string; externalRole?: string }) => Promise<LinkedRecordsView>;
   /** The hover preview card's facts only (F-050 FR-016): `view=card`, so the reply holds nothing the card does not show. */
   getPersonCard: (id: string) => Promise<StakeholderCardView>;
   getOrganisationCard: (id: string) => Promise<StakeholderCardView>;
@@ -120,6 +124,7 @@ export function createRegisterClient(options: RegisterClientOptions): RegisterCl
     searchStakeholders: async (search) => (await send("/stakeholders/search", { method: "POST", body: withoutUndefined(search) })) as SearchPage,
     getPersonRecord: async (id) => (await get(`/people/${segment(id)}`)) as PersonRecordView,
     getOrganisationRecord: async (id) => (await get(`/organisations/${segment(id)}`)) as OrganisationRecordView,
+    listLinkedRecords: async (kind, id, lens) => (await get(`/${kind}/${segment(id)}/linked-records${queryText({ ...lens })}`)) as LinkedRecordsView,
     getPersonCard: async (id) => (await get(`/people/${segment(id)}${queryText({ view: "card" })}`)) as StakeholderCardView,
     getOrganisationCard: async (id) => (await get(`/organisations/${segment(id)}${queryText({ view: "card" })}`)) as StakeholderCardView,
     listOrganisationPeople: async (id, query) => (await get(`/organisations/${segment(id)}/people${queryText({ ...query })}`)) as CardPage,

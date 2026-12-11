@@ -27,6 +27,7 @@ paths:
   /api/v1/records/{table}:
     get:
       operationId: listRecords
+      x-srih-role-lens: required
       summary: One page of the records of one table the signed-in user may see
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
@@ -87,6 +88,8 @@ paths:
   /api/v1/records/{table}/{id}:
     get:
       operationId: getRecord
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one record, not a list"
       summary: One record by its identifier, as the signed-in user may see it
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
@@ -116,6 +119,7 @@ paths:
   /api/v1/records/{table}/search:
     post:
       operationId: searchRecords
+      x-srih-role-lens: required
       summary: Keyword search inside one table, over the fields the table marks searchable
       description: >
         FR-012. POST keeps the keyword, which may hold a name (general-personal), out of the address, proxy logs and

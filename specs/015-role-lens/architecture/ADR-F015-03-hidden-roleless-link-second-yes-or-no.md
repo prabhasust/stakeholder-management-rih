@@ -1,6 +1,6 @@
 # ADR-F015-03 — The store also answers whether a hidden link has no role
 
-**Status**: Proposed (plan stage). **Decides OI-F015-04.** Approvers: architect and security lead at G3 (the product
+**Status**: Built in the mock at the implement stage (11 Dec 2026); was Proposed at plan stage. **Not proved on the real store** (DEC-F015-02: see `evidence/sandbox-handoff.md`). Approval stays with its approvers at G5. **Decides OI-F015-04.** Approvers: architect and security lead at G3 (the product
 owner holds the security lead role under WVR-001). **Source**: FR-012, Story 4 sc. 3, SC-003; ADR-F016-09; research R-09.
 
 ## Context

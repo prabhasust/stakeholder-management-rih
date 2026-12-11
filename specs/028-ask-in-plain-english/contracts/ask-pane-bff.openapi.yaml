@@ -23,6 +23,7 @@ paths:
   /api/v1/assistant/suggested-questions:
     get:
       operationId: readSuggestedQuestions
+      x-srih-role-lens: no-six-type-records
       summary: Read the Ask pane's suggested questions (any signed-in user holding a hub role)
       parameters:
         - $ref: '#/components/parameters/RequestId'

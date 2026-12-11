@@ -1,6 +1,6 @@
 # CR-F015-02 — Lens on F-013's list and search doors, F-014's register doors, and a marker on every served read door
 
-**Status**: Proposed for G3. **Owners of the changed artefacts**: F-013 and F-014 (merged) for parts A and B; the owners
+**Status**: Built at the implement stage (11 Dec 2026): parts A and B built, part C built for every served contract, with thirteen list doors named as pending. Was Proposed for G3. Approval stays with its approvers at G5. **Owners of the changed artefacts**: F-013 and F-014 (merged) for parts A and B; the owners
 of every served contract for part C (F-004, F-006, F-008, F-009, F-010, F-012, F-013, F-014, F-016, F-019, F-028).
 **Decision records**: ADR-F015-01, ADR-F015-06.
 

@@ -26,6 +26,17 @@ are written once and run in both modes; the sandbox run is a person's (`sandbox-
   not call `hasHiddenLinks` outside simulated mode (ADR-F016-09 condition), and confirm there answers 503.
 - **Mode guard**: no operation runs in live mode; the existing live refusal is unchanged.
 
+## As built (T045, 11 Dec 2026, simulated mode, **Observed**)
+
+- Every operation in the table above is built and in use; no operation was added. The five fault modes for the store operations
+  (TS-17, store part) pass in `tests/system/role-lens-faults.test.ts`, with the data class filter and the one request identifier. The five
+  modes for every new and changed door pass in `tests/system/role-lens-door-faults.test.ts`.
+- **Evidence the table did not promise**: the access log carries each request's reads and the one `edit` of a save with the acting
+  user; no log line names a person (T040).
+- **Corrected store-call budgets** (T038): see `nfr-verification-plan.md`; the first figures counted neither the user's settings read nor the
+  draft-owner read the reader makes for each link it returns.
+- **Parity** is still a person's step: `evidence/sandbox-handoff.md` lists what to run and what stays unproven.
+
 ## Sources used
 
 | Path | Version | SHA-256 (12) |

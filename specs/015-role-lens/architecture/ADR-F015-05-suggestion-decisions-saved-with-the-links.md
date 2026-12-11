@@ -1,6 +1,6 @@
 # ADR-F015-05 — Suggestion decisions are saved by F-016's save, in the same change set as the links
 
-**Status**: Proposed (plan stage, for G3). **Source**: FR-011, FR-013, FR-014, Story 5 sc. 2 to 5, 8, 9; research R-12.
+**Status**: Built in simulated mode at the implement stage (11 Dec 2026); was Proposed at plan stage. Approval stays with its approvers at G5. **Source**: FR-011, FR-013, FR-014, Story 5 sc. 2 to 5, 8, 9; research R-12.
 
 ## Context
 No link may exist for a suggestion until a person confirms or changes it; the link and the outcome must be saved

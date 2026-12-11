@@ -106,6 +106,7 @@ paths:
   /api/v1/accountability/owners:
     get:
       operationId: listAccountabilityOwners
+      x-srih-role-lens: no-six-type-records
       summary: The owner filter's choices - hub users who own at least one item the user may open (FR-005, FR-006)
       description: >
         The responsible people of the issues, commitments and risks the signed-in user may open, any status, removed

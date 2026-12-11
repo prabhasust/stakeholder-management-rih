@@ -1,6 +1,6 @@
 # CR-F015-05 — F-019: export the AI field-mode reader
 
-**Status**: Proposed for G3; additive, no behaviour change. **Owner of the changed artefact**: F-019 (merged).
+**Status**: Built at the implement stage (11 Dec 2026); was Proposed for G3; additive, no behaviour change. **Owner of the changed artefact**: F-019 (merged).
 
 **Change**: `services/bff/src/assistant/ai-controls-routes.ts` exports a reader of one field mode (today the module
 function `fieldModeRow`, wrapped as `readAiFieldMode(store, table, column)` returning `off`, `suggest` or `unavailable`;

@@ -186,10 +186,27 @@ export class RecordStore {
   // One counter serves as row version and as the position in the change feed.
   private sequence = 0;
 
+  private readonly daysFromAnchor: number;
+  private readonly seededOn: string;
+
   public constructor(seed: MockSeed, simulationNow: Date) {
-    const days = daysFromPackAnchor(simulationNow);
-    const createdOn = simulationNow.toISOString();
-    for (const record of (seed.records ?? []) as SeedRow[]) {
+    this.daysFromAnchor = daysFromPackAnchor(simulationNow);
+    this.seededOn = simulationNow.toISOString();
+    this.loadSeedRecords((seed.records ?? []) as SeedRow[]);
+  }
+
+  /**
+   * Test hook (F-015 TS-06): adds seed rows after the start, as the pack's own rows are added, so a test can hold more rows
+   * than the Local pack does (101 records of one role, more than 1,000 links) without a bigger seed. A reset removes them.
+   */
+  public addSeedRecordsForTest(records: readonly SeedRow[]): void {
+    this.loadSeedRecords(records);
+  }
+
+  private loadSeedRecords(records: readonly SeedRow[]): void {
+    const days = this.daysFromAnchor;
+    const createdOn = this.seededOn;
+    for (const record of records) {
       const form = record.mockSeedForm;
       // The fault fixtures are not records: they are used only when a fault asks for them.
       if (form.faultFixtureId !== undefined) {

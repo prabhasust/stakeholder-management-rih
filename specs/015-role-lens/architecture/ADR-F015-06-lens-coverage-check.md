@@ -1,6 +1,6 @@
 # ADR-F015-06 — One automated check that every list of the six types carries the lens
 
-**Status**: Proposed (plan stage, for G3). **Source**: FR-005, SC-005, Story 3 sc. 7; research R-13; `contracts/role-lens-ui.md` §8.
+**Status**: Built at the implement stage (11 Dec 2026); was Proposed at plan stage. Thirteen list doors of other features are named as pending, a decision for a person (SC-005). Approval stays with its approvers at G5. **Source**: FR-005, SC-005, Story 3 sc. 7; research R-13; `contracts/role-lens-ui.md` §8.
 
 ## Context
 Most lists of the six types are built by later features (F-021 to F-024, F-026). FR-005 asks for a check that fails

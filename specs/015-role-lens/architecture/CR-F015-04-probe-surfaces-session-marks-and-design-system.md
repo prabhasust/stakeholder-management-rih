@@ -1,6 +1,6 @@
 # CR-F015-04 — Access probe, ring-fencing surfaces, session marks and the design system
 
-**Status**: Proposed for G3; additive. **Owners of the changed artefacts**: F-043 (door registry), F-006 (ring-fencing
+**Status**: Built at the implement stage (11 Dec 2026); was Proposed for G3; additive. The probe ran with the seven lens doors and every attempt was refused. **Owners of the changed artefacts**: F-043 (door registry), F-006 (ring-fencing
 surface list and canary sweep), F-050/F-051 (`browser-marks.ts`, `design/design-system.md`), F-013 (served contracts).
 
 | Part | Artefact | Change | For |

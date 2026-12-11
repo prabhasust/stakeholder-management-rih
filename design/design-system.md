@@ -365,6 +365,8 @@ Dark and contrast values are worked out in the plan and proved by the contrast r
 | `ListRow` | icon tile, title and secondary line, chips, avatar and name, status pill, chevron; the whole row is the link |
 | `IconTile` | pale slate rounded square holding an outline icon |
 | `FilterPills` | single-select pills ("All", then values); the selected pill is pale blue |
+| `RoleLens` | the role lens (Built by F-015): "All contexts", then two labelled groups, "Internal role" and "External role", each "Any" and one `FilterPills` pill per role; shows under the record tabs and above a list of the six record types |
+| `AiSuggestedMark` | "AI suggested" text chip beside a role the hub filled in from a suggestion (Built by F-015); the words carry the meaning, never colour alone |
 | `PrimaryButton` (navy, white label), `SecondaryButton` (white, outlined), `GhostButton`, `IconButton` | buttons; one primary per view |
 | `Select` | white outlined select with a chevron (for example a period) |
 | `Toolbar`, `SearchField`, `FilterSelect`, `FilterChips` | list search and filters, with "Clear filters" |
@@ -429,7 +431,8 @@ reaches any other screen.
   - Title: the greeting, by Canberra time ("Good morning, <first name>").
   - Subtitle: the app name and "Your overview".
   - Controls on the right: the period select and the primary action where the role allows it.
-- **Filter pills:** role filter pills arrive with F-015 (Role lens). Until then there are none.
+- **Filter pills:** the role lens (`RoleLens`, F-015) is not on Home. Home and its cards stay out of the lens until a card of
+  one of the six record types exists to filter (OI-F015-02; F-023's Home card is the first that may fill one).
 - **KPI strip:** only the figures whose features are merged, for example "Active stakeholders" now; "Recent interactions",
   "Open commitments" and "Due this week" when F-016 and F-021 supply them.
 - **Left column:** "Needs your attention" (`ListRow`s registered by features) and "Recent interactions" (a table, from F-016).
@@ -557,6 +560,7 @@ screen is built. F-051 builds the parts its own screens use, and the owning feat
 | `Timeline`, `TimelineItem`, `SelectedItemPanel` | F-016 |
 | `Stepper`, `SourceCard`, `HighlightedText` | F-018 |
 | `DocSectionNav`, `CitationLink`, `AiDraftRow`, `CompareBoxes`, `Banner` | F-019 / F-030 |
+| `RoleLens`, `AiSuggestedMark` | F-015 |
 
 Each is added to §8 when it is built, and reviewed in the browser like the first screen.
 

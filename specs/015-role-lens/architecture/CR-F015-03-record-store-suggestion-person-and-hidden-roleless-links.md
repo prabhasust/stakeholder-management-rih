@@ -1,6 +1,6 @@
 # CR-F015-03 — Record store (F-005, F-006): the suggested person column, RS-21, the scope-change action, and a second answer from `srih_HasHiddenLinks`
 
-**Status**: Proposed for G3; schema change on a merged table. **Owner of the changed artefacts**: F-005 (merged), F-006
+**Status**: Built in the records mock at the implement stage (11 Dec 2026); was Proposed for G3; schema change on a merged table. **Not proved on the real store** (DEC-F015-02, DEC-F015-03). **Owner of the changed artefacts**: F-005 (merged), F-006
 (the scope-change action) and F-016's CR-F016-09 for part B. **Approvers**: architect and security lead (WVR-001),
 compliance owner consulted (D14). **Decision records**: ADR-F015-04 (part A), ADR-F015-03 (part B). Record-store
 contract: minor version bump.

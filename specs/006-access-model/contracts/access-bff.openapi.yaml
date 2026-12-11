@@ -39,6 +39,7 @@ paths:
   /api/v1/me/access:
     get:
       operationId: getMyAccess
+      x-srih-role-lens: no-six-type-records
       summary: The areas and actions the signed-in user's roles allow (FR-007). Not the only control (FR-003).
       description: >-
         Worked out from the role rights table (data-model.md sections 3 and 4); never stored. A user whose groups map
@@ -63,6 +64,7 @@ paths:
   /api/v1/access/settings:
     get:
       operationId: getAccessSettings
+      x-srih-role-lens: no-six-type-records
       summary: The seven access settings (hub_administrator only; open while settings are unusable to the repair group, FR-028).
       description: >-
         Allowed only to a user holding hub_administrator (AM-08) or, while the settings are unusable, a user whose
@@ -147,6 +149,7 @@ paths:
   /api/v1/access/settings/impact:
     post:
       operationId: previewAccessSettingsImpact
+      x-srih-role-lens: no-six-type-records
       summary: Counts of users and records that would gain or lose access under a proposed change (hub_administrator only; G2 note 3).
       description: >-
         Pure preview (research R-12, DEC-F006-12): nothing is saved, nothing is logged as a change. Returns four
@@ -224,6 +227,7 @@ paths:
   /api/v1/access-log/entries:
     get:
       operationId: listAccessLogEntries
+      x-srih-role-lens: no-six-type-records
       summary: Log entries for one record or one period, in time order (compliance_reviewer only; FR-018, "who saw what").
       description: >-
         Exactly one of record or (from, to) is given. Every request, allowed or refused, is itself logged with action
@@ -266,6 +270,7 @@ paths:
   /api/v1/access-log/exports:
     post:
       operationId: exportAccessReport
+      x-srih-role-lens: no-six-type-records
       summary: Export the entries of one record or one period as a CSV access report (compliance_reviewer only; FR-004, D5).
       description: >-
         The reviewer's only export right (report class). Only a user holding compliance_reviewer may call it; any

@@ -5894,10 +5894,10 @@ The routes, containers, trust boundaries, the live re-read and the limits are as
 - **The link tables (S1).** A link row whose own scope is open but which names a record the viewer may not open is
   dropped by the second check, so `access.mismatch` also occurs on ordinary reads.
 
-## 24. F-015 role lens (proposal, plan stage)
+## 24. F-015 role lens (built in simulated mode; awaiting G5)
 
 **Source**: `specs/015-role-lens/plan.md`, ADR-F015-01 to ADR-F015-06, CR-F015-01 to CR-F015-05.
-**Status**: Proposal for G3. Builds on §15 (F-016) and §14 (F-051). Nothing here is built yet.
+**Status**: Built in simulated mode at the implement stage (see 24.8 for what differs from the proposal below). Builds on §15 (F-016) and §14 (F-051). The sections 24.1 to 24.7 are the plan-stage text, kept as written; 24.8 is what the code does.
 
 ### 24.1 Context (delta)
 
@@ -6080,3 +6080,30 @@ a real store, stays unused (additive); a real rule that is already there stays, 
 | `specs/015-role-lens/plan.md` | plan stage | see G3 pack |
 | `specs/015-role-lens/contracts/role-lens-bff.openapi.yaml` | 1.0.0 (plan stage) | see G3 pack |
 | `specs/015-role-lens/spec.md` | G2-approved | `f6ce17843085` |
+
+### 24.8 As built (T045, implement stage, simulated mode)
+
+**Trust boundaries are as drawn in 24.2.** The lens and the suggestions add no external system, connector, identity or direct call. Every
+read and write runs as the signed-in user through CON-08; the only new store questions are `hasHiddenLinks` (now answering two yes or no
+values) and reads of the suggestion table with its `suggestedPerson` column. Residency and Graph scope checks pass with no change.
+
+| Part | Where it is | Note |
+|---|---|---|
+| Lens inputs and the matching set | `services/bff/src/role-lens/` (`lens-input`, `lens-match`, `lens-records`, `lens-linked`, `lens-choices`) | the lens is worked out in the backend over links the user may open (ADR-F015-01) |
+| Three new doors | `services/bff/src/api/role-lens-doors.ts` | `getRoleLensChoices`, `listLinkedRecords`, `listRoleSuggestions`; all reads |
+| Changed doors | `record-doors.ts` (`listWithLens`, `searchWithLens`), `interaction-doors.ts`, `interaction-removed-door.ts`, `interaction-write-doors.ts` | list doors take the lens; the save takes `suggestion` and `rejectedSuggestions` |
+| Suggestions shown and decided | `role-suggestions.ts`, `suggestion-outcomes.ts` | S1 to S5; a cap of `min(19, floor((39 - K - K0) / 2))` keeps one full save inside the 60-write change set; the role source is derived by the backend (ADR-F015-05) |
+| Confirm rule | `confirmProblem` in `interaction-write-doors.ts` | C1 first (one sentence for a visible, hidden or pending role gap), then F-016's hidden-people sentence, then the internal and external rules (ADR-F015-03) |
+| Web | `apps/web/src/shared/role-lens/`, `features/interactions/` (`PeopleGrid`, `useRoleSuggestions`, `InteractionForm`), `shared/components/AiSuggestedMark.tsx` | the lens choice is a session mark (ADR-F015-02) |
+| Coverage check | `tests/system/role-lens-coverage.test.ts`, `tests/e2e/role-lens-coverage.spec.ts` | a door needs `x-srih-role-lens`; thirteen others are named as pending (ADR-F015-06) |
+
+**Differences from the proposal in 24.1 to 24.6**
+
+- The failure path of a save sent again after a lost reply: the suggestions are already decided, so the door answers `outcome_unknown` and not a 400 (found by `role-suggestion-save.test.ts`).
+- The store-call budgets in `nfr-verification-plan.md` were corrected from measured figures; `getRoleLensChoices` reads one draft-owner record for each link of a retired role it returns.
+- The sections 24.5 and 24.6 say pack 2.12.0; the pack is now 2.21.0 and `npm run generate` rebuilds it.
+- No route calls the scope-change action until F-049.
+
+**Failure paths** (each tested): the store down, slow, throttled, returning bad data or repeating rows gives the plain busy reply with
+nothing partial and no lost change (`role-lens-door-faults.test.ts`); a change set that fails leaves no link and every suggestion pending; a reply lost after
+the store applied gives `outcome_unknown`.

@@ -13,6 +13,10 @@ import { TitleRow } from "../../shared/records/RecordHeader";
 import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
 import { QuickLinkRow } from "../../shared/records/QuickLinkRow";
 import { RecordTabs, type RecordTab } from "../../shared/records/RecordPage";
+import { RoleLens } from "../../shared/role-lens/RoleLens";
+import { RoleLensSummary } from "../../shared/role-lens/RoleLensSummary";
+import { LensShownAbove, useOptionalRoleLens } from "../../shared/role-lens/role-lens-session";
+import { lensedListsHidden, LensedStates, lensedTiles, useLensedLinked } from "./useLensedLinked";
 import { LogInteractionButton } from "./LogInteractionButton";
 import { LinkedCommitments } from "./LinkedCommitments";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
@@ -93,6 +97,11 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
   const slots = recordPageSlotsOf("organisation");
   // Held here so the "Next steps" quick link can open the Commitments tab (F-021, CR-F021-09).
   const [chosenTab, setChosenTab] = useState("summary");
+  // F-015: with a role chosen the linked lists, the tiles and the roll-up flag are the role's; nothing else is filtered.
+  const roleLens = useOptionalRoleLens();
+  const lensed = useLensedLinked("organisations", organisation.id, organisation.linked, organisation.rollUpComplete);
+  const linkedStates = <LensedStates lensed={lensed} />;
+  const hideLists = lensedListsHidden(lensed);
   const summary = (
     <>
       <DetailsSection rows={detailRows(organisation)} masked={organisation.maskedFields} />
@@ -107,8 +116,10 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
         <ConfirmRecord kind="organisation" id={organisation.id} version={organisation.version} onChanged={onChanged} />
       )}
       <OrganisationTree organisationId={organisation.id} />
-      {!organisation.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
-      <LinkedRecordsSection linked={organisation.linked} />
+      {/* W-14: F-014's own sentence, with or without a role chosen. */}
+      {!lensed.rollUpComplete && <p data-testid="roll-up-incomplete">{REGISTER_WORDS.rollUpIncomplete}</p>}
+      {linkedStates}
+      {!hideLists && <LinkedRecordsSection linked={lensed.linked} />}
       <OrganisationPeople organisationId={organisation.id} />
       {/* F-025: the latest assessment, its trend and history, and the action to record one. */}
       {slots.summarySections?.(organisation)}
@@ -116,12 +127,13 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
   );
   const tabs: RecordTab[] = [
     { id: "summary", label: "Summary", content: summary },
-    { id: "commitments", label: "Commitments", content: <LinkedCommitments commitments={organisation.linked.commitments} /> },
+    { id: "commitments", label: "Commitments", content: hideLists ? linkedStates : <LinkedCommitments commitments={lensed.linked.commitments} /> },
     ...interactionTabsOf("organisation", organisation),
     // F-024: the Documents tab, only while F-024 fills the slot.
     ...documentsTabsOf("organisation", organisation.id),
   ];
   return (
+    <LensShownAbove>
     <article data-testid="organisation-page" className="register-record">
       <TitleRow listName="Organisations" listPath={ORGANISATIONS_PATH} name={name} typeLabel="Organisation" />
       <RecordPageHeader
@@ -140,17 +152,19 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
           {...(tabs.some((tab) => tab.id === "documents") ? { onDocuments: () => setChosenTab("documents") } : {})}
         />
       </RecordPageHeader>
+      {roleLens !== undefined && <div className="register-lens" data-testid="register-lens"><RoleLens /><RoleLensSummary /></div>}
       <div className="register-columns">
         <div className="register-column-main">
           <RecordTabs tabs={tabs} chosen={chosenTab} onChoose={setChosenTab} />
         </div>
         <div className="register-column-side">
-          <CountTiles tiles={countTilesOf(organisation)} />
+          <CountTiles tiles={lensedTiles(lensed, (linked) => countTilesOf({ ...organisation, linked }))} />
           <KeyFactsCard facts={keyFacts(organisation)} sensitivity={organisation.sensitivity} trust={organisation.trust} />
           <OwnersSection owners={organisation.owners} actions={ownerActionsOf("organisation", organisation, onChanged)} />
         </div>
       </div>
     </article>
+    </LensShownAbove>
   );
 }
 

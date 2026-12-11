@@ -48,6 +48,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/026-accountability-view/contracts/accountability-bff.openapi.yaml", servedBy: "backend", feature: "F-026" },
   // F-027: the dashboard, export, board pack and personal view doors.
   { path: "specs/027-dashboards-and-role-based/contracts/reports-bff.openapi.yaml", servedBy: "backend", feature: "F-027" },
+  // F-015 T016 (CR-F015-04 D): the role lens doors (getRoleLensChoices built; the other two answer 501 until their tasks).
+  { path: "specs/015-role-lens/contracts/role-lens-bff.openapi.yaml", servedBy: "backend", feature: "F-015" },
   // F-019 T022: the ask route; the AI control routes join it at T029.
   { path: "specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml", servedBy: "backend", feature: "F-019" },
   // F-028 T013 (CR-F028-07): the Ask pane's one new route, the suggested questions.
