@@ -3,6 +3,7 @@
 // simulation-domain only.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { isActivityRow } from "../../data/synthetic/activity-items";
 import { AI_ENABLED_SETTING, SUGGESTED_QUESTIONS_SETTING_KEY } from "../../data/synthetic/assistant-question-set";
 import { FRAMEWORK_ITEM_IDS } from "../../data/synthetic/framework-items";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
@@ -102,7 +103,13 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // F-040 adds its 24 messaging items after all of those (F-037 merged first), again last.
     // F-020 then appends the capture items of the pack's own sources (hard cases, traps, the canary: ids PACK-CAI-<n> after
     // F-018's plan items), last again (F-040 merged first); they are taken off the end before F-040's items are checked.
-    const builtItems = builtLocalPack().pack.items;
+    // F-035 then appends its activity, follow, mention and noted-mark items (ids PACK-ACT, PACK-FOL, PACK-MEN and PACK-NTD),
+    // last again (F-020 merged first); they are taken off the end before F-020's items are.
+    const allBuiltItems = builtLocalPack().pack.items;
+    let f035Count = 0;
+    while (isActivityRow(allBuiltItems[allBuiltItems.length - 1 - f035Count])) f035Count += 1;
+    expect(f035Count, "F-035's activity items are the last items").toBeGreaterThan(0);
+    const builtItems = allBuiltItems.slice(0, allBuiltItems.length - f035Count);
     let f020Count = 0;
     while (/^PACK-CAI-\d+$/.test(builtItems[builtItems.length - 1 - f020Count].itemId)) f020Count += 1;
     expect(f020Count, "F-020's capture items are the last items").toBeGreaterThan(0);

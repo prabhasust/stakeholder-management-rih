@@ -37,7 +37,8 @@ test of an earlier feature fails because of a one-word difference a person has t
 | `activity-offline.test.ts` (3 offline runs) | passed |
 | `npm run test:e2e:activity` plus the smoke specs `shell-navigation`, `shell-frame`, `route-guard` | 62 passed, 0 failed (8 skipped: the picture spec without `ACTIVITY_SHOTS`) |
 | Pictures (`npm run test:e2e:shots-activity`) | 12 passed, 1 skipped (no key user has an empty feed) |
-| Full `npm test` (once, this round) | 40 of 1189 files failed; after reruns see below |
+| Security suite (`tests/security`, 175 files), run 9 | 175 passed, 1265 tests; `access-mock-parity` passes (COORD-05) |
+| Full `npm test` (once, run 9, after the base merge) | 28 of 1487 files failed; after fixes and reruns see "Run 9 results" below |
 | Full `npm run test:e2e` | **not run** (the activity and smoke specs above were) |
 
 Full `npm test` after reruns of the failed files: fixed by this run's expected-value changes: `environment-profile`, `canonical-model`,
@@ -46,6 +47,20 @@ relationship, timeline-kind files and `supplied-list-leak` (it hashes `git diff`
 (Inferred)**: `access-mock-parity` (section 5), `f009-pack` (generator names review GEN-009-R13, files say R14), `design-words`
 (F-025's HomeBoard wording), `framework-pack-items` (item order), `start-command` (port 3000 already in use here). The integration
 files that start the system were rerun last; see `implementation-notes.md`, "Results of run 6".
+
+**Run 9 results (11 Dec 2026, Observed).** Full `npm test`: 28 files failed. Fixed in this run, each passing alone afterwards: the activity answer
+key now includes F-026's accountability commitments and their history rows (`activity-feed`, `activity-sensitivity`); the access answer key
+and the mock's tests treat follow, mention and noted-mark rows as party-only (`access-mock-parity`, `access-plants`,
+`records-mock-access-decision`); expected values that F-035 legitimately moves (`framework-pack-items`, `accountability-pack`,
+`ai-capture-pack-safety` 2.24.0, `f010-fixture-profiles` 16 items, `interaction-pack-items` canary, `messaging-seed` fixture re-recorded for
+sys-001, sys-001-changes, sys-006, sys-008, `capture-many-attachments` first set 43); the mention dialog loads lazily so
+`bundle-size` is inside 180,000 bytes. Passed alone after load timeouts: the `record-store-*`, `reports-*`, `ai-capture-sentiment-default`,
+`assistant-retry`, `trust-facts` files. **Still failing, not shown to be F-035's (Inferred):** `relationship-budgets` (F-025: 70 store calls
+against 62; holder 5 against 3), `design-words` (F-025 HomeBoard wording), `start-command` (port 3000 held by a leftover process),
+`accountability-offline` (no `main` ref in this worktree). The offline wrapper suites `access-offline`, `ai-capture-offline`,
+`register-offline` failed on 5-second timeouts inside their nested runs (`spawnSync ETIMEDOUT`); the same inner files pass alone.
+Browser specs were **not rerun** this round (no screen changed except that the mention dialog now loads lazily).
+Traceability: only `FS-DQ-05` has no test (out of scope, spec A-06, F-031).
 
 Gate check: G3 is STALE only for `threat-model.md` (T081), `activity-bff.openapi.yaml` (T001) and `activity-answer-key.schema.json`
 (T020/T022), which the approved tasks told the implementer to change. Also changed and listed in the notes: F-010's two schemas, F-005's
@@ -58,14 +73,17 @@ contract, F-006's data model, pack-version pins of F-009, F-006 and F-048 contra
 | T002 | the baseline `npm test` ran at the end of the work, not before it; its result is above |
 | T073, T074 | no picture yet of the empty feed (the key has no such user), the picker with a not-sent colleague, or the author's "Noted by"; differences in `evidence/defects.md` |
 | T076 | deferred under WVR-PERF-01 (DEC-F035-COORD-03): the speed spec exists and was not run |
-| T083 | `access-mock-parity` fails and gitleaks did not run |
-| T084 | final checks are not all green (section 3) |
+| T083 | gitleaks did not run (needs an approval); everything else in the task passes (parity fixed in run 9) |
+| T084 | final checks are not all green (section 3), and the post cards (COORD-04) are not built |
+| Post cards (COORD-04) | **Not started.** No task, contract or CR covers it; it needs a new participants-with-roles property on `FeedItem`, a merge of entries per interaction in the BFF (paging, noted-mark ids, access check per participant) and pictures. The full decision text is in a coordinator file outside this checkout. Needs a CR and tasks |
 
 ## 5. Decisions for a person
 
-1. **`access-mock-parity` (F-006) fails on every history row.** F-021's test line 107 allows a hidden field named
-   `commitment-history.closureNote`, but the records mock names it `commitmentHistory.closureNote` (F-018's rule in
-   `mocks/record-store/columns.ts`). They can never match. **Recommendation:** change that one literal in F-021's test. No pack change can fix it.
+1. **Post cards (COORD-04) and the renumbering of the plan documents (COORD-06).** The post cards need a contract change and tasks (above).
+   `plan.md`, `data-model.md`, `research.md` and the ADRs still say RS-25, RS-26 and pack 2.18.0; I did not edit them because plan wording
+   is not mine to change and it would stale approvals nobody authorised. `quickstart.md` and `threat-model.md` are updated. The mapping:
+   RS-25 to RS-29, RS-26 to RS-30, pack 2.18.0 to 2.24.0, architecture section 21 to 27. A person decides who edits the rest.
+   (The `access-mock-parity` problem of earlier packs is fixed: the key now models party-only rows.)
 2. Restore the six tracked `test-results/*.json` files that Playwright deleted (`git checkout -- test-results`); not part of this change.
 3. Re-approve `tasks.md` (ticks only), the stale G3 files above, and F-010's two schemas (15 to 16 rows).
 4. The open items of the plan: OI-F035-01, P8, DEC-F035-04's acceptance, the hand-overs (OI-F035-07), the proposed glossary terms (OI-F035-09)

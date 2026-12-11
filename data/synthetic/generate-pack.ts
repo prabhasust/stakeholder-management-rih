@@ -499,6 +499,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const recordsSeedBeforeActivity = deriveMockSeed("SYS-006", (targets.find((candidate) => candidate.sysId === "SYS-006") as (typeof targets)[number]).conId, config.packVersion, config.packId, itemsBeforeActivity, canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext);
   const earlierActivityRows: ActivitySeedRow[] = recordsSeedBeforeActivity.records.filter((record) => !record.itemId.startsWith("FAULT-"))
     .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
+  // The feed reads every commitment and history row in the store, so the key does too: F-026's accountability commitments and
+  // their history rows come after F-025's items in the pack and are real feed sources (the layout above ignores them on purpose).
+  const keyRecordsSeed = deriveMockSeed("SYS-006", (targets.find((candidate) => candidate.sysId === "SYS-006") as (typeof targets)[number]).conId, config.packVersion, config.packId, [...itemsBeforeActivity, ...accountabilityItems], canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext);
+  const keyActivityRows: ActivitySeedRow[] = keyRecordsSeed.records.filter((record) => !record.itemId.startsWith("FAULT-"))
+    .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
   const directoryUserNames = new Map(directory.items.filter((item) => item.directory?.itemKind === "user").map((item) => [String(item.realInterfaceForm.id), String(item.realInterfaceForm.displayName)] as [string, string]));
   const activityLayout = layoutActivity(access.seededHubUsers, earlierActivityRows, directoryUserNames);
   const activityItems = activityItemsOf(activityLayout, access.seededHubUsers).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
@@ -751,7 +756,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   };
 
   // F-035 (FR-030): the activity answer key, from the plan and the earlier rows; written before the items it describes.
-  const activityKey = createActivityAnswerKey({ packVersion: pack.packVersion, layout: activityLayout, users: access.seededHubUsers, earlierRows: earlierActivityRows });
+  const activityKey = createActivityAnswerKey({ packVersion: pack.packVersion, layout: activityLayout, users: access.seededHubUsers, earlierRows: keyActivityRows });
   const activityGenerationLog: ActivityGenerationLog = {
     packVersion: pack.packVersion,
     entries: [

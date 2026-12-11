@@ -65,10 +65,11 @@ describe("F-010 fixture profiles", () => {
     }
   });
 
-  it("the shell navigation holds the 15 catalogue items once each", () => {
+  // F-035 (CR-F035-05 A, T043) adds the `feed` item: 15 catalogue items became 16.
+  it("the shell navigation holds the 16 catalogue items once each", () => {
     const keys = (read("simulated").shell.navigation as Array<{ itemKey: string }>).map((row) => row.itemKey);
-    expect(keys).toHaveLength(15);
-    expect(new Set(keys).size).toBe(15);
+    expect(keys).toHaveLength(16);
+    expect(new Set(keys).size).toBe(16);
   });
 
   it("second-brand changes the app name, the logo alt text and one colour in each value set", () => {

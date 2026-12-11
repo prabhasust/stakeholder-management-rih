@@ -11,7 +11,7 @@ boundary; LINDDUN per new data flow. Every control names its test; pass and fail
 | E2 Read doors (`listFeed`, `listRecordActivity`, `listFollowing`, `getRecordSocial`, `listColleagues`; `services/bff/src/activity/*`) | B1; backend ↔ CON-08 as the user (B2) |
 | E3 Write doors (`followRecord`, `stopFollowing`, `sendMention`, `markNoted`, `removeNotedMark`) | B1, B2 |
 | E4 Activity writers in other features' doors (CR-F035-03, `activity-writes.ts`) | B2 |
-| E5 Party-only rule and rights (CR-F035-02) and mock RS-25, RS-26 (CR-F035-01) | B2 |
+| E5 Party-only rule and rights (CR-F035-02) and mock RS-29, RS-30 (CR-F035-01; numbered RS-25, RS-26 in the plan) | B2 |
 | E6 Pack, seeds and activity answer key | build time only |
 
 ## STRIDE
@@ -27,7 +27,7 @@ boundary; LINDDUN per new data flow. Every control names its test; pass and fail
 | T-07 | E2, E1 | **Disclosure of drafts, capture items, AI suggestions, soft-deleted records** | entries written only at confirmation; draft rule in F-006; `removal` checked; capture items never a source | TS-09 |
 | T-08 | E3 | **Spoofing / tampering**: a request sets the follower, author, noter, item author, actor, scope or sensitivity | none in any input schema (`additionalProperties: false`); set from the token and the item read as the user; scope and sensitivity by `child-of` | TS-01, TS-08, TS-14 |
 | T-09 | E3 | **Tampering**: retries or two tabs create duplicates; a mention twice notifies twice | UUID v5 ids from natural keys (a mention: author, colleague, record, Canberra day; DEC-F035-11); read-back on conflict; kept replies decided again before replay (P7) | TS-10, TS-11, TS-12 |
-| T-10 | E4, E5 | **Tampering / repudiation**: an activity entry changed or deleted to rewrite what happened | append-only (RS-25; no edit or delete right for any role); actor from the token (`actor-is-caller`) | TS-08, TS-14 |
+| T-10 | E4, E5 | **Tampering / repudiation**: an activity entry changed or deleted to rewrite what happened | append-only (RS-29; no edit or delete right for any role); actor from the token (`actor-is-caller`) | TS-08, TS-14 |
 | T-11 | E4 | **Repudiation / integrity**: a change saved without its entry, or an entry without its change | entry in the same change set; a failed set saves neither | TS-14 |
 | T-12 | E3 | **Repudiation**: a follow, mention outcome or mark not in the change history | store history for row changes; F-006 access log for not-sent outcomes | TS-15 |
 | T-13 | E1 | **Tampering (script injection)**: a record name or subject with markup runs in the feed | React text only; no `dangerouslySetInnerHTML` (scan) | TS-22, TS-25 |
@@ -59,5 +59,5 @@ boundary; LINDDUN per new data flow. Every control names its test; pass and fail
 ## As-built pointer (T081)
 
 - F-005's control applies to T-14 and T-16: mock tokens work only on mocks, and no mock is deployed to a client environment.
-- Party-only and append-only rows are proved on the records mock only (RS-25, RS-26); the real store's row security is a sandbox
+- Party-only and append-only rows are proved on the records mock only (RS-29, RS-30); the real store's row security is a sandbox
   check (`sandbox-handoff.md`).

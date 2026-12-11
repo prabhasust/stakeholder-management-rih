@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { isActivityRow } from "../../data/synthetic/activity-items";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { layoutAccountability, type LaidCase } from "../../data/synthetic/accountability-layout";
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
@@ -135,8 +136,10 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // cases, PACK-CAI-8022 onward; F-018's own capture items are in the base seed). F-026 adds no capture item, so they are
     // left out here too, and F-026's rows are still the only other new ones.
     const isF020Row = (itemId: string): boolean => itemId.startsWith("PACK-CAI-");
+    // F-035, merged with the base after F-026, adds its activity, follow, mention and noted-mark rows and a few history rows
+    // and one interaction of its own (isActivityRow names them). They are left out too.
     const added = recordsSeed().records
-      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId))
+      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isActivityRow(record))
       .map((record) => record.itemId);
     expect(new Set(added)).toEqual(newIds);
   });

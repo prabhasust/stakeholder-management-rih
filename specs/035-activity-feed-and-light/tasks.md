@@ -321,3 +321,7 @@ Not covered by a task, with the reason: **NFR-PERF-01** (200 concurrent users) a
 | `.specify/templates/tasks-template.md` | Core template | `fc29a233f6f5` |
 | `.specify/presets/governed-sdd/templates/tasks-template-governance.md` | governed-sdd | `c7ec60700667` |
 | `specs/025-priority-relationship-status-and/tasks.md` | merged F-025, used as the style and size reference | `fe908d7fe9d4` |
+
+## Phase 12: Convergence
+
+- [ ] T085 [FS-DQ-05, FR-017] Failing test first: the weekly digest is out of scope here (A-06, F-031), so assert that no digest door, route, screen or schedule exists in the ten activity doors, the BFF routes or the web app; name the test with `FS-DQ-05` so `check_traceability.py --feature 035 --stage implement` no longer lists it under "Requirements without tests". Show it failing first on a planted digest route (in memory) — `tests/system/activity-door-inventory.test.ts` — Test: `npm test -- tests/system/activity-door-inventory.test.ts`; `python3 governance/scripts/check_traceability.py --feature 035 --stage implement` per FS-DQ-05 (missing)

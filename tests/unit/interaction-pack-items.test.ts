@@ -289,7 +289,9 @@ describe("TS-29 every confirmed interaction meets FR-021 (FS-DM-02)", () => {
     const failures: string[] = [];
     // Left out: F-050's design-system rows, made to test how a screen lays out, and F-028's trap record, made to test
     // that the assistant ignores an instruction in a summary. Neither is a record of who met.
-    const recorded = interactionRows().filter((row) => !/^(Design-system |Synthetic briefing with an instruction)/.test(String(row.srih_subject)));
+    // F-035's feed canary interaction (PACK-INT-9801, CANARY-FEED-RET-7F3A) is the same kind of test record: it checks that a
+    // feed card never shows a summary, and is linked only to the people that case needs.
+    const recorded = interactionRows().filter((row) => !/^(Design-system |Synthetic briefing with an instruction)|CANARY-FEED-/.test(String(row.srih_subject)));
     for (const row of recorded.filter((candidate) => candidate.srih_status === "confirmed")) {
       const links = linksOfInteraction(idOfInteraction(row)).filter((link) => link.statecode !== 1);
       const kinds = links.map((link) => people.get(String(link._srih_person_value))?.srih_persontype);

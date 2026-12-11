@@ -11,7 +11,8 @@ import { tableOfEntitySet } from "../../connectors/record-store/mapping";
 import type { SeededHubUserEntry } from "../../data/synthetic/seeded-users";
 import { canSeeRecord, isColumnHiddenFrom, withSettingsAccess } from "../../mocks/record-store/access-rules";
 import { isAnotherUsersRow } from "../../mocks/record-store/capture-owner-rule";
-import { canonicalFieldOf, columnNamesOf } from "../../mocks/record-store/columns";
+import { canonicalFieldOf, columnNamesOf, partyColumnsOfEntitySet } from "../../mocks/record-store/columns";
+import { isNotAPartyTo } from "../../mocks/record-store/party-only-rule";
 import { hidesDraftInteraction } from "../../mocks/record-store/role-rights-copy";
 import { findSeededUser } from "../../mocks/shared/persona";
 import {
@@ -61,6 +62,19 @@ function draftOf(record: { entitySet: string; mockSeedForm: Record<string, unkno
     ? { status: interaction.mockSeedForm.srih_status, owner: interaction.mockSeedForm._srih_responsibleperson_value } : undefined;
 }
 
+/**
+ * F-035 DEC-F035-COORD-05: the hub users a party-only row (follow, mention, noted mark) names, as the BFF reads them from
+ * the party columns. The access answer key models these rows as visible to those users only, so the decision is given
+ * the same facts; without them the hub refuses the row for everyone (fail closed), which the key does not say.
+ * The columns are the store names the record-store contract lists in `x-party-columns` (`srih_follower`, `srih_itemauthor`).
+ */
+function partiesOf(record: { entitySet: string; mockSeedForm: Record<string, unknown> }): string[] {
+  return partyColumnsOfEntitySet(record.entitySet).flatMap((column) => {
+    const value = record.mockSeedForm[column];
+    return typeof value === "string" ? [value.toLowerCase()] : [];
+  });
+}
+
 /** The facts of one seed record, as the BFF gives them to the decision. */
 function factsOf(record: { entitySet: string; scope: Scope; sensitivity: Sensitivity; mockSeedForm: Record<string, unknown> }): RecordFacts {
   const table = storeTableOf(tableOfEntitySet(record.entitySet));
@@ -72,6 +86,8 @@ function factsOf(record: { entitySet: string; scope: Scope; sensitivity: Sensiti
     ...(isLink && draft?.status === "draft" ? { linkedDraftOwner: String(draft.owner) } : {}),
     // F-018 CR-F018-02 A: the owner of a capture row.
     ...(record.mockSeedForm._srih_user_value ? { owner: String(record.mockSeedForm._srih_user_value) } : {}),
+    // F-035 CR-F035-02 A: the users a party-only row names.
+    ...(partyColumnsOfEntitySet(record.entitySet).length > 0 ? { parties: partiesOf(record) } : {}),
   };
 }
 
@@ -93,13 +109,15 @@ describe("T-PAR-01 the hub decision and the mock's copy on every recordVisibilit
       const draft = draftOf(record);
       const mockVisible = canSeeRecord(mock, record.entitySet, record.scope, record.sensitivity)
         && !(draft !== undefined && hidesDraftInteraction(draft.status, draft.owner, row.hubUserId))
-        && !isAnotherUsersRow(mock, { entitySet: record.entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isAnotherUsersRow>[1]);
+        && !isAnotherUsersRow(mock, { entitySet: record.entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isAnotherUsersRow>[1])
+        // F-035 RS-30: the mock's copy of the party-only rule (a follow, a mention, a noted mark).
+        && !isNotAPartyTo(mock, { entitySet: record.entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isNotAPartyTo>[1]);
       // The hub's empty fields for this record: its hidden fields that belong to the record's table.
       // A field is written with its table in camel case (`captureItem.noteText`, F-018), the table name with hyphens.
       const fieldPrefix = tableOfEntitySet(record.entitySet).replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
       const hubEmpty = hub.hiddenFields.filter((field) => field.startsWith(`${fieldPrefix}.`));
       const expectedEmpty = [...row.emptyFields].sort().join();
-      if (hubVisible !== row.visible) differences.push(`hub ${row.hubUserId} ${record.itemId}`);
+      if (hubVisible !== row.visible) differences.push(`hub ${row.hubUserId} ${record.itemId} (key ${row.visible}, hub ${hubVisible})`);
       if (mockVisible !== row.visible) differences.push(`mock ${row.hubUserId} ${record.itemId}`);
       if (row.visible && [...hubEmpty].sort().join() !== expectedEmpty) differences.push(`hub fields ${row.hubUserId} ${record.itemId}`);
       // F-021 (OI-F021-06): the mock also hides a history row's closure note from a user without the column profile, the most

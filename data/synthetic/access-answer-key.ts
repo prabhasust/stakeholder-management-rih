@@ -78,6 +78,14 @@ const OWNER_ONLY_KINDS: ReadonlySet<string> = new Set(["srih_captureitems", "sri
 // are kept out of KIND_CLASS, so the key writes visibility rows for them and no action rows: the feed's own tests
 // (and its answer key) judge who sees which feed entry.
 const FEED_KINDS: ReadonlySet<string> = new Set(["srih_activities", "srih_follows", "srih_mentions", "srih_notedmarks"]);
+// F-035 CR-F035-02 A (DEC-F035-COORD-05): a follow, a mention and a noted mark are party-only rows. Only the hub users
+// the row names see it; this is the generator's own copy of the rule, with the seeded column that names each party.
+// A row naming nobody belongs to nobody (fail closed).
+const PARTY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  srih_follows: ["srih_follower"],
+  srih_mentions: ["srih_author", "srih_recipient"],
+  srih_notedmarks: ["srih_notedby", "srih_itemauthor"],
+};
 const classOf = (kind: string): KindClass | undefined => (OWNER_ONLY_KINDS.has(kind) || FEED_KINDS.has(kind) ? "business" : KIND_CLASS[kind]);
 
 /** The canonical table name of each entity set, as `access.hiddenFields` writes it (`table.field`). */
@@ -214,6 +222,13 @@ function isOthersCapture(user: SeededHubUserEntry, record: MockSeedItem): boolea
   return String(record.mockSeedForm._srih_user_value ?? "").toLowerCase() !== user.hubUserId.toLowerCase();
 }
 
+/** A follow, mention or noted mark that does not name this user. A record of any other table is not. */
+function isNotAPartyTo(user: SeededHubUserEntry, record: MockSeedItem): boolean {
+  const columns = PARTY_COLUMNS[entitySetOfSeed(record)];
+  if (columns === undefined) return false;
+  return !columns.some((column) => String(record.mockSeedForm[column] ?? "").toLowerCase() === user.hubUserId.toLowerCase());
+}
+
 function visibilityRows(users: readonly SeededHubUserEntry[], records: readonly MockSeedItem[], settings: AccessSettingValues): RecordVisibility[] {
   const draftOwners = draftOwnersOf(records);
   return records.flatMap((record) => {
@@ -223,7 +238,8 @@ function visibilityRows(users: readonly SeededHubUserEntry[], records: readonly 
     const hidden = settings["access.hiddenFields"].filter((field) => field.startsWith(`${FIELD_PREFIX[kind]}.`));
     return users.map((user) => {
       // F-016 CR-F016-02 A: a seeded draft interaction, and a link to one, is seen by its owner alone.
-      const visible = sees(user, kind, record.scope, record.sensitivity) && !isOthersDraft(user, record, draftOwners) && !isOthersCapture(user, record);
+      const visible = sees(user, kind, record.scope, record.sensitivity) && !isOthersDraft(user, record, draftOwners) && !isOthersCapture(user, record)
+        && !isNotAPartyTo(user, record);
       // AM-05: a user without the column profile gets the hidden fields empty; a record not seen returns no field.
       return { hubUserId: user.hubUserId, recordId, visible, emptyFields: visible && !user.holdsColumnProfile ? hidden : [] };
     });
