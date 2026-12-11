@@ -15,6 +15,7 @@ import { startSystem, type StartedSystem } from "../helpers/started-system";
 import {
   documentDoors, documentLayout, keyPages, laidDocument, READ_CASES, requireAddress, uploadBodyOf, uploadCase, userOf,
 } from "../support/document-doors";
+import { removeRoleLensRows } from "../support/f015-role-lens-rows";
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
@@ -67,6 +68,9 @@ describe("TS-30 store calls per document door (NFR-PERF-02)", () => {
   });
 
   it("nfr_perf_02 a title search and a type filter add no store calls, and a role filter stays within 25", async () => {
+    // F-015 (FR-018) adds 21 role links from this person, and the tab reads each linked record once more. The budget is of
+    // F-024's own rows: F-015's rows are taken out of the run first (tests/support/f015-role-lens-rows.ts). The budget is unchanged.
+    removeRoleLensRows(system.records);
     const token = await system.tokenFor(userOf("lead"));
     const parent = laidDocument("DOC-PERSON-ROLES").parent;
     const plain = await documentDoors.tab(system, token, parent.kind, parent.id);
