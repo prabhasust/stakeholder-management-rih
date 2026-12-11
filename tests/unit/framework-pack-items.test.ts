@@ -3,6 +3,7 @@
 // simulation-domain only.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { isActivityRow } from "../../data/synthetic/activity-items";
 import { AI_ENABLED_SETTING, SUGGESTED_QUESTIONS_SETTING_KEY } from "../../data/synthetic/assistant-question-set";
 import { FRAMEWORK_ITEM_IDS } from "../../data/synthetic/framework-items";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
@@ -102,10 +103,16 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // F-040 adds its 24 messaging items after all of those (F-037 merged first), again last.
     // F-020 then appends the capture items of the pack's own sources (hard cases, traps, the canary: ids PACK-CAI-<n> after
     // F-018's plan items), last again (F-040 merged first); they are taken off the end before F-040's items are checked.
-    // F-033 (merged after F-020) appends its notes pages and workbooks after F-020's items, last again (CR-F033-06); they
-    // are taken off the end first, and every item before them keeps the position it had.
-    // F-034 then adds its administration items (PACK-ADM-nnnn, FR-033), last of all, so they are set aside before that.
-    const everyBuiltItem = builtLocalPack().pack.items.filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId));
+    // F-033 (merged after F-020) appends its notes pages and workbooks after F-020's items, last again (CR-F033-06), and
+    // F-035 (merged after F-033) its activity, follow, mention and noted-mark items (ids PACK-ACT, PACK-FOL, PACK-MEN and
+    // PACK-NTD) after those. F-035's are taken off the end first, then F-033's; every item before them keeps its position.
+    // F-034 (merged after F-035) then adds its administration items (PACK-ADM-nnnn, FR-033), last of all, so they are
+    // set aside before that.
+    const allBuiltItems = builtLocalPack().pack.items.filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId));
+    let f035Count = 0;
+    while (isActivityRow(allBuiltItems[allBuiltItems.length - 1 - f035Count])) f035Count += 1;
+    expect(f035Count, "F-035's activity items are the last items").toBeGreaterThan(0);
+    const everyBuiltItem = allBuiltItems.slice(0, allBuiltItems.length - f035Count);
     // (The two access plants of CON-06 and CON-07 are the same kinds but sit with the other plants, earlier in the list.)
     const isMigrationItem = (item: { kind: string }) => item.kind === "notes-page" || item.kind === "workbook";
     let withoutMigration = everyBuiltItem.length;

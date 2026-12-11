@@ -142,6 +142,9 @@ describe("t_seed_07 nothing else changes", () => {
   // sys-022 (its notes and workbooks seeds, T024), sys-006 (two values of earlier rows, tests/support/f033-earlier-rows.ts),
   // sys-001 and sys-001-changes (generation and review ids only, GEN-030 and GEN-009-R20); and it adds its five required
   // values (T025 part F, V-NOTES-PAGES to V-UNVERIFIED-AT-T). Every other fingerprint and volume is unchanged.
+  // F-035, merged after F-033, re-records the same way, after diffing each against the base 25cb7a50c: sys-006 adds only its
+  // activity, follow, mention and noted-mark rows, the feed canary interaction and its commitment history rows 8101 to 8105;
+  // sys-008 adds only the feed canary interaction; sys-001 and sys-001-changes differ only in GEN-031 and GEN-009-R21.
   // F-034, merged with the base after F-033, re-records the same way (DEC-F034-COORD-08): sys-006 only adds its 91
   // administration items PACK-ADM-0001 to 0091 (FR-033, tests/support/f034-admin-rows.ts), every base row unchanged and in
   // order; sys-008 keeps every base row by content and adds three report rows made from them (one interaction, one link,

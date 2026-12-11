@@ -18,6 +18,8 @@ import { registerRegisterPages } from "../../register/register-registrations";
 import { registerRelationshipPages } from "../../relationships/relationship-registrations";
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
 import { registerMigrationPages } from "../../migration/migration-registrations";
+// Loaded for what it registers: the `feed` page and the Follow, Mention and Activity-tab parts of the record pages (F-035).
+import "../../activity/activity-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
 import { registerAccountabilityPages } from "../../accountability/accountability-registrations";

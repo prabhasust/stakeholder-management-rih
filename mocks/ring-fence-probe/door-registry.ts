@@ -105,6 +105,8 @@ export const RECORD_DOORS = [
   // with the hidden target's id: a hidden one answers 404, a refusal.
   "migration-batches", "migration-rows", "migration-conflicts", "migration-reconciliation",
   "knowledge-sessions", "session-proposals", "onenote-notebooks",
+  // F-035 T026 (CR-F035-02 E): the five activity read doors. The two by record take the target's kind; a hidden or wrong-kind id answers 404.
+  "activity-feed", "activity-record", "activity-following", "activity-social", "activity-colleagues",
   // F-034 T038 (CR-11): the administration read doors and the access-report page's door. The writes (changeAdminSetting,
   // addManualMeasureResult) are not asked: the probe only reads.
   "admin-settings", "admin-setting-one", "admin-usage", "admin-success-measures", "admin-reference-retired", "admin-access-report",
@@ -227,6 +229,14 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "document-one") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}`, token);
   if (door === "document-history") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}/history`, token);
   if (door === "document-settings") return send("GET", "/api/v1/document-settings", token);
+  // F-035's five read doors. The record kind in the path is the plural of the target's table; any other table is asked as
+  // a person, which is a refusal too.
+  const activityKind = ({ person: "people", organisation: "organisations", issue: "issues", commitment: "commitments" } as Record<string, string>)[target.table] ?? "people";
+  if (door === "activity-feed") return send("GET", "/api/v1/activity/feed?filter=all&pageSize=100", token);
+  if (door === "activity-record") return send("GET", `/api/v1/activity/records/${activityKind}/${id}?pageSize=100`, token);
+  if (door === "activity-following") return send("GET", "/api/v1/activity/following?pageSize=100", token);
+  if (door === "activity-social") return send("GET", `/api/v1/activity/records/${activityKind}/${id}/social`, token);
+  if (door === "activity-colleagues") return send("GET", `/api/v1/activity/colleagues?q=${encodeURIComponent(target.searchTerm.slice(0, 60))}`, token);
   // F-034's read doors: each answers a hub administrator with settings and totals only, and every other user with 403.
   if (door === "admin-settings") return send("GET", "/api/v1/admin/settings", token);
   if (door === "admin-setting-one") return send("GET", "/api/v1/settings/stale.days", token);

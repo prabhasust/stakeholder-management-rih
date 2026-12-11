@@ -47,15 +47,18 @@ const DOCUMENT_CONTRACT = "specs/024-documents-and-correspondence/contracts/docu
 // F-020 T001 (TS T-CTR-01): the AI capture contract likewise, from the first task.
 const AI_CAPTURE_CONTRACT = "specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml";
 
+// F-035 T001 (TS-01): the activity contract likewise, from the first task.
+const ACTIVITY_CONTRACT = "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml";
+
 /**
  * The contracts to check: every one the backend serves, and the records, register, interaction, risk, commitment,
- * relationship, accountability, document and AI capture contracts always.
+ * relationship, accountability, document, AI capture and activity contracts always.
  */
 function contractsToCheck(): string[] {
   const served = SERVED_CONTRACTS.filter((contract) => contract.servedBy === "backend").map((contract) => contract.path);
   return [...new Set([
     ...served, RECORDS_CONTRACT, REGISTER_CONTRACT, INTERACTION_CONTRACT, RISK_CONTRACT, COMMITMENT_CONTRACT, RELATIONSHIP_CONTRACT,
-    ACCOUNTABILITY_CONTRACT, DOCUMENT_CONTRACT, AI_CAPTURE_CONTRACT,
+    ACCOUNTABILITY_CONTRACT, DOCUMENT_CONTRACT, AI_CAPTURE_CONTRACT, ACTIVITY_CONTRACT,
   ])];
 }
 

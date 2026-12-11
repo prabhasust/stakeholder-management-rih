@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { rowIdOf } from "../../data/synthetic/hub-records";
 import { canSeeRecord } from "../../mocks/record-store/access-rules";
 import { isAnotherUsersRow } from "../../mocks/record-store/capture-owner-rule";
+import { isNotAPartyTo } from "../../mocks/record-store/party-only-rule";
 import { hidesDraftInteraction } from "../../mocks/record-store/role-rights-copy";
 import { listSeededUsers } from "../../mocks/shared/persona";
 import { loadRecordsSeed, type SeedRecord } from "../support/records-fixtures";
@@ -57,7 +58,9 @@ describe("T-ACC-04 mock decision for every seed item", () => {
         // F-018 (RS-21): a capture record is its owner's alone, a rule `canSeeRecord` does not hold either.
         const decided = canSeeRecord(user, entitySet, record.scope, record.sensitivity)
           && !(draft !== undefined && hidesDraftInteraction(draft.status, draft.owner, user.personaId))
-          && !isAnotherUsersRow(user, { entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isAnotherUsersRow>[1]);
+          && !isAnotherUsersRow(user, { entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isAnotherUsersRow>[1])
+          // F-035 RS-37: a follow, mention or noted mark is seen only by the users it names.
+          && !isNotAPartyTo(user, { entitySet, columns: record.mockSeedForm } as unknown as Parameters<typeof isNotAPartyTo>[1]);
         expect(decided, `${record.itemId} ${user.personaId}`).toBe(expected);
       }
     }

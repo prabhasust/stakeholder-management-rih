@@ -41,6 +41,10 @@ export interface RecordFacts {
    * Absent means not known, and nothing is granted (P7).
    */
   participant?: string;
+  /** F-035 CR-F035-02 A: on a row of a party-only table, every hub user the row names (its `x-party-columns`). */
+  parties?: readonly string[];
+  /** F-035 CR-F035-02 B: on a row of an activity table, the hub user who wrote it; absent on a system entry. */
+  actor?: string;
 }
 
 const KIND_OF_REMOVAL = { archived: "archive", "soft-deleted": "soft-delete" } as const;
@@ -53,6 +57,9 @@ const COMMITMENT_TABLE = "srih_commitment";
 const MIGRATION_TABLES: readonly string[] = ["srih_migrationbatch", "srih_migrationrow"];
 const SESSION_TABLE = "srih_knowledgesession";
 const PROPOSAL_TABLE = "srih_sessionproposal";
+/** F-035: the four tables of the feed, follows, mentions and noted marks; and the two whose rows their writer may change. */
+const ACTIVITY_TABLES: readonly string[] = ["srih_activity", "srih_follow", "srih_mention", "srih_notedmark"];
+const EDITABLE_ACTIVITY_TABLES: readonly string[] = ["srih_follow", "srih_notedmark"];
 
 /** `reason` is for tests only: it is never logged and never returned to a person (NFR-002). */
 export type Decision =
@@ -77,12 +84,35 @@ export function decideAction(user: UserAccess, action: Action, record: RecordFac
   // F-025 CR-F025-01: an assessment is created by a current owner of its stakeholder and never changed or deleted.
   const assessmentDecision = record.table === ASSESSMENT_TABLE ? decideAssessmentAction(user, action, record) : undefined;
   if (assessmentDecision) return assessmentDecision;
+  // F-035 CR-F035-02 B: the four activity tables add their own rule to the role table.
+  const activityDecision = ACTIVITY_TABLES.includes(record.table) ? decideActivityAction(user, action, record) : undefined;
+  if (activityDecision) return activityDecision;
   // F-033 CR-F033-02: on a migration or session table one named condition is the only grant that counts.
   const onlyCondition = ONLY_CONDITION_ON[record.table]?.[action];
   const granted = user.roles.some((role) => ROLE_RIGHTS[role][action]
     .filter((grant) => onlyCondition === undefined || grant.condition === onlyCondition)
     .some((grant) => grantApplies(grant, user, record)));
   return granted ? { allowed: true, receipt: "action" } : refusal("action_not_allowed");
+}
+
+/**
+ * F-035 CR-F035-02 B: the rules the four activity tables add to the role table.
+ * - `delete` is refused for every role, and `edit` is refused for every role on an entry or a mention (both are kept).
+ * - `create`, and `edit` of a follow or a noted mark, need a right to view business records (no update right on the
+ *   record is needed to follow, mention or mark: spec P-02) **and** the caller to be the row's `actor`, so nobody can
+ *   write a row in another user's name or in no one's. The actor fact stands in for the per-role condition.
+ * Returns the decision, or undefined when the role table decides as for any other record (view, export, approve).
+ */
+function decideActivityAction(user: UserAccess, action: Action, record: RecordFacts): Decision | undefined {
+  if (action === "delete") return refusal("action_not_allowed");
+  if (action === "edit" && !EDITABLE_ACTIVITY_TABLES.includes(record.table)) return refusal("action_not_allowed");
+  if (action !== "create" && action !== "edit") return undefined;
+  return mayWriteActivityRow(user, record) ? { allowed: true, receipt: "action" } : refusal("action_not_allowed");
+}
+
+function mayWriteActivityRow(user: UserAccess, record: RecordFacts): boolean {
+  const holdsViewRight = user.roles.some((role) => ROLE_RIGHTS[role].view.some((grant) => grant.kindClass === record.kindClass && grantHeld(grant, user)));
+  return holdsViewRight && record.actor !== undefined && record.actor === user.hubUserId;
 }
 
 /**

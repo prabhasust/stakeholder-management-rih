@@ -462,7 +462,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories, srih_documentlinks, srih_documenthistories, srih_personalviews, srih_sessionproposals, srih_interactiontypes, srih_ratingvalues, srih_measureresults, srih_weeklyactivities]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories, srih_documentlinks, srih_documenthistories, srih_personalviews, srih_sessionproposals, srih_activities, srih_follows, srih_mentions, srih_notedmarks, srih_interactiontypes, srih_ratingvalues, srih_measureresults, srih_weeklyactivities]
     RecordId:
       name: id
       in: path
@@ -667,6 +667,10 @@ components:
         - $ref: "#/components/schemas/DocumentHistory"
         - $ref: "#/components/schemas/PersonalView"
         - $ref: "#/components/schemas/SessionProposal"
+        - $ref: "#/components/schemas/Activity"
+        - $ref: "#/components/schemas/Follow"
+        - $ref: "#/components/schemas/Mention"
+        - $ref: "#/components/schemas/NotedMark"
       x-schema-by-entity-set:
         srih_stakeholdergroups: StakeholderGroup
         accounts: Organisation
@@ -713,6 +717,10 @@ components:
         srih_documenthistories: DocumentHistory
         srih_personalviews: PersonalView
         srih_sessionproposals: SessionProposal
+        srih_activities: Activity
+        srih_follows: Follow
+        srih_mentions: Mention
+        srih_notedmarks: NotedMark
     RecordPage:
       type: object
       additionalProperties: false
@@ -1067,6 +1075,81 @@ components:
         _srih_actedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: actedBy}
         "srih_actedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: actedBy}
         srih_actedon: {type: string, format: date-time, x-data-class: general, x-canonical: actedOn}
+    Activity:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: |
+        F-035 CR-F035-01. One change to a person, organisation, issue or commitment. Create and read only (RS-36). It takes
+        its record's scope and sensitivity (RS-02). Holds no value of any field. The record and the people are plain id
+        columns, not lookups (ASSUMPTION: a person confirms the real store's form in sandbox, OI-F035-02).
+      x-required-on-create: [srih_recordtable, srih_record, srih_change, srih_occurredon]
+      x-scope-rule: "child-of:<record>"
+      properties:
+        srih_activityid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_recordtable: {type: string, enum: [person, organisation, issue, commitment], x-data-class: general, x-canonical: recordTable}
+        srih_record: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: record}
+        srih_change: {type: string, enum: [created, owner-added, owner-removed, moved-organisation, interaction-confirmed, details-updated, status-changed, due-date-changed, owner-changed, text-updated, stakeholder-linked, archived], x-data-class: general, x-canonical: change}
+        srih_occurredon: {type: string, format: date-time, x-data-class: general, x-canonical: occurredOn}
+        srih_actor: {type: [string, "null"], format: uuid, x-data-class: general-personal, x-canonical: actor}
+        srih_actorname: {type: [string, "null"], maxLength: 200, x-data-class: general-personal, x-canonical: actorName}
+        srih_fieldnames: {type: [string, "null"], maxLength: 400, x-data-class: general, x-canonical: fieldNames}
+        srih_newvalue: {type: [string, "null"], maxLength: 100, x-data-class: general, x-canonical: newValue}
+        srih_person: {type: [string, "null"], format: uuid, x-data-class: general-personal, x-canonical: person}
+        srih_ownerrole: {type: [string, "null"], enum: [primary, secondary, null], x-data-class: general, x-canonical: ownerRole}
+        srih_relatedtable: {type: [string, "null"], enum: [organisation, interaction, person, null], x-data-class: general, x-canonical: relatedTable}
+        srih_related: {type: [string, "null"], format: uuid, x-data-class: general, x-canonical: related}
+    Follow:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-035 CR-F035-01. One user following one record. Read only by that user (RS-37). Takes its record's scope and sensitivity (RS-02).
+      x-required-on-create: [srih_follower, srih_recordtable, srih_record, srih_following, srih_since]
+      x-scope-rule: "child-of:<record>"
+      x-party-columns: [srih_follower]
+      properties:
+        srih_followid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_follower: {$ref: "#/components/schemas/Uuid", x-data-class: general-personal, x-canonical: follower}
+        srih_recordtable: {type: string, enum: [person, organisation, issue], x-data-class: general, x-canonical: recordTable}
+        srih_record: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: record}
+        srih_following: {type: boolean, x-data-class: general, x-canonical: following}
+        srih_since: {type: string, format: date-time, x-data-class: general, x-canonical: since}
+        srih_stoppedon: {type: [string, "null"], format: date-time, x-data-class: general, x-canonical: stoppedOn}
+    Mention:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-035 CR-F035-01. One notice to one colleague. No free text. Create and read only (RS-36); read only by its two parties (RS-37).
+      x-required-on-create: [srih_mentionkey, srih_author, srih_authorname, srih_recipient, srih_recordtable, srih_record, srih_senton]
+      x-scope-rule: "child-of:<record>"
+      x-party-columns: [srih_author, srih_recipient]
+      properties:
+        srih_mentionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_mentionkey: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: mentionKey}
+        srih_author: {$ref: "#/components/schemas/Uuid", x-data-class: general-personal, x-canonical: author}
+        srih_authorname: {type: string, maxLength: 200, x-data-class: general-personal, x-canonical: authorName}
+        srih_recipient: {$ref: "#/components/schemas/Uuid", x-data-class: general-personal, x-canonical: recipient}
+        srih_recordtable: {type: string, enum: [person, organisation, issue, commitment], x-data-class: general, x-canonical: recordTable}
+        srih_record: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: record}
+        srih_senton: {type: string, format: date-time, x-data-class: general, x-canonical: sentOn}
+    NotedMark:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-035 CR-F035-01. One user's "Noted" on one feed item. Read by the one who noted and by the item's author (RS-37).
+      x-required-on-create: [srih_notedby, srih_itemkind, srih_itemid, srih_recordtable, srih_record, srih_noted, srih_notedon]
+      x-scope-rule: "child-of:<record>"
+      x-party-columns: [srih_notedby, srih_itemauthor]
+      properties:
+        srih_notedmarkid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_notedby: {$ref: "#/components/schemas/Uuid", x-data-class: general-personal, x-canonical: notedBy}
+        srih_itemauthor: {type: [string, "null"], format: uuid, x-data-class: general-personal, x-canonical: itemAuthor}
+        srih_itemkind: {type: string, enum: [change, commitment-change, overdue, mention], x-data-class: general, x-canonical: itemKind}
+        srih_itemid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: itemId}
+        srih_recordtable: {type: string, enum: [person, organisation, issue, commitment], x-data-class: general, x-canonical: recordTable}
+        srih_record: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: record}
+        srih_noted: {type: boolean, x-data-class: general, x-canonical: noted}
+        srih_notedon: {type: string, format: date-time, x-data-class: general, x-canonical: notedOn}
     Risk:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]

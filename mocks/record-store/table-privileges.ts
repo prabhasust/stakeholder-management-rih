@@ -31,19 +31,21 @@ export function refuseUpdateByPrivilege(entitySet: string, body: ColumnValues): 
  */
 const APPEND_ONLY_TABLES: readonly string[] = [
   "srih_riskescalations", "srih_escalationevents", "srih_commitmenthistories", "srih_assessments", "srih_documenthistories",
+  // F-035 RS-36: the activity entries and the mentions are kept as written.
+  "srih_activities", "srih_mentions",
   "srih_measureresults",
 ];
 
 /** F-024's link table: a link ends by archive (RS-12) and is never deleted (RS-27). */
 const NEVER_DELETED_TABLES: readonly string[] = ["srih_documentlinks"];
 
-/** RS-21, RS-22, RS-24, RS-27 and RS-34 for a change or an archive. */
+/** RS-21, RS-22, RS-24, RS-27, RS-34 and RS-36 for a change or an archive. */
 export function refuseUpdateOfAppendOnly(entitySet: string): Reply | undefined {
   return APPEND_ONLY_TABLES.includes(entitySet) ? forbiddenReply("The role has no privilege to change rows of this table.") : undefined;
 }
 
 /**
- * RS-14, RS-21, RS-22, RS-24, RS-27 and RS-34 for a delete: nothing is deleted from any of these tables. RS-32 (F-034):
+ * RS-14, RS-21, RS-22, RS-24, RS-27, RS-34 and RS-36 for a delete: nothing is deleted from any of these tables. RS-32 (F-034):
  * nor from a reference table, whoever asks. A reference value is retired, never removed, so a record that holds it still reads.
  */
 export function refuseDeleteByPrivilege(entitySet: string): Reply | undefined {

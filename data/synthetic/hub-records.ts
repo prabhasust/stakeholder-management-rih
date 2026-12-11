@@ -101,6 +101,12 @@ const KIND_CODES = {
   // F-024 (T019): a document's links to further records, and its change history.
   "document-link": { prefix: "DLK", guid: "001a" },
   "document-history": { prefix: "DHI", guid: "001b" },
+  // F-035 (T009): the feed entries, follows, mentions and noted marks. 0025 to 0028 are the next free codes: F-024 holds
+  // 001a and 001b on the base, F-015 stages 001c and F-034 0020 to 0024 (the F-035 codes were 001a to 001d, then 001c to 001f).
+  activity: { prefix: "ACT", guid: "0025" },
+  follow: { prefix: "FOL", guid: "0026" },
+  mention: { prefix: "MEN", guid: "0027" },
+  "noted-mark": { prefix: "NTD", guid: "0028" },
   // F-034 (T015): the reference tables and usage tables of CR-03 and CR-04. Item ids of these rows are `PACK-ADM-nnnn`
   // (admin-items.ts), so the prefix is not used for them; it is kept so every kind has the same shape. 0020 to 0024: F-024
   // holds 001a and 001b on the base, and F-035 and F-015 stage 001c to 001f (001a to 001e before the base merge).
@@ -124,6 +130,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "capture-rate": "srih_capturerates",
   "commitment-history": "srih_commitmenthistories",
   "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
+  activity: "srih_activities", follow: "srih_follows", mention: "srih_mentions", "noted-mark": "srih_notedmarks",
   "interaction-type": "srih_interactiontypes", "rating-value": "srih_ratingvalues", "weekly-activity": "srih_weeklyactivities",
   "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults",
 };
@@ -139,6 +146,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "capture-rate": "srih_capturerateid",
   "commitment-history": "srih_commitmenthistoryid",
   "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
+  activity: "srih_activityid", follow: "srih_followid", mention: "srih_mentionid", "noted-mark": "srih_notedmarkid",
   "interaction-type": "srih_interactiontypeid", "rating-value": "srih_ratingvalueid", "weekly-activity": "srih_weeklyactivityid",
   "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid",
 };

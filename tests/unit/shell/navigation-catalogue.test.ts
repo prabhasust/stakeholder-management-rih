@@ -9,13 +9,15 @@ import {
 } from "../../../packages/navigation-catalogue";
 
 describe("navigation catalogue (FS §9.3)", () => {
-  // F-033 CR-F033-04 part A adds Knowledge sessions (Engagement) and Migration review (Care): 17 items. F-034 CR-07 adds
-  // Access report (Care): 18 items.
-  it("holds 18 items in 5 groups, in FS §9.3 order, with the paths of data-model.md 1.2", () => {
+  // F-033 CR-F033-04 part A adds Knowledge sessions (Engagement) and Migration review (Care): 17 items.
+  // 18 since F-035 CR-F035-05 A: "Activity feed" sits under My work, after Commitments. F-034 CR-07 adds
+  // Access report (Care): 19 items.
+  it("holds 19 items in 5 groups, in FS §9.3 order, with the paths of data-model.md 1.2", () => {
     expect(NAVIGATION_CATALOGUE.map((item) => [item.groupKey, item.itemKey, item.title, item.path])).toEqual([
       ["my-work", "home", "Home", "/"],
       ["my-work", "capture-inbox", "Capture inbox", "/capture-inbox"],
       ["my-work", "my-commitments", "Commitments", "/my-commitments"],
+      ["my-work", "feed", "Activity feed", "/feed"],
       ["relationships", "stakeholders", "Stakeholders", "/stakeholders"],
       ["relationships", "organisations", "Organisations", "/organisations"],
       ["relationships", "priority-map", "Priority map", "/priority-map"],
@@ -38,9 +40,9 @@ describe("navigation catalogue (FS §9.3)", () => {
   // F-014 CR-F014-03 builds Stakeholders and Organisations, F-016 CR-F016-04 builds Interactions, F-023 CR-F023-04
   // builds Risks, F-018 CR-F018-05 builds the Capture inbox, F-021 CR-F021-04 builds Commitments, F-025 CR-F025-05 builds
   // Priority map, F-026 builds Accountability, F-027 CR-F027-04 builds Dashboards, F-033 CR-F033-04 part A builds Knowledge
-  // sessions and Migration review, F-034 builds Admin and Access report; every other item is still not built.
-  it("marks home, capture inbox, commitments, stakeholders, organisations, priority map, interactions, risks, accountability, knowledge sessions, dashboards, migration review, admin and access report as built, and nothing else", () => {
-    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "capture-inbox", "my-commitments", "stakeholders", "organisations", "priority-map", "interactions", "risks", "accountability", "knowledge-sessions", "dashboards", "migration", "admin", "access-report"]);
+  // sessions and Migration review, F-035 builds the feed, F-034 builds Admin and Access report; every other item is still not built.
+  it("marks home, capture inbox, commitments, feed, stakeholders, organisations, priority map, interactions, risks, accountability, knowledge sessions, dashboards, migration review, admin and access report as built, and nothing else", () => {
+    expect(NAVIGATION_CATALOGUE.filter((item) => item.built).map((item) => item.itemKey)).toEqual(["home", "capture-inbox", "my-commitments", "feed", "stakeholders", "organisations", "priority-map", "interactions", "risks", "accountability", "knowledge-sessions", "dashboards", "migration", "admin", "access-report"]);
   });
 });
 
