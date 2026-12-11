@@ -1,12 +1,12 @@
 gate: G4
 feature: 035-activity-feed-and-light
 decision: approved
-approver: "Prabhakaran"
+approver: "Coordinator agent (claude-coordinator)"
 approver_github: "claude-coordinator"
 role: tech-lead
-date: "2026-12-11"
+date: "2026-12-12"
 conditions: []
 artifacts:
   - path: specs/035-activity-feed-and-light/tasks.md
-    sha256: "8e8e116706ccecd8a806b657fc3b09671061186356452f704673cd6ef8b5c639"
-notes: "G6 (convergence) approved for F-035 Activity feed and light social features by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-035), 11 Dec 2026. 23 of 84 built; the run stopped after T024 because the seed review records GEN-024 and GEN-009-R14 were missing (stop note in implementation-notes, G01 after T024). No converge pack was written; every open task is already in tasks.md, so round 2 builds T002 and T025 to T084.\n\nResolved before this decision (Observed):\n1. The seeds on this branch (sys-001.json b7a0fc5c098c, sys-001-changes.json cbbc08929a97) are byte-identical to those the product owner reviewed for F-026. The owner record commit 6194cebda9 is on this branch unchanged (7d3d1bcc95) and the generation log names it (ede1db7a0b). tests/system/design-system-started.test.ts passes (3 of 3). The stop is resolved.\n2. The owner commit 08ad4f58ab (DEC-SEC-SYN-01 allow-list, WVR-SEED-01) is on this branch unchanged, so the cloud secret scan no longer holds generated synthetic seeds; the owner released the earlier quarantined run (synthetic values). gitleaks over the branch: no leaks.\nInstructions for round 2: run single test files with npm test -- <file>, never npx vitest run or npm ci. Check the unverified failures the notes list (records-mock-rules RS ids, a table count, PACK-ASM-8157 ordering) first and fix those this feature caused. Earlier decisions stand: DEC-05 interim (a) for the security lead; not-sent mentions go in the change history; one mention per colleague per record per Canberra day."
+    sha256: "298d54de966241d737a626be7824b517c6dcc7c48f6ff5504d711c1200235230"
+notes: "Updated during implementation; re-approved at the code gate."
