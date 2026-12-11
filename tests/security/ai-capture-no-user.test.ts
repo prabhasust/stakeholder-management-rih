@@ -55,6 +55,11 @@ describe("T-PRP-06 no proposal request without a user", () => {
   });
 
   it("fr_030 saving to the inbox and a calendar matching run make no assistant call, and no proposal is stored", async () => {
+    // DEC-F034-COORD-11 (the owner as security lead chose "B: before and after count"): the seed may hold AI suggestions
+    // (F-034 seeds some for its usage figures), so the rows are read before the save and the run, and the check is that
+    // they add none. Any row the save or the run adds still fails it, whatever the seed holds.
+    const suggestionIds = () => system.records.readRows("srih_aisuggestions").map((row) => String(row.srih_aisuggestionid)).sort();
+    const suggestionsBefore = suggestionIds();
     const email = firstOf("CAP-C01");
     const saved = await (await captureUserOn(system, email.userId)).save(email.reference);
     expect(saved.status, saved.text).toBeLessThan(300);
@@ -62,7 +67,7 @@ describe("T-PRP-06 no proposal request without a user", () => {
     expect(matched.status, matched.text).toBe(200);
     expect(mockCalls(system), "the assistant is asked nothing by save or matching").toHaveLength(0);
     expect(captureCalls(system)).toHaveLength(0);
-    expect(system.records.readRows("srih_aisuggestions")).toHaveLength(0);
+    expect(suggestionIds()).toEqual(suggestionsBefore);
   });
 
   it("fr_030 opening an item (F-018's door) asks the assistant nothing either: only the proposal door does", async () => {
