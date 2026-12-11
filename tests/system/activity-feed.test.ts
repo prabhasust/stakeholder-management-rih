@@ -17,6 +17,30 @@ const FILTERS = ["all", "followed", "owned", "mentioned"] as const;
  * An overdue item is therefore named by its commitment's link; every other item by its id.
  */
 const identityOf = (itemKind: string, id: string, link: string): string => (itemKind === "overdue" ? `overdue ${link}` : id);
+/**
+ * The feed breaks a tie in time by item id. An overdue id is a hash of the commitment and its due date, and the records mock
+ * moves the due date to the day of the run, so two commitments overdue since the same moment swap places from day to day and
+ * the key cannot fix their order. Only those items are put in a fixed order (by link) before comparing; every other item,
+ * and every overdue item with a time of its own, is compared in the order the hub returned it.
+ */
+function withOverdueTiesSorted(identities: string[], tiedGroupOf: Map<string, string>): string[] {
+  const result: string[] = [];
+  let run: string[] = [];
+  const flush = (): void => { result.push(...run.sort()); run = []; };
+  for (const identity of identities) {
+    const group = tiedGroupOf.get(identity);
+    if (group === undefined || (run.length > 0 && tiedGroupOf.get(run[0]) !== group)) flush();
+    if (group === undefined) result.push(identity); else run.push(identity);
+  }
+  flush();
+  return result;
+}
+/** The overdue items that share their time with another overdue item, each with that time. */
+function overdueTiesOf(items: SeenItem[]): Map<string, string> {
+  const overdue = items.filter((item) => item.itemKind === "overdue");
+  const tied = overdue.filter((item) => overdue.some((other) => other !== item && other.occurredOn === item.occurredOn));
+  return new Map(tied.map((item) => [identityOf(item.itemKind, item.id, item.record.path), item.occurredOn]));
+}
 /** A feed item as the test reads it: the fields it compares. The contract check above has already proved the full shape. */
 interface SeenItem { id: string; itemKind: string; change: string | null; sensitivity: string; occurredOn: string; mayNote: boolean; actor: { kind: string }; record: { path: string; name: string } }
 const itemsOf = (pages: Array<{ body?: { items?: unknown[] } }>): SeenItem[] => pages.flatMap((page) => (page.body?.items ?? []) as SeenItem[]);
@@ -46,9 +70,13 @@ describe("TS-05 the feed of each seeded user equals the answer key", () => {
       const expectedIds = new Set(expected.map((item) => identityOf(item.itemKind, item.id, item.link)));
       expect(expected.filter((item) => !actualIds.has(identityOf(item.itemKind, item.id, item.link))).map((item) => `${item.itemKind} ${item.words}`), `${user} ${filter} missing`).toEqual([]);
       expect(actual.filter((item) => !expectedIds.has(identityOf(item.itemKind, item.id, item.record.path))).map((item) => `${item.itemKind} ${item.change} ${item.record.name} at ${item.occurredOn}`), `${user} ${filter} extra`).toEqual([]);
-      expect(actual.map((item) => identityOf(item.itemKind, item.id, item.record.path)), `${user} ${filter} ids in order`).toEqual(expected.map((item) => identityOf(item.itemKind, item.id, item.link)));
-      expect(actual.map((item) => [item.itemKind, item.sensitivity, item.record.path]), `${user} ${filter} kind, badge, link`)
-        .toEqual(expected.map((item) => [item.itemKind, item.badge, item.link]));
+      const ties = overdueTiesOf(actual);
+      expect(withOverdueTiesSorted(actual.map((item) => identityOf(item.itemKind, item.id, item.record.path)), ties), `${user} ${filter} ids in order`).toEqual(withOverdueTiesSorted(expected.map((item) => identityOf(item.itemKind, item.id, item.link)), ties));
+      // The same order as above, so two tied overdue items are each checked against their own key entry.
+      const seenBy = new Map(actual.map((item) => [identityOf(item.itemKind, item.id, item.record.path), [item.itemKind, item.sensitivity, item.record.path]]));
+      const keyedBy = new Map(expected.map((item) => [identityOf(item.itemKind, item.id, item.link), [item.itemKind, item.badge, item.link]]));
+      expect(withOverdueTiesSorted([...seenBy.keys()], ties).map((identity) => seenBy.get(identity)), `${user} ${filter} kind, badge, link`)
+        .toEqual(withOverdueTiesSorted([...keyedBy.keys()], ties).map((identity) => keyedBy.get(identity)));
       compared += 1;
     }
     expect(compared, "users compared").toBeGreaterThan(5);
