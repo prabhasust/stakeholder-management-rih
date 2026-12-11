@@ -7,7 +7,7 @@
 //   3 gives the kept reply of an earlier send with the same key;
 //   4 chooses the new id first, then logs (the one entry names the new record and holds the new values) and writes, so no entry
 //     means no result (FR-017); one `admin.action` follows a successful create (CR-02);
-//   5 answers the result as stored. The store never changes or deletes it (RS-27), so a later result adds a row.
+//   5 answers the result as stored. The store never changes or deletes it (RS-34), so a later result adds a row.
 import { randomUUID } from "node:crypto";
 import { decideAction } from "../../../../packages/access-model";
 import { withChangeLogged } from "../access/access-logging-steps";

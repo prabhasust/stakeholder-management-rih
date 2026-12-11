@@ -61,11 +61,13 @@ const RULES: MockRule[] = [
   // F-020 CR-F020-01 part E (DEC-F020-02). RS-28 is the next free id after F-024 RS-25 to RS-27 (F-025 and F-024 merged
   // first, so the F-020 rule moved from RS-24).
   { ruleId: "RS-28", summary: "Rows of srih_aisuggestions (the AI Suggestion log) are created only by the log writer persona, which sets each row's outcome once (409 outcome_recorded after that) and may re-target a row only to a record the same confirm made (403 target_not_from_this_confirm); no user token writes the log, nothing is deleted, the writer reads no record, and every refused write raises one security event holding the row id, the rule id and the time. While its target is a capture item a row is read only by that item's owner." },
-  // F-034 CR-03, CR-04. The plan named these RS-20 to RS-23; those ids were taken, so F-034 uses the next free ones.
-  { ruleId: "RS-25", summary: "Nothing is deleted from a reference table, by any caller: a delete is refused with 403 and the value is retired instead." },
-  { ruleId: "RS-26", summary: "A code on an interaction (type, sentiment) or an assessment (sentiment, status rating) must name an active row of its reference table; a retired row is refused with the RS-07 wording. The row's internalOnly decides whether a type needs an external person (FS-DM-02)." },
-  { ruleId: "RS-27", summary: "Rows of srih_measureresults are created and read only: every change, archive and delete is refused with 403, for every user." },
-  { ruleId: "RS-28", summary: "No user token reads or writes srih_weeklyactivities; the backend service identity only creates a mark (If-None-Match: *, a repeat is 412) and may count them; no update and no delete." },
+  // F-034 CR-03, CR-04. The plan named these RS-20 to RS-23; those ids were taken, so F-034 uses the next free ones:
+  // RS-32 to RS-35 since the base merge (RS-25 to RS-28 before it; F-024 and F-020 hold those, and F-033, F-035 and
+  // F-015 take RS-29 to RS-31).
+  { ruleId: "RS-32", summary: "Nothing is deleted from a reference table, by any caller: a delete is refused with 403 and the value is retired instead." },
+  { ruleId: "RS-33", summary: "A code on an interaction (type, sentiment) or an assessment (sentiment, status rating) must name an active row of its reference table; a retired row is refused with the RS-07 wording. The row's internalOnly decides whether a type needs an external person (FS-DM-02)." },
+  { ruleId: "RS-34", summary: "Rows of srih_measureresults are created and read only: every change, archive and delete is refused with 403, for every user." },
+  { ruleId: "RS-35", summary: "No user token reads or writes srih_weeklyactivities; the backend service identity only creates a mark (If-None-Match: *, a repeat is 412) and may count them; no update and no delete." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.

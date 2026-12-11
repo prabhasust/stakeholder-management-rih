@@ -64,7 +64,7 @@
 4. **The mock's FS-DM-02 rule** reads `internalOnly` from `srih_interactiontypes` in place of the unseeded key `interaction.internalOnlyTypes` (`record-rules.ts:20`).
 5. **Migration script:** `scripts/migrations/f034-existing-environment.ts` (`data-model.md` §2.4): reference rows, the 14 new setting rows, the reminder row, the count-only check and the archive.
 
-**Decision FR-026 (product owner, under DLG-001; `review/pr-feedback-1.md`):** the `srih_interactiontypes` rows are the one source of truth for interaction types. F-016's `interaction.types` setting door keeps working and writes through: adding a type adds its row, retiring a type retires its row. `tests/system/interaction-types-topics.test.ts` (both `fr_026` cases) passes unchanged; no F-016 test is changed and RS-26 is not loosened.
+**Decision FR-026 (product owner, under DLG-001; `review/pr-feedback-1.md`):** the `srih_interactiontypes` rows are the one source of truth for interaction types. F-016's `interaction.types` setting door keeps working and writes through: adding a type adds its row, retiring a type retires its row. `tests/system/interaction-types-topics.test.ts` (both `fr_026` cases) passes unchanged; no F-016 test is changed and RS-33 is not loosened.
 
 ## D-04 F-005 record store, new tables, counts and rules (CR-04)
 

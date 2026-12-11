@@ -314,7 +314,7 @@ function configuredTypes(context: OperationContext): InteractionTypeEntry[] | un
 
 /** RS-06 and RS-07 for the type: it must be on the list, and a retired one is refused on a create or a change of type. */
 function checkInteractionType(context: OperationContext, current: StoredRow | undefined, body: ColumnValues): Reply | undefined {
-  // Once the seed holds the type rows, RS-26 judges the code against them and the setting no longer decides.
+  // Once the seed holds the type rows, RS-33 judges the code against them and the setting no longer decides.
   if (codesAreJudgedAgainstRows(context)) return undefined;
   const sent = body.srih_interactiontype;
   if (sent === undefined) return undefined;
@@ -327,7 +327,7 @@ function checkInteractionType(context: OperationContext, current: StoredRow | un
   return undefined;
 }
 
-// ----- RS-26 (F-034 CR-03): a code names an active row of its reference table -----
+// ----- RS-33 (F-034 CR-03): a code names an active row of its reference table -----
 
 /**
  * Whether the codes are judged against the reference rows: switched on (T015) when the store holds the interaction type
@@ -360,7 +360,7 @@ function codeRow(context: OperationContext, spec: CodeColumn, code: unknown): St
 }
 
 /**
- * RS-26: a code sent on a create, or changed on an existing record, must name a row of its reference table, and the row
+ * RS-33: a code sent on a create, or changed on an existing record, must name a row of its reference table, and the row
  * must be active (a retired one is refused with the RS-07 wording). A record that already holds the code keeps it, and
  * `null` clears an optional code. Judged only once the store holds the rows (codesAreJudgedAgainstRows).
  */
@@ -370,7 +370,7 @@ function checkCodesNameActiveRows(context: OperationContext, entitySet: string, 
     const sent = body[spec.column];
     if (sent === undefined || sent === null || current?.columns[spec.column] === sent) continue;
     const row = codeRow(context, spec, sent);
-    if (!row) return ruleRefusal("RS-26", spec.column, "The code names no row of its reference table.");
+    if (!row) return ruleRefusal("RS-33", spec.column, "The code names no row of its reference table.");
     if (row.columns.srih_active === false) return ruleRefusal("RS-07", spec.column, "A retired value is not accepted on a new record or a change of this field.");
   }
   return undefined;
@@ -447,7 +447,7 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
 }
 
 /**
- * RS-28 (F-034): the create the backend service identity makes of a usage mark. The table is a reference table (hub-wide,
+ * RS-35 (F-034): the create the backend service identity makes of a usage mark. The table is a reference table (hub-wide,
  * general), so no parent and no signed-in user is looked at: the shape is judged (RS-08, RS-06), the required columns
  * must be present, and the scope, level and owning team are filled in as for any reference row.
  */

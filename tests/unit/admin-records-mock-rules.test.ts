@@ -1,10 +1,10 @@
 // T009 (FR-006, FR-022, FR-027, FR-034, BRU-09; CR-03, CR-04, CR-06): the records mock's rules for F-034's four new
 // tables, its count-only read with filters, and the larger change set. The plan named the rules RS-20 to RS-23; those
 // ids were already in use, so F-034 uses the next free ones (implementation-notes.md, "Deviations found at build time"):
-//   RS-25 no delete on a reference table, for any caller
-//   RS-26 a code must name an active row of its reference table (written, switched on by T015)
-//   RS-27 a measure result is never changed or deleted
-//   RS-28 weekly activity: no user token; the service identity creates only
+//   RS-32 no delete on a reference table, for any caller
+//   RS-33 a code must name an active row of its reference table (written, switched on by T015)
+//   RS-34 a measure result is never changed or deleted
+//   RS-35 weekly activity: no user token; the service identity creates only
 // The mock is called directly, never through CON-08, so a connector bug cannot hide a mock bug. Synthetic data only.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -37,7 +37,7 @@ async function createAs(userId: string, entitySet: string, fields: object, id = 
   return { reply, id };
 }
 
-describe("RS-25 nothing is deleted from a reference table, by any caller", () => {
+describe("RS-32 nothing is deleted from a reference table, by any caller", () => {
   it("fr_006 a delete of a reference row gets 403 for every seeded user, and the row stays", async () => {
     const { id } = await createAs(LEAD, "srih_interactiontypes", interactionTypeFields("rs25-type"));
     let tried = 0;
@@ -58,7 +58,7 @@ describe("RS-25 nothing is deleted from a reference table, by any caller", () =>
   });
 });
 
-describe("RS-26 a code field names an active row of its reference table", () => {
+describe("RS-33 a code field names an active row of its reference table", () => {
   // Switched on by T015, which seeds the rows these read; red until then, as T009 says.
   it("fr_006 an interaction type that names no row is refused, naming the field", async () => {
     const reply = await running.call(LEAD, "PATCH", `${API}/srih_interactions(${newId()})`, { headers: CREATE, body: { ...seededAccess(), srih_interactiontype: "no-such-type" } });
@@ -88,7 +88,7 @@ describe("FS-DM-02 the mock reads internalOnly from the interaction type rows", 
   });
 });
 
-describe("RS-27 a measure result is never changed or deleted", () => {
+describe("RS-34 a measure result is never changed or deleted", () => {
   it("fr_027 a result is created and read, then every change, archive and delete gets 403 for every seeded user", async () => {
     const { reply, id } = await createAs(LEAD, "srih_measureresults", measureFields());
     expect(reply.status).toBe(204);
@@ -103,7 +103,7 @@ describe("RS-27 a measure result is never changed or deleted", () => {
   });
 });
 
-describe("RS-28 weekly activity: no user token, and the service identity only creates", () => {
+describe("RS-35 weekly activity: no user token, and the service identity only creates", () => {
   it("fr_022 every user call (list, read, create, change, delete) gets 403", async () => {
     const id = newId();
     expect((await running.call(LEAD, "GET", `${API}/srih_weeklyactivities`)).status).toBe(403);

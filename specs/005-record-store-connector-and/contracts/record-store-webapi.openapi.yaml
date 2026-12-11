@@ -8,10 +8,10 @@ info:
     that replace the fixed lists of interaction types and sentiments) and `srih_measureresults` and
     `srih_weeklyactivities` (manual success measure results and usage marks). An interaction's and an assessment's
     `srih_sentiment` becomes a code pattern, as `srih_interactiontype` already is, and names a row of
-    `srih_ratingvalues`. The mock refuses a delete on a reference table (RS-25), an unknown or retired code (RS-26),
-    a change of a measure result (RS-27) and any user token or update on weekly activity (RS-28). The plan called
+    `srih_ratingvalues`. The mock refuses a delete on a reference table (RS-32), an unknown or retired code (RS-33),
+    a change of a measure result (RS-34) and any user token or update on weekly activity (RS-35). The plan called
     these RS-20 to RS-23; those ids were already taken (RS-20 to RS-24 are F-023's, F-016's and others'), so F-034
-    uses the next free ids.
+    uses the next free ids: RS-32 to RS-35 since the base merge (RS-25 to RS-28 before it, which F-024 and F-020 hold).
 
     F-027 (CR-F027-01, version 1.5.0): the new owner-only table `srih_personalviews` (a user's saved list filters).
     F-016 (CR-F016-01, version 1.4.0 as the change request says): the interaction type is a code checked against the setting `interaction.types` (an

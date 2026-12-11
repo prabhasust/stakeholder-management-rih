@@ -6,7 +6,7 @@ info:
     F-034 CR-06 (D-06, ADR-F034-01), version 1.3.0: nine reference lists (topic, interaction-type, status-rating and
     sentiment added), a `side` filter on the role list, set order for role, status-rating and sentiment, more fields on
     a value, reinstate (`active: true`), and `reorderReferenceValues`. A reference value is never deleted: no DELETE
-    is declared on any reference-value path (the store refuses a delete, RS-25).
+    is declared on any reference-value path (the store refuses a delete, RS-32).
     F-050 CR-F050-03: every PersonRecordView, OrganisationRecordView and StakeholderCard carries `trust`, and the
     two record doors take `view=card`; the ring fence is turned into words on the server and never returned.
     F-014 FR-001 to FR-027. The doors the stakeholder register's screens use: list and search people and

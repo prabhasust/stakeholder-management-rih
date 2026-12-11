@@ -428,11 +428,11 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       };
       return finish(logOperation.run(caller, body, url.searchParams));
     }
-    // F-034 RS-28: no user token touches usage marks, whatever the route or method.
+    // F-034 RS-35: no user token touches usage marks, whatever the route or method.
     if (user && entitySet === WEEKLY_ACTIVITY_ENTITY_SET) {
-      return finish(forbiddenReply("SRIH:RS-28:srih_mark Usage marks are written and counted by the backend service only."));
+      return finish(forbiddenReply("SRIH:RS-35:srih_mark Usage marks are written and counted by the backend service only."));
     }
-    // F-034 RS-28: the one record write the service identity makes is the create of a usage mark.
+    // F-034 RS-35: the one record write the service identity makes is the create of a usage mark.
     const markId = isServiceIdentity && operation?.name === "writeRecord" && entitySet === WEEKLY_ACTIVITY_ENTITY_SET
       ? RECORD_ROUTE.exec(url.pathname)?.[2]?.toLowerCase() : undefined;
     if (markId !== undefined) {

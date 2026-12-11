@@ -1,7 +1,7 @@
 // F-034 T019 (T-ARET-01 to -07; FR-005, FR-006, FR-007, US2-s1 to s7): retiring and reinstating reference values on the
 // started system. A retired value leaves every pick list, stays on the records that hold it (marked retired), is refused
 // on a new record, and is never deleted. Written before the doors change (T020), so each case fails first. The names
-// added here are invented test data. The mock's own no-delete rule (RS-25) is tested in admin-records-mock-rules.test.ts.
+// added here are invented test data. The mock's own no-delete rule (RS-32) is tested in admin-records-mock-rules.test.ts.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -89,7 +89,7 @@ describe("T-ARET-02 a retired value is refused on a new record, and nothing is s
     expect(system.records.readRows("srih_interactions").length).toBe(before);
   }, 60_000);
 
-  it("us2_s2 a retired sentiment is refused on a new interaction (RS-26)", async () => {
+  it("us2_s2 a retired sentiment is refused on a new interaction (RS-33)", async () => {
     const sentiment = (await listAsAdministrator(system, await adminToken(), "sentiment")).find((value) => value.active)!;
     const retired = await retire("sentiment", sentiment);
     const code = String((await adminDoors.listReferenceValues(system, await adminToken(), "sentiment", "includeRetired=true")).body.values.find((value: { id: string }) => value.id === sentiment.id).code);

@@ -55,7 +55,7 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   // F-016: the interaction topics, a configuration list the records seed now holds.
   srih_topics: "configuration",
   // F-034 (CR-01, CR-03, CR-04): the two reference tables are configuration; the measure results are totals.
-  // Weekly activity is left out on purpose: RS-28 refuses every user token on it before this rule is asked.
+  // Weekly activity is left out on purpose: RS-35 refuses every user token on it before this rule is asked.
   srih_interactiontypes: "configuration",
   srih_ratingvalues: "configuration",
   srih_measureresults: "totals",
@@ -141,7 +141,7 @@ export function mayRemoveInteraction(roles: readonly string[], kind: string): bo
  */
 export function rolesMayViewEntitySet(roles: readonly string[], entitySet: string): boolean {
   const kindClass = KIND_CLASS_OF_ENTITY_SET[entitySet];
-  // F-034 CR-04 (RS-28): weekly activity has no class, so no user token holds a right on it; only the service identity writes it.
+  // F-034 CR-04 (RS-35): weekly activity has no class, so no user token holds a right on it; only the service identity writes it.
   if (entitySet === "srih_weeklyactivities") return false;
   if (kindClass === "business") return roles.some((role) => ROLES_THAT_VIEW_BUSINESS.has(role));
   if (kindClass === "configuration") return roles.length > 0;

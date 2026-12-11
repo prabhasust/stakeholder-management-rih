@@ -19,7 +19,7 @@ import { refuseDeleteByPrivilege, refuseUpdateByPrivilege, refuseUpdateOfAppendO
 import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, type RecordStore, type StoredRow } from "./store";
 
-/** F-034 RS-28: the table of usage marks, which only the backend service identity creates in. */
+/** F-034 RS-35: the table of usage marks, which only the backend service identity creates in. */
 export const WEEKLY_ACTIVITY_ENTITY_SET = "srih_weeklyactivities";
 
 // A record's address, with or without the host and the Web API path, as the real service accepts it.
@@ -413,12 +413,12 @@ function countRecordsByQuery(caller: AccessLogCaller, entitySet: string, filter:
 }
 
 /**
- * createWeeklyActivity (F-034 RS-28): the backend service identity creates one usage mark under the id it chose. This is
+ * createWeeklyActivity (F-034 RS-35): the backend service identity creates one usage mark under the id it chose. This is
  * the only record write the service identity may make. A repeat of the same id is 412, which the connector reads as
  * "already marked" (create only, constitution P6); no update and no delete exist for it.
  */
 export function createWeeklyActivity(caller: AccessLogCaller, id: string, body: ColumnValues, headers: IncomingHttpHeaders): Reply {
-  if (headerText(headers["if-none-match"]) !== "*") return forbiddenReply("SRIH:RS-28:srih_mark Usage marks are created only; nothing is changed or deleted.");
+  if (headerText(headers["if-none-match"]) !== "*") return forbiddenReply("SRIH:RS-35:srih_mark Usage marks are created only; nothing is changed or deleted.");
   if (caller.store.find(WEEKLY_ACTIVITY_ENTITY_SET, id)) return preconditionFailedReply("A mark with this id already exists.");
   const outcome = prepareReferenceCreate(WEEKLY_ACTIVITY_ENTITY_SET, body);
   if (outcome.refusal) return outcome.refusal;

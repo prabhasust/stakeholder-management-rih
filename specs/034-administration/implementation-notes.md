@@ -174,3 +174,13 @@ Evidence is **Observed** (run in this session) unless marked **Inferred** or **n
 - DEC-F034-COORD-05, admin usage at offset 0: keep the answer key and every seed unchanged; admin-usage.test.ts treats offset 0 counts as a floor, as written.
 - DEC-F034-COORD-06, second-brand browser failures (5 in design-shell-theme, 1 capture-inbox-review contrast): known base theme failures, not F-034; record as such, no F-034 change.
 - GEN review records: the coordinator writes version-only seed records under WVR-SEED-01 at the code gate after the base merge (ids change with the merge); T043 runs after that.
+
+## Base merge before the code gate (11 Dec 2026)
+`chore/sdd-factory-setup` was merged into the stage branch. Ids that the base already held moved to the next free ones (F-033, F-035 and F-015 stage pack 2.24.0 and 2.25.0, RS-29 to RS-31 and architecture sections 27 and 28 at the same time):
+- Pack version 2.19.0 to **2.26.0** (`tests/helpers/pack-version.ts` names 2.25.0 as the base; the pack schemas, the change-records config and the F-009 scenario follow). The change-records config names **GEN-009-R20**, as each earlier base merge did.
+- Records contract `record-store-webapi.openapi.yaml` 1.5.0 to **1.6.0** (F-027 holds 1.5.0).
+- Records mock rules RS-25, RS-26, RS-27, RS-28 to **RS-32, RS-33, RS-34, RS-35** (F-024 holds RS-25 to RS-27 and F-020 RS-28). The refusal texts, mock code and comments, the mock SPEC.md rows, the rule list, the F-034 tests and the contract notes follow. The plan, research, reviews and tasks keep the ids they were written with.
+- Hub-record row-id codes of the five admin kinds `001a` to `001e` to **`0020` to `0024`** (F-024 holds `001a` and `001b`; F-035 and F-015 stage `001c` to `001f`). `tests/integration/admin-reference-names.test.ts` names the moved id.
+- Architecture section 22 to **29** (F-024 to F-020 hold 22 to 26).
+- The admin items now join the pack last, after the F-020 AI capture items.
+- ASSUMPTION: F-015 also adds a hub-record kind `ai-suggestion` (code `001c`) on its stage branch; whichever merges second keeps one entry.
