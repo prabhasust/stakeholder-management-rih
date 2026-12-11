@@ -308,3 +308,21 @@ Numbers that moved because the base had taken them first (all **Observed** in th
 - Architecture section 21 is now section **27** (the base holds 21 to 26).
 - Activity items join the pack after the F-020 AI capture items; their layout reads the same earlier rows as before.
 - Change-records config names GEN-009-R20. New seeds GEN-030 (directory) and GEN-009-R20 (change records) need review records before the started-system suites run.
+
+## Coordinator decisions for the post-card round (11 Dec 2026, product owner delegate under DLG-001)
+
+### DEC-F035-COORD-04: new interactions show as post cards in the feed
+Owner decision in chat, 11 Dec 2026: "Yes, post cards". Full text: the coordinator file f035-post-cards-decision.md, summarised here.
+- A feed item for a new confirmed interaction linked to a followed or owned person or organisation (FR-003) is a post card: author avatar and name, interaction type icon, relative time; the interaction title as a link, its type in words and its date; each linked participant the user may open with the role held in that interaction as a chip (D2), others left out with no count or hint; footer with the sensitivity badge, Noted, Mention a colleague and the Noted by line.
+- One card per interaction: when it links several records the user follows or owns, show it once (FR-005), naming the followed records it touches.
+- Unchanged: other change kinds keep the change-line card; only general data class fields (spec Q4); never the summary, notes, stakeholder views or sentiment (FS-SOC-05); no reactions, comments or sharing (FS-SOC-06); drafts never appear (FR-009); theme v3 tokens and shared parts only, no literal colours.
+- Tests first: one card for an interaction linked to two followed people with role chips; a participant the user may not open is absent; no summary or notes text; column-security and scope cases on the card; pictures at 1440 and 390 in light, dark and contrast.
+
+### DEC-F035-COORD-05: access-mock-parity on follow, mention and noted rows
+After the base merge, tests/security/access-mock-parity.test.ts fails with 1,384 differences on follow, mention and noted-mark rows (it passes on the base). Keep the hub refusal of a party-only row when no party facts are given (the stricter rule). Fix it on the F-035 side: the access answer key models these rows as party-only (visible to the follower, the mentioned colleague or the marker only), and the parity test passes the party facts the key names. Do not loosen the hub or the mock rule. Every other case of that test passes unchanged.
+
+### DEC-F035-COORD-06: plan documents and merged ids
+Update the F-035 plan documents to the merged ids: records rules RS-29 and RS-30 (were RS-25 and RS-26), record id codes 001c to 001f (were 001a to 001d), table count 36, architecture section 27 (was 21), pack 2.24.0. F-033 merges first and takes 2.24.0, RS-29 and section 27, so the coordinator moves F-035 to the next free numbers at its own code-gate merge; write the documents so the numbers are easy to change. List the files here; the coordinator re-approves them at the code gate.
+
+### Order for this round
+1. COORD-05 parity (test first). 2. Post cards, COORD-04 (test first). 3. Remaining open tasks except T076 (deferred under WVR-PERF-01, COORD-03). 4. COORD-06 documents. 5. Pictures at 1440 and 390, light, dark and contrast, in theme v3. 6. T002 and T084 last.
