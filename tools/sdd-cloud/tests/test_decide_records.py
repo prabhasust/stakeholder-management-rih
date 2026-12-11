@@ -47,13 +47,18 @@ def decision(home, gate):
     return json.loads(path.read_text()) if path.exists() else None
 
 
-def write_delegation(home, features=(FEATURE_ID,), days_left=30):
-    """A synthetic DLG-001 naming the coordinator, the features and an expiry `days_left` from today."""
+def write_delegation(home, features=(FEATURE_ID,), days_left=30, commit=True):
+    """A synthetic DLG-001 naming the coordinator, the features and an expiry `days_left` from today. Committed on the
+    base, because the driver reads DLG-001 as committed at the main checkout's HEAD (sdd_governed.delegation_on_base,
+    the owner's patch of 11 Dec 2026), never from a working copy."""
     expires = (dt.date.today() + dt.timedelta(days=days_left)).isoformat()
     path = home / "governance" / "decisions" / "agent-delegation.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f'id: DLG-001\ndelegate_github: "{COORDINATOR}"\n'
                     f'features_named: [{", ".join(features)}]\nexpires: "{expires}"\n')
+    if commit:
+        git(home, "add", str(path))
+        git(home, "commit", "-q", "-m", "DLG-001 (synthetic, for the test)")
 
 
 # decide ---------------------------------------------------------------------------------------
@@ -114,6 +119,19 @@ def test_fr47_the_coordinator_is_refused_outside_dlg_001(tmp_path, features, day
     write_delegation(home, features, days_left)
 
     with pytest.raises(CliRefusal, match=reason):
+        decide(home, FEATURE_ID, "approve", "plan", CONFIG, store, DRIVER, by=COORDINATOR, environ=AGENT_SESSION)
+
+    assert decision(home, "plan") is None
+
+
+def test_fr47_the_features_dlg_001_names_are_read_where_the_driver_reads_dlg_001(tmp_path):
+    # T103: the driver reads DLG-001 at the main checkout's HEAD; sdd-cloud's own check of the features it names must
+    # read the same copy, so an uncommitted edit naming F-900 does not delegate F-900.
+    home, store = held_at_plan(tmp_path)
+    write_delegation(home, ("F-901",))
+    write_delegation(home, (FEATURE_ID,), commit=False)
+
+    with pytest.raises(CliRefusal, match="does not name F-900"):
         decide(home, FEATURE_ID, "approve", "plan", CONFIG, store, DRIVER, by=COORDINATOR, environ=AGENT_SESSION)
 
     assert decision(home, "plan") is None
