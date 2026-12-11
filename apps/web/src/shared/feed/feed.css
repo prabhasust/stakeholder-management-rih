@@ -23,6 +23,9 @@
   color: var(--component-avatar-brand-text); background: var(--component-avatar-brand-background); border-radius: var(--radius-pill);
 }
 .feed-interaction-title { margin: 0; color: var(--component-title-text); font-size: var(--component-type-heading-size); font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
+/* The title reads as the heading of a post, the same type as a timeline entry title (F-016); its link takes that type. */
+.feed-interaction-title { font-family: var(--component-type-display-family); line-height: var(--line-box-section-heading); }
+.feed-interaction-title a { font: inherit; }
 .feed-interaction-facts { margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
 .feed-interaction-record { margin: 0; overflow-wrap: anywhere; }
 .feed-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
