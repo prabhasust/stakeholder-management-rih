@@ -8,7 +8,7 @@
     {"ruleId": "R7", "kinds": ["commitment"], "sensitivity": "general", "seedTargets": ["SYS-017", "SYS-016", "SYS-026"]},
     {"ruleId": "R10", "kinds": ["organisation", "person", "link", "position", "position-version", "assessment", "role", "setting", "stakeholder-group", "hub-interaction", "hub-commitment", "hub-document", "issue", "risk", "relationship-assignment", "category", "topic", "risk-escalation", "escalation-event", "risk-relation", "capture-item", "calendar-opt-in", "calendar-read-point", "capture-rate", "commitment-history"], "seedTargets": ["SYS-006"]},
     {"ruleId": "R11", "kinds": ["audit-event", "document-labels"], "seedTargets": ["SYS-010"]},
-    {"ruleId": "R12", "kinds": ["hub-event-record", "hub-event-message"], "seedTargets": ["SYS-020"]}
+    {"ruleId": "R14", "kinds": ["hub-event-record", "hub-event-message"], "seedTargets": ["SYS-020"]}
   ],
   "plantRules": {"access": "R5", "filter": "R6", "writeAttempt": "R8", "faultFixture": "R9"},
   "connectorSystems": {

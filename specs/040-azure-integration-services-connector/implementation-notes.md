@@ -273,3 +273,32 @@ Corrected: port contract (a bad reply during a listing; what `health` does to th
 - The spec change was re-approved with G3 on 8 December 2026.
 - E09 and E12 ran in plan review pass 2 (`reviews/plan-review.md`).
 - No commit is made by this run: `prompts/implement-guardrails.md` says the workflow commits after human approval. This replaces the "one task per commit" line of `tasks.md` for this run.
+
+## Base merge 11 Dec
+
+- **Merged** `chore/sdd-factory-setup` at `66ecad248e` (F-024, F-025, F-026 and F-027 with their replanning; 213
+  commits) for the code gate. Both sides kept: the generator (F-024 document items, then F-040 messaging records and
+  messages, last again), the seed reconcile (the reports seed SYS-008 and the messaging seed SYS-020 both checked by
+  the derivation), the started system (F-027 reports part, then F-040 messaging part; `sys-008` and `sys-020` each
+  served by their own part; free-port plan holds both) and the pack tests. Generated files were taken from the base,
+  then rebuilt. No file under `governance/` conflicted.
+- **Number moves (Observed):**
+  - Architecture: F-040 was section 22 of `docs/architecture/architecture.md`; the base now holds F-024 as 22 and F-027
+    as 23, and F-037 takes 24, so F-040 is section **25** (25.1 to 25.6). The three F-040 rows in the processing
+    locations table stay, after the base rows.
+  - Pack version: 2.18.0 to **2.22.0** (F-027 holds 2.20.0 on the base; F-037 takes 2.21.0 and merges first).
+    `BASE_PACK_VERSION` is 2.21.0, so `PACK_VERSION` is 2.22.0. The `const` in the F-006 and F-009 schemas, the
+    capture-pack expectation and the reports-seed comment follow.
+  - Seed routing: F-040 rule `R12` (hub-event-record, hub-event-message to SYS-020) is now **`R14`**; the base ends at
+    `R11` and F-037 takes `R12` and `R13`. The rule id is not written into any generated file. `plan.md` and
+    `tasks.md` (T014) still say R12; they are hashed in G3 and G4, so they are left for a person.
+  - Record store rules (RS-nn): none moved; F-040 adds none.
+  - Mock port: 3451 unchanged (the base adds the reports mock on 3449).
+  - F-009 change records: config `reviewRecordId` set to `GEN-009-R18`.
+- **Regenerated**: `npm run generate` from the merged code at 2.22.0, 3,497 items; a second run changed nothing.
+  `validate` and `reconcile` pass.
+- **Review ids not yet as planned (Observed):** the generator numbers both ids from this branch's generation log, not
+  from the config: the base log ends at `GEN-026` and `GEN-009-R16`, so the seeds built now carry **`GEN-027`** and
+  **`GEN-009-R17`**, the ids F-037 takes. The config `reviewRecordId` is used only for an empty log. The planned ids
+  `GEN-028` and `GEN-009-R18` come only after F-037 is on the base and this branch merges the base again; the seed
+  hashes then change, because the ids are written into the seeds. The review records are the product owner's to write.
