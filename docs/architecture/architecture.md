@@ -99,6 +99,9 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `services/bff` suggested-questions route | As `services/bff` | F-028 proposal; reads one `general` setting row as the user |
 | `assistant/` (assistant configuration) | Repository only; read by tests | F-028 proposal; never read at run time; a person loads it into SYS-009 in the sandbox |
 | SYS-009 conversation transcripts (90 days) | **Not recorded** (the client's environment, to confirm; F-028 DEC-F028-09) | Sandbox and live only, by a person; nothing kept in simulated mode |
+| `connectors/azure-integration` (CON-22) | In the calling hub process: workstation or CI now; UST Azure Australian region when hosted (F-011) | F-040 proposal; acts as the service; keeps no message between calls; sends nothing while SYS-020 has no approved data class |
+| `mocks/azure-integration` (messaging mock) | Loopback HTTPS on workstation or CI runner, port 3451 | F-040 proposal; test-only; synthetic data; never deployed; replaces the generic `mock-SYS-020` part |
+| SYS-020 Azure integration services (Service Bus namespace, held-aside queue, workflows) | **Not recorded** (catalogue placeholder `<Australian region>`; F-040 OI-03) | Sandbox only, by a person, after the region, permission (OI-02) and limits (OI-06) are recorded; never live in this build |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -5608,3 +5611,611 @@ Built files (as in 22.2, plus): `services/bff/src/api/document-door-call.ts`, `d
 | `specs/024-documents-and-correspondence/plan.md` | plan stage | see G3 pack |
 | `specs/024-documents-and-correspondence/contracts/document-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 | `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `14193be7f1d5` |
+
+## 23. F-027 dashboards and role-based reporting (proposal, plan stage)
+
+**Proposal (G3).** Source: `specs/027-dashboards-and-role-based/plan.md`, ADR-F027-01 to ADR-F027-05,
+`architecture/change-requests.md` (CR-F027-01 to CR-F027-08). Names as in `specs/027-dashboards-and-role-based/data-model.md`
+and `contracts/`. Every call to the reporting service (SYS-008) is made **as the signed-in viewer** through CON-10; every
+name, "Me" and restricted-count read is a store read as the viewer through CON-08. The browser never contacts the
+reporting service: the hub draws every view from the viewer's rows, in every mode (ADR-F027-01; no direct call,
+NFR-INT-06). Only `general` columns go to or come from SYS-008 (FR-012, DEC-F027-05).
+
+### 23.1 Context (delta)
+
+```mermaid
+flowchart LR
+  viewer([Viewer: executive, S&E lead, engager, relationship owner, approver, data steward]) -->|browser| web[Web app: Dashboards, personal views]
+  board([Board report reader]) -. receives the board pack from a person; never signs in .- viewer
+  web -->|hub token| bff[Backend-for-frontend: reports module]
+  bff -->|CON-10 as the viewer| pbi[(SYS-008 Power BI - sandbox, by a person)]
+  bff -->|CON-10 as the viewer, simulated| mock[(Reports mock, 127.0.0.1:3449)]
+  bff -->|CON-08 as the viewer| dv[(SYS-006 Dataverse: names, Me ids, restricted count, personal views)]
+  bff -->|F-006 access log, F-008 outbox, create-only writer| siem[(SYS-011 security monitoring)]
+  entra[SYS-001 Entra ID / identity mock] -. sign-in; on-behalf-of in sandbox .-> bff
+```
+
+New: CON-10 and the reports mock (SIM §5.16), the dashboards routes, the Dashboards screen, personal views in the list
+framework, the `srih_personalview` table. No direct call from the web app to SYS-008 (ADR-F027-01). SYS-010 (CON-12) is
+**not used**: export files are marked in their content (DEC-F027-12).
+
+### 23.2 Containers and trust boundaries
+
+```mermaid
+flowchart TB
+  subgraph device[User device - B1]
+    dash[apps/web/src/features/dashboards - lazy chunk]
+    pv[apps/web/src/shared/records/personal-views - ListFilterBar, RecordList slots]
+  end
+  subgraph backend[Backend-for-frontend, one process]
+    routes[services/bff/src/reports: dashboard-routes, personal-view-routes]
+    domain[dashboard-views, filters, row-check, areas, figure-rows, report-names, owner-filter, restricted-left-out, report-log]
+    ooxml[services/bff/src/reports/ooxml: zip, xlsx, docx, pptx]
+    f006[F-006 access: canSee, ROLE_RIGHTS, listRecords, readOne, logReturnedRows]
+    con10[connectors/reports - CON-10]
+  end
+  subgraph ms[Microsoft services, as the viewer]
+    pbi[(SYS-008 Power BI dataset with row-level security)]
+    dv[(SYS-006 Dataverse incl. srih_personalview, owner-only)]
+  end
+  subgraph sim[Simulated mode only - B5]
+    mock[mocks/reports, port 3449, seed sys-008]
+  end
+  log[(F-006 access log / F-008 outbox -> SYS-011)]
+  dash -->|HTTPS, hub token| routes
+  pv -->|HTTPS, hub token| routes
+  routes --> domain
+  domain --> ooxml
+  domain --> f006
+  domain --> con10
+  con10 -->|B2: viewer token| pbi
+  con10 -->|B2/B5: mock JWT + run credential| mock
+  f006 -->|B3: CON-08 as the viewer| dv
+  f006 -->|B4: create-only service writer| log
+```
+
+| Container | Trust boundary | What crosses it | Control |
+|---|---|---|---|
+| Dashboards screen, personal-view menu (`apps/web/src/features/dashboards/`, `apps/web/src/shared/records/personal-views/`) | **B1** browser ↔ backend | hub token; views, figures, drill-through rows, files; personal views | F-004 token checks; role → view mapping (`dashboard-views.ts`); export right from `ROLE_RIGHTS`; no secret in the browser |
+| Reports module (`services/bff/src/reports/`, incl. `ooxml/`) | internal | rows in memory for one request only | second check of every row on the record's current scope and level, re-read as the viewer per request (`row-check.ts`, F-006 `canSee`); nothing kept (FR-015) |
+| CON-10 (`connectors/reports/`) | **B2** backend ↔ SYS-008 | ids, one fixed query `EVALUATE '<Table>'`, request id; rows of `general` columns; refresh status | viewer's own token (mock JWT simulated; on-behalf-of token for the Power BI service in sandbox); port refuses a service identity; data-class map from the contract; time limits, retry set, breaker, per-user limit; live refused; sandbox refused until location and permission are recorded |
+| Records store via F-006 (CON-08) | **B3** backend ↔ SYS-006 | organisation, role and topic names; ids of the viewer's own records; restricted ids for the count; personal-view rows | as the viewer; owner-only rule (RS-21) on `srih_personalview`; hidden = unknown |
+| Access log and outbox (F-006, F-008) | **B4** backend ↔ log stores → SYS-011 | one entry per request: ids, counts, detail keys (CR-F027-03); events `record.export`, `access.denied` | create-only service writer (P6); no record content, no names, no excluded-row id |
+| Reports mock (`mocks/reports/`) | **B5** test-only | synthetic rows of seed `sys-008` | mock tokens and run credential only (RPT-01); never deployed; separate folder from the connector |
+
+### 23.3 Data flows
+
+| Flow | From → to | Data (class) | Kept? |
+|---|---|---|---|
+| Open a view | browser → BFF → CON-10 → SYS-008 (or mock) | out: ids, fixed queries, request id (`general`); in: rows of the eight dataset tables (`general` columns only) | no: in memory for one request |
+| Names and "Me" | BFF → CON-08 → SYS-006 as the viewer | organisation, role, topic names (`public`, `general`); ids of the viewer's own records | no |
+| Restricted count | BFF → CON-08 as the viewer (cleared viewers only) | ids and dates of restricted records the viewer may open; only the count leaves the step | count in the log entry only |
+| View reply | BFF → browser | figures, labels, filter choices, refresh status, the restricted-records sentence; never a person's name | no |
+| Export / board pack | BFF → browser | an Office file (marked General or Sensitive; SIMULATED DATA footer in simulated and sandbox) | no: streamed to the caller; the hub sends it to no one |
+| Personal views | browser → BFF → CON-08 | name, list id, saved filters (ids), chart column (`general`); owner (`general-personal`) | yes: `srih_personalview`, owner-only |
+| Log | BFF → access log / outbox → SYS-011 | `security` entries with ids and counts | yes (append-only) |
+
+### 23.4 Text sequences (each with its failure path)
+
+**S1 — Open a view**
+
+```text
+User -> Web: open Dashboards (lazy chunk loads)
+Web -> Backend: GET /api/v1/dashboards (token, X-Request-Id)
+Backend: dashboard-views.ts -> {landingView, views, mayExport, mayProduceBoardPack}
+Web -> Backend: GET /api/v1/dashboards/{view}?filters
+Backend: view opened by the user's roles? parse filters (period default 12 months; engager owner=me)
+Backend -> CON-10 (as the viewer, 9,000 ms budget, in parallel): getViewerRows x 8 tables; getRefreshStatus
+CON-10 -> SYS-008 / mock: POST executeQueries {EVALUATE '<Table>'} with the viewer's token and x-ms-client-request-id
+Backend -> CON-08 (as the viewer, live re-read, fail closed): the records behind the rows, five kinds (account, contact,
+         srih_interaction, srih_commitment, srih_risk), whereIn 100; a row whose record is not returned is dropped
+         (access.mismatch); the store's scope, sensitivity and state replace the row's own (data-model 4.3 step 1;
+         link rows dropped when any referenced record is not kept)
+Backend: row-check.ts drops any row not visible by canSee, restricted, not general/sensitive, archived, draft or removed
+         (diagnostic access.mismatch)
+Backend -> CON-08 (as the viewer): organisation/role/topic names (whereIn 100); owner=me -> own ids (<= 10,000 per kind);
+         cleared to restricted -> restricted ids for leftOut
+Backend: areas.ts counts figures; escalated list from Risks rows (level, escalating role, date)
+Backend -> access log: one entry (action read, door=dashboard-view, view, leftOut, filter keys; ring-fenced ids)
+Backend --> Web: 200 DashboardView {areas, filterChoices, refresh, restrictedNote, simulated}
+
+Failure paths:
+Role opens no dashboard (hub administrator, compliance reviewer, support administrator, board reader, no role),
+  or view not opened by the user's roles -> 403 not_allowed, logged by logRefusal; nothing read
+Filter outside limits (from > to, span > 36 months, not a uuid) -> 400 naming the field; nothing read
+CON-10 timeout after its retry -> 504 timeout ("Dashboards took too long to load. Try again.")
+CON-10 throttled, Retry-After >= time left, or per-user limit -> 429 with Retry-After ("Dashboards are busy right now...")
+CON-10 unavailable (down, 500, breaker open; also 401/403/404 from the service, DEC-F027-23) -> 503 unavailable
+CON-10 bad_data (malformed, unknown column, column class not general, > 100,000 rows) or Me > 10,000 ids -> 502 bad_data
+Records store down during the live re-read, names, Me or restricted count -> 503 unavailable; no partial view (never a
+  view from the rows' own scope and sensitivity alone)
+Per-user limiter refusal -> 429; it does not count toward the shared breaker (T-FLT-07)
+Reply body over CON10_MAX_REPLY_BYTES -> bad_data -> 502 (T-FLT-08)
+Access log not writable -> 503 log_unavailable; nothing returned
+Last refresh failed -> 200 with lastRefreshFailed true ("Figures may be out of date: the last refresh failed.")
+```
+
+**S2 — Drill-through**
+
+```text
+User -> Web: select a figure
+Web -> Backend: GET /api/v1/dashboards/{view}/rows?figure=<FigureId>&filters&pageSize&cursor
+Backend: repeats S1's reads afresh (nothing kept from the view, FR-015), same filters, including the live re-read of the
+         five record kinds as the viewer (fail closed): a record now closed to the viewer leaves no row and no title
+Backend: figure-rows.ts lists the counted rows behind the figure, ordered as the area, paged (1 to 100, default 25)
+Backend: labels never a person's name ("Stakeholder" + organisation name); link only where the hub has a page
+Backend -> access log: one entry (door=dashboard-drill)
+Backend --> Web: 200 FigureRowsPage {rows, nextCursor, restrictedNote}
+
+Failure paths:
+FigureId naming an organisation the viewer may not see -> 200 empty page (never an error that tells it exists)
+Cursor of another query or after a restart -> 400 naming cursor
+Any CON-10, store or log failure -> as S1; no partial page
+```
+
+**S3 — Export and board pack**
+
+```text
+User -> Web: Export (xlsx | docx | pptx), or Produce board pack on the Board view
+Web -> Backend: POST /api/v1/dashboards/{view}/exports {format, filters} (Idempotency-Key)
+             or POST /api/v1/dashboards/board/board-pack {filters}
+Backend: export-right.ts: roles hold the export grant {business, any}; board pack: opens board and holds the right
+Backend: S1's reads afresh -> DashboardView -> export-content.ts -> ooxml writer
+Backend: marking = highest sensitivity among counted rows (General if none); header, footer and srih.sensitivity property;
+         SIMULATED DATA footer in simulated and sandbox; restricted-records sentence; refresh time; no person name
+Backend -> access log: one entry (action export, door=dashboard-export | board-pack, format, view, filters, leftOut,
+         every counted record id in parts); F-008 record.export
+Backend --> Web: 200 file (Content-Disposition, X-Srih-Sensitivity); nothing kept, nothing sent to anyone
+
+Failure paths:
+Engager (export grant own only) or any role without the right -> 403 not_allowed, logged; no read
+Board pack from a role that does not open board -> 403 not_allowed, logged
+Text starting =, +, -, @ -> written with a leading apostrophe as an inline string (no formula)
+File over 20 MB -> 502 bad_data, logged; nothing sent
+Any CON-10, store or log failure -> as S1; no file
+```
+
+**S4 — Personal view save and reopen**
+
+```text
+User -> Web (a list on ListFilterBar or RecordList): Save view {name, filters, chartColumn}
+Web -> Backend: POST /api/v1/personal-views (Idempotency-Key)
+Backend: F-006 create on a personal-view row (grant personal-view, six business roles); scope hub-wide, sensitivity
+         general, owner = caller (set by the backend)
+Backend -> CON-08: create srih_personalview as the user (owner-only table, RS-21)
+Backend --> Web: 201 PersonalView
+Later: Web -> Backend: GET /api/v1/personal-views/{id}
+Backend -> CON-08: read as the owner; each saved value with recordTable -> readOne as the owner
+Backend --> Web: 200 {view, someValuesUnavailable}
+Web: applies filters to the list door; chart pages through the list door (<= 1,000 rows) and counts by chartColumn
+
+Failure paths:
+Another user's view, archived or missing -> 404 (one body); the hub administrator included
+Name already used on that list -> 409 conflict; stale If-Match -> 412
+Role without the grant (hub administrator, compliance reviewer, support administrator) -> 403, logged
+A saved value the owner may no longer open -> removed; "Some saved filter values are no longer available"
+More than 1,000 rows -> no chart; "Too many rows to chart. Narrow the filters."
+Store down -> 503; nothing half saved
+```
+
+**S5 — Reporting-service faults**
+
+```text
+Scenario engine (F-043) -> reports mock: fault mode on (down | slow | throttled | bad_data | duplicate), logged (RPT-11)
+Backend -> CON-10: getViewerRows as in S1
+down (503):      retried once (502, 503, 504, time-out, 429 only) -> unavailable -> 503 to the viewer
+slow (10 s):     attempt ends at 4,000 ms -> one retry -> timeout -> 504 within the 9,000 ms budget
+throttled (429): Retry-After honoured while time is left; Retry-After >= time left -> throttled at once -> 429
+bad_data:        not retried -> 502; nothing from the reply shown; logged
+duplicate:       the same row twice -> de-duplicated by key; counted once
+5 failed calls in a row (timeout, unavailable, throttled only) -> breaker open 30,000 ms -> 503 at once, no call
+mock back -> breaker half-open -> success resets the count; views work with no restart
+
+Failure paths:
+500, 400, 401, 403, 404, connection refused or reset -> not retried (IA-09)
+Any fault -> every other hub screen still works (no shared state with other doors)
+```
+
+**S6 — Mode selection and refusal**
+
+```text
+Backend start -> connectors/reports/index.ts reads settings.ts (the only place the mode is read)
+CON10_MODE=simulated -> https://127.0.0.1:3449; filter location "Australia" (loopback); extra headers = run credential
+CON10_MODE=sandbox (set by a person) -> requires CON10_PROCESSING_LOCATION=Australia and CON10_PERMISSION_APPROVED=true,
+  CON10_SANDBOX_URL, workspace/report/dataset ids, CON10_REQUEST_LIMIT; CON10_MOCK_RUN_CREDENTIAL must be unset
+Sandbox call: Backend -> Entra: on-behalf-of exchange of the viewer's hub token for the Power BI service audience
+  (confidential-client credential used for this exchange only); token held in memory until exp, never logged
+Backend -> CON-10 -> SYS-008 with that token
+
+Failure paths:
+CON10_MODE=live -> refused at start in every simulation environment (selectConnectorMode); nothing starts
+Sandbox with location not Australia or permission not approved -> refused at start, naming each unmet condition
+On-behalf-of exchange fails -> 503 unavailable to the viewer; no SYS-008 call
+```
+
+**S7 — Mock start and seed**
+
+```text
+npm run start:local -> system-definition.ts: reports-mock part (port 3449) replaces the generic mock-SYS-008 readiness part
+Reports mock: loadMockSeed(sys-008) -> assertSeedPackVersion (2.16.0) -> rebase offsets from T -> ready
+Start command waits for every part; reports mock ready within 5 minutes, no network
+Reset -> seed state, empty request log (RPT-12)
+
+Failure paths:
+Seed of another pack version -> mock refuses it -> start command names the part and the reason, stops the parts it
+  started, exits with a failure, never reports ready
+Port 3449 taken -> the same failure, naming the part
+```
+
+### 23.5 Processing locations added by F-027
+
+| Component | Catalogue or radar entry | Data classes | Region | In Australia? |
+|---|---|---|---|---|
+| Dashboards screen, personal-view menu | radar frontend React + TypeScript | general (figures, titles, subjects); names from the hub's own reads | browser, loopback; hosted per F-011 | Yes (local) |
+| BFF reports module, Office writer | radar backend runtime | general; files classed by their marking | loopback; UST Azure Australian region when hosted (F-011) | Yes |
+| CON-10 connector | radar backend runtime | general, sensitive (ids, fixed queries, rows of sensitive records under Q1 option A; the class of a row's subject and title follows its `dataClass`; any other class is `bad_data`) | as the BFF | Yes |
+| SYS-008 Power BI capacity (sandbox) | catalogue `residency: "<confirm capacity region; must be Australia>"` | general, sensitive | **Not recorded** (OI-02) | Unknown: CON-10 refuses sandbox and live until recorded `Australia` |
+| Reports mock | radar: mock services (simulation only) | synthetic | loopback 127.0.0.1:3449, workstation or CI | Yes (no hub data) |
+| CON-08 reads, personal views | SYS-006, F-005 | general, general-personal (owner) | as F-005 | Yes |
+| Log entries (access log, outbox, SYS-011) | F-006, F-008 | security | as those features | Yes |
+| Pack generator, seeds, answer key | F-003 | synthetic | repository / workstation | Yes |
+| Logs and diagnostics | F-002 payload-free | general | as the process | Yes |
+
+### 23.6 Rollback (F-027)
+
+Revert the F-027 merge commit, then restore CR-F027-03's additive access-log detail keys in a follow-up commit. The revert removes the connector, mock, BFF module and routes, the web screen, the personal-view
+menu, the generator extension, the probe door and the eight CR changes together, restores pack `2.15.0` and its seeds
+(then `npm run generate` to confirm), and sets the navigation item back to `built: false`. The `srih_personalview` table
+holds only F-027 rows; in simulated mode it disappears with the run, and in a hosted environment its rows are archived
+before the table is removed. No tenant or cloud resource changes. The follow-up commit restores CR-F027-03's additive
+access-log detail keys so entries already written stay valid. A partial rollback (keeping the pack, removing the connector) is
+not supported.
+
+### 23.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/027-dashboards-and-role-based/plan.md` | plan stage | `d8504a96f8a3` |
+| `specs/027-dashboards-and-role-based/data-model.md` | plan stage | `1c96fae324a5` |
+| `specs/027-dashboards-and-role-based/contracts/reports-bff.openapi.yaml` | 1.0.0 | `2387408a8fd9` |
+| `specs/027-dashboards-and-role-based/contracts/reports-powerbi.openapi.yaml` | 1.0.0 | `0fdafb478286` |
+| `specs/027-dashboards-and-role-based/contracts/reports-port.md` | 1.0.0 | `f38fcf47250a` |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `14193be7f1d5` |
+| `governance/standards/integration-architecture-standard.md` | 2.7.0 | `7b5197993ef7` |
+
+### 23.8 As built (T066, implement stage, simulated mode)
+
+The routes, containers, trust boundaries, the live re-read and the limits are as above, except:
+
+- **Sandbox sign-in (S6) is not built.** The on-behalf-of exchange for the reporting service does not exist: the backend
+  gives the dashboards in simulated mode only (`specs/027-dashboards-and-role-based/sandbox-handoff.md`).
+- **S4.** The routes are `/api/v1/personal-views` and `/api/v1/personal-views/{id}`. A change takes an `Idempotency-Key`
+  and `If-Match`; delete archives the row. Views are offered on the stakeholder list only.
+- **S3.** A file over 20 MB is logged with outcome `failed` before the refusal. A repeated export with the same
+  `Idempotency-Key` gets the first request id and no second file.
+- **S5.** The retry, breaker and limit are in `connectors/reports/resilience.ts`.
+- **The link tables (S1).** A link row whose own scope is open but which names a record the viewer may not open is
+  dropped by the second check, so `access.mismatch` also occurs on ordinary reads.
+
+## 24. F-037 public feeds and consultation portal connectors (Proposal, plan stage)
+
+**Source:** F-037 spec (G2 approved 2026-12-05, `a241ec10b892`) and plan (`specs/037-public-feeds-and-consultation/plan.md`), ADR-F037-01 to ADR-F037-05, CR-F037-01 to CR-F037-06. **Status:** Proposal for G3. Labels **Source**, **Proposal**, **Observed** as in the plan. (Section 24: it takes the next free number after the base sections 15 to 23, which are F-023, F-041, F-052, F-018, F-021, F-025, F-026, F-024 and F-027; it was section 22 before the base merge of 11 Dec.)
+
+### 24.1 Context (delta)
+
+```text
+ F-044 / F-045 jobs (later, on F-012's background service)    F-047 console (later)    F-037 tests (now)
+                        \                                         |                       /
+                         +------------------ in process ---------+----------------------+
+                                             v
+                     connectors/public-sources  (no user; acts as the service; read only)
+                       CON-15 PublicFeedsPort              CON-16 ConsultationPortalPort
+                       settings: public-sources.simulation.json (mode, approved list, address, location)
+                                             |  Bearer service mock token, x-request-id; only public query values
+                                             v
+ simulated: feeds mock  http://127.0.0.1:3452  /directory, /policy  (SYS-013, seed sys-013, own listener)
+            portal mock http://127.0.0.1:3450  /gov                 (SYS-023, seed sys-023, own listener)
+            the token says which run is read; runs are held by F-002's run manager
+ sandbox: none exists (SIM-SBX-03)      live: refused (an approved public source, https, client only)
+                                             ^
+     scenario engine intake (F-043, through mock-control engine events):
+       directory.change, policy.publish -> SYS-013; user.action lodge-submission -> SYS-023
+       the engine gives the connector's identity a credential on the engine's own run (ADR-F037-05)
+     seeded hub user (by hand): POST /gov/submissions with their own mock credential
+```
+
+No BFF route and no web-app call are added (NFR-INT-06). Nothing writes to the hub (NFR-INT-04, NFR-INT-13).
+
+### 24.2 Containers of the started system (delta to §9.2)
+
+`scripts/local-system/system-definition.ts`: the readiness-only parts `mock-SYS-013` and `mock-SYS-023` are replaced by `public-feeds-mock` and `consultation-portal-mock` (ADR-F037-01). `startSimulationEnvironment` makes both mocks on its run manager (built, T026) and registers the engine intake of both on the environment's intake registry (built, T062); the two start parts are built (T027) and listen on the ports below. Each start part opens its mock's own loopback listener (ports 3452 and 3450; DEC-F037-MERGE-02 moved the feeds mock off 3448, which the F-041 SaaS mock holds, and DEC-F037-MERGE-01 moved the portal mock off 3449, which the F-027 reports mock holds), creates a run for its service persona (ADR-F037-02) and fails the start if the seed does not load. The shared mock-control router, request log and fault reply helper are not changed.
+
+### 24.3 Trust boundaries and data flows
+
+| Boundary | What crosses | Control |
+|---|---|---|
+| B1 caller → connector (in process) | source id, read position, receipt id | No token parameter; the credential comes from the factory; extra fields dropped (FR-010) |
+| B2 connector → feeds or portal mock (loopback HTTP; HTTPS to a real source in live) | `org`, `changedSince`, `since`, `status`, `limit`, `receiptId` (all `public`) | Approved list and parsed address before any call; contract validation; 1 MiB ceiling; payload-free diagnostics with duration and retry count; receipt id never logged |
+| B3 seeded user or engine → portal mock | lodging (`consultationItemId`, text) | A seeded user's credential, or the engine intake for the one mapped cast person; every other persona refused and logged (FR-006) |
+| B4 mocks → callers | directory changes (`general-personal` fields), policy items, consultations, receipts | Only credentials issued on a run of that seed (else 401); only the reading service persona (else 403, FR-023); probe sub-doors (CR-F037-02) |
+
+Flows: (1) directory read; (2) policy-items read; (3) open-consultations read; (4) receipt read; (5) lodging by a seeded user or the engine, and the refusal of the hub identity; (6) engine intake of directory changes and publications; (7) start. One request id travels connector → mock log (FR-018).
+
+### 24.4 Text sequences (each with its failure path)
+
+**S1 — read directory changes**
+
+```text
+Caller -> CON-15: readDirectoryChanges({sourceId: SYS-013-feeds-mock}, position{directory, org, since, seenAtSince})
+CON-15 -> CON-15: enabled? (mode simulated, location Australia) ; source approved? ; position valid? ; breaker ; limiter
+CON-15 -> Feeds mock: GET /directory/people?org&changedSince&limit=200 (Bearer feeds service token, x-request-id)
+Feeds mock -> Feeds mock: PF-01 persona check ; fault mode ; PF-02 select, sort, page ; feed mode adds its change
+Feeds mock --> CON-15: 200 {items, hasMore}
+CON-15 -> CON-15: validate each item ; drop seenAtSince ; drop and report duplicates ; reject and report malformed
+CON-15 --> Caller: FeedPage {items, nextPosition, hasMore, report}
+
+Failure paths:
+Source not on the list -> not_allowed source_not_approved; no request
+Mode live or sandbox, or location not Australia -> not_allowed connector_disabled; no request
+Future since, other feed's or organisation's position -> bad_data; no request
+401 / 403 -> unauthorised / forbidden; no position
+429 Retry-After <= 30 s -> wait, retry (2) within the 45,000 ms budget; else throttled; position unchanged
+No reply in 5,000 ms -> retry, then timeout; 503 -> retry, then unavailable; 3 failed reads -> breaker open 30,000 ms
+Whole reply invalid or > 1 MiB -> bad_data
+Every element rejected, or hasMore with an unchanged position -> bad_data no_progress; position unchanged
+```
+
+**S2 — read policy items** — as S1 with `GET /policy/items?since&limit`; consultations appear as `itemKind: consultation` with their own `itemId` (A-07). Failure paths as S1.
+
+**S3 — read open consultations**
+
+```text
+Caller -> CON-15: readOpenConsultations({sourceId})
+CON-15 -> Feeds mock: GET /policy/consultations?status=open
+Feeds mock --> CON-15: 200 {items: closesAt > simulated now}
+CON-15 --> Caller: {items, report}   (no position: a snapshot)
+
+Failure paths: as S1, without position rules. A consultation closing exactly now is not returned.
+```
+
+**S4 — read a submission receipt**
+
+```text
+Caller -> CON-16: readSubmissionReceipt({sourceId: SYS-023-portal-mock}, receiptId)
+CON-16 -> CON-16: enabled? ; approved? ; receiptId matches ^RCPT-[A-Z0-9]{8}$ ; breaker ; limiter
+CON-16 -> Portal mock: GET /gov/submissions/{receiptId} (Bearer portal service token, x-request-id)
+Portal mock --> CON-16: 200 SubmissionReceipt
+CON-16 --> Caller: {receiptId, lodgedAt, status, consultationItemId, consultationTitle}
+
+Failure paths:
+Unknown receipt -> 404 -> not_found ; malformed id -> bad_data, no request
+Throttled / slow / down -> throttled / timeout / unavailable ; receipt id never written to any log
+```
+
+**S5 — lodging, and the hub identity refused**
+
+```text
+Seeded hub user -> Portal mock: POST /gov/submissions {consultationItemId, text}
+  (own mock credential, x-request-id, Idempotency-Key)
+Portal mock -> Portal mock: log names ; PP-02 seeded user? ; PP-09 shape ; PP-08 marking ; PP-05 consultation known ; PP-06 same key?
+Portal mock --> User: 201 SubmissionReceipt (status received) ; log origin seeded_user
+Engine -> Portal mock intake: user.action lodge-submission (user, item)
+Portal mock intake: cast person in the mapping table, and the run's persona is that row's -> lodge as the mapped
+  hub user under PP-03 to PP-08 ; log origin scenario_engine
+
+Failure paths:
+CON-16 identity (or any other persona that is not a seeded user) -> POST -> 403 hub_identity_lodging_refused ;
+  log origin service_identity, test_persona or other_persona
+No, unknown or expired token -> 401 ; unknown consultation -> 404 ; missing marking -> 400
+Engine step for a user not in the mapping table -> 422 event_refused, nothing lodged
+```
+
+**S6 — engine intake into the feeds mock**
+
+```text
+Engine -> run manager: create the engine's own run for SYS-013
+Engine -> run manager: issueFixedPersonaCredential(MOCK-FEEDS-SERVICE-PERSONA) on that run (same for SYS-023)
+Engine -> Feeds mock intake: directory.change (role-change | move | departure, person, item) at simulated time S
+Feeds mock intake: the step's person is in the mapping table; the item, if named, is that person's
+Feeds mock -> run state: add the change at S (all or nothing)
+Engine -> Feeds mock intake: policy.publish (item, closes_at) at S -> add item at S with closesAt
+Test or caller -> ScenarioRun.connectorAccess() -> {systemId, runId, credential} (in process only)
+CON-15 read with that credential after S -> returns it ; read before S -> does not
+
+Failure paths:
+Wrong item kind, unknown person, or step person differs from the item's person -> 422 event_refused, nothing added
+Mock not running (the run has no state) -> the intake fails, 500, the engine records "target error" (F-043 FR-011) and nothing is added ;
+  a `down` fault on the run does not stop the intake, as for every F-043 mock (it stops the reads)
+Credential of another run -> reads that run only, never this one ; expired -> 401 ; the grant is never logged
+```
+
+**S7 — start**
+
+```text
+npm run start:local -> startSimulationEnvironment (makes both mocks, registers their intakes)
+  -> public-feeds-mock: listen 127.0.0.1:3452 ; create run (MOCK-FEEDS-SERVICE-PERSONA, sys-013)
+  -> consultation-portal-mock: listen 127.0.0.1:3450 ; create run (MOCK-PORTAL-SERVICE-PERSONA, sys-023) -> ready
+
+Failure paths: seed of another pack version -> run refused, start fails ; seed schema fails -> start fails ;
+  port in use -> that part fails and the start stops
+```
+
+### 24.5 Processing locations added by F-037
+
+| Component | Location | In Australia? |
+|---|---|---|
+| CON-15, CON-16 | the caller's process (workstation, CI; Azure Australia when hosted, F-011) | Yes |
+| Feeds and portal mocks | loopback, own listeners | Yes (synthetic only) |
+| Real public sources | unknown (OI-03); refused unless recorded Australia (FR-018; RF-F037-01) | Not recorded |
+
+### 24.6 Rollback (F-037)
+
+Revert the F-037 merge. This removes both connectors, both mocks, the settings file, the two fixed personas, the four probe sub-doors, the engine's credential grant, the two start parts and ports, and the generator extension. It restores the previous pack version, its seeds and the F-043 samples. The identity seed's previous review records still match the restored seed. No tenant, store or cloud resource is changed. A partial rollback (keep the pack, remove the connectors) is not supported: seeds and code move together.
+
+### 24.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/037-public-feeds-and-consultation/spec.md` | G2 approved | `a241ec10b892` |
+| `specs/037-public-feeds-and-consultation/plan.md` | plan stage | see G3 pack |
+| `specs/037-public-feeds-and-consultation/contracts/public-feeds-mock.openapi.yaml` | 1.0.0 | see G3 pack |
+| `specs/037-public-feeds-and-consultation/contracts/consultation-portal-mock.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 25. F-040 Azure integration services connector (proposal, plan stage)
+
+**Source:** `specs/040-azure-integration-services-connector/` (spec, changed at the plan gate and awaiting G2 again; plan, data model, contracts, ADR-F040-01 to ADR-F040-04). **Status:** Proposal for G3. Identifiers (operations, reasons, states, rules MSG and MSB, settings `CON22_*`) are those of the F-040 data model.
+
+### 25.1 Context (delta)
+
+```text
+ Hub service or test (no web-app route; no hub function uses CON-22 yet, FS O20)
+        | MessagingPort: publishToQueue, publishToTopic, receive, settle, listHeldAside, startWorkflow, health, capabilities
+        v
+ CON-22 connector (connectors/azure-integration)  -- as its own service identity (ADR-F040-04) --
+        |  record rule (hub-wide, General or Sensitive only)
+        |  data-class filter (SYS-020 data_classes: [] -> refuse every publish and workflow call; move no message)
+        v
+ simulated: messaging mock (loopback 3451)     sandbox (person; region, permission, limits recorded): SYS-020     live: refused
+                                                     |
+                                                     +-- listed workflow (ADR-F040-03) -- onward only as its approved row says
+```
+
+### 25.2 Containers and trust boundaries
+
+```text
++-------------------+  in-process  +-------------------------------+  HTTPS >= TLS 1.2, service token  +------------------------------+
+| Hub caller / test | -----------> | CON-22 connector              | --------------------------------> | Messaging mock :3451         |
+|                   | <----------- | port, mapping, filter, retry, | <-------------------------------- | queue, topic, subscription,  |
++-------------------+   results    | breaker, limiter (no state)   |   201/204/200/202 or error         | held-aside queue, DLQs,      |
+                                   +---------------+---------------+                                    | workflows; seed sys-020      |
+                                                   | token request                                      +--------------+---------------+
+                                                   v                                                                   ^
+                                   identity mock (client srih-sim-messaging, idtyp app, no role) / managed identity    |
+ Pack generator (data/synthetic, messaging-seed.ts) --seed sys-020 (pack version of config/pack.json)------------------+
+ answer key (tests only)        contract azure-integration-services.openapi.yaml read by connector AND mock
+```
+
+**Trust boundaries**
+
+1. Hub caller → connector: in-process; no token or user crosses it; the connector takes the service identity itself.
+2. Connector → SYS-020 or mock: network, HTTPS TLS ≥ 1.2, CON-22's own token for that audience (never logged). The record rule and data-class filter run before any send; with `data_classes: []` no hub data and no message crosses outwards. Only the four entity names and listed workflows are addressed; simulated addresses must be loopback.
+3. SYS-020 → workflow → onward systems (sandbox only): crossed only by workflows approved in ADR-F040-03; none today.
+4. Mock-control loopback (F-002), unchanged. Answer key: tests only.
+
+**Data flows**
+
+1. Publish: caller → connector (validate, record rule, filter, limiter) → `sendMessage` → 201 → `published`.
+2. Receive: connector → Peek-Lock (repeated up to `maxMessages`) → valid body → `messages`; a second copy → Delete + `duplicates`; invalid body → `malformed`, then forward to the held-aside queue + Delete while `general` is approved, otherwise Unlock after the loop.
+3. Settle: Delete (`done`) or Unlock (`give_back`); at the maximum delivery count the service moves the message to its dead-letter sub-queue.
+4. List held aside: Peek-Lock everything in the three dead-letter sub-queues and the held-aside queue, then Unlock all; reasons mapped; nothing deleted or resent.
+5. Workflow: listed name only → trigger with tracking id → 202 run reference.
+
+### 25.3 Processing locations
+
+See section 3 (rows for `connectors/azure-integration`, `mocks/azure-integration`, SYS-020). SYS-020's region is a placeholder; sandbox is refused until a person records one of the four Australian regions (F-040 FR-011).
+
+### 25.4 Text sequences (each with its failure path)
+
+**S1 — publish, with the catalogue as it stands (fail closed)**
+
+```text
+Caller -> CON-22: publishToQueue(message M, request id R)
+CON-22 -> CON-22: validate M (kinds, patterns, <= 1,024 bytes)        [fail: bad_data, 0 calls]
+CON-22 -> CON-22: record rule: hub-wide, General or Sensitive          [fail: forbidden record_scope_not_allowed, 0 calls]
+CON-22 -> CON-22: filter with SYS020_APPROVED_DATA_CLASSES = []        => nothing approved
+CON-22 -> Caller: forbidden (no_approved_data_class: SYS-020); mock request log unchanged
+```
+
+**S2 — publish with a test-only approved class (tests only), timeout and retry**
+
+```text
+Caller -> CON-22: publishToQueue(M, R)   [factory built with testOnlyApprovedClasses ["general"], simulated mode only]
+CON-22 -> limiter: acquire                                              [over limit: wait within budget; else throttled]
+CON-22 -> identity mock: client_credentials (srih-sim-messaging, scope <audience>/.default) => CON-22 app token
+Failure (token refused or identity mock down): unauthorised / unavailable; 0 vendor calls
+CON-22 -> Mock: POST /srih-hub-events/messages (BrokerProperties.MessageId M.id, x-ms-client-request-id R) => 201
+CON-22 -> Caller: published
+Failure (slow 10 s): attempt ends at 3,000 ms -> wait 400 ms ±20% -> attempt -> wait 800 ms ±20% -> attempt -> timeout (outcome_unknown)
+  Caller -> CON-22: publishToQueue(M, R2) again -> Mock: 201, duplicate detection keeps one copy (MSG-02)
+Failure (429 Retry-After 30 > budget): throttled at once, 1 call
+Failure (400 / 403): bad_data / forbidden at once, 1 call (IA-09)
+Failure (503 x3): unavailable; after 5 such operations breaker open 30 s -> unavailable (circuit_open), 0 calls
+```
+
+**S3 — receive with a malformed message and a second copy (test-only `general` is approved)**
+
+```text
+Caller -> CON-22: receive(from queue, max 20, alreadyReceived [finished ids], inHand [id + sequence number])
+CON-22 -> Mock: POST /srih-hub-events/messages/head?timeout=1        => 201 MSG-0001, seq 1, lock L1
+CON-22 -> Mock: POST .../messages/head                               => 201 MSG-FAULT-MALFORMED, seq 2, lock L2, body not valid
+CON-22 -> Mock: POST /srih-held-aside/messages (id HELD-Q-2, srih-original-message-id, srih-held-reason: malformed, same bytes) => 201
+CON-22 -> Mock: DELETE .../messages/MSG-FAULT-MALFORMED/L2           => 200   (malformed += {heldAside: true})
+CON-22 -> Mock: ... the other queue messages ...
+CON-22 -> Mock: POST .../messages/head                               => 201 MSG-0001, ANOTHER sequence number, lock L9 (second copy)
+CON-22 -> Mock: DELETE .../messages/MSG-0001/L9                      => 200   (duplicates += MSG-0001; seq 1 stays locked)
+CON-22 -> Mock: POST .../messages/head                               => 204   (stop)
+CON-22 -> Caller: {messages [...], duplicates [MSG-0001], malformed [MSG-FAULT-MALFORMED], invalidReplies 0}
+
+Unless `general` is approved (the catalogue as it stands approves nothing): no send and no delete for the malformed message; its lock is held until the loop ends,
+  then PUT (unlock) => malformed {heldAside: false}; at the maximum delivery count the service dead-letters it
+Failure (forward fails): unlock after the loop => malformed {heldAside: false}; never deleted
+Failure (a later call fails after retries): success with what was already received, plus interruptedBy; nothing received -> the failure
+Failure (bad_data mode): reply not valid -> invalidReplies += 1, the receive goes on
+Redelivery (same sequence number as one in hand): returned in messages again, not deleted
+```
+
+**S4 — settle, too many deliveries, list held aside**
+
+```text
+Caller -> CON-22: settle(queue, MSG-0003, L, give_back)  -> Mock: PUT .../MSG-0003/L => 200 (DeliveryCount n)
+... repeated: given back with DeliveryCount at the maximum (10), the mock moves MSG-0003 to srih-hub-events/$DeadLetterQueue (MaxDeliveryCountExceeded)
+Caller -> CON-22: listHeldAside(50)
+CON-22 -> Mock: POST /srih-hub-events/$DeadLetterQueue/messages/head => 201 MSG-0003, lock L1 ; again => 204
+CON-22 -> Mock: POST /srih-hub-events-topic/subscriptions/srih-hub-events-sub/$DeadLetterQueue/messages/head => 204
+CON-22 -> Mock: POST /srih-held-aside/messages/head => 201 HELD-Q-2 (original MSG-FAULT-MALFORMED), lock L2 ; again => 204
+CON-22 -> Mock: POST /srih-held-aside/$DeadLetterQueue/messages/head => 204
+CON-22 -> Mock: only now, unlock all: PUT .../$DeadLetterQueue/messages/MSG-0003/L1 => 200 ; PUT /srih-held-aside/messages/HELD-Q-2/L2 => 200
+CON-22 -> Caller: {items [{MSG-0003, too_many_deliveries, queue}, {MSG-FAULT-MALFORMED, malformed, held_aside_queue}], truncated false, unlisted 0}
+Failure (unknown DeadLetterReason): item not listed, counted in unlisted; never deleted
+Failure (a later read fails): the items already read plus interruptedBy; their locks are given back; nothing deleted
+Failure (down on the first read): unavailable after capped retries; nothing deleted
+```
+
+**S5 — start a workflow**
+
+```text
+Caller -> CON-22: startWorkflow("srih-sim-event-relay", M, R)
+CON-22 -> CON-22: name in CON22_ENABLED_WORKFLOWS?                    [no: forbidden workflow_not_enabled, 0 calls]
+CON-22 -> CON-22: filter (as S1/S2)                                    [no approved class: forbidden, 0 calls]
+CON-22 -> Mock: POST /workflows/srih-sim-event-relay/triggers/manual/paths/invoke (x-ms-client-tracking-id M.id) => 202, x-ms-workflow-run-id W
+CON-22 -> Caller: {runReference W, duplicate false}
+Failure (repeat M.id): 202, first W, x-srih-duplicate true -> {W, duplicate true}; no second run
+Failure (listed name unknown to the target): 404 -> not_found
+Failure (time-out, 429, 502, 503, 504, 400, 403, breaker and request limit): as in S2, with the same tracking id on every retry;
+  a time-out is outcome_unknown and the real trigger may start a second run
+```
+
+**S6 — mode selection and start**
+
+```text
+start:local -> system definition: part messaging-mock (replaces mock-SYS-020)
+messaging-mock -> seed loader: sys-020.json; packVersion == pack.json?   [no: refuse to start; start:local exits unsuccessfully]
+messaging-mock -> MSG-10: seed fits the schema; every item hub-wide, General or Sensitive?   [no: refuse to start]
+createMessagingConnector(settings): CON22_MODE
+  simulated -> address and token URL must be loopback [else refused]; location "Australia"
+  sandbox   -> require a tokenSource, service host suffixes, location in {australiaeast, australiasoutheast, australiacentral, australiacentral2}, PERMISSION_APPROVED, LIMITS_APPROVED
+               [any missing: refused, naming each]
+  live      -> refused (selectConnectorMode)
+  testOnlyApprovedClasses with mode != simulated -> refused
+```
+
+### 25.5 Rollback (F-040)
+
+Revert the F-040 merge: removes the connector, the mock and its start part (the generic `mock-SYS-020` part returns), the generator modules and answer-key entries and CON-22's client in the identity mock, and restores the previous pack version and its 25 seeds (`npm run generate` to confirm). No hub table, cloud resource or data migration exists.
+
+### 25.6 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/040-azure-integration-services-connector/plan.md` | plan stage | see G3 pack |
+| `specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml` | 1.0.0 | see G3 pack |

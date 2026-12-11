@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SRIH Identity Mock (stands in for SYS-001 Microsoft Entra ID)
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     Test-only mock of the Entra ID sign-in endpoints (OpenID Connect, authorization code flow with PKCE)
     and of the Microsoft Graph v1.0 directory reads CON-01 uses. Simulated mode only; never deployed to a
@@ -167,13 +167,17 @@ paths:
     post:
       tags: [sign-in]
       operationId: redeemToken
-      summary: Token endpoint (authorization_code with PKCE for the web app; client_credentials for CON-01)
+      summary: Token endpoint (authorization_code with PKCE for the web app; client_credentials for CON-01 and CON-22)
       description: >-
         authorization_code: checks code, redirect_uri and code_verifier; returns an access token for the
         backend audience and an ID token, both signed RS256 with a MOCK-KEY- key and carrying
         "simulated": true, oid, tid, groups, name, preferred_username. client_credentials: authenticates
         the CON-01 service identity with the client credential held in the local vault stand-in and
-        returns an application token with the role Directory.Read.All. refresh_token is
+        returns an application token with the role Directory.Read.All. The same grant also authenticates,
+        where the mock is started with it (F-040, ADR-F040-04), the messaging connector's own client
+        srih-sim-messaging for exactly one of two scopes, https://servicebus.azure.net/.default or
+        https://logic.azure.com/.default, and returns an application token for that audience with no role
+        and no scp; any other or missing scope is 400 invalid_scope. refresh_token is
         not supported (returns invalid_grant), so MSAL asks the user to sign in again (listed in
         mock-specification-identity.md).
       security: []
@@ -623,7 +627,7 @@ components:
       additionalProperties: false
       required: [error, error_description, timestamp, trace_id, correlation_id]
       properties:
-        error: {type: string, enum: [invalid_request, invalid_client, invalid_grant, unauthorized_client, unsupported_grant_type, access_denied, temporarily_unavailable, server_error]}
+        error: {type: string, enum: [invalid_request, invalid_client, invalid_grant, unauthorized_client, unsupported_grant_type, invalid_scope, access_denied, temporarily_unavailable, server_error]}
         error_description: {type: string, maxLength: 512}
         error_codes: {type: array, maxItems: 4, items: {type: integer, enum: [50020, 50034, 50057, 70008, 7000215, 90002]}}
         timestamp: {type: string, format: date-time}

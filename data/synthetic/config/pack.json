@@ -1,7 +1,7 @@
 {
   "packId": "srih-local-pack",
   "packKind": "local",
-  "packVersion": "2.19.0",
+  "packVersion": "2.22.0",
   "fixedSeed": "2026-12-01",
   "calendarAnchorT": "2026-12-01",
   "timelineAnchor": "T",

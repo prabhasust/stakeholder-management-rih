@@ -72,6 +72,8 @@ describe("FR-023 answer-key audit completeness", () => {
     const allowedFieldsIn = (path: string): string[] => {
       if (path.endsWith("pack.json")) return ["interactionType"];
       if (path.endsWith("sys-018.json")) return ["agreedAnswer", "sourceReferences"];
+      // F-027: `interactionType` is a column of the report's Interactions table, as the dataset names it (reports-seed.schema.json).
+      if (path.endsWith("sys-008.json")) return ["interactionType"];
       return [];
     };
     for (const runtimeFile of [...runtimeFiles, ...seedFiles]) {

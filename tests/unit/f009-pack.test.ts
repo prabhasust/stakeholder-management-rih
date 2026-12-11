@@ -212,7 +212,9 @@ describe("TS-F009-GEN-04 the FR-020 additions and seed items (FR-020, FR-024, SY
         expect(record.scope, `${name} ${record.itemId}`).toBeTruthy();
         expect(record.sensitivity, `${name} ${record.itemId}`).toBeTruthy();
         expect(record.responsiblePersonId, `${name} ${record.itemId}`).toBeTruthy();
-        expect(record.permittedViewers?.length, `${name} ${record.itemId}`).toBeGreaterThan(0);
+        // F-027 (CR-F027-08 A): a restricted plant row of the reports seed names no viewer on purpose, so no fixed user sees it.
+        if (record.mockSeedForm.plant === "RESTRICTED-ROW") expect(record.permittedViewers, `${name} ${record.itemId}`).toEqual([]);
+        else expect(record.permittedViewers?.length, `${name} ${record.itemId}`).toBeGreaterThan(0);
       }
     }
   });

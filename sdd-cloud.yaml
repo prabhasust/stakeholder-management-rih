@@ -38,6 +38,18 @@ stage_classes:
     - "retry:fix-2"
     - "retry:reverify-2"
     - "retry:converge-2"
+    - "retry:round3-needed"          # DEC-SDDC-PR80-01: below 80% of tasks ticked, a third set of
+    - "retry:round3"                 # build rounds. A retry of any step in this block re-runs the
+    - "retry:below-80-accepted"      # whole block, which builds (the workflow's own comment), so
+    - "retry:round3-build"           # each is heavy, as round 2's are (T102)
+    - "retry:build-rounds-3"
+    - "retry:another-round-3"
+    - "retry:implement-3"
+    - "retry:verify-3"
+    - "retry:repair-3"
+    - "retry:fix-3"
+    - "retry:reverify-3"
+    - "retry:pr-ready"
     - "retry:review-pr"              # the pr review runs the full test suite once
   light:
     - specify

@@ -279,6 +279,80 @@ steps:
         input:
           args: "Feature {{ inputs.feature_id }}. Non-interactive; report and append tasks as usual."
 
+  # DEC-SDDC-PR80-01 (product owner, 11 Dec 2026): no pr gate below 80% of the tasks ticked. Below
+  # it, a third set of build rounds runs; if the feature is still below 80%, pr-ready fails the run,
+  # so a person sees it as failed and no pr gate is raised. A retry re-runs this whole block (the
+  # engine resumes a nested step by re-running its parent's body), so it builds again, unless a
+  # person recorded why the gate may open below 80% (sdd pr-ready --below-80 -m), which skips the
+  # rounds. Checked with Spec Kit 0.12.11 on a shell-only copy of this block (11 Dec 2026).
+  - id: round3-needed
+    type: shell
+    continue_on_error: true
+    run: 'python3 "$SDD_HOME/tools/sdd.py" open-tasks {{ inputs.feature_id }} --at-least 80'
+
+  - id: round3
+    type: if
+    condition: "{{ steps.round3-needed.output.exit_code != 0 }}"
+    then:
+      - id: below-80-accepted
+        type: shell
+        continue_on_error: true
+        run: 'python3 "$SDD_HOME/tools/sdd.py" pr-ready {{ inputs.feature_id }} --accepted'
+
+      - id: round3-build
+        type: if
+        condition: "{{ steps.below-80-accepted.output.exit_code != 0 }}"
+        then:
+          - id: build-rounds-3
+            type: do-while
+            max_iterations: 5
+            condition: "{{ steps.another-round-3.output.exit_code == 0 }}"
+            steps:
+              - id: implement-3
+                command: speckit.implement
+                integration: "{{ inputs.integration }}"
+                input:
+                  args: >-
+                    Feature {{ inputs.feature_id }}. Follow prompts/implement-guardrails.md (in the repository root, not under governance/).
+                    If asked whether to proceed with incomplete checklists, answer yes: any
+                    open items were reviewed and accepted at the human gate.
+                    Before you finish, run the implement list in prompts/author-self-check.md (in the repository root, not under governance/) and fix what it finds.
+
+              - id: verify-3
+                type: shell
+                continue_on_error: true
+                timeout: 3600
+                run: >-
+                  mkdir -p .sdd-verify &&
+                  ( {{ inputs.test_cmd | default('true') }} ) > .sdd-verify/verify.log 2>&1;
+                  rc=$?; echo $rc > .sdd-verify/verify.exit; exit $rc
+
+              - id: repair-3
+                type: if
+                condition: "{{ steps.verify-3.output.exit_code != 0 }}"
+                then:
+                  - id: fix-3
+                    type: prompt
+                    integration: "{{ inputs.integration }}"
+                    prompt: "Feature {{ inputs.feature_id }}. Verification failed. Follow prompts/fix-failures.md (in the repository root, not under governance/)."
+                  - id: reverify-3
+                    type: shell
+                    continue_on_error: true
+                    timeout: 3600
+                    run: >-
+                      mkdir -p .sdd-verify &&
+                      ( {{ inputs.test_cmd | default('true') }} ) > .sdd-verify/verify.log 2>&1;
+                      rc=$?; echo $rc > .sdd-verify/verify.exit; exit $rc
+
+              - id: another-round-3
+                type: shell
+                continue_on_error: true
+                run: 'python3 "$SDD_HOME/tools/sdd.py" another-round {{ inputs.feature_id }}'
+
+      - id: pr-ready
+        type: shell
+        run: 'python3 "$SDD_HOME/tools/sdd.py" pr-ready {{ inputs.feature_id }}'
+
   - id: review-pr
     type: prompt
     integration: "{{ inputs.integration }}"

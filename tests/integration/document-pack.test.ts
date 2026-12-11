@@ -13,6 +13,7 @@ import { canonicalJson, hashCanonicalJson } from "../../data/synthetic/canonical
 import { layoutDocuments, type LaidDocument } from "../../data/synthetic/document-layout";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { PUBLIC_SOURCE_KINDS } from "../helpers/public-sources-data";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, type Row, type SeedRecord } from "../support/register-pack";
 
 const GENERATED = "data/synthetic/generated";
@@ -24,6 +25,15 @@ const FOUR_MB = 4_194_304;
 /** The base's pack items (2.16.0): their count and a digest of every item's own hash, in order (the "hash list" of TS-31). */
 const EARLIER_ITEM_COUNT = 2071;
 const EARLIER_ITEMS_DIGEST = "9922cd38e153aa29dce656ef5a4bef61a67b0591c26976886ad9fd2896d5a04d";
+/**
+ * F-027, merged with the base after F-024, changes two earlier items of its own: it re-points PLANT-ACCESS-018 to its
+ * viewers (DEC-F027-03) and appends the FILTER-014 marker to one interaction's private note (DEC-F027-01). The digest is
+ * taken without those two changes: PLANT-ACCESS-018 left out and the marker dropped. The base pack (F-024's own, which
+ * gives EARLIER_ITEMS_DIGEST as written) gives this same digest the same way, so every other earlier item is unchanged.
+ */
+const F027_REPOINTED_ITEM = "PLANT-ACCESS-018";
+const F027_MARKER = " OPINION-MARKER-CON10-014";
+const EARLIER_ITEMS_DIGEST_WITHOUT_F027 = "4c4e0a76fc3e979a314890c7d00ddcf849b9960bbb3f9023ce0501977c52814b";
 
 const UPLOAD_CASES = [
   "UPL-DOCX-OK", "UPL-XLSX-OK", "UPL-PPTX-OK", "UPL-PDF-OK", "UPL-TXT-OK", "UPL-EXACT-4MB", "UPL-OVER-4MB", "UPL-EMPTY",
@@ -279,8 +289,14 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
   it("syn_chk_02 every earlier pack item is as it was, in order: 2,071 items and their hashes", () => {
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: Array<{ itemId: string }> };
     expect(pack.items.length).toBeGreaterThan(EARLIER_ITEM_COUNT);
-    const lines = pack.items.slice(0, EARLIER_ITEM_COUNT).map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
-    expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST);
+    const earlier = pack.items.slice(0, EARLIER_ITEM_COUNT);
+    // The re-pointed item keeps its place; only its viewers changed (F-027).
+    expect(earlier.some((item) => item.itemId === F027_REPOINTED_ITEM)).toBe(true);
+    const withoutF027 = earlier
+      .filter((item) => item.itemId !== F027_REPOINTED_ITEM)
+      .map((item) => JSON.parse(JSON.stringify(item).replaceAll(F027_MARKER, "")) as { itemId: string });
+    const lines = withoutF027.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
+    expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027);
   });
 
   it("syn_chk_11 the pack stays within the schema item limit and the Local pack counts reconcile (npm run reconcile)", () => {
@@ -297,8 +313,12 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
 });
 
 describe("TS-31 safety and the writing audit (FR-030; SYN-SAF-01, SYN-SAF-06, SYN-SAF-09, SYN-SAF-10)", () => {
+  // F-037, merged with the base after F-024, appends its public-feed and consultation items after F-024's. They are not
+  // F-024's new items: they carry the simulation-domain addresses of F-037's officials, and F-037's own tests check them
+  // (public-sources-privacy, public-sources-content). So F-024's new items are the ones after the base's, without them.
   const newItems = () => (JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: Array<{ itemId: string; kind: string }>; syntheticPersons: never[] })
-    .items.slice(EARLIER_ITEM_COUNT);
+    .items.slice(EARLIER_ITEM_COUNT)
+    .filter((item) => !(PUBLIC_SOURCE_KINDS as readonly string[]).includes(item.kind));
 
   it("fr_030 every new item is marked simulated, safe, free of addresses and barred identifiers", () => {
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { syntheticPersons: never[] };

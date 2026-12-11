@@ -15,8 +15,8 @@ function validatorFor(table: (typeof TABLE_NAMES)[number]) {
 }
 
 describe("T-CM-01 canonical types and schemas list the same fields", () => {
-  it("holds the 25 tables of FS section 5.2, F-023's three that hang from a risk (CR-F023-01), F-021's one that hangs from a commitment (CR-F021-01) and F-024's two that hang from a document (CR-F024-01)", () => {
-    expect(TABLE_NAMES).toHaveLength(31);
+  it("holds the 25 tables of FS section 5.2, F-023's three that hang from a risk (CR-F023-01), F-021's one that hangs from a commitment (CR-F021-01), F-024's two that hang from a document (CR-F024-01) and F-027's saved views (CR-F027-01)", () => {
+    expect(TABLE_NAMES).toHaveLength(32);
   });
 
   it.each(TABLE_NAMES)("%s: the schema fields equal the type's field list", (table) => {

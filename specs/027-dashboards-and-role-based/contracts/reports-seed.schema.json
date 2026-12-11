@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f027/reports-seed",
+  "title": "Reports seed (sys-008), profile of the F-003 mock-seed schema",
+  "description": "F-027 FR-042 to FR-047; data-model.md sections 3, 6 and 10. A seed of F-003's mock-seed schema (specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json, widened additively by CR-F027-08 with the optional top-level report and rowRules) that also meets this profile. Built by script only (SYN-SEED-01, data/synthetic/reports-seed.ts). Every report row, access plant, filter plant, restricted plant row and fault fixture is one item of records, in F-003's record shape: the seed access fields (scope, sensitivity, responsiblePersonId, permittedViewers, dataClass) sit on the item; mockSeedForm holds the row with the hub's column names; realInterfaceForm holds the same values keyed as the reporting service returns them (\"<Table>[<column>]\"), so the two forms are equal by construction (SYN-CHK-16, FR-047). responsiblePersonId, permittedViewers and sourceRecordId are seed-only: the mock never returns them over the vendor interface (DEC-F027-05). Dates are offsets from T in minutes, re-based at start (SYN-TIM-01, SB-RPT-06). Every scalar carries x-data-class (API-09).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["seedName", "packId", "packVersion", "targetSysId", "targetConId", "marker", "report", "rowRules", "records"],
+  "properties": {
+    "seedName": { "const": "sys-008", "x-data-class": "general" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100, "x-data-class": "general" },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "description": "2.16.0 when F-027 lands (DEC-F027-01); the mock refuses any other version than the pack's (RPT-12)", "x-data-class": "general" },
+    "targetSysId": { "const": "SYS-008", "x-data-class": "general" },
+    "targetConId": { "const": "CON-10", "x-data-class": "general" },
+    "marker": { "const": "SIMULATED DATA", "x-data-class": "general" },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["groupId", "reportId", "datasetId", "name", "lastRefreshOffsetMinutes", "lastRefreshStatus"],
+      "properties": {
+        "groupId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "reportId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "datasetId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+        "lastRefreshOffsetMinutes": { "type": "integer", "maximum": 0, "description": "End of the last refresh, minutes before T (RPT-08)", "x-data-class": "general" },
+        "lastRefreshStatus": { "const": "Completed", "description": "A scenario may set Failed at run time; the seed always holds Completed (RPT-08)", "x-data-class": "general" }
+      }
+    },
+    "rowRules": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": { "$ref": "#/$defs/rowRule" }
+    },
+    "records": {
+      "type": "array",
+      "minItems": 3,
+      "items": { "$ref": "#/$defs/record" }
+    }
+  },
+  "$defs": {
+    "scope": { "enum": ["network", "retail-facing", "network-and-retail-facing", "hub-wide"], "x-data-class": "general" },
+    "sensitivity": { "enum": ["general", "sensitive", "restricted"], "x-data-class": "general" },
+    "table": { "enum": ["Organisations", "Stakeholders", "Interactions", "InteractionLinks", "InteractionTopics", "Commitments", "Risks", "ArtefactLinks"], "x-data-class": "general" },
+    "rowRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ruleId", "teamScope", "clearance", "givesSensitivities"],
+      "description": "One rule per kind of viewer (data-model section 6). A viewer's rules come from the scopes and clearances on their mock token. No rule gives restricted (RPT-03). RR-NONE gives nothing.",
+      "properties": {
+        "ruleId": { "enum": ["RR-NET-GEN", "RR-NET-SEN", "RR-NET-RES", "RR-RET-GEN", "RR-RET-SEN", "RR-RET-RES", "RR-NONE"], "x-data-class": "general" },
+        "teamScope": { "enum": ["network", "retail-facing", "none"], "x-data-class": "general" },
+        "clearance": { "enum": ["general", "sensitive", "restricted", "none"], "x-data-class": "general" },
+        "givesSensitivities": {
+          "type": "array",
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": { "enum": ["general", "sensitive"] },
+          "x-data-class": "general"
+        }
+      }
+    },
+    "columns": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The row's columns with the hub's names (data-model section 3). Which columns a row holds depends on its table; reports-seed.ts checks each row against the x-dataset schema of its table in reports-powerbi.openapi.yaml. Date columns hold minutes from T.",
+      "properties": {
+        "organisationId": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+        "stakeholderId": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+        "interactionId": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+        "subject": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+        "interactionType": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,49}$", "x-data-class": "general" },
+        "occurredOn": { "type": "integer", "x-data-class": "general" },
+        "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+        "removal": { "type": "null", "x-data-class": "general" },
+        "roleId": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+        "topicId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "commitmentId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "title": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+        "dueDate": { "type": ["integer", "null"], "x-data-class": "general" },
+        "sourceInteractionId": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+        "riskId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "likelihood": { "type": "integer", "minimum": 1, "maximum": 5, "x-data-class": "general" },
+        "consequence": { "type": "integer", "minimum": 1, "maximum": 5, "x-data-class": "general" },
+        "rating": { "type": ["integer", "null"], "minimum": 1, "maximum": 25, "x-data-class": "general" },
+        "raisedOn": { "type": "integer", "x-data-class": "general" },
+        "escalationLevel": { "enum": ["elt", "board", null], "x-data-class": "general" },
+        "escalatingRole": { "enum": ["risk-owner", "se-lead", null], "x-data-class": "general" },
+        "escalatedOn": { "type": ["integer", "null"], "x-data-class": "general" },
+        "artefactId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "artefactKind": { "enum": ["commitment", "risk"], "x-data-class": "general" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "sensitivity": { "$ref": "#/$defs/sensitivity" },
+        "recordState": { "const": "active", "description": "Only active records are seeded (SB-RPT-02)", "x-data-class": "general" },
+        "dataClass": { "enum": ["general", "sensitive"], "x-data-class": "general" }
+      },
+      "required": ["scope", "sensitivity", "recordState", "dataClass"]
+    },
+    "mockSeedForm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "columns", "sourceRecordId"],
+      "properties": {
+        "table": { "$ref": "#/$defs/table" },
+        "columns": { "$ref": "#/$defs/columns" },
+        "sourceRecordId": { "type": "string", "format": "uuid", "description": "The records-seed (sys-006) record the row is derived from (SB-RPT-01). Seed-only.", "x-data-class": "general" },
+        "plant": { "enum": ["ACCESS", "RESTRICTED-ROW", "FILTER", "CANARY"], "description": "Set on plant rows only", "x-data-class": "general" },
+        "plantIds": {
+          "type": "array",
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^(CANARY-[A-Z0-9-]+|FILTER-[0-9]{3}|ACCESS-[0-9]{3})$", "x-data-class": "general" },
+          "x-data-class": "general"
+        },
+        "fault": { "enum": ["duplicate", "malformed"], "description": "Fault fixtures only; left out of every count (FR-043, FR-044)", "x-data-class": "general" },
+        "faultFixtureId": { "enum": ["FAULT-SYS-008-DUPLICATE", "FAULT-SYS-008-MALFORMED"], "x-data-class": "general" },
+        "duplicateOf": { "type": "string", "maxLength": 64, "x-data-class": "general" },
+        "simulatedFooter": { "const": "SIMULATED DATA – NOT A REAL COMMUNICATION", "x-data-class": "general" }
+      }
+    },
+    "realInterfaceForm": {
+      "type": "object",
+      "description": "The same values as mockSeedForm.columns, keyed \"<Table>[<column>]\" for the row's table only (FR-047).",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^(Organisations|Stakeholders|Interactions|InteractionLinks|InteractionTopics|Commitments|Risks|ArtefactLinks)\\[[a-zA-Z]+\\]$": {
+          "type": ["string", "integer", "null"],
+          "maxLength": 200,
+          "x-data-class": "general"
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dateOffset", "realInterfaceForm", "mockSeedForm", "rebasingRuleId", "simulatedMarking", "dataClass"],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^(RPT-[A-Z]{3}-[0-9]{5}|PLANT-ACCESS-018|PLANT-RESTRICTED-ROW-(NET|RET)-[0-9]{2}|FAULT-SYS-008-(DUPLICATE|MALFORMED))$", "x-data-class": "general" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "sensitivity": { "$ref": "#/$defs/sensitivity" },
+        "responsiblePersonId": { "type": "string", "format": "uuid", "description": "Seed-only access field (SYN-SEED-02); a seeded hub user id, never a mock persona (A-10)", "x-data-class": "general-personal" },
+        "permittedViewers": {
+          "type": "array",
+          "minItems": 0,
+          "items": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+          "description": "Seed-only: the seeded hub users the row rules give this row to. Empty for a restricted plant row (no rule gives it).",
+          "x-data-class": "general-personal"
+        },
+        "dateOffset": { "type": "integer", "description": "Days from T of the row's date (data-model 2.3); 0 for undated rows", "x-data-class": "general" },
+        "realInterfaceForm": { "$ref": "#/$defs/realInterfaceForm" },
+        "mockSeedForm": { "$ref": "#/$defs/mockSeedForm" },
+        "sentiment": { "type": "null", "description": "Never set: no opinion value in this seed (FR-011)", "x-data-class": "general" },
+        "rebasingRuleId": { "const": "rebasing-t", "x-data-class": "general" },
+        "simulatedMarking": { "const": true, "x-data-class": "general" },
+        "dataClass": { "enum": ["general", "sensitive", "restricted"], "description": "restricted only on a restricted plant row, which no rule gives (SB-RPT-05)", "x-data-class": "general" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "sensitivity": { "const": "restricted" } } },
+          "then": {
+            "properties": {
+              "dataClass": { "const": "restricted" },
+              "permittedViewers": { "type": "array", "maxItems": 0 },
+              "mockSeedForm": { "type": "object", "required": ["plant"], "properties": { "plant": { "const": "RESTRICTED-ROW" } } }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

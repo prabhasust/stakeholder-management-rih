@@ -3,6 +3,7 @@
 // scenario run, so two scenario runs never share a clock, a fault or an item (FR-015).
 import { randomUUID } from "node:crypto";
 import type { EngineEvent } from "../shared/engine-event";
+import { FEEDS_SERVICE_PERSONA_ID, PORTAL_SERVICE_PERSONA_ID } from "../shared/persona";
 import { buildContentGuard, type ContentGuard } from "./content-guard";
 import { assertSimulated } from "./environment-guard";
 import { resolveAction, targetFor } from "./event-catalogue";
@@ -28,6 +29,22 @@ import type {
 const ENGINE_PERSONA = "MOCK-TEST-PERSONA";
 const DEFAULT_REPLY_TIMEOUT_MS = 15_000;
 const TERMINAL: readonly RunState[] = ["finished", "abandoned", "stopped"];
+
+/**
+ * F-037 (CR-F037-06, ADR-F037-05): the reading identity of the two public-source connectors, by the system whose mock
+ * run it is given a credential on. The connector can then read what a step played into that run.
+ */
+const CONNECTOR_PERSONAS: Record<string, string> = {
+  "SYS-013": FEEDS_SERVICE_PERSONA_ID,
+  "SYS-023": PORTAL_SERVICE_PERSONA_ID,
+};
+
+/** A credential for a connector's own identity on one engine mock run. It works on that run only. */
+export interface ConnectorGrant {
+  systemId: string;
+  runId: string;
+  credential: string;
+}
 
 /** The run's state does not allow what was asked (HTTP 409). */
 export class RunConflictError extends Error {}
@@ -70,6 +87,8 @@ export class ScenarioRun {
   private readonly ordered: PreparedStep[];
   private readonly entries: Array<RunLogEntry | undefined>;
   private readonly handles = new Map<string, MockRunHandle>();
+  /** Never written to the run log, the report or any reply of the engine (ADR-F037-05); only `connectorAccess()` hands them out. */
+  private readonly connectorGrants: ConnectorGrant[] = [];
   private readonly requestIdentifiers: Record<string, string> = {};
   private readonly faultedSystems = new Map<string, MockRunHandle>();
   private readonly abort = new AbortController();
@@ -175,6 +194,15 @@ export class ScenarioRun {
 
   public mockRuns(): ReadonlyMap<string, MockRunHandle> {
     return this.handles;
+  }
+
+  /**
+   * In process only: the credentials the engine gave a connector's service identity on the mock runs it made (one for
+   * each SYS-013 run, one for each acting user's SYS-023 run). A caller points the connector's credential source at one.
+   * Each is valid on its own run and nowhere else.
+   */
+  public connectorAccess(): readonly ConnectorGrant[] {
+    return this.connectorGrants.map((grant) => ({ ...grant }));
   }
 
   /** Entries for the steps handled so far, in file order. */
@@ -381,8 +409,19 @@ export class ScenarioRun {
     const existing = this.handles.get(key);
     if (existing) return existing;
     const handle = await this.client.createRun(personaId, seedForSystem(systemId), systemId);
-    if (handle) this.handles.set(key, handle);
+    if (handle) {
+      this.handles.set(key, handle);
+      this.grantConnectorAccess(handle);
+    }
     return handle;
+  }
+
+  /** A run for SYS-013 or SYS-023 also gets a credential for that system's connector identity, issued on that run alone. */
+  private grantConnectorAccess(handle: MockRunHandle): void {
+    const personaId = CONNECTOR_PERSONAS[handle.systemId];
+    if (personaId === undefined) return;
+    const issued = this.environment.manager.issueFixedPersonaCredential(handle.runId, personaId);
+    if (issued) this.connectorGrants.push({ systemId: handle.systemId, runId: handle.runId, credential: issued.credential });
   }
 
   /** Sets the simulated time on every mock run of this scenario run before the event (FR-005). */

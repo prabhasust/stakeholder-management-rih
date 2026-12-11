@@ -1,7 +1,7 @@
 // F-051 (FR-030): the theme answer key. For each case and the seeded user who tests it, what Home, the header and the
 // count read must show, worked out under F-006's rule (access-answer-key.ts `userSeesRecord`) from the records seed.
 // Test material only: never loaded into the hub, the web bundle or a mock.
-import { ROLE_RIGHTS } from "../../packages/access-model/role-rights";
+import { grantCoversTable, ROLE_RIGHTS } from "../../packages/access-model/role-rights";
 import { allowedItemKeys, type HubRoleId, type NavigationSettingRow } from "../../packages/navigation-catalogue";
 import { userSeesRecord } from "./access-answer-key";
 import { familiesUser, type FamiliesPlan, type FamiliesProfileKey } from "./families-items";
@@ -46,7 +46,9 @@ const MERGED_PAGES = ["stakeholders", "organisations", "interactions"];
 
 /** Whether any of the user's roles may create business records, by F-006's rights table. */
 export function mayCreateRecords(user: { roles: readonly string[] }): boolean {
-  return user.roles.some((role) => ROLE_RIGHTS[role as keyof typeof ROLE_RIGHTS]?.create.some((grant) => grant.kindClass === "business"));
+  // A grant about one table only (saved views, F-027) says nothing about creating business records.
+  return user.roles.some((role) => ROLE_RIGHTS[role as keyof typeof ROLE_RIGHTS]?.create
+    .some((grant) => grant.kindClass === "business" && grantCoversTable(grant, undefined)));
 }
 
 const HOME_ROWS =["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks"] as const;

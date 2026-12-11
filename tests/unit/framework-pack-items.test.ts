@@ -18,6 +18,7 @@ import { createRelationshipItems } from "../../data/synthetic/relationship-items
 import { createCommitmentItems } from "../../data/synthetic/commitment-items";
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { hubUsers } from "../support/register-pack";
+import { publicSourcePackItems } from "../helpers/public-sources-data";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -96,8 +97,15 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
     // those (FR-032; F-018 merged first, so F-021's items follow its capture cases). F-025 then appends its assessments,
     // owner assignments and the interactions its stale cases need, last again (F-021 merged first). F-026 then adds its
-    // 22 accountability cases, last again (FR-018, SYN-SEED-01; F-025 merged first).
+    // 22 accountability cases, last again (FR-018, SYN-SEED-01; F-025 merged first). F-037 then adds its public-feed and
+    // consultation items, last again (SYN-SEED-01; F-024 and F-027 merged first); they are the items of the four new kinds.
+    // F-040 adds its 24 messaging items after all of those (F-037 merged first), again last.
     const everyPackItem = builtLocalPack().pack.items;
+    expect(everyPackItem.slice(-24).map((item) => item.kind)).toEqual([
+      ...Array<string>(6).fill("hub-event-record"), ...Array<string>(18).fill("hub-event-message"),
+    ]);
+    const publicSourceIds = publicSourcePackItems().map((item) => item.itemId);
+    expect(everyPackItem.slice(-24 - publicSourceIds.length, -24).map((item) => item.itemId)).toEqual(publicSourceIds);
     const accountabilityIds = createAccountabilityItems(hubUsers() as never).map((item) => item.itemId);
     // F-024 then appends its document items (files, their labels and audit events, and the hub records), last again; they
     // all follow F-026's accountability items (F-025 and F-026 merged first).

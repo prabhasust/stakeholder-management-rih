@@ -43,6 +43,8 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_calendarreadpoints: "business",
   srih_capturerates: "business",
   srih_waitingattachments: "business",
+  // F-027: saved list views, owner-only (RS-21).
+  srih_personalviews: "business",
   // F-014 (T014): the register's owner assignments, which the records seed now holds.
   srih_relationshipassignments: "business",
   srih_stakeholdergroups: "configuration",
