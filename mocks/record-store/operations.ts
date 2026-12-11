@@ -3,6 +3,7 @@
 // the HTTP layer sends it. RS-09 and RS-10 apply to every route here; RS-11 and RS-12 to writes.
 import { canSeeRow, isColumnHiddenFrom } from "./access-rules";
 import { isOwnerOnlyTable, prepareOwnedCreate, refuseOwnedChange, refuseOwnedDelete } from "./capture-owner-rule";
+import { refuseUserWriteOfLog } from "./ai-suggestion-user-rule";
 import { alternateKeyOf, columnNamesOf, idColumnOf } from "./columns";
 import { malformedPage, pageSizeForFault, withDuplicateRow } from "./faults";
 import {
@@ -254,6 +255,9 @@ function changeRecord(context: OperationContext, row: StoredRow, body: ColumnVal
 
 /** writeRecord: create (`If-None-Match: *`), change (`If-Match`) or archive (`statecode` 1). */
 export function writeRecord(context: OperationContext, entitySet: string, id: string, body: ColumnValues): Reply {
+  // RS-28a first: a user token never writes the AI Suggestion log, whatever the role or the record.
+  const logRefusal = refuseUserWriteOfLog(context.store, entitySet, id);
+  if (logRefusal) return logRefusal;
   if (headerText(context.headers["if-none-match"]) === "*") return createRecord(context, entitySet, id, body);
   // RS-21 before the row is looked for: no user changes these rows, whether or not they can see one.
   const appendOnly = refuseUpdateOfAppendOnly(entitySet);
@@ -264,6 +268,8 @@ export function writeRecord(context: OperationContext, entitySet: string, id: st
 
 /** deleteRecord: kept because the real interface has it; CON-08 never calls it. Audited (FR-028). */
 export function deleteRecord(context: OperationContext, entitySet: string, id: string): Reply {
+  const logRefusal = refuseUserWriteOfLog(context.store, entitySet, id);
+  if (logRefusal) return logRefusal;
   const unprivileged = refuseDeleteByPrivilege(entitySet);
   if (unprivileged) return unprivileged;
   const row = findVisibleRow(context, entitySet, id);

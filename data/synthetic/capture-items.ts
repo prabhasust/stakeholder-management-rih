@@ -27,7 +27,8 @@ const MINUTE = 60_000;
 const DEFAULT_START_MINUTE = 600;
 const DEFAULT_DURATION = 60;
 
-const sharedIdentityOf = (kind: "email" | "calendar-event", identity: string) => createHash("sha256").update(`${kind}:${identity}`).digest("hex");
+// F-020 (T015) reads three of this file's helpers to make capture items for the pack's own sources; they are exported, not changed.
+export const sharedIdentityOf = (kind: "email" | "calendar-event", identity: string) => createHash("sha256").update(`${kind}:${identity}`).digest("hex");
 const dateAt = (day: number) => hubDaysBeforeT(-day).slice(0, 10);
 
 /** An empty column is left out of the row: the record store has no value for it, and not every column takes a null. */
@@ -37,12 +38,12 @@ const withoutEmpty = (row: Row): Row => Object.fromEntries(Object.entries(row).f
  * A capture record: the owner is its responsible person and the only seeded user who may see it (RS-21). The pack's
  * viewer list stays the records seed's usual one, which decides nothing for a seeded user (F-006).
  */
-function ownedRecord(kind: HubKind, number: number, owner: string, access: CaptureAccess | { scope: "hub-wide"; sensitivity: "general" }, day: number, row: Row): PackItem {
+export function ownedRecord(kind: HubKind, number: number, owner: string, access: CaptureAccess | { scope: "hub-wide"; sensitivity: "general" }, day: number, row: Row): PackItem {
   const placement = { ...access, responsiblePersonId: owner, dateOffset: day };
   return makeHubRecordItem(kind, number, { _srih_user_value: owner, ...withoutEmpty(row) }, placement, "general-personal");
 }
 
-function accessOfOwner(owner: string, people: readonly RecordPerson[]): CaptureAccess {
+export function accessOfOwner(owner: string, people: readonly RecordPerson[]): CaptureAccess {
   const access = captureAccessFor(owner, people);
   if (!access) throw new Error(`pack-check-failed capture-owner-without-access ${owner}`);
   return access;

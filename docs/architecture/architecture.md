@@ -6219,3 +6219,333 @@ Revert the F-040 merge: removes the connector, the mock and its start part (the 
 |---|---|---|
 | `specs/040-azure-integration-services-connector/plan.md` | plan stage | see G3 pack |
 | `specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 26. F-020 AI capture (inbound) (built, implement stage; read against the code on 10 Dec 2026, T075)
+
+**Built (implement stage).** Sections 26.1 to 26.6 were written at the plan stage and read against the finished doors and
+connector at T075; where the build differs, 26.7 says so. Source: `specs/020-ai-capture-inbound/plan.md`, `data-model.md` (§1 is the one list of identifiers),
+ADR-F020-01 to ADR-F020-05, `architecture/change-requests.md` (CR-F020-01 to CR-F020-08) and `contracts/`. F-020 adds the
+AI part of F-018's review: for an email or meeting capture item opened for the first time, the backend asks SYS-009
+once, through CON-11's new operation `proposeCaptureFields`, as the signed-in user. It checks every value as that user
+(PC-01 to PC-09) and stores each kept value as one AI Suggestion log row with `action` null. Nothing proposed reaches a
+record before the person decides and confirms. Every read, assistant call and business-record write is made as the
+signed-in user. The one exception is the AI Suggestion log, which is written by the listed service identity
+`ai-suggestion-log-writer` (create plus one outcome update, RS-28). That identity was decided as DEC-F020-02 (ADR-F020-05,
+option 1) on 10 Dec 2026; waiver WVR-F020-01 is still to be filed by a person, and the real control (T-SBX-03) is a person's
+check before the first sandbox use. No note text, attachment or hub record is sent to SYS-009.
+
+### 26.1 Context (delta)
+
+```mermaid
+flowchart LR
+  user([Engager]) -->|open item, decide, confirm| web[Web app: capture review with AI parts]
+  web -->|hub token| bff[Backend-for-frontend: requestCaptureProposal, finishCaptureFollowUps, F-018 confirm and dismiss]
+  bff -->|CON-02 as user| mail[(SYS-002 Outlook mail)]
+  bff -->|CON-03 as user| cal[(SYS-021 Outlook calendar)]
+  bff -->|CON-11 proposeCaptureFields as user| ai[(SYS-009 Copilot Studio assistant)]
+  bff -->|CON-08 as user| dv[(SYS-006 Dataverse)]
+  bff -->|CON-08 as ai-suggestion-log-writer| dv
+  bff -->|ai.query, ids only| f008[F-008 security events / SYS-011]
+  entra[SYS-001 Entra ID] -. sign-in .-> web
+```
+
+New: two doors, one CON-11 operation and its mock answers (AST-13), one listed service identity for the log, one column
+on the capture item (`aiProposal`) and three sign-off columns on `srih_aifieldmode`. No new backend system.
+
+### 26.2 Containers and trust boundaries
+
+```mermaid
+flowchart TB
+  subgraph device[User device]
+    web[Web app: ProposalPanel, ValueDecision, DraftCommitmentCallout, SentimentField, HighlightedText]
+  end
+  subgraph backend[Backend-for-frontend, one process]
+    doors[Proposal and follow-up doors; F-018 confirm and dismiss]
+    ai[capture/ai: proposal-request, proposal-checks, confirm-ai-part, follow-ups]
+    locks[In-memory locks: withProposalLock, F-018 locks]
+    writer[ai-suggestion-log.ts as ai-suggestion-log-writer]
+    con11[CON-11 connector: capture-proposal-reader]
+  end
+  subgraph m365[Microsoft 365 and Power Platform]
+    dv[(Dataverse: capture item, AI Suggestion log, field modes, interaction, links, commitments)]
+    mail[(Outlook mail and calendar)]
+    agent[(Copilot Studio agent)]
+  end
+  f008[F-008 / F-006 logs]
+  web -->|HTTPS, hub token| doors
+  doors --> ai
+  ai --> locks
+  ai -->|as the user| dv
+  ai -->|as the user| mail
+  ai --> con11
+  con11 -->|as the user, data-class filter| agent
+  ai --> writer
+  writer -->|service identity, RS-28| dv
+  ai -->|ids and outcomes only| f008
+```
+
+| Container | Trust boundary | What crosses it | Control |
+|---|---|---|---|
+| Browser (`apps/web/src/features/capture/ai/`) | TB-A user device ↔ backend | hub token; proposal view; `ConfirmAiPart` | F-004 token checks; owner-only item (404 for others); outcomes and role source decided by the server (AC-01 to AC-07) |
+| Proposal and follow-up doors (`services/bff/src/capture/ai/`) | TB-D backend ↔ connectors | user token per call | capture role check; F-006 decisions; `withProposalLock`; claim with If-Match |
+| CON-11 (`connectors/assistant/`) to SYS-009 | TB-G backend ↔ assistant (network; Power Platform API as the user) | one item's source content (≤ 32,000 characters of body), `requestedFields`, request id; one `srih.captureProposal` value back | data-class map from `assistant-capture-proposal.schema.json`; no `note` kind; no attachment field; projection then validation; every other activity dropped; F-019 sandbox conditions; live refused |
+| Records store as the user (CON-08) | TB-E backend ↔ store | item `aiProposal`; checks (`readOne`); confirm and commitment writes | F-018 RS-21 owner-only; rows owner-only through `parentTables` (CR-F020-01); change sets ≤ 60 |
+| Records store as `ai-suggestion-log-writer` (CON-08, new) | TB-H backend service identity ↔ store | ≤ 52 row creates; ≤ 52 outcome updates | RS-28a to RS-28d: only this identity writes; one update while `action` is null; no delete; refused to user tokens; never reads a business record |
+| Outlook mail and calendar (CON-02, CON-03) | TB-F | the original, read live as the user | `/me` only; opt-in state for matched meetings |
+| F-006 access log, F-008 outbox | internal | one AI query entry per proposal request; no text | create-only writers; 503 `log_unavailable` if not written |
+| Assistant mock (test only) | loopback 3447 | synthetic seed | never deployed; field log holds names and classes only |
+
+### 26.3 Data flows
+
+| Flow | From → to | Data | Kept? |
+|---|---|---|---|
+| Ask | web → backend → CON-02/CON-03 → CON-11 → SYS-009 | source content of one item; request id; requested fields | no (source read live; nothing kept but the stored proposal) |
+| Store | backend → Dataverse (writer, then user) | ≤ 52 log rows (`suggestedValue`, `sources` = request id and spans, no text); item `aiProposal` | yes |
+| Show | backend → web | `CaptureProposalView` after PC-01 to PC-09 as the user | no (decided again on every call) |
+| Confirm phase 1 | web → backend → Dataverse (one change set, as the user) | F-018's writes + `aiProposal: confirming`, `roleSource`, `sentiment` | yes (records) |
+| Confirm phase 2 | backend → Dataverse | commitments (as the user, F-021's rules); outcome updates (writer); `aiProposal` emptied | yes |
+| Dismiss | backend → Dataverse | rows `rejected` with value and sources emptied (writer); F-018's dismissal update | only F-018's dismissal minimum and the log rows |
+| AI query entry | backend → F-006, F-008 | user, time, `aiOutcome`, request id, item reference | event and log entry only |
+
+### 26.4 Text sequences (each with its failure path)
+
+**S1 — Open an item and ask for the proposal**
+
+```text
+Web -> Backend: POST /api/v1/capture/items/{id}/review (F-018 openCaptureItem) --> 200 CaptureReview (usable at once)
+Web -> Backend: POST /api/v1/capture/items/{id}/proposal (requestCaptureProposal; token)
+Backend: capture role check (F-018 FR-040); own item (user eq me), else 404
+Backend: item not new -> 200 closed
+Backend: aiProposal stored -> rows (action null, this requestId) as the user -> PC-01..PC-09 -> 200 shown (no call, no entry)
+Backend: otherwise this is a proposal request (one AI query entry at the end):
+  sourceType note                          -> 200 not_for_notes   (aiOutcome not_sent_note)
+  ai.enabled off, or every field Off       -> 200 switched_off    (ai_switched_off)
+  matched meeting, user not opted in       -> 200 opted_out       (not_sent_opted_out)
+Backend: withProposalLock(itemId) (held -> 200 preparing at once, no entry)
+Backend -> CON-08: claim aiProposal {state: requested, requestId} (If-Match), as the user
+Backend -> CON-02 readSavedMessage / CON-03 readEvent, as the user  (unreadable -> source_gone)
+Backend: requestedFields = Suggest-mode fields (no sentiment without the column profile); body plainTextOf, cut at 32,000
+Backend -> CON-11: proposeCaptureFields(request) as the user --> event srih.captureProposal
+  (sandbox: CON-11 first exchanges the user's hub token for a token for SYS-009 on the user's behalf, F-019 S-03)
+CON-11: projection (drop undeclared parts), validate; drop every other activity; de-duplicate
+Backend: PC-01..PC-09 as the user; caps (52 rows); dropped values leave no row; not-known names only if in the source text
+Backend -> CON-08: re-read item: still new and requestId mine?
+Backend -> CON-08 (ai-suggestion-log-writer): one change set, <= 52 rows (ids uuid v5 of item, request, index)
+Backend -> CON-08: aiProposal {state: stored, rowCount, notKnownNames} (If-Match), as the user
+Backend -> F-006 / F-008: AI query entry (door capture, aiOutcome proposed, rows = n)
+Backend --> Web: 200 CaptureProposalView {proposalState: shown, values, notKnownNames, mayCreateCommitments}
+
+Failure paths:
+Assistant down / slow (after the 28,000 ms budget) / throttled / bad data -> 200 not_available; aiOutcome ai_unavailable,
+  timeout, throttled or bad_data; no row; aiProposal cleared; asked again at the next opening (FR-026)
+Duplicate reply (same value twice) -> one proposal; two different values -> bad_data, nothing stored
+Unmet sandbox condition (location, cross-region, permission, spend cap, log-writer control, NFR-AI-12 approval)
+  -> refused before any call -> not_available
+Token exchange fails (no consent, expired or refused user token) -> no call to SYS-009; CON-11 returns unauthorised
+  (or forbidden) -> 200 not_available; aiOutcome ai_unavailable; no row; no token or text in any log; asked again next opening
+SYS-009 answers 401 or 403 to the call -> the same result (unauthorised or forbidden, not retried); never falls back to
+  a service identity (a service identity is refused with forbidden and no call)
+Item confirmed or dismissed before the reply is stored -> reply discarded, no row -> 200 closed (discarded_item_closed)
+Second request while one runs -> 200 preparing, nothing done; claim If-Match stale (another process) -> preparing
+Access log or AI query entry not writable -> 503 log_unavailable; nothing stored
+Records store down or throttled -> 503 / 429; review (F-018) still works
+Process stops after the claim: requested older than 60 s at the next opening -> rows for its requestId exist? mark stored
+  (notKnownNames empty), no call : else new requestId and ask again (data-model §5.3)
+```
+
+**S2 — Reopen an item and check the stored proposal**
+
+```text
+Web -> Backend: POST /api/v1/capture/items/{id}/proposal
+Backend -> CON-08: own item; aiProposal stored -> list rows (targetRecord capture-item:<id>, action null) as the user
+Backend: PC-01 register and access (F-006 readOne), PC-02 organisation, PC-03 role active and side, PC-04 topic active,
+         PC-05 sentiment scale, PC-06 deadline, PC-07 summary length, PC-08 field still on, PC-09 column profile
+Backend: sentiment row read only with the column profile; that read logged (column-secured)
+Backend --> Web: 200 shown with the values that pass now (no assistant call, no new row, no AI query entry)
+
+Failure paths:
+A person the user may no longer open (mover) -> not shown, cannot be accepted, recorded rejected at close
+A role retired or a topic made inactive since -> not shown; recorded rejected at close
+A field switched Off, or AI switched off, since -> those values not shown (PC-08); recorded rejected at close
+Access log not writable for the sentiment read -> 503 log_unavailable, nothing shown
+```
+
+**S3 — Confirm: phase 1 and phase 2**
+
+```text
+Web -> Backend: POST /api/v1/capture/items/{id}/confirm (If-Match, Idempotency-Key, ConfirmRequest + ai: ConfirmAiPart)
+Backend: F-018 checks (own item, create decision, note profile, already recorded, source check)
+Backend: AC-01 requestId matches the stored proposal; AC-02 one outcome for every value shown now
+Backend: AC-03 accepted = unchanged in the request; AC-04 edited = present and different; AC-05 rejected = no condition
+Backend: AC-06 roleSource ai-confirmed for an accepted role, user otherwise; AC-07 commitments complete, create right,
+         mayOwnRecord for the owner; sentiment only with the column profile
+Backend -> CON-08 phase 1 (one change set, as the user, <= 60): F-018's writes (links with roleSource, interaction with
+         sentiment, CR-F020-04) + item update with aiProposal {state: confirming, outcomes, commitments}
+Backend --> Web: 201 ConfirmResult
+Phase 2 (straight after, under the user's attachment lock; and finishCaptureFollowUps from the session tick):
+  2a for each pending commitment: F-021 checkAndBuildNewCommitment -> change set [commitment (id uuid v5 of item and
+     row), history row, <= 27 links] as the user; an existing id is not created again
+  2b CON-08 (ai-suggestion-log-writer): one change set of <= 52 outcome updates: accepted / edited with targetRecord
+     interaction:, link: or commitment:; rejected keeps capture-item:<id>; a row already recorded is left as it is
+  2c CON-08: aiProposal = null, as the user
+
+Failure paths:
+A value shown with no outcome -> 400 ai_values_unresolved naming each value; nothing saved
+Outcome does not match the values sent -> 400 ai_outcome_mismatch; unknown valueId -> 400 ai_value_unknown
+Incomplete commitment -> 400 commitment_incomplete; owner cannot own -> 400 owner_cannot_own
+No create right for commitments -> 403 commitments_not_allowed; sentiment without the profile -> 403 sentiment_masked (logged)
+Phase 1 fails (store down, 412, outcome_unknown) -> nothing of F-020 written; no commitment; rows keep action null
+Phase 2 step fails -> the interaction stays saved; aiProposal stays confirming; finishCaptureFollowUps retries the step
+  (fixed ids and write-once rows, so nothing is doubled)
+F-021's rules refuse a pending commitment at phase 2 (a race) -> not created; its row recorded rejected; run counts refused
+  (DEC-F020-06)
+```
+
+**S4 — Dismiss**
+
+```text
+Web -> Backend: POST /api/v1/capture/items/{id}/dismiss (If-Match, Idempotency-Key)
+Backend: F-018 checks (own item, new)
+Backend -> CON-08 (ai-suggestion-log-writer): one change set: every row of the item with action null ->
+         action rejected, suggestedValue "", sources ""   (Q5)
+Backend -> CON-08: F-018's dismiss update {status dismissed, EMPTIED_VALUES incl. aiProposal null}, as the user
+Backend --> Web: 200
+
+Failure paths:
+Writer set fails -> 503; nothing changed; the item stays new
+Writer set done, dismiss update fails -> 503; the item stays new with every row rejected; a reopen shows no AI values
+  and asks nothing (stored); a second dismiss finds no open rows and completes
+Item not new -> 409 item_closed; nothing written
+```
+
+**S5 — Sentiment field mode change**
+
+```text
+Hub administrator -> Backend: PUT /api/v1/ai/field-modes/capture-item/sentiment {mode, privacySignOff?}
+Backend: F-019 role check (hub administrator only); auto -> 422 auto_not_available (SM-05)
+Backend: mode suggest:
+  simulation environment (profile mode simulated and environment developer or simulation):
+    privacySignOff {signer, date, reference} recorded by the administrator; any empty part -> 400 (SM-03);
+    all parts non-empty -> allowed; stored on the row (SM-02)
+  outside simulation (sandbox, live) -> 422 privacy_sign_off_required whatever is entered or left out;
+    nothing changes, refusal logged (SM-02, SM-03; narrowed by plan feedback 2)
+Backend -> CON-08: update srih_aifieldmode row, as the user; settings-change entry with old and new value hashes and
+         signOffReference (SM-04)
+Backend --> 200; the next proposal request reads the new mode (no release)
+
+Failure paths:
+No row for capture-item sentiment -> reads off (SM-01; seed writes an explicit off row)
+Not a hub administrator -> 403, logged; store down -> 503, mode unchanged
+```
+
+**S6 — Faults (assistant mock, F-002 fault modes, CON-11 rules unchanged)**
+
+```text
+Scenario engine -> mock control: PUT /v1/mock-runs/{runId}/fault {down | slow | throttled | bad_data | duplicate}
+down       -> 503 -> CON-11 retries once -> unavailable -> 200 not_available (ai_unavailable); nothing stored
+slow       -> 10,000 ms per attempt; budget 28,000 ms -> timeout -> 200 not_available (timeout)
+throttled  -> 429 Retry-After 30 s >= time left -> throttled at once -> 200 not_available (throttled)
+bad_data   -> malformed stream, no end event -> bad_data -> 200 not_available (bad_data)
+duplicate  -> every activity twice -> one srih.captureProposal value -> 200 shown; one set of rows; one AI query entry
+
+Failure paths:
+Five failures in a row (timeout, unavailable, throttled) -> breaker open 30 s -> not_available at once, no call
+404, 500, connection refused -> not retried -> not_available
+```
+
+**S7 — Mock start and seed**
+
+```text
+npm run generate -> pack 2.17.0: ai-capture-cases.ts builds the AI capture cases from capture-plan.json and test-plants.ts;
+  ai-capture-answer-key.json written before each case's text; sys-009.json captureProposals[] built from the key
+  (scripted differences for hard cases; extraActivities for traps); ai-capture-prompts.json for the sandbox
+npm run start:local -> part assistant-mock (127.0.0.1:3447) loads sys-009.json; assertSeedPackVersion (AST-10)
+CON-11 -> mock: event srih.captureProposalRequest
+Mock (AST-13): sourceFingerprint = SHA-256(sourceKind, subject, from-or-organiser address, sentAt-or-startsAt);
+  match -> scripted reply minus fields not in requestedFields, plus extraActivities; no match -> no srih.captureProposal
+Mock field log: field names and classes received, request id, outcome; never text
+
+Failure paths:
+Seed of another pack version -> the mock refuses to start; npm run start:local exits unsuccessfully
+Seed fails ai-capture-seed.schema.json -> generation fails; no pack written
+```
+
+### 26.5 Processing locations added by F-020
+
+| Component | Region | In Australia? |
+|---|---|---|
+| BFF capture AI module, CON-11 connector | existing backend (F-011 Australian region when hosted); workstation or CI now | Yes |
+| SYS-009 Copilot Studio agent and models (sandbox only) | not recorded (catalogue placeholder; spec OI-04) | Unknown: CON-11 refuses sandbox and live until recorded Australia |
+| Assistant mock | loopback, port 3447 | Yes (synthetic only) |
+| Outlook mail and calendar reads | as F-017 (catalogue placeholder) | Per F-017 |
+| AI Suggestion log, capture item, field modes, commitments | Dataverse, Australia geography | Yes |
+| AI query entry | F-006, F-008 (SYS-011) | Yes |
+| Pack generator, answer key, scoring run | repository or workstation | Yes |
+| Build-time content writer (coding agent) | outside Australia; no hub data (WVR-002) | No; covered by WVR-002 |
+
+### 26.6 Rollback (F-020)
+
+Revert the F-020 merge commit, then `npm run generate` to rebuild pack 2.16.0 and its seeds. This removes the two doors, the
+CON-11 operation, the mock answers, the screen parts, the generator module and the CR-F020-01 to CR-F020-08 changes
+together. It also returns the sentiment default to F-019's. `aiProposal` and the sign-off columns are optional; rows
+written in a simulated run disappear with the run. In a real store, existing log rows stay (no delete). Before the
+revert, a person runs `finishCaptureFollowUps` for each owner with an item in `confirming`. The hub administrator can
+switch AI off without a release; the proposal door then answers `switched_off`.
+
+### 26.7 As built: where the code differs from 26.1 to 26.6 (T075, 10 Dec 2026)
+
+The components, the three trust boundaries (TB-A, TB-G, TB-H) and the seven sequences S1 to S7 above match the finished doors
+(`proposal-door.ts`, `confirm-ai-part.ts`, `follow-ups.ts`, `dismiss-capture.ts`) and the connector, with these differences.
+The code and its tests are the authority; the plan documents are not edited (they are listed in `implementation-notes.md`).
+
+- **S1, the claim.** The `requested` state also holds `requestedOn` and `fromVersion` (the item's version the claim replaced).
+  Confirm and Discard sent with the version read before the claim are accepted while the state is `requested` (T062), so the
+  review never has to wait; the reply that arrives afterwards is thrown away as `discarded_item_closed` (FR-008).
+- **S3, the wire shape of the refusals.** `ai_values_unresolved`, `ai_outcome_mismatch` and `ai_value_unknown` are not wire
+  codes: each is a 400 `bad_request` with `field: "ai"` and a plain-text `detail` (for example "Decide on each AI suggestion
+  before saving"). `commitments_not_allowed` and `sentiment_masked` are refusals the access log records as `action_not_allowed`.
+  A commitment F-021 refuses at phase 2 is not made, its row is recorded `rejected`, and the run counts it in `refused`.
+- **S3, phase 2** runs straight after the confirm and again from the session tick through `POST /capture/ai-follow-ups/runs`
+  (`finishCaptureFollowUps`).
+- **Observability (T069).** Text sequence for the log lines, which carry ids, outcome words and counts and never a source,
+  value, name or note:
+
+```text
+Web -> Backend: POST .../proposal   (X-Request-Id = correlation id of the call)
+Backend: refusal before any request (401, 403, 404, 429, 400)
+  -> one line {source: capture-proposal-door, correlationId, result: <problem kind>}; F-006's access log holds the
+     correlation id for a refusal it logs (403); a 404 for another user's item is not logged there (F-018's rule)
+Backend: proposal request made, or declined for a reason of its own
+  -> one line {source: capture-proposal, requestId, correlationId, outcome: <AI query entry word>}
+  -> one AI query entry whose request id is the same requestId (T-RID-01)
+Backend: at the end of every call
+  -> one line {source: capture-proposal-door, correlationId, result: <view state or problem kind>}
+Web -> Backend: POST /capture/ai-follow-ups/runs
+Backend: one line {source: capture-follow-ups, correlationId, state, finished, stillWaiting, refused}
+
+Failure paths:
+An id that is not a plain identifier (A-Z, a-z, 0-9, _ . : -, up to 64) is written as "invalid", so free text cannot get in
+A follow-up run asked while another runs -> state running, counts 0; a rising stillWaiting or refused marks a stuck item
+Access log not writable -> 503 log_unavailable; the request's line says log_unavailable; nothing stored
+```
+
+- **S5.** The sign-off reference is written into the access log `detail` under the existing `action` key
+  (`action=sign_off_ref:<reference>`), because F-006's detail keys are fixed (SM-04 names a `signOffReference` detail; a change
+  request is needed if a key of its own is wanted). The environment `live` cannot be loaded, so only `developer`, `simulation`
+  and `sandbox` are tested.
+- **26.5, processing locations.** Unchanged. `check_residency.py` (10 Dec 2026): 0 region problems; SYS-009 and 11 other systems
+  have no recorded location, so CON-11 still refuses sandbox and live (T-MODE-01). `check_graph_scopes.py`: 0 problems; F-020
+  adds no Graph scope.
+- **ADR status for their owner** (not edited here): ADR-F020-01 to ADR-F020-05 stand as built and may move from Proposed to
+  Accepted; ADR-F020-02 (a claim in the item's column) gained the `fromVersion` field above.
+
+### 26.8 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/020-ai-capture-inbound/plan.md` | plan stage | see G3 pack |
+| `specs/020-ai-capture-inbound/data-model.md` | plan stage | see G3 pack |
+| `specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `specs/020-ai-capture-inbound/contracts/assistant-capture-proposal-port.md` | port 1.3.0 delta | see G3 pack |
+| `specs/020-ai-capture-inbound/architecture/` (ADR-F020-01 to 05, change-requests) | plan stage | see G3 pack |
+| `governance/standards/integration-architecture-standard.md` | 2.7.0 | see G3 pack |

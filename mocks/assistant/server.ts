@@ -11,16 +11,19 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
 import type { AssistantQuestion } from "../../data/synthetic/assistant-question-set";
-import { loadVendorContract, VENDOR_CONTRACT_PATH } from "../../connectors/assistant/mapping";
+import type { CaptureProposalEntry } from "../../data/synthetic/ai-capture-seed";
+import { loadCaptureContract, loadVendorContract, VENDOR_CONTRACT_PATH } from "../../connectors/assistant/mapping";
 import { createLocalCertificate } from "../../scripts/create-local-certificate";
 import type { FaultMode } from "../shared/fault-modes";
 import { callerRequestIdentifier, type MockRequestLogEntry } from "../shared/request-log";
 import type { MockRunManager, MockRun } from "../shared/run-manager";
+import { seedShiftMilliseconds } from "../shared/pack-anchor";
 import { loadMockSeed, rebaseSeedDate, type MockSeed } from "../shared/seed-loader";
 import { activityStream, answerActivities, declinedActivity, SIMULATED_CITATION_ORIGINS, writeRefusedActivity, type Activity, type CitationOrigins } from "./answers";
 import { describeAssistantMock, type AssistantMockDescription } from "./description";
 import { DEFAULT_RETRY_AFTER_SECONDS, DEFAULT_SLOW_DELAY_MILLISECONDS, replyForFault, vendorError, type MockReply } from "./faults";
-import { checkCaller, findQuestion, isDeclinedKind, isStartBody, partsFor, questionTextOf, receivedFields } from "./rules";
+import { captureActivities, findCaptureProposal, type CaptureRequestIdentity } from "./capture-proposals";
+import { activityFieldNames, captureRequestOf, checkCaller, findQuestion, isDeclinedKind, isStartBody, partsFor, questionTextOf, receivedFields } from "./rules";
 import type { AssistantIdentity } from "./tokens";
 
 export { VENDOR_CONTRACT_PATH };
@@ -47,6 +50,12 @@ export interface AssistantMockOptions {
   retryAfterSeconds?: number | (() => number);
   citationOrigins?: CitationOrigins;
   agentSchemaName?: string;
+  /**
+   * True when the Outlook mocks run beside this one from the same simulated now, and so have moved the seeded times of the
+   * sources a capture request is about. The mock then moves a received time back before it looks the source up (AST-13a).
+   * Off (the default) for a mock run alone, whose requests carry the seed's times as they are.
+   */
+  matchMovedSourceTimes?: boolean;
 }
 
 /** One line of the status view: who asked what, by id, and what came of it. Never a text (P-01, T-MCK-05). */
@@ -80,6 +89,18 @@ export interface PlantedAnswer {
   beforeReply?: () => void | Promise<void>;
 }
 
+/**
+ * Test-only (F-020 T026 to T032): changes how the mock answers one known capture source, found by the case id of its seed
+ * entry. `reply` replaces the scripted reply (so a test can send a value the seed never scripts: a title of 201 characters,
+ * a summary of 4,001); `beforeReply` runs after the request is read and before the reply is sent (so a test can hold a
+ * call, or close the item while the assistant is answering). A reset builds a new state, so an override goes with it.
+ */
+export interface CaptureOverride {
+  caseId: string;
+  reply?: Record<string, unknown>;
+  beforeReply?: () => void | Promise<void>;
+}
+
 export interface ListeningAssistantMock {
   url: string;
   certificatePem: string;
@@ -96,13 +117,20 @@ export interface AssistantMock {
   statusView(runId: string): AssistantStatusView;
   /** AST-07: every call's field names and classes, in F-002's request-log shape. */
   fieldLog(runId: string): MockRequestLogEntry[];
-  seedSummary(runId: string): { packVersion: string; questionCount: number } | undefined;
+  seedSummary(runId: string): { packVersion: string; questionCount: number; captureProposalCount: number } | undefined;
   /** T for the run's day offsets. */
   simulationNow(runId: string): Date | undefined;
   /** A source's date, re-based to the run's T (SYN-TIM-01). */
   sourceDate(runId: string, itemId: string): string | undefined;
   /** Test-only: answers one exact question text with a planted message until the run is reset (PlantedAnswer). */
   plantAnswer(runId: string, planted: PlantedAnswer): void;
+  /** Test-only: overrides the answer to one known capture source until the run is reset (CaptureOverride). */
+  overrideCaptureReply(runId: string, override: CaptureOverride): void;
+  /**
+   * Test-only: the capture request values that fit the contract, in the order received, until the run is reset. The
+   * field log never holds a value (AST-07); a test reads this to see what the hub sent (a cut body, no attachment).
+   */
+  receivedCaptureRequests(runId: string): unknown[];
 }
 
 /** The planted answer as one message activity citing each address in order. */
@@ -119,6 +147,8 @@ function plantedActivity(conversationId: string, planted: PlantedAnswer): Activi
 /** A run's state: built from the seed when the run is made, and again on every reset. */
 class AssistantRunState {
   public readonly questions: AssistantQuestion[];
+  /** AST-13: one scripted reply for each known capture source. */
+  public readonly captureProposals: CaptureProposalEntry[];
   public readonly packVersion: string;
   public readonly sourceDates = new Map<string, string>();
   /** Conversation id → the user who started it. One question per conversation; nothing else is kept. */
@@ -127,9 +157,14 @@ class AssistantRunState {
   public readonly fieldLog: MockRequestLogEntry[] = [];
   /** Test-only planted answers, by exact question text (plantAnswer). A reset builds a new state, so they go too. */
   public readonly planted = new Map<string, PlantedAnswer>();
+  /** Test-only overrides of a capture answer, by case id (overrideCaptureReply). */
+  public readonly captureOverrides = new Map<string, CaptureOverride>();
+  /** Test-only: the capture request values received (receivedCaptureRequests). */
+  public readonly receivedCaptureValues: unknown[] = [];
 
   public constructor(seed: MockSeed, public readonly simulationNow: Date) {
     this.questions = (seed.questionSet ?? []) as AssistantQuestion[];
+    this.captureProposals = (seed.captureProposals ?? []) as CaptureProposalEntry[];
     this.packVersion = seed.packVersion ?? "";
     // Dates are re-based at start: each source is dated T plus its day offset.
     for (const source of this.questions.flatMap((question) => question.answerParts.flatMap((part) => part.sources))) {
@@ -201,8 +236,9 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
   const retryAfterNow = (): number => (typeof retryAfterSetting === "function" ? retryAfterSetting() : retryAfterSetting);
   const origins = options.citationOrigins ?? SIMULATED_CITATION_ORIGINS;
   const agentSchemaName = options.agentSchemaName ?? DEFAULT_AGENT_SCHEMA_NAME;
-  // The classes of every field a call may carry, from the one contract file (AST-07).
-  const fieldClasses = loadVendorContract(VENDOR_CONTRACT_PATH).outgoingDataClasses;
+  // The classes of every field a call may carry, from the two contract files (AST-07): the vendor's and the capture event's.
+  const captureContract = loadCaptureContract();
+  const fieldClasses = { ...loadVendorContract(VENDOR_CONTRACT_PATH).outgoingDataClasses, ...captureContract.requestClasses };
   manager.registerStateFactory(SEED_NAME, (seed, simulationNow) => new AssistantRunState(seed, simulationNow));
   const runIds = new Set<string>();
 
@@ -286,12 +322,14 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
 
   async function askInConversation(response: ServerResponse, state: AssistantRunState, run: MockRun, userId: string, conversationId: string, body: unknown, fieldNames: string[], log: Log): Promise<void> {
     const activity = (body as { activity?: Record<string, unknown> } | undefined)?.activity;
-    const names = [...fieldNames, "conversationId", ...Object.keys(activity ?? {}).map((name) => `activity.${name}`)];
+    const names = [...fieldNames, "conversationId", ...activityFieldNames(activity)];
     // A conversation is the user's own, and lasts one question.
     if (state.conversations.get(conversationId) !== userId) {
       log("404", userId, "unknown", names);
       return sendReply(response, vendorError(404, "NotFound", "There is no such conversation."));
     }
+    const captureRequest = captureRequestOf(body);
+    if (captureRequest) return answerCaptureRequest(response, state, run, userId, conversationId, captureRequest.value, names, log);
     const questionText = questionTextOf(body);
     if (questionText === undefined) {
       log("400", userId, "unknown", names);
@@ -324,12 +362,35 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
     sendReply(response, { status: 200, contentType: "text/event-stream", body: activityStream(activities) });
   }
 
+  /**
+   * AST-13: a capture proposal request. The value must fit the contract (a note, a missing body or an extra property is
+   * a 400); then the known source gets its scripted reply, and any other a stream with no proposal event. The same
+   * conversation rules apply as for a question: it is the user's own and lasts one request.
+   */
+  async function answerCaptureRequest(response: ServerResponse, state: AssistantRunState, run: MockRun, userId: string, conversationId: string, value: unknown, names: string[], log: Log): Promise<void> {
+    if (captureContract.validateRequest(value).length > 0) {
+      log("400", userId, "unknown", names);
+      return sendReply(response, vendorError(400, "BadRequest", "The request body does not fit the interface."));
+    }
+    state.conversations.delete(conversationId);
+    state.receivedCaptureValues.push(value);
+    const request = value as CaptureRequestIdentity & { requestedFields: string[] };
+    const shift = options.matchMovedSourceTimes ? seedShiftMilliseconds(state.simulationNow) : 0;
+    const found = findCaptureProposal(state.captureProposals, request, shift);    const override = found ? state.captureOverrides.get(found.caseId) : undefined;
+    await override?.beforeReply?.();
+    const entry = found && override?.reply ? { ...found, reply: override.reply } : found;
+    let activities = entry ? captureActivities(conversationId, entry, request.requestedFields) : [];
+    // `duplicate` sends every activity twice (AST-09).
+    if (run.faultMode === "duplicate") activities = activities.flatMap((one) => [one, one]);
+    log(entry ? "proposal" : "no_proposal", userId, entry?.caseId ?? "unknown", names);
+    sendReply(response, { status: 200, contentType: "text/event-stream", body: activityStream(activities) });
+  }
+
   return {
     createRun(simulationNow = new Date()) {
       // The seed is checked against the pack version first, so a stale seed stops the run (AST-10, SYN-SEED-04).
       loadMockSeed(SEED_NAME, { seedsFolder: options.seedsFolder });
-      const run = manager.create(RUN_PERSONA, SEED_NAME, simulationNow);
-      runIds.add(run.runId);
+      const run = manager.create(RUN_PERSONA, SEED_NAME, simulationNow);      runIds.add(run.runId);
       return { runId: run.runId, runCredential: run.credential.credential };
     },
     resetRun(runId) {
@@ -369,7 +430,7 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
     fieldLog: (runId) => (stateOf(runId)?.fieldLog ?? []).map((entry) => ({ ...entry, fieldNames: [...entry.fieldNames], dataClasses: [...entry.dataClasses] })),
     seedSummary(runId) {
       const state = stateOf(runId);
-      return state ? { packVersion: state.packVersion, questionCount: state.questions.length } : undefined;
+      return state ? { packVersion: state.packVersion, questionCount: state.questions.length, captureProposalCount: state.captureProposals.length } : undefined;
     },
     simulationNow: (runId) => stateOf(runId)?.simulationNow,
     sourceDate: (runId, itemId) => stateOf(runId)?.sourceDates.get(itemId),
@@ -378,5 +439,11 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
       if (!state) throw new Error(`The assistant mock has no run ${runId}.`);
       state.planted.set(planted.question, planted);
     },
+    overrideCaptureReply(runId, override) {
+      const state = stateOf(runId);
+      if (!state) throw new Error(`The assistant mock has no run ${runId}.`);
+      state.captureOverrides.set(override.caseId, override);
+    },
+    receivedCaptureRequests: (runId) => [...(stateOf(runId)?.receivedCaptureValues ?? [])],
   };
 }

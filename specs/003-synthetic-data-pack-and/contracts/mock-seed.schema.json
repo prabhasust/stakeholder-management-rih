@@ -32,6 +32,7 @@
         }
       }
     },
+    "captureProposals": {"type": "array", "maxItems": 2000, "items": {"type": "object"}},
     "marker": {"type": "string", "const": "SIMULATED DATA"},
     "report": {
       "$comment": "F-027 CR-F027-08 A (additive, sys-008 only): the report the reports mock describes. Shape and rules: specs/027-dashboards-and-role-based/contracts/reports-seed.schema.json.",

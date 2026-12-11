@@ -58,6 +58,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml", servedBy: "backend", feature: "F-041" },
   // F-018 T078: the capture doors and an interaction's document list.
   { path: "specs/018-capture/contracts/capture-bff.openapi.yaml", servedBy: "backend", feature: "F-018" },
+  // F-020 T087: the proposal door (finishCaptureFollowUps answers 501 until T052).
+  { path: "specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml", servedBy: "backend", feature: "F-020" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other

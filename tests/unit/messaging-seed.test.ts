@@ -133,6 +133,11 @@ describe("t_seed_06 the builder refuses what no message may be about", () => {
 });
 
 describe("t_seed_07 nothing else changes", () => {
+  // DEC-F020-MERGE-02: the fingerprints of sys-002, sys-004, sys-006, sys-009 and sys-021 in this fixture are the F-020
+  // branch's, re-recorded at its second base merge. F-020's approved capture items change those seeds (the CAP-MAIL and
+  // CAP-CAL plan items, the PACK-CAI capture items and the assistant mock's captureProposals); they become the base seeds
+  // when F-020 merges, as T013 intends. Every other fingerprint is the base's (sys-001 and sys-001-changes differ from it
+  // only in the generation and review ids).
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

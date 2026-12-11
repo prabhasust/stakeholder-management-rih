@@ -100,7 +100,13 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // 22 accountability cases, last again (FR-018, SYN-SEED-01; F-025 merged first). F-037 then adds its public-feed and
     // consultation items, last again (SYN-SEED-01; F-024 and F-027 merged first); they are the items of the four new kinds.
     // F-040 adds its 24 messaging items after all of those (F-037 merged first), again last.
-    const everyPackItem = builtLocalPack().pack.items;
+    // F-020 then appends the capture items of the pack's own sources (hard cases, traps, the canary: ids PACK-CAI-<n> after
+    // F-018's plan items), last again (F-040 merged first); they are taken off the end before F-040's items are checked.
+    const builtItems = builtLocalPack().pack.items;
+    let f020Count = 0;
+    while (/^PACK-CAI-\d+$/.test(builtItems[builtItems.length - 1 - f020Count].itemId)) f020Count += 1;
+    expect(f020Count, "F-020's capture items are the last items").toBeGreaterThan(0);
+    const everyPackItem = builtItems.slice(0, builtItems.length - f020Count);
     expect(everyPackItem.slice(-24).map((item) => item.kind)).toEqual([
       ...Array<string>(6).fill("hub-event-record"), ...Array<string>(18).fill("hub-event-message"),
     ]);

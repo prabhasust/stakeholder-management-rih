@@ -2,12 +2,25 @@
 // ring that can be seen; dates and Canberra times; the word "scope" nowhere; and no serious accessibility finding.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { captureRowsById } from "../support/ai-capture-pack";
+import { hubUsers } from "../support/register-pack";
 import { offerNoMeetings, saveEmail, signInAsCaptureUser, userOf } from "./capture-support";
 import { moveTo, resetRecords, webMode } from "./framework-support";
 
 test.skip(webMode() !== "simulated", "The simulated system and its pack are needed.");
 test.use({ viewport: { width: 1440, height: 900 } });
 test.beforeEach(async ({ request }) => resetRecords(request));
+
+/**
+ * A seeded engager who owns no capture item. Pack 2.17.0 (F-020) seeds items into the inbox of the user of case CAP-C26,
+ * which this test used for its empty inbox, so the user is now found from the pack instead of named.
+ */
+function userWithEmptyInbox(): string {
+  const owners = new Set([...captureRowsById().values()].map((row) => String(row._srih_user_value)));
+  const user = hubUsers().find((candidate) => candidate.roles.includes("engager") && !owners.has(candidate.hubUserId));
+  if (user === undefined) throw new Error("The pack has no engager with an empty capture inbox.");
+  return user.hubUserId;
+}
 
 const LETTER = "CAP-C01-letter-from-known-stakeholder";
 const LEAD = "CAP-C35-se-lead-inbox-at-T";
@@ -107,7 +120,7 @@ test("TS-40 a confirm works with the keyboard only", async ({ page }) => {
 
 test("TS-40 the empty inbox, Add notes and the profile have no serious finding and work with the keyboard", async ({ page }) => {
   await offerNoMeetings(page);
-  await signInAsCaptureUser(page, userOf("CAP-C26-notes-three-qualities"));
+  await signInAsCaptureUser(page, userWithEmptyInbox());
   await moveTo(page, "/capture-inbox");
   await expect(page.getByText(/^Nothing to confirm\./)).toBeVisible();
   await expectNoSeriousFindings(page, "CAP-02 empty inbox");

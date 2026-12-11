@@ -126,6 +126,11 @@ export interface SystemContext {
   assistantHarness?: AssistantHarness;
   /** F-027 T058: the reports part's fault-test seams a test harness adds; never set by the command. */
   reportsHarness?: ReportsHarness;
+  /**
+   * F-020: the one simulated "now" of this start. The mail, calendar and assistant mocks make their runs from it, so a
+   * seeded time is moved by the same amount in each and the assistant mock can find the source a request is about.
+   */
+  simulationNow?: Date;
   // Filled in by the parts, in order.
   flows?: FlowsMock;
   manager?: MockRunManager;
@@ -341,6 +346,15 @@ const documentStore: SystemPart = {
 };
 
 /**
+ * The start's one simulated "now": taken the first time a part asks, and the same for every part after. It is a whole
+ * second, because the calendar mock writes times to the second: a moved time then loses nothing and can be moved back.
+ */
+function simulationNowOf(context: SystemContext): Date {
+  context.simulationNow ??= new Date(Math.floor(Date.now() / 1000) * 1000);
+  return context.simulationNow;
+}
+
+/**
  * F-019's assistant mock (SYS-009), on the same run manager. It trusts the identity mock's run keys, so it starts after
  * the identity mock. Making its run loads and checks the seed, so a bad seed stops the start (AST-10).
  */
@@ -353,6 +367,7 @@ const assistantMock: SystemPart = {
       identityUrl: `https://127.0.0.1:${portOf(needed(context.identity, "The identity mock").server)}`,
       port: context.ports.assistant,
       harness: context.assistantHarness,
+      simulationNow: simulationNowOf(context),
     });
     context.assistantMock = started;
     return {
@@ -415,7 +430,7 @@ const outlookMail: SystemPart = {
   name: "outlook-mail",
   async start(context) {
     const mock = createOutlookMailMock({ manager: needed(context.manager, "Mock control") });
-    const run = mock.createRun();
+    const run = mock.createRun({ simulationNow: simulationNowOf(context) });
     const listening = await mock.listen(context.ports.outlookMail);
     context.outlook = { ...context.outlook, mail: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
     return {
@@ -430,7 +445,7 @@ const outlookCalendar: SystemPart = {
   name: "outlook-calendar",
   async start(context) {
     const mock = createOutlookCalendarMock({ manager: needed(context.manager, "Mock control") });
-    const run = mock.createRun();
+    const run = mock.createRun({ simulationNow: simulationNowOf(context) });
     const listening = await mock.listen(context.ports.outlookCalendar);
     context.outlook = { ...context.outlook, calendar: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
     return {

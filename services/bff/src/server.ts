@@ -76,7 +76,7 @@ import { StdoutAuthLog } from "./logging/stdout-auth-log";
 import { askAssistant, logRefusalBeforeQuestion, type AssistantServices } from "./assistant/ask-route";
 import { readSuggestedQuestionsRoute } from "./assistant/suggested-questions-route";
 import {
-  changeAiFieldModeRoute, changeAiSwitchRoute, listAiFieldModesRoute, readAiFieldModeRoute, readAiSwitchRoute,
+  changeAiFieldModeRoute, changeAiSwitchRoute, isSimulationProfile, listAiFieldModesRoute, readAiFieldModeRoute, readAiSwitchRoute,
   type AiControlCall, type AiControlServices,
 } from "./assistant/ai-controls-routes";
 import type { SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
@@ -609,6 +609,9 @@ export function createBackendServer(options: BackendOptions): Server {
       const services: CaptureDoorServices = {
         access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: captureReplies,
         securityEvents: options.securityEvents, now: () => options.membership.clock.now(), calendarMatchingSwitchedOn,
+        ai: options.assistant === undefined ? undefined : { assistant: options.assistant },
+        // F-020: F-021's owner rule judges the owner of a draft commitment by the groups F-009 last saw.
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
       };
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
       const route = captureRouteOf(request.method, url.pathname)!;
@@ -697,7 +700,7 @@ export function createBackendServer(options: BackendOptions): Server {
       return sendJson(response, routed.body, requestId);
     }
     if (apiRoute.startsWith("ai-")) {
-      const routed = await serveAiControl(apiRoute, { access, settingsReader }, { claims: outcome.claims, requestId }, url.pathname, body);
+      const routed = await serveAiControl(apiRoute, { access, settingsReader, inSimulation: isSimulationProfile(profile) }, { claims: outcome.claims, requestId }, url.pathname, body);
       if (routed.kind === "problem") return sendProblem(response, routed.problem, requestId, undefined, routed.field);
       return sendJson(response, routed.body, requestId);
     }

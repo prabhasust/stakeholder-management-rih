@@ -1238,6 +1238,8 @@ components:
         "srih_interaction@odata.bind": {type: [string, "null"], maxLength: 300, pattern: "^/[a-z_]+\\([0-9a-f-]{36}\\)$", writeOnly: true, x-data-class: general, x-canonical: interaction}
         srih_sharedidentity: {type: [string, "null"], pattern: "^[0-9a-f]{64}$", x-data-class: general, x-canonical: sharedIdentity}
         srih_notetext: {type: [string, "null"], maxLength: 4000, x-data-class: opinion, x-secured: true, x-canonical: noteText}
+        # F-020 CR-F020-01 (a): the state of the AI proposal as JSON; never a suggested value (those are in the log rows).
+        srih_aiproposal: {type: [string, "null"], maxLength: 8000, x-data-class: restricted, x-canonical: aiProposal}
     CalendarOptIn:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
@@ -1457,6 +1459,10 @@ components:
         _srih_approvedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: approvedBy}
         "srih_approvedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: approvedBy}
         srih_approvedon: {type: string, format: date-time, x-data-class: general, x-canonical: approvedOn}
+        # F-020 CR-F020-01 (b): the privacy sign-off a sentiment field mode needs.
+        srih_privacysignoffsigner: {type: string, maxLength: 200, x-data-class: general-personal, x-canonical: privacySignOffSigner}
+        srih_privacysignoffdate: {type: string, format: date, x-data-class: general, x-canonical: privacySignOffDate}
+        srih_privacysignoffreference: {type: string, maxLength: 200, x-data-class: general, x-canonical: privacySignOffReference}
     # The four tables of F-008 (CR-F008-03, data-model.md section 2 of specs/008-audit-labels-security-monitoring).
     # Class `security`; scope rule `security` (hub-wide, restricted). Privileges are rule RS-14 of the mock:
     # the two audit tables take create and read only, the outbox updates its four delivery columns only, the
