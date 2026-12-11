@@ -9,6 +9,7 @@ import { buildLocalPack } from "../../data/synthetic/generate-pack";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { hubUsers, identitySeed, PATHS, rowsOf, recordsSeed, type Row } from "../support/register-pack";
+import { roleLensSeedRows } from "../support/f015-role-lens-rows";
 
 /** The pack week: the Monday of the week holding T (2026-12-01), data-model 5.1a. */
 const PACK_WEEK = "2026-11-30";
@@ -103,7 +104,12 @@ describe("T-APAK-01 the pack holds every FR-033 item, counted on the seed", () =
     const captures = rowsOf("srih_captureitems").filter((row) => row.createdon !== undefined && USAGE_WEEKS.includes(weekOf(row.createdon)));
     for (const status of ["new", "confirmed", "dismissed"]) expect(captures.some((row) => row.srih_status === status), status).toBe(true);
     for (const row of captures) expect(row.modifiedon, "modifiedon").toBeDefined();
-    const suggestions = rowsOf("srih_aisuggestions").filter((row) => USAGE_WEEKS.includes(weekOf(row.srih_time)));
+    // F-015's 13 role suggestions (PACK-AIS-10001 to 10013, merged after F-034) share the table; the pending ones have no
+    // time by design. They are left out by id; F-015's own role-lens-pack and role-suggestions-read tests check them.
+    const roleLensSuggestionIds = new Set(roleLensSeedRows().filter((row) => row.entitySet === "srih_aisuggestions").map((row) => row.id));
+    const suggestions = rowsOf("srih_aisuggestions")
+      .filter((row) => !roleLensSuggestionIds.has(String(row.srih_aisuggestionid).toLowerCase()))
+      .filter((row) => USAGE_WEEKS.includes(weekOf(row.srih_time)));
     for (const action of ["accepted", "edited", "rejected"]) expect(suggestions.some((row) => row.srih_action === action), action).toBe(true);
   });
 
