@@ -1,8 +1,18 @@
 # Phase 5: parallel code gates — plan and cost note
 
-**Needs input.** This document holds the plan for the owner to review before any code, and a cost note that needs the owner's decision before part A is built. Coordinator's brief: 11 Dec 2026, about 04:55, relaying the owner.
+**Ready for review.** This document holds the plan and the cost note. Coordinator's brief: 11 Dec 2026, about 04:55, relaying the owner.
 
-**Name:** `tasks.md` already has a "Phase 5: portability and hardening" (T053 to T058). PROPOSAL: this work goes into `tasks.md` as "Phase 6: parallel code gates (the owner's Phase 5)", tasks T075 onward.
+**Decided (the owner, in this session's chat, 11 Dec 2026):** part A with 8 shards at the heavy size (DEC-SDDC-GATE-01). Part A is tasks T075 to T080 in `tasks.md`; parts B to E come back for review first.
+
+**Part B started (the owner, 11 Dec 2026: "Start part B").** Its inventory ([`phase5-numbers-inventory.md`](phase5-numbers-inventory.md), T081) proposes one change to row B below. Instead of building with provisional numbers, the merge step finds a collision after the fact and renumbers the feature's number, so agents' instructions do not change.
+
+**Decided (the owner, in this session's chat, 11 Dec 2026: "Approve both"):** numbers are renumbered after the fact, with no provisional numbers, and a G3 made stale by renumbering is re-approved at the code gate. Part B is tasks T082 to T085.
+
+**Part C started (the owner, 11 Dec 2026: "Start part C").** It is tasks T086 to T089. Item 8's `sdd seed-record` is on the base, so part C calls it after the merge commit; `tools/sdd.py` does not change.
+
+**Part D started (the owner, 11 Dec 2026: "Start part D").** It is tasks T090 to T095. Asked in this session's chat how a train's throwaway branches get their seed records, the owner chose "Driver patch (Recommended)": `sdd seed-record F-NNN --worktree <train folder>`, which the owner applies. Until then, a car that needs the driver's seed records stops before its suite. The plan said D comes after A to C have run on real features; A's first real gate suite (T080) is still the owner's, so the train is tested with stand-ins and built on real history without starting real suites.
+
+**Name:** `tasks.md` already has a "Phase 5: portability and hardening" (T053 to T058). In `tasks.md` this work is "Parallel code gates, part A (T075 to T080)", after Phase 5.
 
 ## The problem (Source: the brief)
 
