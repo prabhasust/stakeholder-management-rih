@@ -1,31 +1,40 @@
 # Independent review: pr gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 4
+Blocking findings: 2
 
-Scope of this review: E06 (code review) against `tasks.md`, `implementation-notes.md` and the files on the branch, plus the author self-check "Implement" list. I did not re-run build, lint or tests. The conclusions below come from reading the task list, the implementation notes and the file tree (**Observed**: `tasks.md` has 8 ticked and 40 unticked tasks; `services/bff/src/role-lens/` and `apps/web/src/shared/role-lens/` do not exist; `data/synthetic/answer-key/role-lens-answer-key.json` and `tests/helpers/role-lens-key.ts` do not exist).
+Scope: E06 against `tasks.md`, `implementation-notes.md` (rounds 11 to 15, coordinator note 12 Dec) and the branch. The earlier checks relied on the G4 record; `check_gate.py --feature 015 --gate G4` reports only G3 STALE, listed first below.
 
-Gate check, earlier gates: `check_gate.py --feature 015 --gate G4` reports G3 STALE for `contracts/role-lens-answer-key.schema.json`. This is expected (T002 told the implementer to add the `inMemory` marker). Other plan documents the tasks told the implementer to update are listed in `implementation-notes.md` ("Plan documents updated"); a person re-approves them at this gate. I relied on the G4 record for everything else.
+**First item (expected, a person re-approves at this gate):** G3 is STALE for `data-model.md`, `plan.md`, `quickstart.md`, `research.md`, `threat-model.md`, `contracts/role-lens-answer-key.schema.json` and `contracts/role-lens-bff.openapi.yaml`. The notes list them (RS-21 to RS-31, section 28, pack 2.25.0, T002 marker). G4 is not reported stale; `tasks.md` has 48 of 48 ticked.
+
+## Earlier findings (pass 1)
+- 40 of 48 tasks not done: **fixed** (Observed: 48 ticked, 0 unticked; `services/bff/src/role-lens/`, `apps/web/src/shared/role-lens/` exist).
+- Pack and answer key not built: **fixed** (Observed: `data/synthetic/answer-key/role-lens-answer-key.json`, `tests/helpers/role-lens-key.ts` exist; `tests/unit/role-lens-pack.test.ts` 21 of 21 pass, covering the FR-018 cases, the role split and the interaction count; `tests/system/role-lens-answer-key.test.ts` passes, 76 s). I did not count the seed rows myself; I relied on that test.
+- `served-contracts` failing: **fixed** per notes (door and serving entry in T016); not re-run by me.
+- Answer-key helper rule: **fixed** (helper exists and the key test passes).
+- Worth-fixing items: draft rule reading and RS-21 id clash are now settled by DEC-F015-COORD-02 and the RS-31 rename; the "How to read this change" notes exist per round.
 
 ## Blocking
-- `specs/015-role-lens/tasks.md`, T009 to T048: 40 of 48 tasks are not done. The implementation notes say so ("**partial**", "T009 to T048 are not started"). Only Phases 1 and 2 (T001 to T008) are built. The lens rule, choices door, lens on lists and timelines, person and organisation pages, coverage check, suggested-role save and confirm rule, and the web lens do not exist. FR-001 to FR-009, FR-011 to FR-013, FR-015 to FR-022 and the screens in the specification have no code. Approving this as the PR gate would approve a feature that does none of what it is for. Fix: finish T009 to T048 (more implement rounds), then re-review. Do not approve as it stands.
-- `data/synthetic/` (T010, T011, T012): the pack and the answer key are not built. `role-lens-answer-key.json` and the key helper `tests/helpers/role-lens-key.ts` are missing. `role-lens-items.ts` is not wired into the generator. The pack version is not bumped, `seeds/sys-006.json` is not updated, and `npm run generate`, `validate` and `reconcile` have not run. The specification asks for 7 added interactions and 20 added role links (FR-018, FR-020), and none of that output exists. Under the pr-gate rule on counts, a requirement whose output is absent is blocking. Fix: build the key first, then the items, run the generator, and count the output against FR-018 and FR-020.
-- `tests/contract/served-contracts.test.ts`: it fails now ("no OpenAPI file under specs/ is left unlisted", F-015's contract not in `scripts/local-system/served-contracts.ts`). The implementation notes record it. A failing test on the branch means the checks do not pass (author self-check: "The checks pass in this run"). Fix: T016 (door and serving entry together). Do not list the contract as excluded.
-- Tests for the built tasks do not cover the whole behaviour that was specified, and the answer-key rule is not met by any built test. The tasks require every test that checks seeded records to read the answer key through the helper that counts entries run and fails on 0 (constitution 1.6.0, P10). That helper does not exist, so the later tests cannot be written to the rule. The built tests (T003, T004) do not use seeded records, so they are unaffected, but the missing key blocks the rule for all other work. This is covered by the second finding. Fix: build `tests/helpers/role-lens-key.ts` and the key in T010 before any other seeded-record test.
+- `tests/system/role-lens-call-budget.test.ts` (confirmInteraction): 13 calls against a budget of 10 (notes, round 15 and coordinator note: FU-PERF-CONFIRM). The extra calls come from F-035's `confirmInteractionDoor`, but the plan's budget for this feature's confirm door is the approved number and the branch fails it. A test fails on the branch, and a person has to decide: re-approve the plan budget (with F-035's calls counted) or have F-035 reuse the link read. Fix: record that decision at this gate, then change the plan budget or the code to match, and make the test pass.
+- `tests/integration/document-store-calls.test.ts` (33 calls against 25), and the related `relationship-budgets` and `relationship-priority` timings (notes, rounds 14 and 14b): they fail only because this feature's 77 role links on base records and people raise earlier features' counts (F-024 documents tab of PACK-PER-001, F-023 risk register, F-025 ASM-ROLES). The earlier keys were not regenerated for them, and the notes say the document test was returned to its base text and left failing. This feature's seed step breaks earlier features' tests; the spec says items earlier tests rely on must not be changed (FR-018). Fix: either move the added links to records those features do not read, or have each owning feature's key and budget re-approved with a decision recorded here. Do not leave the tests failing.
 
 ## Worth fixing
-- `specs/015-role-lens/implementation-notes.md` "Decisions taken by default": the draft rule hides only a suggestion that names a person (`record-rules` / `draft-rule.ts`), where CR-F015-03 A says a suggestion whose target is another user's draft is hidden. The author took the narrower reading because `tests/integration/record-ai-suggestion-class.test.ts` has to run unchanged. This is a deviation from the approved change request that a person decides (it is marked for them). Please state the decision in the pack. It is not blocking, because the narrower reading hides what the CR's purpose needs hidden. Whether the narrower reading leaks the existence of non-person suggestions on another user's draft is for the security lead.
-- The rule id RS-21 is now used by three rules in the records mock (F-018, F-023, F-015). The author recorded the clash and kept the approved id. It is a naming risk for the connector's parsed refusal text; a person should confirm.
-- T006 says updates of `ai-suggestion` send `action`, `user`, `time` only; the author implemented this as a rule for callers, not a connector filter. No caller exists yet (T034 not done), so it is untested end to end. Confirm when T034 lands.
-- `implementation-notes.md` records that `tests/unit/design-words.test.ts` and `tests/contract/record-store-f014-faults.test.ts` failed during regression runs and were put down to other features and load. Neither was re-run in isolation in the notes for design-words. Re-run on its own to confirm it is not caused by this branch.
-- The hidden-links `hiddenWithoutRole: true` case has no mock-level test (notes, "Open points"); it depends on T011/T036. Track it.
-- No "How to read this change" pull request note exists beyond the one in `implementation-notes.md`; it must match the final diff (E06 check 7). The current text describes only T001 to T008.
-- Evidence label: the notes' "Observed" lines for first failing runs are specific and credible for T001, T003 and T004. T005 to T008's "now passing" lines are in the notes only; I did not re-run them.
+- `npm run probe` was `incomplete` (round 12, no system started) and is not shown re-run to a pass. T048 was ticked by the coordinator on the cloud gate suite; the pack should show the probe result.
+- The log-writer change (DEC-F015-COORD-02): links and outcomes are no longer one change set; a lost outcome call gives `outcome_unknown`. The decision is for a person; the security lead should confirm.
+- `tests/integration/role-suggestion-log-writer.test.ts` was written with the mock in the same sitting; test-first was not observed. It asserts refusals and creates, so it is a real test, but record the exception.
+- Two tests got longer time limits (60 s and 30 s) to fit load; confirm this is not hiding slowness.
+- gitleaks was reported 0 by the coordinator; I did not run it. The web type check failure (`ProposalPanel.tsx`) is on the base too.
 
 ## Checked and found sound
-- T001 to T008 each have a test that failed first, with the command and failure recorded in `implementation-notes.md`.
-- `tasks.md` was changed only by ticking boxes (per the notes; the diff of `tasks.md` shows 8 ticked boxes and 40 unticked).
-- No human-owned file changed in the working tree other than `implementation-notes.md` (a feature file); the working tree diff shows only that file.
-- The records mock stays in simulated mode; no connector is set to live; no new package, service, scope or region appears in the notes.
-- The contract deltas of T002 are listed, and the notes name the documents that go stale at this gate.
+- Every pass-1 blocking item is now built and tested; the answer key is read through the helper in the seeded-record tests.
+- The pack test and the key test pass in my run (Observed).
+- DEC-F015-COORD-03 to 06 are narrow: only `config/role-lens-plan.json` and the answer key move; earlier items stay byte for byte (per notes).
+- RS-28a is kept; a user token writing the AI Suggestion log is refused and has a test.
+- No connector set to live, no new package or scope, no region change in the notes. Human-owned files: the run's diff against main shows governance and prompts changes that come from person updates; I did not find a run-made change.
+
+## Assumed defaults for the approver
+| Item | Default |
+|---|---|
+| Outcomes written through the log writer, not in the user's change set | Accepted by DEC-F015-COORD-02 (option B) |
+| Pack version 2.25.0, architecture section 28, RS-31 | Provisional, base merge |
