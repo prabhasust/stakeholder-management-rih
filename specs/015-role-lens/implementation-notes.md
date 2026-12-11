@@ -380,3 +380,6 @@ Each extra item was named from the seed and the store request log (Observed), th
 
 ### How to read this change (round 15)
 Start with `worldRows` in `role-lens-answer-key.ts` and where `generate-pack.ts` sets it, then `choicesBudget` in `role-lens-call-budget.test.ts`, then `suggestionsInWeek` in `admin-answer-key.ts`.
+
+## Coordinator note, 12 Dec 2026: T048 ticked
+T048 (final checks) is ticked by the coordinator on this evidence: cloud gate suite F-015-20261211T182348-1ff1 (1546 files; failures re-run and fixed in rounds 14, 14b and 15); after the final base merge 117 targeted files re-run and the 30 affected files 303 of 304 tests pass (the one is confirmInteraction budget, F-035 code, FU-PERF-CONFIRM); generate stable, validate, root tsc, eslint, token check 0; gitleaks 0 over merge-base..HEAD; pictures check failed only on known base capture shots CAP-02 and CAP-12. Build is the web build inside the e2e runs; the web type check fails only on the base ProposalPanel wording.
