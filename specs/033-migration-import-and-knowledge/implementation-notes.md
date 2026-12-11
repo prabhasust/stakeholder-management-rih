@@ -800,3 +800,25 @@ person with the same surname and initial (a rare draw, only in a supplied-list b
 **Observed results.**
 - Before: `supplied-list-leak.test.ts` exit 1 (1 failed, 2 passed: the new-contact name in `migration/aria-people.csv`).
 - After: leak and cast-references tests exit 0 (6 passed). See the commit for the full check list.
+
+## Fix: earlier tests at the code gate, after the base merge (pack 2.24.0)
+
+Each failed alone and passed on the base. Each cause is a change F-033 makes by design; no F-033 code changed. Each
+earlier test now leaves out exactly that change, the way the test already left out F-020 or F-027 changes.
+
+| Test | Cause | Change |
+|---|---|---|
+| `ai-capture-pack-safety` fr_038 (2) | FR-053 raises the pack to 2.24.0; the F-020 test held the literal 2.23.0 | uses `PACK_VERSION` (DEC-F028-01) |
+| `accountability-pack` fr_018 | PACK-SET-012 hidden field (CR-F033-01 D), `aria-extract` source of PACK-PER-3026 and PACK-ORG-3025 (CR-F033-06 E) | `withoutF033Changes` on both sides, as commitment-pack fr_032 |
+| `document-pack` syn_chk_02 | the same three, and PLANT-ACCESS-011 and 012 replaced (T024) | plants left out by id; the three taken back before the hash; new digest taken from the base pack the same way and matched (Observed) |
+| `document-pack` fr_030 | the addresses are in WB-SE-MASTER and WB-EARLIER-EXPORT (spec: `se-contacts` Work email), not in a hub record; PACK-COM-8060 was only the first item printed | notes pages and workbooks left out by kind, as F-037 and F-020 items; `migration-pack-safety` syn_saf_01 checks their domains |
+| `messaging-seed` t_seed_07 | sys-005, sys-022 (T024), sys-006 (the three values), sys-001 and sys-001-changes (GEN-030, GEN-009-R20); five new required values (T025 F) | those fingerprints and volumes re-recorded as DEC-F020-MERGE-02; the script refused any other change |
+| `local-start-simulation` | ADR-F033-07 serves sys-005 and sys-022 by `onenote-notes` and `excel-workbooks` | two entries in the seed-to-part map, as F-037 and F-040 |
+| `document-offline`, `accountability-offline` | they run `document-pack` and `accountability-pack` | none of their own |
+| `knowledge-injection` sc_006 (found in the re-run) | F-033 code: the fifth transcript stored in one run had its labels throttled (label connector limit), so the attach door gave 503 | `knowledge-doors.ts` stores through `storeWithLabelPacing`, as F-024 doors do. Not changed: `capture/onenote-page.ts` also calls `storeDocument` directly but ignores label failures, so it does not fail; a person may want the same pacing there |
+
+**Observed (11 Dec):** `npm run generate` twice (no file changed), `npm run validate`, `tsc --noEmit`, eslint and the
+token check exit 0 (`npm run lint` cannot find `./node_modules/.bin` in a worktree; its two steps were run through npx).
+The seven files above, `f009-pack`, `supplied-list-leak` and the 36 non-system migration, notes, workbooks and knowledge
+files: 43 files, 581 passed, 1 skipped, exit 0. `document-offline` (9) and `accountability-offline` (7) pass, exit 0. The
+three knowledge system files pass (40).
