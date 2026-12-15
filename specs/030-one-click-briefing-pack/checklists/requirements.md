@@ -33,5 +33,6 @@
 
 - Iteration 1 (2026-12-08): one item failed and was fixed. FR-026 (one request identifier along the path) had no acceptance scenario of its own, so Story 1 scenario 8 was added and the NFR-PERF-06 timing became scenario 9.
 - Named systems and table names (`srih_briefingpack`, `srih_briefingsource`, the backend-for-frontend, Word and PDF) come from approved sources (FS v1.5 §5, D12, D14, FS-BRF-06). They are not technology choices made by this spec.
-- Six questions carry assumed defaults (Q1 to Q6, `clarifications-pending.md`, `assumed=6 open=0`). They are not a person's decisions, and the reviewer confirms or changes them at G2.
+- Q1 to Q6 were accepted by the product owner at pass 1. Four new questions carry assumed defaults (Q7 to Q10, `clarifications-pending.md`, `assumed=4 open=0`). They are not a person's decisions, and the reviewer confirms or changes them at G2.
+- Iteration 2 (2026-12-08): spec feedback 1 applied. FR-033 to FR-036 added; saving dropped (FR-019); the briefing-from-invite part waits for F-018.
 - Design system §12.2 (the owner's briefing pattern) is read from the F-051 branch (commit `12791d7`). It is not yet on the base branch (OI-10).

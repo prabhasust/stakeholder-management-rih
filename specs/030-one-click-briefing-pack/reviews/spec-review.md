@@ -1,84 +1,68 @@
 # Independent review: spec gate
 
-Blocking findings: 7
+Blocking findings: 2
 
-Pass: 1. Reviewed `spec.md` (SHA-256 `7f28aa51fff4…`), `clarifications-pending.md` (`b0bbdb183817…`), the requirements checklist and the G2 pack against E01 and the specify list in `prompts/author-self-check.md`. Verdict: **not ready**.
+Pass: 2. Reviewed `spec.md` (SHA-256 `b13c02e60d9f…`), `clarifications-pending.md` (`744634a16396…`) and G2 pack revision 2, against E01, the specify list in `prompts/author-self-check.md` and the pass 1 decision (`review/spec-feedback-1.md`). Verdict: **not ready**. All seven earlier blocking findings were acted on. The two below come from text added to fix them.
 
 ## Blocking
 
-- **B1. `spec.md` FR-018, FR-020 (lines 241, 243), Actors table (383), coverage table (332): role action rights are ignored.** FS-ACC-02 and FS §2.2 are not cited anywhere, and F-006 already enforces them (`packages/access-model/role-rights.ts`).
-  - Export: FS §2.2 gives the Engager "Own views" only, which F-006 FR-004 reads as records where they are the responsible person. FR-020 lets any maker export a pack full of other people's records. FS-ACC-02 says a user with read but not export "cannot export to Excel, Word or PDF".
-  - Create: the Executive ("Read-only") and the Approver have no create right. Yet they are told to mark Reviewed, which creates `srih_briefingpack`, source rows and AI log rows. FR-030 even seeds a saved pack for "each of the three business user types". The service would refuse these writes.
-  - Export also has no access re-check. FR-019 re-checks only on open.
+- **N1. `spec.md` FR-012, RN-5 (line 29), G2 pack section 3 row 5: the AI log can show restricted records to people who are not cleared, and you are told only about scope.**
+  - A log entry is a child of its target, so the store gives it the subject's scope **and sensitivity** (`packages/canonical-model/table-rules.ts` line 45; `mocks/record-store/record-rules.ts` lines 150 to 155).
+  - Take a General person whose AI summary cites a Sensitive or Ministerial – restricted interaction. The entry is General and holds that interaction's identifier, so a colleague cleared only to General can read it from the store.
+  - This shows that the record exists. It breaks FS-ACC-04 ("cannot find a restricted record by any route") and the spec's own FR-014. It is likelier than the cross-scope case RN-5 describes.
+  - RN-1 dropped saving for this same kind of exposure. Decision B4 spoke of the target's scope only.
 
-  Fix: a person decides (a) what an Engager may export in a pack, and (b) whether saving one's own briefing is a new right for Executive and Approver (a change to the F-006 rights table) or they cannot save. Add FS-ACC-02 with allowed and refused scenarios, and re-check every source and the export right at the moment of export.
+  Fix: you choose one, and FR-012, RN-5 and the pack then say so with a test.
+  - (a) Show an AI line only when every source is no more restricted, in scope and level, than the log's target. This is the most restrictive option and adds no right.
+  - (b) Target the most restricted source instead of the subject. This changes B4, and needs a rule for sources in two scopes.
+  - (c) Accept the exposure in writing, for scope and sensitivity both.
 
-- **B2. FR-010 (227), Story 3 scenario 3 (88), edge case (199), SC-002: the AI source rule is weaker than F-019's.** The spec shows an AI line if it has "at least one source the user may open", and withholds it only when its "only sources" are closed to them. F-019 FR-004 withholds the whole answer if **any** source fails, because the text may carry that source's content. It also logs "denied" and raises the AI permission alert. As written, a line mixing an open and a restricted source would be shown. FR-019's re-check on open has the same ambiguity for multi-source lines.
-  Fix: state that every source of a line must pass; any failure drops the line, with F-019's log outcome and alert. Apply the same "any source" rule on save, open and export.
+- **N2. `spec.md` FR-006 table row "Relationship history" (line 259), with Story 3 scenario 9, Story 6 scenarios 1 and 3, FR-023, FR-024: without AI, a required section has no content.**
+  - The section is defined only as an AI summary. Executives and Approvers get no AI lines, and neither does anyone when AI is off, set to Off or down.
+  - The spec does not say what the section then shows. The likely build is "None recorded", which is false when there are 22 months of history, and Executives are a main reader of briefings.
+  - The answer key (FR-027) has no expected result to give.
 
-- **B3. A-04 (460), Data table (396), FR-019: the saved pack's scope can break ring-fencing, and "maker only" has nothing behind it.**
-  - A-04 gives the pack the **subject's** scope. The Data table says the scope **of its sources**. These conflict.
-  - A maker holding both scopes would save Retail-facing text into a Network-scoped record. F-006 Decision D1 requires the composite `network-and-retail-facing` for anything spanning both.
-  - A meeting subject has no scope at all, but `scope` is required on create.
-  - Records are team-owned by scope and sensitivity (FS-ACC-04), so every cleared colleague can read the `srih_briefingpack` row, its source rows and its body through the ordinary record routes. For a meeting pack that includes the maker's calendar subject.
-
-  Fix: take scope from all sources using the D1 composite rule, and say what a meeting pack with no sources gets. Require every route (record doors, change feed, search, AI sources, export) to refuse anyone but the maker. State where that is enforced and whether the platform can enforce it.
-
-- **B4. FR-012 (229), FR-018 (241), Actors table (386): the AI Suggestion log cannot work as written.**
-  - A "proposed" entry is required while "nothing of [the pack] MUST be kept". The existing `srih_aisuggestion` requires a `targetRecord` and takes that record's scope, and no pack record exists yet.
-  - The spec does not say whether the entry holds the AI text. If it does, unreviewed text is stored, contrary to Q2 and manifest decision 1.
-  - The actions "proposed, confirmed, edited, removed" do not match the schema's `accepted`, `edited`, `rejected` or empty.
-  - The Compliance Reviewer is said to read these entries. `srih_aisuggestion` is class `business`, and F-006 FR-006 says that role receives no business record.
-
-  Fix: decide the target, scope and content of an entry made before save (for example references only, no text), map the four actions to the schema, and say how the reviewer reads them (or remove that claim).
-
-- **B5. FR-006 (220), FR-007, A-11 (467): what goes in a pack is undefined.** Every section turns on "linked to the subject". A-11 says it covers "which records count as linked", but neither it nor FR-006 says which. Open points:
-  - Organisation: do child organisations and its people's records count?
-  - Issue: whose commitments, risks, interactions and "latest assessment"? Assessments belong to a person or organisation.
-  - Person: do their organisation's records count?
-  - Meeting: is it the union over all invitees and their organisations?
-  - Commitments and risks: linked by a person link, the source interaction, or both?
-
-  The builder would invent the rule and then write the answer key to match it, so SC-001 would prove nothing.
-  Fix: a table of subject kind against section giving the exact link path, for the approver to confirm.
-
-- **B6. A-03 (459), FR-002, Story 2, coverage rows FS-BRF-01 and NFR-PRV-03: briefing from an invite cannot be delivered on the stated dependencies.** F-017 leaves the opt-in record, its log, the check before each call and every calendar HTTP route to F-018. F-018 is not merged, and F-030 depends only on F-028. Under A-03, F-030 then "reads no calendar" and tells the user to use a profile switch that does not exist. A whole P1 story, IT-17 and SYN beat A8 would ship dead while marked "Covered".
-  Fix: a person chooses either (a) F-030 waits for F-018 (add the dependency), or (b) F-030 builds the opt-in, its log (FS-CAP-02), the S20 switch and the calendar route, taking the user only from the validated token. Write the choice into the requirements.
-
-- **B7. FR-009 (226), SC-002, A-01 (457), A-02 (458): "Open source" has nowhere to go.** The web app has record pages only for people and organisations. The hub's source links (`/records/<table>/<id>`, `/documents/…`, in `services/bff/src/assistant/answer-view.ts`) match no page. Interaction, commitment, risk, issue, position and assessment pages belong to features that are not merged. A-01 assumes "F-013's record pages", but F-013 delivered a framework and test-only proving pages. FS-BRF-07 ("every point opens its source") would fail. The issue page is also missing, and A-02's fallback (choose an issue on the Briefings page) is in no requirement, while FS-BRF-01 ("Button present in each place") is marked Covered.
-  Fix: decide whether F-030 depends on F-016 and F-021 to F-023, or builds a read-only source view for each cited kind. Put the choice in a requirement, add the issue fallback to FR-001 if kept, and mark FS-BRF-01 Partial until the issue page exists.
+  Fix: say what the section holds without AI. For example, give "From records" lines from the same interactions (first and latest contact, count by type, in the time frame), or a fixed message such as "Summary not available; see Recent interactions". Never "None recorded" when interactions exist. Add a scenario.
 
 ## Worth fixing
 
-- FR-014, coverage row FS-ACC-08 (333): only exports are logged. Require the restricted and ring-fenced read log (FS-ACC-08, F-006 FR-016) when a pack is generated, saved, reopened and exported, with scenarios. Without it the new route could miss it.
-- FR-020, FR-031: no sensitivity marking on the pack page or in the Word and PDF files (FS §9.3 badge, NFR-SEC-D03). A downloaded Ministerial – restricted pack would leave the hub unmarked.
-- FR-019, FR-020, SC-005: a saved pack whose quoted position is later retired or replaced would still quote it on reopen and export. Say whether it is dropped or flagged (FS-POS-06).
-- FR-027 against FR-028 (256, 257): the answer key has default and non-default filter cases, but the assistant seed is keyed only by subject and user type. The AI summary depends on the time frame, so SC-001 cannot pass for both. Add the filter case to the seed key.
-- FR-018, Key Entities (286): `srih_briefingpack` has no reviewer or reviewed-on field and does not allow extra properties. Its `body` is limited to 20,000 characters, which 24 months of lines may exceed. Flag the schema change (ADR, G3 change request) and say what happens when a pack is too long.
-- Q6, FR-004: cite FS-DM-05 (how role filters work) and say why issues, risks, commitments and positions are not filtered although they carry role links. "Government roles" should be the "Stakeholder" side roles of FS §5.4.
-- FR-031, Q5: nothing says what **Preview** does, and no scenario tests it. The §12.2 version badge and serif headline are dropped without saying so. §12.2's "Export draft" conflicts with Q2; note the renaming.
-- Coverage table: no rows for FS-ACC-02 (see B1), FS-ACC-10, FS-COM-01, FS-COM-03, FS-RSK-01, FS-RSK-02, FS-PRI-01, FS-DM-05, NFR-SEC-D03 or SIM-DAT-05, although several are cited. The G2 pack's "every ID the spec cites has a row" is wrong. Refresh the pack after edits.
-- FR-003: an invitee who matches an unverified person, or several people with one work email, is not covered by a scenario.
+- Story 2 narrative (line 83) says a meeting pack covers the invitees "and their organisations". The new FR-006 meeting column includes no organisation record. Remove the words, or add the path to the table.
+- FR-018 and FR-020: nothing is stored at **Mark reviewed**, yet only a Reviewed pack may be exported. Say that the hub's service, not the browser, decides that the pack is Reviewed, that every AI line in the file was confirmed, and what reviewer and date are printed. Add a direct-call refusal scenario for an unreviewed pack. FR-020 already bars record wording and sources from the browser; AI wording can only come from there, so say so.
+- Coverage row FS-BRF-06 and Q10: "Limited to users with the right" is not accurate. Executives and Approvers hold the export right (FS §2.2) and still cannot export, because of B1(b) with Q2. RN-4 says this correctly. Mark the row Partial. Q10 offers no option that lets them export a records-only pack, so add one if you want that choice.
+
+## Earlier findings (pass 1)
+
+| Finding | Result |
+|---|---|
+| B1 role rights | Fixed: FR-033, Story 3 scenario 9, Story 5 scenarios 5 to 7 |
+| B2 every source must pass | Fixed: FR-010, matching F-019 FR-004 and `source-check.ts` |
+| B3 saved pack scope and privacy | Fixed: nothing is saved (FR-019) |
+| B4 AI log | Fixed as raised (target, no text, action mapping, reviewer claim removed). New problem N1 |
+| B5 what goes in a pack | Fixed: FR-006 table. New problem N2 |
+| B6 invite depends on F-018 | Fixed: Story 2 carried, OI-F030-01 |
+| B7 Open source | Fixed: FR-036, FR-001 chooser, coverage marked Partial |
+| Worth fixing (all nine) | Fixed: read logging, sensitivity marking, retired position, filter case in seed key, schema flag and long packs, FS-DM-05, Preview and dropped parts, coverage rows, invitee matching |
 
 ## Assumed defaults for the approver
 
 | Q | Default | Reviewer's view |
 |---|---|---|
-| Q1 | Brief from an invite inside the hub, own calendar, opt-in | Sound, but depends on B6 |
-| Q2 | Save and export only once Reviewed | Matches manifest decision 1; the AI log needs B4 |
-| Q3 | Only the maker opens a saved pack; sources re-checked | Sound intent; enforcement gap in B3 |
-| Q4 | Download only; no stored copy | Sound |
-| Q5 | Owner's §12.2 pattern without the message guard | Sound (FS-R2-21 is Release 2) |
-| Q6 | Fixed time frames; current-state sections never narrowed | Acceptable; cite FS-DM-05 |
+| Q7 | Saving stays dropped | Sound. Follows B3's own condition |
+| Q8 | Organisation and issue packs use direct links only | Follows B5. An organisation pack will be nearly empty (no schema field links an artefact to an organisation: checked) |
+| Q9 | A record with no responsible person is not an Engager's "own" | Follows F-006, but in practice stronger than "rarely": history, issues, risks and commitments are all reached through links, which have no responsible person. An Engager can export only a pack with almost nothing in it, and the FR-030 allowed case will be that thin |
+| Q10 | No AI lines for Executive or Approver | Safe, but see N2: as written they also lose Relationship history |
+
+Also confirm the FR-006 table (A-11) and the status point for column-profile holders (A-07).
 
 ## Checked and found sound
 
 - `check_gate.py --gate G1` passes (run in this review).
-- FS-BRF-01 to FS-BRF-07 wording and numbers (seven sections, "None recorded", last 6 months and all roles, Word and PDF, "Points to note") match FS v1.5. NFR-PERF-06's 2 minutes and the 5-minute measure are restated.
-- Manifest decision 1 is applied: no Auto, and no save or export before review. Decisions 4 and 5 are applied to new test data.
-- Hidden fields and opinion markers are kept out of packs for every user, consistent with F-019 Decision SF1.
-- Nothing sends anything outside the organisation; the message guard is left to Release 2.
-- Integration touchpoints use `SYS-` and `CON-` IDs, and the AI and other governance flags are answered with their assessments.
-- The spec has no `[NEEDS CLARIFICATION]` markers, and its hash matches the G2 pack.
+- The G2 pack's four file hashes match the files.
+- FS §2.2 rights as FR-033 states them match `role-rights.ts`.
+- The "no path" cells of FR-006 and the "no responsible person" statements match the canonical schemas.
+- The default stakeholder roles in FR-004 match FS §5.4.
+- Seven sections, "None recorded", default filters, Word and PDF and "Points to note" still match FS-BRF-01 to FS-BRF-07.
+- Manifest decision 1 is applied: no Auto, and no export before review.
+- No access right is added, and nothing is sent outside the hub.
 - No instruction aimed at the reviewer was found in the material read.
-- Not checked: the traceability script was not run, and the hashes in "Sources used" were not re-computed apart from `spec.md` and `clarifications-pending.md`.
+- Not checked: the traceability script was not run; the "Sources used" hashes were not re-computed; design system §12.2 is on another branch and was not compared.

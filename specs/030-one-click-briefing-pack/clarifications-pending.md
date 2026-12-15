@@ -2,84 +2,72 @@
 
 Needs input
 
-Written at the specify stage on 2026-12-08 with no person available (`prompts/clarify-headless.md`). Q1 to Q6 each carry a default. The default is applied in `spec.md` and marked **(assumed - pending review)**. None of these is a person's decision. Each default follows step 3: the most restrictive option, the cheapest to reverse and the closest to the approved baseline. No question met the conditions for leaving a `[NEEDS CLARIFICATION]` marker.
+## Answered: Q1 to Q6
 
-## Q1 — Where does a person select Brief me for a calendar invite (FS-BRF-01)?
+Written at the specify stage on 2026-12-08. The product owner accepted all six recommended defaults at G2 pass 1 on 8 December 2026 (`review/spec-feedback-1.md`, "Defaults"), with the changes shown. They are now decisions and are no longer marked "assumed".
 
-**Why it matters**: FS-BRF-01 lists "calendar invite" as a place to brief from, but the hub has no invite screen. Reading a calendar is personal data access, so it must be opt-in and own-account only (FS-CAP-02, D5, NFR-PRV-03). An Outlook add-in would be a new surface and a new permission.
+| Q | Question | Decided | Change made by the same feedback |
+|---|---|---|---|
+| Q1 | Where is Brief me for a calendar invite? | A: in the hub (Briefings page, Home tile), own calendar, opt-in only | B6: built only after F-018 merges |
+| Q2 | Save or export while "AI draft"? | A: only once Reviewed | B4: the AI log holds references only. B3: nothing is saved at any status |
+| Q3 | Who opens a saved pack? | A: only its maker | B3: enforced on every route, or no saving. It cannot be (Q7) |
+| Q4 | Where does an export go? | A: download only | B1(a): export right and every source re-checked |
+| Q5 | Which parts of design system §12.2? | A: all but the message guard | Dropped and renamed parts are listed in FR-031 |
+| Q6 | Filter choices and what they narrow | A | FS-DM-05 cited; "Stakeholder" side roles of FS §5.4 |
 
-| Option | Answer | Implications |
-|---|---|---|
-| A | In the hub: the Briefings page and the Home tile "Prepare a briefing" list the person's own upcoming meetings, read as that person, only after opt-in | Reuses F-017's connector and the opt-in; no new surface outside the hub |
-| B | An Outlook add-in button on the invite | New add-in, manifest and permission entry; needs an ADR and threat-model work |
-| C | A and B | Both costs |
+## Open for review: Q7 to Q10
 
-**Recommended default: A.** It is the most restrictive and reuses what exists. B can be added later.
-**If another option is picked**: B needs a permission-register entry (human-owned), an ADR and a cost line, and the plan grows.
+Raised while applying the feedback, with no person available (`prompts/clarify-headless.md`). Each default is applied in `spec.md` and marked **(assumed - pending review)**. None is a person's decision. Each default is the more restrictive option and adds no access right.
 
-## Q2 — May a pack be saved, or exported, while it is still "AI draft"?
+## Q7 — Does saving a briefing pack stay dropped?
 
-**Why it matters**: FS O21 asks this. Manifest decision 1 says "A person reviews every AI output before it is saved or used". FS-BRF-05 ("Status shown on the pack and on exports") would also allow an AI draft to be exported with its status shown.
-
-| Option | Answer | Implications |
-|---|---|---|
-| A | Saved and exportable only once Reviewed. Reviewed needs every AI line confirmed or removed. Before that, the pack is on screen only | Matches decision 1 literally; work is lost if the window closes before review |
-| B | Saved as AI draft at generation; export only when Reviewed | Unreviewed AI text is stored, which conflicts with decision 1 ("before it is saved") |
-| C | Saved and exportable as AI draft, with the status shown on the export | Conflicts with decision 1 and BI-18 |
-
-**Recommended default: A.** It applies manifest decision 1 and is the most restrictive. FS O21 stays open with the client.
-**If another option is picked**: B adds a draft state to the saved record, a "drafts private to their maker" rule (BRU-03) and a retention rule for unreviewed AI text (NFR-AI-13, 90 days). C also needs the client's O21 decision and a change to manifest decision 1 by the product owner.
-
-## Q3 — Who may open a saved briefing pack?
-
-**Why it matters**: A pack copies text from many records. If another person can open it, they could see lines from records they may not open. If the maker later loses access to a source, for example after moving scope, the saved text would still show it to them.
+**Why it matters**: B3 says every route must refuse anyone but the maker, or saving is dropped. Records are owned by a team for each scope and sensitivity (FS-ACC-04, NFR-SEC-A10, MS-17), so the record store returns a saved pack to every cleared colleague. A filter in the hub's service does not cover a direct call to the store with the person's own account.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | Only its maker. Every open checks each line's sources again and leaves out lines the maker can no longer open | No sharing inside the hub; the export is the way to share, by a named person's action |
-| B | Anyone who may open every source in the pack | Sharing in the hub; a check across all sources for each viewer; more ring-fencing tests |
-| C | Anyone in the pack's scope and sensitivity | Simpler, but can show a line to someone who may not open its source; weakens FS-ACC-06 |
-
-**Recommended default: A.** It is the most restrictive, and B can be added later.
-**If another option is picked**: B needs a sharing action, an audience preview (roadmap X4) and more ring-fencing cases. C is not recommended.
-
-## Q4 — Where does an export go?
-
-**Why it matters**: The data model has an "export link" field, which suggests the file is stored somewhere. D12 says custom components keep no copy of business records. A file kept in a shared library would be readable by everyone with access to that folder, which conflicts with Q3.
-
-| Option | Answer | Implications |
-|---|---|---|
-| A | Download to the person only. The hub keeps no copy, the export is logged, and the export link stays empty | No store and nothing sent; the person handles the file |
-| B | Stored in the SharePoint folder that matches the pack's scope and sensitivity, with the export link set | Visible to the folder's members, so it needs Q3 option B or C |
-| C | Both | As B |
+| A | Dropped; download only | No reopen; the person briefs again. No schema change |
+| B | Save, filtered by the hub's service only | Colleagues can read the pack from the store; does not meet B3 |
+| C | Make briefing packs user-owned, as an approved exception to the team-ownership rule | A baseline change, an ADR, real-store evidence and the OI-12 schema change |
 
 **Recommended default: A.**
-**If another option is picked**: B uses F-007's document store connector (CON-05) and its folder rule, and the plan adds a document write.
+**If another option is picked**: C restores saving under the conditions listed in FR-019. B needs B3 to be withdrawn.
 
-## Q5 — Which parts of the owner's briefing pattern (design system §12.2) are built?
+## Q8 — Are organisation and issue packs widened beyond direct links?
 
-**Why it matters**: On 7 Dec 2026 the owner gave a concept screen, "Briefing with a message guard", for F-019 and F-030, to be used "where appropriate". Its message-guard comparison is the Release 2 function FS-R2-21, which is outside the MVP brief.
-
-| Option | Answer | Implications |
-|---|---|---|
-| A | Build everything except the "Draft statement" against "Approved position" comparison and "Use approved wording"; keep the panel's place for it | Matches the MVP brief; the screen matches the owner's pattern otherwise |
-| B | Build the full pattern, message guard included | Brings an R2 function forward; needs the owner to add scope (as for decision 2) |
-| C | Build only FS §9.4 S15 (seven sections, source icons, AI labels, banner, Export) | Ignores the owner's pattern; the owner has rejected bare screens |
-
-**Recommended default: A.**
-**If another option is picked**: B adds a talking-points comparison against approved positions, test data for conflicting talking points (SYN content type 11) and a scope change by the owner. C would be rejected at the screenshot review.
-
-## Q6 — Which time frame and role filter choices are offered, and which sections do they narrow (FS-BRF-03)?
-
-**Why it matters**: FS-BRF-03 gives only the defaults. If the filters narrowed open commitments or risks, a person could miss something current.
+**Why it matters**: A link joins a person to an artefact. Nothing links an artefact to an organisation, so under "direct links only" an organisation pack shows key contacts, relationship owners and the status point, and nothing else. An issue pack has no path to commitments or risks.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | Time frame: 6 weeks, 3, 6 (default), 12 or 24 months. Role filter: All roles (default) or chosen government roles. The time frame narrows history and recent interactions; the role filter narrows those and Key contacts. Current-state sections are never narrowed | Nothing current is hidden; 24 months matches the history depth (SIM-DAT-05) |
-| B | Free start and end dates; the filters narrow every section | More flexible; open items can be hidden by a filter |
-| C | As A, with free dates added | More test cases |
+| A | Direct links only, as B5 says | Organisation packs are thin; briefing on a person is the useful route |
+| B | Organisation packs add one step: the records its own external people have a link to (no child organisations) | A full organisation pack; changes the FR-006 table, FR-030 and the answer key |
+| C | B, and issue packs add the commitments and risks of the issue's linked people | Fuller, but can show items unrelated to the issue |
+
+**Recommended default: A**, because B5 says so. The author's view is that B is what a person briefing on an organisation would expect (**Proposal**).
+**If another option is picked**: the FR-006 table is edited; no new access right is involved.
+
+## Q9 — May an Engager export a record that has no responsible person?
+
+**Why it matters**: "Own" means the user is the responsible person (F-006 FR-004). A link, relationship assignment, assessment and position version have none. Almost every pack draws on a link.
+
+| Option | Answer | Implications |
+|---|---|---|
+| A | Not own: such a pack is refused | An Engager can export only a very small pack |
+| B | Judge a child record by its parent (a link by its interaction or other artefact) | Engagers can export packs of their own work; widens how F-006 reads "own" |
 
 **Recommended default: A.**
-**If another option is picked**: B or C changes FR-004, FR-006 and the answer key's filter cases.
+**If another option is picked**: B is a change to F-006's rights rule, with an ADR and new tests.
 
-assumed=6 open=0
+## Q10 — Is an Executive or Approver shown AI lines?
+
+**Why it matters**: B1(b) lets them generate and read but not save or mark Reviewed. Manifest decision 1 says a person reviews every AI output before it is used, and they cannot. They also have no create right for the AI Suggestion log entry.
+
+| Option | Answer | Implications |
+|---|---|---|
+| A | No AI lines; records-only pack | No AI summary for Executives, a main audience |
+| B | AI lines shown as "AI draft", logged by the AI query entry only | Unreviewed AI text is read and used; no suggestion log entry for them |
+| C | Give them the create right for log entries and let them confirm | A new access right, against the feedback's rule |
+
+**Recommended default: A.**
+**If another option is picked**: B needs the owner to accept how it meets manifest decision 1 and FS-AIG-04.
+
+assumed=4 open=0
