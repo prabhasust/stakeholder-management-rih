@@ -6,7 +6,6 @@ import { InAppLink } from "../../../../shared/components/InAppLink";
 import { Skeleton } from "../../../../shared/components/Skeleton";
 import { StatusPill } from "../../../../shared/components/StatusPill";
 import { TruncatedText } from "../../../../shared/components/TruncatedText";
-import { TrustStrip } from "../../../../shared/components/TrustStrip";
 import { formatDate, formatDateTime, formatRelative } from "../../../../shared/format/date-time";
 import {
   homeCardsOf, isDrawableRiskGrid, loadHomeRow, problemToShow, RISK_SCALE,
@@ -18,6 +17,7 @@ import { KINDS } from "../../../../shared/theme-components/Card";
 import { EmptyNote } from "../../../../shared/theme-components/EmptyNote";
 import { ListRow } from "../../../../shared/theme-components/ListRow";
 import { HomeBlock } from "./HomeBlock";
+import { HomeTrustLine, ShortFact } from "./HomeFacts";
 
 /** Each row's title, the area word above it, its icon and the sentence it shows while it has nothing. */
 const ITEM_ROWS: Record<HomeItemRow, { title: string; area: string; icon: IconName; empty: string }> = {
@@ -53,9 +53,17 @@ function RowItem({ item, number, columns }: { item: HomeCardItem; number: number
   const when = item.dueDate !== undefined ? `Due ${formatDate(item.dueDate)}`
     : item.occurredAt === undefined ? undefined
       : new Date(item.occurredAt).getTime() > Date.parse(now) ? formatDateTime(item.occurredAt) : formatRelative(item.occurredAt, now);
-  // F-025 CR-F025-04: the reasons an item is on the row are plain words, with no colour of their own.
-  const details = item.reasonWords === undefined ? when : [...item.reasonWords, ...(when === undefined ? [] : [when])].join(" · ");
-  // One entry is two table rows in its own body: the columns, then the trust strip across the full width under them,
+  // F-025 CR-F025-04: the reasons an item is on the row, with no colour of their own. A reason with a short form shows its
+  // icon and short words (owner, 15 Dec 2026); a plain one shows its words.
+  const details = (
+    <>
+      {(item.reasonWords ?? []).map((reason) => (typeof reason === "string"
+        ? <span key={reason} className="home-fact">{reason}</span>
+        : <ShortFact key={reason.words} icon={reason.icon} short={reason.short} full={reason.words} />))}
+      {when !== undefined && <ShortFact icon="calendar" short={when} full={when} />}
+    </>
+  );
+  // One entry is two table rows in its own body: the columns, then the trust facts across the full width under them,
   // so a narrow block keeps its Name column readable.
   return (
     <tbody className="home-entry">
@@ -64,7 +72,7 @@ function RowItem({ item, number, columns }: { item: HomeCardItem; number: number
         <td className="home-table-name">
           <InAppLink path={item.href}><TruncatedText text={item.title} maxCharacters={TITLE_LENGTH} /></InAppLink>
         </td>
-        <td className="home-table-details">{details}</td>
+        <td className="home-table-details"><div className="home-details">{details}</div></td>
         {/* F-051 FR-051: the kind is said in a word, so an icon is never the only signal. */}
         {columns.type && <td>{item.kind !== undefined && <span className="kind-chip">{KINDS[item.kind].word}</span>}</td>}
         {columns.status && (
@@ -78,7 +86,7 @@ function RowItem({ item, number, columns }: { item: HomeCardItem; number: number
       <tr>
         <td className="home-table-number" />
         <td colSpan={2 + (columns.type ? 1 : 0) + (columns.status ? 1 : 0)}>
-          <TrustStrip sensitivity={item.sensitivity ?? ""} trust={item.trust} />
+          <HomeTrustLine sensitivity={item.sensitivity ?? ""} trust={item.trust} />
         </td>
       </tr>
     </tbody>

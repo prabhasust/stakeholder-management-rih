@@ -249,9 +249,45 @@
   border-bottom: 0;
 }
 
-.home-entry .trust-strip {
-  padding: 0;
-  border-top: 0;
+/* Short facts (owner, 15 Dec 2026): an icon and one or two words each, in one wrapping line. The trust facts sit under
+   the entry title, the details in their own column. */
+.home-trust,
+.home-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-2);
+}
+
+.home-trust {
+  padding: var(--space-xs) 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.home-fact,
+.home-fact-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+
+/* In the Details column a long fact, such as a date and time, wraps, so the Name column keeps its room. */
+.home-details .home-fact {
+  align-items: flex-start;
+  white-space: normal;
+}
+
+.home-table-details {
+  min-width: calc(var(--size-search) * 0.5);
+}
+
+.home-fact .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin: 0;
 }
 
 .home-table-number {
@@ -261,6 +297,8 @@
 }
 
 .home-table-name {
+  /* Room for a title in the narrow right column, beside the details and type. */
+  min-width: calc(var(--size-search) * 0.6);
   font-weight: var(--font-weight-medium);
 }
 

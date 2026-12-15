@@ -134,6 +134,19 @@ describe("a registered card", () => {
     expect(card("Due soon").textContent).toContain("Your team");
   });
 
+  it("says the trust facts in short words beside icons, with the full words on hover and for a screen reader", async () => {
+    // Owner, 15 Dec 2026: "Entered in the hub" becomes "Hub", and so on; the full words are kept.
+    removers.push(registerHomeCard({ row: "due-soon", id: "test-card", load: async () => [{ title: "Send the pack", href: "/stakeholders", sensitivity: "general", trust }] }));
+    await renderHome();
+    await within(card("Due soon")).findByRole("link", { name: "Send the pack" });
+    const facts = within(card("Due soon")).getByRole("region", { name: "About this record" });
+    const source = facts.querySelector("[data-trust-part='source'] .home-fact")!;
+    expect(source.getAttribute("title")).toBe("Entered in the hub");
+    expect(within(source as HTMLElement).getByText("Hub").getAttribute("aria-hidden")).toBe("true");
+    expect(facts.querySelector("[data-trust-part='who-can-see']")?.getAttribute("title")).toBe("Your team");
+    expect(facts.querySelector("[data-trust-part='checked']")?.textContent).toContain("Entered");
+  });
+
   it("draws nothing and no text for a refused read, so the empty sentence stays", async () => {
     const load = vi.fn(failing("not_allowed"));
     removers.push(registerHomeCard({ row: "due-soon", id: "test-card", load }));

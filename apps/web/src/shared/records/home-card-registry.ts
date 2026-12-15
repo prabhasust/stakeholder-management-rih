@@ -1,6 +1,7 @@
 // How a feature puts cards on Home (F-051 FR-041; ADR-F051-01; contracts/families-ui.md 5.1). A feature registers a
 // `load` that calls its own existing door as the signed-in user; Home draws only what that read returns. One rule
 // covers every outcome, so no feature can make Home hint at a record the user may not open.
+import type { IconName } from "../components/icon-name";
 import { RecordsProblem, type ProblemKind, type TrustFacts } from "./records-client";
 
 export const HOME_ROWS = ["due-soon", "recent-changes", "to-confirm", "needs-attention", "open-risks", "recent-interactions", "upcoming-engagement"] as const;
@@ -14,10 +15,12 @@ export interface HomeCardItem {
   kind?: "interaction" | "commitment" | "issue" | "risk";
   statusWord?: "Overdue" | "Due soon" | "Draft";
   /**
-   * Why the item is on the row, in plain words (F-025 CR-F025-04): one or two entries of 1 to 60 characters. Drawn under
-   * the title as text with no colour of its own. `loadHomeRow` drops an entry that is empty or too long, and any beyond two.
+   * Why the item is on the row, in plain words (F-025 CR-F025-04): one or two entries whose full words are 1 to 60
+   * characters, drawn with no colour of their own. An entry may also give a short form and an icon (owner, 15 Dec 2026):
+   * Home then shows the icon and the short words, with the full words on hover and for a screen reader. `loadHomeRow`
+   * drops an entry that is empty or too long, and any beyond two.
    */
-  reasonWords?: readonly string[];
+  reasonWords?: ReadonlyArray<string | HomeReason>;
   dueDate?: string;
   occurredAt?: string;
   /** The record's level as the door returned it. Without it the strip shows the most restrictive level. */
@@ -25,6 +28,12 @@ export interface HomeCardItem {
   /** As the door returned it. An item without it is not drawn. */
   trust: TrustFacts;
 }
+
+/** A reason with a short form: "At risk" with the risk icon, for "Relationship status At risk". */
+export interface HomeReason { words: string; short: string; icon: IconName }
+
+/** The full words of a reason, whichever form it has. */
+export const reasonFullWords = (reason: string | HomeReason): string => (typeof reason === "string" ? reason : reason.words);
 
 /** The colour of a band, named as the design tokens' status colours; `card` is a cell with no band. */
 export type RiskTone = "good" | "cooling" | "risk" | "card";
@@ -87,7 +96,9 @@ const isHubPath = (href: unknown): boolean => typeof href === "string" && /^\/(?
 /** Keeps the reason words inside CR-F025-04's limits; an item left with none has no `reasonWords`. */
 function withLimitedReasons(item: HomeCardItem): HomeCardItem {
   if (item.reasonWords === undefined) return item;
-  const kept = item.reasonWords.filter((words) => words.length >= 1 && words.length <= MAX_REASON_LENGTH).slice(0, MAX_REASON_WORDS);
+  const kept = item.reasonWords
+    .filter((reason) => reasonFullWords(reason).length >= 1 && reasonFullWords(reason).length <= MAX_REASON_LENGTH)
+    .slice(0, MAX_REASON_WORDS);
   const limited: HomeCardItem = { ...item, reasonWords: kept };
   if (kept.length === 0) delete limited.reasonWords;
   return limited;
