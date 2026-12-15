@@ -23,6 +23,8 @@ import { seededSettingsStore } from "../support/seeded-access-settings";
 import { createTestAuthenticator } from "../support/test-authenticator";
 import { answerKeyEntry, changesOfKind, startChangeWorld, type ChangeWorld } from "../support/f009-change-world";
 import { documentReach, StaleTokenDocumentStore } from "../support/f009-documents-world";
+import { LOGIC_APPS, QUEUE, SERVICE_BUS, WORKFLOW, startMessagingHarness, type MessagingHarness } from "../helpers/con-22-harness";
+import { readClaims } from "../helpers/identity-mock-harness";
 import { LATER_SURFACES_RULE, RING_FENCING_SURFACES, seededUsersPerScope } from "./ring-fencing-surfaces";
 
 interface SeedRecord { itemId: string; mockSeedForm: Record<string, unknown> }
@@ -101,7 +103,7 @@ describe("T-RFP-01 the surface list (FR-027, FR-036)", () => {
     expect(RING_FENCING_SURFACES.map((surface) => surface.id).sort()).toEqual([
       "access-log", "access-report-export", "allowed-areas", "ask-pane", "assistant", "background-job-actions", "change-feed", "direct-identifier",
       "export", "f008-access-report", "f008-elevation", "f008-end-early", "held-document-moves", "impact-preview", "list",
-      "read", "search", "settings",
+      "messaging", "read", "search", "settings",
     ]);
     for (const surface of RING_FENCING_SURFACES) expect(surface.roleRule.length, surface.id).toBeGreaterThan(20);
     expect(RING_FENCING_SURFACES.find((surface) => surface.id === "f008-end-early")?.roleRule).toMatch(/only the requester/i);
@@ -268,7 +270,35 @@ describe("T-RFP-02 F-008's end early: only the requester (tasks feedback 1 item 
 // mover check here: a surface added later without one fails "every surface has a mover case".
 
 type MoverCheck = (mover: MoverWorld) => Promise<string[]>;
-interface MoverWorld { world: ChangeWorld; token: string; oldScopes: string[]; oldIds: string[]; access: UserAccess }
+interface MoverWorld { world: ChangeWorld; directoryObjectId: string; token: string; oldScopes: string[]; oldIds: string[]; access: UserAccess }
+
+/**
+ * The replies of a messaging route and the workflow route to one token. The mover's own pack token is a fake
+ * verifier's, so the messaging check signs one with the identity mock the messaging mock really trusts.
+ */
+async function messagingStatuses(tokenOf: (harness: MessagingHarness) => Promise<{ queue: string; workflow: string }>): Promise<number[]> {
+  const harness = await startMessagingHarness();
+  try {
+    const tokens = await tokenOf(harness);
+    const queue = await harness.call("POST", `${QUEUE}/messages/head`, { token: tokens.queue });
+    const workflow = await harness.call("POST", WORKFLOW, {
+      token: tokens.workflow, headers: { "content-type": "application/json", "x-ms-client-tracking-id": "MSG-RFP-1" }, body: "{}",
+    });
+    return [queue.status, workflow.status];
+  } finally {
+    await harness.close();
+  }
+}
+
+/** A user token of the identity mock for this person, asking for each interface's own audience. */
+const userTokens = (directoryObjectId: string) => async (harness: MessagingHarness) => {
+  const sign = async (audience: string) => {
+    const claims = readClaims(await harness.tokenFor(audience));
+    const keys = harness.identity.mock.stateFor(harness.identity.runId).keys;
+    return keys.sign("evo-sim", { ...claims, idtyp: undefined, appid: undefined, oid: directoryObjectId, sub: directoryObjectId, scp: "access_as_user" });
+  };
+  return { queue: await sign(SERVICE_BUS), workflow: await sign(LOGIC_APPS) };
+};
 
 /** The ids the records surfaces returned that belong to the old scope. */
 const oldOf = (mover: MoverWorld, ids: string[]) => ids.filter((id) => mover.oldIds.includes(id));
@@ -336,12 +366,20 @@ const MOVER_CHECKS: Record<string, MoverCheck> = {
   // F-028: every source link in the pane opens a record page, which is the same F-006 read as `read` (T-FENCE-05); the
   // pane holds no copy of a record between asks (DEC-F028-05), so a mover sees nothing of the old scope there.
   "ask-pane": async (mover) => MOVER_CHECKS.read(mover),
+  // F-040: no person reaches the messaging entities or the workflow, in the old scope or the new (MSG-01).
+  messaging: async (mover) => (await messagingStatuses(userTokens(mover.directoryObjectId)))
+    .filter((status) => status !== 401).map((status) => `a person's token was answered ${status}`),
 };
 
 describe("TS-F009-RFP-01 FR-005 NFR-RF-01 a mover case for every ring-fencing surface", () => {
   it("TS-F009-RFP-01 every surface in the list has a mover check", () => {
     expect(Object.keys(MOVER_CHECKS).sort()).toEqual(RING_FENCING_SURFACES.map((surface) => surface.id).sort());
   });
+
+  it("TS-F009-RFP-01 F-040 the messaging refusals are not vacuous: CON-22's own token is answered", async () => {
+    const own = async (harness: MessagingHarness) => ({ queue: await harness.tokenFor(SERVICE_BUS), workflow: await harness.tokenFor(LOGIC_APPS) });
+    expect(await messagingStatuses(own)).toEqual([201, 202]);
+  }, 60_000);
 
   for (const change of changesOfKind("mover")) {
     it(`TS-F009-RFP-01 FR-005 ${change.changeId}: after the next read no surface returns an item of the old scope (documents included)`, async () => {
@@ -361,7 +399,7 @@ describe("TS-F009-RFP-01 FR-005 NFR-RF-01 a mover case for every ring-fencing su
         if ("refused" in asked) throw new Error("the mover's new token was refused");
         const read = await createAccessSettingsReader().read(seededSettingsStore());
         if (read.kind !== "complete") throw new Error(`seeded settings should be complete, got ${read.kind}`);
-        const mover: MoverWorld = { world, token, oldScopes, oldIds, access: accessOf(asked.confirmedGroups, read, change.directoryObjectId) };
+        const mover: MoverWorld = { world, directoryObjectId: change.directoryObjectId, token, oldScopes, oldIds, access: accessOf(asked.confirmedGroups, read, change.directoryObjectId) };
 
         const leaks: Record<string, string[]> = {};
         for (const surface of RING_FENCING_SURFACES) {

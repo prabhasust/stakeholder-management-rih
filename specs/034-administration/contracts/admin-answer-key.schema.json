@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/f034/admin-answer-key",
+  "title": "F-034 administration answer key (answer-key/admin-answer-key.json)",
+  "description": "Made by data/synthetic/admin-answer-key.ts before the pack items, with a generation log (SYN-KEY-01). Test material only: never loaded into the hub (NFR-SEC-D07). Same configuration and seed give byte-identical output (SYN-PRN-07). Every entry names the seed items it is checked against and the tests that use it (SYN-KEY-06).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "seededUsers", "referenceLists", "scriptedChanges", "pickLists", "retiredCarriers", "codeCounts", "settings", "usageWeeks", "measures", "doorOutcomes", "navigation", "accessReportPeriods", "retiredRoleFilter"],
+  "$defs": {
+    "trace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seedItemIds", "testIds"],
+      "properties": {
+        "seedItemIds": { "type": "array", "maxItems": 500, "items": { "type": "string", "maxLength": 40 } },
+        "testIds": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "string", "pattern": "^T-[A-Z]+-[0-9]{2}$" } }
+      }
+    },
+    "list": { "type": "string", "enum": ["role", "stakeholder-group", "topic", "category", "organisation-type", "organisation-status", "interaction-type", "status-rating", "sentiment"] },
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "active"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "code": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,49}$" },
+        "name": { "type": "string", "maxLength": 200 },
+        "active": { "type": "boolean" },
+        "side": { "enum": ["stakeholder", "client"] },
+        "order": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "parent": { "type": ["string", "null"], "format": "uuid" },
+        "liveFromRelease": { "enum": ["F", "MVP", "R2", "R3"] },
+        "internalOnly": { "type": "boolean" },
+        "description": { "type": "string", "maxLength": 4000 }
+      }
+    },
+    "hubUserId": { "type": "string", "format": "uuid" }
+  },
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "seededUsers": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "type": "object", "additionalProperties": false, "required": ["hubUserId", "roles"], "properties": { "hubUserId": { "$ref": "#/$defs/hubUserId" }, "roles": { "type": "array", "maxItems": 9, "items": { "type": "string", "maxLength": 40 } } } } },
+    "referenceLists": { "type": "array", "maxItems": 9, "items": { "type": "object", "additionalProperties": false, "required": ["list", "values", "trace"], "properties": { "list": { "$ref": "#/$defs/list" }, "values": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/value" } }, "trace": { "$ref": "#/$defs/trace" } } } },
+    "scriptedChanges": {
+      "description": "The admin test script (NFR-MNT-01, SC-001): each step's request, as the seeded hub administrator, in order.",
+      "type": "array", "maxItems": 100,
+      "items": { "type": "object", "additionalProperties": false, "required": ["step", "operation", "target", "expected"], "properties": {
+        "step": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "operation": { "enum": ["addReferenceValue", "changeReferenceValue", "reorderReferenceValues", "changeAdminSetting", "addManualMeasureResult"] },
+        "target": { "type": "string", "maxLength": 120 },
+        "body": { "type": "object" },
+        "expected": { "enum": ["allowed", "refused"] },
+        "expectedField": { "type": "string", "maxLength": 100 }
+      } }
+    },
+    "pickLists": { "type": "array", "maxItems": 500, "items": { "type": "object", "additionalProperties": false, "required": ["list", "afterStep", "asUser", "values", "trace"], "properties": { "list": { "$ref": "#/$defs/list" }, "side": { "enum": ["stakeholder", "client"] }, "afterStep": { "type": "integer", "minimum": 0, "maximum": 100 }, "asUser": { "$ref": "#/$defs/hubUserId" }, "values": { "type": "array", "maxItems": 200, "items": { "type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string", "maxLength": 200 } } } }, "trace": { "$ref": "#/$defs/trace" } } } },
+    "retiredCarriers": { "type": "array", "maxItems": 50, "items": { "type": "object", "additionalProperties": false, "required": ["list", "valueId", "carriedBy", "trace"], "properties": { "list": { "$ref": "#/$defs/list" }, "valueId": { "type": "string", "format": "uuid" }, "carriedBy": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "type": "string", "maxLength": 40 } }, "trace": { "$ref": "#/$defs/trace" } } } },
+    "codeCounts": { "type": "array", "maxItems": 50, "items": { "type": "object", "additionalProperties": false, "required": ["field", "code", "records", "trace"], "properties": { "field": { "enum": ["interaction.interactionType", "interaction.sentiment", "assessment.sentiment", "assessment.statusRating"] }, "code": { "type": "string", "maxLength": 50 }, "records": { "type": "integer", "minimum": 0 }, "trace": { "$ref": "#/$defs/trace" } } } },
+    "settings": { "type": "array", "maxItems": 200, "items": { "type": "object", "additionalProperties": false, "required": ["key", "startValue", "refusedValues", "trace"], "properties": { "key": { "type": "string", "maxLength": 100 }, "startValue": {}, "refusedValues": { "type": "array", "maxItems": 20 }, "trace": { "$ref": "#/$defs/trace" } } } },
+    "usageWeeks": { "type": "array", "maxItems": 10, "items": { "type": "object", "additionalProperties": false, "required": ["weekOffset", "pilotUsers", "activeUsers", "captures", "confirmations", "aiSuggestions", "trace"], "properties": {
+      "weekOffset": { "type": "integer", "minimum": -104, "maximum": 0, "description": "Whole weeks from the week the system was started in (data-model section 5.1a)." },
+      "openedBy": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/hubUserId" }, "description": "Offset 0 only: the users who open the hub after one pick-up run before the figures are read." },
+      "pilotUsers": { "type": "integer", "minimum": 0 }, "activeUsers": { "type": "integer", "minimum": 0 },
+      "captures": { "type": "integer", "minimum": 0 }, "confirmations": { "type": "integer", "minimum": 0 },
+      "aiSuggestions": { "type": "object", "additionalProperties": false, "required": ["made", "accepted", "edited", "rejected", "acceptedIncludingEdited"], "properties": { "made": { "type": "integer", "minimum": 0 }, "accepted": { "type": "integer", "minimum": 0 }, "edited": { "type": "integer", "minimum": 0 }, "rejected": { "type": "integer", "minimum": 0 }, "acceptedIncludingEdited": { "type": "integer", "minimum": 0 } } },
+      "trace": { "$ref": "#/$defs/trace" } } } },
+    "measures": { "type": "array", "maxItems": 30, "items": { "type": "object", "additionalProperties": false, "required": ["afterStep", "id", "status", "trace"], "properties": { "afterStep": { "type": "integer", "minimum": 0, "maximum": 100 }, "id": { "enum": ["capture-rate", "six-week-question", "briefing-time", "commitments", "ai-trust", "use"] }, "target": {}, "value": { "type": "object" }, "status": { "enum": ["met", "not-met", "not-measured-yet"] }, "statusReason": { "enum": ["not-merged", "no-data", "no-result"] }, "trace": { "$ref": "#/$defs/trace" } } } },
+    "doorOutcomes": { "type": "array", "maxItems": 2000, "items": { "type": "object", "additionalProperties": false, "required": ["hubUserId", "operationId", "expected", "trace"], "properties": { "hubUserId": { "$ref": "#/$defs/hubUserId" }, "operationId": { "type": "string", "maxLength": 60 }, "expected": { "enum": ["allowed", "refused"] }, "status": { "type": "integer", "minimum": 200, "maximum": 599 }, "trace": { "$ref": "#/$defs/trace" } } } },
+    "navigation": { "type": "array", "maxItems": 200, "items": { "type": "object", "additionalProperties": false, "required": ["hubUserId", "admin", "accessReport", "trace"], "properties": { "hubUserId": { "$ref": "#/$defs/hubUserId" }, "admin": { "type": "boolean" }, "accessReport": { "type": "boolean" }, "trace": { "$ref": "#/$defs/trace" } } } },
+    "accessReportPeriods": { "type": "array", "maxItems": 20, "items": { "type": "object", "additionalProperties": false, "required": ["fromOffsetMinutes", "toOffsetMinutes", "expectedRequestIds", "trace"], "properties": { "fromOffsetMinutes": { "type": "integer", "description": "Minutes from 00:00 UTC on the run week's Monday date (data-model section 5.1a)." }, "toOffsetMinutes": { "type": "integer" }, "expectedRequestIds": { "type": "array", "maxItems": 200, "items": { "type": "string", "maxLength": 60 } }, "expectedRefusal": { "enum": ["outside_retention", "from_after_to"] }, "trace": { "$ref": "#/$defs/trace" } } } },
+    "retiredRoleFilter": {
+      "description": "Threat I-34-09 (T014): a retired role carried only on an interaction that the first engager cannot open and the second can, on a person both see in the register list. The role is offered to the second engager only, so the filter's offer never shows that a hidden link exists.",
+      "type": "array", "maxItems": 10,
+      "items": { "type": "object", "additionalProperties": false, "required": ["personId", "roleId", "outcomes", "trace"], "properties": {
+        "personId": { "type": "string", "format": "uuid" },
+        "roleId": { "type": "string", "format": "uuid" },
+        "outcomes": { "type": "array", "minItems": 2, "maxItems": 4, "items": { "type": "object", "additionalProperties": false, "required": ["hubUserId", "expected"], "properties": { "hubUserId": { "$ref": "#/$defs/hubUserId" }, "expected": { "enum": ["absent", "offered"] } } } },
+        "trace": { "$ref": "#/$defs/trace" }
+      } }
+    },
+    "migratedLegacyCommitment": { "type": "string", "maxLength": 40, "description": "The one commitment without a due date, marked migrated (FR-033)." }
+  }
+}

@@ -2,8 +2,12 @@
 // the base it was built on, so a test works the new version out from the base and never writes it as a literal. When the
 // branch is rebased onto a base that has already taken a later version, only BASE_PACK_VERSION changes here.
 
-/** The pack version F-051 builds on: the one F-028 left on the base. */
-export const BASE_PACK_VERSION = "2.10.0";
+/**
+ * The last version already taken: F-034 holds 2.29.0 on the base (merged 12 Dec, after F-035's 2.27.0), so F-015, which
+ * lands last, takes the next, 2.30.0 (was 2.13.0 at plan, then 2.21.0, 2.25.0 and 2.28.0). The number is final only when the
+ * base is merged at the code gate.
+ */
+export const BASE_PACK_VERSION = "2.29.0";
 
 /** The next minor version after `version`: 2.8.0 gives 2.9.0. */
 export function nextMinorVersion(version: string): string {
@@ -11,8 +15,5 @@ export function nextMinorVersion(version: string): string {
   return `${major}.${Number(minor) + 1}.0`;
 }
 
-/**
- * The version `data/synthetic/config/pack.json` and every seed carry on this branch.
- * Source (F-051 pr feedback 2 section 2, 7 Dec 2026): F-028 took 2.10.0 on the base, so F-051 takes the next minor, 2.11.0.
- */
+/** The version `data/synthetic/config/pack.json` and every seed carry on this branch. */
 export const PACK_VERSION = nextMinorVersion(BASE_PACK_VERSION);

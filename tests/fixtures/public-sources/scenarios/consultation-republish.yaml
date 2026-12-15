@@ -1,0 +1,15 @@
+# T056 (FR-021, US2-4): the same consultation is published again with a later closing time. One consultation must remain.
+scenario: A consultation is published again with a later closing time
+mode: step
+steps:
+  - id: publish
+    at: Mon 09:00
+    event: policy.publish
+    item: PACK-ITEM-730003
+    closes_at: Wed 17:00
+  - id: publish-again
+    at: Tue 09:00
+    event: policy.publish
+    item: PACK-ITEM-730003
+    closes_at: Fri 17:00
+trace: [FR-021, US2-4]

@@ -57,10 +57,10 @@ test("Home greets the user and shows no placeholder", async ({ page }) => {
   await expect(page.getByTestId("empty-state")).toHaveCount(0);
 });
 
-// F-014 built Stakeholders (CR-F014-03); Priority map is still not built.
-test("Priority map shows the not-ready-yet text with a link to Home that goes Home", async ({ page }) => {
+// F-014 built Stakeholders (CR-F014-03) and F-025 builds Priority map (CR-F025-05); Issues is still not built.
+test("Issues shows the not-ready-yet text with a link to Home that goes Home", async ({ page }) => {
   await signInToShell(page, engager);
-  await openSignedIn(page, "/priority-map");
+  await openSignedIn(page, "/issues");
   await expect(page.getByTestId("page-message")).toContainText("This part of the hub is not ready yet. Go to Home.");
   const home = page.getByRole("main").getByRole("link", { name: "Go to Home" });
   await expect(home).toBeVisible();

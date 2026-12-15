@@ -29,6 +29,9 @@ export interface ArtefactRow {
   status?: string | null;
   documentType?: string | null;
   documentDate?: string | null;
+  /** A document's drive and item (F-024 CR-F024-06): the address of its page. */
+  driveId?: string | null;
+  driveItemId?: string | null;
   /** The date the list sorts and shows: a due date, a document date, or the record's change date. */
   date: string | null;
 }
@@ -43,6 +46,8 @@ export interface LinkedRecord {
   status?: string | null;
   documentType?: string | null;
   documentDate?: string | null;
+  driveId?: string | null;
+  driveItemId?: string | null;
   date: string | null;
 }
 
@@ -81,24 +86,32 @@ export function lastContactOf(links: readonly LinkRow[], interactions: readonly 
   return dates.sort().at(-1) ?? null;
 }
 
-function linkedOf(table: LinkedTable, rows: readonly ArtefactRow[], linked: ReadonlySet<string>): LinkedRecord[] {
-  return rows.filter((row) => linked.has(row.id))
+/** A record is kept for a list only when this says so; used by the role lens, before the list is cut at 100 (F-015 I-LENS-3). */
+export type KeepRecord = (artefactId: string) => boolean;
+
+function linkedOf(table: LinkedTable, rows: readonly ArtefactRow[], linked: ReadonlySet<string>, keep: KeepRecord): LinkedRecord[] {
+  return rows.filter((row) => linked.has(row.id) && keep(row.id))
     // Latest first; a record with no date after the dated ones; the id keeps the order stable.
     .sort((first, second) => (second.date ?? "").localeCompare(first.date ?? "") || first.id.localeCompare(second.id))
     .map((row) => ({
       id: row.id, table, title: row.title, date: row.date,
-      ...(table === "document" ? { documentType: row.documentType ?? null, documentDate: row.documentDate ?? null } : { status: row.status ?? null }),
+      ...(table === "document"
+        ? { documentType: row.documentType ?? null, documentDate: row.documentDate ?? null, driveId: row.driveId ?? null, driveItemId: row.driveItemId ?? null }
+        : { status: row.status ?? null }),
     }));
 }
 
-/** The records the links point at, list by list, each at most 100 long; `more` when a list was cut. */
-export function linkedListsOf(links: readonly LinkRow[], artefacts: ArtefactRows): LinkedLists {
+/**
+ * The records the links point at, list by list, each at most 100 long; `more` when a list was cut. With `keep`, a record it
+ * refuses is left out first, so the cut and `more` count only the records kept (the role lens, F-015 FR-004).
+ */
+export function linkedListsOf(links: readonly LinkRow[], artefacts: ArtefactRows, keep: KeepRecord = () => true): LinkedLists {
   const linked = new Set(links.map((link) => link.artefact));
   const full = {
-    commitments: linkedOf("commitment", artefacts.commitments, linked),
-    issues: linkedOf("issue", artefacts.issues, linked),
-    risks: linkedOf("risk", artefacts.risks, linked),
-    documents: linkedOf("document", artefacts.documents, linked),
+    commitments: linkedOf("commitment", artefacts.commitments, linked, keep),
+    issues: linkedOf("issue", artefacts.issues, linked, keep),
+    risks: linkedOf("risk", artefacts.risks, linked, keep),
+    documents: linkedOf("document", artefacts.documents, linked, keep),
   };
   const more = Object.values(full).some((list) => list.length > LINKED_LIST_LIMIT);
   return {

@@ -3,15 +3,22 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { Page } from "../../shared/theme-components/Page";
-import { ProvingListPage, PROVING_LISTS } from "./ProvingListPage";
-import type { ProvingRoute } from "./proving-routes";
+import type { ProvingListTable, ProvingRoute } from "./proving-routes";
 
-// The record page is loaded when someone opens one, so the first load of the app stays inside F-010's budget
+// Every proving page is loaded when someone opens one, so the first load of the app stays inside F-010's budget
 // (`tests/performance/bundle-size.test.ts`).
+const ProvingListPage = lazy(() => import("./ProvingListPage").then((module) => ({ default: module.ProvingListPage })));
 const ProvingRecordPage = lazy(() => import("./ProvingRecordPage").then((module) => ({ default: module.ProvingRecordPage })));
+const ProvingTimelinePage = lazy(() => import("./ProvingTimelinePage").then((module) => ({ default: module.ProvingTimelinePage })));
+
+/** The shell needs a page's heading before the page itself has arrived, so the headings are here and not with the list. */
+const LIST_TITLES: Record<ProvingListTable, string> = { issue: "Framework proving: issues", commitment: "Framework proving: commitments" };
+
+/** A lazily loaded proving page on the themed page frame. */
+const loaded = (page: ReactNode) => <Page><Suspense fallback={<LoadingState />}>{page}</Suspense></Page>;
 
 export function provingPage(route: ProvingRoute): { title: string; content: ReactNode } {
-  if (route.kind === "list") return { title: PROVING_LISTS[route.table].title, content: <Page><ProvingListPage table={route.table} /></Page> };
-  const record = <Suspense fallback={<LoadingState />}><ProvingRecordPage table={route.table} id={route.id} /></Suspense>;
-  return { title: "Framework proving: record", content: <Page>{record}</Page> };
+  if (route.kind === "timeline") return { title: "Framework proving: timeline", content: loaded(<ProvingTimelinePage />) };
+  if (route.kind === "list") return { title: LIST_TITLES[route.table], content: loaded(<ProvingListPage table={route.table} />) };
+  return { title: "Framework proving: record", content: loaded(<ProvingRecordPage table={route.table} id={route.id} />) };
 }

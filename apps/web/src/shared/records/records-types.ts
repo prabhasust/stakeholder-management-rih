@@ -88,11 +88,28 @@ export interface components {
             maskedFields: string[];
             /** @description The actions F-006 allows this user on this record now (FR-017). Guides the action bar only; every door decides again on the server. */
             allowedActions: components["schemas"]["Action"][];
+            /** @description F-034 CR-15 (D-15). The current name of a code or lookup a field holds, and whether the value is retired, for an `interaction` or an `issue`. An entry is present only for a field that was asked for, is not masked and has a matching reference row, read as the signed-in user; a masked field never has an entry, so its name cannot leak. Left out when there is no entry, or when the reference read failed (the record is still returned). Without an entry a screen shows the stored value as before. */
+            referenceNames?: {
+                interactionType?: {
+                    name: string;
+                    retired: boolean;
+                };
+                sentiment?: {
+                    name: string;
+                    retired: boolean;
+                };
+                category?: {
+                    name: string;
+                    retired: boolean;
+                };
+            };
         };
         RecordPage: {
             records: components["schemas"]["RecordView"][];
             pageSize: number;
             nextCursor?: components["schemas"]["Cursor"];
+            /** @description F-015 CR-F015-02 A. Present and false only when a chosen role holds more than 5,000 visible links, the list has more than 5,000 rows, or the keyword search stopped without a cursor; the screen then says so (W-15). */
+            lensComplete?: boolean;
         };
         SearchRequest: {
             /** @description Searched as plain text (FR-012). Never logged (BE-20). */
@@ -101,6 +118,8 @@ export interface components {
             fields: string[];
             pageSize?: number;
             cursor?: components["schemas"]["Cursor"];
+            /** @description F-015 CR-F015-02 A. The role lens, for the six record types interaction, issue, commitment, risk, document and position only; any other table is 400 naming `lens`. Applied before paging. */
+            lens?: components["schemas"]["RoleLensChoice"];
         };
         SearchPage: {
             records: components["schemas"]["RecordView"][];
@@ -108,10 +127,12 @@ export interface components {
             count: number;
             pageSize: number;
             nextCursor?: components["schemas"]["Cursor"];
+            /** @description As on RecordPage (F-015 CR-F015-02 A). */
+            lensComplete?: boolean;
         };
         Problem: {
             /** @enum {string} */
-            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached";
+            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type";
             title: string;
             status: number;
             detail?: string;
@@ -146,6 +167,13 @@ export interface components {
             unverified: boolean;
             /** @description Fields whose value is AI-suggested and not yet confirmed (FR-018). Empty on every merged door. */
             aiSuggestedFields: string[];
+        };
+        /** @description The lens as a list read receives it (data-model §3, §4). Both absent is "All contexts". Used in a request body by getTimeline (CR-F015-01 part A) and searchRecords (CR-F015-02 part A). */
+        RoleLensChoice: {
+            /** Format: uuid */
+            internalRole?: string;
+            /** Format: uuid */
+            externalRole?: string;
         };
     };
     responses: {
@@ -220,6 +248,10 @@ export interface components {
         PageSize: number;
         Cursor: components["schemas"]["Cursor"];
         RequestId: string;
+        /** @description The chosen role of the "Internal role" group: a client-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming internalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+        InternalRole: string;
+        /** @description The chosen role of the "External role" group: a stakeholder-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming externalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+        ExternalRole: string;
     };
     requestBodies: never;
     headers: {
@@ -248,6 +280,10 @@ export interface operations {
                 /** @description 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009). */
                 pageSize?: components["parameters"]["PageSize"];
                 cursor?: components["parameters"]["Cursor"];
+                /** @description The chosen role of the "Internal role" group: a client-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming internalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+                internalRole?: components["parameters"]["InternalRole"];
+                /** @description The chosen role of the "External role" group: a stakeholder-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming externalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+                externalRole?: components["parameters"]["ExternalRole"];
             };
             header?: {
                 "X-Request-Id"?: components["parameters"]["RequestId"];

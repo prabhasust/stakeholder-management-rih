@@ -1,0 +1,12 @@
+gate: G2
+feature: 024-documents-and-correspondence
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product-owner
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/024-documents-and-correspondence/spec.md
+    sha256: "db7bce26723db414e9ae1a6a5bbf668ea5c447b1d6ffa6ffbc02634b4597bc51"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

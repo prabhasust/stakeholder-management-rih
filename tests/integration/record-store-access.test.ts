@@ -9,6 +9,7 @@ import { tableOfEntitySet, vendorColumnOf } from "../../connectors/record-store/
 import type { TableName } from "../../packages/canonical-model/types";
 import { listSeededUsers } from "../../mocks/shared/persona";
 import { entitySetOf, loadRecordsSeed, recordsAccessPlants, type SeedRecord } from "../support/records-fixtures";
+import { createConfirmedInteraction } from "../support/records-confirmed-interaction";
 import { sample, uniqueKeyword } from "../support/records-samples";
 import { API, startRecordsMock, type RunningRecordsMock } from "../support/records-mock-client";
 import { startConnectorHarness, type ConnectorHarness } from "../support/records-connector-harness";
@@ -96,7 +97,7 @@ describe("T-ACC-02 RS-09 a record the user may not clear is 404, with the same b
 describe("T-ACC-03 opinion fields are empty without the column profile and are never searched", () => {
   it("returns notes as null to the user without the profile, and the text to a user with it", async () => {
     const keyword = uniqueKeyword("view");
-    const created = ok(await harness.connector.createRecord(harness.as(EXECUTIVE), "interaction", sample.interaction({ subject: "Opinion subject", notes: `${keyword} private view` })));
+    const created = await createConfirmedInteraction(harness, harness.as(EXECUTIVE), { subject: "Opinion subject", notes: `${keyword} private view` }); // confirmed: RS-20 hides a draft from other users
     const without = ok(await harness.connector.readRecord(harness.as(WITHOUT_PROFILE), "interaction", created.id, ["subject", "notes"]));
     expect(without).toMatchObject({ subject: "Opinion subject", notes: null });
     const withProfile = ok(await harness.connector.readRecord(harness.as(NETWORK_USER), "interaction", created.id, ["subject", "notes"]));

@@ -14,8 +14,10 @@ export const secondHubUser = secondEngager.userPrincipalName;
 export const secondHubUserName = secondEngager.displayName;
 /** A seeded account in no hub group: F-004's not-allowed message. */
 export const noHubGroupUser = seededNoHubGroupUser().userPrincipalName;
-export const identityOrigin = "https://127.0.0.1:3101";
-export const webOrigin = "https://127.0.0.1:5173";
+// The run's addresses, set by global-setup.ts before the specs load (free ports, so checkouts do not wait for each
+// other). The settings ports are the fallback for a run started on them.
+export const identityOrigin = process.env.SRIH_E2E_IDENTITY_ORIGIN ?? "https://127.0.0.1:3101";
+export const webOrigin = process.env.SRIH_E2E_WEB_ORIGIN ?? "https://127.0.0.1:5173";
 /** F-051 FR-039: Home's page title is a greeting that depends on the time of day. */
 export const HOME_GREETING = /^Good (morning|afternoon|evening)/;
 

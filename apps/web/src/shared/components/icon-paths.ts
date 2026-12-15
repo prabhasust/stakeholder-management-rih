@@ -20,6 +20,8 @@ export const ICON_PATHS: Record<IconName, string> = {
   briefings: "M4 5c3-1.5 5.5-1 8 1 2.5-2 5-2.5 8-1v14c-3-1.5-5.5-1-8 1-2.5-2-5-2.5-8-1zM12 6v14",
   "data-quality": "M12 3l7 3v5c0 5-3 8.5-7 10-4-1.5-7-5-7-10V6zM9 11.5l2.2 2.2 4-4",
   admin: "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5",
+  migration: "M4 6h10M4 12h6M4 18h10M16 8l4 4-4 4M10 12h10",
+  knowledge: "M5 4h10a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM8 8h7M8 12h7",
 
   // Controls and card badges.
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5",
@@ -50,4 +52,7 @@ export const ICON_PATHS: Record<IconName, string> = {
   expand: "M6 9l6 6 6-6",
   collapse: "M9 6l6 6-6 6",
   follow: "M12 4l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z",
+  // Kinds of interaction that no icon above already draws.
+  phone: "M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z",
+  workshop: "M4 4h16v11H4zM12 15v3M8 21l4-3 4 3M8 11l3-3 2 2 3-3",
 };

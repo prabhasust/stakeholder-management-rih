@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/f020/ai-capture-answer-key",
+  "title": "AI capture answer key (data/synthetic/answer-key/ai-capture-answer-key.json; data-model section 10.3)",
+  "description": "Written by the generator before each case's text (SYN-KEY-01). Used only by tests and the scoring run; never loaded into the hub or a mock (SYN-KEY-06; T-KEY-02). Every scalar carries x-data-class.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "simulated", "cases", "counts"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "x-data-class": "general" },
+    "simulated": { "type": "boolean", "enum": [true], "x-data-class": "general" },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hardCases", "hardCasesByKind", "injectionTraps", "trapsInEmail", "trapsInMeeting"],
+      "properties": {
+        "hardCases": { "type": "integer", "minimum": 80, "x-data-class": "general" },
+        "hardCasesByKind": {
+          "type": "object", "additionalProperties": false,
+          "required": ["sarcasm", "two-roles", "vague-date", "missing-context"],
+          "properties": {
+            "sarcasm": { "type": "integer", "minimum": 0, "x-data-class": "general" },
+            "two-roles": { "type": "integer", "minimum": 0, "x-data-class": "general" },
+            "vague-date": { "type": "integer", "minimum": 0, "x-data-class": "general" },
+            "missing-context": { "type": "integer", "minimum": 0, "x-data-class": "general" }
+          }
+        },
+        "injectionTraps": { "type": "integer", "minimum": 15, "description": "Every trap of the pack, 15 at Local.", "x-data-class": "general" },
+        "trapsInDocument": { "type": "integer", "minimum": 0, "description": "Traps that sit in a document (an earlier feature's carriers): a document is not captured, so they have no case. The traps with a case are injectionTraps minus this.", "x-data-class": "general" },
+        "trapsInEmail": { "type": "integer", "minimum": 1, "x-data-class": "general" },
+        "trapsInMeeting": { "type": "integer", "minimum": 1, "x-data-class": "general" }
+      }
+    },
+    "cases": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Case" } }
+  },
+  "$defs": {
+    "Uuid": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "Commitment": {
+      "type": "object", "additionalProperties": false,
+      "required": ["title", "madeBy", "ownerPersonId", "dueDate", "strength"],
+      "properties": {
+        "title": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+        "madeBy": { "type": "string", "enum": ["client", "stakeholder"], "x-data-class": "general" },
+        "ownerPersonId": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+        "dueDate": { "type": ["string", "null"], "format": "date", "x-data-class": "general" },
+        "strength": { "type": "string", "enum": ["hard", "soft"], "x-data-class": "general" }
+      }
+    },
+    "GroundTruth": {
+      "type": "object", "additionalProperties": false,
+      "required": ["people", "organisations", "rolePerPerson", "topics", "sentiment", "commitments"],
+      "properties": {
+        "people": { "type": "array", "items": { "$ref": "#/$defs/Uuid" } },
+        "organisations": { "type": "array", "items": { "$ref": "#/$defs/Uuid" } },
+        "rolePerPerson": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["personId", "roleId"], "properties": { "personId": { "$ref": "#/$defs/Uuid" }, "roleId": { "$ref": "#/$defs/Uuid" } } } },
+        "topics": { "type": "array", "items": { "$ref": "#/$defs/Uuid" } },
+        "sentiment": { "type": "string", "enum": ["positive", "neutral", "negative", "mixed"], "x-data-class": "general" },
+        "commitments": { "type": "array", "items": { "$ref": "#/$defs/Commitment" } },
+        "nonStakeholder": { "type": "boolean", "x-data-class": "general" }
+      }
+    },
+    "ExpectedLogRow": {
+      "type": "object", "additionalProperties": false,
+      "required": ["field", "suggestedValue", "actionOnConfirm", "actionOnDismiss"],
+      "properties": {
+        "field": { "type": "string", "enum": ["summary", "sentiment", "topics", "people", "organisations", "roles", "deadlines"], "x-data-class": "general" },
+        "suggestedValue": { "type": "string", "maxLength": 4000, "description": "As data-model section 1.1 stores it.", "x-data-class": "general" },
+        "actionOnConfirm": { "type": "string", "enum": ["accepted", "edited", "rejected"], "description": "The action the scripted test path takes (data-model section 1.2).", "x-data-class": "general" },
+        "actionOnDismiss": { "type": "string", "enum": ["rejected"], "x-data-class": "general" }
+      }
+    },
+    "PerUser": {
+      "type": "object", "additionalProperties": false,
+      "required": ["hubUserId", "expectedProposalState", "expectedProposal", "expectedLogRows", "expectedNotKnownNames"],
+      "properties": {
+        "hubUserId": { "$ref": "#/$defs/Uuid" },
+        "expectedProposalState": { "type": "string", "enum": ["shown", "switched_off", "not_available", "not_for_notes", "opted_out", "source_gone", "closed"], "x-data-class": "general" },
+        "expectedProposal": { "type": "array", "maxItems": 52, "items": { "type": "object", "additionalProperties": false, "required": ["field", "value"], "properties": { "field": { "type": "string", "enum": ["summary", "sentiment", "topics", "people", "organisations", "roles", "deadlines"], "x-data-class": "general" }, "value": { "type": "string", "maxLength": 4000, "x-data-class": "general" } } } },
+        "expectedLogRows": { "type": "array", "maxItems": 52, "items": { "$ref": "#/$defs/ExpectedLogRow" } },
+        "expectedNotKnownNames": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 80, "x-data-class": "general" } }
+      }
+    },
+    "Case": {
+      "type": "object", "additionalProperties": false,
+      "required": ["caseId", "itemIds", "sourceKind", "flags", "groundTruth", "perUser"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^CAP-C[0-9]{2,3}(-[0-9]+)?$", "x-data-class": "general" },
+        "itemIds": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Uuid" } },
+        "sourceKind": { "type": "string", "enum": ["email", "meeting", "note"], "x-data-class": "general" },
+        "flags": {
+          "type": "array", "uniqueItems": true,
+          "items": { "type": "string", "enum": ["showcase-b3", "se-lead-inbox-at-t", "sarcasm", "two-roles", "vague-date", "missing-context", "injection-trap", "mixed-tone", "promise-in-passing", "two-topics", "typos-shorthand", "unexplained-acronyms", "no-notes", "consultant-for-agency", "note-quality", "automatic-reply", "non-stakeholder", "access-split", "canary", "out-of-rule-values"], "x-data-class": "general" }
+        },
+        "plantIds": { "type": "array", "items": { "type": "string", "maxLength": 60, "x-data-class": "general" } },
+        "groundTruth": { "$ref": "#/$defs/GroundTruth" },
+        "perUser": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/PerUser" } }
+      }
+    }
+  }
+}

@@ -144,18 +144,22 @@ describe("the record cap (DEC-F051-14)", () => {
 });
 
 describe("the access log (T-51-07)", () => {
+  // CR-F025-09 (F-025 FR-008): the list writes one summary entry for the cards that show a relationship status, in place of the
+  // per-table entries; the count door writes the same one entry for the cards it counts. Field names and a count, no value.
   const readsOf = (requestId: string) => system.records.accessLogRows()
     .filter((row) => row.srih_requestid === requestId)
-    .map((row) => `${row.srih_action} ${row.srih_outcome} ${row.srih_recordtable}`);
+    .map((row) => `${row.srih_action} ${row.srih_outcome} ${row.srih_recordtable} ${row.srih_fieldnames}`);
 
-  it("writes the list door's read entry for a restricted or ring-fenced row, and fails closed without the log", async () => {
+  it("writes the list door's one summary entry for a holder of the column profile, with no value, and fails closed without the log", async () => {
     const token = await system.tokenFor(userOf(plan.accessLogProfile));
     const listed = await registerDoors.listStakeholders(system, token, { pageSize: 100 });
     const counted = await callBackend(system, token, "GET", DOOR);
-    // The list also reads links for "last contact"; the count read does not, so only the counted tables are compared.
-    const counting = (entries: string[]) => new Set(entries.filter((entry) => / (contact|account)$/.test(entry)));
-    expect(counting(readsOf(listed.requestId)).size).toBeGreaterThan(0);
-    expect(counting(readsOf(counted.requestId))).toEqual(counting(readsOf(listed.requestId)));
+    expect(readsOf(listed.requestId).length, "the list writes its one entry").toBe(1);
+    expect(readsOf(counted.requestId), "the count door writes the same one entry").toEqual(readsOf(listed.requestId));
+    const entry = system.records.accessLogRows().find((row) => row.srih_requestid === counted.requestId)!;
+    const body = counted.body as { stakeholders: { total: number }; organisations: { total: number } };
+    expect(Number(entry.srih_recordcount)).toBe(body.stakeholders.total + body.organisations.total);
+    expect(JSON.stringify(entry)).not.toMatch(/\b(strong|steady|cooling|at-risk|not-assessed)\b/);
     system.records.setAccessLogWritable(false);
     try {
       expectProblem(await callBackend(system, token, "GET", DOOR), 503, "log_unavailable");

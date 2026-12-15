@@ -555,6 +555,8 @@ function permissionPackDrafts(inputs: QuestionSetInputs, candidates: readonly Ca
  * each link holds. The meeting, its links, the people and the roles are the part's sources.
  */
 function sixWeekDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candidate>): Draft {
+  // "All the meetings" (FS-ASK-01): no feature's rows are left out to keep the answer short. When a new pack row makes
+  // the answer cite more sources than CITATION_MAX_COUNT allows, that limit is changed by change request (CR-F016-10).
   const rows = inputs.recordsSeed.records.filter((record) => !isFixture(record));
   const ofSet = (entitySet: string) => rows.filter((record) => record.mockSeedForm["@srih.entitySet"] === entitySet);
   const group = ofSet("srih_stakeholdergroups").find((record) => record.mockSeedForm.srih_name === ACT_GOVERNMENT_GROUP_NAME);
@@ -570,11 +572,7 @@ function sixWeekDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candi
     && (person.mockSeedForm.statecode === undefined || person.mockSeedForm.statecode === 0) && person.mockSeedForm.srih_verified !== false;
   const approvedActAttendee = (link: MockSeedItem) => actContacts.has(link.mockSeedForm._srih_person_value)
     && personIsApproved(contacts.find((record) => record.mockSeedForm.contactid === link.mockSeedForm._srih_person_value));
-  // F-050's design-system cases (item ids PACK-xxx-5nnn) are records that test how a screen lays out long names and
-  // many badges. They are not part of the story the assistant is asked about, and three more meetings would take this
-  // answer past the 50 source references the assistant seed contract allows, so the question leaves them out.
-  const isDesignSystemCase = (record: MockSeedItem) => /^PACK-[A-Z]{3}-5\d{3}$/.test(record.itemId);
-  const meetings = ofSet("srih_interactions").filter((record) => !isDesignSystemCase(record) && record.mockSeedForm.srih_interactiontype === "meeting"
+  const meetings = ofSet("srih_interactions").filter((record) => record.mockSeedForm.srih_interactiontype === "meeting"
     && record.mockSeedForm.srih_status === "confirmed" && record.mockSeedForm.statecode === 0
     && (record.dateOffset ?? 1) >= -SIX_WEEK_DAYS && (record.dateOffset ?? 1) <= 0
     && links.some((link) => link.mockSeedForm._srih_artefact_value === record.mockSeedForm.srih_interactionid && approvedActAttendee(link)));

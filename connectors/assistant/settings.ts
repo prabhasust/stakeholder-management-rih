@@ -1,7 +1,7 @@
 // The settings of the assistant connector, CON-11 (data-model §12; connector specification §6 and §8).
 // Read once, from the CON11_* variables, when the connector is made. Each refusal names what is missing in plain
-// words. Live is refused always; sandbox is refused until a person has recorded all four conditions (FR-014,
-// FR-015, FR-023; OI-01, OI-02, OI-05, A-11). The factory that uses these settings is index.ts.
+// words. Live is refused always; sandbox is refused until a person has recorded every condition: the four
+// of F-019 (FR-014, FR-015, FR-023; OI-01, OI-02, OI-05, A-11) and two of F-020 (FR-031). The factory that uses these settings is index.ts.
 import { selectConnectorMode } from "../shared/mode";
 import type { TargetLimits } from "../shared/types";
 
@@ -85,12 +85,18 @@ const SIMULATED_CITATION_ORIGINS: CitationOrigins = {
   documentSiteOrigin: "https://127.0.0.1:3444",
 };
 
-/** The four conditions a person records before sandbox may be used, each with the value that meets it. */
+/**
+ * The conditions a person records before sandbox may be used, each with the value that meets it. The first four are
+ * F-019's. The last two are F-020's, for the capture operation (connector specification update §8, §12): a person sets
+ * each only after its evidence exists, and nothing in the code can set either.
+ */
 const SANDBOX_CONDITIONS = [
   { variable: "CON11_PROCESSING_LOCATION", met: "Australia", meaning: "the assistant's processing location is recorded as Australia" },
   { variable: "CON11_CROSS_REGION_MOVEMENT_OFF", met: "true", meaning: "data movement across regions is confirmed off" },
   { variable: "CON11_PERMISSION_APPROVED", met: "true", meaning: "the delegated permission is approved in the register" },
   { variable: "CON11_SPEND_CAP_IN_FORCE", met: "true", meaning: "an AI spend cap is in force" },
+  { variable: "CON11_LOG_WRITER_CONTROL_VERIFIED", met: "true", meaning: "the real store's control for the AI suggestion log writer is verified (T-SBX-03)" },
+  { variable: "CON11_NFR_AI_12_APPROVED", met: "true", meaning: "the NFR-AI-12 approval is recorded" },
 ] as const;
 
 /** Reads the connector's settings, or throws AssistantSettingsError naming what is wrong. */
@@ -138,7 +144,7 @@ function modeOf(value: string | undefined): "simulated" | "sandbox" {
   return requested;
 }
 
-/** Sandbox is refused while any of the four conditions is unmet; every unmet one is named (data-model §12). */
+/** Sandbox is refused while any condition is unmet; every unmet one is named (data-model §12). */
 function refuseSandboxUnlessRecorded(variables: AssistantVariables): void {
   const unmet = SANDBOX_CONDITIONS.filter((condition) => variables[condition.variable] !== condition.met);
   if (unmet.length > 0) {

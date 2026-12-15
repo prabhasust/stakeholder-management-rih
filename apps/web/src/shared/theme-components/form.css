@@ -7,7 +7,8 @@
 }
 
 .form-label {
-  font-weight: var(--font-weight-strong);
+  color: var(--component-title-text);
+  font-weight: var(--component-type-label-weight);
 }
 
 .form-control {
@@ -35,6 +36,8 @@
 
 .form-hint {
   color: var(--component-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
 }
 
 .form-section {
@@ -50,6 +53,7 @@
 .form-section-title {
   margin: 0 0 var(--space-sm);
   font-size: var(--component-type-heading-size);
+  line-height: var(--line-box-section-heading);
 }
 
 .removable-chip {
@@ -61,6 +65,8 @@
   background: var(--component-toggle-selected-background);
   border-radius: var(--component-chip-radius);
   font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
 }
 
 .removable-chip-button {
@@ -82,6 +88,46 @@
 
 .callout-amber {
   border-color: var(--color-status-cooling);
+}
+
+/* One on/off setting (Switch): a track with a knob, drawn over the browser's own checkbox. */
+.switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--size-touch);
+}
+
+.switch input {
+  appearance: none;
+  position: relative;
+  width: calc(var(--space-unit) * 5);
+  height: calc(var(--space-unit) * 3);
+  margin: 0;
+  background: var(--component-table-header);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--component-chip-radius);
+}
+
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - var(--space-unit));
+  left: var(--space-xs);
+  width: calc(var(--space-unit) * 2);
+  height: calc(var(--space-unit) * 2);
+  background: var(--color-text-muted);
+  border-radius: 50%;
+}
+
+.switch input:checked {
+  background: var(--component-toggle-selected-text);
+  border-color: var(--component-toggle-selected-text);
+}
+
+.switch input:checked::after {
+  left: calc(100% - var(--space-unit) * 2 - var(--space-xs));
+  background: var(--component-card-background);
 }
 
 .action-bar {

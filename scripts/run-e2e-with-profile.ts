@@ -29,7 +29,9 @@ if (specFiles.length === 0) {
 // npm puts node_modules/.bin on the PATH for its scripts, so `playwright` is the project's own copy.
 const run = spawnSync("playwright", ["test", "--config", "tests/e2e/playwright.config.ts", ...specFiles], {
   stdio: "inherit",
-  env: { ...process.env, SRIH_PROFILE: profilePath },
+  // The settings ports: the web app takes the identity address from the profile as written, so a run on free ports
+  // would send sign-in to a port nothing listens on.
+  env: { ...process.env, SRIH_PROFILE: profilePath, SRIH_E2E_PORTS: "settings" },
   shell: process.platform === "win32",
 });
 process.exit(run.status ?? 1);

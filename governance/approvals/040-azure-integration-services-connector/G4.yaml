@@ -1,0 +1,12 @@
+gate: G4
+feature: 040-azure-integration-services-connector
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/040-azure-integration-services-connector/tasks.md
+    sha256: "1a07adb83007f63beec52372c1b2881bff7271d9d8b14e43fa7457ff5e4c4422"
+notes: "Updated during implementation; re-approved at the code gate."

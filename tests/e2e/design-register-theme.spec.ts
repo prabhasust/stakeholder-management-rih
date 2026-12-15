@@ -16,9 +16,9 @@ test("the person page has one header card, the roles line inside it, pill tabs a
   const person = page.getByTestId("person-page");
   const header = person.getByTestId("header-band");
 
-  // Item 1: the large initials circle, the serif name, the status chip inside the header, and no trust strip there.
+  // Item 1: the large initials circle, the name, the status chip inside the header, and no trust strip there.
   await expect(header.getByTestId("avatar")).toHaveCSS("width", "96px");
-  await expect(header.locator(".record-page-name")).toHaveCSS("font-family", /serif/);
+  await expect(header.locator(".record-page-name")).toHaveCSS("font-family", /^system-ui/);
   await expect(header.locator(".record-page-owner")).toContainText("Relationship owner: ");
   await expect(header.getByTestId("record-badges")).toBeVisible();
   await expect(header.getByRole("region", { name: "About this record" })).toHaveCount(0);
@@ -72,7 +72,7 @@ test("the organisation page has the same header card and a Key facts card", asyn
   await showScreen(page, organisationPage, "light");
   const organisation = page.getByTestId("organisation-page");
   const header = organisation.getByTestId("header-band");
-  await expect(header.locator(".record-page-name")).toHaveCSS("font-family", /serif/);
+  await expect(header.locator(".record-page-name")).toHaveCSS("font-family", /^system-ui/);
   await expect(header.locator(".record-page-owner")).toContainText("Relationship owner: ");
   await expect(header.getByTestId("record-badges")).toBeVisible();
   await expect(organisation.locator(".register-column-side").getByTestId("key-facts").getByRole("region", { name: "About this record" })).toBeVisible();
@@ -104,7 +104,7 @@ for (const id of ["register-organisation-list", "register-stakeholder-list"]) {
   });
 }
 
-test("the organisation page has two columns, and its sections are cards with serif page name", async ({ page }) => {
+test("the organisation page has two columns, and its sections are cards like its header", async ({ page }) => {
   await showScreen(page, organisationPage, "light");
   const organisation = page.getByTestId("organisation-page");
   const main = await boxOf(organisation.locator(".register-column-main"));

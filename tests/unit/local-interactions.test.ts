@@ -33,7 +33,11 @@ describe("FR-001 volumes equal the generation plan", () => {
     expect(countBy(interactions, (item) => item.sensitivity)).toEqual(plan.sensitivity);
     expect(countBy(interactions, (item) => item.scope)).toEqual(plan.scope);
     expect(countBy(links, (link) => link.role)).toEqual(plan.linkRole);
-    expect(countBy(commitments, (item) => item.commitment?.status ?? "")).toEqual(plan.commitmentStatus);
+    // F-021 CR-F021-10: the plan's two "past due" rows are stored as Open and In progress, due before T.
+    expect(countBy(commitments, (item) => {
+      const detail = item.commitment!;
+      return detail.status !== "done" && detail.dueOffsetDays < 0 ? `${detail.status}-past-due` : detail.status;
+    })).toEqual(plan.commitmentStatus);
     expect(countBy(commitments, (item) => item.commitment?.madeBy ?? "")).toEqual(plan.commitmentMadeBy);
     expect(countBy(sourceItems, (item) => item.kind)).toEqual(plan.sourceItems);
   });

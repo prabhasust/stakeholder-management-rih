@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { entitySetOf } from "../../connectors/record-store/mapping";
 import type { TableName } from "../../packages/canonical-model/types";
 import { ok, refusalOf, seedRoleId } from "../support/records-model-fixtures";
+import { createConfirmedInteraction } from "../support/records-confirmed-interaction";
 import { sample, uniqueKeyword } from "../support/records-samples";
 import { startConnectorHarness, type ConnectorHarness } from "../support/records-connector-harness";
 
@@ -71,7 +72,7 @@ describe("T-SCP-03 RS-02 a child with a differing value is refused", () => {
 describe("T-SCP-04 RS-03 a link takes the stricter sensitivity", () => {
   it("makes a link between a General interaction and a restricted person restricted, hidden from a user who cannot see the person", async () => {
     const context = harness.as(EXECUTIVE);
-    const interaction = ok(await harness.connector.createRecord(context, "interaction", sample.interaction({ subject: uniqueKeyword("Linked") })));
+    const interaction = await createConfirmedInteraction(harness, context, { subject: uniqueKeyword("Linked") }, "retail-facing"); // confirmed: RS-20 hides a draft from other users
     const person = ok(await harness.connector.createRecord(context, "person", sample.person({ sensitivity: "restricted" })));
     const link = { person: person.id, artefact: `interaction:${interaction.id}`, role: seedRoleId("stakeholder"), roleSource: "user" };
 

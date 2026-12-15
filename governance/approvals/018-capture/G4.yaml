@@ -1,0 +1,12 @@
+gate: G4
+feature: 018-capture
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-09"
+conditions: []
+artifacts:
+  - path: specs/018-capture/tasks.md
+    sha256: "d29c9b044f549959ddc84afd8e4dd2c0a0d7865c933556ab733314047659369d"
+notes: "Updated during implementation; re-approved at the code gate."

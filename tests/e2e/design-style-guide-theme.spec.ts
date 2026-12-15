@@ -11,10 +11,10 @@ test.use({ viewport: { width: 1440, height: 900 } });
 const cardSurface = (page: Page) => page.getByTestId("section-theme").locator(".theme-card").first()
   .evaluate((element) => getComputedStyle(element).backgroundColor);
 
-test("the style guide has the large page title and its controls in a card", async ({ page }) => {
+test("the style guide has the page title in the interface family and its controls in a card", async ({ page }) => {
   await showScreen(page, screenCalled("style-guide"), "light");
   await expect(page.getByTestId("section-theme")).toBeVisible();
-  await expect(page.locator("h1")).toHaveCSS("font-family", /serif/);
+  await expect(page.locator("h1")).toHaveCSS("font-family", /^system-ui/);
   await expect(page.locator(".theme-card", { has: page.getByRole("form", { name: "Style guide controls" }) })).toBeVisible();
 });
 

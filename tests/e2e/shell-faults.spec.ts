@@ -85,9 +85,12 @@ for (const [fault, handler, words] of [["answers 503", backendDown, CANNOT_CONFI
 
 test("a focus less than a minute after the last answer makes no call, so a down backend is not yet seen", async ({ page }) => {
   await page.clock.install();
+  // F-018: capture's session tick also starts after the shell shows. Its last start-up call is the attachment retry.
+  const captureStarted = page.waitForResponse(/\/api\/v1\/capture\/waiting-attachments\/retries$/);
   await signInToShell(page, engager);
   // F-051: Home's charts read their counts after the shell shows; start listening once they have.
   await expect(page.getByRole("region", { name: "Organisations by type" })).toContainText("Total");
+  await captureStarted;
   const calls = recordBackendCalls(page);
   await page.route("**/api/me", backendDown);
   await page.clock.fastForward(30_000);

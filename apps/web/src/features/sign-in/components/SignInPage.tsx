@@ -30,7 +30,8 @@ export function SignInPage({
         <p className="sign-in-purpose">One trusted place to manage your stakeholder relationships.</p>
         {slow && <SignInMessage situation="slow_notice" />}
         {situation && <SignInMessage situation={situation} retryAfterSeconds={retryAfterSeconds} />}
-        <PrimaryButton label="Sign in with your organisation account" onClick={onSignIn} disabled={busy} />
+        {/* In a Teams tab the account is already known, so the button just says "Sign in" (F-018 TM-01). */}
+        <PrimaryButton label={situation === "teams_failed" ? "Sign in" : "Sign in with your organisation account"} onClick={onSignIn} disabled={busy} />
       </Card>
     </div>
   );

@@ -31,7 +31,7 @@ Semantic tokens are in `data-model.md` §1. CSS custom properties are `--<token 
 | Donut series | F-050 chart palette `color.chart.1` to `.5` | — | as above |
 | Hairline | `color.border.hairline` → `component.input.border` | `#E3E6E8` | as above |
 
-Case and type (FR-032, FR-033, FR-053): `component.button.primary.case`, `component.button.secondary.case`, `component.tab.label.case` and `component.menu.item.case` are `none`. `font.family` is `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`. `component.type.page-title.size` is `24px` (→ `font.size.title.1`), weight `font.weight.medium`; `component.type.heading.*`, `.body.*`, `.label.*`, `.number.*` as in data-model §1. No `@font-face`, no font request.
+Case and type (FR-032, FR-033, FR-053): `component.button.primary.case`, `component.button.secondary.case`, `component.tab.label.case` and `component.menu.item.case` are `none`. Theme version 3: see `specs/052-theme-version-3-light/contracts/theme-v3-ui.md` §2 and token contract 2.2.0. No `@font-face`, no font request.
 
 ## 3. Components every screen is made of (FR-049, FR-050, FR-051, FR-058)
 
@@ -53,7 +53,7 @@ The F-050 `Icon` keeps its 17 names and gains outline icons, drawn as inline vec
 
 ### 4.1 Sidebar (`Navigation`)
 - Full height, `component.sidebar.background`, `component.sidebar.text`. At the top the `ProductMark` and `shell.appName` (§4.3). Then the groups of `NAVIGATION_CATALOGUE`, each `<h2><button aria-expanded aria-controls="nav-group-list-<groupKey>">` with the group title in `component.sidebar.group.text`, then the list.
-- Each item: `Icon` (`itemIcon[itemKey]`, data-model §2.7), then the title. The current item has `aria-current="page"`, the band `component.sidebar.current.background`, an inset 4 px left bar `component.sidebar.current.bar`, and bold text.
+- Each item: `Icon` (`itemIcon[itemKey]`, data-model §2.7), then the title. The current item has `aria-current="page"`, the band `component.sidebar.current.background`, the warm 3 px bar (`component.sidebar.current.bar`) and medium weight.
 - The group holding the current item starts expanded; open and closed groups are kept for the session in `srih.navGroups`. F-010's "Collapse menu" and "Expand menu" stays.
 - 768 to 1199 CSS pixels: icons only, each item keeping its accessible name; group titles hidden; the groups are not collapsible. Under 768: the sidebar is replaced by the header's menu button, which opens the same list as an overlay dialog with focus in and Escape to close (F-010 FR-023 behaviour).
 
@@ -84,7 +84,7 @@ On the canvas, a centred `Card` (`data-testid="sign-in-card"`) holding the `Prod
 - `Page` with title = the greeting (data-model §2.4). No summary line in this build (A-06).
 - **Tiles**: `data-testid="home-tile-<tileKey>"`, each a link `Card` (no kind) with a round `SectionTitle`-style badge above the label, in the order "Log an interaction", "Prepare a briefing", "Check commitments", "Find a stakeholder", four columns at 1200 CSS pixels and wider, two columns under. Shown by the rule in data-model §2.3; a tile not shown is absent and leaves no empty box. The hero button (P-04) follows the `log-an-interaction` rule and sits in the page `actions`.
 - **Left column**: `Card` "Due soon" (badge `commitments`), `Card` "Recent changes" (badge `refresh`; items as kind-strip cards two by two), `Card` "To confirm" (badge `question`), `Card` "Needs attention" (badge `issues`).
-- **Right column**: `Card` "Open risks" (badge `risks`; a 3 by 3 grid with the caption "Likelihood across, consequence up"), `Card` "Stakeholders by organisation type" (badge `chart`; donut) and `Card` "Organisations by type" (badge `organisations`; donut).
+- **Right column**: `Card` "Open risks" (badge `risks`; a 5 by 5 grid with the caption "Likelihood across, consequence up", F-023 CR-F023-06), `Card` "Stakeholders by organisation type" (badge `chart`; donut) and `Card` "Organisations by type" (badge `organisations`; donut).
 - **Empty states** (the same card, a dashed hairline box with one sentence, no count, no record, no link):
   - Due soon: "Commitments due in the next 7 days will appear here."
   - Recent changes: "Interactions, commitments, issues and risks that change will appear here."
@@ -93,7 +93,7 @@ On the canvas, a centred `Card` (`data-testid="sign-in-card"`) holding the `Prod
   - Open risks: "Risks you may open will be counted here by how likely and how serious they are."
   - Donut with total 0: "There are no records you can open to show here."
 - **Donut over the count cap** (§6.2, `count_limit_reached`): each chart card shows "There are too many records to chart here." with the link "Open the stakeholder list" (`/stakeholders`) or "Open the organisation list" (`/organisations`). No total, group or partial number.
-- **Open risks grid**: each of the 9 cells shows its count and, in words for screen readers, "<likelihood> likelihood, <consequence> consequence: <n> risks" (or "1 risk", "No risks"). The cell fill is `color.status.good`, `.steady` or `.risk` by the cell's `band`, and the count is white on it (pair in the contrast report). The grid is a summary of the registered card's own reply; the full risk matrix is F-023's.
+- **Open risks grid** (as changed by F-023 CR-F023-06): each of the 25 cells shows its count and its band word and, in words for screen readers, "Likelihood <l>, consequence <c>: <n> risks, <band>" (or "1 risk", "No risks"). The cell uses the status-chip ink and tint tokens of the band's colour, or the card surface when it has no band. Below the grid is the link "Open the risk register". The card carries counts only, so no trust facts. A reply with no counted risk draws the empty state.
 - **Donuts**: an SVG ring built from the F-050 chart palette, a legend in words ("<type name> <n>, <p>%"), the "Total <n>", and a visually hidden table with the same numbers. A group with count 0 is left out of the ring and kept in the legend. At most 8 groups are drawn; further groups are summed as "Other types".
 - **Help line** (`data-testid="home-help"`): "New here? Press Ctrl K to find a page or create a record. Ask your hub administrator if you can't see something you need." One line, no card, below the columns.
 - The text "There is nothing on your Home page yet" appears nowhere.
@@ -135,6 +135,8 @@ Each registering feature calls its own existing door, as the signed-in user, wit
 ## 7. What the screenshot review must see (FR-044; replaces the first plan's V1 to V9)
 
 For every screen the coordinator checks, against `design/target.html`: **S** the full-height brand sidebar with white text, an icon beside every item, the mark and name on top, groups, and the darker band with a light left bar on the current item; **H** the white header with the amber line, the large brand-colour title, the quiet simulated tag above it, the search box and the avatar; **C** the grey canvas and white cards with radius and soft shadow; **B** a round badge on every card title; **K** coloured strips with icon and word on cards for a kind of item; **T** sentence-case controls, filled primary and outlined secondary buttons, joined icon toggles, hairline inputs, rounded status chips; **F** the system font. For Home, panel 1 additionally: the greeting, the tiles, the left and right columns, the empty states, the risk grid and the two donuts. A screen that does not show a listed item is rejected. There is no pixel threshold.
+
+Note (F-052, CR-F052-02): the items above are F-051's record. Later screens are reviewed against `specs/052-theme-version-3-light/design/target.html` and `theme-v3-ui.md` §7 (items T1 to T8).
 
 ## 8. Style guide, "Use the theme" (FR-058)
 

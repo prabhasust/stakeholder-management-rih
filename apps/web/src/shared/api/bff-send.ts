@@ -6,7 +6,7 @@
 /** One call to a backend route other than `/api/me` (F-028: the Ask pane's two routes). */
 export interface BffRequest {
   method: "GET" | "POST";
-  /** A backend-for-frontend path on the app's own origin, starting `/api/`. */
+  /** A backend-for-frontend path on the app's own origin, starting `/api/` or, for F-008's routes, `/bff/`. */
   path: string;
   /** Sent as JSON when given. */
   body?: unknown;
@@ -40,7 +40,10 @@ const isAbort = (error: unknown): boolean => (error as Error | undefined)?.name 
 
 export async function sendBffRequest(context: BffSendContext, request: BffRequest): Promise<BffReply> {
   const token = await context.getToken();
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "X-Request-Id": request.requestId ?? context.newRequestId() };
+  const requestId = request.requestId ?? context.newRequestId();
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "X-Request-Id": requestId };
+  // F-008's routes under /bff/ read the request id from x-correlation-id (F-034 CR-07); the same id is sent in both.
+  if (request.path.startsWith("/bff/")) headers["x-correlation-id"] = requestId;
   if (request.body !== undefined) headers["Content-Type"] = "application/json";
   let reply: Response;
   try {

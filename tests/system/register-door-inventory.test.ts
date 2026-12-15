@@ -16,8 +16,8 @@ let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
-/** F-014's 19, and the count by organisation type that F-051 added (ADR-F051-03). */
-const REGISTER_OPERATION_COUNT = 20;
+/** F-014 19, the count by organisation type that F-051 added (ADR-F051-03), and reorderReferenceValues from F-034 (CR-06). */
+const REGISTER_OPERATION_COUNT = 21;
 
 /** A value for one path or query parameter, from its name and schema (as F-013's inventory fills them). */
 function sampleValue(name: string, schema: Json): string {

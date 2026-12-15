@@ -5,7 +5,7 @@ import type { Sensitivity } from "./types";
 export interface MockSeedItem {
   itemId: string;
   /** Present on flow-run items (content type 26) and the SYS-010 items (content types 25 and 27) only. */
-  kind?: "flow-run" | "audit-event" | "document-labels" | "document";
+  kind?: "flow-run" | "audit-event" | "document-labels" | "document" | "hub-event-message";
   /** Documents seed (SYS-004, F-007) items only: where the file sits, its parent record, its type, label and plant (data-model §6). */
   parentRecordId?: string;
   parentTable?: string;
@@ -25,6 +25,9 @@ export interface MockSeedItem {
   sensitivity: Sensitivity;
   responsiblePersonId: string;
   permittedViewers: string[];
+  /** F-033 notes and workbooks seeds only: whose notebook or drive holds the item, and the Graph role per viewer. */
+  ownerUserId?: string;
+  notebookRole?: Record<string, "Owner" | "Contributor" | "Reader">;
   /** Absent on flow-run items, which carry start and end offsets instead. */
   dateOffset?: number;
   startOffsetMinutes?: number;
@@ -61,6 +64,9 @@ export interface MockSeed {
   generationId?: string;
   tenants?: Array<{ tenantKey: "evo-sim" | "gov-sim"; tenantId: string; mailDomain: string }>;
   nameScreening?: { status: "not_screened"; listKind: null; checkedOn: null };
+  /** The reports seed (SYS-008) only (F-027, CR-F027-08 A): the report the mock describes and the row rules it applies. */
+  report?: { groupId: string; reportId: string; datasetId: string; name: string; lastRefreshOffsetMinutes: number; lastRefreshStatus: "Completed" };
+  rowRules?: Array<{ ruleId: string; teamScope: string; clearance: string; givesSensitivities: string[] }>;
 }
 
 /** Creates access metadata for one seed item. */

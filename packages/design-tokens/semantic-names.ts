@@ -57,5 +57,11 @@ const THEME_TOKEN_NAMES = [
   "font.family.display", "font.size.chip", "radius.tile", "density.list.comfortable", "density.list.compact",
 ] as const;
 
-export const SEMANTIC_TOKEN_NAMES = [...TOKEN_NAMES, ...NEW_TOKEN_NAMES, ...THEME_TOKEN_NAMES] as const;
+/** The semantic tokens F-052 adds: theme version 3 (CR-F052-01; data-model.md sections 1 and 1.6). */
+const VERSION_3_TOKEN_NAMES = [
+  "color.text.heading", "color.sidebar.current.bar", "color.progress.track", "color.band.ink", "color.band.ink.risk",
+  "font.size.input.touch",
+] as const;
+
+export const SEMANTIC_TOKEN_NAMES = [...TOKEN_NAMES, ...NEW_TOKEN_NAMES, ...THEME_TOKEN_NAMES, ...VERSION_3_TOKEN_NAMES] as const;
 export type SemanticTokenName = (typeof SEMANTIC_TOKEN_NAMES)[number];

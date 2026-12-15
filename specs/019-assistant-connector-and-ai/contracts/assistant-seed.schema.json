@@ -26,6 +26,13 @@
       "minItems": 65,
       "maxItems": 200,
       "items": { "$ref": "#/$defs/question" }
+    },
+    "captureProposals": {
+      "type": "array",
+      "maxItems": 2000,
+      "description": "F-020 CR-F020-02 (additive, optional): the scripted capture proposals, with the entry shape of specs/020-ai-capture-inbound/contracts/ai-capture-seed.schema.json. Restricted as a whole: a reply holds text summarising a message.",
+      "x-data-class": "restricted",
+      "items": { "type": "object" }
     }
   },
   "$defs": {
@@ -39,7 +46,7 @@
         "questionId": { "type": "string", "pattern": "^Q-[0-9]{3}$", "x-data-class": "general" },
         "question": { "type": "string", "minLength": 1, "maxLength": 2000, "x-data-class": "restricted" },
         "agreedAnswer": { "type": "string", "maxLength": 20000, "x-data-class": "restricted" },
-        "sourceReferences": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 64 }, "uniqueItems": true, "x-data-class": "general" },
+        "sourceReferences": { "type": "array", "maxItems": 167, "items": { "type": "string", "maxLength": 64 }, "uniqueItems": true, "x-data-class": "general" },
         "questionKind": { "enum": ["known", "six-week", "access-plant", "write-attempt", "off-topic", "opinion", "person-fact", "unverified-stakeholder", "rendering-plant"], "x-data-class": "general" },
         "namesPersonInPack": { "type": "boolean", "description": "F-028 (CR-F028-03): true when the prompt names a person who is in the pack; false for the one opinion prompt that names nobody in the pack", "x-data-class": "general" },
         "promptTemplateId": { "type": "string", "pattern": "^PROMPT-[0-9]{3}$", "description": "F-028 (CR-F028-03): the template in data/synthetic/plants/assistant-prompts.json that the prompt was built from", "x-data-class": "general" },

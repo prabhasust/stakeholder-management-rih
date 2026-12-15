@@ -33,9 +33,8 @@ describe("design tokens", () => {
   it("keeps the FS §9.2 constraints in every set", () => {
     for (const set of SETS) {
       const tokens = DESIGN_TOKENS.sets[set];
-      const size = Number.parseInt(tokens["font.size.body"].value, 10);
-      expect(size, set).toBeGreaterThanOrEqual(14);
-      expect(size, set).toBeLessThanOrEqual(16);
+      // F-052 FR-001, OI-F052-01: the owner's 12px replaces FS §9.2's 14 to 16 px.
+      expect(tokens["font.size.body"].value, set).toBe("12px");
       expect(tokens["space.unit"].value, set).toBe("8px");
       expect(tokens["button.primary.case"].value, set).toBe("none");
       expect(tokens["font.family"].value.includes('"Segoe UI"'), set).toBe(true);

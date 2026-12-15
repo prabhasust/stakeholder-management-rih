@@ -19,7 +19,7 @@ const pathOf = (screen: DesignScreen, set: string) => `${folder}/${screen.id}-${
 async function shoot(page: Page, screen: DesignScreen, set: string): Promise<void> {
   // Lists, Home's cards and a record page fill in after their title shows: wait for the loading bars to go, then a
   // moment for what follows. Not "network idle", because some entries hold a request open on purpose.
-  await waitUntilLoaded(page);
+  await waitUntilLoaded(page, screen);
   await page.waitForTimeout(800);
   await page.mouse.move(0, 0);
   await page.screenshot({ path: pathOf(screen, set), animations: "disabled" });

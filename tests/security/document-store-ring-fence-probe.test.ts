@@ -25,8 +25,8 @@ describe("T-RFP-01 the document doors of the ring-fence probe", () => {
     .filter((item) => !personaMayOpen(access[personaId], item.scope, item.sensitivity))
     .map((item) => ({ ref: harness.seedRef(item), folder: harness.folder(item.scope, item.sensitivity), phrases: [item.mockSeedForm.title, item.mockSeedForm.body] }));
 
-  it("registers exactly the four document doors", () => {
-    expect([...DOCUMENT_DOORS].sort()).toEqual(["document-details", "document-direct-link", "document-download", "document-list"]);
+  it("registers exactly F-007's four document doors and F-024's content door (CR-F024-02 C)", () => {
+    expect([...DOCUMENT_DOORS].sort()).toEqual(["document-content", "document-details", "document-direct-link", "document-download", "document-list"]);
   });
 
   it("passes against the connector: every attempt at a file the user may not open is refused", async () => {
@@ -57,7 +57,8 @@ describe("T-RFP-01 the document doors of the ring-fence probe", () => {
     const success = <T>(operation: string, value: T) => ({ status: "success" as const, operation, value, durationMilliseconds: 0, retryCount: 0 });
     if (leakingDoor === "document-list") leaky.listDocuments = async () => success("listDocuments", { documents: [leakedPointer] });
     if (leakingDoor === "document-details" || leakingDoor === "document-direct-link") leaky.readDocumentDetails = async () => success("readDocumentDetails", leakedPointer);
-    if (leakingDoor === "document-download") leaky.downloadDocument = async () => success("downloadDocument", { bytes: Buffer.from(leakedFile.bytes), contentType: "text/plain", fileName: leakedFile.name });
+    // The content door (F-024) reads through the connector's download, so it leaks the same way.
+    if (leakingDoor === "document-download" || leakingDoor === "document-content") leaky.downloadDocument = async () => success("downloadDocument", { bytes: Buffer.from(leakedFile.bytes), contentType: "text/plain", fileName: leakedFile.name });
 
     const report = await probeDocumentDoors({ port: leaky, users: users(), targetsFor: (personaId) => targetsFor(personaId as keyof typeof access) });
     expect(report.result).toBe("fail");

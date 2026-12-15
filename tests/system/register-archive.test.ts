@@ -8,13 +8,16 @@
 // - A hidden record is the same 404 as a missing id; no If-Match is 400; a stale one is 412; a repeat with the same
 //   Idempotency-Key gives the first reply and one archive.
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { allCards, problemWithoutRequestId, registerContractErrors, registerDoors, seedTable, userMayOpen, type SeedRow } from "../support/register-doors";
 import { auditedHistoryOf, pageOf, pathOf, tableOf } from "../support/register-owners";
 import { factsOfSeed, mayDo, oneUserPerRoleSet, registerWrites, storeWrites } from "../support/register-writes";
+
+// F-016: the pack holds many more links, so every list read is slower; the default five seconds is too tight.
+vi.setConfig({ testTimeout: 120_000 });
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);

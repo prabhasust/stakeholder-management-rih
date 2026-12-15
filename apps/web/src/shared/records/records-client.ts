@@ -32,12 +32,18 @@ const knownKinds: ReadonlySet<string> = new Set<ProblemKind>([
   "outcome_unknown",
 ]);
 
-/** A record door's failure as the screen needs it: the kind, the field at fault (400 only) and the wait time. */
+/**
+ * A record door's failure as the screen needs it: the kind, the field at fault (400 only) and the wait time. `detail` is
+ * the reply's own sentence; a screen shows it only when it is one of the sentences that screen knows.
+ */
 export class RecordsProblem extends Error {
   public constructor(
     public readonly kind: ProblemKind,
     public readonly field?: string,
     public readonly retryAfterSeconds?: number,
+    public readonly detail?: string,
+    /** The reply's problem type by name, for a screen with words for one that `kind` folds into another. */
+    public readonly typeName?: string,
   ) {
     super(kind);
   }
@@ -58,12 +64,22 @@ export interface RecordView {
   allowedActions: string[];
   /** What the trust strip shows about this record (F-050 CR-F050-02). */
   trust: TrustFacts;
+  /** F-034 CR-15: the current name of a code or lookup a field holds, and whether it is retired; left out when there is none. */
+  referenceNames?: Partial<Record<"interactionType" | "sentiment" | "category", { name: string; retired: boolean }>>;
 }
 
 export interface RecordPage {
   records: RecordView[];
   pageSize: number;
   nextCursor?: string;
+  /** F-015: false when the lens read hit its limit, so the list may be short (W-15). Absent when no lens was sent. */
+  lensComplete?: boolean;
+}
+
+/** The role lens a list or search is asked with (F-015 FR-004): only a group that has a role chosen is present. */
+export interface LensParts {
+  internalRole?: string;
+  externalRole?: string;
 }
 
 export interface SearchPage extends RecordPage {
@@ -79,6 +95,7 @@ export interface ListQuery {
   includeArchived?: boolean;
   pageSize?: number;
   cursor?: string;
+  lens?: LensParts;
 }
 
 export interface SearchQuery {
@@ -86,6 +103,7 @@ export interface SearchQuery {
   fields: string[];
   pageSize?: number;
   cursor?: string;
+  lens?: LensParts;
 }
 
 /** A page, and whether the client had to start again from page 1 because the cursor no longer fitted. */
@@ -110,6 +128,8 @@ export interface WriteRequest {
 
 /** F-006's `GET /api/v1/me/access` actions, per record-kind class (contract MyAccess): a guide for menus only. */
 export interface MyAccessActions {
+  /** The user's role ids, as the reply holds them (F-016 UI-05 reads them to choose the restore-list links). */
+  roles?: string[];
   actions: Partial<Record<"business" | "report" | "configuration" | "technical", string[]>>;
 }
 
@@ -149,11 +169,11 @@ export async function problemFromReply(reply: Response): Promise<RecordsProblem>
   if (typeof body !== "object" || body === null || typeof (body as { type?: unknown }).type !== "string") {
     return new RecordsProblem(kindForStatus(reply.status), undefined, retryAfterSeconds);
   }
-  const { type, field } = body as { type: string; field?: unknown };
+  const { type, field, detail } = body as { type: string; field?: unknown; detail?: unknown };
   const name = type.startsWith(problemTypePrefix) ? type.slice(problemTypePrefix.length) : "";
   // A type the web app does not know is treated as `unavailable`: nothing is shown as loaded or saved.
   const kind: ProblemKind = knownKinds.has(name) ? (name as ProblemKind) : "unavailable";
-  return new RecordsProblem(kind, typeof field === "string" ? field : undefined, retryAfterSeconds);
+  return new RecordsProblem(kind, typeof field === "string" ? field : undefined, retryAfterSeconds, typeof detail === "string" ? detail : undefined, name || undefined);
 }
 
 function listAddress(table: string, query: ListQuery): string {
@@ -165,6 +185,8 @@ function listAddress(table: string, query: ListQuery): string {
   if (query.includeArchived === true) params.set("includeArchived", "true");
   if (query.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
   if (query.cursor !== undefined) params.set("cursor", query.cursor);
+  if (query.lens?.internalRole !== undefined) params.set("internalRole", query.lens.internalRole);
+  if (query.lens?.externalRole !== undefined) params.set("externalRole", query.lens.externalRole);
   return `/api/v1/records/${encodeURIComponent(table)}?${params.toString()}`;
 }
 
@@ -229,6 +251,7 @@ export function createRecordsClient(options: RecordsClientOptions): RecordsClien
     return withPageOneOnStaleCursor(query.cursor, async (cursor) => {
       // Only the properties the contract's SearchRequest allows, and no cursor property when there is none.
       const body: SearchQuery = { keyword: query.keyword, fields: query.fields };
+      if (query.lens !== undefined && (query.lens.internalRole !== undefined || query.lens.externalRole !== undefined)) body.lens = query.lens;
       if (query.pageSize !== undefined) body.pageSize = query.pageSize;
       if (cursor !== undefined) body.cursor = cursor;
       const path = `/api/v1/records/${encodeURIComponent(table)}/search`;
@@ -239,7 +262,10 @@ export function createRecordsClient(options: RecordsClientOptions): RecordsClien
   async function getMyAccess(): Promise<MyAccessActions> {
     const body = (await send("/api/v1/me/access", { method: "GET" })) as Partial<MyAccessActions>;
     // A reply without actions allows nothing: the quick create stays hidden.
-    return { actions: typeof body?.actions === "object" && body.actions !== null ? body.actions : {} };
+    return {
+      roles: Array.isArray(body?.roles) ? body.roles : [],
+      actions: typeof body?.actions === "object" && body.actions !== null ? body.actions : {},
+    };
   }
 
   function newWriteAction(): WriteAction {

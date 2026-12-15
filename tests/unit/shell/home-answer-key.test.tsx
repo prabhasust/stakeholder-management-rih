@@ -6,7 +6,10 @@
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
+import { mayCreateRecords } from "../../../data/synthetic/families-answer-key";
 import { familiesUser, loadFamiliesPlan, type FamiliesProfileKey } from "../../../data/synthetic/families-items";
+import type { RecordsClient } from "../../../apps/web/src/shared/records/records-client";
+import { RecordsSessionProvider } from "../../../apps/web/src/shared/records/records-context";
 import type { SeededHubUserEntry } from "../../../data/synthetic/seeded-users";
 import { allowedItemKeys, type HubRoleId } from "../../../packages/navigation-catalogue";
 import { Header } from "../../../apps/web/src/features/shell/components/Header";
@@ -32,8 +35,15 @@ afterEach(() => {
   removers.splice(0).forEach((remove) => remove());
 });
 
-async function renderHome(allowedKeys: readonly string[]) {
-  render(<HomePage allowedKeys={allowedKeys} appName="Stakeholder hub" />);
+async function renderHome(allowedKeys: readonly string[], roles: readonly string[] = []) {
+  // The signed-in user's actions, which decide the way in to logging (F-051 FR-040).
+  const business = mayCreateRecords({ roles }) ? ["view", "create"] : ["view"];
+  const client = { getMyAccess: async () => ({ roles: [...roles], actions: { business } }) } as unknown as RecordsClient;
+  render(
+    <RecordsSessionProvider session={{ client, userId: "u" }}>
+      <HomePage allowedKeys={allowedKeys} appName="Stakeholder hub" />
+    </RecordsSessionProvider>,
+  );
   await screen.findByRole("region", { name: "Open risks" });
 }
 
@@ -58,8 +68,8 @@ describe("the tiles, with a test page registered for all four", () => {
     }
     const { shown, absent, hero } = expected as { shown: string[]; absent: string[]; hero: boolean };
     const roles = familiesUser(plan, profile, users).roles as HubRoleId[];
-    await renderHome(allowedItemKeys(roles, settings.shell.navigation));
-    for (const tile of shown) expect(screen.queryByTestId(`home-tile-${tile}`), tile).not.toBeNull();
+    await renderHome(allowedItemKeys(roles, settings.shell.navigation), roles);
+    for (const tile of shown) await waitFor(() => expect(screen.queryByTestId(`home-tile-${tile}`), tile).not.toBeNull());
     for (const tile of absent) expect(screen.queryByTestId(`home-tile-${tile}`), tile).toBeNull();
     expect(screen.queryByRole("button", { name: "Log an interaction" }) !== null).toBe(hero);
   });

@@ -126,7 +126,8 @@ describe("TS-F009-GEN-02 the build is repeatable (FR-023, SYN-SEED-05)", () => {
     const text = (value: unknown) => `${canonicalJson(value)}\n`;
     expect(text(first.changeRecords)).toBe(readFileSync(CHANGES_PATH, "utf8"));
     expect(text(first.answerKey)).toBe(readFileSync(ANSWER_KEY_PATH, "utf8"));
-  });
+    // This test runs the first full pack build of the file, which takes about 6 s, so it gets a longer limit than the 5 s default.
+  }, 30_000);
 });
 
 describe("TS-F009-GEN-03 the answer key (FR-021, SYN-KEY-01, SYN-KEY-04, SYN-KEY-06)", () => {
@@ -212,7 +213,9 @@ describe("TS-F009-GEN-04 the FR-020 additions and seed items (FR-020, FR-024, SY
         expect(record.scope, `${name} ${record.itemId}`).toBeTruthy();
         expect(record.sensitivity, `${name} ${record.itemId}`).toBeTruthy();
         expect(record.responsiblePersonId, `${name} ${record.itemId}`).toBeTruthy();
-        expect(record.permittedViewers?.length, `${name} ${record.itemId}`).toBeGreaterThan(0);
+        // F-027 (CR-F027-08 A): a restricted plant row of the reports seed names no viewer on purpose, so no fixed user sees it.
+        if (record.mockSeedForm.plant === "RESTRICTED-ROW") expect(record.permittedViewers, `${name} ${record.itemId}`).toEqual([]);
+        else expect(record.permittedViewers?.length, `${name} ${record.itemId}`).toBeGreaterThan(0);
       }
     }
   });

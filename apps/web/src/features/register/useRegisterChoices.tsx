@@ -8,9 +8,12 @@ import type { Choice } from "../../shared/theme-components/form-fields";
 import type { ReferenceList } from "./register-client";
 import { useRegisterClient } from "./register-session";
 
+/** A choice from a reference list; a role also says which people it is for (F-016 FR-015). */
+export type ReferenceChoice = Choice & { side?: "stakeholder" | "client" };
+
 export type ChoicesState =
   | { status: "loading" }
-  | { status: "ready"; choices: Choice[] }
+  | { status: "ready"; choices: ReferenceChoice[] }
   | { status: "failed"; kind: ProblemKind };
 
 /** At most 20 pages of 100: 2,000 choices. */
@@ -22,6 +25,8 @@ function useAllPages(key: string, readPage: (cursor: string | undefined) => Prom
   const [state, setState] = useState<ChoicesState>({ status: "loading" });
   useEffect(() => {
     let current = true;
+    // A second read ("Try again") shows loading, not the earlier failure.
+    setState({ status: "loading" });
     (async () => {
       const choices: Choice[] = [];
       let cursor: string | undefined;
@@ -50,11 +55,11 @@ export function useOrganisationChoices(): ChoicesState {
   });
 }
 
-/** The active values of one reference list, by name. */
-export function useReferenceChoices(list: ReferenceList): ChoicesState {
+/** The active values of one reference list, by name. A new `attempt` number reads the list again. */
+export function useReferenceChoices(list: ReferenceList, attempt = 0): ChoicesState {
   const client = useRegisterClient();
-  return useAllPages(`reference:${list}`, async (cursor) => {
+  return useAllPages(`reference:${list}:${attempt}`, async (cursor) => {
     const page = await client.listReferenceValues(list, { pageSize: PAGE_SIZE, cursor });
-    return { choices: page.values.filter((value) => value.active).map((value) => ({ value: value.id, label: value.name })), nextCursor: page.nextCursor };
+    return { choices: page.values.filter((value) => value.active).map((value) => ({ value: value.id, label: value.name, side: value.side })), nextCursor: page.nextCursor };
   });
 }

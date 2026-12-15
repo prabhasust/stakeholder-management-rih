@@ -101,9 +101,17 @@ export function mockCalls(system: StartedSystem) {
  * The access log is left out: asking writes its AI query entry there.
  */
 export function recordsFingerprint(system: StartedSystem): string {
+  return JSON.stringify(Object.values(recordsSnapshot(system)));
+}
+
+/**
+ * Every business row of the records mock, by entity set, as stored (a copy). Two snapshots show which rows a call changed
+ * (F-020 T064). The access log is left out, as in the fingerprint.
+ */
+export function recordsSnapshot(system: StartedSystem): Record<string, ColumnValues[]> {
   const contract = parse(readFileSync(RECORDS_CONTRACT, "utf8")) as { components: { schemas: { Record: { "x-schema-by-entity-set": Record<string, string> } } } };
   const entitySets = Object.keys(contract.components.schemas.Record["x-schema-by-entity-set"]);
-  return JSON.stringify(entitySets.map((entitySet) => system.records.readRows(entitySet)));
+  return Object.fromEntries(entitySets.map((entitySet) => [entitySet, structuredClone(system.records.readRows(entitySet))]));
 }
 
 /** The record's display name as the hub's own record door gives it to the same user (F-013 getRecord). */

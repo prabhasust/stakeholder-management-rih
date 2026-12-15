@@ -30,7 +30,8 @@ async function expectNonColourSignals(page: Page): Promise<void> {
   // The mark is painted: in forced colours its background is a system colour, never transparent.
   const markBackground = await mark.evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(markBackground).not.toBe("rgba(0, 0, 0, 0)");
-  await expect(current).toHaveCSS("font-weight", "700");
+  // F-052: version 3 uses medium weight; the aria-current mark and the bar above are the other two signals.
+  await expect(current).toHaveCSS("font-weight", "500");
   await expect(page.getByTestId("simulated-data-marker")).toContainText("SIMULATED DATA");
   await expect(page.getByTestId("status-mode")).toHaveText(/^Mode: /);
 }

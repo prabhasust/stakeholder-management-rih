@@ -1,0 +1,12 @@
+gate: G2
+feature: 033-migration-import-and-knowledge
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasperiasamy"
+role: product-owner
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/033-migration-import-and-knowledge/spec.md
+    sha256: "92cc668ae574293bddc5745ac6275160100dbc4d692583b35242c00e7758d09f"
+notes: "Recorded by sdd approve."

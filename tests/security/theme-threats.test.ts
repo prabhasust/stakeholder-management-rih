@@ -50,16 +50,24 @@ describe("T-51-01 the count read counts only what the user's own list shows", ()
 });
 
 describe("T-51-07 the count read leaves the list door's trace, or gives no count", () => {
-  const countedTables = (requestId: string) => new Set(system.records.accessLogRows()
-    .filter((row) => row.srih_requestid === requestId && /^(contact|account)$/.test(String(row.srih_recordtable)))
-    .map((row) => `${row.srih_action} ${row.srih_outcome} ${row.srih_recordtable}`));
+  // CR-F025-09 (F-025 FR-008): a read that shows relationship status writes ONE summary entry (field names and a count, no value)
+  // in place of the per-table entries. The list writes it for the cards it shows; the count door writes the same entry for the
+  // cards it counts. So the trace compared is that entry: its action, outcome, table and field names, never a value.
+  const traceOf = (requestId: string) => system.records.accessLogRows()
+    .filter((row) => row.srih_requestid === requestId)
+    .map((row) => `${row.srih_action} ${row.srih_outcome} ${row.srih_recordtable} ${row.srih_fieldnames}`);
 
-  it("writes the same entries, and answers log_unavailable when it cannot", async () => {
+  it("writes the same entry, with no value, and answers log_unavailable when it cannot", async () => {
     const token = await tokenOf(plan.accessLogProfile);
     const listed = await registerDoors.listStakeholders(system, token, { pageSize: 100 });
     const counted = await callBackend(system, token, "GET", COUNT_DOOR);
-    expect(countedTables(listed.requestId).size).toBeGreaterThan(0);
-    expect(countedTables(counted.requestId)).toEqual(countedTables(listed.requestId));
+    expect(traceOf(listed.requestId).length, "the list writes its one entry").toBe(1);
+    expect(traceOf(counted.requestId), "the count door writes the same one entry").toEqual(traceOf(listed.requestId));
+    const entry = system.records.accessLogRows().find((row) => row.srih_requestid === counted.requestId)!;
+    const body = counted.body as { stakeholders: { total: number }; organisations: { total: number } };
+    expect(Number(entry.srih_recordcount), "it counts the cards it counted").toBe(body.stakeholders.total + body.organisations.total);
+    // No value: the entry holds the field name and a count; none of the relationship statuses a card could show.
+    expect(JSON.stringify(entry)).not.toMatch(/\b(strong|steady|cooling|at-risk|not-assessed)\b/);
     system.records.setAccessLogWritable(false);
     try {
       const refused = await callBackend(system, token, "GET", COUNT_DOOR);

@@ -9,7 +9,8 @@ import { buildTokenDocument } from "../../packages/design-tokens";
 import { dereference, loadContractFile, type Json } from "../helpers/openapi-refs";
 
 const F051 = "specs/051-design-system-families-for/contracts";
-const TOKEN_SCHEMA = "specs/050-design-system-and-modern/contracts/design-tokens.schema.json";
+// The published token contract. F-052 (CR-F052-01) changes it in F-010's folder only.
+const TOKEN_SCHEMA = "specs/010-web-app-shell/contracts/design-tokens.schema.json";
 const REGISTER = "specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml";
 const COUNT_DOOR = "/api/v1/register/summary/by-organisation-type";
 
@@ -92,14 +93,14 @@ const COMPONENTS = [
   "home.tile.background", "home.tile.border",
 ].map((name) => `component.${name}`);
 
-describe("token contract 2.1.0 (turns green at T005)", () => {
-  it("is version 2.1.0 and accepts the token document the package writes", () => {
+describe("token contract 2.2.0 (F-051 added the theme at 2.1.0; F-052 CR-F052-01 is 2.2.0)", () => {
+  it("is version 2.2.0 and accepts the token document the package writes", () => {
     const schema = readJson(TOKEN_SCHEMA);
-    expect(schema.title).toMatch(/2\.1\.0/);
+    expect(schema.title).toMatch(/2\.2\.0/);
     const validate = compile(schema);
     const document = buildTokenDocument();
     expect(validate(document), JSON.stringify(validate.errors?.slice(0, 3))).toBe(true);
-    expect(document.tokenSetVersion).toBe("2.1.0");
+    expect(document.tokenSetVersion).toBe("2.2.0");
   });
 
   it("holds every name of data-model.md section 1", () => {

@@ -77,8 +77,8 @@ export function questionOf(body: unknown): string | undefined {
   return trimmed.length >= 1 ? trimmed : undefined;
 }
 
-/** The connector's call, or `timeout` when the question budget runs out first. */
-async function withinBudget<T>(call: Promise<T>): Promise<T | "budget_exceeded"> {
+/** The connector's call, or `timeout` when the question budget runs out first. F-020's proposal request keeps the same budget. */
+export async function withinBudget<T>(call: Promise<T>): Promise<T | "budget_exceeded"> {
   let timer: NodeJS.Timeout | undefined;
   const budget = new Promise<"budget_exceeded">((resolve) => { timer = setTimeout(() => resolve("budget_exceeded"), QUESTION_BUDGET_MILLISECONDS); });
   try {

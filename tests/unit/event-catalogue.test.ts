@@ -20,7 +20,7 @@ describe("F-043 event catalogue", () => {
       "identity.change": ["joiner", "mover", "leaver"],
       "pam.request": ["request", "approve", "refuse"],
       "fault.set": ["set", "clear"],
-      "user.action": ["lodge-submission", "direct-call", "test-action"],
+      "user.action": ["lodge-submission", "direct-call", "test-action", "save-to-hub", "capture-session-tick"],
     };
     for (const [event, accepted] of Object.entries(actions)) {
       for (const action of accepted) expect(isKnownAction(event, action), `${event} ${action}`).toBe(true);

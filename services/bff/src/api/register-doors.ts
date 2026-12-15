@@ -27,22 +27,29 @@ import { buildTrustFacts, type WhoCanSeeResolver } from "../records/trust-facts"
 import { artefactsOf, assignmentsOf, contactOf, hubUserNamesOf, primaryOwnerIdOf } from "../register/register-facts";
 import { createRegisterReader, onceEach, organisationReaderOf, organisationRowOf, type RegisterReader } from "../register/register-reads";
 import { buildCardView, ownersSectionOf, organisationRecordViewOf, personNameOf, personRecordViewOf } from "../register/register-views";
-import { isReferenceList, referenceRefOf, tableOfList, valuesOfList, type ReferenceRow } from "../register/reference-values";
-import { peopleSeenInRole, rolesSeenOf, type RoleRow } from "../register/roles-seen";
+import { fieldsOfList, isReferenceList, referenceRefOf, tableOfList, valuesOfList, type ReferenceRow } from "../register/reference-values";
+import { peopleSeenInRole, retiredRolesSeenOf, rolesSeenOf, type RetiredRoleSeen, type RoleRow } from "../register/roles-seen";
 import {
-  cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, rollUpOf, visibleReferencesOf,
+  cardsOf, newOrganisationCache, ORGANISATION_CARD_FIELDS, PERSON_CARD_FIELDS, referenceRowOf, visibleReferencesOf,
 } from "../register/stakeholder-cards";
+import { rollUpOf } from "../register/roll-up";
+import { asOpinionRead, STATUS_ONLY_FIELDS, summaryFor } from "../relationships/opinion-read-log";
+import { mayReadAssessments } from "../relationships/relationship-reads";
+import { stakeholderIdsWithStatus, type RelationshipStatus } from "../relationships/relationship-status";
 import { organisationTreeOf, reattachBelowHiddenLevels } from "../register/organisation-tree";
 import { nearestVisible, requestedOrganisation, visibleAbove, type OrganisationRef } from "../register/visible-organisation";
 import { issueCursor, nextSearchCursor, readCursor, readSearchCursor } from "./record-cursor";
 import type { RegisterDoor, RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices, RegisterOperation, RegisterRoute } from "./register-door-call";
 import { problemOfStoreFailure } from "./register-problems";
 import {
-  checkDuplicatesDoor, createOrganisationDoor, createPersonDoor, updateOrganisationDoor, updatePersonDoor,
+  checkDuplicatesDoor, createOrganisationDoor, createPersonDoor, problemOfWrite, refusedAndLogged, updateOrganisationDoor, updatePersonDoor,
 } from "./register-write-doors";
+import { decideAction } from "../../../../packages/access-model";
+import { factsOf } from "../access/record-facts";
 import { addSecondaryOwnerDoor, changePrimaryOwnerDoor, endSecondaryOwnerDoor } from "./register-owner-doors";
 import { archiveStakeholderDoor, confirmStakeholderDoor } from "./register-status-doors";
 import { addReferenceValueDoor, changeReferenceValueDoor } from "./register-reference-doors";
+import { reorderReferenceValuesDoor } from "./register-reference-order-door";
 
 // ----- the route table: every operation of the contract, and nothing else -----
 
@@ -73,6 +80,7 @@ const ROUTES: ReadonlyArray<{ method: string; pattern: RegExp; operation: Regist
   { method: "GET", pattern: new RegExp(`^/reference-values/${SEGMENT}$`), operation: "listReferenceValues", names: ["list"] },
   { method: "POST", pattern: new RegExp(`^/reference-values/${SEGMENT}$`), operation: "addReferenceValue", names: ["list"] },
   { method: "PATCH", pattern: new RegExp(`^/reference-values/${SEGMENT}/${SEGMENT}$`), operation: "changeReferenceValue", names: ["list", "id"] },
+  { method: "POST", pattern: new RegExp(`^/reference-values/${SEGMENT}/order$`), operation: "reorderReferenceValues", names: ["list"] },
   { method: "GET", pattern: /^\/summary\/by-organisation-type$/, operation: "countsByOrganisationType", names: [] },
 ];
 
@@ -113,7 +121,7 @@ const MAX_PAGE_SIZE = 100;
 /** The units an organisation filter or people list follows: 10 pages of 100 (the read limit of register-reads.ts). */
 const MAX_UNIT_PAGES = 10;
 /** The organisation page's roll-up covers its first 100 visible units (nfr-verification-plan NFR-001). */
-const PAGE_ROLL_UP_UNIT_PAGES = 1;
+export const PAGE_ROLL_UP_UNIT_PAGES = 1;
 
 const refused = (field: string): RegisterDoorOutcome => ({ kind: "problem", problem: { kind: "bad_request", field } });
 const unavailable: RegisterDoorOutcome = { kind: "problem", problem: { kind: "unavailable" } };
@@ -183,18 +191,58 @@ async function cardPage(
   if (!page.ok) return problemOf(reader, page.failure, "many");
   const cards = await cardsOf(reader, page.value.rows, newOrganisationCache(), (services.now ?? (() => new Date()))(), whoCanSeeOf(services));
   if (!cards.ok) return problemOf(reader, cards.failure, "many");
+  const retired = await retiredRolesOnPage(reader, page.value.rows);
+  if (!retired.ok) return problemOf(reader, retired.failure, "many");
   const next = page.value.next === undefined ? undefined : issueCursor(key, statesText(page.value.next), bound);
-  return ok({ cards: cards.value, pageSize, ...(next === undefined ? {} : { nextCursor: next }) });
+  return ok({
+    cards: cards.value, pageSize,
+    ...(retired.value.length === 0 ? {} : { retiredRolesSeen: retired.value }),
+    ...(next === undefined ? {} : { nextCursor: next }),
+  });
 }
 
-const LIST_PARAMETERS = ["kind", "organisation", "owner", "roleSeen", "status", "personType", "includeArchived", "pageSize", "cursor"];
+/**
+ * F-034 CR-13 (D-13 item 2): the retired roles seen on the people of this page, from the links and interactions the user may
+ * open. The register filter offers them, so it never needs the role list's retired values (administrator only).
+ */
+async function retiredRolesOnPage(
+  reader: RegisterReader, rows: ReadonlyArray<{ table: TableName; row: StoredRecord }>,
+): Promise<{ ok: true; value: RetiredRoleSeen[] } | { ok: false; failure: ConnectorFailureResult }> {
+  const personIds = rows.filter((entry) => entry.table === "person").map((entry) => entry.row.id);
+  const contact = await contactOf(reader, personIds);
+  if (!contact.ok) return { ok: false, failure: contact.failure };
+  const roleIds = [...new Set(contact.value.links.map((link) => link.role).filter((role): role is string => role !== null))];
+  if (roleIds.length === 0) return { ok: true, value: [] };
+  const read = await reader.listIn("role", "id", roleIds, { fields: ["name", "active"], includeArchived: true });
+  if (!read.ok) return { ok: false, failure: read.failure };
+  const roles = new Map<string, RoleRow>(read.value.map((role) => [role.id, { id: role.id, name: typeof role.name === "string" ? role.name : null, active: role.active !== false }]));
+  return { ok: true, value: retiredRolesSeenOf(contact.value.links, contact.value.interactions, roles) };
+}
+
+const LIST_PARAMETERS = ["kind", "organisation", "owner", "roleSeen", "status", "personType", "relationshipStatus", "includeArchived", "pageSize", "cursor"];
+const RELATIONSHIP_STATUS_VALUES = ["strong", "steady", "cooling", "at-risk", "not-assessed"];
 
 /** GET /api/v1/register/stakeholders: one page of the people and organisations the user may open. */
 export async function listStakeholdersDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
+  const reader = readerOf(services, call);
+  if (!reader) return unavailable;
+  // A page whose cards show a relationship status writes one entry for it (F-025 FR-008, T031); the entry for restricted
+  // records a page reads stays as F-014 wrote it when no card shows a status.
+  return asOpinionRead(reader, "listStakeholders", () => listStakeholdersWith(services, call, reader), (body) => summaryFor(STATUS_ONLY_FIELDS, cardsShowingStatus(body.cards)), true);
+}
+
+/** The cards of a page that show a relationship status. */
+function cardsShowingStatus(cards: unknown): number {
+  if (!Array.isArray(cards)) return 0;
+  return (cards as Array<{ relationshipStatus?: unknown }>).filter((card) => card.relationshipStatus !== null && card.relationshipStatus !== undefined).length;
+}
+
+async function listStakeholdersWith(services: RegisterDoorServices, call: RegisterDoorCall, reader: RegisterReader): Promise<RegisterDoorOutcome> {
   const { values, refusal } = checkedQuery(call.query, LIST_PARAMETERS);
   if (refusal) return refusal;
-  const { kind, organisation, owner, roleSeen, status, personType } = values;
+  const { kind, organisation, owner, roleSeen, status, personType, relationshipStatus } = values;
   if (kind !== undefined && kind !== "person" && kind !== "organisation") return refused("kind");
+  if (relationshipStatus !== undefined && !RELATIONSHIP_STATUS_VALUES.includes(relationshipStatus)) return refused("relationshipStatus");
   if (organisation !== undefined && !UUID.test(organisation)) return refused("organisation");
   if (owner !== undefined && !UUID.test(owner)) return refused("owner");
   if (roleSeen !== undefined && (!UUID.test(roleSeen) || kind === "organisation")) return refused("roleSeen");
@@ -205,16 +253,17 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
   const askedSize = pageSizeOfText(values.pageSize);
   if (askedSize === "refused") return refused("pageSize");
   if (values.cursor !== undefined && !CURSOR.test(values.cursor)) return refused("cursor");
-  const reader = readerOf(services, call);
-  if (!reader || !services.cursorKey) return unavailable;
+  if (!services.cursorKey) return unavailable;
   // The units below an organisation come from the hierarchy query. Where it is not available, the filter answers 503
   // whatever the id, before the id is read, so the reply never tells a hidden id from a visible one (CR-F014-01).
   if (organisation !== undefined && !await reader.hierarchyAvailable()) return unavailable;
+  // The filter reads assessments, so only a caller who may see them can use it (FR-007).
+  if (relationshipStatus !== undefined && !(await mayReadAssessments(reader))) return refused("relationshipStatus");
 
   const pageSize = askedSize ?? await reader.defaultPageSize();
   const tables: TableName[] = kind === "person" || personType !== undefined || roleSeen !== undefined ? ["person"]
     : kind === "organisation" ? ["organisation"] : ["person", "organisation"];
-  const bound = { door: "register-list", kind, organisation, owner, roleSeen, status, personType, includeArchived: includeArchived === true, pageSize };
+  const bound = { door: "register-list", kind, organisation, owner, roleSeen, status, personType, relationshipStatus, includeArchived: includeArchived === true, pageSize };
 
   // Each filter narrows the ids each table may show; undefined means "no id filter on this table".
   const idsByTable = new Map<TableName, string[] | undefined>(tables.map((table) => [table, undefined]));
@@ -256,6 +305,13 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
     narrow("person", peopleSeenInRole(linkRows, interactionRows, roleSeen));
   }
 
+  if (relationshipStatus !== undefined) {
+    // CR-F025-03 part A: the ids whose latest assessment has this status. Refused above for a caller without the profile.
+    const withStatus = await stakeholderIdsWithStatus(reader, relationshipStatus as RelationshipStatus);
+    if (!withStatus.ok) return problemOf(reader, withStatus.failure, "many");
+    for (const table of tables) narrow(table, withStatus.value);
+  }
+
   const sources: PageSource[] = [];
   for (const table of tables) {
     const where: Record<string, string> = {};
@@ -263,10 +319,15 @@ export async function listStakeholdersDoor(services: RegisterDoorServices, call:
     if (table === "person" && personType !== undefined) where.personType = personType;
     const base: ListQuery = { where, includeArchived: includeArchived === true };
     const ids = idsByTable.get(table);
-    if (table === "person" && personOrganisations !== undefined) {
-      // People of the organisation and its units; with another filter too, only the ids that filter left.
-      const tableSources = sourcesOf(table, base, { field: "organisation", values: personOrganisations });
-      sources.push(...(ids === undefined ? tableSources : tableSources.flatMap((source) => sourcesOf(table, source.query, { field: "id", values: ids }))));
+    if (table === "person" && personOrganisations !== undefined && ids !== undefined) {
+      // People of the organisation and its units that another filter also left: one read gives each person's organisation,
+      // so the page is made from the ids alone (a second `whereIn` on the same query would replace the organisation one).
+      const people = ids.length === 0 ? { ok: true as const, value: [] as StoredRecord[] } : await reader.listIn("person", "id", ids, { fields: ["organisation"] });
+      if (!people.ok) return problemOf(reader, people.failure, "many");
+      const inOrganisation = people.value.filter((row) => personOrganisations!.includes(String(row.organisation))).map((row) => row.id);
+      sources.push(...sourcesOf(table, base, { field: "id", values: inOrganisation }));
+    } else if (table === "person" && personOrganisations !== undefined) {
+      sources.push(...sourcesOf(table, base, { field: "organisation", values: personOrganisations }));
     } else {
       sources.push(...sourcesOf(table, base, ids === undefined ? undefined : { field: "id", values: ids }));
     }
@@ -624,21 +685,38 @@ export async function listOrganisationPeopleDoor(services: RegisterDoorServices,
   return cardPage(services, reader, sources, bound, values.cursor, pageSize);
 }
 
+/** The refusal for a caller who may not ask for retired values, or undefined when the caller may (the hub administrator). */
+async function retiredValuesRefusal(reader: RegisterReader, table: TableName): Promise<RegisterDoorOutcome | undefined> {
+  const user = await reader.user();
+  const storeFailure = reader.settingsStoreFailure();
+  if (storeFailure !== undefined) return problemOfWrite(reader, storeFailure);
+  const decision = decideAction(user, "edit", factsOf(table, {}));
+  return decision.allowed ? undefined : refusedAndLogged(reader, "listReferenceValues", "edit", table, decision);
+}
+
 /** GET /api/v1/register/reference-values/{list}: one page of a list's values, by name. */
 export async function listReferenceValuesDoor(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterDoorOutcome> {
   const list = call.route.list ?? "";
   if (!isReferenceList(list)) return refused("list");
-  const { values, refusal } = checkedQuery(call.query, ["includeRetired", "pageSize", "cursor"]);
+  const { values, refusal } = checkedQuery(call.query, ["includeRetired", "side", "pageSize", "cursor"]);
   if (refusal) return refusal;
   const includeRetired = booleanOf(values.includeRetired);
   if (includeRetired === "refused") return refused("includeRetired");
+  // F-034 CR-06: `side` filters the role list only; on any other list it is 400 naming side.
+  if (values.side !== undefined && (list !== "role" || (values.side !== "stakeholder" && values.side !== "client"))) return refused("side");
   const askedSize = pageSizeOfText(values.pageSize);
   if (askedSize === "refused") return refused("pageSize");
   if (values.cursor !== undefined && !CURSOR.test(values.cursor)) return refused("cursor");
   const reader = readerOf(services, call);
   if (!reader || !services.cursorKey) return unavailable;
+  // F-034 CR-13 (D-13 item 1): the retired values are the administrator's. The door decides `edit` on the list's `configuration`
+  // table, which only the hub administrator holds, so no role is named here; anyone else is 403, logged, with access.denied.
+  if (includeRetired === true) {
+    const refusalOfRetired = await retiredValuesRefusal(reader, tableOfList(list));
+    if (refusalOfRetired !== undefined) return refusalOfRetired;
+  }
   const pageSize = askedSize ?? await reader.defaultPageSize();
-  const bound = { door: "register-reference-values", list, includeRetired: includeRetired === true, pageSize };
+  const bound = { door: "register-reference-values", list, includeRetired: includeRetired === true, side: values.side ?? "", pageSize };
   let offset = 0;
   if (values.cursor !== undefined) {
     const text = readCursor(services.cursorKey, values.cursor, bound);
@@ -646,9 +724,10 @@ export async function listReferenceValuesDoor(services: RegisterDoorServices, ca
     offset = Number(text);
   }
   const table = tableOfList(list);
-  const rows = await reader.listAll(table, { fields: table === "category" ? ["name", "parent", "active"] : ["name", "active"] });
+  const rows = await reader.listAll(table, { fields: fieldsOfList(list) });
   if (!rows.ok) return problemOf(reader, rows.failure, "many");
-  const all = valuesOfList(list, rows.value.rows.map(referenceRowOf), includeRetired === true);
+  const listed = valuesOfList(list, rows.value.rows.map(referenceRowOf), includeRetired === true);
+  const all = values.side === undefined ? listed : listed.filter((value) => value.side === values.side);
   const page = all.slice(offset, offset + pageSize);
   const nextOffset = offset + pageSize;
   const nextCursor = nextOffset < all.length ? issueCursor(services.cursorKey, String(nextOffset), bound) : undefined;
@@ -664,6 +743,20 @@ export async function countByOrganisationTypeDoor(services: RegisterDoorServices
   if (refusal) return refusal;
   const reader = readerOf(services, call);
   if (!reader) return unavailable;
+  // CR-F025-09 (F-025 FR-008, F-051 T-51-07): the count leaves the list's trace. For a holder of the column profile the list
+  // writes one summary entry for its cards that show a status; this door counts the same cards, so it writes the same one
+  // entry (field names and a count, no value). Anyone else keeps the entry F-051 wrote, as the list does.
+  const holder = await mayReadAssessments(reader);
+  return asOpinionRead(reader, "countsByOrganisationType", () => countWith(reader), (body) => (holder ? summaryFor(STATUS_ONLY_FIELDS, cardsCounted(body)) : undefined), true);
+}
+
+/** The cards the counts cover: the stakeholders and the organisations the user may open. */
+function cardsCounted(body: Record<string, unknown>): number {
+  const total = (block: unknown) => (typeof (block as { total?: unknown })?.total === "number" ? (block as { total: number }).total : 0);
+  return total(body.stakeholders) + total(body.organisations);
+}
+
+async function countWith(reader: RegisterReader): Promise<RegisterDoorOutcome> {
   const counts = await organisationTypeCountsOf(reader);
   if (!counts.ok) return problemOf(reader, counts.failure, "many");
   if (counts.value === "over_limit") return { kind: "problem", problem: { kind: "count_limit_reached" } };
@@ -694,6 +787,7 @@ const BUILT_DOORS: Partial<Record<RegisterOperation, RegisterDoor>> = {
   confirmStakeholder: confirmStakeholderDoor,
   addReferenceValue: addReferenceValueDoor,
   changeReferenceValue: changeReferenceValueDoor,
+  reorderReferenceValues: reorderReferenceValuesDoor,
 };
 
 /** The page door of the stakeholder an owner door's path names (`{kind}`: people or organisations). */

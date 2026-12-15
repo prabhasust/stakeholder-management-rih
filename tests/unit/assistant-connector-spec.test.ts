@@ -13,13 +13,18 @@ import { calculateRetryDelay } from "../../connectors/shared/retry";
 
 const SPECIFICATION = "specs/019-assistant-connector-and-ai/connector-specification.md";
 const text = readFileSync(SPECIFICATION, "utf8");
+// F-020 (CR-F020-02) changes this specification by a delta file, section by section, so what it adds is named there.
+const DELTA = "specs/020-ai-capture-inbound/connector-specification-update.md";
+const delta = readFileSync(DELTA, "utf8");
+const F020_OPERATIONS: readonly string[] = ["proposeCaptureFields"];
+const F020_SETTINGS: readonly string[] = ["CON11_LOG_WRITER_CONTROL_VERIFIED", "CON11_NFR_AI_12_APPROVED"];
 
 /** The text of one numbered section, from its heading to the next `## `. */
-function section(number: number): string {
-  const start = text.indexOf(`\n## ${number}. `);
+function section(number: number, source: string = text): string {
+  const start = source.indexOf(`\n## ${number}. `);
   if (start < 0) throw new Error(`The specification has no section ${number}.`);
-  const end = text.indexOf("\n## ", start + 1);
-  return text.slice(start, end < 0 ? undefined : end);
+  const end = source.indexOf("\n## ", start + 1);
+  return source.slice(start, end < 0 ? undefined : end);
 }
 
 /** The value cell of one row of §6's table, by its item name. */
@@ -79,7 +84,7 @@ describe("FR-011 §6 limits equal the code's defaults", () => {
 
 describe("FR-011 the specification names what the connector is", () => {
   it("§3 names each operation", () => {
-    for (const operation of ASSISTANT_OPERATIONS) expect(section(3)).toContain(`\`${operation}\``);
+    for (const operation of ASSISTANT_OPERATIONS) expect(section(3, F020_OPERATIONS.includes(operation) ? delta : text)).toContain(`\`${operation}\``);
   });
 
   it("§4 names the delegated permission and its approval", () => {
@@ -111,7 +116,7 @@ describe("FR-011 the specification names what the connector is", () => {
 
 describe("T042 every setting settings.ts reads is in the specification and data-model §12", () => {
   const settingsCode = readFileSync("connectors/assistant/settings.ts", "utf8");
-  const read = [...new Set(settingsCode.match(/CON11_[A-Z_]+/g) ?? [])];
+  const read = [...new Set(settingsCode.match(/CON11_[A-Z0-9_]+/g) ?? [])];
   const dataModel = readFileSync("specs/019-assistant-connector-and-ai/data-model.md", "utf8");
   const settingsTable = dataModel.slice(dataModel.indexOf("## 12."), dataModel.indexOf("\n## ", dataModel.indexOf("## 12.") + 1));
 
@@ -120,10 +125,12 @@ describe("T042 every setting settings.ts reads is in the specification and data-
   });
 
   it.each(read)("%s is named in the connector specification", (variable) => {
-    expect(text).toContain(`\`${variable}\``);
+    // The delta writes each of its two as the value a person sets, such as `CON11_NFR_AI_12_APPROVED=true`.
+    expect(F020_SETTINGS.includes(variable) ? delta : text).toContain(F020_SETTINGS.includes(variable) ? `\`${variable}=true\`` : `\`${variable}\``);
   });
 
-  it.each(read)("%s is a row of data-model §12", (variable) => {
+  // F-020's two settings have their row in F-020's delta (§8, §12), not in F-019's data-model §12.
+  it.each(read.filter((variable) => !F020_SETTINGS.includes(variable)))("%s is a row of data-model §12", (variable) => {
     expect(settingsTable).toContain(`| \`${variable}\` |`);
   });
 });

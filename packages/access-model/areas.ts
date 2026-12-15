@@ -1,6 +1,6 @@
 // The allowed-areas answer (FR-007; data-model section 4, **Proposal** DEC-F006-11). It lets the web app hide what a
 // user cannot use; the service still decides every request. Worked out from the role-rights table only. Pure.
-import { grantHeld, ROLE_RIGHTS } from "./role-rights";
+import { grantCoversTable, grantHeld, ROLE_RIGHTS } from "./role-rights";
 import type { UserAccess } from "./user-access";
 import type { Action, KindClass } from "./vocabulary";
 
@@ -11,7 +11,7 @@ export const BUSINESS_AREAS = [
   "data-quality", "migration-review", "activity-feed",
 ] as const;
 
-const CLASSES: readonly KindClass[] = ["business", "report", "configuration", "technical"];
+const CLASSES: readonly KindClass[] = ["business", "report", "configuration", "technical", "totals"];
 const ACTIONS: readonly Action[] = ["view", "create", "edit", "approve", "export", "delete"];
 
 export interface AllowedAreas {
@@ -37,10 +37,10 @@ export function areasFor(user: UserAccess): AllowedAreas {
  * `while-elevated` grant counts only while the request is elevated (CR-F009-04).
  */
 function actionsByClass(user: UserAccess): Record<KindClass, Action[]> {
-  const result = { business: [], report: [], configuration: [], technical: [] } as Record<KindClass, Action[]>;
+  const result = { business: [], report: [], configuration: [], technical: [], totals: [] } as Record<KindClass, Action[]>;
   for (const kindClass of CLASSES) {
     result[kindClass] = ACTIONS.filter((action) =>
-      user.roles.some((role) => ROLE_RIGHTS[role][action].some((grant) => grant.kindClass === kindClass && grantHeld(grant, user))));
+      user.roles.some((role) => ROLE_RIGHTS[role][action].some((grant) => grant.kindClass === kindClass && grantCoversTable(grant, undefined) && grantHeld(grant, user))));
   }
   return result;
 }

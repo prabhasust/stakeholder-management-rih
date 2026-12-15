@@ -5,8 +5,8 @@
 // - A failure becomes F-013's RecordsProblem, read from the problem's type, so every screen shows F-013's messages.
 // - A write carries the action's Idempotency-Key (one per user action, reused by its retries) and, for a change of a
 //   record already read, its version as If-Match.
-import { newRequestId } from "../../shared/request-id";
-import { problemFromReply, RecordsProblem, type WriteAction } from "../../shared/records/records-client";
+import { backendDoor, queryText, type BackendDoorOptions } from "../../shared/records/backend-door";
+import type { WriteAction } from "../../shared/records/records-client";
 import type { components } from "./register-types";
 
 type Schemas = components["schemas"];
@@ -19,6 +19,8 @@ export type OrganisationRecordView = Schemas["OrganisationRecordView"];
 export type ReferenceValuePage = Schemas["ReferenceValuePage"];
 export type TreeView = Schemas["TreeView"];
 export type LinkedLists = Schemas["LinkedLists"];
+/** F-015 `listLinkedRecords`' reply (role-lens contract LinkedRecordsView). */
+export interface LinkedRecordsView { linked: LinkedLists; rollUpComplete: boolean }
 export type LinkedRecord = Schemas["LinkedRecord"];
 export type RoleSeen = Schemas["RoleSeen"];
 export type OwnersSection = Schemas["OwnersSection"];
@@ -33,7 +35,7 @@ export type ReferenceValue = Schemas["ReferenceValue"];
 export type OrganisationTypeCounts = Schemas["OrganisationTypeCounts"];
 
 /** The register's reference lists, as the contract names them in the address. */
-export type ReferenceList = "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
+export type ReferenceList = "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic";
 
 /** The list door's filters and paging (listStakeholders). Only the ones given are sent. */
 export interface StakeholderQuery {
@@ -42,6 +44,8 @@ export interface StakeholderQuery {
   owner?: string;
   roleSeen?: string;
   status?: string;
+  /** F-025 (CR-F025-03 part A): offered to a caller who may see assessments; the door answers 400 for anyone else. */
+  relationshipStatus?: string;
   personType?: "external" | "internal";
   includeArchived?: boolean;
   pageSize?: number;
@@ -84,6 +88,8 @@ export interface RegisterClient {
   searchStakeholders: (search: StakeholderSearch) => Promise<SearchPage>;
   getPersonRecord: (id: string) => Promise<PersonRecordView>;
   getOrganisationRecord: (id: string) => Promise<OrganisationRecordView>;
+  /** F-015: the linked lists of a person ("people") or organisation, kept to the records with the chosen role(s) (CR-F015-02 B). */
+  listLinkedRecords: (kind: "people" | "organisations", id: string, lens: { internalRole?: string; externalRole?: string }) => Promise<LinkedRecordsView>;
   /** The hover preview card's facts only (F-050 FR-016): `view=card`, so the reply holds nothing the card does not show. */
   getPersonCard: (id: string) => Promise<StakeholderCardView>;
   getOrganisationCard: (id: string) => Promise<StakeholderCardView>;
@@ -99,22 +105,9 @@ export interface RegisterClient {
   sendWrite: (action: WriteAction, write: RegisterWrite) => Promise<unknown>;
 }
 
-export interface RegisterClientOptions {
-  getToken: () => Promise<string>;
-  /** Called on a 401, so the app can clear its sign-in cache, as F-013's client does. */
-  onNotSignedIn?: () => void;
-  fetchImpl?: typeof fetch;
-}
+export type RegisterClientOptions = BackendDoorOptions;
 
 const BASE = "/api/v1/register";
-
-/** "?a=1&b=2" for the values given, or "" when none is given. A value never goes in the address unasked. */
-function queryText(values: Record<string, string | number | boolean | undefined>): string {
-  const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(values)) if (value !== undefined) params.set(name, String(value));
-  const text = params.toString();
-  return text === "" ? "" : `?${text}`;
-}
 
 /** The body with only the properties that have a value: the contract refuses undeclared or empty ones. */
 function withoutUndefined<T extends object>(body: T): Partial<T> {
@@ -122,29 +115,7 @@ function withoutUndefined<T extends object>(body: T): Partial<T> {
 }
 
 export function createRegisterClient(options: RegisterClientOptions): RegisterClient {
-  const doFetch = options.fetchImpl ?? fetch;
-
-  // Sends one request to the backend-for-frontend and returns the parsed body, or throws a RecordsProblem.
-  async function send(path: string, init: { method: string; headers?: Record<string, string>; body?: unknown }): Promise<unknown> {
-    const token = await options.getToken();
-    const headers: Record<string, string> = { ...init.headers, Authorization: `Bearer ${token}`, "X-Request-Id": newRequestId() };
-    if (init.body !== undefined) headers["Content-Type"] = "application/json";
-    let reply: Response;
-    try {
-      reply = await doFetch(`${BASE}${path}`, { method: init.method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) });
-    } catch {
-      throw new RecordsProblem("no_answer");
-    }
-    if (!reply.ok) {
-      const problem = await problemFromReply(reply);
-      if (problem.kind === "not_signed_in") options.onNotSignedIn?.();
-      throw problem;
-    }
-    return reply.json().catch(() => {
-      throw new RecordsProblem("unavailable");
-    });
-  }
-
+  const send = backendDoor(BASE, options);
   const get = (path: string) => send(path, { method: "GET" });
   const segment = encodeURIComponent;
 
@@ -153,6 +124,7 @@ export function createRegisterClient(options: RegisterClientOptions): RegisterCl
     searchStakeholders: async (search) => (await send("/stakeholders/search", { method: "POST", body: withoutUndefined(search) })) as SearchPage,
     getPersonRecord: async (id) => (await get(`/people/${segment(id)}`)) as PersonRecordView,
     getOrganisationRecord: async (id) => (await get(`/organisations/${segment(id)}`)) as OrganisationRecordView,
+    listLinkedRecords: async (kind, id, lens) => (await get(`/${kind}/${segment(id)}/linked-records${queryText({ ...lens })}`)) as LinkedRecordsView,
     getPersonCard: async (id) => (await get(`/people/${segment(id)}${queryText({ view: "card" })}`)) as StakeholderCardView,
     getOrganisationCard: async (id) => (await get(`/organisations/${segment(id)}${queryText({ view: "card" })}`)) as StakeholderCardView,
     listOrganisationPeople: async (id, query) => (await get(`/organisations/${segment(id)}/people${queryText({ ...query })}`)) as CardPage,

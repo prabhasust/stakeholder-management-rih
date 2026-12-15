@@ -30,6 +30,7 @@ and accessibility. All under `apps/web/src/shared/records/` unless named. React 
 | `emptyState` | `{ sentence; action? }` | Action shown only when `allowedCreate` |
 | `showArchivedOption` | boolean | Adds **Show archived**; archived rows marked "Archived" in words (FR-013) |
 | `slots` | `{ roleFilter?; personalFilters?; charts?; export? }` | Places at the top; an unfilled slot is not shown (FR-011; F-015, F-027, F-033) |
+| `personalViewsClient` | `PersonalViewsClient` (optional) | F-027 CR-F027-05, additive: given, the list offers saved views under its `listId`, filling `personalFilters` and `charts`; left out, the list is unchanged. `ListFilterBar` takes the matching optional prop `personalViews` (`specs/027-dashboards-and-role-based/contracts/dashboards-ui.md` §5) |
 | `onOpen` | `(id) => void` | Opens the record page |
 
 Behaviour: page size from the setting (25); "Showing 1 to 25"; **Next** only when `nextCursor`, **Previous** only

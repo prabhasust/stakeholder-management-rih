@@ -64,10 +64,11 @@ test("a Compliance Reviewer opening /stakeholders/ABC sees the FR-030 text and n
   await expect(page.getByTestId("page-area")).not.toContainText("ABC");
 });
 
-test("a hub administrator opening /admin sees the not-ready-yet page", async ({ page }) => {
-  await signInToShell(page, singleRoleUser("hub_administrator"));
-  await openSignedIn(page, "/admin");
-  await expect(page.getByTestId("page-title")).toHaveText("Admin");
+// F-034 (CR-07) builds Admin, so the not-ready-yet page is shown for an item that is still not built (Data quality).
+test("a data steward opening /data-quality sees the not-ready-yet page", async ({ page }) => {
+  await signInToShell(page, singleRoleUser("data_steward"));
+  await openSignedIn(page, "/data-quality");
+  await expect(page.getByTestId("page-title")).toHaveText("Data quality");
   await expect(page.getByTestId("page-message")).toHaveText("This part of the hub is not ready yet. Go to Home.");
 });
 

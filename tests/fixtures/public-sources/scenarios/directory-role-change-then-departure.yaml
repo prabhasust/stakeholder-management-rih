@@ -1,0 +1,16 @@
+# T055 (FR-021, US1-6): a role change that names its item, then a departure that names none (a test-only scenario).
+scenario: A role change, then a departure with no item
+mode: step
+steps:
+  - id: role-change
+    at: Mon 09:00
+    event: directory.change
+    action: role-change
+    person: official.004@gov-sim.example
+    item: PACK-ITEM-718001
+  - id: departure
+    at: Tue 09:00
+    event: directory.change
+    action: departure
+    person: official.004@gov-sim.example
+trace: [FR-021, US1-6]

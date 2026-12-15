@@ -35,7 +35,7 @@ path (Vite dev server now; F-011 hosted).
 | User menu button | `<button aria-haspopup="menu" aria-expanded>` showing the initials avatar, no photo; the sidebar has a second one with the name and first role | "User menu, {displayName}"; sidebar: "Your account, {displayName}, {first role}" | `user-menu-button`, `sidebar-user-button` |
 | User menu | `role="menu"` | display name, each role as its FS §2.2 label (from the role identifier) as text, **Sign out** (`role="menuitem"`) | `user-menu`, `user-menu-role`, `sign-out` |
 | Left navigation | `<nav aria-label="Main">` with one `<h2>` per group, each holding a disclosure button (`aria-expanded`), and a list of links, each with an outline icon. Closed groups are kept for the session in `srih.navGroups` (catalogue group keys only; cleared at sign-out) | group and item titles | `shell-navigation`, `nav-group-<groupKey>`, `nav-item-<itemKey>` |
-| Current item | the link has `aria-current="page"`, bold text, a mint pill and a left bar | item title | as above |
+| Current item | the link has `aria-current="page"`, medium weight (500), the pale current tint and the warm left bar (F-052 FR-005) | item title | as above |
 | Collapse control (≥ 1200 px) | `<button aria-expanded>` | "Collapse menu" / "Expand menu" | `nav-collapse` |
 | Page area | `<main id="main-content" tabindex="-1">` | — | `page-area` |
 | Page title | `<h1>` (the one main heading), focused on page change | item title | `page-title` |
@@ -45,7 +45,7 @@ path (Vite dev server now; F-011 hosted).
 | Footer items | Help (text only with the "Placeholder" label while its status is `placeholder`; a link with `target="_blank"` and `rel="noopener noreferrer"` when `client_value`), support contact text, **Privacy notice** button, version (web setting `buildVersion`, from the build's `SRIH_BUILD_VERSION`, default `local`), Acknowledgement of Country | — | `footer-help`, `footer-support`, `footer-privacy`, `footer-version`, `footer-acknowledgement` |
 | Placeholder label | the word "Placeholder" beside a value whose status is `placeholder` | — | `placeholder-label` |
 | Privacy notice | native `<dialog>` (modal), heading "Privacy notice", **I understand** | — | `privacy-notice`, `privacy-notice-accept` |
-| Phone bottom bar (< 768 px) | `<nav aria-label="Quick">` with **Home** and **More** | — | `bottom-bar`, `bottom-bar-home`, `bottom-bar-more` |
+| Phone bottom bar (< 768 px) | `<nav aria-label="Quick">` with **Home** and **More**; on Home the Home item has `aria-current="page"` and the current look (F-052 FR-005, FR-012). Words and order unchanged | — | `bottom-bar`, `bottom-bar-home`, `bottom-bar-more` |
 | More panel | native `<dialog>` holding the same navigation as the left navigation | "Menu" | `more-panel` |
 | Command palette | native `<dialog>` with a `role="combobox"` text box and a `role="listbox"` of allowed pages | "Go to a page" | `command-palette`, `command-palette-option` |
 | Hub unavailable | replaces the whole shell; `<main>` with the message and **Try again** | — | `hub-unavailable` |

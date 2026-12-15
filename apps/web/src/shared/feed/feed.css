@@ -1,0 +1,53 @@
+/* The feed card and the relative time (F-035 CR-F035-06; contracts/activity-screens-ui.md UI-03). Only spacing and arrangement, from the
+   design tokens: the shared parts inside the card keep their own look. A system entry has its own surface from the component token and
+   the system icon and the word "System", so colour is never the only signal (FR-028). */
+.feed-card {
+  display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-2);
+  background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--radius-small);
+}
+/* The muted text colour does not reach 4.5:1 on the alternate surface (axe, T071), so inside a system card it reads as heading text.
+   Only the token changes; the shared parts (trust strip, relative time) keep their own rules (T073). */
+.feed-card[data-system="true"] {
+  background: var(--component-feed-system-background);
+  --component-text-muted: var(--component-title-text);
+}
+.feed-card-actor { display: inline-flex; gap: var(--space-sm); align-items: center; font-weight: var(--font-weight-medium); }
+.feed-sentence { margin: 0; overflow-wrap: anywhere; }
+.feed-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+/* The interaction card (the owner's post card) of a new confirmed interaction (DEC-F035-COORD-04): the author and, on the right, the type icon as the timeline draws
+   its node (design-system.md 12.1) and the time; then the title as the card's own title, the type and date, and the record it is on. */
+.feed-interaction-header { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; justify-content: space-between; }
+.feed-interaction-when { display: inline-flex; gap: var(--space-sm); align-items: center; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.feed-interaction-node {
+  display: inline-flex; align-items: center; justify-content: center; width: calc(var(--size-icon) * 2); height: calc(var(--size-icon) * 2);
+  color: var(--component-avatar-brand-text); background: var(--component-avatar-brand-background); border-radius: var(--radius-pill);
+}
+.feed-interaction-title { margin: 0; color: var(--component-title-text); font-size: var(--component-type-heading-size); font-weight: var(--font-weight-medium); overflow-wrap: anywhere; }
+/* The title reads as the heading of a post, the same type as a timeline entry title (F-016); its link takes that type. */
+.feed-interaction-title { font-family: var(--component-type-display-family); line-height: var(--line-box-section-heading); }
+.feed-interaction-title a { font: inherit; }
+.feed-interaction-facts { margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.feed-interaction-record { margin: 0; overflow-wrap: anywhere; }
+.feed-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+
+/* The exact time shows on hover through the title, and here on focus too, so a keyboard user reads it. */
+.relative-time { position: relative; }
+.relative-time:focus-visible::after {
+  content: attr(data-exact); position: absolute; left: 0; top: 100%; z-index: 1; white-space: nowrap;
+  padding: var(--space-xs) var(--space-sm); background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--radius-small);
+}
+
+/* "Noted by" and the Noted toggle (F-035 T065; UI-03 items 6 and 7). */
+.noted-by { margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.noted-by-title { margin: 0; font-size: inherit; font-weight: var(--font-weight-medium); }
+.noted-by ul { margin: 0; padding-left: var(--space-2); }
+.noted-toggle { display: inline-flex; gap: var(--space-xs); align-items: center; }
+
+/* The colleague picker (F-035 T061; UI-06): chips, the search box and the listbox. Spacing and arrangement only. */
+.colleague-picker { display: flex; flex-direction: column; gap: var(--space-sm); }
+.colleague-chips { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
+.colleague-search { padding: var(--space-sm); border: 1px solid var(--component-card-border); border-radius: var(--radius-small); font: inherit; }
+.colleague-search:focus-visible { outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--component-focus-offset); }
+.colleague-options { margin: 0; padding: 0; list-style: none; overflow-y: auto; max-height: calc(var(--space-2) * 10); border: 1px solid var(--component-card-border); border-radius: var(--radius-small); }
+.colleague-option { padding: var(--space-sm); cursor: pointer; }
+.colleague-option[aria-selected="true"] { background: var(--component-toggle-selected-background); color: var(--component-toggle-selected-text); }

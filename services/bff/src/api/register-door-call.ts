@@ -14,7 +14,7 @@ export type RegisterOperation =
   | "listStakeholders" | "searchStakeholders" | "createPerson" | "getPersonRecord" | "updatePerson"
   | "createOrganisation" | "getOrganisationRecord" | "updateOrganisation" | "getOrganisationTree" | "listOrganisationPeople"
   | "archiveStakeholder" | "confirmStakeholder" | "changePrimaryOwner" | "addSecondaryOwner" | "endSecondaryOwner"
-  | "checkDuplicates" | "listReferenceValues" | "addReferenceValue" | "changeReferenceValue" | "countsByOrganisationType";
+  | "checkDuplicates" | "listReferenceValues" | "addReferenceValue" | "changeReferenceValue" | "reorderReferenceValues" | "countsByOrganisationType";
 
 export interface RegisterRoute {
   operation: RegisterOperation;
@@ -58,6 +58,11 @@ export interface RegisterDoorServices {
    * membership record itself (P-01). Without this a door that names an owner answers 503 (fail closed).
    */
   groupsOfNamedUser?: (hubUserId: string) => readonly string[] | undefined;
+  /**
+   * F-035: whether F-009's last directory read saw this hub user at all, enabled or not. A disabled leaver is kept in it, so a
+   * mention of one is "not sent" rather than a bad request, and an id nobody has is still a bad request.
+   */
+  isKnownHubUser?: (hubUserId: string) => boolean;
 }
 
 export interface RegisterDoorCall {
