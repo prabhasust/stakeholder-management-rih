@@ -59,8 +59,8 @@
 | TS-33 | security | A user saves their own channel and day; the next run uses them; no user reads or changes another's row (RS-21, 404); never chosen → Teams, Monday; administrator changes the defaults → next run uses them | FR-021, Story 8 sc. 1, 2 |
 | TS-34 | system | Through F-034's doors: periods, stale threshold, completeness lists and default channel change with no release; an unknown field code is refused on save | SC-012, CR-F031-07 |
 | TS-35 | e2e | Profile card shows defaults, saves, and "Your weekly digest" opens the same digest as the notice link | Story 8 sc. 6, CR-F031-08 |
-| TS-36 | security | Ring-fencing pack and Retail-side probe cover the five surfaces; every probe attempt on a Network record through them by the Retail-side probe user gets nothing; recertify and assign attempts change nothing | FR-024, Story 4 sc. 8 |
-| TS-37 | system | Every door and the `weekly-digest-notices` trigger are served by `npm run start:local`; door inventory lists the nine operations | P10 served-when-started |
+| TS-36 | security | Ring-fencing pack and Retail-side probe cover the four unblocked surfaces (Data quality page, record flags, profile digest choice, digest page; the notice surface is blocked by DEC-F031-01); every probe attempt on a Network record through them by the Retail-side probe user gets nothing; recertify and assign attempts change nothing | FR-024, Story 4 sc. 8 |
+| TS-37 | system | Every door is served by `npm run start:local`; door inventory lists the nine operations (the `weekly-digest-notices` trigger is blocked by DEC-F031-01 and not served) | P10 served-when-started |
 | TS-38 | unit | Rights matrix: `recertify` held by `data_steward` only; no F-031 module tests a role name except `digest-sections.ts` (DEC-F031-13) | CR-F031-03 |
 | TS-39 | pack | Every FR-025 exact and minimum count with fault fixtures excluded | FR-025, Story 9 sc. 1, SC-010 |
 | TS-40 | pack | Every new item has an answer-key entry naming its backends and per-user expectations; T re-based gives the same results; version 2.31.0 recorded in every seed; names screened; generator deterministic | FR-026, FR-027, Story 9 sc. 2 to 5 |

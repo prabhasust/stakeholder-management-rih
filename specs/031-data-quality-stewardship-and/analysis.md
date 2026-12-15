@@ -1,6 +1,6 @@
-Blocked
+Blocked — 133 tasks, 0 open critical
 
-# Specification Analysis Report — F-031 Data quality, stewardship and weekly digest
+# Specification Analysis Report — F-031 Data quality, stewardship and weekly digest (133 tasks, 0 open critical)
 
 **Stage**: analyze (read-only for `spec.md`, `plan.md`, `tasks.md`; none was changed). **Date**: 2026-12-15.
 **Role**: B07. **Protocol**: `prompts/analyze-report.md` and the `speckit-analyze` skill.
@@ -59,9 +59,9 @@ All FR and NFR IDs have at least one task (Observed: `check_traceability.py` rep
 | FR-017 | Yes | T073-T075, T078, T079, T081, T082 | |
 | FR-018 | Yes | T083, T084 | |
 | FR-019 | Yes | T076, T080, T113, T114 | |
-| FR-020 | Yes | T095, T096, T098, T100, T101 | |
+| FR-020 | Blocked (not met) | T095, T096, T098, T100, T101 | |
 | FR-021 | Yes | T085-T087, T089-T091 | |
-| FR-022 | Yes | T097-T100 | |
+| FR-022 | Blocked (not met) | T097-T100 | |
 | FR-023 | Yes | T105, T112 | |
 | FR-024 | Yes | T108, T109 | |
 | FR-025 | Yes | T025, T027-T032 | |
@@ -69,14 +69,15 @@ All FR and NFR IDs have at least one task (Observed: `check_traceability.py` rep
 | FR-027 | Yes | T025, T027, T033 | |
 | FR-028 | Yes | T103-T106 | |
 | FR-029 | Yes | T036, T045, T053, T055, T057 | |
-| NFR-001 | Yes | T093, T100, T121 | 95th percentile deferred (WVR-PERF-01) |
+| NFR-001 | Partial | T093, T100, T121 | Notice part blocked by DEC-F031-01; 95th percentile deferred (WVR-PERF-01) |
 | NFR-002 | Yes | T062, T115, T121 | Quick checks only (WVR-PERF-01) |
 | NFR-003 | Yes | T103 | |
 | NFR-004 | Yes | T001, T002, T116 | |
 | NFR-005 | Yes | T007, T010, T035, T049, T057 | |
-| SC-001 to SC-004, SC-006, SC-007, SC-009 to SC-012 | Yes | per tasks.md "Coverage" | |
+| SC-001 to SC-004, SC-006, SC-007, SC-010 to SC-012 | Yes | per tasks.md "Coverage" | |
 | SC-005 | Partial | T054, T070, T123 | Mover part not met (H1) |
 | SC-008 | Yes (at risk) | T092-T095 | H3 |
+| SC-009 | Blocked (not met) | T097, T123 | Blocked by DEC-F031-01 |
 
 **Requirements without tasks**: none. **Requirements with an unbuilt MUST clause**: FR-009 (mover), FR-004
 (position at create).
@@ -98,11 +99,11 @@ None (Observed: "Tasks without trace IDs: none").
 ## Metrics
 
 - Total requirements: 34 (FR-001 to FR-029, NFR-001 to NFR-005), plus 12 success criteria
-- Total tasks: 131
+- Total tasks: 133
 - Coverage: 100% (34/34 have at least one task); 2 partial (FR-004, FR-009)
 - Ambiguity count: 1
 - Duplication count: 0
-- Critical Issues Count: 0 open in this build (C1 to C3 were 3 at the first analysis; each is now closed by the tasks gate
+- Critical Issues Count: 0 open (133 tasks, 0 open critical) in this build (C1 to C3 were 3 at the first analysis; each is now closed by the tasks gate
   update below, and the work they describe is blocked, not built)
 
 ## Update after tasks gate feedback #1 (2026-12-15)
