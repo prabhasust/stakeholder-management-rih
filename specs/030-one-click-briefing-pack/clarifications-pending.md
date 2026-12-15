@@ -17,7 +17,7 @@ Written at the specify stage on 2026-12-08. The product owner accepted all six r
 
 ## Open for review: Q7 to Q10
 
-Raised while applying the feedback, with no person available (`prompts/clarify-headless.md`). Each default is applied in `spec.md` and marked **(assumed - pending review)**. None is a person's decision. Each default is the more restrictive option and adds no access right.
+Raised while applying feedback 1, with no person available (`prompts/clarify-headless.md`). **All four defaults were confirmed by the product owner in `review/spec-feedback-2.md` (8 Dec 2026): option A of each.** Each is applied in `spec.md` and marked "confirmed, SF2-F030". Each is the more restrictive option and adds no access right. Consequences the owner asked the spec to state: an organisation pack will be nearly empty (Q8); an Engager's exportable pack will usually be thin (Q9); Executives and Approvers get a "From records" history instead of AI lines (Q10, FR-037).
 
 ## Q7 — Does saving a briefing pack stay dropped?
 
@@ -70,4 +70,4 @@ Raised while applying the feedback, with no person available (`prompts/clarify-h
 **Recommended default: A.**
 **If another option is picked**: B needs the owner to accept how it meets manifest decision 1 and FS-AIG-04.
 
-assumed=4 open=0
+assumed=0 open=0
