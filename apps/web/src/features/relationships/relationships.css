@@ -72,32 +72,18 @@
 
 /* ===== The look of Home and the capture inbox on the priority screens (owner, 15 Dec 2026) ===== */
 
-/* The body sits on the same darker grey as Home, so the white panels stand out; the menu and header keep theirs. */
-.shell-page-area:has(.relationship-controls),
-.shell:has(.relationship-controls) > .shell-footer {
-  background: var(--color-surface-alt);
-}
-
-.theme-page:has(> .relationship-controls) {
-  gap: var(--space-2);
-}
-
-.theme-page:has(> .relationship-controls) .page-actions button {
-  min-height: var(--size-select-natural);
-  padding: 0 var(--space-2);
-  font-size: var(--component-type-meta-size);
-  font-weight: var(--font-weight-medium);
-}
+/* The darker body, compact filters, the icon chip and the flush table are opt-in parts of the shared theme layer
+   (the theme components stylesheet, "Opt-in parts of the Home look"): this file restyles no shared part (FR-024, UI-01). */
 
 /* ----- The views: one joined switch in the band; the view showing is tinted and named by aria-current ----- */
-.panel-band .relationship-tabs {
+.relationship-controls .relationship-tabs {
   flex-wrap: nowrap;
   gap: 0;
   margin: 0;
 }
 
-.panel-band .relationship-tabs a,
-.panel-band .relationship-tabs span[aria-current] {
+.relationship-controls .relationship-tabs a,
+.relationship-controls .relationship-tabs span[aria-current] {
   min-height: var(--size-target-min);
   padding: 0 var(--space-2);
   color: var(--component-title-text);
@@ -110,36 +96,36 @@
   white-space: nowrap;
 }
 
-.panel-band .relationship-tabs > * + * {
+.relationship-controls .relationship-tabs > * + * {
   border-left-width: 0;
 }
 
-.panel-band .relationship-tabs > :first-child {
+.relationship-controls .relationship-tabs > :first-child {
   border-start-start-radius: var(--radius-small);
   border-end-start-radius: var(--radius-small);
 }
 
-.panel-band .relationship-tabs > :last-child {
+.relationship-controls .relationship-tabs > :last-child {
   border-start-end-radius: var(--radius-small);
   border-end-end-radius: var(--radius-small);
 }
 
-.panel-band .relationship-tabs a:hover {
+.relationship-controls .relationship-tabs a:hover {
   background: var(--component-table-header);
 }
 
-.panel-band .relationship-tabs span[aria-current="page"] {
+.relationship-controls .relationship-tabs span[aria-current="page"] {
   color: var(--component-toggle-selected-text);
   background: var(--component-toggle-selected-background);
   font-weight: var(--font-weight-medium);
 }
 
-.panel-band .relationship-tabs a:focus-visible {
+.relationship-controls .relationship-tabs a:focus-visible {
   position: relative;
   z-index: 1;
 }
 
-/* ----- The filters under the band: labels in small muted type over controls of one height ----- */
+/* ----- The filters under the band: labels in small muted type over controls of one height (compact-controls) ----- */
 .relationship-controls .relationship-filters {
   gap: var(--space-sm);
   align-items: flex-end;
@@ -150,29 +136,12 @@
   border-radius: 0;
 }
 
-.relationship-controls .filter-select label,
 .relationship-filter-label {
   display: block;
   color: var(--color-text-muted);
   font-size: var(--component-type-label-size);
   font-weight: var(--component-type-label-weight);
   line-height: var(--line-box-chip);
-}
-
-.relationship-controls .filter-select select {
-  min-width: calc(var(--space-unit) * 18);
-}
-
-.relationship-controls .filter-select select,
-.relationship-controls .relationship-filters .button-secondary {
-  min-height: var(--size-select-natural);
-  height: var(--size-select-natural);
-  font-size: var(--component-type-meta-size);
-}
-
-.relationship-controls .relationship-filters .button-secondary {
-  padding: 0 var(--space-2);
-  font-weight: var(--font-weight-medium);
 }
 
 .relationship-owner-filter {
@@ -185,13 +154,6 @@
   gap: var(--space-sm);
 }
 
-/* The owner button reads like the selects beside it: its value on the left, as wide as one of them. */
-.relationship-owner-buttons > .button-secondary:first-child {
-  min-width: calc(var(--space-unit) * 18);
-  justify-content: flex-start;
-  text-align: left;
-}
-
 /* The filters in words, a quiet line at the foot of the panel. */
 .relationship-controls .relationship-filter-words {
   margin: 0;
@@ -199,7 +161,7 @@
 }
 
 /* ----- The priority list: a panel with its name in a band, then compact rows ----- */
-.theme-card.relationship-list {
+section.relationship-list {
   margin: 0;
 }
 
@@ -215,17 +177,6 @@
   font-size: var(--component-type-label-size);
   font-weight: var(--component-type-heading-weight);
   line-height: var(--line-box-heading);
-}
-
-.relationship-list-head .icon {
-  box-sizing: content-box;
-  width: var(--size-icon);
-  height: var(--size-icon);
-  margin: 0;
-  padding: var(--space-xs);
-  color: var(--component-chip-ink-neutral);
-  background: var(--component-chip-tint-neutral);
-  border-radius: var(--radius-pill);
 }
 
 .relationship-list-note {
@@ -316,12 +267,6 @@
   border-radius: var(--component-tile-radius);
 }
 
-.relationship-name-tile .icon {
-  width: var(--size-icon);
-  height: var(--size-icon);
-  margin: 0;
-}
-
 /* The type follows the name on the same line, so a row stays one line high. */
 .relationship-name-words {
   display: flex;
@@ -349,7 +294,7 @@
   line-height: var(--line-box-chip);
 }
 
-/* "Show more" sits in the panel's foot, sized to its words. */
+/* "Show more" sits in the panel's foot, sized to its words (compact-buttons). */
 .relationship-more {
   display: flex;
   justify-content: center;
@@ -358,42 +303,24 @@
   border-top: 1px solid var(--component-divider-border);
 }
 
-.relationship-more .button-secondary {
-  min-height: var(--size-target-min);
-  padding: 0 var(--space-3);
-  font-size: var(--component-type-meta-size);
-  font-weight: var(--font-weight-medium);
-}
-
 /* A phone: the table scrolls inside its panel, and every control keeps the full touch size. */
 @media (max-width: 767px) {
-  .theme-card.relationship-list { overflow-x: auto; }
+  section.relationship-list { overflow-x: auto; }
   .relationship-table { min-width: calc(var(--space-unit) * 90); }
-  .relationship-controls .filter-select,
   .relationship-owner-filter { flex: 1 1 calc(50% - var(--space-sm)); min-width: 0; }
-  .relationship-controls .filter-select select { width: 100%; min-width: 0; }
-  .relationship-controls .filter-select select,
-  .relationship-controls .relationship-filters .button-secondary,
-  .panel-band .relationship-tabs a,
-  .panel-band .relationship-tabs span[aria-current],
-  .theme-page:has(> .relationship-controls) .page-actions button {
+  .relationship-controls .relationship-tabs a,
+  .relationship-controls .relationship-tabs span[aria-current] {
     min-height: var(--size-touch);
     height: var(--size-touch);
   }
 }
 
 /* ----- The map view: the band holds the table switch; the plot, with the key beside it on a wide screen ----- */
+/* The name takes the free room, so the table switch (compact-buttons) sits at the right of the band. */
 .relationship-list-head .relationship-list-title {
+  flex: 1 1 auto;
   margin: 0;
   font: inherit;
-}
-
-.relationship-list-head > .button-secondary {
-  min-height: var(--size-target-min);
-  margin-left: auto;
-  padding: 0 var(--space-2);
-  font-size: var(--component-type-meta-size);
-  font-weight: var(--font-weight-medium);
 }
 
 .relationship-map-body {
@@ -410,14 +337,25 @@
   min-width: 0;
 }
 
-/* Faint lines at each step of power and interest, so a point can be read against its numbers. */
+/* Faint lines at each step of power and interest, so a point can be read against its numbers: 25 empty cells behind the
+   points, each with a left and a bottom border (the design bans gradients). */
 .relationship-map-plot .priority-map {
   margin: 0 0 var(--space-sm);
-  background-image:
-    linear-gradient(to right, var(--component-divider-border) 1px, transparent 1px),
-    linear-gradient(to top, var(--component-divider-border) 1px, transparent 1px);
-  background-size: 20% 20%;
   border-color: var(--component-button-secondary-border);
+}
+
+.priority-map-cells {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  pointer-events: none;
+}
+
+.priority-map-cells > span {
+  border-left: 1px solid var(--component-divider-border);
+  border-bottom: 1px solid var(--component-divider-border);
 }
 
 .relationship-map-key {
@@ -442,8 +380,7 @@
   font-size: var(--component-type-meta-size);
 }
 
-/* The table in the map view sits flush in the panel. */
-.relationship-list > .list-table-wrap,
+/* The table in the map view sits flush in the panel (a wrapped table: flush-table). */
 .relationship-list > table {
   border: 0;
   border-radius: 0;
@@ -475,15 +412,8 @@
   margin: var(--space-2) var(--density-pad);
 }
 
-[data-testid="heat-map"] > .button-secondary,
-[data-testid="needs-attention"] > .button-secondary {
-  min-height: var(--size-target-min);
-  padding: 0 var(--space-2);
-  font-size: var(--component-type-meta-size);
-  font-weight: var(--font-weight-medium);
-}
-
-[data-testid="needs-attention"] > .button-secondary {
+/* The buttons are compact-buttons; here they only take their place. */
+[data-testid="needs-attention"] > button {
   margin: var(--space-1) var(--density-pad) var(--space-2);
 }
 

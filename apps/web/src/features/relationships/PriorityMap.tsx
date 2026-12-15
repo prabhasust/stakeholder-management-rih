@@ -22,6 +22,8 @@ import "./relationships.css";
 /** A shared place lists this many people; more are reached through the list filtered by that power and interest. */
 const PANEL_LIMIT = 20;
 const STEPS = [1, 2, 3, 4, 5] as const;
+/** One empty cell per power and interest pair, for the faint lines behind the points. */
+const CELLS = STEPS.flatMap((power) => STEPS.map((interest) => `${power}-${interest}`));
 const NARROW_BELOW = 768;
 const NARROW = `(max-width: ${NARROW_BELOW - 1}px)`;
 
@@ -71,6 +73,8 @@ function Plot({ points, onOpen }: { points: readonly MapPoint[]; onOpen: (point:
 
   return (
     <div className="priority-map" role="group" aria-label="Priority map: interest across, power up" data-testid="priority-map">
+      {/* Faint lines at each step of power and interest, drawn as cell borders (the design bans gradients). */}
+      <div className="priority-map-cells" aria-hidden="true">{CELLS.map((cell) => <span key={cell} />)}</div>
       {ordered.map((point, index) => {
         const lead = first(point);
         const { icon, word } = RELATIONSHIP_STATUS_TONES[lead.relationshipStatus];
@@ -132,9 +136,9 @@ export function PriorityMap({ view, onOpenSingle }: { view: PriorityMapView; onO
 
   return (
     // Owner, 15 Dec 2026: a panel with its name and the table switch in a band, as the list has; the plot with its key beside it.
-    <section aria-labelledby="priority-map-heading" data-testid="priority-map-view" className="theme-card band-card relationship-list">
-      <div className="relationship-list-head">
-        <Icon name="map" />
+    <section aria-labelledby="priority-map-heading" data-testid="priority-map-view" className="theme-card band-card relationship-list flush-table">
+      <div className="relationship-list-head compact-buttons">
+        <span className="icon-chip icon-alone" aria-hidden="true"><Icon name="map" /></span>
         <h2 id="priority-map-heading" className="relationship-list-title">Priority map ({view.total ?? view.points.reduce((sum, point) => sum + point.count, 0)})</h2>
         {view.points.length > 0 && <SecondaryButton label={showTable ? "Show as a map" : "Show as a table"} onClick={() => setTable(!showTable)} />}
       </div>
