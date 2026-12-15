@@ -1,0 +1,269 @@
+openapi: 3.1.0
+info:
+  title: SRIH record store Web API slice - F-022 position actions (overlay on F-005 and F-006)
+  # 1.0.0 (F-022, plan gate feedback 3, E12 B1): the three bound actions of ADR-F022-03 and ADR-F022-04, written as a
+  # contract before code, as F-006 wrote srih_ChangeScopeAndSensitivity.
+  version: 1.0.0
+  description: >-
+    Additions F-022 makes to the Dataverse Web API slice that CON-08 and the records mock both read. The records
+    mock's contract loader and CON-08 read F-005's file (record-store-webapi.openapi.yaml, 1.4.0 after CR-F022-02),
+    F-006's overlay (record-store-access.openapi.yaml, 1.2.0) and this overlay together; a contract test proves the
+    merged result has no path or schema defined twice (T-CON-01). Conventions are F-005's: vendor names, x-data-class
+    on every field, OData errors, and the SRIH rule token "SRIH:<rule>:<x>" at the start of the error message. For a
+    400 or a 403 <x> is a column name or "not_allowed"; for a 409 it is a refusal reason, one of the values of
+    x-srih-refusal-reasons below (data-model.md section 6). Auth: the signed-in user's delegated token (sandbox) or a
+    run-bound mock token (simulated); the store judges every call as that user. Throttling is F-005's (429 with
+    Retry-After). New rules: RS-22 (the three actions). The same rules RS-20 to RS-26 are described in
+    record-store-delta.md. Plain create, update and read of the changed and new tables are F-005's operations with
+    new columns (CR-F022-02, CR-F022-11) and need no overlay here.
+    Every action writes its own srih_accesslogentry row in the same transaction (data-model.md section 1.7), under its
+    own privilege; srih_actinguser is the caller. If that row cannot be written the whole call is undone and the reply
+    is 503 with the message "SRIH:RS-22:srih_accesslogentryid".
+    [Confirm] (DEC-F022-05, before the first sandbox run): the bound-action address and replies against the vendor
+    documentation; that the real store honours If-Match on a bound action; how a refused call is recorded when the
+    plug-in rolls its transaction back; that a repeated call with the same LogRequestId returns the first reply.
+x-srih-refusal-reasons:
+  - own_draft
+  - not_named_approver
+  - approver_not_eligible
+  - approver_is_self
+  - approver_still_eligible
+  - content_changed
+  - stale_submission
+  - version_open
+  - version_in_review
+  - version_locked
+  - change_in_progress
+  - not_retirable
+  - retired
+  - role_side_mismatch
+  - new_version_needed
+servers:
+  - url: https://127.0.0.1:3443/api/data/v9.2
+    description: Records mock (simulated). Sandbox address is a setting of CON-08.
+security:
+  - DelegatedUser: []
+paths:
+  /srih_positions({id})/Microsoft.Dynamics.CRM.srih_PositionOpenVersionState:
+    post:
+      operationId: positionOpenVersionState
+      summary: Ask whether the position has an open version the caller cannot see, and whether it may be set aside (FR-033, FR-034).
+      description: >-
+        Order of checks: the caller must be able to open the position (404, the same body as a missing id); then must
+        hold the update right on it or be an S&E Lead (403 "SRIH:RS-22:not_allowed"); only then are the versions
+        looked at. A caller with no right to change anything learns nothing. The hub calls it only for a position
+        write by a caller who sees no open version, never on a page read. It returns no wording, number, author or
+        title. OpenStatus is given only when VisibleToCaller is true. CanDiscardUnseen is true only for an S&E Lead
+        with the scope and clearance when the hidden version is a Draft on an approved position. The answered call
+        writes one access-log entry (action read, outcome allowed, no positionEvent); a refused call writes one with
+        outcome refused. A repeated call is never retried by the connector after a timeout.
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid, x-data-class: general}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [LogRequestId]
+              properties:
+                LogRequestId: {type: string, maxLength: 64, x-data-class: security}
+                LogDetail: {type: string, maxLength: 500, x-data-class: security}
+      responses:
+        '200':
+          description: Answered.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [Open, VisibleToCaller, CanDiscardUnseen]
+                properties:
+                  Open: {type: boolean, x-data-class: general}
+                  VisibleToCaller: {type: boolean, x-data-class: general}
+                  OpenStatus: {type: string, enum: [draft, in-review], x-data-class: general}
+                  CanDiscardUnseen: {type: boolean, x-data-class: general}
+        '400':
+          description: A LogDetail that holds positionEvent or breaks the published pattern ("SRIH:RS-22:srih_logdetail"); nothing is written.
+          content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
+        '401': {$ref: '#/components/responses/ODataError'}
+        '403':
+          description: No update right and not an S&E Lead ("SRIH:RS-22:not_allowed"). One entry with outcome refused.
+          content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
+        '404':
+          description: The position is missing or the caller may not open it (one body for both). One entry with outcome refused, receipt scope.
+          content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503':
+          description: >-
+            The log entry could not be written ("SRIH:RS-22:srih_accesslogentryid"): nothing answered; the connector
+            maps it to log_unavailable. Any other 503 is unavailable.
+          content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
+  /srih_positions({id})/Microsoft.Dynamics.CRM.srih_DiscardOpenDraft:
+    post:
+      operationId: discardOpenDraft
+      summary: Set aside an open Draft the caller cannot see, as an S&E Lead (FR-034).
+      description: >-
+        Allowed only to an S&E Lead with the position's scope and clearance, on an approved position whose open
+        version is a Draft. If-Match is the position row's version. The reply holds nothing but Discarded. Refusals:
+        403 not_allowed (not an S&E Lead or no scope or clearance); 404 (not visible, or a never-approved position);
+        409 change_in_progress (the open version is In review: the same fixed message as any blocked change); 409
+        version_open (the caller can see the Draft and must use the discard of their own Draft); 412 (stale If-Match,
+        or nothing open). The call writes one entry (action edit, positionEvent discarded on success; outcome
+        refused otherwise). The wording of the discarded Draft is never returned, copied or logged. Never retried
+        after a timeout (the caller gets outcome_unknown).
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid, x-data-class: general}}
+        - {name: If-Match, in: header, required: true, schema: {type: string, maxLength: 100, x-data-class: general}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [LogRequestId]
+              properties:
+                LogRequestId: {type: string, maxLength: 64, x-data-class: security}
+                LogDetail: {type: string, maxLength: 500, x-data-class: security}
+      responses:
+        '200':
+          description: Discarded.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [Discarded]
+                properties:
+                  Discarded: {const: true, x-data-class: general}
+        '400': {description: 'LogDetail refused (SRIH:RS-22:srih_logdetail).', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
+        '401': {$ref: '#/components/responses/ODataError'}
+        '403': {description: 'SRIH:RS-22:not_allowed', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
+        '404': {description: 'Missing, not visible, or never-approved (one body).', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
+        '409': {$ref: '#/components/responses/Refused'}
+        '412': {$ref: '#/components/responses/ODataError'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: 'The log entry could not be written (SRIH:RS-22:srih_accesslogentryid) or the store is unavailable.', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
+  /srih_positions({id})/Microsoft.Dynamics.CRM.srih_ChangePositionState:
+    post:
+      operationId: changePositionState
+      summary: Make one lifecycle change of a position or its version, all or nothing (FR-015 to FR-017, FR-021, FR-034, FR-038).
+      description: >-
+        Makes exactly the transitions of data-model.md sections 2.1 and 2.2 and refuses everything else. Inputs by
+        Change (x-srih-inputs-by-change): submit needs VersionId; approve needs VersionId and SubmissionNumber;
+        return needs VersionId and Comment; return-to-draft needs VersionId and Comment; discard needs VersionId;
+        retire needs nothing more; name-approver needs Approver. If-Match is the version row's version for a version
+        change and the position row's version for retire and name-approver. The store checks, for approve: the caller
+        is the named approver, holds SRIH Approver, the scope and clearance, is not in authors (own_draft), the
+        version is In review, and SubmissionNumber and the recomputed fingerprint match (stale_submission,
+        content_changed). Every write of the change happens or none does. It writes the access-log entry of
+        data-model.md section 1.7 and sets positionEvent itself; a LogDetail that holds positionEvent is refused 400.
+        The reply never holds wording, a title, a number or an author. Retry rules: never repeated after a timeout;
+        repeated only after unavailable or throttled before the call was sent (write-once). A repeated call with the
+        same LogRequestId after an accepted one returns the first reply and writes nothing more.
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid, x-data-class: general}}
+        - {name: If-Match, in: header, required: true, schema: {type: string, maxLength: 100, x-data-class: general}}
+      x-srih-inputs-by-change:
+        submit: [VersionId]
+        approve: [VersionId, SubmissionNumber]
+        return: [VersionId, Comment]
+        return-to-draft: [VersionId, Comment]
+        discard: [VersionId]
+        retire: []
+        name-approver: [Approver]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [Change, LogRequestId]
+              properties:
+                Change: {type: string, enum: [submit, approve, return, return-to-draft, discard, retire, name-approver], x-data-class: general}
+                VersionId: {type: string, format: uuid, x-data-class: general}
+                SubmissionNumber: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
+                Comment: {type: string, minLength: 1, maxLength: 2000, x-data-class: sensitive}
+                Approver: {type: string, format: uuid, x-data-class: general-personal}
+                LogRequestId: {type: string, maxLength: 64, x-data-class: security}
+                LogDetail: {type: string, maxLength: 500, x-data-class: security}
+      responses:
+        '200':
+          description: Changed. The new row versions, for the caller's next If-Match.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [PositionVersion, LogEntryId]
+                properties:
+                  Version: {type: string, maxLength: 100, x-data-class: general, description: 'The version row''s new row version. Absent for retire and name-approver.'}
+                  PositionVersion: {type: string, maxLength: 100, x-data-class: general}
+                  LogEntryId: {type: string, format: uuid, x-data-class: security}
+        '400':
+          description: >-
+            A missing or empty input for the Change ("SRIH:RS-22:srih_versionid", "srih_submissionnumber",
+            "srih_comment" or "srih_approver"), or a LogDetail that holds positionEvent or breaks the pattern
+            ("SRIH:RS-22:srih_logdetail"). Nothing is written, no entry.
+          content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
+        '401': {$ref: '#/components/responses/ODataError'}
+        '403':
+          description: The caller lacks the right for this Change (no approve right for approve and return, no update right, not the owner for name-approver and return-to-draft). "SRIH:RS-22:not_allowed". One entry with outcome refused.
+          content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
+        '404': {description: 'Missing or not visible (one body).', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
+        '409': {$ref: '#/components/responses/Refused'}
+        '412': {$ref: '#/components/responses/ODataError'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {description: 'The log entry could not be written (SRIH:RS-22:srih_accesslogentryid): nothing changed; log_unavailable. Any other 503 is unavailable.', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
+components:
+  # ClientRequestId (parameter), ODataError and Throttled (responses) come from F-005's file, into which this overlay
+  # is merged, and are not restated here (as F-006's overlay). A 412 is F-005's plain ODataError: stale If-Match,
+  # nothing changed, and the backend writes the entry with outcome failed.
+  responses:
+    Refused:
+      description: >-
+        A business rule refused the change; nothing changed. The message starts "SRIH:<rule>:<reason>" where reason is
+        one of x-srih-refusal-reasons. A 409 is a decision, not a fault: the connector never retries it and carries the
+        reason to the backend (ConnectorFailure.reason).
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/RefusedError'}
+  schemas:
+    RuleError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: {type: string, maxLength: 20, x-data-class: general}
+            message:
+              type: string
+              maxLength: 2000
+              pattern: '^SRIH:RS-[0-9]{2}:[a-z_]+'
+              x-data-class: general
+    RefusedError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: {type: string, maxLength: 20, x-data-class: general}
+            message:
+              type: string
+              maxLength: 2000
+              pattern: '^SRIH:RS-(2[1-6]):(own_draft|not_named_approver|approver_not_eligible|approver_is_self|approver_still_eligible|content_changed|stale_submission|version_open|version_in_review|version_locked|change_in_progress|not_retirable|retired|role_side_mismatch|new_version_needed)'
+              x-data-class: general

@@ -10,3 +10,7 @@ decision for the product owner.
 
 **Plan gate feedback 2 (2026-12-08)**: none. `spec.md` was not edited. DEC-F022-13 is decided: a restarted draft is
 blank, which agrees with FR-019 and FR-017.
+
+**Plan gate feedback 3 (decision of 8 Dec 2026, applied 15 Dec 2026)**: none. `spec.md` was not edited. The
+discarded-values fix applies FR-035 as written ("including the position's own details"). Spec A-06's "record pending"
+is now out of date (the waiver record exists); that is a note for the product owner, not a spec change made here.

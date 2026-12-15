@@ -170,15 +170,19 @@ left; each row below closes one unknown.
 - **Decision (Proposal; CR-F022-08)**: new generator module `data/synthetic/message-library-items.ts` with
   `config/message-library-plan.json`; answer key `answer-key/message-library-answer-key.json` written, with its log,
   before the items (as F-014); content written by the coding agent under WVR-002 and listed in the writing audit; a new
-  safety rule **SAF-F022-01** (position wording that names a decision, price or date carries a hypothetical marker
-  phrase from the plan's list; numbers with `$` or `%` must be in such a sentence); pack version: the next free minor
+  safety rule **SAF-F022-01** (trigger words and marker list defined in `data-model.md` §9.2); a named person's review
+  of the generated wording before use (§9.3, WVR-002 and manifest decision 4; WVR-002 covers F-022's build-time
+  content, confirmed in plan feedback 3); assistant questions the generator adds (§9.1); pack version: the next free minor
   at rebase (2.11.0 if free; DEC-F022-02). The placeholder positions move to type `position-statement` and status
   `never-approved` (A-07; the tests that read them are listed in `data-model.md` §8).
 
 ### R-17 Speed checks
-- **Decision (owner, 7 Dec 2026, WVR-PERF-01; record pending)**: quick checks only in this feature (one timed load of
-  each new page and each search over the Local pack); repeated-load and load runs in the one end-to-end pass before
-  F-036.
+- **Decision (owner, 7 Dec 2026; recorded as `governance/decisions/WVR-PERF-01-speed-tests-end-to-end.md`, approved
+  9 Dec 2026)**: quick checks only in this feature (one timed load of each new page and each search over the Local
+  pack); repeated-load and load runs in the one end-to-end pass at F-036 G4 or 31 Mar 2027, whichever is first. The
+  waiver keeps four controls inside the feature, and the plan has each: store-call budgets per door (`plan.md`
+  "Performance and reliability"; T-SPEED-02), a planted-delay case (T-SPEED-03), the no-font check (T-SPEED-04), and
+  the quick checks (T-SPEED-01 with named worst cases).
 
 ### R-18 Spec gate pass 3 "worth fixing" items (carried to plan by the G2 note)
 `spec.md` is G2-approved and is not edited at this stage. The plan applies the reading below; the product owner
@@ -213,6 +217,12 @@ confirms at G3 (DEC-F022-01).
   This replaces the copy that plan gate feedback 1 (B6) described.
 - **Design (Proposal)**: with nothing to copy, no store action is needed. It is the same plain version create as on an
   approved position, allowed to the owner only (RS-21); the owner types title, type and wording; `authors` is [owner].
+- **Row reset (Decision, plan gate feedback 3, B-E13-01)**: the store's write that creates the restarted draft also
+  sets the position row's `title`, `positionType` and `issue` from that draft and its `audience` to [owner], in one
+  transaction (`data-model.md` §2.1, §2.2; RS-21, RS-20). The earlier reading, "the row keeps the discarded values
+  until approval", is not open: FR-035 says discarding must not change anything a user outside the audience observes,
+  "including the position's own details", and the approver joins the audience at submit. Discarding itself copies
+  nothing to the row. Residual: earlier change-history entries (action, user, time, no values) stay (threat R-22-03).
 - **Alternative**: save a row with empty wording (a second state that submit, views and the schema would all need to
   handle, for no requirement).
 

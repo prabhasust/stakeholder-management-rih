@@ -7726,7 +7726,8 @@ Owner (never-approved, every version Discarded) -> Backend: POST /api/v1/positio
                       {title, positionType, wording} typed in an empty form
 Backend -> CON-08: createRecord version {draft, number 1} as the owner
 Store: owner only (RS-21); authors [owner]; version and position audience [owner]; nothing copied from the discarded
-       row, which stays hidden
+       row, which stays hidden. In the same write the store sets the position row's title, positionType and issue from
+       the new draft (plan gate feedback 3, B-E13-01), so a later named approver finds nothing of the discarded version
 
 Failure paths:
 Title, type or wording missing on a restart -> 400 naming the field; nothing made
@@ -7786,6 +7787,34 @@ Position or issue hidden or missing -> 400 link_target_not_found (one body)
 Store failure -> 503 / 429; nothing changed
 ```
 
+**S9 — Expired sign-in on a write door**
+
+```text
+User -> Backend: POST /api/v1/positions/{p}/versions/{v}/approve  (token expired)
+Backend -> F-004: validate token --> refused before any read or store call
+Backend --> User: 401 not_signed_in (Problem, no body detail); no access-log entry for a request with no identity
+Web app: keeps nothing; asks the user to sign in again; the page in view is reloaded after sign-in
+
+Failure paths:
+Token expires between the backend's check and the store call (on-behalf-of token) -> store 401 -> CON-08 category
+  `unauthorised` -> backend 401; nothing changed; the call is not retried with another identity (P6)
+```
+
+**S10 — Connector retry, and a refused change that is never retried**
+
+```text
+Backend -> CON-08: changePositionState (approve) as the user
+Store 429 before the call was applied -> CON-08 waits Retry-After once, sends once more (write-once) -> 200
+Store 503 before sending (down) -> one resend -> still down -> `unavailable` -> backend 503 "The hub could not save this change..."
+Timeout after sending -> `outcome_unknown`; never sent again; the user is told to open the position again
+Store 409 SRIH:RS-22:own_draft (or any other reason of data-model.md section 6) -> CON-08 category `refused` with
+  `reason` own_draft -> never retried -> backend 409 refused {reason} -> the screen's plain message
+
+Failure paths:
+A 409 mapped to `unavailable` would be repeated: prevented by the `refused` category (T-CON-06)
+Reason not in the list -> `conflict`, not `refused`; still not retried
+```
+
 ### 31.5 Processing locations added by F-022
 
 | Component | Data classes | Where | In Australia? |
@@ -7798,7 +7827,7 @@ Store failure -> 503 / 429; nothing changed
 ### 31.6 Rollback (F-022)
 
 Revert the F-022 merge commit: this removes the doors, screens, shared helpers, the access-model and mock rule changes
-(CR-F022-01 to -11 together) and the generator extension; then `npm run generate` rebuilds the base pack version. No
+(CR-F022-01 to -12 together, the assistant configuration back to 1.0.0 included) and the generator extension; then `npm run generate` rebuilds the base pack version. No
 tenant, store or cloud resource changes; the schema changes are new optional fields and enums on existing tables and
 two new tables that exist only in the mock, and simulated data goes with the regenerated seed. The access-log key
 positionEvent is reverted with them; no log entry outlives a simulated run. A partial rollback (the access-model change without the store rule, or

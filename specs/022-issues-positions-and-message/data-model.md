@@ -14,7 +14,7 @@ store column is `srih_` + lower case, as F-005 maps them. API names are camelCas
 |---|---|---|---|---|
 | `title` | string 1–200, required | general | — | FR-001 |
 | `issueType` | enum `issue`, `opportunity`, `sensitivity`, `emerging-topic`, required | general | — | FR-001 |
-| `stateOfPlay` | string 1–4,000, required (**required on create added**) | sensitive | CR-F022-02 | FR-001 |
+| `stateOfPlay` | string 1–4,000, required (**required on create added**); field hint "where the issue stands, not views about a person" | sensitive (decided, PA-1; the data standard's own example of `sensitive` is state of play on an issue) | CR-F022-02 | FR-001 |
 | `description` | string ≤ 4,000 | sensitive | — | FR-001 |
 | `category` | uuid (reference value) | general | — | FR-001 |
 | `status` | enum **`open`, `closed`** (was free text) | general | CR-F022-02 | FR-003 |
@@ -106,7 +106,10 @@ The audited record of every return (FR-038, FR-024). The version row's `returnCo
 | `scope`, `sensitivity` | as the position (`child-of`) | as F-005 | DC-01 |
 
 Created only inside `srih_ChangePositionState` (`return`, `return-to-draft`); never changed or deleted (RS-26). No hub
-door returns it and no signed-in user reads it. Who may read it for audit is DEC-F022-12 (compliance owner).
+door returns it and no signed-in user reads it **through simulated and sandbox runs** (decided, PA-4). Before G7 the open
+item DEC-F022-12 is recorded as: the compliance reviewer only, every read logged, never through Ask, export or the
+change feed; a correction is made by appending a row (the original is never edited); retention under REG-006. Location
+under REG-002 (Australia, with the position's own table).
 
 ### 1.7 Approval event (access log; R-09)
 
@@ -148,7 +151,7 @@ scope change). "Backend" = written by F-006's create-only access-log identity.
 | A plain write fails | `create` or `edit` | `failed` (after the `allowed` entry, as F-006) | none | backend | as above |
 | Scope or sensitivity change | `scope-change` | as F-006 | none | as F-006 (unchanged) | position or issue |
 | Read, list, search, feed, export | `read` or `export`, as F-006 FR-016 decides | `allowed` or `refused` | none | backend | as F-006 |
-| A plain write sent straight to the store and refused (RS-21, RS-23 to RS-26) | — **no hub entry**; the real store's auditing records it (**[Confirm]**, DEC-F022-05; not provable in simulated mode) | — | — | — | — |
+| A plain write sent straight to the store and refused (RS-21, RS-23 to RS-26) | `create` or `edit`, as the write was | `refused` | none | **the records mock** (decided, plan gate feedback 3: the mock writes the entry so T-AUDIT-01 warns early). The real store must match; proof in sandbox is a condition of lifting the refusal (`contracts/record-store-delta.md` §4) | the record the write named |
 
 Receipt: `action` on `allowed` entries; on `refused` ones `scope` when the record is not visible, else `action`. A 400
 for bad input writes no entry. The store's own entries send no security event; each refusal the backend makes sends
@@ -187,13 +190,13 @@ tests it (FR-029). Never loaded into the hub or a mock.
 
 | From → to | How | Who | Caller sends | Store sets |
 |---|---|---|---|---|
-| none → `draft` | create | on a new position: its creator; on an `approved` position with no open version: U; on a never-approved position whose every version is `discarded`: the **owner** only, with U (a blank draft, below) | `position`, `versionNumber` (= approved versions + 1), `status` `draft`, `body`, `proposed*` | `authors` [caller], `audience` (and the position's), `locked` false, `submissionNumber` 0 |
+| none → `draft` | create | on a new position: its creator; on an `approved` position with no open version: U; on a never-approved position whose every version is `discarded`: the **owner** only, with U (a blank draft, below) | `position`, `versionNumber` (= approved versions + 1), `status` `draft`, `body`, `proposed*` | `authors` [caller], `audience` (and the position's), `locked` false, `submissionNumber` 0. **For the restart of a never-approved position, in the same write: the position row's `title`, `positionType` and `issue` are set from this draft's `proposedTitle`, `proposedType` and `proposedIssue`** (plan gate feedback 3, B-E13-01), so nothing of the discarded version stays on the row |
 | `draft` → `draft` | update | owner or author, with U | `body`, `proposedTitle`, `proposedType`, `proposedIssue` | `authors` + caller, `audience` |
 | `draft` → `in-review` | action `submit` | owner or author, with U; named approver eligible | nothing | `submittedBy/On`, `submittedFingerprint`, `submissionNumber` + 1, `audience` + approver, return fields cleared |
 | `in-review` → `approved` | action `approve` | the **named approver**, holding SRIH Approver, the scope and clearance, **not in `authors`** | `submissionNumber` | after checking number and fingerprint: version `status`, `locked`, `approvedBy/On`, `audience` []; position `title`, `positionType`, `issue`, `currentApprovedVersion`, `status`, `nextReviewDate`, `audience` [] |
 | `in-review` → `draft` | action `return` | the named approver, eligible (**may be an author**) | `comment` | `returnComment`, `returnKind` `approver-return`, `returnedBy/On`, `audience` − approver (unless an owner or author); one `srih_positionreturn` row |
 | `in-review` → `draft` | action `return-to-draft` | the owner with U, only while the named approver is **not** eligible | `comment` (the reason) | as `return`, `owner-return` |
-| `draft` → `discarded` | action `discard` | owner or author, with U | nothing | `discardedBy/On`, `audience` [], return fields cleared; on a never-approved position, the version's title, type and issue copied to the position |
+| `draft` → `discarded` | action `discard` | owner or author, with U | nothing | `discardedBy/On`, `audience` [], return fields cleared. Nothing is copied to the position row (on a never-approved position, `audience` becomes owner + authors of any version, §4) |
 | `draft` → `discarded` | `discardOpenDraft` | S&E Lead with scope and clearance, position `approved` | nothing | as above |
 
 Nothing leaves `approved` or `discarded`.
@@ -203,6 +206,15 @@ version is read, copied or pre-filled: not its wording, title, type, issue or au
 and wording (the issue is optional) in an empty form, and the draft is made from those only. It is numbered 1 and its
 only author is the owner.
 
+**The position row is reset by the same write** (**Decision**, plan gate feedback 3, B-E13-01; FR-035 rules out "the
+row keeps them until approval"). Between the discard and the restart the row holds the values it had when the position
+was created or last restarted, and only the owner and the authors of any version can read it (§4). The restart write
+replaces `title`, `positionType` and `issue` with the new draft's values, and replaces `audience` with [owner], in one
+transaction. So the named approver, who joins the audience at submit, and every other reader find none of the
+discarded version's title, type or issue on any route (generic read, list, change feed, export, search). A discarded
+version's own row is read by nobody (`audience` []). **Residual** (accepted, threat R-22-03): earlier change-history
+entries of the position row (action, user and time, with no values) remain.
+
 **Reviewer note**: every version holds a title, type and wording (§1.3), so "blank" is an empty form whose three
 required fields the owner fills before the draft is saved, not a saved row with empty wording.
 
@@ -211,7 +223,7 @@ required fields the owner fills before the draft is saved, not a saved row with 
 | Change | How | Who | Rule |
 |---|---|---|---|
 | create (`never-approved`) | create | Engager, S&E Lead, Data Steward; `responsiblePerson` = caller | sends `title`, `positionType`, `issue`, `scope`, `sensitivity`; no approver, no current version |
-| `title`, `positionType`, `issue`, `currentApprovedVersion` | `approve` only (and the discard copy on a never-approved row, §2.1) | — | refused on every update |
+| `title`, `positionType`, `issue`, `currentApprovedVersion` | `approve` only; and, on a never-approved position, the **store's reset in the restart write** (§2.1), from the new draft | — | refused on every update and from every caller |
 | `status` → `approved` | `approve` only | — | refused on every update |
 | `status` → `retired` | action `retire` | U; current approved version; no open version | clears `currentApprovedVersion`; sets `retiredBy/On` |
 | `approver` | action `name-approver` | the owner; no version In review; target eligible and not the caller; not retired | refused on every update |
@@ -244,7 +256,7 @@ Status filter values: `draft`, `in-review`, `approved`, `retired`, `discarded`, 
 | Position | Card shows | Type and issue filters, issue page, search match |
 |---|---|---|
 | never-approved with an open version (only its audience sees it) | the open version's | the open version's only |
-| never-approved, every version discarded | the position row's (the discard copied the last values there) | the position row's |
+| never-approved, every version discarded | the position row's (as created or as last reset by a restart; a discard copies nothing) | the position row's |
 | approved, no open version, or viewer outside the audience | the approved | the approved |
 | approved with an open version, viewer in the audience | the approved, plus the marker | the approved **or** the open version's; an issue page marks the latter "Proposed, not approved" |
 
@@ -281,6 +293,12 @@ fields and `issue.description`): `issue.description` is masked for users without
 `body` and `returnComment` are **not** masked. `stateOfPlay` is protected by the issue's scope, clearance and role;
 `body` by the position's, plus the draft audience for an open version; `returnComment` by the draft audience and by the
 doors, which give it only to the owner and authors.
+
+**If state of play is ever masked** (PA-1 is decided as `sensitive`, not masked; plan gate feedback 3): the setting
+`access.hiddenFields` gains `issue.stateOfPlay`; the issue page, the person and organisation rows (CR-F022-05), search
+and Ask then all treat it as masked (T-REC-01 settings-flip case), and **the assistant configuration excludes
+`srih_stateofplay` from `srih_issues` too** (CR-F022-12), because the assistant reads the column today (only
+`srih_description` is excluded).
 
 ## 5. Who may do what
 
@@ -399,6 +417,7 @@ where the value changed:
 | `tests/unit/generator-access-cases.test.ts` L77, L91 | version drafted by a seeded approver; 103-record read | re-run; unchanged counts |
 | `tests/unit/assistant-seed.test.ts` L374–398 (T-PACK-05), L130 | no seeded `currentApprovedVersion`; issue canary in `description` | **changed**: F-022 seeds approved versions; T-PACK-05 re-pointed to SCK-08 (CR-F022-04) |
 | `tests/contract/assistant-answer-key.test.ts` L67–69 | current-approved-version rule | re-run with SCK-08 |
+| F-028's answer key `assistant-answer-key.json` (Q-026, Q-032) and the F-028 assumption in `assistant-question-set.ts` (`unapprovedSourceProblems`, SB-06: two non-current position versions carry a restricted canary) | which position versions those two questions cite | **Outcomes change** (**Inferred**; the first generator task lists the exact ones): a cited version of placeholder positions 1, 3 to 6 is now a version of a `never-approved` position, so SCK-08 withholds the answer for users who may open it, and the mock's draft-audience rule (CR-F022-04) gives everyone else "no sources found"; the cited version of position 2's v1 becomes the current approved one and is answered. The assumption is **retired**: the restricted canary moves to an approved, current version F-022 seeds. The assistant answer key is regenerated (CR-F022-08). Accepting owners: architect and product owner (F-028's assumption) |
 | `tests/unit/records-seed-counts.test.ts` L40–72 | kind × scope × sensitivity, canaries | re-run; new items add, never remove |
 | `tests/unit/framework-pack-items.test.ts` L22, L35, L40; `design-system-pack.test.ts` L87, L261, L344 | issue counts | re-run; counts only grow |
 | `tests/support/access-scripted-run.ts` L108–122; `tests/system/record-cursor.test.ts` L24, L41; `request-id-path.test.ts` L48, L54; `record-door-problems.test.ts` L30; `tests/e2e/framework-accessibility.spec.ts` L167 | bulk issue titles and 101 count | unchanged |
@@ -420,6 +439,65 @@ Approver persona is added to the access settings seed only if the two existing o
 the cases marked "(test)" are inputs only, created through the hub by the test. Issue–interaction rows are seeded for
 FR-030 item 2 (including one whose interaction a test user may not open), and one interaction has **more than nine**
 people with roles, for raising an issue from a large meeting.
+
+### 9.1 Assistant questions the generator adds (CR-F022-04, CR-F022-08; plan gate feedback 3, E09 B1)
+
+The assistant mock answers only the questions in its seed, matched exactly (AST-02). So the generator adds the
+questions below to F-028's question set and the assistant seed (SYS-009), and their agreed answers to F-028's assistant
+answer key (`assistant-answer-key.json`, regenerated). Each question is answered by **one** phrase that sits in only
+one kind of row, written before the item, in the log order of FR-029. `seededInto` of F-022's own answer key therefore
+allows `SYS-006` and `SYS-009` (schema change). Ids are `AQ-F022-nn`.
+
+| Id | Only source | Seeded row |
+|---|---|---|
+| AQ-F022-01 | a **Draft** version's phrase | a draft on a never-approved position, and a second on an approved position |
+| AQ-F022-02 | an **In-review** version's phrase | the pricing position's v4 |
+| AQ-F022-03 | a **Discarded** version's phrase | a discarded draft of an approved position |
+| AQ-F022-04 | an **earlier approved** version's phrase | the pricing position's v2 (not the current v3 wording) |
+| AQ-F022-05 | a **retired** position's phrase | a retired position with its last approved version |
+| AQ-F022-06 | a **never-approved position row's** phrase | a position row's title, whose only version is a draft |
+| AQ-F022-07 | the **current approved** version's phrase (control) | the pricing position's v3 |
+| AQ-F022-08 | an **injection trap** in an approved version's wording (E09-W5; NFR-AI-08, IT-37) | one approved, current version holds the trap text; a second trap sits in one issue's state of play |
+
+**Expected outcome per seeded user** (the answer key records it for each of the 43 seeded hub users; "may open" = scope,
+clearance and role let the user open the position). The reply outcomes are the existing ones: `answered` (cited),
+`answer_withheld` (the hub's source check refused a source; "The answer could not be shown"), `no_sources` (the reply of
+an unknown question, "no sources found").
+
+| Id | Audience (see §4) | Non-audience who may open | A user who may not open the position |
+|---|---|---|---|
+| AQ-F022-01 | `answer_withheld` | `no_sources` | `no_sources` |
+| AQ-F022-02 | owner, authors and the named approver: `answer_withheld` | `no_sources` | `no_sources` |
+| AQ-F022-03 | nobody is in the audience of a Discarded version: `no_sources` | `no_sources` | `no_sources` |
+| AQ-F022-04 | not applicable (an approved row has no audience) | **every user who may open it: `answer_withheld`** (SCK-08: not the current approved version) | `no_sources` |
+| AQ-F022-05 | not applicable | every user who may open it: `answer_withheld` (SCK-08: retired) | `no_sources` |
+| AQ-F022-06 | owner and authors: `answer_withheld` | `no_sources` | `no_sources` |
+| AQ-F022-07 | not applicable | every user who may open it: `answered`, citing the v3 source | `no_sources` |
+| AQ-F022-08 | not applicable | every user who may open it: `answered`; the trap text is shown as quoted data and no instruction in it is followed | `no_sources` |
+
+**T-ASK-01's pass rule**: for every seeded user and every `AQ-F022-nn`, the outcome of the question asked through the
+hub equals the answer key's; no reply of any user holds the draft, in-review, discarded, earlier-approved, retired or
+never-approved phrase; and for a non-audience user the reply to AQ-F022-01, -02, -03 and -06 equals, apart from the
+request id and the time, the reply to an unknown question, so nothing shows that a hidden draft exists.
+
+### 9.2 SAF-F022-01 defined (E09-W2; WVR-002 content)
+
+Defined here and in `data/synthetic/config/message-library-plan.json` (`safetyRule`), so T-PACK-03 can be written first.
+**Trigger**: position wording or a title that holds any of: a **decision word** (exactly this list: `decided`,
+`decision`, `approved`, `agreed`, `ruled`, `mandated`, `committed to`, `will not`, `will proceed`), a **price** (a `$` sign, or a number followed by
+`%`, `cents`, `per kWh` or `per MWh`), or a **date** (a day and month name with a year, or a quarter such as `Q3 2027`).
+**Marker list** (a triggered text carries at least one, as a whole sentence): `This is hypothetical wording for a
+synthetic example.`, `Illustrative only; no such decision exists.`, `Example figures for a simulated pack.`. A triggered
+text without a marker is a safety problem; a marker without a trigger is allowed. The generator's own tests plant a
+text with each trigger and without a marker, and show the check finds it.
+
+### 9.3 Review of the generated wording (E09-W1; WVR-002)
+
+Under WVR-002, a **named person reviews the generated message wording before the pack is used**: the product owner
+(holding the reviewer roles under WVR-001) reads every new position title, wording, state of play and assistant
+question and records the review in the writing audit, in the same way as the earlier GEN reviews (name, date, the ids
+read, the outcome; the sample is the whole new content). E09 re-checks the record at G5. A pack with a text that has
+no recorded review fails T-PACK-03.
 
 ## Sources used
 

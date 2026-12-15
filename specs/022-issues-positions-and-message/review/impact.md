@@ -57,3 +57,42 @@ No `tasks.md` or code exists yet. `spec.md` and its G2 approval are unchanged.
 - Changed tests: T-APR-06, T-DRF-08, T-AUDIT-01. New threats R2 and R3.
 
 **Other features**: F-006's owner accepts CR-F022-01 with parts B, I and J as now written.
+
+# Impact of plan gate feedback #3 — F-022
+
+No `tasks.md` or code exists yet. `spec.md` and its G2 approval are unchanged (spec A-06 still says "record pending";
+the waiver record `governance/decisions/WVR-PERF-01-speed-tests-end-to-end.md` now exists, and the plan cites it).
+
+**What the tasks and implement stages must take in** (replacing or adding to the lines above):
+
+- **Row reset (B-E13-01)**: the store's write that creates a restarted draft sets the position row's `title`,
+  `positionType`, `issue` from that draft and `audience` [owner]; discarding copies nothing. RS-21 gets that exception
+  (`record-store-delta.md`); `data-model.md` §2.1, §2.2, §3; ADR-F022-01; research R-20; T-DRF-08 extended; threat T9
+  and the accepted residual R-22-03.
+- **Speed safeguards**: T-SPEED-02 (store-call budgets per door, `nfr-verification-plan.md`), T-SPEED-03 (planted
+  delay), T-SPEED-04 (0 font requests), T-SPEED-01 worst cases; the new screens and dialogs registered in
+  `tests/e2e/design-screens.ts`. F-014's ≤ 8, ≤ 16 and ≤ 24 are re-counted after CR-F022-05.
+- **Ask**: the generator adds `AQ-F022-01` to `-08` (assistant question set, SYS-009 seed, assistant answer key) with an
+  expected outcome per seeded user; answer-key schema 1.1.0; F-028's Q-026 and Q-032 outcomes change and its assumption
+  is retired; T-ASK-01 (pass rule), T-ASK-02, T-PACK-06.
+- **Assistant mock** (`mocks/assistant/rules.ts`) gets the draft-audience rule (CR-F022-04).
+- **CR-F022-12 (new)**: assistant configuration 1.1.0 and CHANGELOG row; T-CONF-04; a sandbox check by a person.
+- **Store-action contract**: new `contracts/record-store-f022.openapi.yaml`; CR-F022-03 now also covers
+  `vendor-errors.ts`, `failure.ts` (`reason`), `contract.ts` and the mock routes; T-CON-01 widened; T-CON-05, T-CON-06
+  and T-AUDIT-02 are new.
+- **Outside simulated mode** the refusal is a mode check on each port operation (`record-store-delta.md` §4);
+  `getIssue`, `createIssue` and `linkToIssue` answer 503 for the whole call; T-CON-04 widened. CR-F022-11 names
+  `record-store-connector.ts`.
+- **Lift condition**: sandbox proof that a refused direct write and a refused action call are recorded; the mock writes
+  a `refused` entry (`data-model.md` §1.7).
+- **Privacy**: D12 completed (`privacy-assessment.md`); PA-1 decided (`sensitive`, field hint, settings-flip test, AI
+  path); PA-4 decided for the build with the before-G7 open item recorded.
+- **Cost**: `cost-model.md` rewritten to D13.
+- **Content review**: a named person reviews generated wording before use (DEC-F022-14); SAF-F022-01's trigger and
+  marker list are defined (`data-model.md` §9.2).
+- **Other features**: F-028's owner accepts CR-F022-04 and -12; F-005's owner accepts the changed CR-F022-03.
+- **Documents changed**: `plan.md`, `research.md`, `data-model.md`, `contracts/*` (new `record-store-f022.openapi.yaml`;
+  BFF contract, UI note and answer-key schema changed), `architecture/ADR-F022-01`, `architecture/change-requests.md`,
+  `test-strategy.md`, `nfr-verification-plan.md`, `threat-model.md`, `privacy-assessment.md`,
+  `ring-fencing-residency.md`, `cost-model.md`, `checklists/spec-changes.md`, the G3 pack, and
+  `docs/architecture/architecture.md` section 31 (S9, S10).

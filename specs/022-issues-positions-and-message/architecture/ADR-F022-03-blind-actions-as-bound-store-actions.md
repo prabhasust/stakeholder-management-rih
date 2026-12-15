@@ -28,4 +28,7 @@ security lead review of the real-store rule, sandbox test before live.
 
 ## Consequences
 The real store needs a custom API with a synchronous plug-in (**[Confirm]**, DEC-F022-05); until confirmed the
-connector refuses both outside simulated mode and the doors answer 503. Needs CR-F022-03.
+connector refuses both outside simulated mode and the doors answer 503. Needs CR-F022-03. The three actions are
+written as a contract, `contracts/record-store-f022.openapi.yaml` (path, `If-Match`, body, each reply, each refusal's
+status and `SRIH:<rule>:<reason>`, the 503 naming `srih_accesslogentryid`, `x-data-class` on every field), and a 409 is
+mapped to the non-retryable category `refused` with its reason (plan gate feedback 3, E12 B1).

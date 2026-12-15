@@ -12,6 +12,11 @@ plus a word (`data-model.md` §7). The word "scope" never appears. Dates "27 Nov
 - Empty: "No issues match. Clear the filters to see all issues you can open."
 - Action **New issue** shown when the role allows create.
 
+## UI-01a Issue form (`IssueForm`)
+- The **State of play** field carries the hint "Where the issue stands, not views about a person." (PA-1, decided as
+  `sensitive`; F-050's field-hint slot). The form, the link dialog, the version editor, the decision dialog and the
+  blocked message with its discard offer are each in axe and keyboard checks (T-A11Y-01, T-KBD-01).
+
 ## UI-02 Issue page (`/issues/{id}`)
 - Header: title, type chip, status, owner, sensitivity badge (no priority, no review date; A-05).
 - Sections: State of play; Description; People (name, role, organisation); Interactions; Positions (title, type, and

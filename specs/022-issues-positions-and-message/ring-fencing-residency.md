@@ -40,5 +40,17 @@ the browser beyond the page in view.
 No new region, service, SaaS product or AI model.
 
 ## 4. For the compliance owner
-- Confirm the surfaces list is complete (REG-001).
+- Confirm the surfaces list is complete (**REG-001**).
+- **REG-002 (location)**: every component above is in Australia except the build-time writer under WVR-002 and manifest
+  decision 4, which sends no hub data (WVR-002 names F-003 and F-048 "once per feature"; manifest decision 4 covers the
+  whole build, so F-022's new content is covered; plan gate feedback 3).
+- **REG-006 (retention)**: the two new tables, `srih_issueinteraction` and `srih_positionreturn`, are kept as F-005 and
+  F-008 keep records and audit (seven years for audit); the return reason record is never edited or deleted.
 - REG-007 (approved positions as tamper-evident records) is To confirm; F-022 provides locking and the tamper test.
+- **Refusal tests added for the two functions** (E13 W-04): `listEligibleApprovers` gives 403 to a non-owner, 404
+  outside a never-approved position's audience, and nothing to a caller refused by scope or clearance (T-APR-02);
+  `wording-to-use.ts` gives nothing to a caller refused by scope or clearance and the missing-position reply outside a
+  never-approved position's audience (T-WORD-01).
+- **Discarded values**: after a discard and a restart, the position row holds nothing of the discarded version (the
+  store resets `title`, `positionType` and `issue` and sets `audience` [owner], T-DRF-08); earlier change-history entries
+  (action, user, time, no values) remain as the accepted residual R-22-03.

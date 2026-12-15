@@ -83,7 +83,9 @@ paths:
         interaction and position links (at most 8 interaction and position writes in all, else 400 naming links) and as
         many people as fit; later ones hold people only. If a later set fails, the issue exists, no further set is sent,
         and the 201 reply lists the people not linked in notLinked; linkToIssue links them (it needs the right to update
-        the issue).
+        the issue). Outside simulated mode (DEC-F022-05 open) a create with fromInteraction or a position link is 503
+        unavailable and nothing is written (the relation and position tables are refused by CON-08); a create with
+        people links only works as before.
       x-srih-door-kind: write
       parameters: &writeParams
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -166,7 +168,9 @@ paths:
       description: >
         Linked people (role, organisation), interactions and positions, each only if the caller may open it; each
         position shows its current approved wording or says it has none (FR-018). Restricted or ring-fenced reads are
-        access-logged (FR-037).
+        access-logged (FR-037). Outside simulated mode (DEC-F022-05 open) the interactions and positions parts cannot
+        be read, so the whole reply is 503 unavailable; an empty list would wrongly say there are none (CON-08 refuses
+        those tables, T-CON-04).
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -226,7 +230,8 @@ paths:
         version_locked; approved with no open version, or never-approved with every version discarded, 409
         new_version_needed; retired, 409 retired; an approved position's open version the caller cannot see, 409
         change_in_progress; a never-approved position outside its audience, 400 link_target_not_found; no right to
-        change the position, 403.
+        change the position, 403. Outside simulated mode (DEC-F022-05 open) an interaction or a position target is 503
+        unavailable and nothing is written; a person target works as before.
       x-srih-door-kind: write
       parameters: *writeParams
       requestBody:
