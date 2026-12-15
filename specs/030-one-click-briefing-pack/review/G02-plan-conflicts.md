@@ -1,6 +1,6 @@
 Needs input
 
-# G02 conflict report (draft) — F-030 plan, two conflicts between the approved spec and merged features
+# G02 conflict report (draft) — F-030 plan, two conflicts between the approved spec and merged features (A, B) and one between the spec and the plan's own caps (C)
 
 Written by the plan agent (B04) on 2026-12-15. The plan does **not** choose. For each conflict it builds on the reading that F-006 and F-020 enforce today, which is also the more restrictive one, and names the person who decides. The decision is due **at G3**: approving G3 with these items open accepts the interim only. Each item is in `plan.md` "Decisions and waivers" (DEC-F030-03, DEC-F030-04).
 
@@ -45,6 +45,37 @@ What the plan does keep of FR-012: one entry per action; the entry targets the s
 **Interim (plan):** F-006 as enforced. The export door asks `decideAction(…, "export", …)` for every record drawn on, so an Engager is refused with the plain message and the refusal is logged. The answer key expects `refused` for the Engager-export subject. Story 5 scenario 6(b) is reported **not met**. If the owner restores "own records" for Engager exports, only F-006's grant (a CR on F-006 and F-033) and the key entry change.
 
 **Owner:** security lead (confirms CR-F033-02 E) with the product owner.
+
+**Product owner ruling, 15 Dec 2026 (plan feedback 2, item 6):** accepted as **not met in this feature**. It is a **known gap**: Story 5 scenario 6(b) is not built and not tested as a pass; the answer key keeps `refused`. The spec edit (restore "own records" for an Engager's briefing export, or reword FR-033 and scenario 6(b)) is raised at the **next spec change**. Nothing is built for it now. Status: **decided (known gap)**.
+
+## C. Pack caps against "A very long pack" and FR-006
+
+| ID | Source | Text |
+|---|---|---|
+| F-030 edge case "A very long pack" (`spec.md` line 238), Decision SF1-F030 | spec (G2) | "no stored-length limit applies; every line is shown and exported, and none is cut without saying so" |
+| F-030 FR-006 | spec (G2) | each section holds "exactly what the table gives" |
+| Plan caps (DEC-F030-17; `data-model.md` §3) | plan | at most 160 lines in the pack; per-section caps `relationship-history` 6, `key-contacts` 20, `current-issues` 15, `risks` 15, `approved-positions` 15, `open-commitments` 20, `recent-interactions` 45, `points-to-note` 24; at most 10 citations a line; at most 350 records in `drawnOn` |
+
+**Practical difference.**
+- *As the spec reads*: a person with 400 confirmed interactions sees every one, in the pack and in the file. Each section is the whole of what the FR-006 table gives.
+- *As the plan builds it*: past a cap, lines are left out in a fixed order, `notShown` counts them, and the notice `pack-shortened` (`MSG-PACK-SHORTENED`) says so. This meets "none is cut without saying so" but **not** "no stored-length limit applies; every line is shown and exported" or "exactly what the table gives". A count line also cites only the newest 10 records.
+
+**Why the plan has caps.** The seal is stateless and carries the ids of the records behind each line (ADR-F030-01). Its size grows with the line count, so an unbounded pack cannot be signed within the 61,000-character limit and the body limits of the routes (`data-model.md` §6).
+
+**The caps are interim and the owner decides.** The plan does not mark the edge case met. Options:
+1. **Accept the caps** and amend the edge case and FR-006 at the spec gate (the next spec change), so the spec says what the pack does at its limits.
+2. **Choose another design** that meets the edge case as written: for example a server-side store of the pack (instead of a stateless seal), or a seal that carries a digest of the whole line set rather than an index per line. Either changes ADR-F030-01 and probably adds a store (a new dependency and a G3 change request).
+
+**Test consequence.** If the caps are accepted, `BRF-LONG-01` (T-SEAL-03) expects the **cut** result: at most 160 lines, `notShown` on each cut section, `pack-shortened`. If the owner chooses option 2, `BRF-LONG-01` must instead expect every line shown and exported, and T-SEAL-03 is rewritten.
+
+**Status: open, not accepted.** Recorded as DEC-F030-19 in `plan.md`. DEC-F030-17(c) depends on this choice. The seal arithmetic is not changed by this item.
+
+**Owner:** product owner (spec wording) with the architect (ADR-F030-01).
+
+## D. Closed by the product owner, 15 Dec 2026 (no conflict)
+
+- **DEC-F030-13 (untagged PDF):** accepted for now. Word (.docx) is the accessible format; the PDF says it is not tagged. A tagged PDF is a follow-up **before G7**, not before G4.
+- **OI-F030-03 (documents as briefing sources):** no. The spec stays as written; documents are not briefing sources in this feature. Closed.
 
 ## Related, no conflict
 

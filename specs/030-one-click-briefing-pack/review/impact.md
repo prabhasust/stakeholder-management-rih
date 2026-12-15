@@ -37,4 +37,4 @@ Spec and `tasks.md` are not changed (tasks do not exist yet). The plan documents
 | `tasks.md` (tasks stage) | Must include tasks for the caps and the cut (T-SEAL-03 first), the 413 limits, and the `BRF-LONG-01` fixture. DEC-F030-15 keeps the cap of 40 tasks | Tasks stage |
 | Answer key and generator slice | New subject `BRF-LONG-01`; the cut pack in the key; subjects 8 to 12 | Tasks stage |
 | `governance/packs/030-one-click-briefing-pack/G3-pack.md` | Regenerate after this revise (hashes, DEC-F030-17, open items) | Plan stage pack |
-| Open for the owner, not decided here | DEC-F030-03 / ADR-F030-04 (FR-012 conflict, G02-A), DEC-F030-04 (Story 5 sc. 6(b)), DEC-F030-13 (untagged PDF), OI-F030-03 (documents as sources) | Security lead; product owner |
+| Open for the owner, not decided here | DEC-F030-03 / ADR-F030-04 (FR-012 conflict, G02-A), DEC-F030-19 (pack caps against the spec edge case "A very long pack"; G02 item C). Decided 15 Dec 2026 (plan feedback 2): DEC-F030-04 (known gap, spec edit at next spec change), DEC-F030-13 (untagged PDF accepted; tagged PDF before G7), OI-F030-03 (closed: no documents) | Security lead; product owner |

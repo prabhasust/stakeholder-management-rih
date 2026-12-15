@@ -148,7 +148,7 @@
   - one for the latest contact;
   - one per interaction type with its count, counted **after** access filtering.
 
-  Sources are the interactions counted, at most 200 listed per count line, with "and N more" in words. The ids are all kept in the seal, so the digest still covers them.
+  Sources are the interactions counted, at most 200 listed per count line, with "and N more" in words. The seal keeps at most 10 citations a line and 350 records in `drawnOn`, so it does not hold every counted id. The export right for the counted records is checked from a rebuild of the line at export, not from the seal (`data-model.md` §3, "Export right and counted records").
 - **Rationale**: one builder for generate, review and export means the three cannot disagree (P3). Rebuilding rather than trusting the browser is FR-020.
 - **Alternatives**: keep "From records" lines in the seal as text (that would make the seal a store of pack text, D12).
 

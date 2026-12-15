@@ -37,7 +37,9 @@ paths:
         the AI Suggestion log entries of data-model sections 8 and 11. Synchronous; bounded by CON-11's 28,000 ms budget.
         The pack is built within the data-model section 3 caps (160 lines, 10 sources a line, 350 records). Past a cap it
         is cut in a fixed order, each cut section says how many lines are not shown (notShown), and the notice
-        pack-shortened is added; the seal is never over its limit. A body over 4,000 characters is 413 too_large.
+        pack-shortened is added; the signed seal's length is checked, and the pack is cut further or the request is
+        refused 503, so the seal is never over its limit. The caps are interim (DEC-F030-19). A body over 4,000
+        characters is 413 too_large.
       parameters:
         - $ref: '#/components/parameters/RequestId'
       requestBody:

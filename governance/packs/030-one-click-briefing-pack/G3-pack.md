@@ -66,12 +66,13 @@ Hashes from `check_gate.py --hash`, taken after the last edit to each file.
 
 ## 4. Review results
 
-- **E-reviews (E02, E03, E04, E07, E09, E12, E14): not run.** A builder does not arrange its own review. The coordinator arranges them before deciding G3.
+- **E-reviews:** E02 and E03 ran at plan pass 1; E09 and E12 ran in plan revise 1 (`reviews/`). **Not run, for the approver:** E12-5 (vendor event schema not drafted; stays in the first contract task), E12-6 (CON-11 retry and 429 lines missing from the sequence diagrams in `docs/architecture`), E04, E07 and E14. The contract lint and GTE-ARCH-03 are left to the first implement task (DEC-F030-14).
 - **Contract parse and lint: not run** (DEC-F030-14). The parse command needed a permission not granted in this session, Spectral is not installed, and the files were read by eye. T-CTR-02 parses them at the first implement task.
 - **Observed** (2026-12-15, this session): `check_gate.py --gate G2 --feature 030` passed before the plan; `check_gate.py --baseline` passed.
 - Critical and High findings: none known. **Needs a person**:
   - **G02-A**: FR-012 says the log is written "as the signed-in user", but F-020 built it so only a listed service identity writes it.
-  - **G02-B**: FR-033 describes Engager export as "own records", but F-006 enforces `own-saved-view`, so every Engager export is refused.
+  - **G02-B**: FR-033 describes Engager export as "own records", but F-006 enforces `own-saved-view`, so every Engager export is refused. Accepted as a known gap (15 Dec 2026).
+  - **G02-C / DEC-F030-19**: the plan's pack caps depart from the spec edge case "A very long pack" and FR-006; the owner decides.
   - **DEC-F030-02**: ids of allowed records sent to SYS-009 widens F-019 FR-015's "question text only".
   - **DEC-F030-09**: the N1 reading.
   - **R-30-01**: the real agent's opinion risk; T-HAND-04 is a sandbox entry criterion.
@@ -82,16 +83,17 @@ Hashes from `check_gate.py --hash`, taken after the last edit to each file.
 |---|---|---|---|
 | ADR-F030-01 to 04; CR-F030-01 to 09 (additive edits to F-003, F-005, F-006, F-013, F-014, F-019, F-020, F-027, F-043, F-048, F-051 artefacts) | Architect; each owner accepts its edit at G5 | G3, G5 | Proposed |
 | DEC-F030-03 / G02-A: AI log written by F-020's writer, create only; OI-11's schema change not needed | Security lead with product owner | G3 | **Needs input** |
-| DEC-F030-04 / G02-B: Engager export refused as F-006 enforces | Security lead with product owner | G3 | **Needs input** |
+| DEC-F030-04 / G02-B: Engager export refused as F-006 enforces | Security lead with product owner | G3 | **Decided 15 Dec 2026: known gap** (scenario 6(b) not met; spec edit at next spec change; not built now) |
+| **DEC-F030-19 / G02 item C: pack caps (160 lines, per-section 6, 20, 15, 15, 15, 20, 45, 24, 10 citations a line, 350 records) depart from spec edge case "A very long pack" (SF1-F030) and FR-006.** Interim; accept and amend the spec, or another design. `BRF-LONG-01` expects the cut result if accepted. DEC-F030-17(c) depends on it | Product owner with architect | Spec gate; before G4 | **Open** |
 | DEC-F030-02: ids-only request to SYS-009 | Security lead | G3 | Proposed |
 | DEC-F030-06: Story 2 built behind F-018's switch now (or deferred) | Product owner; security lead | G3 | Proposed |
 | DEC-F030-09: N1 reading | Security lead | G3 | Proposed |
 | DEC-F030-12: briefing instruction file; [Confirm] agent topic | Architect | G3; before sandbox | Proposed; [Confirm] open |
-| DEC-F030-13: untagged PDF acceptable | Product owner | Before G4 | **Open** |
+| DEC-F030-13: untagged PDF acceptable | Product owner | Tagged PDF before G7 | **Decided 15 Dec 2026** (accepted for now; Word is the accessible format) |
 | DEC-F030-14: contract parse and lint | Tech lead | First implement task; G5 | **Open** |
 | DEC-F030-01(b): shared seal key before a second BFF instance | Tech lead | Before F-011 runs two instances | **Open** |
 | DEC-F030-05, 07, 08, 10, 11, 15, 16 | As `plan.md` | G3 / G4 | Proposed |
-| OI-F030-03: documents as briefing sources (roadmap note) are not in the spec | Product owner | Replanning | **Open** |
+| OI-F030-03: documents as briefing sources | Product owner | — | **Closed 15 Dec 2026** (no; spec as written) |
 | D12 §7 questions; D14 §4 confirmations; REG-003, 004, 006, 007, 008 candidates | Compliance owner; security lead | G3 | **Needs input** |
 | Cost-model §C questions | Cost owner | Before sandbox | **Open** |
 | Spec OI-01, OI-03, OI-04, OI-06 to OI-09, OI-14, OI-F030-01, OI-F030-02; NFR-AI-11, NFR-AI-12 | As spec | As spec | **Open** |
