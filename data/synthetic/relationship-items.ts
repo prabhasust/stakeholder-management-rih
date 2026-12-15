@@ -82,7 +82,9 @@ const generatedUsers = (): SeededHubUserEntry[] =>
 /** The rows of the generated records seed that are not F-025's, for a caller (a test) that has not just derived them. */
 export function generatedEarlierRows(): SeedRow[] {
   const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as { records: SeedRow[] };
-  return seed.records.filter((record) => !record.itemId.startsWith("FAULT-") && !isRelationshipRow(record));
+  // F-030's rows (numbered from 30001) come after F-025's in the pack, so the layout never saw them when it was built.
+  const isBriefingRow = (itemId: string) => /^PACK-[A-Z]+-3\d{4}$/.test(itemId);
+  return seed.records.filter((record) => !record.itemId.startsWith("FAULT-") && !isRelationshipRow(record) && !isBriefingRow(record.itemId));
 }
 
 /**

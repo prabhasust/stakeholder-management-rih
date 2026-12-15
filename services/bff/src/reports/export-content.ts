@@ -10,7 +10,8 @@ import type { dashboardViewOf } from "./view-reply";
 export type ShownView = ReturnType<typeof dashboardViewOf>;
 type ShownArea = ShownView["areas"][number];
 
-export type Marking = "general" | "sensitive";
+/** `restricted` is F-030's (CR-F030-06): a briefing pack can draw on restricted records; F-027's reports never do. */
+export type Marking = "general" | "sensitive" | "restricted";
 
 export interface ExportTable {
   title: string;
@@ -29,7 +30,9 @@ export interface ExportContent {
   tables: ExportTable[];
 }
 
-const MARKING_WORDS: Record<Marking, string> = { general: "Sensitivity: General", sensitive: "Sensitivity: Sensitive" };
+export const MARKING_WORDS: Record<Marking, string> = {
+  general: "Sensitivity: General", sensitive: "Sensitivity: Sensitive", restricted: "Sensitivity: Ministerial – restricted",
+};
 const SIMULATED_WORDS = "SIMULATED DATA";
 
 const AREA_TITLES: Record<ShownArea["area"], string> = {
@@ -44,13 +47,15 @@ const COUNT_COLUMNS: Record<string, [string, string]> = {
 };
 
 /**
- * The highest level among the records the file counts, as they are now. A file that counts nothing is General. A
- * restricted record is never counted, so there is no third level.
+ * The highest level among the records the file counts, as they are now. A file that counts nothing is General. F-027's
+ * reports never count a restricted record; F-030's briefing pack can, so a restricted record, or a level this code does not
+ * know (fail closed), marks the file restricted (CR-F030-06). A counted record that is not found has no level and is
+ * left out, as before.
  */
 export function markingOf(counted: Record<RecordKind, Set<string>>, live: LiveRecords): Marking {
-  const isSensitive = (Object.keys(counted) as RecordKind[])
-    .some((kind) => [...counted[kind]].some((id) => live[kind].get(id)?.sensitivity === "sensitive"));
-  return isSensitive ? "sensitive" : "general";
+  const levels = (Object.keys(counted) as RecordKind[]).flatMap((kind) => [...counted[kind]].map((id) => live[kind].get(id)?.sensitivity));
+  if (levels.some((level) => level !== undefined && level !== "general" && level !== "sensitive")) return "restricted";
+  return levels.includes("sensitive") ? "sensitive" : "general";
 }
 
 /** One line for each organisation: its three figures come one after another, as the view lists them. */

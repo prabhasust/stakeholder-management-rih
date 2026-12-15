@@ -62,6 +62,9 @@ import { createRelationshipAnswerKey, type RelationshipAnswerKey } from "./relat
 import { ACTIVITY_PLAN_PATH, layoutActivity, type SeedRow as ActivitySeedRow } from "./activity-layout";
 import { activityItemsOf } from "./activity-items";
 import { createActivityAnswerKey, type ActivityAnswerKey } from "./activity-answer-key";
+import { BRIEFING_PLAN_PATH, layoutBriefing } from "./briefing-layout";
+import { briefingItemsOf } from "./briefing-items";
+import { briefingSeedLinesOf, createBriefingAnswerKey, type BriefingAnswerKey } from "./briefing-answer-key";
 import { COMMITMENT_PLAN_PATH, interactionFactsOf, layoutCommitments } from "./commitment-layout";
 import { commitmentItemsOf } from "./commitment-items";
 import { createCommitmentAnswerKey, type CommitmentAnswerKey } from "./commitment-answer-key";
@@ -90,7 +93,7 @@ import { createFrameworkAnswerKey, type FrameworkAnswerKey, type FrameworkAnswer
 import { buildLocalCast } from "./local-cast";
 import { isRecordsItem, recordsConnectorTests, recordsFaultFixtureEntries, type RecordsKeyContext } from "./records-answer-key";
 import { PackCheckError, buildLocalInteractions, checkPackIntegrity, loadGenerationPlan, loadPhraseBanks } from "./local-interactions";
-import { NameScreeningError, loadScreeningResources } from "./name-screening";
+import { NameScreeningError, loadScreeningResources, matchAgainstList } from "./name-screening";
 import { DEFAULT_MAX_LIST_AGE_DAYS, OfficeHolderListError, checkListDate, parseOfficeHolderList, readSuppliedListFile } from "./office-holder-list";
 import type { OfficeHolderEntry } from "./office-holder-list";
 import { writePayloadFreeAudit } from "./observability";
@@ -166,6 +169,8 @@ export interface BuiltPack {
   reports: { answerKey: ReportsAnswerKey };
   /** F-035: the activity answer key, written before the activity items, and the log of that order. */
   activity: { answerKey: ActivityAnswerKey; generationLog: ActivityGenerationLog };
+  /** F-030: the briefing answer key, written before the briefing items, and the log of that order. */
+  briefing: { answerKey: BriefingAnswerKey; generationLog: BriefingGenerationLog };
   /** F-018: the capture answer key, made before the capture items, and the log of that order (SYN-KEY-04). */
   capture: { answerKey: CaptureAnswerKey; generationLog: CaptureGenerationLog };
   /** F-020: the AI capture answer key, its generation log and the sandbox prompts. */
@@ -205,6 +210,8 @@ export interface RelationshipGenerationLog { packVersion: string; entries: Array
 export interface MigrationGenerationLog { packVersion: string; entries: Array<{ step: "migration-answer-key" | "migration-items"; order: number; sha256: string }> }
 /** data/synthetic/generated/activity-generation-log.json: each activity step, in the order written, with its hash. */
 export interface ActivityGenerationLog { packVersion: string; entries: Array<{ step: "activity-answer-key" | "activity-items"; order: number; sha256: string }> }
+/** data/synthetic/generated/briefing-generation-log.json: each briefing step, in the order written, with its hash. */
+export interface BriefingGenerationLog { packVersion: string; entries: Array<{ step: "briefing-answer-key" | "briefing-items"; order: number; sha256: string }> }
 export interface CaptureGenerationLog { packVersion: string; entries: Array<{ step: "capture-answer-key" | "capture-items"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/admin-generation-log.json: each administration step, in the order written, with its hash. */
@@ -254,6 +261,7 @@ const STATIC_CONTENT_FILES = [
   DOCUMENT_PLAN_PATH,
   PUBLIC_SOURCES_TEMPLATES_PATH,
   ACTIVITY_PLAN_PATH,
+  BRIEFING_PLAN_PATH,
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -610,6 +618,23 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       { step: "role-lens-items", order: 2, sha256: hashCanonicalJson(roleLensItems) },
     ],
   };
+  // F-030 (FR-027, FR-029, FR-030): the briefing subjects and cases. They join the pack last of all, so no earlier item moves. The
+  // answer key is made first, from the plan's layout and the seeded users, then the items from the same layout (SYN-KEY-01). Every
+  // person the plan invents is screened against the same list as the cast (SYN-SAF-01).
+  const briefingLayout = layoutBriefing(access.seededHubUsers);
+  const briefingScreeningResources = loadScreeningResources(inputs.screeningFixtures);
+  for (const person of briefingLayout.persons) {
+    if (matchAgainstList(person.name, list.entries, briefingScreeningResources) !== null) throw new NameScreeningError(`briefing-person-matches-list ${person.key}`);
+  }
+  const briefingKey = createBriefingAnswerKey({ packVersion: config.packVersion, calendarAnchorT: config.calendarAnchorT, layout: briefingLayout, users: access.seededHubUsers });
+  const briefingItems = briefingItemsOf(briefingLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const briefingGenerationLog: BriefingGenerationLog = {
+    packVersion: config.packVersion,
+    entries: [
+      { step: "briefing-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(briefingKey)}\n`) },
+      { step: "briefing-items", order: 2, sha256: hashCanonicalJson(briefingItems) },
+    ],
+  };
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -623,8 +648,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // F-033's notes pages and workbooks go after F-020's AI capture items (merged before F-033), and F-035's activity items
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
     // F-034's administration items go after F-035's activity items (F-020, F-033 and F-035 merged first), and F-015's role
-    // lens items go last of all (F-034 merged first).
-    items: [...itemsBeforeRoleLensInPack, ...roleLensItems],
+    // lens items go last of all (F-034 merged first). F-030's briefing items go just before the role lens items, because F-015's
+    // tests take "everything from PACK-ROL-<first> to the end" as F-015's own rows (CR-F030-09).
+    items: [...itemsBeforeRoleLensInPack, ...briefingItems, ...roleLensItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
@@ -656,7 +682,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const aiSeedInput: AiCaptureInput = { ...aiInput, sources: sourcesOfSeeds([...sourceRecordsOf2("SYS-002"), ...sourceRecordsOf2("SYS-021")]) };
   const captureProposals = deriveCaptureProposals(aiKey, aiSeedInput);
   const capturePrompts = { prompts: deriveCapturePrompts(aiKey, aiSeedInput) };
-  const derivedSeeds = seedsWithoutQuestions.map((seed) => (seed.targetSysId === "SYS-009" ? { ...seed, questionSet, captureProposals } : seed));
+  // F-030 (FR-028, SYN-SEED-06): the scripted briefing lines, built from the briefing answer key, for rule AST-14.
+  const briefingLines = briefingSeedLinesOf(briefingKey);
+  const derivedSeeds = seedsWithoutQuestions.map((seed) => (seed.targetSysId === "SYS-009" ? { ...seed, questionSet, captureProposals, briefingLines } : seed));
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   // F-027 (SYN-SEED-01): the reports seed is built from the records seed just derived, not from routed pack items. The
@@ -879,7 +907,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey), JSON.stringify(documentKey), JSON.stringify(publicSources.answerKey), JSON.stringify(aiKey), JSON.stringify(capturePrompts), JSON.stringify(migrationKey), ...migrationFiles.map((migrationFile) => migrationFile.text), JSON.stringify(activityKey), JSON.stringify(roleLensKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey), JSON.stringify(documentKey), JSON.stringify(publicSources.answerKey), JSON.stringify(aiKey), JSON.stringify(capturePrompts), JSON.stringify(migrationKey), ...migrationFiles.map((migrationFile) => migrationFile.text), JSON.stringify(activityKey), JSON.stringify(roleLensKey), JSON.stringify(briefingKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -912,6 +940,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...relationshipItems.map((item) => item.itemId),
       // F-035: the coding agent wrote the plan's subject, so every activity item is under WVR-002 too.
       ...activityItems.map((item) => item.itemId),
+      // F-030: the coding agent wrote the plan's people, titles and texts, so every briefing item is under WVR-002 too.
+      ...briefingItems.map((item) => item.itemId),
       // F-018: the coding agent wrote every capture message, meeting, note and record title under WVR-002.
       ...captureItems.map((item) => item.itemId),
       ...aiItems.map((item) => item.itemId),
@@ -944,6 +974,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     documents: { answerKey: documentKey, generationLog: documentGenerationLog, uploads: uploadFiles },
     reports: { answerKey: reportsKey },
     roleLens: { answerKey: roleLensKey, generationLog: roleLensGenerationLog },
+    briefing: { answerKey: briefingKey, generationLog: briefingGenerationLog },
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
@@ -1185,6 +1216,9 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // F-035 (FR-030, SYN-KEY-01): the activity answer key, before the items it describes, and its log. Test material only.
   file(join(places.answerKeyPath, "activity-answer-key.json"), built.activity.answerKey);
   file(join(places.outputPath, "activity-generation-log.json"), built.activity.generationLog);
+  // F-030 (FR-027, SYN-KEY-01): the briefing answer key, before the items it describes, and its log. Test material only.
+  file(join(places.answerKeyPath, "briefing-answer-key.json"), built.briefing.answerKey);
+  file(join(places.outputPath, "briefing-generation-log.json"), built.briefing.generationLog);
   // F-018 (FR-036): the capture answer key, before the items it describes, and its log.
   file(join(places.answerKeyPath, "capture-answer-key.json"), built.capture.answerKey);
   file(join(places.outputPath, "capture-generation-log.json"), built.capture.generationLog);

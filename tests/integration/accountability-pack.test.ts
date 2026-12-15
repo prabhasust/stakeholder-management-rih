@@ -12,6 +12,7 @@ import { layoutAccountability, type LaidCase } from "../../data/synthetic/accoun
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { isBriefingItem } from "../support/briefing-pack";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { isF034Row, rowsWithoutF034 } from "../support/f034-admin-rows";
 import { hubUsers, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
@@ -150,7 +151,7 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // and one interaction of its own (isActivityRow names them). They are left out too. F-034, merged after F-035, adds its
     // administration items (PACK-ADM-nnnn, FR-033) and changes no earlier row; its rows are left out by id as well.
     const added = recordsSeed().records
-      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isActivityRow(record) && !isF034Row(record.itemId))
+      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isActivityRow(record) && !isF034Row(record.itemId) && !isBriefingItem(record.itemId))
       .map((record) => record.itemId);
     expect(new Set(added)).toEqual(newIds);
   });

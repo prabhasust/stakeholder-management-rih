@@ -21,7 +21,8 @@ import {
 } from "./mapping";
 import {
   ASSISTANT_OPERATIONS, QUESTION_MAX_CHARACTERS, type AskQuestion, type AssistantCallContext, type AssistantFailureCategory,
-  type AssistantHealth, type AssistantPort, type AssistantReply, type CaptureProposalReply, type CaptureProposalRequest,
+  type AssistantHealth, type AssistantPort, type AssistantReply, type BriefingLinesReply, type BriefingLinesRequest,
+  type CaptureProposalReply, type CaptureProposalRequest,
 } from "./port";
 import { parseActivityStream, readReply } from "./reply-reader";
 import type { AssistantSettings } from "./settings";
@@ -165,6 +166,15 @@ export class AssistantConnector implements AssistantPort {
     // The request's own identifier is the one sent to the assistant, so it is the one the diagnostic carries (T-RID-01).
     this.report("proposeCaptureFields", result, startedAt, { ...context.requestContext, requestIdentifier: request.requestIdentifier }, dropped);
     return result;
+  }
+
+  /**
+   * F-030 (CR-F030-01): not built yet. Until T017 builds it, the operation refuses every call as `unavailable` and sends
+   * nothing, so no briefing request can reach the assistant by accident (fail closed). The BFF then gives the notice
+   * `ai-unavailable` with "From records" lines (FR-024).
+   */
+  public async proposeBriefingLines(_request: BriefingLinesRequest, _context: AssistantCallContext): Promise<ConnectorResult<BriefingLinesReply>> {
+    return this.failure("proposeBriefingLines", new AssistantCallFailed("unavailable"), Date.now());
   }
 
   /** The user's share of the request limit, then the breaker (FR-013). Either one refuses with no call. */

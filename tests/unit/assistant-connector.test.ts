@@ -62,9 +62,10 @@ const question = (questionText = "What does the hub hold on the joint working gr
 
 describe("T-OPS-01 the operations (FR-002)", () => {
   // Updated by F-020 (CR-F020-02): the port gains `proposeCaptureFields`, so there are four operations and no other.
-  it("capabilities() is exactly askQuestion, proposeCaptureFields, health and capabilities", () => {
+  // Updated by F-030 (CR-F030-01): the port gains `proposeBriefingLines`, so there are five operations and no other.
+  it("capabilities() is exactly askQuestion, proposeCaptureFields, proposeBriefingLines, health and capabilities", () => {
     const result = connectorWith(reply(stream())).connector.capabilities();
-    expect(result.status === "success" ? result.value : undefined).toEqual(["askQuestion", "proposeCaptureFields", "health", "capabilities"]);
+    expect(result.status === "success" ? result.value : undefined).toEqual(["askQuestion", "proposeCaptureFields", "proposeBriefingLines", "health", "capabilities"]);
   });
 });
 

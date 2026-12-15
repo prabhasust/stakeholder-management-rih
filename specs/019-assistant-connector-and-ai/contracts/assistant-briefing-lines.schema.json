@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/f019/assistant-briefing-lines.schema.json",
+  "title": "CON-11 briefing lines: the event value sent to SYS-009 and the event value it returns (F-030, CR-F030-01; data-model section 10)",
+  "description": "Written before any connector code (E12-5). The event srih.briefingLinesRequest carries BriefingLinesRequestValue: identifiers of records the user may open, and nothing else, so no record content, name or title is a field (ADR-F030-02). The event srih.briefingLines carries BriefingLinesReplyValue. Every scalar carries x-data-class; the connector builds its outgoing data-class map from it, and a field with no class stops the contract load (API-09). Unknown properties are refused everywhere. For the reply, the connector first drops properties that are not declared and counts them, then checks the rest here (assistant-briefing-lines-port.md). Limits are those of data-model section 10: 1 to 400 candidate sources, 0 to 50 invitees, 0 to 20 role ids, 0 to 8 lines, 1 to 10 citations a line, line text 1 to 1,000 characters.",
+  "$defs": {
+    "TimeFrame": {
+      "type": "string",
+      "enum": ["last-6-weeks", "last-3-months", "last-6-months", "last-12-months", "last-24-months"],
+      "x-data-class": "general"
+    },
+    "Uuid": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "SourceReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "id"],
+      "properties": {
+        "table": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$", "x-data-class": "general" },
+        "id": { "$ref": "#/$defs/Uuid" }
+      }
+    },
+    "BriefingLinesRequestValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestIdentifier", "instructionsVersion", "subjectKind", "subjectId", "timeFrame", "roleIds", "candidateSources"],
+      "properties": {
+        "requestIdentifier": { "$ref": "#/$defs/Uuid" },
+        "instructionsVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "x-data-class": "general" },
+        "subjectKind": { "type": "string", "enum": ["person", "organisation", "issue", "meeting"], "x-data-class": "general" },
+        "subjectId": { "$ref": "#/$defs/Uuid" },
+        "inviteeIds": { "type": "array", "minItems": 1, "maxItems": 50, "uniqueItems": true, "items": { "$ref": "#/$defs/Uuid" } },
+        "timeFrame": { "$ref": "#/$defs/TimeFrame" },
+        "roleIds": { "type": "array", "minItems": 0, "maxItems": 20, "uniqueItems": true, "items": { "$ref": "#/$defs/Uuid" } },
+        "candidateSources": { "type": "array", "minItems": 1, "maxItems": 400, "items": { "$ref": "#/$defs/SourceReference" } }
+      },
+      "allOf": [
+        { "if": { "properties": { "subjectKind": { "const": "meeting" } } }, "then": { "required": ["inviteeIds"] }, "else": { "not": { "required": ["inviteeIds"] } } }
+      ]
+    },
+    "BriefingLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lineType", "text", "citations"],
+      "properties": {
+        "lineType": { "type": "string", "enum": ["relationship-summary", "insight"], "x-data-class": "general" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000, "x-data-class": "restricted" },
+        "citations": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/SourceReference" } }
+      }
+    },
+    "BriefingLinesReplyValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lines"],
+      "properties": {
+        "lines": { "type": "array", "minItems": 0, "maxItems": 8, "items": { "$ref": "#/$defs/BriefingLine" } }
+      }
+    }
+  }
+}

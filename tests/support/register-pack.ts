@@ -70,12 +70,19 @@ export function hubUsers(): SeededHubUser[] {
 }
 
 /** Rows of one entity set in the records seed (fault fixtures left out). */
+/**
+ * F-030's briefing rows (numbered from 30001, so `PACK-RSK-30001`) are a separate case set with their own tests
+ * (tests/support/briefing-pack.ts). Every earlier feature's count of "the rows of the pack" is of the pack before them, so
+ * `rowsOf` and `recordsOf` leave them out; a test that wants them reads `recordsSeed()` itself.
+ */
+const isBriefingRecord = (itemId: string) => /^PACK-[A-Z]+-3\d{4}$/.test(itemId) || /^BRF-CAL-\d{2}(-U\d{3})?$/.test(itemId);
+
 export function rowsOf(entitySet: string, seed = recordsSeed()): Row[] {
-  return seed.records.filter((record) => !record.itemId.startsWith("FAULT-") && record.mockSeedForm["@srih.entitySet"] === entitySet).map((record) => record.mockSeedForm);
+  return recordsOf(entitySet, seed).map((record) => record.mockSeedForm);
 }
 
 export function recordsOf(entitySet: string, seed = recordsSeed()): SeedRecord[] {
-  return seed.records.filter((record) => !record.itemId.startsWith("FAULT-") && record.mockSeedForm["@srih.entitySet"] === entitySet);
+  return seed.records.filter((record) => !record.itemId.startsWith("FAULT-") && !isBriefingRecord(record.itemId) && record.mockSeedForm["@srih.entitySet"] === entitySet);
 }
 
 // The option values of the contract's Scope and Sensitivity columns (record-store-webapi.openapi.yaml).

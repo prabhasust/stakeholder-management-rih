@@ -262,7 +262,9 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
       F026_ROW.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
     const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
-      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item)) : inner;
+      // F-030's rows (ids numbered from 30001, any record kind) are dropped the same way, for the same reason.
+      const isF030Row = (one: unknown) => typeof one === "string" && /^[0-9a-f]{8}-0000-4000-8000-0000000[3]\d{4}$/.test(one);
+      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item) && !isF030Row(item)) : inner;
     }));
     // F-026's six risks also change the risk key's totals and matrix counts, which no filter can undo. F-025 does not
     // change the risk key, so it is compared with F-026's key just before the base merge (the first parent of the merge

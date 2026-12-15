@@ -8,8 +8,11 @@ export interface AiEnabledField {
   column: string;
 }
 
-export const AI_ENABLED_FIELDS: readonly AiEnabledField[] = ["summary", "sentiment", "topics", "people", "organisations", "roles", "deadlines"]
-  .map((column) => ({ table: "capture-item", column }));
+export const AI_ENABLED_FIELDS: readonly AiEnabledField[] = [
+  ...["summary", "sentiment", "topics", "people", "organisations", "roles", "deadlines"].map((column) => ({ table: "capture-item", column })),
+  // F-030 CR-F030-02: the AI lines of a briefing pack. Its mode reads `suggest` until a person switches it off.
+  { table: "briefing-pack", column: "body" },
+];
 
 export function isAiEnabledField(table: string, column: string): boolean {
   return AI_ENABLED_FIELDS.some((field) => field.table === table && field.column === column);

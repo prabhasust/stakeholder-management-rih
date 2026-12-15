@@ -33,9 +33,44 @@
       "description": "F-020 CR-F020-02 (additive, optional): the scripted capture proposals, with the entry shape of specs/020-ai-capture-inbound/contracts/ai-capture-seed.schema.json. Restricted as a whole: a reply holds text summarising a message.",
       "x-data-class": "restricted",
       "items": { "type": "object" }
+    },
+    "briefingLines": {
+      "type": "array",
+      "maxItems": 200,
+      "description": "F-030 CR-F030-01 (additive, optional): the scripted briefing lines the mock answers for rule AST-14, one entry for each subject, user, time frame and role set (data-model section 13). Built from the answer key. Restricted as a whole: a line is text drawn from records.",
+      "x-data-class": "restricted",
+      "items": { "$ref": "#/$defs/briefingEntry" }
     }
   },
   "$defs": {
+    "briefingEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subjectKey", "subjectKind", "subjectId", "userAlias", "timeFrame", "roleIds", "lines"],
+      "properties": {
+        "subjectKey": { "type": "string", "pattern": "^BRF-[A-Z]+(-[A-Z]+)?-[0-9]{2}$", "x-data-class": "general" },
+        "subjectKind": { "enum": ["person", "organisation", "issue", "meeting"], "x-data-class": "general" },
+        "subjectId": { "type": "string", "format": "uuid", "description": "A hub record id; for a meeting, the uuid v5 of the event id, so no calendar id is held here", "x-data-class": "general" },
+        "userAlias": { "type": "string", "maxLength": 64, "x-data-class": "general-personal" },
+        "timeFrame": { "enum": ["last-6-weeks", "last-3-months", "last-6-months", "last-12-months", "last-24-months"], "x-data-class": "general" },
+        "roleIds": { "type": "array", "maxItems": 20, "uniqueItems": true, "items": { "type": "string", "format": "uuid" }, "x-data-class": "general" },
+        "lines": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/briefingSeedLine" } }
+      }
+    },
+    "briefingSeedLine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lineType", "text", "citations"],
+      "properties": {
+        "lineType": { "enum": ["relationship-summary", "insight"], "x-data-class": "general" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000, "x-data-class": "restricted" },
+        "citations": {
+          "type": "array", "minItems": 1, "maxItems": 10, "x-data-class": "general",
+          "description": "Each is table:id, with a lower-case table name and a lower-case uuid",
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+        }
+      }
+    },
     "scope": { "enum": ["network", "retail-facing", "hub-wide", "network-and-retail-facing"], "x-data-class": "general" },
     "sensitivity": { "enum": ["general", "sensitive", "restricted"], "x-data-class": "general" },
     "question": {

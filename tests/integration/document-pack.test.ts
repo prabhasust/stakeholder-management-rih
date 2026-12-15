@@ -15,6 +15,7 @@ import { loadPhraseBanks } from "../../data/synthetic/local-interactions";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { PUBLIC_SOURCE_KINDS } from "../helpers/public-sources-data";
+import { isBriefingItem } from "../support/briefing-pack";
 import { withoutF033HiddenField } from "../support/f033-earlier-rows";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, type Row, type SeedRecord } from "../support/register-pack";
 
@@ -406,7 +407,7 @@ describe("TS-31 safety and the writing audit (FR-030; SYN-SAF-01, SYN-SAF-06, SY
   const F033_KINDS = ["notes-page", "workbook"];
   const newItems = () => (JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: Array<{ itemId: string; kind: string }>; syntheticPersons: never[] })
     .items.slice(EARLIER_ITEM_COUNT)
-    .filter((item) => !(PUBLIC_SOURCE_KINDS as readonly string[]).includes(item.kind) && item.kind !== "capture-item" && !F033_KINDS.includes(item.kind));
+    .filter((item) => !(PUBLIC_SOURCE_KINDS as readonly string[]).includes(item.kind) && item.kind !== "capture-item" && !F033_KINDS.includes(item.kind) && !isBriefingItem(item.itemId));
 
   it("fr_030 every new item is marked simulated, safe, free of addresses and barred identifiers", () => {
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { syntheticPersons: never[] };
