@@ -1,6 +1,6 @@
 # Clarifications — F-031 Data quality, stewardship and weekly digest
 
-Written at the specify stage on 2026-12-08 and updated the same day after spec gate feedback 1 (`review/spec-feedback-1.md`). Q1 to Q7 are **decided** by the product owner (acting also as security lead and, under the single-approver waiver, compliance owner). Q8 was raised while applying the feedback: its default is applied in `spec.md`, marked **(assumed - pending review)**, and is not a person's decision.
+Written at the specify stage on 2026-12-08 and updated the same day after spec gate feedback 1 (`review/spec-feedback-1.md`). Q1 to Q7 are **decided** by the product owner (acting also as security lead and, under the single-approver waiver, compliance owner). Q8 was raised while applying feedback 1 and is **decided** by spec gate feedback 2 (`review/spec-feedback-2.md`, B6, option 1).
 
 ## Q1 — How the digest reaches the user, and what a mail or Teams message may hold — DECIDED (FB1-B1, FB1-B2)
 
@@ -34,9 +34,11 @@ Written at the specify stage on 2026-12-08 and updated the same day after spec g
 
 ## Q7 — What the digest holds — DECIDED (FB1-B5)
 
-**Decision**: a change is an edit to a field, an owner or steward change, a recertification or a status change on a person or organisation record, from the hub's change history; changes to linked records are out. A new interaction is one confirmed in the window, dated by the history entry of its confirmation. Commitments are left out until F-021 defines which statuses are open; no status values are invented.
+**Decision**: a change is an edit to a field, an owner or steward change, a recertification or a status change on a person or organisation record, from dates held on the records themselves, not from the change history (FB2-B6, which replaces "from the hub's change history"); changes to linked records are out. A new interaction is one confirmed in the window, dated by its own confirmed-on date. Commitments are left out until F-021 defines which statuses are open; no status values are invented.
 
-## Q8 — What the digest may show from the change history — ASSUMED (pending review)
+## Q8 — What the digest may read to know what changed — DECIDED (FB2-B6, option 1)
+
+**Decision**: the digest does not read the change history. It reads three dates from the records themselves, at each record's own class: when an interaction was confirmed, when the record was last changed (`modifiedOn` already exists) and when it was last recertified. Items show record, date and kind (confirmed, changed or recertified), never "updated", a value or a field name. The plan lists every new date field, each with an ADR and a G3 change request (OI-09). F-014 DEC-F014-13, T-21, P-04 and OI-F014-08 stand. The original question and options follow, kept as the record.
 
 **Question**: The change history is class `security`, and F-014 DEC-F014-13 shows its values to the compliance reviewer only. A user's history entry holds action, user and time, with no values. What may the digest show?
 
@@ -54,4 +56,4 @@ Written at the specify stage on 2026-12-08 and updated the same day after spec g
 
 ---
 
-assumed=1 open=0
+assumed=0 open=0

@@ -2,15 +2,15 @@ Ready for review
 
 # G2 pack — F-031 Data quality, stewardship and weekly digest — prepared by agent for human review
 
-Addressed to the product owner (also security lead and compliance owner, one person under waiver WVR-001). Revision 2, 2026-12-08, after spec gate feedback 1.
+Addressed to the product owner (also security lead and compliance owner, one person under waiver WVR-001). Revision 3, after spec gate feedback 2 (8 Dec 2026).
 
 ## 1. What you are approving
 
 | File | SHA-256 |
 |---|---|
-| `specs/031-data-quality-stewardship-and/spec.md` | `5704ab2787e02b60a19fe2c7cf216839f01f14b9b5dfb303614c897f9f6e5d00` |
-| `specs/031-data-quality-stewardship-and/checklists/requirements.md` | `5ba0730ce4670b361c627e9e73b4dbd71fa50138356c8608b401d2f3311d66a7` |
-| `specs/031-data-quality-stewardship-and/clarifications-pending.md` | `dd2ebd9aa6fd31fe17f78de565d2a56213407439f0631ab176293f457b38f815` |
+| `specs/031-data-quality-stewardship-and/spec.md` | `a0cb593304b23ed9166cf6c394a4d9eacd117a3d27669d313e7ff9e4ab028656` |
+| `specs/031-data-quality-stewardship-and/checklists/requirements.md` | `e8ef47218f03a017a37e63ea4668a0e459b0267054946e7afaeb3f48169330a5` |
+| `specs/031-data-quality-stewardship-and/clarifications-pending.md` | `6b1c9da97f0af610c87659adb426a6355388435f56eb37bcb13d29d209551c32` |
 | `specs/031-data-quality-stewardship-and/review/G02-FS-DQ-01-vs-F006-FR-006.md` (draft report) | `d86f9d32faaa4a7dae157889ca20b201d758478da0a0b85732956f1c115365bd` (draft, not an approval input) |
 | `.specify/feature.json` | `a0f2f21ebc1bddbb4cc7a383309bb0c3b08a74cc5c9ba6e7e78915e857b9ad52` |
 
@@ -38,19 +38,19 @@ Hashes from `check_gate.py --hash`, taken after the last edit to each file.
 
 - Independent review pass 1: 5 blocking findings (`reviews/spec-review.md`). Feedback 1 decided all five; they are applied. **Not run** on this revision: independent review, traceability script.
 - **Observed**: `check_gate.py --gate G1` and `--baseline` passed after the edits.
-- **Observed**: `spec.md` has 0 `[NEEDS CLARIFICATION]` markers. "(assumed - pending review)" appears on 4 lines: the label definition, and Q8 in three places. `clarifications-pending.md` ends `assumed=1 open=0`.
+- **Observed**: `spec.md` has 0 `[NEEDS CLARIFICATION]` markers. "(assumed - pending review)" appears only in the label definition; no default is assumed. `clarifications-pending.md` ends `assumed=0 open=0`.
 - **Observed**: the requirements checklist has 16 of 16 items ticked.
 - The author self-check for specify was applied.
 
 ## 5. Decisions, defaults and open points
 
-### 5.1 Assumed default (the only one)
+### 5.1 Assumed defaults
 
-| Question | Default applied | Why | What changes if another option is picked |
-|---|---|---|---|
-| Q8 What the digest shows from the change history (class `security`) | Record, date and kind of change (or "updated"); never a value or field name | Adds no access right (F-014 DEC-F014-13) | Showing field names needs a change request and a compliance decision |
+None. Q1 to Q7 are decided in feedback 1. Q8 is decided in feedback 2 (B6, option 1):
 
-Q1 to Q7 are decided in feedback 1.
+| Question | Decision | Effect |
+|---|---|---|
+| Q8 What the digest reads to know what changed | The digest does not read the change history. It reads three dates from the records at their own class: interaction confirmed-on, record last-changed (`modifiedOn`, existing) and record last-recertified. Items show record, date and kind (confirmed, changed or recertified), never "updated", a value or a field name | No business-user route to history; F-014 DEC-F014-13, T-21, P-04 and OI-F014-08 stand. The plan lists every new date field, each with an ADR and a G3 change request (OI-09) |
 
 ### 5.2 Please check these readings of your feedback (spec, "Reviewer notes")
 
@@ -75,6 +75,13 @@ Q1 to Q7 are decided in feedback 1.
 - Digest content defined; commitments removed (B5).
 - All "worth fixing" items applied; downstream effects in `review/impact.md`.
 
+### Changes in revision 3 (feedback 2)
+
+- B6: Q8, FR-017, FR-018, OI-09, the "Data and classification" row and section 5.1 now say the digest reads dates from the records, not the history.
+- Group-to-role mapping: FR-016, Reviewer note 1 and OI-04 say the job uses the sign-in mapping (`identity.hubGroupRoles`, F-006 FR-012), not the environment profile's copy; how it reads it is the plan's.
+- Story 6 scenario 5 names confirmed, changed and recertified, never "updated".
+- Reviewer note: the three kinds mean an owner, steward or status edit is shown as **changed** (no separate kind), because only the three dates are read. A record recertified in the window is shown once, as recertified.
+
 ## 7. Agent self-check
 
 - Written: this feature's folder and this pack. No human-owned file edited. Nothing committed or pushed.
@@ -84,13 +91,14 @@ Q1 to Q7 are decided in feedback 1.
 
 ## 8. Recommendation (the agent's recommendation, not a decision)
 
-Approve G2 with Q8 as written, after reading section 5.2 (notes 1 and 3 matter most: either could surface a change request at the plan).
+Approve G2 after reading section 5.2 (notes 1 and 3 matter most: either could surface a change request at the plan) and the revision 3 reviewer note on kinds.
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/031-data-quality-stewardship-and/review/spec-feedback-1.md` | Feedback 1 | `8d4994906133` |
+| `specs/031-data-quality-stewardship-and/review/spec-feedback-2.md` | Feedback 2 | `ad5e495ae256` |
 | `governance/baseline/functional-spec.md` | v1.5 | `40af607252ed` |
 | `governance/baseline/nfr-spec.md` | v1.5 | `aa7beebf95af` |
 | `governance/baseline/synthetic-data-spec.md` | v1.3 | `dcb73641ab2f` |
