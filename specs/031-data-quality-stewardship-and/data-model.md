@@ -72,7 +72,7 @@ one diagnostic line with key and reason only (F-034's `settingUnreadableLine`).
 |---|---|---|
 | `reviewState` | `overdue` (date < today) \| `due-today` (date = today) \| `not-due` \| `none` (issue, internal person, or no date). "Today" is the Canberra date | FR-005 |
 | `staleReasons[]` | Ordered subset of `no-contact`, `moved`, `left`. `no-contact`: external person or organisation whose last confirmed contact, over the interactions the viewer may open (F-014 `lastContactOf`, organisation roll-up), is empty or before today − `stale.days` (the 60th day is within). `moved`/`left`: any person with that status. Empty → not stale | FR-007, FR-008, A-04 to A-06 |
-| `stewardState` | `named` (eligible) \| `none` \| `left` \| `no-role` \| `cannot-open`, first that applies in this order after `none` | FR-002, FR-003, A-03 |
+| `stewardState` | `named` (eligible) \| `none` \| `left` \| `no-role` \| `cannot-open`, first that applies in this order after `none`; or `not-stewarded` for a record that is not a stewarded record (an internal person, which never has a steward: FR-029; an archived record). Six values; the same six are in `RecordDataQuality.stewardState` (openapi) and the answer-key schema | FR-002, FR-003, FR-029, A-03 |
 | `leaverParts[]` | For a record, each of `steward`, `primary-owner`, `secondary-owner` held by a hub user whose internal person is `left` (current assignments only) | FR-015 |
 | `complete` | every field code of the type's completeness list is filled | FR-012 |
 

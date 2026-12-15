@@ -15,6 +15,9 @@ Preference" as a (Release 2) table. P20: hub records live in Dataverse. F-018 al
 - New table `srih_digestchoice` (canonical `digest-choice.schema.json`): `user` (owner column), `channel`
   (`teams` | `email`), `day` (weekday), common columns; `scope: hub-wide`, `sensitivity: general`; one active row per user.
 - Written and read by its user through `getDigestChoice` and `changeDigestChoice` (no user id in the request).
+- `changeDigestChoice` is last-write-wins: no `If-Match`, no 412, no `version` in `DigestChoiceView`. Why: only the
+  owner writes the row, the two fields (channel, day) carry no cross-user race, and the user's latest save is what they
+  meant (DEC-F031-19, **Proposal**).
 - RS-21 applies by naming `x-owner-column: user`; no new user-facing mock rule.
 - Read with no user only by the no-user settings read (CR-F031-01 option B; columns `user`, `channel`, `day`).
 

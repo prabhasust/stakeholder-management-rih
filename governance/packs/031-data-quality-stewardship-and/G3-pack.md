@@ -15,11 +15,11 @@ checklist or tasks stage.
 
 | File | SHA-256 |
 |---|---|
-| `specs/031-data-quality-stewardship-and/plan.md` | `07032544fec23b74fb15989d7b06bd8b32f1640a6fed10dcf391de51ef87862c` |
+| `specs/031-data-quality-stewardship-and/plan.md` | `d21a2dff3a22c505e678265b1587b5386c0d52af844855fc36d37291c272b2ee` |
 | `…/research.md` | `54fe3a423e612b888f92a4a43893c081b00f1759e5a1fe04ac2c30fa77c6e11f` |
-| `…/data-model.md` | `a7e9db6dcc1d54033b55796d26fa14391435f1c6374ec23a765dc6ee4424abdf` |
+| `…/data-model.md` | `6ada8ba603074f32509b1209eb3b59b7c14732e9e819ed7fd92ecb76edfb89a4` |
 | `…/quickstart.md` | `a63a8ee5b3d5ac2931101fd8faa57ec6affe77fa0e8deb1a2ee9b3120072d7d2` |
-| `…/contracts/data-quality-bff.openapi.yaml` | `ca9581c777b4c1b0e2291263a1ed56162865ca5af6463729700b436803c37beb` |
+| `…/contracts/data-quality-bff.openapi.yaml` | `3769305d66f9b486f3436f703b8a832b077bbf5810dbce94ada9de93672ebe9b` |
 | `…/contracts/digest-notice-job.md` | `320e8f3bff24b9fc70bb94e61d1b08b60beb9b1f2e841aded9fe76c125f64aa4` |
 | `…/contracts/internal-person-status.md` | `7dbc3f38d45d93c4903e9fd2ff6cf55105e55035c7c161aaa0210bf056056a94` |
 | `…/contracts/data-quality-screens-ui.md` | `72e452fb75df3a589cc8af132e8ba802babc60be94e050bb33fdd44474b55015` |
@@ -41,7 +41,7 @@ checklist or tasks stage.
 | `…/architecture/CR-F031-09-probe-ring-fence-served-contracts-and-triggers.md` | `93d68cd5fcda2c8d2256fd31435b8f0d39e5d20ff606abf3e21e1b2214c9f608` |
 | `…/architecture/CR-F031-10-pack-generator-data-quality-step.md` | `89b485cf709d11b759770d27637317eef504c7b8ab8040ac0820801ff018d9a2` |
 | `…/architecture/CR-F031-11-background-notice-outbox-and-job.md` | `0faa345e2ab6f428593773994675335d32e5698ab0ad910808d382c139513f8a` |
-| `…/threat-model.md` (D04) | `99679ee965e11c8a7410b1555d219ebf77c7900e10abd920d42375f7823ed031` |
+| `…/threat-model.md` (D04) | `aaba1175930692d0f0cab5812971c2dd32791af9b799d7ace8aec5440a5f954b` |
 | `…/nfr-verification-plan.md` (D05) | `8c95c1307f93ee6ecdc3fad2880a3e2d93e73419d17f40d01c091f7fdca63d71` |
 | `…/test-strategy.md` (D07) | `16137c5cb618cc3a121809f80e5fb61ef4f7fef4ac62e8637633a2596d69027e` |
 | `…/connector-impact.md` (D11) | `e1925ec468598b9ce3b89945497af83f7b6b042d0db4b09d8896f5f97a050611` |
@@ -49,7 +49,7 @@ checklist or tasks stage.
 | `…/cost-model.md` (D13) | `4f185394bf1eac4b18b16ff15a2a4e97a943e59685ff5a66953162cd55d63d5c` |
 | `…/ring-fencing-residency.md` (D14) | `3e3392b920f7d3a69987aed688580291a744596ad3196b71c414092b898b0638` |
 | `…/spec.md` (unchanged since G2) | `da35b4f06d3220fe54a773158346eaf837cbebc0a31ee7750fb03057cdc6a875` |
-| `docs/architecture/architecture.md` (proposed change: new §31, D10) | `99dd22963019fa46ce669c1ead7a4cdbea296f39b4597153c6924efda39eef1a` |
+| `docs/architecture/architecture.md` (proposed change: new §31, D10) | `4b04aa1b7d7d17eb20e7fabd5a5a80e6c7c7bb26af6f2e5c984a2bab63fd83f3` |
 
 Hashes from `sha256sum` on the files as they are now (**Observed**). This pack itself is not hashed.
 
@@ -106,6 +106,13 @@ Assumptions are listed in plan.md under "Assumptions taken"; each is the most re
 `spec.md` is unchanged since G2. New at this stage: all files in section 1. `docs/architecture/architecture.md` gains
 §31 only; no earlier section is changed.
 
+**Revise after plan feedback #1** (hashes in section 1 refreshed): `stewardState` `not-stewarded` defined in
+data-model §3 (six values in step with the OpenAPI and answer key); `changeDigestChoice` made last-write-wins, `version`
+dropped from `DigestChoiceView` (DEC-F031-19, ADR-F031-05); threat T-23 (denial of service and cost amplification at the
+doors, TS-43); DEC-F031-18 (in-memory outbox, durable store needed before hosted use, F-012 DEC-F012-02); TS-01 stays
+first; architecture §31 labelled "awaiting G3". DEC-F031-01 (CR-F031-01) left open with option A as the interim reading;
+DEC-F031-02 to -17 and OI-F031-02 to -04 unchanged. `spec.md` not edited.
+
 ## 7. Agent self-check
 
 ### Checks run in this session
@@ -116,7 +123,8 @@ Assumptions are listed in plan.md under "Assumptions taken"; each is the most re
 | `check_gate.py --baseline` | PASSED (**Observed**) |
 | `before_plan` hook (govgates check) | ran, passed (**Observed**); no `after_plan` hook registered |
 | Answer-key schema parse (`jq`) | parses (**Observed**) |
-| OpenAPI parse | **not run**: the parser needed a permission this session did not have. TS-01 is the first task |
+| OpenAPI (YAML) parse | **not run** in the revise session either: the parser needs a permission this session did not have. Not reported as passed. TS-01 stays the first task |
+| `check_gate.py --hash` on plan.md and the OpenAPI file | ran (**Observed**); the digests equal the hashes in section 1 |
 | build, test, lint, type check, security scan | not run (plan stage; no code changed) |
 | `prompts/author-self-check.md` plan list | run; findings fixed (below) |
 

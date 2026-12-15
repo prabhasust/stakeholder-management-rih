@@ -268,7 +268,9 @@ paths:
       description: >
         Writes the user's own srih_digestchoice row as the user (create or update). There is no user id in the path or
         body: the row is always the caller's (BE-09), so no user can change another's choice. Takes effect from the next
-        run of the notice job.
+        run of the notice job. Last write wins (no If-Match, no 412, no version in the view): only the owner writes the
+        row, a channel and a day carry no cross-user race, and a later save by the same user is what they meant. Recorded
+        in plan.md ADR-F031-05.
       parameters:
         - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}
         - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'}
@@ -640,7 +642,7 @@ components:
     DigestChoiceView:
       type: object
       additionalProperties: false
-      required: [channel, day, time, chosen, version]
+      required: [channel, day, time, chosen]
       properties:
         channel: {type: string, enum: [teams, email], x-data-class: general-personal}
         day: {$ref: '#/components/schemas/Weekday'}
@@ -652,8 +654,4 @@ components:
         chosen:
           type: boolean
           description: False when the defaults apply because the user has never chosen.
-          x-data-class: general
-        version:
-          type: [string, 'null']
-          maxLength: 100
           x-data-class: general

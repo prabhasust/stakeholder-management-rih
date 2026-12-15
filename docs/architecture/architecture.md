@@ -7538,7 +7538,7 @@ values) and reads of the suggestion table with its `suggestedPerson` column. Res
 nothing partial and no lost change (`role-lens-door-faults.test.ts`); a change set that fails leaves no link and every suggestion pending; a reply lost after
 the store applied gives `outcome_unknown`.
 
-## 31. F-031 data quality, stewardship and weekly digest (proposal, plan stage)
+## 31. F-031 data quality, stewardship and weekly digest (awaiting G3)
 
 **Source**: `specs/031-data-quality-stewardship-and/plan.md`, ADR-F031-01 to ADR-F031-06, CR-F031-01 to CR-F031-11.
 **Status**: **Proposal** at the plan stage (G3). Builds on §28 to §30 only through shared parts; depends on F-014
