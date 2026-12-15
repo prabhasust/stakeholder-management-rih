@@ -674,3 +674,10 @@
 .theme-card.home-block-empty {
   flex-direction: row;
 }
+
+/* The body of Home sits a couple of shades darker than the usual page grey, so its white panels stand out (owner,
+   15 Dec 2026). Only the page area and the footer line under it change; the side menu and the top header keep theirs. */
+.shell-page-area:has(.home-grid),
+.shell:has(.home-grid) > .shell-footer {
+  background: var(--color-surface-alt);
+}
