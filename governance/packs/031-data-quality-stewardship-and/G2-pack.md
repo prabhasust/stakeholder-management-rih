@@ -2,15 +2,15 @@ Ready for review
 
 # G2 pack — F-031 Data quality, stewardship and weekly digest — prepared by agent for human review
 
-Addressed to the product owner (also security lead and compliance owner, one person under waiver WVR-001). Revision 3, after spec gate feedback 2 (8 Dec 2026).
+Addressed to the product owner (also security lead and compliance owner, one person under waiver WVR-001). Revision 4, after spec gate feedback 3 (coordinator, DLG-001, 15 Dec 2026). **The data handling scope of the digest and notice (FR-016 to FR-018, Q1, Q8) is not delegated and stays with you**; feedback 3 did not decide or confirm it.
 
 ## 1. What you are approving
 
 | File | SHA-256 |
 |---|---|
-| `specs/031-data-quality-stewardship-and/spec.md` | `a0cb593304b23ed9166cf6c394a4d9eacd117a3d27669d313e7ff9e4ab028656` |
-| `specs/031-data-quality-stewardship-and/checklists/requirements.md` | `e8ef47218f03a017a37e63ea4668a0e459b0267054946e7afaeb3f48169330a5` |
-| `specs/031-data-quality-stewardship-and/clarifications-pending.md` | `6b1c9da97f0af610c87659adb426a6355388435f56eb37bcb13d29d209551c32` |
+| `specs/031-data-quality-stewardship-and/spec.md` | `da35b4f06d3220fe54a773158346eaf837cbebc0a31ee7750fb03057cdc6a875` |
+| `specs/031-data-quality-stewardship-and/checklists/requirements.md` | `2fe3636606cef8a8920a7e66b66f959012be4d22508c924a60fa78bb45ad96b3` |
+| `specs/031-data-quality-stewardship-and/clarifications-pending.md` | `46806c27eb8f209ef3b7ba14842bd03ded5c8fb25b977cdecc108d41629edcd3` |
 | `specs/031-data-quality-stewardship-and/review/G02-FS-DQ-01-vs-F006-FR-006.md` (draft report) | `d86f9d32faaa4a7dae157889ca20b201d758478da0a0b85732956f1c115365bd` (draft, not an approval input) |
 | `.specify/feature.json` | `a0f2f21ebc1bddbb4cc7a383309bb0c3b08a74cc5c9ba6e7e78915e857b9ad52` |
 
@@ -38,7 +38,8 @@ Hashes from `check_gate.py --hash`, taken after the last edit to each file.
 
 - Independent review pass 1: 5 blocking findings (`reviews/spec-review.md`). Feedback 1 decided all five; they are applied. **Not run** on this revision: independent review, traceability script.
 - **Observed**: `check_gate.py --gate G1` and `--baseline` passed after the edits.
-- **Observed**: `spec.md` has 0 `[NEEDS CLARIFICATION]` markers. "(assumed - pending review)" appears only in the label definition; no default is assumed. `clarifications-pending.md` ends `assumed=0 open=0`.
+- **Observed**: `spec.md` has 0 `[NEEDS CLARIFICATION]` markers. One default is assumed - pending review: Q9, what clears Moved (spec clarifications, FR-009, Story 3 scenario 10). `clarifications-pending.md` ends `assumed=1 open=0`.
+- **Observed** in revision 4: `check_gate.py --baseline` passed. **Not run**: independent review, traceability script.
 - **Observed**: the requirements checklist has 16 of 16 items ticked.
 - The author self-check for specify was applied.
 
@@ -46,7 +47,7 @@ Hashes from `check_gate.py --hash`, taken after the last edit to each file.
 
 ### 5.1 Assumed defaults
 
-None. Q1 to Q7 are decided in feedback 1. Q8 is decided in feedback 2 (B6, option 1):
+One: Q9 (assumed - pending review, section 5.3). Q1 to Q7 are decided in feedback 1 and Q8 in feedback 2 (B6, option 1); both stay with you (not delegated):
 
 | Question | Decision | Effect |
 |---|---|---|
@@ -56,12 +57,15 @@ None. Q1 to Q7 are decided in feedback 1. Q8 is decided in feedback 2 (B6, optio
 
 1. The notice job also needs each user's **day and channel**. They are not business records, but must reach the job without any record-store read with no user present (OI-04, for the plan).
 2. **"Moved"** is read as F-009's mover (one scope's group to another's), not any group change.
-3. A data steward clearing "Moved" is a **narrow exception** to F-014's "no user changes an internal person" and needs a change request at G3 (OI-07).
+3. **Rejected (feedback 3, FB3-4):** there is no steward exception. No user changes an internal person; Moved is cleared only by F-009's directory pick-up; F-014 FR-023 and SC-007 stand unchanged. No change request for it (OI-07 narrowed to the sync's own mark).
 4. "Fixed wording for each section": no restricted line goes to mail or Teams any more, so the spec gives the notice text and each digest section's heading and empty text.
 
 ### 5.3 Other things to confirm
 
-- NFR-DAT-09 carriers: F-016, F-021, F-022, F-023, F-024, F-034.
+- **Q9 (assumed - pending review)**: Moved stays until the directory pick-up next sets another status; no timer, no new F-009 rule. Options in `clarifications-pending.md`.
+- **OI-11, NFR-DAT-09 dropped parts and carriers (F-016, F-021, F-022, F-023, F-024, F-034): not confirmed.** They stay an open item for you; no feature is recorded as carrying them.
+- **OI-01 interim kept (FB3-5):** the hub administrator sees nothing of the stewardless list, not even a count, until G02 is decided.
+- New assumptions for you: A-15 (window ends inclusive), A-16 (the store sets `modifiedOn` on every write to the row; the plan confirms).
 - A-13: planted counts are over records in the Network or Retail-facing scope alone.
 - A-01 to A-14 and P-01, as owned in the spec.
 - Your edit to `features.yml`: add F-031 to F-032's `depends_on` and the notice to its brief (OI-02).
@@ -82,7 +86,35 @@ None. Q1 to Q7 are decided in feedback 1. Q8 is decided in feedback 2 (B6, optio
 - Story 6 scenario 5 names confirmed, changed and recertified, never "updated".
 - Reviewer note: the three kinds mean an owner, steward or status edit is shown as **changed** (no separate kind), because only the three dates are read. A record recertified in the window is shown once, as recertified.
 
+### Changes in revision 4 (feedback 3)
+
+1. FR-017 states the recertified-once rule exactly: recertified wins, then changed, at most one item per record, even when a later edit is in the window; new scenario 5a and a planted case in FR-025. The window is inclusive at both ends (A-15).
+2. OI-09 states the scope of `modifiedOn`: the record's own row only, any writer, not linked rows, no field or user. One consequence for you: an edit to a hidden field on the same row shows as **changed**, with no field name.
+3. The superseded Q8 options, recommended default and consequences are removed from `clarifications-pending.md`.
+4. Steward exception rejected: FR-029, FR-011, Story 3 scenario 10, Story 4 scenario 3, Reviewer note 3, Q3, edge case, actors and OI-07 now say no user changes an internal person.
+5. OI-01 interim kept, worded in OI-01 and Q2.
+6. NFR-DAT-09 carriers marked not confirmed, new OI-11.
+7. FR-016 to FR-018, Q1 and Q8 marked not delegated (spec, Decision FB3 and the clarifications file).
+8. Section 7 below lists the files.
+
 ## 7. Agent self-check
+
+**Files changed on this branch** (`git diff chore/sdd-factory-setup...HEAD` is the branch's own work, plus this round's uncommitted edits; **Observed**). None is human-owned; nothing is under `governance/baseline/`, `governance/approvals/`, `governance/decisions/`, `.github/`, `.claude/` or `prompts/`, and neither `AGENTS.md` nor `CLAUDE.md` is touched.
+
+| File | State |
+|---|---|
+| `specs/031-data-quality-stewardship-and/spec.md` | Added at specify; edited this round |
+| `specs/031-data-quality-stewardship-and/clarifications-pending.md` | Added at specify; edited this round |
+| `specs/031-data-quality-stewardship-and/checklists/requirements.md` | Added at specify; edited this round |
+| `specs/031-data-quality-stewardship-and/review/impact.md` | Added; edited this round |
+| `specs/031-data-quality-stewardship-and/review/G02-FS-DQ-01-vs-F006-FR-006.md` | Added; not edited this round |
+| `specs/031-data-quality-stewardship-and/review/spec-feedback-1.md` | Added (reviewer's); not edited |
+| `specs/031-data-quality-stewardship-and/review/spec-feedback-2.md` | Added (reviewer's); not edited |
+| `specs/031-data-quality-stewardship-and/review/spec-feedback-3.md` | New this round (reviewer's, untracked); not edited |
+| `specs/031-data-quality-stewardship-and/reviews/spec-review.md` | Added; not edited |
+| `governance/packs/031-data-quality-stewardship-and/G2-pack.md` | Added; edited this round (this file) |
+
+`git diff chore/sdd-factory-setup HEAD` also lists 11 files under `apps/web/src/features/capture/`. They are base-branch changes made after this branch merged the base, not this feature's work.
 
 - Written: this feature's folder and this pack. No human-owned file edited. Nothing committed or pushed.
 - Stop events: none. Injection suspects: none.

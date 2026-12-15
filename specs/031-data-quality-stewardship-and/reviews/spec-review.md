@@ -2,30 +2,40 @@
 
 Blocking findings: 0
 
-Pass: 3. Verdict: **Ready for human decision**. B6 and both pass 2 "worth fixing" items are fixed, and the fixes broke nothing that blocks. Reviewed `spec.md` (SHA-256 `a0cb593304b2`), `clarifications-pending.md` and the G2 pack against `review/spec-feedback-2.md`. `check_gate.py --gate G1` and `--baseline` passed in this review (**Observed**).
+Pass: 4. Verdict: **Ready for human decision**. All eight items of `review/spec-feedback-3.md` are applied, and the edits broke nothing that blocks. Reviewed `spec.md` (SHA-256 `da35b4f06d32`), `clarifications-pending.md`, `review/spec-feedback-3.md` and the G2 pack (revision 4). `check_gate.py --gate G1` and `--baseline` passed in this review (**Observed**). The four hashes in pack section 1 match the files on disk (**Observed**). `spec.md` has 0 `[NEEDS CLARIFICATION]` markers (**Observed**). The data handling scope of the digest and notice (FR-016 to FR-018, Q1, Q8) is not delegated (FB3-7), so it is the owner's to approve; this review does not judge it for them.
 
 ## Blocking
 None.
 
 ## Worth fixing
-- **`spec.md` FR-017, "recertified once" rule.** A record recertified and then edited in the same window shows only as **recertified**, so the edit is not shown. This follows the one-item-per-record choice, so it changes no build. Fix: say so in Story 6 scenario 5, or show both kinds.
-- **`spec.md` FR-017 and OI-09.** `modifiedOn` moves on any write to a record, which may include writes that are not "an edit to a field, an owner or steward change, a recertification or a status change" (for example a link change). Fix: add to OI-09 that the plan confirms what moves `modifiedOn`, and that a write outside the FR-017 definition does not produce a **changed** item.
-- **`clarifications-pending.md` Q8, lines 43 to 51.** The old question and options stay as a record; option A there says "use the entry a user may already receive" and permits "updated". The decision above them overrides this and the file says so. No action is needed unless the approver wants the old options removed.
+- **`spec.md` FR-017 ("What is overdue" and "What is next"), Story 6 scenario 3 and Edge case "A user opens the digest days after the notice".** "Next" is reviews due on the digest date or in the 7 days after it. "Overdue" is judged on the date the user opens the digest, because records are shown as they are now. A record due on the digest date (Monday) and opened on Wednesday is then both overdue and in "next", and only "none listed twice in one section" is ruled out. This changes what a test expects. Fix: say that a record in "overdue" is left out of "next", or that "overdue" is judged as at the digest date.
+- **`spec.md` header (line 7) and "Sources used" (lines 604 to 651).** The status still says "revised after spec gate feedback 1". The sources table lists `reviews/spec-review.md` as "pass 1" and omits `spec-feedback-2.md` and `spec-feedback-3.md`, though FB2 and FB3 are cited throughout. Fix: update the status line and add the two feedback files.
+- **Q9 (assumed - pending review), FR-009 and Story 3 scenario 10.** The default means an internal person marked Moved stays Moved, and stale, until another directory change arrives. If none arrives, it stays Moved with no way to clear it. This follows the FB3-4 ruling, so it is not a defect. The approver should know it when confirming Q9 (see the table below).
+- **G2 pack section 4 and section 5.1.** Section 4 still says "Independent review pass 1: 5 blocking". Section 5.1 is headed "Assumed defaults" but its table holds only Q8, which is decided. Fix: update both lines; no spec change is needed.
 
-## Earlier findings
-| Finding | Result |
+## Earlier findings (pass 3 and feedback 3)
+| Item | Result |
 |---|---|
-| B6 digest reads change history | **Fixed**: FR-017, FR-018, Q8, OI-09, the "Data and classification" rows and the G2 pack say the digest reads three dates from the records at their own class. F-014 DEC-F014-13, T-21, P-04 and OI-F014-08 are untouched. New fields are left to the plan with an ADR and a G3 change request. |
-| Group-to-role mapping | **Fixed**: FR-016, Reviewer note 1 and OI-04 name `identity.hubGroupRoles`, bar the environment copy, and leave the read method to the plan. |
-| Story 6 scenario 5 "updated" | **Fixed**: names confirmed, changed and recertified and bars "updated". |
-| Pass 1 findings B1 to B5 and the rest | Fixed in pass 2; the pass 3 edits did not change them. |
+| Pass 3: recertified-then-edited not shown | **Fixed**: FR-017 display rule (a), (b), (c); Story 6 scenario 5a; a planted case in FR-025 |
+| Pass 3: what moves `modifiedOn` | **Fixed**: OI-09 and A-16 give the scope exactly, and say a write outside the FR-017 definition produces no item of its own |
+| Pass 3: old Q8 options | **Fixed**: the old options and recommended default are removed from `clarifications-pending.md` |
+| FB3-4 steward exception | **Fixed**: FR-029, Story 3 scenario 10, Q3, Reviewer note 3 and OI-07 are consistent; F-014 FR-023 stands |
+| FB3-5 OI-01 interim | **Fixed**: FR-003, Story 1 scenario 6, Story 4 scenario 5, SC-002 and the actors table agree |
+| FB3-6 NFR-DAT-09 carriers | **Fixed**: OI-11 and the coverage row say "not confirmed" |
+| FB3-7 not delegated | **Fixed**: stated in Decision FB3, the clarifications file and pack section 5 |
+| FB3-8 files listed in pack section 7 | **Fixed**: the list matches `git status`. No human-owned file is changed by the run: the changes are under `specs/031-…` and `governance/packs/031-…` only (**Observed**) |
 
 ## Assumed defaults for the approver
-None. Q1 to Q8 are decided by feedback 1 and 2 (`assumed=0 open=0`).
+| Default | What approving means |
+|---|---|
+| Q9: Moved stays until the directory next sets another status; no timer, no F-009 change | A Moved internal person stays flagged until the directory changes again. A timer or a clearing rule would need a change request against F-009 |
+| A-15: the digest window includes both ends | Items at exactly 7 days back and at the digest time are in |
+| A-16: the store sets `modifiedOn` on every write to the row | The plan confirms it; an edit to a hidden field on the row shows as **changed**, with no field name |
 
 ## Checked and found sound
-- The digest holds no history read, and no business-user route to history is added. FR-018 uses the same confirmed-on date.
-- The notice job still reads no business record (FR-016); the digest is built as the signed-in user (FR-017, FR-019).
-- Open items OI-04 and OI-09 hand the store and field decisions to the plan, each with an ADR and a G3 change request.
-- The G2 pack's "what changed" list matches the spec edits.
-- Not checked: the traceability script and the "Sources used" hashes.
+- The counts agree: No steward 12 plus 3 ineligible gives Ming 10, Rui 5, Kai and Yumi 15; Reviews due 9 plus 4 plus 1 gives Ming 14, and the leads 14 overdue plus 1 due today. These match FR-025 and SC-002, SC-003.
+- The notice job reads no business record and uses `identity.hubGroupRoles`; the digest is built as the signed-in user; the change history is not read (FR-016, FR-017, Q8).
+- The notice text is fixed and holds `general` content only. Sending is F-032's; no outside recipient and no AI (FR-022, FR-023).
+- Integration touchpoints use SYS and CON ids. Governance flags are answered, and each "yes" names its assessment.
+- Every FR names a scenario; the coverage table gives a status and a carrier for each baseline id it claims.
+- Not checked: the traceability script and the "Sources used" hashes other than the four in pack section 1.
