@@ -96,3 +96,15 @@ the waiver record `governance/decisions/WVR-PERF-01-speed-tests-end-to-end.md` n
   `test-strategy.md`, `nfr-verification-plan.md`, `threat-model.md`, `privacy-assessment.md`,
   `ring-fencing-residency.md`, `cost-model.md`, `checklists/spec-changes.md`, the G3 pack, and
   `docs/architecture/architecture.md` section 31 (S9, S10).
+
+# Impact of tasks gate feedback #1 — F-022
+
+- **Changed**: `plan.md` (constitution 1.6.0, P10 answer-key rule, P21 row, "P21 screen list"),
+  `contracts/issues-positions-ui.md` (design-system re-check), `test-strategy.md` (row T-PIC-01), `tasks.md` (answer-key
+  rule, named case kinds, T040, T027, T042, T065 edits, new T076 to T085), `traceability.md` (regenerated),
+  `analysis.md` (re-run; 0 critical), `implementation-notes.md` (new; open items).
+- **G3 documents needing re-approval** (not done by the author): `plan.md`, `contracts/issues-positions-ui.md`.
+  `test-strategy.md` is not on the G3 record's list. `tasks.md` goes back to G4.
+- **Not changed**: `spec.md`, `data-model.md`, the other contracts. The answer-key schema may need three optional fields
+  (OI-F022-TASKS-02); T021 adds them at implement.
+- **Open for the owner**: 85 tasks against the limit of 40 (OI-F022-TASKS-01).

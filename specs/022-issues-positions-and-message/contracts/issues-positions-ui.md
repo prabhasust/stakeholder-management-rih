@@ -1,9 +1,16 @@
 # UI contract: issue list and page, message library, position page (F-022)
 
-**Owner patterns**: the merged F-050 design system and modern theme (`specs/050-design-system-and-modern/`, the record
-page and list patterns F-014 uses; **Observed**: no `design-system.md` exists in this checkout); F-050 theme and
+**Owner patterns**: `design/design-system.md` (the design reference; P21), with the merged F-050 design system and modern
+theme (`specs/050-design-system-and-modern/`, the record page and list patterns F-014 uses). F-050 theme and
 components reused (`SensitivityBadge`, `StatusPill`, `Chip`, `MaskedValue`, `RecordPage`, `RecordHeader`, `RecordList`,
-`RecordForm`, `useSave`). Words are Year 8 and say what happened and what to do next (FR-025). Every status is an icon
+`RecordForm`, `useSave`). **Re-checked against `design/design-system.md` at tasks feedback 1 (Observed: the file exists)**:
+lists use §8 `Toolbar`, `FilterPills`/`FilterChips` and `CardGrid` or `DataTable`, with `Skeleton`, `EmptyState` and
+`ErrorState` for the loading, empty and error states; the record pages use the §12.1 header and two-column frame and the
+status words use `StatusPill`; the forms and dialogs follow §12.4 (label above the field, 44 px inputs, error under the
+field with an icon, a footer `ActionBar` with the secondary button then the navy primary, one primary per view); the
+colours, type sizes and spacing are tokens only (§13 rule 3). No new pattern is added; if the pictures show one is
+needed, it goes to the design reference first (§13 rule 2) and is recorded as a decision. The screens, viewports, themes and
+named states to be pictured are in `plan.md` "P21 screen list". Words are Year 8 and say what happened and what to do next (FR-025). Every status is an icon
 plus a word (`data-model.md` §7). The word "scope" never appears. Dates "27 Nov 2026", Canberra time.
 
 ## UI-01 Issue list (`/issues`; navigation item `issues` set `built: true`, CR-F022-06)

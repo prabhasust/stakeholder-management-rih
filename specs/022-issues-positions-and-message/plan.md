@@ -152,8 +152,8 @@ file); 7 new mock rules; 2 new tables; 12 CRs; FR-030's 10 case groups in the Lo
 
 ## Constitution Check
 
-*Gate before Phase 0; re-checked after Phase 1.* Every principle of `.specify/memory/constitution.md` 1.4.0
-(`973481983343`), mapped to its control in `governance/gates/gate-catalogue.yaml` 2.7.0 (`06b04dc70974`). "No
+*Gate before Phase 0; re-checked after Phase 1.* Every principle of `.specify/memory/constitution.md` **1.6.0**
+(`b181f3125d7d`; re-checked at tasks feedback 1, which adds P21 and the P10 answer-key rule), mapped to its control in `governance/gates/gate-catalogue.yaml` 2.7.0 (`06b04dc70974`). "No
 catalogue control" is stated where the catalogue has none.
 
 | Principle | Control(s) | How the plan meets it | Evidence | Status |
@@ -167,7 +167,7 @@ catalogue control" is stated where the catalogue has none.
 | P7 One access rule on every surface | GTE-RF-01 | RS-20 in the store + F-006 `draft_audience` on every route; every new surface in the ring-fencing pack and probe (CR-F022-09); fail closed (an unreadable audience or status = not shown); kept replies only after a fresh decision | `ring-fencing-residency.md`; T-FENCE-01, T-DRF-01 to -08 | **Condition**: simulated early warning only (P18); real evidence in sandbox after DEC-F022-05 |
 | P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | No opinion field; D12 drafted with four questions; FR-018 and SCK-08 keep the assistant to current approved wording; a person approves every version | `privacy-assessment.md`; T-ASK-01 | **Condition**: PA-1 and PA-4 decided (plan feedback 3); PA-2 (REG-004) open; E09 ran at feedback 3 and is **re-run on the changed assistant design** (CR-F022-04, -12) at the next pass; a named person reviews the generated wording before use (DEC-F022-14); sandbox check of the real assistant open |
 | P9 Data stays in Australia | GTE-RES-01 | No new component outside Australia; build-time writer under WVR-002 | "Processing location" | PASS. **Observed** 2026-12-08: `check_residency.py` "RESIDENCY CHECK PASSED: 0 region problem(s), 12 unrecorded location(s)"; SYS-006 is recorded, and none of the 12 is used by F-022 |
-| P10 Test first, synthetic, served when started | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | Every test fails first; data only from the generator; T-START-01 reaches all 25 operations through `startSystem()`; `served-contracts.ts` (CR-F022-10); probe runs every record door | `test-strategy.md` | PASS at plan; GTE-TEST-01 parity job `not_built` |
+| P10 Test first, synthetic, served when started | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | Every test fails first; data only from the generator; T-START-01 reaches all 25 operations through `startSystem()`; `served-contracts.ts` (CR-F022-10); probe runs every record door. **Answer-key rule (1.6.0)**: every test that checks seeded records takes its expected result from `message-library-answer-key.json` (SYN-KEY-06), counts the answer-key cases it ran and fails when the count is zero; the tasks name the case kinds each test reads (`tasks.md` "Answer-key rule") | `test-strategy.md` | PASS at plan; GTE-TEST-01 parity job `not_built` |
 | P11 Resilience and clear failure | No catalogue control | Approval all or nothing; `outcome_unknown` after a sent action; a partly linked issue lists what is missing; fixed messages per failure | "Performance and reliability"; T-CON-02 | PASS |
 | P12 Performance within budget | GTE-PERF-01 | Quick checks (T-SPEED-01), **store-call budgets per door (T-SPEED-02), a planted-delay case (T-SPEED-03) and the no-font check (T-SPEED-04)**: the four controls WVR-PERF-01 keeps inside every feature | `nfr-verification-plan.md`; `governance/decisions/WVR-PERF-01-speed-tests-end-to-end.md` | **Condition**: load runs at the end-to-end pass at F-036 G4 or 31 Mar 2027 (the waiver's expiry) |
 | P13 Accessibility | GTE-A11Y-01 | axe at three widths, keyboard walk-through, icon + word for every status | T-A11Y-01, T-KBD-01 | PASS at plan; catalogue control `not_built` |
@@ -178,8 +178,34 @@ catalogue control" is stated where the catalogue has none.
 | P18 Connector and mock for every backend | GTE-INT-01, -02, -03, -06 | CON-08 and the records mock change together (parity test T-CON-03); positions, versions, return reasons and the actions refused outside simulated mode until RS-20 to RS-24 and RS-26 exist in the real store, issue–interaction rows until RS-25 does (T-CON-04) | `contracts/record-store-delta.md` | PASS for simulated scope |
 | P19 Nothing leaves on its own | GTE-INT-04 | Nothing is sent; events only recorded for F-032 | — | PASS |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | Records only in Dataverse; no backend copy or cache | `data-model.md` | PASS |
+| P21 A screen is built when it is seen | No catalogue control (the constitution names G3 for the list and G5 for the pictures) | Every screen F-022 adds or changes follows `design/design-system.md` (reused §8 components and §12.4 form pattern; no new pattern is added). The screens, viewports, themes and named states are listed in "P21 screen list" below. Pictures come from the started system (`npm run start:local`, simulated mode), each is compared with the design reference, and each difference is fixed or recorded as a decision | "P21 screen list"; `contracts/issues-positions-ui.md` (re-checked against `design/design-system.md`); picture tasks T076 to T084 and comparison task T085 in `tasks.md` | PASS for the list at plan; pictures and comparison are G5 evidence |
 
-**Post-design re-check**: no breach found; no waiver needed (no F13). Conditions, not passes: P7, P8, P12. **Not run**:
+### P21 screen list (constitution 1.6.0, P21)
+
+**Viewports**: 1280, 1024 and 375 px wide (the sizes the tasks-gate reviewer named). *Reviewer note*: `design/design-system.md`
+§11 names 1440 × 900 and 390 × 844, with 1024 × 768 as a sanity pass. We use the reviewer's three widths; the
+comparison task (T085) records any difference this makes as a decision, and no check is moved to another size to pass.
+**Themes**: light at all three viewports; dark and contrast at 1280 and 375 (design-system §11 captures the list and
+panel in dark and contrast, and 1024 is the sanity width). **Named states** are listed per screen. All pictures are taken
+as a seeded user from the pack, in simulated mode, from the started system.
+
+| # | Screen (test id) | Route / where | Named states pictured |
+|---|---|---|---|
+| S1 | Issue list (`issue-list`) | `/issues` | loaded (cards with type chip, status, owner, badge); loading; empty (no issues yet); no match (filters set); error with Try again; Closed issue in the list |
+| S2 | Issue page (`issue-page`) | `/issues/{id}` | Open; Closed; no linked position ("No approved version yet"); position linked only in a draft ("Proposed, not approved"); some people not linked (message and Try again); state of play masked; loading; error; not found |
+| S3 | Issue form (`IssueForm`, new and edit) | New issue and Edit on S1 and S2 | empty; required field missing (error under the field with icon); state-of-play hint; saving; conflict (412, "Someone changed this first") |
+| S4 | Link dialog (`LinkDialog`) | Link on S2 and S5 | open; no role chosen (error); `role_side_mismatch`; link target not found; large meeting (more than nine people) |
+| S5 | Message library (`library`) | `/positions` | loaded (cards with status, review date, badge); "Draft v4 in progress" and "v4 in review" markers (audience only); Review overdue; loading; empty; no match; error; Discarded filter |
+| S6 | Position page (`position-page`) | `/positions/{id}` | Approved with history; Approved with a Draft in progress (audience); In review, not approved (audience); never-approved Draft; returned with comment (owner and authors); Retired; Discarded (owner, New version offered); blocked message; blocked message with the discard offer; loading; error; not found; the approved mark and the badge side by side |
+| S7 | Version editor (`VersionEditor`) | on S6 | new blank draft; editing a draft; required field missing; saving; `version_locked` message; `content_changed` message |
+| S8 | Decision dialog (`DecisionDialog`) | Approve, Return and Return to draft on S6 | Approve (named approver); Return with no comment (error); Return to draft (owner, approver ineligible); refusal `own_draft`; refusal `not_named_approver`; store busy or unavailable |
+| S9 | Linked-issues section of the person and organisation pages (F-014, CR-F022-05) | `/people/{id}`, `/organisations/{id}` | with issues (type chip, status, state of play); none; state of play masked; loading; error |
+
+**G3 documents that need re-approval after this change** (a person or the delegate re-approves them; the author does
+not): `plan.md` (this section, the P10 and P21 rows and the constitution version) and
+`contracts/issues-positions-ui.md` (re-checked against `design/design-system.md`). `tasks.md` is a G4 document.
+
+**Post-design re-check**: no breach found; no waiver needed (no F13). Conditions, not passes: P7, P8, P12; P21 pictures and comparison are G5 evidence. **Not run**:
 P5 contract lint (DEC-F022-06). Run and passed: the contract parse, `check_gate.py --gate G2` and `--baseline`,
 `check_residency.py` (**Observed** 2026-12-08). The contract parse of the new `record-store-f022.openapi.yaml` is
 **not run** at feedback 3 (the sandbox here gave no way to run the reader); T-CTR-01 does it first at implement.
@@ -557,7 +583,8 @@ No constitution violation; nothing to justify.
 | `specs/006-access-model/data-model.md` | merged F-006, F-019 | `1d172b750967` |
 | `specs/006-access-model/contracts/access-bff.openapi.yaml` | 1.1.0 | `a3ddef152635` |
 | `governance/approvals/022-issues-positions-and-message/G2.yaml` | 2026-12-08 | `4f4449cbe114` |
-| `.specify/memory/constitution.md` | 1.4.0 | `973481983343` |
+| `.specify/memory/constitution.md` | 1.6.0 | `b181f3125d7d` |
+| `design/design-system.md` | version 2 with section 0 (theme version 3) | `0097c4b8a628` |
 | `docs/architecture/architecture.md` | before this change | `771d4b5c764b` |
 | `governance/baseline/BASELINE-MANIFEST.md` | decisions 1 to 6 | `11ac1faacfb9` |
 | `governance/baseline/business-intent.md` | 1.0 | `4062d4989d2c` |

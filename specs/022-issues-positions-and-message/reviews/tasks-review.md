@@ -1,32 +1,54 @@
 # Independent review: tasks gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 2
+Blocking findings: 0
 
-Reviewed `tasks.md` (75 tasks) and `analysis.md` against E05 and the tasks/analyze items of `prompts/author-self-check.md`. Relied on the G3 record: `check_gate.py --feature 022 --gate G3` → GATE CHECK PASSED (**Observed**). G4 not checked (gate under review). Constitution on this branch is 1.6.0 (header L61), checked directly.
+Reviewed `tasks.md` (85 tasks), `analysis.md`, `implementation-notes.md`, `plan.md` Constitution Check and "P21 screen list", and `test-strategy.md` T-PIC-01 against E05 and the tasks and analyze items of `prompts/author-self-check.md`. Constitution is 1.6.0.
+
+**Stale approvals (first item).** `check_gate.py --feature 022 --gate G3` → GATE CHECK FAILED, STALE for exactly two files: `plan.md` and `contracts/issues-positions-ui.md` (**Observed**). Tasks feedback 1 told the author to change both (P21 list, constitution 1.6.0). A person or the delegate re-approves them. `test-strategy.md` (T-PIC-01 row) and `nfr-verification-plan.md` are not in the G3 record's list; `tasks.md` Sources already says so. G4 was not checked (gate under review).
+`check_traceability.py --feature 022 --stage tasks` → TRACEABILITY PASSED, 0 requirements without tasks, 0 unknown IDs. `grep -c "^- \[ \] T"` → 85 (**Observed**).
+
+## Earlier findings (pass 1)
+| Finding | State |
+|---|---|
+| Blocking 1: P21 not met | **Fixed.** `plan.md` has a P21 row and a screen list (S1 to S9, viewports 1280/1024/375, themes, named states). Picture tasks T076 to T084 and comparison task T085 sit after T064, run on `startSystem()`, which uses the same `startLocalSystem` as `npm run start:local` (`tests/helpers/started-system.ts` header). Needs the G3 re-approval above. |
+| Blocking 2: P10 answer-key rule | **Fixed.** "Rules that apply to every task" now has the count-and-fail-on-zero rule and names the case kinds. The kinds match the schema enum (`message-library-answer-key.schema.json` L45). The listed tasks (T026, T035, T040, T041, T042, T046, T050, T052, T053) read expected values from cases, and T021 writes them. |
+| Blocking 3: analysis says Blocked | **Fixed.** `analysis.md` shows 0 critical and no Blocked. |
+| Worth fixing: constitution 1.5.0 / 1.4.0 | Fixed (1.6.0 in both). |
+| T040 open-Draft and neither-owner-nor-author cases | Fixed. |
+| T027 / T042 service identity list | Fixed (F-006 `plan.md` P6 and `role-rights-copy.ts`; fails on empty). |
+| T065 "Year 8" measure | Fixed (Flesch-Kincaid grade ≤ 8 per message; whole screens stay a manual G5 item). |
+| UI contract "no design-system.md" | Fixed. |
+| "Observed in this session" wording | Fixed (L10 to 13 say the G3 run was not repeated). |
 
 ## Blocking
-- `tasks.md` (whole file; Rules section L42–66; T034, T039, T049, T066) and `plan.md` Constitution Check: **P21 (constitution L216–237) is not met.** F-022 adds four screens, two dialogs and a version editor and changes F-014's linked-records section. P21 says a screen is built only when pictures of the started system, at the viewports, themes and named states the plan lists, are compared with `design/design-system.md`. The plan has no P21 row and lists no screens, viewports, themes or states (grep for P21, screenshot and viewport in plan.md: no hits). No task takes or compares pictures; T065 runs axe and keyboard checks only. The amendment log (L343) names G3 for the list and G5 for the evidence, so tasks written now would let a screen pass its tests with no picture check. I confirmed `analysis.md` C1. Fix: first revise `plan.md` to add the P21 row and the screens × viewports (1280, 1024, 375) × themes × named states list, and have a person re-approve G3. Then add a picture task per screen, after T064 so it runs on the started system (for example `tests/e2e/f022-screenshots.spec.ts`), and a comparison record in `implementation-notes.md`. Each difference must be fixed or recorded as a decision.
-- `tasks.md` L51 and the seeded-record test tasks T026, T035, T040, T041, T042, T046, T050, T052, T053: **P10's answer-key rule (constitution L165–167, amended 1.6.0, whose gate is "G4 (tasks name the answer-key cases)") is not applied.** L51 says tests compare with the answer key. No task says the test counts the answer-key cases it ran and fails when the count is zero. Several tasks put expected values in the task text instead of naming answer-key cases: T041 (approval numbers, review date), T050 ("the retired one and the future-dated one do not"), T052 and T053 (who sees each draft), T042 (tamper outcomes) and T046 (step 7 end state). Fix: add the count-and-fail-on-zero rule to "Rules that apply to every task". Name the answer-key case kinds each listed test task reads. Confirms `analysis.md` C2.
-- `analysis.md` L1 and L74: the analysis report itself says **Blocked** with 2 critical issues, and its own next actions are to revise the plan and tasks and re-run analyze. The tasks have not been revised since. The two blocking items above are those same two issues. A person must not approve G4 on a report that says Blocked. Fix: after the two fixes above, re-run analyze so it shows 0 critical.
+None. The two pass-1 blockers are fixed, and the fixes introduced nothing that would build the wrong thing or weaken a control.
 
 ## Worth fixing
-- `tasks.md` L340 says constitution "1.5.0 on this branch" (it is 1.6.0), and `plan.md` L155 cites 1.4.0. Correct the Sources row and re-run the plan's Constitution Check against 1.6.0 (analysis I1).
-- T040 (and test-strategy T-APR-10): `spec.md` Story 3 sc. 18 and plan DEC-F022-01 item 2 say a change of title, type or issue goes into an already-open Draft (owner or author only). T040 tests only the "new Draft" case and the In-review refusal. Add the open-Draft case and the refusal for a user who is neither owner nor author (analysis I3).
-- T027 and T042 (also spec FR-009 and SC-004): "each listed service identity" has no named source. A test cannot cover every identity without the list. Name where the list lives (F-006's register or the role-rights copy) in both tasks (analysis U1).
-- T065: "the screen words read at about Year 8" has no measure, so the check cannot fail repeatably. Name the measure or make it a manual G5 review item (analysis A2).
-- `contracts/issues-positions-ui.md` L3–4 says no `design-system.md` exists. `design/design-system.md` exists. Re-check the UI contract against it as part of the P21 fix (analysis I2).
-- `tasks.md` L10–12 and L40 say "Observed in this session" about earlier runs. Keep that label only for runs this session shows, or refresh the evidence when tasks are revised.
+- `tasks.md` T076 to T084: nine tasks are marked `[P]` but all edit one file, `tests/e2e/f022-screenshots.spec.ts`. Rule L42 defines `[P]` as different files. Drop `[P]` or give each screen its own spec file.
+- `tasks.md` T076 to T084: "failing first" is weak. A picture test passes as soon as the screens exist, which they do after Phases 4 to 6. State the first failing run honestly (the file or a state is missing), or have the first run fail on a state not yet reachable. Record what was seen.
+- `tasks.md` T066 and T068 run after T085. A fix to a screen after the comparison makes the pictures stale, and P21 counts a screen as built from pictures of the screen as it ships. Add to T066 and T068 (or T074): re-run `f022-screenshots.spec.ts` and update the T085 table when any picture changed.
+- `tasks.md` T021 says the schema fields are added "through T002's route", but T002 runs in Phase 1 and fixes T001 findings only. Name the route plainly: T021 edits the contract file and lists it for re-approval. T020's answer-key tests are written before T021 adds the fields, so say which of them wait for T021.
+- Task count: 85 against a limit of 40. The coordinator ruling (DLG-001) was applied and OI-F022-TASKS-01 records the reason. Not blocking, but the owner must accept 85 or choose scope to move when approving. See the table below.
+- `plan.md` P21 row: "No catalogue control" is true, but the row's evidence is "PASS for the list at plan" for a list a person has not yet re-approved. Mark it "pending G3 re-approval".
+
+## Assumed defaults and decisions for the approver
+| Item | Where | Note |
+|---|---|---|
+| 85 tasks (limit 40), no split, no dropped scope | OI-F022-TASKS-01 | Owner decides to accept or move scope. |
+| Picture widths 1280, 1024, 375 differ from design-system §11 (1440, 390, 1024) | OI-F022-TASKS-03, plan P21 | Recorded as a decision at T085. Does not weaken P21: no check is moved to pass. |
+| Optional answer-key fields (version number, next review date, identity) | OI-F022-TASKS-02 | Contract file change, re-approved at the code gate. |
+| Reading level checked by grade formula, whole screens manual at G5 | OI-F022-TASKS-04 | Acceptable. |
 
 ## Checked and found sound
-- Test-first order: every build task has a test task with a lower number (Dependencies section agrees with the task list). Test tasks state what a caller observes (replies, refusals, counts), not "the function exists".
-- E05 check 1: every FR, NFR and SC has a test task in the Coverage table; `traceability.md` reports 0 requirements without tasks and 0 unknown IDs.
-- E05 checks 2, 3 and 4: no skipped or weakened tests. Unhappy paths are covered (faults, `log_unavailable`, `outcome_unknown`, 409 reasons, 412, input limits, no-delete). The refusal and the grant are both tested (T014, T040–T042, T053, T059).
-- E05 check 5: connector contract, five fault types (T012), mode refusal outside simulated mode, request-id passthrough and the nothing-lost-on-failure cases are covered.
-- E05 check 6: synthetic data only, built from the generator, with no hand-written fixtures (L52–54); safety check SAF-F022-01 in T020 and T022.
-- E05 check 7: sandbox-only checks are listed in T071 for a person; no connector goes live.
-- No task writes a human-owned file. CI is under `pipeline/proposed/` (T069), the plan documents T071 and T072 touch are listed for re-approval, and `tasks.md` is changed only by ticking boxes (L65). No new packages (L59).
-- Each task names its requirement IDs, files and test. Commit format and parallel and dependency lists match the task numbers.
-- Served-when-started (P10): T063, T064 and T004 cover the start path and probe.
-- Assumed defaults for the approver: PA-1, PA-4, DEC-F022-12 and others are accepted in the G3 notes; none contradicts a source.
+- Test-first order: every build task has a test task with a lower number, and the Dependencies section agrees. T065 follows T085; T074 follows T073.
+- E05 check 1: every FR, NFR and SC is in the Coverage table with a test task; test tasks state what a caller observes (replies, refusals, counts, end states).
+- E05 checks 2 to 4: no skipped or weakened tests; unhappy paths and the refusal beside each grant are covered (T014, T040 to T042, T053, T059).
+- E05 check 5: contract tests, five fault types (T012), mode refusal, request-id passthrough, and nothing lost on failure (`log_unavailable`, `outcome_unknown`).
+- E05 check 6: synthetic data only, from the generator, with no hand-written fixtures; the safety check is in T020 and T022.
+- E05 check 7: sandbox-only checks are listed for a person (T071); no connector goes live.
+- No task writes a human-owned file. CI goes under `pipeline/proposed/` (T069). `tasks.md` is changed only by ticking boxes; notes are in `implementation-notes.md`. No new packages.
+- Each task names requirement IDs, files and a test. Commit format, parallel list and dependency list match the numbers.
+- Served-when-started (P10): T004, T063, T064.
+- Human-owned files: `git diff HEAD --stat` over `design`, `governance`, `prompts` and `AGENTS.md` shows no change by the run.
