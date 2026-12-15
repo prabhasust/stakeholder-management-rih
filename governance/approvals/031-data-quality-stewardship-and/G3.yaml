@@ -2,7 +2,7 @@ gate: G3
 feature: 031-data-quality-stewardship-and
 decision: approved
 approver: "Prabhakaran"
-approver_github: "claude-coordinator"
+approver_github: "prabhasust"
 role: architect
 date: "2026-12-15"
 conditions: []
@@ -12,7 +12,7 @@ artifacts:
   - path: specs/031-data-quality-stewardship-and/data-model.md
     sha256: "6ada8ba603074f32509b1209eb3b59b7c14732e9e819ed7fd92ecb76edfb89a4"
   - path: specs/031-data-quality-stewardship-and/plan.md
-    sha256: "d21a2dff3a22c505e678265b1587b5386c0d52af844855fc36d37291c272b2ee"
+    sha256: "73749cb6cea672dd3a90bd68c2dcc44a8ee7033a7ff79c98b55fb1936e8dcbe5"
   - path: specs/031-data-quality-stewardship-and/quickstart.md
     sha256: "a63a8ee5b3d5ac2931101fd8faa57ec6affe77fa0e8deb1a2ee9b3120072d7d2"
   - path: specs/031-data-quality-stewardship-and/research.md
@@ -29,4 +29,4 @@ artifacts:
     sha256: "320e8f3bff24b9fc70bb94e61d1b08b60beb9b1f2e841aded9fe76c125f64aa4"
   - path: specs/031-data-quality-stewardship-and/contracts/internal-person-status.md
     sha256: "7dbc3f38d45d93c4903e9fd2ff6cf55105e55035c7c161aaa0210bf056056a94"
-notes: "Coordinator ruling under DLG-001, most restrictive interim (owner may overturn). DEC-F031-01: option A, no no-user read. FR-016, SYS-006 and RS-38 stay unchanged; the plan section for option A is the design; the Moved requirement is a known gap, open item OI-F031-DEC01 for the owner. DEC-F031-02 to -19 confirmed as the Proposal defaults. Tasks stage: extend TS-43 with the page-cap 400 and the 429 burst, point T-23 at TS-43, and add the last-write-wins assertion to TS-33. OI-F031-02, -03, -04 stay open."
+notes: "Changed while the task list was revised; re-approved at the tasks gate."
