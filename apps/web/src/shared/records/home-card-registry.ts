@@ -66,10 +66,12 @@ export interface HomeWaiting {
   href: string;
   /** The first few waiting items, newest first, each opening its review. */
   items: HomeWaitingItem[];
+  /** Dismisses one waiting item by its id, from Home (owner, 15 Dec 2026). Left out when Home may not dismiss. */
+  dismiss?: (id: string) => Promise<void>;
 }
 
 /** One waiting item: its title, the kind of source with its icon, when it came, and any marks in words. */
-export interface HomeWaitingItem { title: string; href: string; kindWord: string; icon: IconName; date: string; marks: string[] }
+export interface HomeWaitingItem { id: string; title: string; href: string; kindWord: string; icon: IconName; date: string; marks: string[] }
 export type HomeWaitingLoad = () => Promise<HomeWaiting | undefined>;
 
 const MAX_ITEMS_PER_ROW = 5;

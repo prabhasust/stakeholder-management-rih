@@ -38,8 +38,6 @@ export const TRUST_CHECKED_SHORT_WORDS: Record<keyof typeof TRUST_CHECKED_WORDS,
   entered: "Entered",
   "not-checked": "Unchecked",
 };
-/** Who can see the record is a whole sentence from the settings; Home says this word and keeps the sentence for hover. */
-export const TRUST_WHO_CAN_SEE_SHORT_WORD = "Access";
 /** The name of the strip's region, for a screen reader. */
 export const TRUST_STRIP_NAME = "About this record";
 /** The sensitivity word for a record that is not sensitive. */

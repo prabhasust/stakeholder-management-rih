@@ -14,6 +14,7 @@ import { formatDateTime } from "../../../../shared/format/date-time";
 import { greetingOf } from "./greeting";
 import { HomePage } from "./HomePage";
 import { HomeWaitingCard } from "./HomeRowCards";
+import { countByWeek, scaleTop } from "./HomeTrend";
 
 const trust: TrustFacts = { whoCanSee: "Your team", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] };
 const type = (name: string) => ({ id: "7b0b6f2e-1c1a-4f55-9a51-2f8b1f0d9c01", name });
@@ -70,7 +71,7 @@ describe("tiles", () => {
 });
 
 describe("rows with nothing registered", () => {
-  // Each block's header says its area in a small word above the title (the list-view look, owner 16 Dec 2026).
+  // Each block's header says its area in a small word above the title (the list-view look, owner 15 Dec 2026).
   it.each([
     ["Needs your attention", "Relationships", "Overdue items and records due for review will appear here."],
     ["Recent interactions", "Interactions", "Your recent interactions with stakeholders will appear here."],
@@ -92,7 +93,7 @@ describe("rows with nothing registered", () => {
 describe("To confirm lists the waiting capture items", () => {
   // Owner, 15 Dec 2026: the block lists the first waiting items like the other rows, with the count of all of them.
   const waitingItem = (n: number) => ({
-    title: `Captured email ${n}`, href: `/capture-inbox/00000000-0000-4000-8000-00000000000${n}`, kindWord: "Email", icon: "email" as const,
+    id: `00000000-0000-4000-8000-00000000000${n}`, title: `Captured email ${n}`, href: `/capture-inbox/00000000-0000-4000-8000-00000000000${n}`, kindWord: "Email", icon: "email" as const,
     date: new Date(Date.now() - n * 60 * 60 * 1000).toISOString(), marks: n === 1 ? ["Automatic reply"] : [],
   });
 
@@ -110,6 +111,24 @@ describe("To confirm lists the waiting capture items", () => {
     expect(block.textContent).toContain("19 items · Showing 5");
   });
 
+  it("dismisses an item only after the user says yes, and drops it from the list and the count", async () => {
+    // Owner, 15 Dec 2026: each waiting item has Confirm, which opens its review, and Dismiss, which asks first.
+    const dismiss = vi.fn(async () => {});
+    const load = async () => ({ total: 3, atLeast: false, linkWords: "Open capture inbox", href: "/capture-inbox", items: [1, 2, 3].map(waitingItem), dismiss });
+    render(<HomeWaitingCard load={load} />);
+    const block = await screen.findByRole("region", { name: "To confirm" });
+    await within(block).findByRole("link", { name: "Captured email 1" });
+    expect(within(block).getByRole("link", { name: "Confirm Captured email 1" }).getAttribute("href")).toBe("/capture-inbox/00000000-0000-4000-8000-000000000001");
+    fireEvent.click(within(block).getByRole("button", { name: "Dismiss Captured email 1" }));
+    expect(dismiss).not.toHaveBeenCalled();
+    fireEvent.click(within(block).getByRole("button", { name: "Keep" }));
+    fireEvent.click(within(block).getByRole("button", { name: "Dismiss Captured email 1" }));
+    fireEvent.click(within(block).getByRole("button", { name: "Yes, dismiss" }));
+    await within(block).findByText(/^2 items/);
+    expect(dismiss).toHaveBeenCalledWith("00000000-0000-4000-8000-000000000001");
+    expect(within(block).queryByRole("link", { name: "Captured email 1" })).toBeNull();
+  });
+
   it("shows the empty sentence and no count when nothing is waiting", async () => {
     render(<HomeWaitingCard load={async () => undefined} />);
     const block = await screen.findByRole("region", { name: "To confirm" });
@@ -119,7 +138,7 @@ describe("To confirm lists the waiting capture items", () => {
 });
 
 describe("the first two entries and the arrow", () => {
-  // Owner, 16 Dec 2026: a block shows two entries; the arrow at its top right opens the rest, and is there only when
+  // Owner, 15 Dec 2026: a block shows two entries; the arrow at its top right opens the rest, and is there only when
   // there are more than two.
   const items = (count: number) => Array.from({ length: count }, (_, index) => ({ title: `Item ${index + 1}`, href: `/stakeholders?item=${index}`, trust }));
   const registerDueSoon = (count: number) => removers.push(registerHomeCard({ row: "due-soon", id: "arrow-card", load: async () => items(count) }));
@@ -164,17 +183,29 @@ describe("a registered card", () => {
     expect(card("Due soon").textContent).toContain("Your team");
   });
 
-  it("says the trust facts in short words beside icons, with the full words on hover and for a screen reader", async () => {
-    // Owner, 15 Dec 2026: "Entered in the hub" becomes "Hub", and so on; the full words are kept.
+  it("shows usual trust facts as icons alone, with the full words on hover and for a screen reader", async () => {
+    // Owner, 15 Dec 2026: a usual value is its icon alone; a word shows only where a record differs.
     removers.push(registerHomeCard({ row: "due-soon", id: "test-card", load: async () => [{ title: "Send the pack", href: "/stakeholders", sensitivity: "general", trust }] }));
     await renderHome();
     await within(card("Due soon")).findByRole("link", { name: "Send the pack" });
     const facts = within(card("Due soon")).getByRole("region", { name: "About this record" });
     const source = facts.querySelector("[data-trust-part='source'] .home-fact")!;
     expect(source.getAttribute("title")).toBe("Entered in the hub");
-    expect(within(source as HTMLElement).getByText("Hub").getAttribute("aria-hidden")).toBe("true");
+    expect(within(source as HTMLElement).getByText("Entered in the hub").classList).toContain("visually-hidden");
     expect(facts.querySelector("[data-trust-part='who-can-see']")?.getAttribute("title")).toBe("Your team");
-    expect(facts.querySelector("[data-trust-part='checked']")?.textContent).toContain("Entered");
+    expect(facts.querySelector("[data-trust-part='sensitivity']")?.getAttribute("title")).toBe("General");
+    expect(facts.querySelector(":scope > [aria-hidden='true']")).toBeNull();
+  });
+
+  it("says a fact in a short word where the record differs from the usual", async () => {
+    const unusual = { ...trust, source: "email" as const, checked: "not-checked" as const, unverified: true };
+    removers.push(registerHomeCard({ row: "due-soon", id: "test-card", load: async () => [{ title: "Send the pack", href: "/stakeholders", sensitivity: "general", trust: unusual }] }));
+    await renderHome();
+    await within(card("Due soon")).findByRole("link", { name: "Send the pack" });
+    const facts = within(card("Due soon")).getByRole("region", { name: "About this record" });
+    expect(within(facts).getByText("Email").getAttribute("aria-hidden")).toBe("true");
+    expect(within(facts).getByText("Unchecked").getAttribute("aria-hidden")).toBe("true");
+    expect(facts.textContent).toContain("Unverified");
   });
 
   it("draws nothing and no text for a refused read, so the empty sentence stays", async () => {
@@ -206,17 +237,19 @@ describe("a registered card", () => {
   const riskCells = (count: number) => scale.flatMap((likelihood) => scale.map((consequence) => ({ likelihood, consequence, count, bandWord: "Medium", tone: "cooling" as const })));
   const registerRisks = (count: number) => removers.push(registerHomeCard({ row: "open-risks", id: "risks", load: async () => ({ cells: riskCells(count), href: "/risks", notes: [] }) }));
 
-  it("draws the 5 by 5 risk grid with count, band and colour in each cell, and a link to the register", async () => {
+  it("draws the 5 by 5 risk grid with count and colour in each cell, the bands in a key, and a link to the register", async () => {
     registerRisks(1);
     await renderHome();
     const risks = card("Open risks");
     await within(risks).findByText("Likelihood 1, consequence 5: 1 risk, Medium");
-    const cells = within(risks).getAllByRole("listitem");
+    const cells = within(risks).getAllByRole("listitem").filter((item) => item.classList.contains("risk-cell"));
     expect(cells).toHaveLength(25);
     // Likelihood runs across and consequence up, so the first cell is likelihood 1, consequence 5.
     expect(cells[0].textContent).toContain("Likelihood 1, consequence 5");
     expect(cells[0].classList).toContain("home-tone-cooling");
-    expect(within(cells[0]).getByText("Medium").getAttribute("aria-hidden")).toBe("true");
+    // Owner, 15 Dec 2026: the band word is said once, in the key, not in every cell.
+    expect(within(cells[0]).queryByText("Medium")).toBeNull();
+    expect(within(within(risks).getByRole("list", { name: "Key" })).getByText("Medium")).toBeTruthy();
     expect(within(risks).getByRole("link", { name: "Open the risk register" }).getAttribute("href")).toBe("/risks");
   });
 
@@ -230,14 +263,15 @@ describe("a registered card", () => {
 });
 
 describe("the counts", () => {
-  it("shows the stat strip and both charts in words with percentages and totals, from one read", async () => {
+  it("shows the register numbers and both rings with a key in words, percentages and totals, from one read", async () => {
     const read = await renderHome();
-    await within(card("Stakeholders by organisation type")).findByText("Total 4");
+    await within(card("Stakeholders by organisation type")).findByText("Office");
+    expect(card("Stakeholders by organisation type").textContent).toContain("Total 4");
     expect(card("Stakeholders by organisation type").textContent).toContain("Office3 (75%)");
     expect(card("Stakeholders by organisation type").textContent).toContain("No type set1 (25%)");
     expect(card("Organisations by type").textContent).toContain("Total 2");
     expect(screen.getByTestId("kpi-strip").textContent).toBe("Stakeholders4Organisations2");
-    // One white bordered card holds the strip (design-system.md 8).
+    // The numbers sit in the top panel, a white bordered card (design-system.md 8; owner, 15 Dec 2026).
     expect(screen.getByTestId("kpi-strip").closest(".theme-card")).not.toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
   });
@@ -304,6 +338,29 @@ describe("Recent interactions and Upcoming engagement", () => {
     expect(upcoming.getAttribute("href")).toBe("/interactions/00000000-0000-4000-8000-0000000000c2");
     expect(within(card("Upcoming engagement")).getByText(formatDateTime(AHEAD))).toBeTruthy();
     expect(within(card("Upcoming engagement")).queryByText("Your next meetings with stakeholders will appear here.")).toBeNull();
-    expect(listRecords).toHaveBeenCalledTimes(1);
+    // One read feeds both cards; the trend panel reads only the dates, with its own query.
+    expect(listRecords.mock.calls.filter((call) => (call as unknown[])[1] !== undefined && ((call as unknown[])[1] as { fields: string[] }).fields.includes("subject"))).toHaveLength(1);
+  });
+});
+
+describe("the weekly trend", () => {
+  it("counts the past interactions into 13 weeks ending this week, leaving out later and older ones", () => {
+    const now = new Date(2026, 11, 16, 12);
+    const weeks = countByWeek([
+      new Date(2026, 11, 15, 9).toISOString(),
+      new Date(2026, 11, 14, 9).toISOString(),
+      new Date(2026, 11, 13, 9).toISOString(),
+      new Date(2026, 11, 20, 9).toISOString(),
+      new Date(2026, 5, 1, 9).toISOString(),
+    ], now);
+    expect(weeks).toHaveLength(13);
+    expect(weeks[12].start.getDay()).toBe(1);
+    expect(weeks[12].count).toBe(2);
+    expect(weeks[11].count).toBe(1);
+    expect(weeks.reduce((sum, week) => sum + week.count, 0)).toBe(3);
+  });
+
+  it.each([[0, 4], [3, 4], [10, 12], [21, 24], [55, 60]])("puts the scale for a largest week of %i at %i, in four whole steps", (most, top) => {
+    expect(scaleTop(most)).toBe(top);
   });
 });

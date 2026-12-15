@@ -1,7 +1,7 @@
-// One block of Home in the list-view look the owner chose on 16 Dec 2026: a header band with a solid icon tile, the
-// area's word over the block's title and a line with how many entries it holds; on the right any link to the full list
-// and a small arrow. A block shows its first two entries. The arrow is there only when it holds more, and opens the rest
-// and closes them again. The block draws no entry itself: `children` is told how many to show.
+// One block of Home in the list-view look the owner chose on 15 Dec 2026: a header band with a solid icon tile, the
+// area word and the count over the block title, and a small arrow on the right; at the foot, any link to the full
+// list. A block shows its first two entries. The arrow is there only when it holds more, and opens the rest and closes
+// them again. The block draws no entry itself: `children` is told how many to show.
 import { useId, useState, type ReactNode } from "react";
 import { Icon } from "../../../../shared/components/Icon";
 import type { IconName } from "../../../../shared/components/icon-name";
@@ -25,6 +25,13 @@ interface HomeBlockProps {
   /** A link to the full list, on the right of the header. */
   seeAll?: { href: string; words: string };
   testId?: string;
+  /**
+   * The sentence of a block that has nothing to show. The block is then one slim line: its tile, title and this
+   * sentence, with no body (owner, 15 Dec 2026), and Home moves it to the end of the grid.
+   */
+  emptyText?: string;
+  /** "wide" spans two of Home's three columns, for the trend chart. */
+  size?: "wide";
   /** Draws the body, given how many entries to show. */
   children: (shown: number) => ReactNode;
 }
@@ -34,7 +41,7 @@ function countWords(count: number, atLeast = false): string {
   return count === 1 && !atLeast ? "1 item" : `${number} items`;
 }
 
-export function HomeBlock({ title, area, icon, entryCount, total, seeAll, testId, children }: HomeBlockProps) {
+export function HomeBlock({ title, area, icon, entryCount, total, seeAll, testId, emptyText, size, children }: HomeBlockProps) {
   const headingId = useId();
   const bodyId = useId();
   const [open, setOpen] = useState(false);
@@ -45,8 +52,19 @@ export function HomeBlock({ title, area, icon, entryCount, total, seeAll, testId
   // "5 items · Showing 2", or for a block holding the first few of many, "19 items · Showing 5" once opened.
   const meta = count === 0 ? "" : `${countWords(allCount, total?.atLeast)}${shown < allCount || total?.atLeast ? ` · Showing ${shown}` : ""}`;
   const openWords = total === undefined ? `Show all ${count} in ${title}` : `Show ${count} in ${title}`;
+  if (emptyText !== undefined) {
+    return (
+      <section className="theme-card home-block home-block-empty" data-testid={testId} aria-labelledby={headingId}>
+        <span className="home-block-tile" aria-hidden="true"><Icon name={icon} /></span>
+        {/* The area word stays for a screen reader; on screen the line is the title and the sentence. */}
+        <p className="visually-hidden">{area}</p>
+        <h2 id={headingId} className="home-block-title">{title}</h2>
+        <p className="home-block-empty-text">{emptyText}</p>
+      </section>
+    );
+  }
   return (
-    <section className="theme-card home-block" data-testid={testId} aria-labelledby={headingId}>
+    <section className={`theme-card home-block${size === "wide" ? " home-block-wide" : ""}`} data-testid={testId} aria-labelledby={headingId}>
       <div className="home-block-header">
         <span className="home-block-tile" aria-hidden="true"><Icon name={icon} /></span>
         <div className="home-block-heading">
@@ -56,7 +74,6 @@ export function HomeBlock({ title, area, icon, entryCount, total, seeAll, testId
         {/* The count sits in the middle of the band, between the title and the links, so the band stays two lines high. */}
         <p className="home-block-meta">{meta}</p>
         <div className="home-block-actions">
-          {seeAll !== undefined && count > 0 && <InAppLink path={seeAll.href}>{seeAll.words}</InAppLink>}
           {hasMore && (
             <button
               type="button"
@@ -72,6 +89,8 @@ export function HomeBlock({ title, area, icon, entryCount, total, seeAll, testId
         </div>
       </div>
       <div id={bodyId} className="home-block-body">{children(shown)}</div>
+      {/* The way to the full list sits at the foot of the block, so the band keeps room for the count. */}
+      {seeAll !== undefined && count > 0 && <p className="home-block-footer"><InAppLink path={seeAll.href}>{seeAll.words}</InAppLink></p>}
     </section>
   );
 }
