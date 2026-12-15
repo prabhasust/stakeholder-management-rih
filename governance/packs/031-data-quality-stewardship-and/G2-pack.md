@@ -1,105 +1,100 @@
-Needs input
+Ready for review
 
 # G2 pack — F-031 Data quality, stewardship and weekly digest — prepared by agent for human review
 
-Addressed to the product owner (Q1 and Q2 also to the security lead, Q1 also to the compliance owner; one person under waiver WVR-001). Revision 1, written at the specify stage on 2026-12-08 with no person available.
+Addressed to the product owner (also security lead and compliance owner, one person under waiver WVR-001). Revision 2, 2026-12-08, after spec gate feedback 1.
 
 ## 1. What you are approving
 
 | File | SHA-256 |
 |---|---|
-| `specs/031-data-quality-stewardship-and/spec.md` | `a47a159cc0822920ae3e6f61892f89056411cf6e015cb13d0193555f91fa671a` |
-| `specs/031-data-quality-stewardship-and/checklists/requirements.md` | `ac2f5f26457beb29608449611438ee64ef808a83463749c0775836f2b61252a6` |
-| `specs/031-data-quality-stewardship-and/clarifications-pending.md` | `bc0d6fdf1c6f7dfb41d77e7005dccc9e65f474e0b4bb476adf9f43dbd3baed76` |
-| `specs/031-data-quality-stewardship-and/review/G02-FS-DQ-01-vs-F006-FR-006.md` (draft report) | `71c2fc92d05a45406a6cb5dcf0719da1549e70805faf8322061ad342280e0cd4` (draft, not an approval input) |
+| `specs/031-data-quality-stewardship-and/spec.md` | `5704ab2787e02b60a19fe2c7cf216839f01f14b9b5dfb303614c897f9f6e5d00` |
+| `specs/031-data-quality-stewardship-and/checklists/requirements.md` | `5ba0730ce4670b361c627e9e73b4dbd71fa50138356c8608b401d2f3311d66a7` |
+| `specs/031-data-quality-stewardship-and/clarifications-pending.md` | `dd2ebd9aa6fd31fe17f78de565d2a56213407439f0631ab176293f457b38f815` |
+| `specs/031-data-quality-stewardship-and/review/G02-FS-DQ-01-vs-F006-FR-006.md` (draft report) | `d86f9d32faaa4a7dae157889ca20b201d758478da0a0b85732956f1c115365bd` (draft, not an approval input) |
 | `.specify/feature.json` | `a0f2f21ebc1bddbb4cc7a383309bb0c3b08a74cc5c9ba6e7e78915e857b9ad52` |
 
 Hashes from `check_gate.py --hash`, taken after the last edit to each file.
 
 ## 2. Summary in five lines
 
-- Every person, organisation, issue and position gets a **named steward**. People, organisations and positions get a **next review date** from configurable periods (6 and 3 months by default), and a steward **recertifies** a record in one action. That covers 10 user stories, 28 FRs, 5 NFRs and 12 success criteria.
-- The hub **flags stale records**: no confirmed contact in 60 days, or a person Moved or Left. That includes the client's own staff when the directory shows they moved or left (carried from F-009 and F-014).
-- A **Data quality page** (S17) for data stewards and the S&E lead brings together Reviews due, Stale, Unverified, No steward and Leaver handover, with the four measures from NFR-DAT-07.
-- A **weekly digest** for each user is written at 7:00 am Canberra time on their day (Monday by default): what changed, what is overdue, what is next, and for the S&E lead, new interactions by role. Each digest is worked out with the user's own access, kept in the hub, and handed over for email or Teams. **Sending** is F-032's (Q1, following F-017 Decision Q4).
-- The pack generator is extended, with a new minor version, to cover stewards, overdue and due-soon reviews, stale and boundary cases, internal leavers and movers, digest content and choices. Each has answer-key entries. Nothing in the feature uses AI.
+- Every external person, organisation, issue and position gets a **named steward**; external people, organisations and positions get a **next review date**; a data steward **recertifies** in one action.
+- **Stale flags**: no confirmed contact in 60 days, or Moved or Left. Internal people carry only the Moved or Left mark.
+- A **Data quality page** for data stewards and the S&E lead: five lists and four measures. The hub administrator sees nothing of it until G02 is decided.
+- A **weekly notice** (fixed words and a link, no record data) is handed to F-032. The **digest** is built when the user opens it, as that user. Commitments wait for F-021.
+- The synthetic pack is extended with exact counts per seeded user. 10 user stories, 29 FRs, 5 NFRs, 12 success criteria. No AI.
 
 ## 3. Trace coverage
 
-**Inferred** (read while writing, not by script): every FS §6.16 ID and every ID the spec cites has a row in the spec's coverage table.
+**Inferred** (read while writing, not by script); the full table is in `spec.md`, "Scope coverage".
 
 | Status | IDs |
 |---|---|
-| Covered | FS-DQ-02, 03, 04; FS-NOT-05; FS §9.4 S17; FS §5.2 and §5.4 (steward, review date, status, periods, threshold); NFR-DAT-01 (this feature's changes), 07, 08, 09 (reassignment half); NFR-MNT-01 (this feature's settings); NFR-INT-03, 06, 09, 11; NFR-RF-01, 04; NFR-PRV-02, 04; NFR-UX-01, 03 to 06, 09, 10; NFR-PERF-02, 08 (quick checks); SIM §7.2 `tick`; SYN-KEY-01, 04, 06; SYN-SEED-01 to 05; SYN-TIM-01, 02; SYN-GEN-04; SYN-CHK-08, 19 |
-| Covered, interim | FS-DQ-01 (hub administrator sees counts only, Q2; G02 report draft) |
-| Covered in part | FS-DQ-05 and FS-DQ-06 (written and handed over; sending is F-032's); FS-POS-07 (flag here; position screens F-022); FS §9.4 S20 (digest channel and day only); IT-20 (in-hub and hand-over; mail and Teams legs after F-032); IT-127; SIM §3.2 CON-02 and CON-04 rows |
-| Out of scope (carried by) | FS-R2-03 duplicate merge and gap reporting (Release 2); FS-R2-14 (F-044); FS-PRI-05 (F-025); ARIA leavers and duplicates (F-033); SYN content type 28 Teams digests seed (F-032); Pilot pack totals (OI-05) |
-| Applied | Manifest decisions 1, 2, 4, 5; F-009 P-01 and Q3; F-014 hand-offs; F-017 Decision Q4 |
+| Covered | FS-DQ-02, 03, 04, 06; FS-NOT-05; FS-ACC-08; FS §9.4 S17; NFR-DAT-01, 07, 08; NFR-INT-03, 06, 08, 09, 11, 13; NFR-SEC-A11, L01; NFR-RF-01, 04; NFR-UX; SYN §9.4 (overdue 9, unverified 14, no contact 3) and §9.5 (12, 5, 6) |
+| Covered in part | FS-DQ-01 (administrator line withheld); FS-DQ-05 (notice, sending is F-032's, no commitments); **NFR-DAT-09** (dropped parts and proposed carriers listed in the spec: **please confirm**); FS-POS-07; FS §9.4 S20; SIM §3.2, §7.2/§8; IT-127 |
+| Out of scope (carried by) | FS-R2-03 (Release 2); FS-R2-14 (F-044); FS-PRI-05 (F-025); SYN §9.4 commitments (F-021); ARIA defects (F-033); Teams seed (F-032); Pilot pack totals (OI-05) |
 
 ## 4. Review results
 
-- **Not run**: independent spec review (E-review), the traceability script.
-- **Observed**: `check_gate.py --gate G1` (which also checks G0) and `--baseline` passed on 2026-12-08.
-- **Observed**: `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 41 lines marked "(assumed - pending review)", covering Q1 to Q6. `clarifications-pending.md` ends `assumed=6 open=0`.
-- **Observed**: the requirements checklist has 16 of 16 items ticked, after one iteration that added Story 4 scenarios 7 and 8.
-- **Observed** (pack 2.10.0): no record in the records seed names a steward. Every generated person, organisation and position has a fixed review date of 2027-06-01 or 2027-03-01, so none is overdue at T. Only GOV-010 is Moved and GOV-016 is Left. There is no digest choice and no internal Moved or Left person. Issue and position schemas have no steward field.
-- The author self-check for specify (`prompts/author-self-check.md`) was applied, and its findings were fixed in the files.
+- Independent review pass 1: 5 blocking findings (`reviews/spec-review.md`). Feedback 1 decided all five; they are applied. **Not run** on this revision: independent review, traceability script.
+- **Observed**: `check_gate.py --gate G1` and `--baseline` passed after the edits.
+- **Observed**: `spec.md` has 0 `[NEEDS CLARIFICATION]` markers. "(assumed - pending review)" appears on 4 lines: the label definition, and Q8 in three places. `clarifications-pending.md` ends `assumed=1 open=0`.
+- **Observed**: the requirements checklist has 16 of 16 items ticked.
+- The author self-check for specify was applied.
 
-## 5. Assumptions and open questions
+## 5. Decisions, defaults and open points
 
-### 5.1 Assumed defaults (one table, as `prompts/clarify-headless.md` step 5 asks)
+### 5.1 Assumed default (the only one)
 
 | Question | Default applied | Why | What changes if another option is picked |
 |---|---|---|---|
-| Q1 Digest delivery and mail or Teams text | F-031 writes, keeps and hands over the digest; F-032 sends it. Restricted items appear in mail or Teams text only as "open the hub" lines | Follows F-017 Decision Q4 and F-032's brief; keeps restricted content in the hub | Building sending here adds CON-02 send, CON-04 and its mock, a permission entry and an ADR |
-| Q2 Hub administrator and "no steward" (**interim**, two approved sources differ) | Counts per record type only; the named list goes to data stewards and the S&E lead | Keeps F-006 FR-006's control; G02 report draft for the product owner and security lead before G5 | Option B reopens F-006 with a change request and security review |
-| Q3 Steward eligibility and rights | Steward holds SRIH Data Steward and may open the record; Data Steward or S&E Lead assign by scope; Data Steward with update right recertifies | Mirrors F-014 FR-012 and F-014 Q4 | Refusal cases and answer key change |
-| Q4 Local pack counts | SYN §9.4 and §9.5 figures (9, 12, 5, 3); at least 3 Moved and 3 Left external; 1 internal leaver and 1 mover; boundary and access cases | Baseline figures fit the Local pack | Counts in FR-025 and SC-002, SC-003 |
-| Q5 Digest details | Owner, secondary or steward stakeholders; 7 days back and ahead; Canberra time; Teams and Monday defaults, user picks; "Nothing new this week"; no digest for administrator, compliance reviewer, support administrator | FS S20, SIM §8 step 1, SYN §12.1, F-006 FR-006 | FR-016, FR-017, FR-021 |
-| Q6 Review dates and completeness | Review dates on person, organisation and position only; period change applies next time a date is set; completeness lists as settings seeded from FS §5.2 key fields | FS §5.2 and §5.4 give these fields and periods only | Issue schema change, or a bulk recalculation |
+| Q8 What the digest shows from the change history (class `security`) | Record, date and kind of change (or "updated"); never a value or field name | Adds no access right (F-014 DEC-F014-13) | Showing field names needs a change request and a compliance decision |
 
-### 5.2 Other open items
+Q1 to Q7 are decided in feedback 1.
 
-| Item | Owner | Due |
-|---|---|---|
-| OI-01 G02 report: FS-DQ-01 against F-006 FR-006 (Q2) | Product owner; security lead | Before G5 |
-| OI-02 Add the F-031 hand-over to F-032's brief (sending, permission, ADR from F-017 OI-05) | Product owner | Replanning after F-031 |
-| OI-03 Steward on issue and position: schema change, ADR and G3 change request | Tech lead; architect | G3 |
-| OI-04 Where the digest choice and latest digest are kept ("Digest Preference" is a Release 2 table in FS §5.2) | Tech lead; architect | G3 |
-| OI-05 Pilot pack totals (SYN §7.3) | Product owner | Before F-036 |
-| OI-06 Glossary terms | Term owners | Before G7 |
-| A-01 to A-12, P-01 (leaver handover list) | As in spec | G2 or G3 |
+### 5.2 Please check these readings of your feedback (spec, "Reviewer notes")
 
-## 6. Changes since last approval
+1. The notice job also needs each user's **day and channel**. They are not business records, but must reach the job without any record-store read with no user present (OI-04, for the plan).
+2. **"Moved"** is read as F-009's mover (one scope's group to another's), not any group change.
+3. A data steward clearing "Moved" is a **narrow exception** to F-014's "no user changes an internal person" and needs a change request at G3 (OI-07).
+4. "Fixed wording for each section": no restricted line goes to mail or Teams any more, so the spec gives the notice text and each digest section's heading and empty text.
 
-None. This is the first G2 pack for F-031.
+### 5.3 Other things to confirm
+
+- NFR-DAT-09 carriers: F-016, F-021, F-022, F-023, F-024, F-034.
+- A-13: planted counts are over records in the Network or Retail-facing scope alone.
+- A-01 to A-14 and P-01, as owned in the spec.
+- Your edit to `features.yml`: add F-031 to F-032's `depends_on` and the notice to its brief (OI-02).
+- Open items OI-01 to OI-10, with owners and gates, are in the spec.
+
+## 6. Changes since revision 1
+
+- Digest: replaced "write and hand over the content" with notice only, content built as the user (B1, B2).
+- Hub administrator: counts removed; G02 draft corrected, option A does change F-006 (B3).
+- Internal people taken out of stewards, review dates, contact-age rule and measures; new FR-029 (B4).
+- Digest content defined; commitments removed (B5).
+- All "worth fixing" items applied; downstream effects in `review/impact.md`.
 
 ## 7. Agent self-check
 
-- Rules followed: A1, A4 and A6. Only this feature's folder, its pack folder and `.specify/feature.json` were written. No human-owned file was edited. Nothing was committed.
-- Checks run (**Observed**): `check_gate.py --gate G1` and `--baseline` passed; marker and requirement counts as in section 4; file hashes as in section 1.
+- Written: this feature's folder and this pack. No human-owned file edited. Nothing committed or pushed.
 - Stop events: none. Injection suspects: none.
-- Governance flags raised (assessments before G3):
-- Ring-fencing and residency (D14): new surfaces (Data quality page, flags, in-hub digest, digest text).
-- Privacy and automated-decision (D12): stale flags, internal staff Moved and Left, people named in digests. `REG-003` and `REG-004` are candidates.
-- Connectors: only existing CON-08 and CON-01, plus CON-13 if the plan routes change events there. CON-02 and CON-04 sending is F-032's.
-- AI: **No**. Cost: **No** new charge.
-- Regulatory candidates for the compliance owner: `REG-001`, `REG-003`, `REG-004`, `REG-006`, `REG-008`.
+- Assessments before G3: ring-fencing and residency (D14); privacy and automated decisions (D12).
+- AI: **No**. New charge: **No**. New service use of the record store: **No**.
 
 ## 8. Recommendation (the agent's recommendation, not a decision)
 
-Approve G2 with the six defaults as written, after reading Q1 (sending left to F-032) and Q2 (interim, counts only for the hub administrator). Q2 stays interim until the G02 report is decided before G5. If you would rather F-031 send mail and Teams itself, choose Q1 option B before the plan starts, because it adds a permission entry and an ADR.
+Approve G2 with Q8 as written, after reading section 5.2 (notes 1 and 3 matter most: either could surface a change request at the plan).
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `governance/baseline/BASELINE-MANIFEST.md` | Unversioned | `11ac1faacfb9` |
+| `specs/031-data-quality-stewardship-and/review/spec-feedback-1.md` | Feedback 1 | `8d4994906133` |
 | `governance/baseline/functional-spec.md` | v1.5 | `40af607252ed` |
 | `governance/baseline/nfr-spec.md` | v1.5 | `aa7beebf95af` |
-| `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
 | `governance/baseline/synthetic-data-spec.md` | v1.3 | `dcb73641ab2f` |
-| `governance/baseline/business-intent.md` | 1.0 | `4062d4989d2c` |
+| `governance/semantics/integration-catalogue.yaml` | v2.7.0 | `1b2e5801a998` |
 | Full list | — | In `spec.md`, "Sources used" |
 
 Waiting for human decision on G2.

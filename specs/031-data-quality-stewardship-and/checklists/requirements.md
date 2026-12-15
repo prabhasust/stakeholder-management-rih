@@ -33,5 +33,6 @@
 
 - Iteration 1 on 2026-12-08. Two FRs had no acceptance scenario of their own: FR-023 (no AI) and FR-024 (ring-fencing pack and probe). Story 4 scenarios 7 and 8 were added for them.
 - Catalogue IDs (`SYS-…`, `CON-…`), connector names and "BFF" appear only in the governance sections the preset template requires (integration touchpoints, governance flags). They name systems; they do not say how anything is built.
-- 0 `[NEEDS CLARIFICATION]` markers. Six questions carry assumed defaults (Q1 to Q6, `clarifications-pending.md`, `assumed=6 open=0`). Q2 is interim, with a G02 report draft for a difference between FS-DQ-01 and F-006 FR-006.
-- Open items for the plan: OI-03 (steward on issue and position: schema change, ADR) and OI-04 (where the digest choice and latest digest are kept).
+- Iteration 2 on 2026-12-08, after spec gate feedback 1: every item re-checked against the revised spec. Added FR-029 (internal people) and scenarios for FR-006, FR-020, A-10 and A-11.
+- 0 `[NEEDS CLARIFICATION]` markers. Q1 to Q7 are decided (feedback 1); Q8 carries an assumed default (`clarifications-pending.md`, `assumed=1 open=0`). Q2's decision is interim, with a G02 report draft for a difference between FS-DQ-01 and F-006 FR-006.
+- Open items for the plan: OI-03, OI-04, OI-07 and OI-09 (`spec.md`, "Assumptions and proposals").

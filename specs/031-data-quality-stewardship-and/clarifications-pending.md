@@ -1,104 +1,57 @@
-# Clarifications pending — F-031 Data quality, stewardship and weekly digest
+# Clarifications — F-031 Data quality, stewardship and weekly digest
 
-Written at the specify stage on 2026-12-08 with no person available (`prompts/clarify-headless.md`). Each default below is applied in `spec.md` and marked **(assumed - pending review)**. It is not a person's decision. The reviewer confirms or changes each one at G2.
+Written at the specify stage on 2026-12-08 and updated the same day after spec gate feedback 1 (`review/spec-feedback-1.md`). Q1 to Q7 are **decided** by the product owner (acting also as security lead and, under the single-approver waiver, compliance owner). Q8 was raised while applying the feedback: its default is applied in `spec.md`, marked **(assumed - pending review)**, and is not a person's decision.
 
-## Q1 — How the digest reaches the user, and what the mail or Teams text may hold
+## Q1 — How the digest reaches the user, and what a mail or Teams message may hold — DECIDED (FB1-B1, FB1-B2)
 
-**Question**: FS-DQ-05 says the digest goes "by email or Teams". Does F-031 send it, and what may the text that leaves the hub hold?
+**Question**: FS-DQ-05 says the digest goes "by email or Teams". The digest would be written with no user present, which needs a read of business records that is not approved (SYS-006 lists one service use, the directory sync; NFR-SEC-A11, D19). Teams (SYS-003) may receive `general` only.
 
-**Why it matters**: Sending mail as the service needs a send permission that the permission register does not hold, and an ADR for a service identity (F-017 OI-05). F-017 **Decision** Q4 (product owner by delegation, 2026-12-04) moved notification mail to F-032. The Teams connector CON-04 and its mock are in F-032's brief. Separately, text in a mailbox or a Teams chat sits outside the hub's access checks.
+**Decision**: notice only, content built as the user. The scheduled job reads no business record. It only asks F-032 to send each recipient a notice that their weekly digest is ready, with a link and no record data or counts. The digest is built when the user opens it, as that user, and stays in the hub. Restricted and ring-fenced reads are logged as usual.
 
-| Option | Answer | What it means |
-|---|---|---|
-| A | F-031 writes each digest, keeps it as the user's latest digest in the hub, and hands it over for the chosen channel. F-032 sends it. Restricted items appear in the mail or Teams text only as "1 restricted item changed: open the hub to see it" | Matches F-017 Q4 and F-032's brief. The digest is visible and testable in the hub now. Mail and Teams arrive when F-032 merges |
-| B | F-031 also builds mail sending (CON-02) and the Teams connector and mock (CON-04) | Pulls F-032's scope forward. Needs the permission entry and ADR before F-031's plan. Goes against F-017 Q4 |
-| C | Move the whole digest to F-032 | F-031 loses FS-DQ-05 and FS-DQ-06, against its brief |
-| D | As A, but the mail or Teams text holds counts and a link only | Most restrictive. Less useful to read on a phone |
+**Replaces**: the earlier default (the job writes each digest and hands over its text).
 
-**Recommended default**: A. It follows a recorded decision, keeps restricted content in the hub, and is cheap to reverse.
+## Q2 — What the hub administrator sees of records without a steward — DECIDED, INTERIM (FB1-B3)
 
-**What changes if another option is chosen**: B adds two connector operations, a mock, a permission register entry and an ADR. C removes Stories 6 to 8. D changes FR-022 and Story 8 scenario 4.
+**Question**: FS-DQ-01 says "Records without a steward are listed for the hub administrator". F-006 FR-006 says the hub administrator "MUST receive no business record by any route by default".
 
-## Q2 — What the hub administrator sees of records without a steward (difference between approved sources)
+**Decision**: option C. The administrator sees nothing of the list, not even a count, until the G02 report is decided. Data stewards and the S&E lead see the list for records they may open. The conflict itself is still open (OI-01, `review/G02-FS-DQ-01-vs-F006-FR-006.md`).
 
-**Question**: FS-DQ-01's acceptance says "Records without a steward are listed for the hub administrator". F-006 FR-006 (approved, merged) says the hub administrator "MUST receive no business record by any route by default". FS §2.2 says only "No access to restricted records by default".
+## Q3 — Who may be a steward, who assigns one, who recertifies; internal people — DECIDED (FB1 "Defaults", FB1-B4)
 
-**Why it matters**: Listing record names to the hub administrator reverses an approved access control. Not listing them narrows an FS acceptance line. Two approved sources differ (A4 rule 4), so this spec applies an interim default and raises a G02 report: `review/G02-FS-DQ-01-vs-F006-FR-006.md`.
+**Decision**: a steward holds SRIH Data Steward and may open the record; SRIH Data Steward or SRIH S&E Lead with update right by scope assigns; SRIH Data Steward with update right recertifies. Internal people have no steward, no review date, no contact-age stale rule, and are not counted in completeness or currency. They carry only Moved (an F-009 mover change) or Left (an F-009 leaver change). A rejoiner goes back to Active automatically; a data steward's recertify clears Moved.
 
-| Option | Answer | What it means |
-|---|---|---|
-| A | Interim: the hub administrator sees a count per record type, with no name, field or link. Data stewards and the S&E lead see the named list | Keeps F-006's control. The administrator knows the size of the gap and can ask a steward |
-| B | The hub administrator sees the named list of non-restricted records without a steward | Follows FS §2.2's wording. Changes F-006 FR-006, so it needs an F-006 change request and a security review |
-| C | The hub administrator sees nothing; only stewards see the list | Simplest, but drops FS-DQ-01's administrator line entirely |
+## Q4 — Planted data in the Local pack — DECIDED (FB1 "Defaults")
 
-**Recommended default**: A, interim, until the product owner and the security lead decide the G02 report before G5.
+**Decision**: the SYN §9.4 and §9.5 figures, including 14 unverified records and 6 stakeholders with no primary owner; "Commitments due this week" goes to F-021. Exact lines in FR-025.
 
-**What changes if another option is chosen**: B changes FR-003, Story 1 scenario 6 and the ring-fencing pack, and reopens F-006. C removes Story 1 scenario 6.
+## Q5 — Digest details the FS does not set — DECIDED (FB1 "Defaults")
 
-## Q3 — Who may be a steward, who assigns one, and who recertifies
+**Decision**: stakeholders where the user is primary owner, secondary owner or steward; 7 days back and ahead; Canberra time; Monday and a Teams notice by default, user picks channel and weekday; "Nothing new this week"; no notice or digest for a user whose only roles are hub administrator, compliance reviewer or support administrator.
 
-**Question**: The FS names a "data steward" per record set and the SRIH Data Steward role. It does not say whether the named steward must hold that role, who assigns stewards, or whether any data steward may recertify.
+## Q6 — Review dates, period changes, completeness — DECIDED (FB1 "Defaults")
 
-**Why it matters**: It decides the refusals in Stories 1 and 2 and what the answer key expects.
+**Decision**: review dates on external people, organisations and positions only; a changed period applies the next time a date is set; completeness lists are settings seeded as FR-014.
 
-| Option | Answer | What it means |
-|---|---|---|
-| A | Steward: holds SRIH Data Steward and may open the record. Assigns: SRIH Data Steward or SRIH S&E Lead with update right by scope. Recertifies: SRIH Data Steward with update right, named steward included | Mirrors F-014 FR-012 (owners) and F-014 Q4 (confirm unverified) |
-| B | As A, but only the named steward may recertify | Stricter. A record stalls if its steward is away |
-| C | Any hub user may be steward | Looser. Steward lists lose meaning |
+## Q7 — What the digest holds — DECIDED (FB1-B5)
 
-**Recommended default**: A. It is closest to decided F-014 rules.
+**Decision**: a change is an edit to a field, an owner or steward change, a recertification or a status change on a person or organisation record, from the hub's change history; changes to linked records are out. A new interaction is one confirmed in the window, dated by the history entry of its confirmation. Commitments are left out until F-021 defines which statuses are open; no status values are invented.
 
-**What changes if another option is chosen**: B changes FR-006 and Story 2 scenarios 3 and 4. C changes FR-002 and removes Story 1 scenario 4.
+## Q8 — What the digest may show from the change history — ASSUMED (pending review)
 
-## Q4 — How much planted data the Local pack holds
+**Question**: The change history is class `security`, and F-014 DEC-F014-13 shows its values to the compliance reviewer only. A user's history entry holds action, user and time, with no values. What may the digest show?
 
-**Question**: SYN §9.4 and §9.5 give the planted-defect figures (9 overdue reviews, 12 no steward, 5 positions past review, 3 no contact in 60 days). SYN §7.3 gives 25 moves and 15 leavers over 24 months for the Pilot pack. The Local pack is "a small cut of the pilot pack ... and every plant in 9.6". What does the Local pack hold for this feature?
-
-**Why it matters**: It sets the counts the tests check (prompts/author-self-check.md, "The output is the size the specification says").
+**Why it matters**: Showing values or field names would give business users a read they do not have today, and could reveal an edit to a hidden field.
 
 | Option | Answer | What it means |
 |---|---|---|
-| A | The §9.4 and §9.5 figures exactly: 9, 12, 5 and 3. At least 3 external Moved and 3 Left. At least 1 internal leaver and 1 internal mover. Boundary and access cases as in FR-025 | The showcase numbers appear on the Local pack. The pack grows a little |
-| B | Smaller minimums, at least 1 of each case | Cheapest. The showcase figures are not seen until a Pilot pack exists |
-| C | The full Pilot pack figures, §7.3 included | Needs the Pilot pack, which has no carrier yet (F-028 OI-05) |
+| A | Record, date and kind of change; no value or field name. Use the entry a user may already receive. Name the kind only where it can be told from what the user may already open; otherwise "updated" | No new access right. Some items say only "updated" |
+| B | Also show the changed field names (hidden fields left out) | More useful. Needs a new read right over `security` data and a compliance decision |
+| C | Every change item says only "updated" | Simplest. Loses the kind that FB1-B5 lists |
 
-**Recommended default**: A. The figures come from the baseline and fit the Local pack's size.
+**Recommended default**: A. It is the most useful option that adds no access right.
 
-**What changes if another option is chosen**: FR-025, SC-002, SC-003 and the answer key's counts.
-
-## Q5 — Digest details the FS does not set
-
-**Question**: Whose stakeholders count? What time windows? Which time zone? What default channel? May the user pick a day? What is sent when there is nothing to report? Who gets no digest?
-
-**Why it matters**: Each of these sets what the answer key expects for every user.
-
-| Option | Answer | What it means |
-|---|---|---|
-| A | Stakeholders where the user is primary owner, secondary owner or steward. 7 days back for "changed", 7 days ahead for "next". Canberra time with daylight saving. Default channel Teams, default day Monday, user picks a weekday. Empty digest says "Nothing new this week". No digest for the hub administrator, compliance reviewer and support administrator | Matches FS S20 ("digest day"), SIM §8 step 1 ("weekly digest in Teams"), SYN §12.1 step 1 ("last 7 days") and F-006 FR-006 |
-| B | As A, but default channel email | Works before F-032 builds Teams, but differs from the showcase |
-| C | As A, but no digest is written when it would be empty | Less noise. Differs from "shall go to each user" |
-
-**Recommended default**: A.
-
-**What changes if another option is chosen**: B changes FR-021's default. C changes FR-017 and Story 6 scenario 5.
-
-## Q6 — Review dates for issues, period changes, and the completeness measure
-
-**Question**: FS-DQ-02 says "records shall carry a next review date", but FS §5.2 gives that field only to Person, Organisation and Position, and FS §5.4 gives periods only for those. What happens to existing dates when a period changes? NFR-DAT-07 names "completeness" without saying what is counted.
-
-**Why it matters**: It sets FR-004, FR-012 and FR-014, and whether the issue data model changes.
-
-| Option | Answer | What it means |
-|---|---|---|
-| A | Review dates on person, organisation and position only. A period change applies the next time a date is set. Completeness lists as settings, seeded from FS §5.2 key fields (FR-014) | No issue schema change for review dates. Predictable dates |
-| B | Also give issues a review date (period: 6 months) | Adds a schema change and an invented period |
-| C | Recalculate every open date when a period changes | Mass change to records, with one audit entry per record |
-
-**Recommended default**: A.
-
-**What changes if another option is chosen**: B adds an issue field, a setting and an ADR. C changes FR-004 and adds a bulk change with audit.
+**What changes if another option is chosen**: B changes FR-017 and Story 6 scenario 5 and needs a change request against F-006 and F-014. C changes only the item wording.
 
 ---
 
-assumed=6 open=0
+assumed=1 open=0
