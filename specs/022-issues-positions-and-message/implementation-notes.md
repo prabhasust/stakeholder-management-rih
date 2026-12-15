@@ -125,6 +125,17 @@ manual G5 review item.
   `assistant-source-check` and `tests/support/scope-change-fixtures.ts` (a position arranged with `buildWorld`, because the store now
   sets a position's status and refuses a second open version).
 
+- T020 to T025 (2026-12-15, session of the resumed run): the earlier run built the pack tests, plan, answer key, items, seeds and
+  assistant questions but ticked none. This session **Observed**: `npx vitest run tests/unit/f022-pack-cases.test.ts
+  f022-pack-determinism f022-pack-safety f022-pack-seed f022-pack-assistant` 49 of 49 passed; `npm run generate` twice, then
+  `git status --porcelain data/synthetic` empty (two builds identical, pack 2.31.0); `npm run validate` "Pack validation passed";
+  `npm run reconcile` outcome success. Re-run of the T010, T012 and T014 files (record-store-f022-rules, refused-write-log,
+  tamper-connector, mock-parity, record-store-f022-faults, -mode, f022-connector-failures, f022-role-matrix,
+  f022-access-rights): 187 of 187 passed, so the parity case that waited for T015 now passes. `tests/unit/assistant-seed.test.ts`
+  44 of 44 passed. The list of changed Q-026 and Q-032 outcomes that T024 asks for was **not** enumerated this session (a script
+  could not be written); the F-028 comment in `assistant-question-set.ts` (SB-06) still describes the old assumption. Open for a
+  person or the next round.
+
 ## Decisions taken by default
 
 - ASSUMPTION (T019): the F-006 contract `access-bff.openapi.yaml` is now **1.3.0**, not the 1.2.0 the plan names, because F-027 took 1.2.0.
@@ -222,3 +233,19 @@ manual G5 review item.
 - `plan.md` — Constitution Check against 1.6.0, P10 answer-key rule, P21 row, "P21 screen list".
 - `contracts/issues-positions-ui.md` — re-checked against `design/design-system.md`.
 - `test-strategy.md` — row T-PIC-01 (not on the G3 record's list).
+
+## Run stopped 2026-12-15 (continuation run, no task ticked)
+
+- **Observed:** 24 tasks ticked before this run; T003 and T026 to T085 (about 60) are open. T003 stays open for the reason recorded above (renumbering RS-20 to RS-26 to RS-38 to RS-44 in the approved plan documents needs a person).
+- **Observed:** `check_gate.py --feature 022 --gate G4` reports G3 STALE only for `contracts/issues-positions-bff.openapi.yaml`, `message-library-answer-key.schema.json` and `record-store-f022.openapi.yaml`, which T002 told the implementer to change. Per AGENTS.md this is noted and not a stop; a person re-approves at G5.
+- **Observed:** two subagent attempts (types `implementer` and `general-purpose`) for T026 to T030 were refused Bash by the permission system on their first call and changed nothing. No permission was bypassed.
+- **Not done:** T026 onwards. Each test task needs its own support helpers (as `tests/support/commitment-doors.ts` does for F-021), a read of the answer key and a new door set in `services/bff/src/api`. That is more than one session can do reliably without delegation.
+- **Next:** allow Bash for subagents (vitest, `npm run lint`, `npm run type-check`, `check_gate.py`) or run T026 onwards in direct sessions, one story phase at a time.
+
+## Verification failure, fix attempt 2026-12-15 (no code changed)
+
+- **Observed** (`.sdd-verify/verify.log`, full `vitest run`, exit 1; the log ends without a summary): lint and type-check passed. Failures fall into three groups.
+- **1. System suites skipped (about 15 files, e.g. `risk-escalation`, `role-lens-*`, `document-upload-faults`).** Re-run of `tests/system/risk-escalation.test.ts`: `startSystem` throws "The seed GEN-034 has no review record yet. A person must review it and write the record at governance/approvals/004-sign-in-with-entra/directory-review-GEN-034.yaml." That file is under `governance/approvals/**`, which is human-owned. Not fixable by an agent. A person writes the review record.
+- **2. Earlier-item digest tests fail because F-022 changed the pack (2.31.0, commit 77a9b10d).** Re-run: `tests/integration/document-pack.test.ts` `syn_chk_02` (digest 59a1a3bc… against expected 32e127fa…). The same cause fits the `fr_027`/`fr_032` "earlier row of the records seed is unchanged" and answer-key tests, `fr_041` pack version, and the `fr_015` audit entry test. Earlier features fixed this by adding a named exclusion list for their own items (see F-020, F-033). Doing so for F-022 means deciding which earlier items F-022 may change; that is a plan decision (T003 and the pack plan), so I changed nothing.
+- **3. Likely load flakes.** `interaction-form-recovery.test.tsx` (2 failures in the full run) passed 32 of 32 on its own re-run. The `fr_027` throttled/down failures in the person/organisation tests were not re-run and not diagnosed.
+- **Next:** a person writes the GEN-034 review record, and decides the F-022 exclusion lists for the earlier-item tests (or lets the next round add them under T020 to T025). Then re-run only the failed files.
