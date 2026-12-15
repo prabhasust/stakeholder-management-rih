@@ -41,7 +41,8 @@ async function callDoor(door: ReadDoor, on: StartedSystem): Promise<DoorReply> {
     case "getPersonRecord": return registerDoors.getPersonRecord(on, token, personId);
     case "getOrganisationRecord": return registerDoors.getOrganisationRecord(on, token, organisationId);
     case "listOrganisationPeople": return registerDoors.listOrganisationPeople(on, token, organisationId);
-    case "listReferenceValues": return registerDoors.listReferenceValues(on, token, "role", { includeRetired: true });
+    // F-034 CR-13 (D-13 item 5): retired values are the administrator's, so a fault test of this door asks for the pick list.
+    case "listReferenceValues": return registerDoors.listReferenceValues(on, token, "role", {});
   }
 }
 

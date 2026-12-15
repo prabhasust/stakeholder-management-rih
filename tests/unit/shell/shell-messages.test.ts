@@ -8,7 +8,8 @@ describe("shell messages (data-model.md section 4)", () => {
     expect(SHELL_MESSAGES.notFound.text).toBe("We can't find that page. Check the address or go to Home.");
     expect(SHELL_MESSAGES.pageFault.text).toBe("Something went wrong on this page. Try again, or go to Home.");
     expect(SHELL_MESSAGES.notReadyYet.text).toBe("This part of the hub is not ready yet. Go to Home.");
-    expect(SHELL_MESSAGES.homeEmpty.text).toBe("There is nothing on your Home page yet. Go to a page in the menu.");
+    // F-051 FR-042: Home has real content, so its placeholder message is gone.
+    expect(Object.keys(SHELL_MESSAGES)).not.toContain("homeEmpty");
   });
 
   it("names the action of each message", () => {
@@ -16,7 +17,6 @@ describe("shell messages (data-model.md section 4)", () => {
     expect(SHELL_MESSAGES.notFound.actions).toEqual(["Go to Home"]);
     expect(SHELL_MESSAGES.pageFault.actions).toEqual(["Try again", "Go to Home"]);
     expect(SHELL_MESSAGES.notReadyYet.actions).toEqual(["Go to Home"]);
-    expect(SHELL_MESSAGES.homeEmpty.actions).toEqual(["Open the menu"]);
     expect(SHELL_MESSAGES.privacyNotice.actions).toEqual(["I understand"]);
   });
 

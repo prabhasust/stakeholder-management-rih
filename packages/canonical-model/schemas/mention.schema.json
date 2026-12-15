@@ -1,0 +1,20 @@
+{
+  "$id": "srih:canonical/mention",
+  "title": "Mention (one notice to one colleague about one record; no free text; created and read, never changed)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_mention",
+  "x-scope-rule": "child-of:<record>",
+  "x-party-columns": ["author", "recipient"],
+  "x-includes": ["common"],
+  "x-required-on-create": ["mentionKey", "author", "authorName", "recipient", "recordTable", "record", "sentOn"],
+  "properties": {
+    "mentionKey": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "author": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "authorName": { "type": "string", "maxLength": 200, "x-data-class": "general-personal" },
+    "recipient": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "recordTable": { "type": "string", "enum": ["person", "organisation", "issue", "commitment"], "x-data-class": "general" },
+    "record": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "sentOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

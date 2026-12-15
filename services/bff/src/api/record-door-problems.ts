@@ -9,6 +9,8 @@ export interface DoorProblem {
   kind: ProblemKind;
   /** The parameter or field at fault (400 only), never its value. */
   field?: string;
+  /** A fixed sentence that replaces the problem's usual `detail`, never a value (F-016's confirm rule). */
+  detail?: string;
   /** For `throttled`: how long the caller should wait, 1 to 60 seconds. */
   retryAfterSeconds?: number;
 }

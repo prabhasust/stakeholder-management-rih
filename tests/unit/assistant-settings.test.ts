@@ -61,7 +61,7 @@ describe("addresses are https only", () => {
     expect(() => readAssistantSettings({
       CON11_MODE: "sandbox", CON11_SANDBOX_URL: "http://sandbox.example.test", CON11_PROCESSING_LOCATION: "Australia",
       CON11_CROSS_REGION_MOVEMENT_OFF: "true", CON11_PERMISSION_APPROVED: "true", CON11_SPEND_CAP_IN_FORCE: "true",
-      CON11_REQUEST_LIMIT: "10",
+      CON11_LOG_WRITER_CONTROL_VERIFIED: "true", CON11_NFR_AI_12_APPROVED: "true", CON11_REQUEST_LIMIT: "10",
     })).toThrow(/https/);
   });
 });

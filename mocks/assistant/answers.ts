@@ -25,6 +25,10 @@ export interface Activity {
   name?: string;
   text?: string;
   textFormat?: string;
+  /** An event's value: the capture proposal (AST-13). */
+  value?: unknown;
+  /** Never acted on by the hub; only the capture traps carry one (AST-13d). */
+  suggestedActions?: { actions: Array<{ type: string; title: string; value: string }> };
   entities?: Array<{ "@type": string; position: number; appearance: { name?: string; url: string } }>;
 }
 

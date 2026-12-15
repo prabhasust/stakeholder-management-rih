@@ -49,6 +49,8 @@ export interface BackendOptions {
   membership?: MembershipSource;
   /** F-009's job-control relay services (T034); absent, the relay routes answer 503 when the profile names them. */
   jobControl?: JobControlServices;
+  /** F-018: the switch that turns calendar matching on, for the tests of when the server refuses it. */
+  calendarMatchingTestSwitch?: boolean;
 }
 
 /** The simulated fixture profile, with the issuer pointed at the mock when one is given. */
@@ -78,6 +80,7 @@ export async function startBackendForTest(options: BackendOptions = {}): Promise
     access: options.access,
     membership: options.membership ?? agreeingMembership(),
     jobControl: options.jobControl,
+    calendarMatchingTestSwitch: options.calendarMatchingTestSwitch,
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = `https://127.0.0.1:${(server.address() as AddressInfo).port}`;

@@ -1,8 +1,12 @@
 openapi: 3.1.0
 info:
   title: SRIH stakeholder register doors (backend-for-frontend)
-  version: 1.1.0
+  version: 1.3.0
   description: >
+    F-034 CR-06 (D-06, ADR-F034-01), version 1.3.0: nine reference lists (topic, interaction-type, status-rating and
+    sentiment added), a `side` filter on the role list, set order for role, status-rating and sentiment, more fields on
+    a value, reinstate (`active: true`), and `reorderReferenceValues`. A reference value is never deleted: no DELETE
+    is declared on any reference-value path (the store refuses a delete, RS-32).
     F-050 CR-F050-03: every PersonRecordView, OrganisationRecordView and StakeholderCard carries `trust`, and the
     two record doors take `view=card`; the ring fence is turned into words on the server and never returned.
     F-014 FR-001 to FR-027. The doors the stakeholder register's screens use: list and search people and
@@ -32,6 +36,7 @@ paths:
   /api/v1/register/stakeholders:
     get:
       operationId: listStakeholders
+      x-srih-role-lens: no-six-type-records
       summary: One page of the people and organisations the signed-in user may open (FR-001, FR-002, FR-017)
       description: >
         Archived records are left out unless includeArchived is true (FR-022). Every filter value, card field and
@@ -63,6 +68,7 @@ paths:
           description: A person status (active, moved, left) or an organisation status reference value id (A-03).
           schema: {type: string, minLength: 1, maxLength: 36, pattern: '^[a-z0-9-]+$', x-data-class: general}
         - $ref: '#/components/parameters/PersonTypeFilter'
+        - $ref: '#/components/parameters/RelationshipStatusFilter'
         - $ref: '#/components/parameters/IncludeArchived'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Cursor'
@@ -83,6 +89,7 @@ paths:
   /api/v1/register/stakeholders/search:
     post:
       operationId: searchStakeholders
+      x-srih-role-lens: no-six-type-records
       summary: Keyword search over name, organisation, position title, branch, work email and work phone (FR-001)
       description: >
         POST keeps the keyword out of the address and logs (FE-17, BE-20); changes nothing; takes no Idempotency-Key.
@@ -154,6 +161,7 @@ paths:
   /api/v1/register/people/{id}:
     get:
       operationId: getPersonRecord
+      x-srih-role-lens: served-by:listLinkedRecords
       summary: One person's record page (FR-003, FR-005, FR-016)
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
@@ -253,6 +261,7 @@ paths:
   /api/v1/register/organisations/{id}:
     get:
       operationId: getOrganisationRecord
+      x-srih-role-lens: served-by:listLinkedRecords
       summary: One organisation's record page; linked lists and last contact over its people and its visible units' people (FR-004, A-06)
       description: >
         The roll-up over its visible units uses the store's hierarchy query (listUnder) run as the user. Until the
@@ -323,6 +332,7 @@ paths:
   /api/v1/register/organisations/{id}/tree:
     get:
       operationId: getOrganisationTree
+      x-srih-role-lens: no-six-type-records
       summary: The organisation's ancestors to the visible top and its visible descendants (FR-018, FR-020)
       description: >
         Built from the store's hierarchy queries run as the user (ADR-F014-04). A visible organisation under a hidden
@@ -355,6 +365,7 @@ paths:
   /api/v1/register/organisations/{id}/people:
     get:
       operationId: listOrganisationPeople
+      x-srih-role-lens: no-six-type-records
       summary: The people of the organisation and of every unit below it the user may open, each with its visible unit (FR-004, A-06)
       description: >
         The units below come from the store's hierarchy query (listUnder) run as the user. Until the vendor's hierarchy
@@ -549,6 +560,7 @@ paths:
   /api/v1/register/duplicate-check:
     post:
       operationId: checkDuplicates
+      x-srih-role-lens: no-six-type-records
       summary: Likely duplicates the user may open, for a person or organisation about to be saved (FR-008, FR-009)
       description: >
         Changes nothing; takes no Idempotency-Key. People: same work email, or same normalised full name and same
@@ -586,8 +598,12 @@ paths:
   /api/v1/register/reference-values/{list}:
     get:
       operationId: listReferenceValues
+      x-srih-role-lens: no-six-type-records
       summary: The values of one reference list (FR-026)
-      description: Every role holder (F-006 configuration view). includeRetired false gives the values offered for a new choice.
+      description: >
+        Every role holder (F-006 configuration view). includeRetired false gives the values offered for a new choice.
+        F-034 CR-13: `includeRetired=true` is the hub administrator's alone (F-006 `edit` on the configuration table); any other
+        caller gets 403 `not_allowed`, logged, with an `access.denied` event.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -597,11 +613,12 @@ paths:
           in: query
           required: false
           schema: {type: boolean, default: false, x-data-class: general}
+        - $ref: '#/components/parameters/Side'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
-          description: One page of values, by name.
+          description: One page of values, by name; role, status-rating and sentiment by their set order (F-034 CR-06).
           headers:
             X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
             Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
@@ -645,7 +662,7 @@ paths:
     patch:
       operationId: changeReferenceValue
       summary: Rename or retire a value (active false); records holding it keep it (FR-026, BRU-09)
-      description: Hub administrator only (F-006 configuration edit). A retired value is not brought back by this door (no source asks for it).
+      description: Hub administrator only (F-006 configuration edit). `active` false retires a value and `active` true reinstates it (F-034 FR-006). Nothing is ever deleted.
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -674,6 +691,70 @@ paths:
         '412': {$ref: '#/components/responses/Conflict'}
         '429': {$ref: '#/components/responses/Throttled'}
         '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/reference-values/{list}/order:
+    post:
+      operationId: reorderReferenceValues
+      summary: Put the whole list in a new order (F-034 CR-06, FR-002)
+      description: >
+        Hub administrator only (F-006 configuration edit). Role, status-rating and sentiment only; any other list is
+        400 naming list. The body is the whole list in the new order, 1 to 200 values; a missing or extra id, a repeat
+        or more than 200 is 400 naming values. `order` is written 1 upwards on every value whose place changes, in one
+        change set (all or none); a stale version is 412 and nothing changes. The body of this route may be up to
+        24,000 characters of JSON; every other body of this contract stays at 4,000.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/List'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReferenceValueOrder'}
+      responses:
+        '200':
+          description: The first page of the list, in the new order.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReferenceValuePage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/register/summary/by-organisation-type:
+    get:
+      operationId: countsByOrganisationType
+      x-srih-role-lens: no-six-type-records
+      summary: Counts of stakeholders and organisations by organisation type, for Home's charts (F-051 FR-041, CR-F051-04)
+      description: >
+        Counted as the signed-in user over the same read as listStakeholders, so only records the user may open are
+        counted; archived records are left out. A person with no organisation the user may open is counted under a
+        null type. The walk is capped (setting register.countRecordCap, 1 to 5,000 rows of a kind, default 5,000); over
+        it the reply is 503 count_limit_reached and holds no count. It takes no query parameter and names no record.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The two count blocks.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrganisationTypeCounts'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
 components:
   securitySchemes:
     HubUserToken:
@@ -699,7 +780,13 @@ components:
       name: list
       in: path
       required: true
-      schema: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status], x-data-class: general}
+      schema: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status, topic, interaction-type, status-rating, sentiment], x-data-class: general}
+    Side:
+      name: side
+      in: query
+      required: false
+      description: F-034 CR-06. The role list only (stakeholder or client); on any other list it is 400 naming side.
+      schema: {type: string, enum: [stakeholder, client], x-data-class: general}
     PersonTypeFilter:
       name: personType
       in: query
@@ -710,6 +797,14 @@ components:
         role holder may read them (G2 decision 1), and each card carries the paired hubUser id that OwnerRequest.user
         needs.
       schema: {type: string, enum: [external, internal], x-data-class: general}
+    RelationshipStatusFilter:
+      name: relationshipStatus
+      in: query
+      required: false
+      description: >
+        F-025 CR-F025-03 part A. Stakeholders whose latest assessment has this status; not-assessed keeps those with no
+        assessment. A caller without the assessment column profile gets 400 naming relationshipStatus (FR-007).
+      schema: {type: string, enum: [strong, steady, cooling, at-risk, not-assessed], x-data-class: general}
     IncludeArchived:
       name: includeArchived
       in: query
@@ -767,11 +862,52 @@ components:
       type: string
       enum: [active, moved, left]
       x-data-class: general
+    OrganisationTypeCounts:
+      type: object
+      additionalProperties: false
+      required: [stakeholders, organisations]
+      properties:
+        stakeholders: {$ref: '#/components/schemas/CountBlock'}
+        organisations: {$ref: '#/components/schemas/CountBlock'}
+    CountBlock:
+      type: object
+      additionalProperties: false
+      required: [total, groups]
+      properties:
+        total: {type: integer, minimum: 0, maximum: 1000000, x-data-class: general}
+        groups:
+          type: array
+          maxItems: 50
+          items: {$ref: '#/components/schemas/CountGroup'}
+    CountGroup:
+      type: object
+      additionalProperties: false
+      required: [organisationType, count]
+      properties:
+        organisationType:
+          description: null means no type set.
+          type: [object, 'null']
+          additionalProperties: false
+          required: [id, name]
+          properties:
+            id: {type: string, format: uuid, x-data-class: general}
+            name: {type: string, maxLength: 200, x-data-class: general}
+        count: {type: integer, minimum: 0, maximum: 1000000, x-data-class: general}
     StakeholderCard:
       type: object
       additionalProperties: false
-      required: [id, kind, displayName, organisation, lastContact, primaryOwner, sensitivity, archived, unverified, trust]
+      required: [id, kind, displayName, organisation, lastContact, primaryOwner, sensitivity, archived, unverified, trust, relationshipStatus, maskedFields]
       properties:
+        relationshipStatus:
+          description: F-025. The status of the latest assessment (not-assessed when none); null when the caller may not see assessments.
+          oneOf:
+            - {type: string, enum: [strong, steady, cooling, at-risk, not-assessed], x-data-class: general}
+            - {type: 'null'}
+        maskedFields:
+          description: F-025. Names relationshipStatus when it is null because it is masked.
+          type: array
+          maxItems: 1
+          items: {type: string, enum: [relationshipStatus], x-data-class: general}
         trust: {$ref: '../../050-design-system-and-modern/contracts/trust-facts.openapi.yaml#/components/schemas/TrustFacts'}
         id: {type: string, format: uuid, x-data-class: general}
         kind: {type: string, enum: [person, organisation], x-data-class: general}
@@ -799,6 +935,21 @@ components:
         cards: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/StakeholderCard'}}
         pageSize: {type: integer, minimum: 1, maximum: 100, x-data-class: general}
         nextCursor: {$ref: '#/components/schemas/Cursor'}
+        retiredRolesSeen:
+          type: array
+          maxItems: 100
+          description: >
+            F-034 CR-13 (D-13 item 2). The retired roles seen on the people of this page, worked out from the links and
+            interactions the user may open (the rule of a person's Roles seen). The register filter offers them, so it never asks the role
+            list for retired values. Left out when there are none.
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name, retired]
+            properties:
+              id: {type: string, format: uuid, x-data-class: general}
+              name: {type: string, maxLength: 200, x-data-class: general}
+              retired: {type: boolean, enum: [true], x-data-class: general}
     SearchRequest:
       type: object
       additionalProperties: false
@@ -862,6 +1013,8 @@ components:
         status: {type: [string, 'null'], maxLength: 100, description: Stored status, commitments, issues and risks only; no "open" filter (Q2)., x-data-class: general}
         documentType: {type: [string, 'null'], maxLength: 100, x-data-class: general}
         documentDate: {type: [string, 'null'], format: date, x-data-class: general}
+        driveId: {type: [string, 'null'], maxLength: 128, description: 'Documents only (F-024 CR-F024-06): with driveItemId, the address of the document page /documents/{driveId}/{driveItemId}.', x-data-class: general}
+        driveItemId: {type: [string, 'null'], maxLength: 128, description: Documents only (F-024 CR-F024-06)., x-data-class: general}
         date: {type: [string, 'null'], format: date, x-data-class: general}
     LinkedLists:
       type: object
@@ -1084,10 +1237,17 @@ components:
       required: [id, list, name, active, version]
       properties:
         id: {type: string, format: uuid, x-data-class: general}
-        list: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status], x-data-class: general}
+        list: {type: string, enum: [stakeholder-group, role, category, organisation-type, organisation-status, topic, interaction-type, status-rating, sentiment], x-data-class: general}
         name: {type: string, maxLength: 200, x-data-class: general}
         active: {type: boolean, x-data-class: general}
         version: {type: string, maxLength: 100, x-data-class: general}
+        side: {type: string, enum: [stakeholder, client], description: The role list only (F-005 role.side; F-016 CR-F016-07)., x-data-class: general}
+        description: {type: string, maxLength: 1500, description: Roles and stakeholder groups only (F-034 CR-06)., x-data-class: general}
+        order: {type: integer, minimum: 0, maximum: 1000, description: The lists with a set order (role, status-rating, sentiment). Never sent on an add or change., x-data-class: general}
+        parent: {type: [string, 'null'], format: uuid, description: A value of the same list; topic, category and stakeholder group., x-data-class: general}
+        liveFromRelease: {type: string, enum: [F, MVP, R2, R3], description: Stakeholder group only., x-data-class: general}
+        internalOnly: {type: boolean, description: Interaction type only (FS-DM-02)., x-data-class: general}
+        code: {type: string, pattern: '^[a-z][a-z0-9-]{1,49}$', description: Interaction type, status-rating and sentiment; made by the door and read only., x-data-class: general}
     ReferenceValuePage:
       type: object
       additionalProperties: false
@@ -1103,13 +1263,37 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
         side: {type: string, enum: [stakeholder, client], description: Roles only (F-005 role.side)., x-data-class: general}
+        description: {type: string, maxLength: 1500, description: Roles and stakeholder groups only., x-data-class: general}
+        parent: {type: string, format: uuid, description: A value of the same list; topic, category and stakeholder group (`parentGroup` in a refusal)., x-data-class: general}
+        liveFromRelease: {type: string, enum: [F, MVP, R2, R3], description: Stakeholder group only., x-data-class: general}
+        internalOnly: {type: boolean, description: Interaction type only., x-data-class: general}
     ReferenceValueChange:
       type: object
       additionalProperties: false
       minProperties: 1
       properties:
         name: {type: string, minLength: 1, maxLength: 200, x-data-class: general}
-        active: {type: boolean, const: false, description: Retire only., x-data-class: general}
+        active: {type: boolean, description: false retires the value; true reinstates it (F-034 FR-006)., x-data-class: general}
+        description: {type: string, maxLength: 1500, x-data-class: general}
+        parent: {type: [string, 'null'], format: uuid, x-data-class: general}
+        liveFromRelease: {type: string, enum: [F, MVP, R2, R3], x-data-class: general}
+        internalOnly: {type: boolean, x-data-class: general}
+    ReferenceValueOrder:
+      type: object
+      additionalProperties: false
+      required: [values]
+      properties:
+        values:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, version]
+            properties:
+              id: {type: string, format: uuid, x-data-class: general}
+              version: {type: string, minLength: 1, maxLength: 100, x-data-class: general}
   responses:
     BadRequest:
       description: >

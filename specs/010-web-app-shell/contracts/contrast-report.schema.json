@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "contrast-report.schema.json",
-  "title": "SRIH token contrast report 1.1.0 (F-010 FR-019, SC-005; F-050 CR-F050-01 B adds density and usedBy)",
+  "title": "SRIH token contrast report 1.2.0 (F-010 FR-019, SC-005; F-050 CR-F050-01 B adds density and usedBy; F-052 CR-F052-01 C: 7:1 in the contrast set; pairs not checked)",
   "description": "Written by npm run tokens:contrast to test-results/contrast-report.json for the package values and any profile overrides. One row per token pair per value set. WCAG 2.1 relative-luminance contrast ratio, rounded down to two decimals so a rounded value never passes a pair that fails.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["generatedFrom", "rows", "buttonBackgroundToken", "allPass"],
+  "required": ["generatedFrom", "rows", "notChecked", "buttonBackgroundToken", "allPass"],
   "properties": {
     "generatedFrom": {
       "type": "object",
@@ -13,7 +13,7 @@
       "required": ["tokenSetVersion", "profileId"],
       "properties": {
         "tokenSetVersion": {"type": "string"},
-        "schemaVersion": {"const": "1.1.0"},
+        "schemaVersion": {"const": "1.2.0"},
         "profileId": {"type": ["string", "null"], "description": "null when only package values were checked"}
       }
     },
@@ -35,8 +35,25 @@
           "background": {"type": "string"},
           "kind": {"type": "string", "enum": ["text", "large-text-or-interface"]},
           "ratio": {"type": "number", "minimum": 1, "maximum": 21},
-          "required": {"type": "number", "enum": [4.5, 3]},
+          "required": {"type": "number", "enum": [7, 4.5, 3], "description": "7 for every text row of the contrast set (F-052 FR-010, FR-018)"},
           "passes": {"type": "boolean"}
+        }
+      }
+    },
+    "notChecked": {
+      "type": "array",
+      "maxItems": 40,
+      "description": "Pairs that are not checked, each with the reason (F-052 FR-018). set is present only when the pair is left out of that set and checked in the others.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["foreground", "background", "reason", "note"],
+        "properties": {
+          "foreground": {"type": "string", "maxLength": 100},
+          "background": {"type": "string", "maxLength": 100},
+          "set": {"type": "string", "enum": ["light", "dark", "contrast"]},
+          "reason": {"type": "string", "enum": ["decorative", "not-drawn", "disabled-exempt"]},
+          "note": {"type": "string", "minLength": 1, "maxLength": 300}
         }
       }
     },

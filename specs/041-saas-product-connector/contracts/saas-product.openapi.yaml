@@ -1,0 +1,177 @@
+openapi: 3.1.0
+info:
+  title: Generic SaaS product interface (the part CON-23 uses)
+  version: 1.0.0
+  description: >-
+    A generic stand-in interface (SIM A7, SIM section 5.9); it copies no named product. CON-23 and the SaaS mock
+    (mocks/saas-product) both read this file (FR-016, SIM-CON-03, SIM-MCK-01). Every field carries its data class
+    (x-data-class, DC-03). Product field names (id, subject, occursOn, contactRef, modifiedAt) never leave the
+    connector (FR-003). When a product is named, its own interface replaces this file through the connector
+    specification (SYN-EXT-05, SAAS-02). Proposal for G3 (F-041 plan).
+servers:
+  - url: https://127.0.0.1:3448
+    description: SaaS mock, simulated mode only (TLS 1.2 or higher). No sandbox exists for the generic product (SIM Q11).
+security:
+  - serviceKey: []
+paths:
+  /saas/records:
+    get:
+      operationId: readChangedRecords
+      summary: Records changed at or after a time, one page at a time.
+      parameters:
+        - name: changedSince
+          in: query
+          required: true
+          description: Inclusive lower bound on modifiedAt.
+          schema: { type: string, format: date-time, maxLength: 40 }
+        - name: pageSize
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: cursor
+          in: query
+          required: false
+          description: The nextCursor of the previous page; opaque.
+          schema: { type: string, minLength: 1, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecordPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      operationId: sendRecord
+      summary: Offer one record. A repeated Idempotency-Key returns the first result and creates nothing.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: The hub's sendRequestId (UUID v4).
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecordOffer" }
+      responses:
+        "201":
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecordCreated" }
+        "200":
+          description: Same Idempotency-Key seen before; the first result, nothing created.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecordCreated" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    serviceKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: >-
+        The narrowest credential the generic product offers (FR-002, SAAS-07). Simulated: a made-up key held in the
+        local stand-in for the vault, valid only on the mock. Any other credential (a bearer token, the probe
+        identity's credential) is refused 401.
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: true
+      description: The hub's request identifier; the mock writes it to its request log (IT-47).
+      schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$" }
+  responses:
+    Error:
+      description: Refused or failed. The body never echoes the request.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ProductError" }
+    Throttled:
+      description: Too many requests. Wait at least Retry-After seconds.
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 3600 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ProductError" }
+  schemas:
+    Record:
+      type: object
+      additionalProperties: false
+      required: [id, subject, occursOn, contactRef, modifiedAt]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$", x-data-class: general }
+        subject: { type: string, minLength: 1, maxLength: 200, x-data-class: general }
+        occursOn: { type: string, format: date, x-data-class: general }
+        contactRef: { type: string, minLength: 1, maxLength: 64, x-data-class: general-personal }
+        modifiedAt: { type: string, format: date-time, x-data-class: general }
+    RecordPage:
+      type: object
+      additionalProperties: false
+      required: [records, nextCursor]
+      properties:
+        records:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Record" }
+        nextCursor:
+          oneOf:
+            - { type: string, minLength: 1, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
+            - { type: "null" }
+          x-data-class: general
+    RecordOffer:
+      description: >-
+        What CON-23 sends after its filter. contactRef is deliberately absent: the linked stakeholder reference is
+        never sent until a person decides its class (OI-01). With SYS-017's approved list empty, nothing is ever sent.
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        subject: { type: string, minLength: 1, maxLength: 200, x-data-class: general }
+        occursOn: { type: string, format: date, x-data-class: general }
+        customFields:
+          description: >-
+            Further fields that passed the filter (data-model section 3). The class is set per value, not by this list:
+            x-data-class public here is only the floor. The hub raises each value's class from its field-to-class map
+            and from the source record, and a field the map does not name is never sent.
+          type: array
+          minItems: 1
+          maxItems: 20
+          x-data-class: public
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, value]
+            properties:
+              name: { type: string, pattern: "^[a-z][A-Za-z0-9]{0,39}$", x-data-class: public }
+              value: { type: string, minLength: 1, maxLength: 200, x-data-class: public }
+    RecordCreated:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$", x-data-class: general }
+    ProductError:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [invalid_request, not_signed_in, not_allowed, too_large, throttled, unavailable]
+          x-data-class: general

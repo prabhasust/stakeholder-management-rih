@@ -1,0 +1,31 @@
+{
+  "$id": "srih:canonical/activity",
+  "title": "Activity entry (one change to a person, organisation, issue or commitment; created and read, never changed)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_activity",
+  "x-scope-rule": "child-of:<record>",
+  "x-includes": ["common"],
+  "x-required-on-create": ["recordTable", "record", "change", "occurredOn"],
+  "properties": {
+    "recordTable": { "type": "string", "enum": ["person", "organisation", "issue", "commitment"], "x-data-class": "general" },
+    "record": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "change": {
+      "type": "string",
+      "enum": [
+        "created", "owner-added", "owner-removed", "moved-organisation", "interaction-confirmed", "details-updated",
+        "status-changed", "due-date-changed", "owner-changed", "text-updated", "stakeholder-linked", "archived"
+      ],
+      "x-data-class": "general"
+    },
+    "occurredOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "actor": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general-personal" },
+    "actorName": { "type": ["string", "null"], "maxLength": 200, "x-data-class": "general-personal" },
+    "fieldNames": { "type": ["string", "null"], "maxLength": 400, "x-data-class": "general" },
+    "newValue": { "type": ["string", "null"], "maxLength": 100, "x-data-class": "general" },
+    "person": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general-personal" },
+    "ownerRole": { "type": ["string", "null"], "enum": ["primary", "secondary", null], "x-data-class": "general" },
+    "relatedTable": { "type": ["string", "null"], "enum": ["organisation", "interaction", "person", null], "x-data-class": "general" },
+    "related": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" }
+  }
+}

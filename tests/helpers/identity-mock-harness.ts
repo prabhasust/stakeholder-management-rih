@@ -18,7 +18,11 @@ export const CONNECTOR_CLIENT_ID = "00000000-0000-4000-8000-0000000000d1";
 export const CONNECTOR_CREDENTIAL_NAME = "con-01-service-credential";
 // Made up for the tests; not a credential for any system.
 export const CONNECTOR_CREDENTIAL_VALUE = "test-only-connector-credential-value";
-export const REDIRECT_URI = "https://127.0.0.1:5173/";
+export const MESSAGING_CLIENT_ID = "srih-sim-messaging";
+export const MESSAGING_CREDENTIAL_NAME = "con-22-client-credential";
+export const MESSAGING_CREDENTIAL_VALUE = "test-only-messaging-credential-value";
+export const MESSAGING_AUDIENCES = ["https://servicebus.azure.net", "https://logic.azure.com"] as const;
+export const REDIRECT_URI ="https://127.0.0.1:5173/";
 export const POST_LOGOUT_URI = "https://127.0.0.1:5173/signed-out";
 export const SESSION_TIMEOUT_MINUTES = 30;
 
@@ -26,6 +30,8 @@ export interface TestResponse {
   status: number;
   headers: Record<string, string | string[] | undefined>;
   text: string;
+  /** The body as sent, for a reply that is a file. */
+  bytes: Buffer;
   json: () => any; // eslint-disable-line @typescript-eslint/no-explicit-any -- tests read many reply shapes
 }
 
@@ -51,6 +57,8 @@ export async function startIdentityMockForTest(
   overrides: {
     seedPath?: string; slowDelayMilliseconds?: number; throttleRetryAfterSeconds?: number; now?: () => Date;
     changeRecordsPath?: string; changeRecordsChecks?: { seedsFolder?: string; logPath?: string };
+    /** F-040: gives the mock CON-22's client; its credential is the one below. */
+    messagingClient?: boolean;
   } = {},
 ): Promise<IdentityMockHarness> {
   const { certificatePath, keyPath } = createLocalCertificate();
@@ -74,7 +82,13 @@ export async function startIdentityMockForTest(
     sessionTimeoutMinutes: SESSION_TIMEOUT_MINUTES,
     connectorClientId: CONNECTOR_CLIENT_ID,
     connectorCredentialName: CONNECTOR_CREDENTIAL_NAME,
-    secrets: new LocalVaultStandIn({ [CONNECTOR_CREDENTIAL_NAME]: CONNECTOR_CREDENTIAL_VALUE }),
+    secrets: new LocalVaultStandIn({
+      [CONNECTOR_CREDENTIAL_NAME]: CONNECTOR_CREDENTIAL_VALUE,
+      [MESSAGING_CREDENTIAL_NAME]: MESSAGING_CREDENTIAL_VALUE,
+    }),
+    messagingClient: overrides.messagingClient
+      ? { clientId: MESSAGING_CLIENT_ID, credentialName: MESSAGING_CREDENTIAL_NAME, audiences: [...MESSAGING_AUDIENCES] }
+      : undefined,
     slowDelayMilliseconds: overrides.slowDelayMilliseconds,
     throttleRetryAfterSeconds: overrides.throttleRetryAfterSeconds,
     now: overrides.now,
@@ -106,8 +120,9 @@ export function sendRequest(certificate: Buffer, url: string, options: RequestOp
       const chunks: Buffer[] = [];
       incoming.on("data", (chunk: Buffer) => chunks.push(chunk));
       incoming.on("end", () => {
-        const text = Buffer.concat(chunks).toString("utf8");
-        resolve({ status: incoming.statusCode ?? 0, headers: incoming.headers, text, json: () => JSON.parse(text) });
+        const bytes = Buffer.concat(chunks);
+        const text = bytes.toString("utf8");
+        resolve({ status: incoming.statusCode ?? 0, headers: incoming.headers, text, bytes, json: () => JSON.parse(text) });
       });
     });
     outgoing.on("error", reject);

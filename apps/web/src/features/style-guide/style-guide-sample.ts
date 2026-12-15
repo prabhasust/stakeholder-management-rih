@@ -2,6 +2,8 @@
 // style guide's chunk is the only code that imports it, so a build in another mode never downloads it. The answer key is
 // never imported: this file reads the sample, which holds what to show, and nothing that says what a test should find.
 import sampleJson from "../../../../../data/synthetic/generated/style-guide-sample.json";
+// F-051's "Use the theme" section has its own synthetic sample, in its own file (FR-031).
+import themeJson from "../../../../../data/synthetic/generated/theme-sample.json";
 import type { TrustFacts } from "../../shared/records/records-client";
 
 export type Feature = "F-021" | "F-024" | "F-030" | "F-035";
@@ -44,6 +46,7 @@ interface Sample {
 }
 
 export const SAMPLE = sampleJson as unknown as Sample;
+export const THEME_SAMPLE = themeJson.theme;
 
 export function personOf(id: string): SamplePerson {
   const person = SAMPLE.people.find((candidate) => candidate.id === id);

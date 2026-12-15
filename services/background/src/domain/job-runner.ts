@@ -231,7 +231,9 @@ export class JobRunner {
   }
 
   private async execute(job: Job, entry: RunHistoryEntry, trigger: RunTrigger): Promise<RunHistoryEntry> {
-    const context: JobRunContext = { requestIdentifier: entry.requestIdentifier, triggeringEventTime: trigger.triggeringEventTime };
+    const context: JobRunContext = {
+      requestIdentifier: entry.requestIdentifier, runId: entry.runId, triggeringEventTime: trigger.triggeringEventTime,
+    };
     const tally = newTally();
 
     await this.takeNewItems(job, context);
@@ -252,7 +254,7 @@ export class JobRunner {
   /** One item, one outcome: held aside as malformed, left waiting behind an open circuit, done, waiting again or held aside. */
   private async settleItem(job: Job, item: WorkItem, runId: string, context: JobRunContext, tally: RunTally): Promise<void> {
     if (malformation(item)) {
-      await holdAside(this.deps, item, runId, "bad_data");
+      await holdAside(this.deps, item, runId, "bad_data", job.alertNamesItem);
       tally.heldAside += 1;
       tally.rejected += 1;
       tally.failures.add("bad_data");
@@ -281,7 +283,7 @@ export class JobRunner {
       tally.heldAside += 1;
       tally.failures.add(outcome.category);
       if (outcome.category === "bad_data") tally.rejected += 1;
-      await holdAside(this.deps, item, runId, outcome.category);
+      await holdAside(this.deps, item, runId, outcome.category, job.alertNamesItem);
     }
   }
 

@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/interaction-type",
+  "title": "Interaction type",
+  "description": "F-034 CR-03 (data-model 2.1): one row per interaction type. The code is what an interaction holds; the name is what a person reads.",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_interactiontype",
+  "x-scope-rule": "reference",
+  "x-includes": ["common"],
+  "x-required-on-create": ["code", "name", "internalOnly", "active"],
+  "properties": {
+    "code": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,49}$", "x-data-class": "general" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+    "internalOnly": { "type": "boolean", "x-data-class": "general" },
+    "active": { "type": "boolean", "x-data-class": "general" }
+  }
+}

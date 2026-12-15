@@ -42,9 +42,9 @@ export function useQuickCreateEntries(): readonly QuickCreateEntry[] {
 }
 
 /** The registered entries the user may use: those whose class holds `create` in the user's actions. */
-export function allowedQuickCreates(
-  registered: readonly QuickCreateEntry[],
+export function allowedQuickCreates<Entry extends { kindClass: KindClass }>(
+  registered: readonly Entry[],
   actions: Partial<Record<KindClass, readonly string[]>>,
-): QuickCreateEntry[] {
+): Entry[] {
   return registered.filter((entry) => actions[entry.kindClass]?.includes("create") === true);
 }

@@ -54,26 +54,57 @@ const BASE_OF: Partial<Record<SemanticTokenName, BaseTokenName>> = {
   "color.chart.sequence.1": "base.chart.s1", "color.chart.sequence.2": "base.chart.s2",
   "color.chart.sequence.3": "base.chart.s3", "color.chart.sequence.4": "base.chart.s4", "color.chart.sequence.5": "base.chart.s5",
   "elevation.1": "base.shadow.1", "elevation.2": "base.shadow.2", "elevation.3": "base.shadow.3",
+  // F-051: the theme.
+  "color.brand.light": "base.accent.10",
+  "color.brand.line": "base.accent.30",
+  "color.brand.accent": "base.amber.50",
+  "color.canvas": "base.grey.3",
+  "color.brand.onAccent": "base.amber.ink", "color.brand.accentHover": "base.amber.60",
+  "color.sidebar.background": "base.side.background", "color.sidebar.text": "base.side.text",
+  "color.sidebar.muted": "base.side.muted", "color.sidebar.hover": "base.side.hover", "color.sidebar.rule": "base.side.rule",
+  "color.sidebar.current.background": "base.side.current", "color.sidebar.current.text": "base.side.current-text",
+  "color.table.header": "base.table.header", "color.tile.background": "base.tile.background", "color.tile.icon": "base.tile.icon",
+  "color.border.hairline": "base.grey.10",
+  "color.kind.interaction": "base.kind.interaction", "color.kind.commitment": "base.kind.commitment",
+  "color.kind.issue": "base.kind.issue", "color.kind.risk": "base.kind.risk",
+  "color.tint.good.background": "base.tint.good", "color.tint.good.text": "base.tint.good-text",
+  "color.tint.warn.background": "base.tint.warn", "color.tint.warn.text": "base.tint.warn-text",
+  "color.tint.bad.background": "base.tint.bad", "color.tint.bad.text": "base.tint.bad-text",
+  "color.tint.neutral.background": "base.tint.neutral", "color.tint.neutral.text": "base.tint.neutral-text",
+  // F-052: theme version 3.
+  "color.text.heading": "base.text.heading", "color.sidebar.current.bar": "base.side.current-bar",
+  "color.progress.track": "base.progress.track", "color.band.ink": "base.band.ink", "color.band.ink.risk": "base.band.ink-risk",
 };
+
+// The device's own interface font: no font file is loaded (design-system.md 5).
+const INTERFACE_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 /** Tokens that are not colours or shadows are the same in every set. Lengths are steps of the 8 px grid (FR-003). */
 const SHARED: Partial<Record<SemanticTokenName, string>> = {
-  "font.family": 'system-ui, "Segoe UI"',
-  "font.size.body": "15px",
-  "radius.card": "8px",
+  "font.family": INTERFACE_FONT,
+  "font.size.body": "12px",
+  // Theme version 3 has one family: titles and large numbers use the interface font too (F-052 FR-002).
+  "font.family.display": INTERFACE_FONT,
+  // A field's text on a phone: under 16px, mobile Safari zooms the page when the field takes focus (FR-026).
+  "font.size.input.touch": "16px",
+  "radius.card": "16px",
+  "radius.tile": "12px",
   "space.unit": "8px",
-  "button.primary.case": "uppercase",
-  "focus.ring.width": "3px",
+  "button.primary.case": "none", "button.secondary.case": "none", "tab.label.case": "none", "menu.item.case": "none",
+  "focus.ring.width": "2px",
   "focus.ring.offset": "2px",
-  "font.size.small": "13px", "font.size.title.3": "18px", "font.size.title.2": "22px", "font.size.title.1": "28px",
-  "font.weight.regular": "400", "font.weight.strong": "600",
+  "font.size.chip": "11px", "font.size.small": "11px", "font.size.title.3": "12px", "font.size.title.2": "13px", "font.size.title.1": "18px",
+  "font.size.number": "20px",
+  "font.weight.regular": "400", "font.weight.medium": "500", "font.weight.strong": "600",
   "font.numeric": "tabular-nums",
-  "line.height.body": "1.5", "line.height.title": "1.25",
-  "radius.small": "4px", "radius.pill": "999px",
+  "line.height.body": "1.47", "line.height.title": "1.2",
+  "radius.small": "10px", "radius.pill": "999px",
+  "space.xs": "4px", "space.sm": "12px",
   "space.1": "8px", "space.2": "16px", "space.3": "24px", "space.4": "32px", "space.5": "40px", "space.6": "48px",
   "motion.duration.short": "120ms", "motion.duration.medium": "200ms", "motion.easing.standard": "cubic-bezier(0.2, 0, 0, 1)",
-  "density.row.comfortable": "48px", "density.row.compact": "36px",
-  "density.control.comfortable": "40px", "density.control.compact": "32px",
+  "density.row.comfortable": "44px", "density.row.compact": "36px",
+  "density.list.comfortable": "72px", "density.list.compact": "48px",
+  "density.control.comfortable": "44px", "density.control.compact": "36px",
   "size.target.min": "32px",
 };
 
@@ -89,7 +120,7 @@ function buildSet(set: TokenSetName): TokenSetValues {
 }
 
 export const DESIGN_TOKENS = {
-  tokenSetVersion: "2.0.0",
+  tokenSetVersion: "2.2.0",
   valueStatusNote: "Placeholder values, not a brand (FS §9.1 caution 1). Replaced by the client's values as settings.",
   sets: { light: buildSet("light"), dark: buildSet("dark"), contrast: buildSet("contrast") } as Record<TokenSetName, TokenSetValues>,
 } as const;
@@ -97,12 +128,13 @@ export const DESIGN_TOKENS = {
 const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/;
 
 /** What a profile may set each non-colour token to. Mirrors the profile schema's `tokenOverrides`; the apply step checks it again (T-08). */
-const SAFE_VALUE: Record<"font.family" | "font.size.body" | "radius.card" | "space.unit" | "button.primary.case", RegExp> = {
+const SAFE_VALUE: Record<"font.family" | "radius.card" | "space.unit" | "button.primary.case", RegExp> = {
+  // No text size is here: the type scale is fixed, so no profile can break the layout (F-052 FR-027).
   "font.family": /^[A-Za-z0-9 ,'-]{1,120}$/,
-  "font.size.body": /^1[4-6]px$/,
   "radius.card": /^[0-9]{1,2}px$/,
   "space.unit": /^8px$/,
-  "button.primary.case": /^uppercase$/,
+  // Sentence case everywhere (FR-032): capitals are no longer a value a profile can choose.
+  "button.primary.case": /^none$/,
 };
 
 export function isTokenName(name: string): name is TokenName {
@@ -115,8 +147,8 @@ export function isSemanticTokenName(name: string): name is SemanticTokenName {
 
 /**
  * True when `name` may be overridden by a profile and `value` is safe: a semantic colour token with a six-digit hex,
- * or one of the five non-colour FS 9.2 tokens with its strict pattern. Nothing else is overridable (T-01, T-08), so a
- * base name, a shadow, a length and a duration are always refused.
+ * or one of the four non-colour tokens of SAFE_VALUE with its strict pattern. Nothing else is overridable (T-01, T-08),
+ * so a base name, a shadow, a text size, a length and a duration are always refused.
  */
 export function isSafeTokenValue(name: string, value: unknown): boolean {
   if (typeof value !== "string" || !isSemanticTokenName(name)) return false;
@@ -125,12 +157,31 @@ export function isSafeTokenValue(name: string, value: unknown): boolean {
   return pattern !== undefined && pattern.test(value);
 }
 
+/** A colour whose default follows another colour a profile sets (F-052 research R-03). */
+const FOLLOWS: Partial<Record<SemanticTokenName, SemanticTokenName>> = {
+  "color.sidebar.current.bar": "color.brand.accent",
+};
+
+/**
+ * The value of one token in one set once a profile's overrides are applied. The page and the contrast report both ask
+ * here, so what is checked is what is drawn. An unsafe override is ignored. A profile that sets its accent and no bar
+ * colour gets a bar in that accent (F-052 FR-015).
+ */
+export function resolveColour(set: TokenSetName, name: SemanticTokenName, overrides: Partial<Record<TokenSetName, TokenOverrides>>): string {
+  const safeOverride = (token: SemanticTokenName): string | undefined => {
+    const value = overrides[set]?.[token];
+    return value !== undefined && isSafeTokenValue(token, value) ? value : undefined;
+  };
+  const followed = FOLLOWS[name];
+  return safeOverride(name) ?? (followed === undefined ? undefined : safeOverride(followed)) ?? DESIGN_TOKENS.sets[set][name].value;
+}
+
 /** One row of the token document's catalogue: its tier, group and whether a profile may override it. */
 function catalogueRow(name: string, tier: "semantic" | "component") {
   const group = name.startsWith("color.chart") ? "chart" : name.startsWith("color.") ? "colour" : name.startsWith("font.") || name.startsWith("line.") ? "type"
     : name.startsWith("space.") ? "space" : name.startsWith("radius.") ? "radius" : name.startsWith("elevation.") ? "elevation" : name.startsWith("motion.") ? "motion"
     : name.startsWith("density.") || name.startsWith("size.") ? "density" : name.startsWith("focus.") ? "focus" : name.startsWith("button.") ? "button" : "colour";
-  const overridable = tier === "semantic" && (name.startsWith("color.") || ["font.family", "font.size.body", "radius.card"].includes(name));
+  const overridable = tier === "semantic" && (name.startsWith("color.") || ["font.family", "radius.card"].includes(name));
   return { tier, group, overridable };
 }
 

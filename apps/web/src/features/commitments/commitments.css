@@ -1,0 +1,26 @@
+/* The commitment screens' own styles (F-021). Tokens only; the shared list, board and group styles are in records.css. */
+.commitment-heading { margin: var(--space-2) 0 var(--space-1); font-size: var(--component-type-heading-size); line-height: var(--line-box-heading); }
+.commitment-saved-views:empty { display: none; }
+.commitment-toolbar { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: flex-end; margin: var(--space-2) 0; }
+.commitment-dates { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: flex-end; }
+.commitment-field { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-2) 0; }
+.commitment-field textarea { width: 100%; }
+.commitment-dialog-title { margin: 0 0 var(--space-2); }
+.commitment-name { font-weight: var(--font-weight-medium); }
+.commitment-title { min-width: 0; overflow-wrap: anywhere; }
+.commitment-level { color: var(--component-text-muted); }
+/* The due date and its mark sit on one line, centred on each other (picture review T082: the mark sat below the date's baseline). */
+.commitment-due { display: inline-flex; gap: var(--space-1); align-items: center; white-space: nowrap; }
+.commitment-card-actions { margin-top: var(--space-2); }
+/* A card's status pill keeps its own width instead of stretching across the card (picture review T082). */
+[data-testid="board-card"] .status-pill, [data-testid="board-card"] .commitment-move { justify-self: start; align-self: flex-start; }
+.commitment-card-owner { display: block; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.commitment-names, .commitment-linked, .commitment-history { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.commitment-names li, .commitment-linked li { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: center; }
+.commitment-history li { display: grid; gap: var(--space-1); padding-bottom: var(--space-1); border-bottom: 1px solid var(--component-divider-border); }
+.commitment-people, .commitment-details { display: grid; gap: var(--space-1) var(--space-3); grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); margin: 0; }
+.commitment-people dd, .commitment-details dd { margin: 0; overflow-wrap: anywhere; }
+/* A name and its "Change owner" button keep a gap between them (picture review T082). */
+.commitment-people dd { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+.commitment-move { margin-top: var(--space-1); }
+.commitment-move .panel-list { margin: var(--space-1) 0 0; padding: 0; list-style: none; }

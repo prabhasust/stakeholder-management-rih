@@ -1,0 +1,13 @@
+ContactId,FirstName,LastName,Organisation,Title,Email,Phone,Status,HomePhone,Comments,SourceMarker
+ARIA-P-001,Cecily,Faraday,City and Environment Directorate,Executive Branch Manager,cecily.faraday@gov-sim.example,(02) 5550 0101,Active,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-002,Hema,Dhawan,City and Environment Directorate,Policy Officer,hema.dhawan@gov-sim.example,(02) 5550 0102,Active,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-003,C,Dowling,City and Environment Directorate,Senior Policy Officer,colin.dowling@gov-sim.example,(02) 5550 0103,Active,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-004,Anthony,Gresham,"Chief Minister, Treasury and Economic Development Directorate",Senior Adviser,anthony.gresham@gov-sim.example,(02) 5550 0104,Left,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-005,Gemma,Lawson,Infrastructure Canberra,a/g Project Manager,gemma.lawson@gov-sim.example,(02) 5550 0105,Left,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-006,Beatrice,Eastwood,Infrastructure Canberra,Policy Officer,beatrice.eastwood@gov-sim.example,(02) 5550 0106,Active,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-007,Aiko,Foley,City & Environment Directorate,Project Officer,aiko.foley@gov-sim.example,(02) 5550 0107,Active,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-008,Rani,Irvine,,Analyst,rani.irvine@gov-sim.example,(02) 5550 0108,Active,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-009,Zhen,Takada,City and Environment Directorate,Senior Director,zhen.takada@gov-sim.example,(02) 5550 0109,Active,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-010,Adele,Lyndon,"Chief Minister, Treasury and Economic Development Directorate",Senior Analyst,a.lyndon@gov-sim.example,(02) 5550 0110,Active,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-011,Khoa,Kendall,Infrastructure Canberra,Policy Adviser,khoa.kendall@gov-sim.example,(02) 5550 0111,Active,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA
+ARIA-P-012,Sakura,Hopkins,Infrastrucure Canberra,Officer,sakura.hopkins@gov-sim.example,(02) 5550 0112,Active,SIMULATED NOT A NUMBER,Imported from the old system.,SIMULATED DATA

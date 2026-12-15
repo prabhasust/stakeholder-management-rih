@@ -55,9 +55,9 @@ describe("token overrides in the profile (T-08)", () => {
     expect(accepts("space.unit", "9px")).toBe(false);
   });
 
-  it("font.size.body accepts 14px to 16px only", () => {
-    for (const value of ["14px", "15px", "16px"]) expect(accepts("font.size.body", value), value).toBe(true);
-    for (const value of ["13px", "17px", "1em"]) expect(accepts("font.size.body", value), value).toBe(false);
+  // F-052 FR-027 (ADR-F052-02): text sizes belong to the theme, so a profile may not set one at all.
+  it("font.size.body is refused whatever its value", () => {
+    for (const value of ["12px", "14px", "15px", "16px", "1em"]) expect(accepts("font.size.body", value), value).toBe(false);
   });
 
   it("refuses a token name that is not one of the 19", () => {

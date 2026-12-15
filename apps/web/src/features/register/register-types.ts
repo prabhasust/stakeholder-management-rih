@@ -298,7 +298,7 @@ export interface paths {
         };
         /**
          * The values of one reference list (FR-026)
-         * @description Every role holder (F-006 configuration view). includeRetired false gives the values offered for a new choice.
+         * @description Every role holder (F-006 configuration view). includeRetired false gives the values offered for a new choice. F-034 CR-13: `includeRetired=true` is the hub administrator's alone (F-006 `edit` on the configuration table); any other caller gets 403 `not_allowed`, logged, with an `access.denied` event.
          */
         get: operations["listReferenceValues"];
         put?: never;
@@ -328,9 +328,49 @@ export interface paths {
         head?: never;
         /**
          * Rename or retire a value (active false); records holding it keep it (FR-026, BRU-09)
-         * @description Hub administrator only (F-006 configuration edit). A retired value is not brought back by this door (no source asks for it).
+         * @description Hub administrator only (F-006 configuration edit). `active` false retires a value and `active` true reinstates it (F-034 FR-006). Nothing is ever deleted.
          */
         patch: operations["changeReferenceValue"];
+        trace?: never;
+    };
+    "/api/v1/register/reference-values/{list}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put the whole list in a new order (F-034 CR-06, FR-002)
+         * @description Hub administrator only (F-006 configuration edit). Role, status-rating and sentiment only; any other list is 400 naming list. The body is the whole list in the new order, 1 to 200 values; a missing or extra id, a repeat or more than 200 is 400 naming values. `order` is written 1 upwards on every value whose place changes, in one change set (all or none); a stale version is 412 and nothing changes. The body of this route may be up to 24,000 characters of JSON; every other body of this contract stays at 4,000.
+         */
+        post: operations["reorderReferenceValues"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/register/summary/by-organisation-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Counts of stakeholders and organisations by organisation type, for Home's charts (F-051 FR-041, CR-F051-04)
+         * @description Counted as the signed-in user over the same read as listStakeholders, so only records the user may open are counted; archived records are left out. A person with no organisation the user may open is counted under a null type. The walk is capped (setting register.countRecordCap, 1 to 5,000 rows of a kind, default 5,000); over it the reply is 503 count_limit_reached and holds no count. It takes no query parameter and names no record.
+         */
+        get: operations["countsByOrganisationType"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -345,7 +385,7 @@ export interface components {
         Cursor: string;
         Problem: {
             /** @enum {string} */
-            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available";
+            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type";
             title: string;
             status: number;
             detail?: string;
@@ -375,7 +415,28 @@ export interface components {
         } | null;
         /** @enum {string} */
         PersonStatus: "active" | "moved" | "left";
+        OrganisationTypeCounts: {
+            stakeholders: components["schemas"]["CountBlock"];
+            organisations: components["schemas"]["CountBlock"];
+        };
+        CountBlock: {
+            total: number;
+            groups: components["schemas"]["CountGroup"][];
+        };
+        CountGroup: {
+            /** @description null means no type set. */
+            organisationType: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            count: number;
+        };
         StakeholderCard: {
+            /** @description F-025. The status of the latest assessment (not-assessed when none); null when the caller may not see assessments. */
+            relationshipStatus: ("strong" | "steady" | "cooling" | "at-risk" | "not-assessed") | null;
+            /** @description F-025. Names relationshipStatus when it is null because it is masked. */
+            maskedFields: "relationshipStatus"[];
             trust: components["schemas"]["TrustFacts"];
             /** Format: uuid */
             id: string;
@@ -405,6 +466,14 @@ export interface components {
             cards: components["schemas"]["StakeholderCard"][];
             pageSize: number;
             nextCursor?: components["schemas"]["Cursor"];
+            /** @description F-034 CR-13 (D-13 item 2). The retired roles seen on the people of this page, worked out from the links and interactions the user may open (the rule of a person's Roles seen). The register filter offers them, so it never asks the role list for retired values. Left out when there are none. */
+            retiredRolesSeen?: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {boolean} */
+                retired: true;
+            }[];
         };
         SearchRequest: {
             /** @description Plain text; never logged (BE-20). */
@@ -466,6 +535,10 @@ export interface components {
             documentType?: string | null;
             /** Format: date */
             documentDate?: string | null;
+            /** @description Documents only (F-024 CR-F024-06): with driveItemId, the address of the document page /documents/{driveId}/{driveItemId}. */
+            driveId?: string | null;
+            /** @description Documents only (F-024 CR-F024-06). */
+            driveItemId?: string | null;
             /** Format: date */
             date: string | null;
         };
@@ -691,10 +764,33 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            list: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
+            list: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic" | "interaction-type" | "status-rating" | "sentiment";
             name: string;
             active: boolean;
             version: string;
+            /**
+             * @description The role list only (F-005 role.side; F-016 CR-F016-07).
+             * @enum {string}
+             */
+            side?: "stakeholder" | "client";
+            /** @description Roles and stakeholder groups only (F-034 CR-06). */
+            description?: string;
+            /** @description The lists with a set order (role */
+            order?: number;
+            /**
+             * Format: uuid
+             * @description A value of the same list; topic
+             */
+            parent?: string | null;
+            /**
+             * @description Stakeholder group only.
+             * @enum {string}
+             */
+            liveFromRelease?: "F" | "MVP" | "R2" | "R3";
+            /** @description Interaction type only (FS-DM-02). */
+            internalOnly?: boolean;
+            /** @description Interaction type */
+            code?: string;
         };
         ReferenceValuePage: {
             values: components["schemas"]["ReferenceValue"][];
@@ -708,14 +804,38 @@ export interface components {
              * @enum {string}
              */
             side?: "stakeholder" | "client";
+            /** @description Roles and stakeholder groups only. */
+            description?: string;
+            /**
+             * Format: uuid
+             * @description A value of the same list; topic
+             */
+            parent?: string;
+            /**
+             * @description Stakeholder group only.
+             * @enum {string}
+             */
+            liveFromRelease?: "F" | "MVP" | "R2" | "R3";
+            /** @description Interaction type only. */
+            internalOnly?: boolean;
         };
         ReferenceValueChange: {
             name?: string;
-            /**
-             * @description Retire only.
-             * @constant
-             */
-            active?: false;
+            /** @description false retires the value; true reinstates it (F-034 FR-006). */
+            active?: boolean;
+            description?: string;
+            /** Format: uuid */
+            parent?: string | null;
+            /** @enum {string} */
+            liveFromRelease?: "F" | "MVP" | "R2" | "R3";
+            internalOnly?: boolean;
+        };
+        ReferenceValueOrder: {
+            values: {
+                /** Format: uuid */
+                id: string;
+                version: string;
+            }[];
         };
         /**
          * @description data-model.md §3.2. Worked out from structured fields only; the free-text source field is not used.
@@ -858,9 +978,13 @@ export interface components {
         Kind: "people" | "organisations";
         /** @description person or organisation; absent, both. */
         KindFilter: "person" | "organisation";
-        List: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status";
+        List: "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic" | "interaction-type" | "status-rating" | "sentiment";
+        /** @description F-034 CR-06. The role list only (stakeholder or client); on any other list it is 400 naming side. */
+        Side: "stakeholder" | "client";
         /** @description People of this type only (implies kind person; with kind organisation it is 400 naming personType). The owner picker (register-screens-ui.md UI-05) uses internal: every internal person is hub-wide and general, so every role holder may read them (G2 decision 1), and each card carries the paired hubUser id that OwnerRequest.user needs. */
         PersonTypeFilter: "external" | "internal";
+        /** @description F-025 CR-F025-03 part A. Stakeholders whose latest assessment has this status; not-assessed keeps those with no assessment. A caller without the assessment column profile gets 400 naming relationshipStatus (FR-007). */
+        RelationshipStatusFilter: "strong" | "steady" | "cooling" | "at-risk" | "not-assessed";
         IncludeArchived: boolean;
         /** @description 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009). */
         PageSize: number;
@@ -898,6 +1022,8 @@ export interface operations {
                 status?: string;
                 /** @description People of this type only (implies kind person; with kind organisation it is 400 naming personType). The owner picker (register-screens-ui.md UI-05) uses internal: every internal person is hub-wide and general, so every role holder may read them (G2 decision 1), and each card carries the paired hubUser id that OwnerRequest.user needs. */
                 personType?: components["parameters"]["PersonTypeFilter"];
+                /** @description F-025 CR-F025-03 part A. Stakeholders whose latest assessment has this status; not-assessed keeps those with no assessment. A caller without the assessment column profile gets 400 naming relationshipStatus (FR-007). */
+                relationshipStatus?: components["parameters"]["RelationshipStatusFilter"];
                 includeArchived?: components["parameters"]["IncludeArchived"];
                 /** @description 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009). */
                 pageSize?: components["parameters"]["PageSize"];
@@ -1487,6 +1613,8 @@ export interface operations {
         parameters: {
             query?: {
                 includeRetired?: boolean;
+                /** @description F-034 CR-06. The role list only (stakeholder or client); on any other list it is 400 naming side. */
+                side?: components["parameters"]["Side"];
                 /** @description 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009). */
                 pageSize?: components["parameters"]["PageSize"];
                 cursor?: components["parameters"]["Cursor"];
@@ -1501,7 +1629,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One page of values, by name. */
+            /** @description One page of values, by name; role, status-rating and sentiment by their set order (F-034 CR-06). */
             200: {
                 headers: {
                     "X-Request-Id": components["headers"]["RequestId"];
@@ -1596,6 +1724,74 @@ export interface operations {
             412: components["responses"]["Conflict"];
             429: components["responses"]["Throttled"];
             503: components["responses"]["WriteUnavailable"];
+        };
+    };
+    reorderReferenceValues: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+                /** @description BE-13, API-08. A repeat with the same key within 24 hours returns the first reply and is not logged twice. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                list: components["parameters"]["List"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferenceValueOrder"];
+            };
+        };
+        responses: {
+            /** @description The first page of the list, in the new order. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferenceValuePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotAllowed"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["Conflict"];
+            429: components["responses"]["Throttled"];
+            503: components["responses"]["WriteUnavailable"];
+        };
+    };
+    countsByOrganisationType: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Request-Id"?: components["parameters"]["RequestId"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The two count blocks. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    "Cache-Control": components["headers"]["NoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganisationTypeCounts"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["NotSignedIn"];
+            403: components["responses"]["NotAllowed"];
+            429: components["responses"]["Throttled"];
+            503: components["responses"]["Unavailable"];
         };
     };
 }

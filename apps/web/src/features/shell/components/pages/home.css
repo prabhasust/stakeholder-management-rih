@@ -1,0 +1,781 @@
+/* F-051 design-system.md 4 and 10: tiles, then two columns on a wide screen and one below it. Tokens only. */
+/* The ways in share the page's width end to end in one slim row (owner, 15 Dec 2026); on a phone they stack. */
+.home-tiles {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 767px) {
+  .home-tiles {
+    grid-auto-flow: row;
+  }
+}
+
+.home-tile {
+  display: block;
+  box-sizing: border-box;
+  /* Slim, yet the whole tile stays at least a touch target high. */
+  min-height: var(--size-touch);
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.home-tile-inside {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--component-type-meta-size);
+}
+
+/* A smaller icon square to suit the slim tile. */
+.home-tile .icon-tile {
+  width: calc(var(--size-icon-large) + var(--space-sm));
+  height: calc(var(--size-icon-large) + var(--space-sm));
+}
+
+.home-tile .icon-tile .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+/* Owner, 15 Dec 2026: a three-column grid of panels, the trend panel two columns wide. Panels in one row share its
+   height, as on a dashboard. A block with nothing to show is one slim line and moves to the end. Two columns below a
+   wide screen, one on a phone. */
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: row dense;
+  gap: var(--space-2);
+}
+
+.home-grid > .home-block-wide {
+  grid-column: span 2;
+}
+
+.home-grid > .home-block-empty {
+  order: 1;
+  align-self: start;
+}
+
+@media (max-width: 1199px) {
+  .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .home-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-grid > .home-block-wide {
+    grid-column: auto;
+  }
+}
+
+/* The open Ask pane takes a third column of the shell; Home then keeps two columns so its panels stay readable. */
+@media (max-width: 1599px) {
+  .shell:has(> .ask-pane) .home-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A Home block in the list-view look (owner, 15 Dec 2026): a pale header band with a solid brand tile, the area word
+   over the title and a count line, then a numbered table with a header row and hairlines between rows. Tokens only. */
+.theme-card.home-block {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* A slim band (owner, 15 Dec 2026): the tile, the area word over the title, the count in the middle and the links on
+   the right, all on one band two lines high. */
+/* In a third-width panel the count cannot sit between the title and the links, so it follows the area word on the
+   line above the title: "Relationships · 5 items · Showing 2" (owner, 15 Dec 2026). The band stays two lines high. */
+.home-block-header {
+  display: grid;
+  grid-template-areas:
+    "tile area meta actions"
+    "tile title title actions";
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  padding: var(--space-1) var(--density-pad);
+  background: var(--component-canvas-background);
+  border-bottom: 1px solid var(--component-card-border);
+}
+
+.home-block-header .home-block-tile { grid-area: tile; }
+.home-block-header .home-block-heading { display: contents; }
+.home-block-header .home-block-area { grid-area: area; }
+.home-block-header .home-block-title { grid-area: title; min-width: 0; }
+.home-block-header .home-block-actions { grid-area: actions; }
+
+.home-block-header .home-block-meta {
+  grid-area: meta;
+  margin-left: calc(var(--space-2) * -1);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-block-header .home-block-meta:not(:empty)::before {
+  content: " · ";
+  white-space: pre;
+}
+
+.home-block-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--size-icon-large) + var(--space-2));
+  height: calc(var(--size-icon-large) + var(--space-2));
+  color: var(--color-brand-onPrimary);
+  background: var(--color-brand-primary);
+  border-radius: var(--component-tile-radius);
+}
+
+.home-block-tile .icon {
+  width: var(--size-icon-large);
+  height: var(--size-icon-large);
+  margin: 0;
+}
+
+.home-block-heading {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.home-block-area,
+.home-block-meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.home-block-title {
+  margin: 0;
+  color: var(--component-title-text);
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--component-type-heading-weight);
+  line-height: var(--line-box-heading);
+}
+
+.home-block-meta {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.home-block-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--component-type-meta-size);
+}
+
+/* The arrow: a small quiet square button, like the list view's icon buttons. It turns over while the block is open. */
+.home-block-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--size-icon-large) + var(--space-2));
+  height: calc(var(--size-icon-large) + var(--space-2));
+  padding: 0;
+  color: var(--color-text-muted);
+}
+
+.home-block-toggle:hover {
+  color: var(--component-title-text);
+}
+
+.home-block-toggle .icon {
+  margin: 0;
+  transition: transform var(--component-motion-short);
+}
+
+.home-block-toggle[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+
+.home-block-body {
+  padding: var(--space-2) var(--density-pad);
+}
+
+/* A block with nothing to show (owner, 15 Dec 2026): one slim line with a small tile, the title and its sentence. */
+.home-block-empty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm) var(--space-2);
+  padding: var(--space-1) var(--density-pad);
+}
+
+.home-block-empty .home-block-tile {
+  width: var(--size-icon-large);
+  height: var(--size-icon-large);
+  color: var(--color-text-muted);
+  background: var(--component-canvas-background);
+}
+
+.home-block-empty .home-block-tile .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.home-block-empty .home-block-title {
+  flex: none;
+  font-size: var(--component-type-body-size);
+}
+
+.home-block-empty-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+/* The entries of a block (owner, 15 Dec 2026): two short lines each, edge to edge with hairlines between them. */
+.home-block-body:has(> .home-list:first-child) {
+  padding: 0;
+}
+
+.home-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-entry {
+  padding: var(--space-1) var(--density-pad);
+  border-bottom: 1px solid var(--component-divider-border);
+}
+
+.home-entry:last-child {
+  border-bottom: 0;
+}
+
+.home-entry:hover {
+  background: var(--component-table-header);
+}
+
+.home-entry-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.home-entry-title {
+  min-width: 0;
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.home-entry-tags {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.home-entry-ask {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+}
+
+.home-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-2);
+  margin-top: var(--space-xs);
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+/* The small actions of a waiting item: quiet outlined chips that fill on hover. */
+.home-row-action {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--component-link-text);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-button-secondary-border);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.home-row-action:hover {
+  background: var(--component-table-header);
+}
+
+.home-row-action-strong {
+  color: var(--component-button-primary-foreground);
+  background: var(--component-button-primary-background);
+  border-color: var(--component-button-primary-background);
+}
+
+.home-row-action-strong:hover {
+  background: var(--component-button-primary-background-dark);
+}
+
+/* Short facts (owner, 15 Dec 2026): an icon and one or two words each, in one wrapping line. The trust facts are one
+   compact group of icons; a word shows only where a record differs from the usual. */
+.home-trust {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.home-fact,
+.home-fact-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+
+.home-fact .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin: 0;
+}
+
+.home-fact-quiet {
+  color: var(--color-text-muted);
+}
+
+/* The hero line: what features say about the user's week, such as "6 commitments due this week" (F-021, CR-F021-05). */
+.home-hero-line {
+  margin: 0 0 var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+.home-status {
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--component-toggle-selected-background);
+  color: var(--component-toggle-selected-text);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
+}
+
+/* The 5 x 5 matrix of open risks (F-023 FR-031). The five columns share the card's width, so a long band name wraps. */
+.risk-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.risk-cell {
+  display: flex;
+  flex-direction: column;
+  /* No side padding: on a phone a cell is only just wider than its band word. */
+  padding: var(--space-xs) 0;
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--radius-small);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.risk-cell-count {
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-risk-count);
+}
+
+/* A cell with no risks is drawn faintly, so the cells that hold risks stand out. */
+.risk-cell-none {
+  opacity: 0.45;
+}
+
+/* The headline over the risk grid: the total, then a chip for each band with its count (owner, 15 Dec 2026). */
+.risk-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-2);
+}
+
+.risk-total {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+}
+
+.risk-total strong {
+  color: var(--component-title-text);
+  font-size: var(--component-type-heading-size);
+}
+
+.risk-bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.risk-band {
+  display: inline-block;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
+  text-decoration: none;
+}
+
+a.risk-band:hover {
+  text-decoration: underline;
+}
+
+/* The grid with its two scales: the consequence word and steps up the left, the likelihood steps and word along the
+   bottom. */
+.risk-plot {
+  display: grid;
+  grid-template-areas:
+    "up-word up-steps grid"
+    ". . across-steps"
+    ". . across-word";
+  grid-template-columns: auto auto minmax(0, 1fr);
+  column-gap: var(--space-xs);
+}
+
+.risk-plot .risk-grid { grid-area: grid; }
+
+.risk-axis {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+  text-align: center;
+}
+
+.risk-axis-up {
+  grid-area: up-word;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.risk-axis-across {
+  grid-area: across-word;
+}
+
+.risk-axis-up::after { content: " \2192"; }
+.risk-axis-across::after { content: " \2192"; }
+
+.risk-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.risk-steps-up {
+  grid-area: up-steps;
+  display: grid;
+  grid-template-rows: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+.risk-steps-across {
+  grid-area: across-steps;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+  text-align: center;
+}
+
+/* A cell that holds risks is a link that fills the cell. */
+.risk-cell-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.risk-cell:has(.risk-cell-link):hover {
+  border-color: var(--component-title-text);
+}
+
+.risk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: var(--space-2) 0 0;
+  font-size: var(--component-type-meta-size);
+}
+
+.risk-foot .home-caption {
+  margin: 0;
+}
+
+/* The tints and inks of the register's matrix, which meet contrast in every value set. */
+.home-tone-good {
+  color: var(--component-chip-ink-good);
+  background: var(--component-chip-tint-good);
+}
+
+.home-tone-cooling {
+  color: var(--component-chip-ink-warn);
+  background: var(--component-chip-tint-warn);
+}
+
+.home-tone-risk {
+  color: var(--component-chip-ink-bad);
+  background: var(--component-chip-tint-bad);
+}
+
+.home-tone-card {
+  background: var(--component-card-background);
+}
+
+/* Without a tint a count is a plain number, written like Home's other numbers. */
+.home-tone-card .risk-cell-count {
+  color: var(--component-title-text);
+}
+
+.home-caption,
+.home-help {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+/* The trend panel (owner, 15 Dec 2026): the register numbers and the total on one line, then the weekly line with
+   guide lines, a scale on the left and week names under it. */
+.home-trend-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.home-trend-head .kpi-strip {
+  margin: 0;
+}
+
+.home-trend-total {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+}
+
+.home-trend-total strong {
+  color: var(--component-title-text);
+  font-size: var(--component-type-heading-size);
+}
+
+.home-trend {
+  margin: 0;
+}
+
+.home-trend-plot {
+  display: flex;
+  gap: var(--space-sm);
+  height: calc(var(--size-touch) * 4);
+}
+
+.home-trend-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin: calc(var(--line-box-small) / -2) 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+  text-align: right;
+}
+
+.home-trend-svg {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: visible;
+}
+
+.home-trend-guide {
+  stroke: var(--component-divider-border);
+  stroke-width: 1;
+}
+
+.home-trend-line {
+  stroke: var(--component-chart-category-1);
+  stroke-width: var(--component-focus-width);
+  stroke-linejoin: round;
+}
+
+.home-trend-area {
+  fill: var(--component-chart-category-1);
+  fill-opacity: 0.12;
+}
+
+.home-trend-weeks {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin: var(--space-xs) 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+  white-space: nowrap;
+}
+
+/* The organisation-type rings (owner, 15 Dec 2026): the ring with its total in the middle, and the key beside it. */
+.home-ring {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.home-ring-figure {
+  position: relative;
+  flex: none;
+  width: calc(var(--size-touch) * 3);
+  height: calc(var(--size-touch) * 3);
+}
+
+.home-ring-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.home-ring-track {
+  stroke: var(--component-progress-track);
+  stroke-width: 6;
+}
+
+.home-ring-slice {
+  stroke-width: 6;
+}
+
+.home-ring-total {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.home-ring-total strong {
+  color: var(--component-title-text);
+  font-size: var(--component-type-heading-size);
+  line-height: var(--line-box-heading);
+}
+
+.home-ring-key {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.home-ring-key li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) 0;
+}
+
+.home-ring-swatch {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-small);
+}
+
+.home-ring-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-ring-count {
+  color: var(--color-text-muted);
+}
+
+.home-ring-colour-1 { stroke: var(--component-chart-category-1); background: var(--component-chart-category-1); }
+.home-ring-colour-2 { stroke: var(--component-chart-category-2); background: var(--component-chart-category-2); }
+.home-ring-colour-3 { stroke: var(--component-chart-category-3); background: var(--component-chart-category-3); }
+.home-ring-colour-4 { stroke: var(--component-chart-category-4); background: var(--component-chart-category-4); }
+.home-ring-colour-5 { stroke: var(--component-chart-category-5); background: var(--component-chart-category-5); }
+.home-ring-colour-6 { stroke: var(--component-chart-category-6); background: var(--component-chart-category-6); }
+
+/* The link to the full list, at the foot of a block (owner, 15 Dec 2026). */
+.theme-card.home-block {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-block-body {
+  flex: 1;
+}
+
+.home-block-footer {
+  margin: 0;
+  padding: var(--space-1) var(--density-pad);
+  border-top: 1px solid var(--component-divider-border);
+  font-size: var(--component-type-meta-size);
+  text-align: center;
+}
+
+/* An empty block stays one line across. */
+.theme-card.home-block-empty {
+  flex-direction: row;
+}
+
+/* The body of Home sits a couple of shades darker than the usual page grey, so its white panels stand out (owner,
+   15 Dec 2026). Only the page area and the footer line under it change; the side menu and the top header keep theirs. */
+.shell-page-area:has(.home-grid),
+.shell:has(.home-grid) > .shell-footer {
+  background: var(--color-surface-alt);
+}

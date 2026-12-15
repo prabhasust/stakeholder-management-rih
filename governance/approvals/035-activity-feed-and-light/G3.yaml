@@ -1,0 +1,28 @@
+gate: G3
+feature: 035-activity-feed-and-light
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-12"
+conditions: []
+artifacts:
+  - path: specs/035-activity-feed-and-light/cost-model.md
+    sha256: "2f7a0e01e5398c432db759697b05253095b5bff666c8990150df6a3b32eb708f"
+  - path: specs/035-activity-feed-and-light/data-model.md
+    sha256: "edfa4734d135e778fa9379e2f3300a2570265e8fc0498a9cccf7585829edbbbe"
+  - path: specs/035-activity-feed-and-light/plan.md
+    sha256: "8c4c8ceff5957018c206020b3727f8d8b5702bbcfcb738f34632b684d1f1e3d5"
+  - path: specs/035-activity-feed-and-light/quickstart.md
+    sha256: "1be59706149f48e7ea7de92942da9772035370297889c455cd560cf4a5b4d279"
+  - path: specs/035-activity-feed-and-light/research.md
+    sha256: "d498f8feeaaed9d5b224dcf523bcc380921be099a97df0f6deb60a3fc7f0c40d"
+  - path: specs/035-activity-feed-and-light/threat-model.md
+    sha256: "683fdc3bf83f6ab95994d3593684f371f2aa5bba2c4beac5282a9d9c6bdf8d10"
+  - path: specs/035-activity-feed-and-light/contracts/activity-answer-key.schema.json
+    sha256: "93edf5173d9865675c685dd8436752f389f13f7289b5441f6f43d1b0e7ed6e71"
+  - path: specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml
+    sha256: "33a92538db5a169c784ae858a968f69bff433e7da9f75c738c9ea3a01c8cbdfb"
+  - path: specs/035-activity-feed-and-light/contracts/activity-screens-ui.md
+    sha256: "e9c9f430fff7ccf4ea33e0b8ee02161b77b482f179b451dec60910b9bc5095dc"
+notes: "Updated during implementation; re-approved at the code gate."

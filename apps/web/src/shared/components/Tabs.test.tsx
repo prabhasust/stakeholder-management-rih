@@ -52,6 +52,22 @@ describe("Tabs", () => {
     expect(screen.getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true");
   });
 
+  it("f034 the tab named by initialTabId is selected first; an unknown or hidden one falls back to the first", () => {
+    const { unmount } = render(<Tabs label="Record" tabs={tabs} registered={new Set()} initialTabId="documents" />);
+    expect(screen.getByRole("tab", { name: "Documents" }).getAttribute("aria-selected")).toBe("true");
+    unmount();
+    render(<Tabs label="Record" tabs={tabs} registered={new Set()} initialTabId="timeline" />);
+    expect(screen.getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("f034 testIdPrefix puts a test id on each tab, and without it there is none", () => {
+    const { unmount } = render(<Tabs label="Record" tabs={tabs} registered={new Set()} testIdPrefix="record-tab-" />);
+    expect(screen.getByTestId("record-tab-details").textContent).toBe("Details");
+    unmount();
+    render(<Tabs label="Record" tabs={tabs} registered={new Set()} />);
+    expect(screen.getAllByRole("tab").every((tab) => tab.getAttribute("data-testid") === null)).toBe(true);
+  });
+
   it("fr_014 only the selected tab is in the tab order", () => {
     render(<Tabs label="Record" tabs={tabs} registered={new Set()} />);
     expect(screen.getAllByRole("tab").map((tab) => tab.getAttribute("tabindex"))).toEqual(["0", "-1", "-1"]);

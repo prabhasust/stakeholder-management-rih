@@ -24,15 +24,15 @@ describe("T-MCK-03 the assistant mock's description", () => {
   it("names the mock version, the interface it copies and the contract version it serves", () => {
     const contract = parse(readFileSync(VENDOR_CONTRACT, "utf8")) as { info: { version: string; "x-copies-interface": string } };
     const description = describeAssistantMock();
-    expect(description.mockVersion).toBe("1.1.0"); // F-028 adds AST-12 (CR-F028-03)
+    expect(description.mockVersion).toBe("1.2.0"); // F-028 adds AST-12 (CR-F028-03); F-020 adds AST-13 (CR-F020-02)
     expect(description.contractVersion).toBe(contract.info.version);
     expect(description.copies).toBe(contract.info["x-copies-interface"]);
     expect(description.simulated).toBe(true);
   });
 
-  it("lists AST-01 to AST-12, each with what it does", () => {
+  it("lists AST-01 to AST-13, each with what it does", () => {
     const description = describeAssistantMock();
-    expect(description.rules.map((rule) => rule.ruleId)).toEqual(Array.from({ length: 12 },(_, index) => `AST-${String(index + 1).padStart(2, "0")}`));
+    expect(description.rules.map((rule) => rule.ruleId)).toEqual(Array.from({ length: 13 },(_, index) => `AST-${String(index + 1).padStart(2, "0")}`));
     for (const rule of description.rules) expect(rule.summary.length, rule.ruleId).toBeGreaterThan(20);
   });
 

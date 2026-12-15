@@ -65,6 +65,8 @@ export interface BackgroundServiceOptions {
   actsAs?: ActsAsLookup;
   /** Jobs besides the synthetic test job. */
   jobs?: Job[];
+  /** The circuit state of each connector those jobs call, so their items wait while it is open. */
+  jobCircuits?: Record<string, () => "closed" | "open">;
   syntheticItems?: (context: JobRunContext) => SyntheticItemSpec[];
   /** Stores that outlive the service object, as the durable ones will (DEC-F012-02). */
   stores?: { runHistory?: RunHistoryStore; workItems?: WorkItemStore; alerts?: SupportAlertSink };
@@ -128,7 +130,7 @@ export async function startBackgroundService(options: BackgroundServiceOptions):
     actsAs: options.actsAs ?? createCatalogueActsAs(),
     processingLocation: createCatalogueResidency(),
     logger: options.logger ?? silentLogger,
-    connectorCircuits: flowRunner ? { "CON-09": () => flowRunner.circuitState() } : {},
+    connectorCircuits: { ...options.jobCircuits, ...(flowRunner ? { "CON-09": () => flowRunner.circuitState() } : {}) },
   });
   if (flowRunner) {
     await runner.register(createSyntheticTestJob({

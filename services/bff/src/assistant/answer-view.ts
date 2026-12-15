@@ -14,7 +14,9 @@ export type AnswerOutcome = "answered" | "no_sources_found" | "answer_withheld" 
  */
 export type AiOutcome =
   | "answered" | "no_sources_found" | "denied" | "withheld_unapproved_source" | "refused" | "declined" | "ai_switched_off" | "ai_unavailable"
-  | "throttled" | "timeout" | "bad_data" | "bad_request" | "unavailable";
+  | "throttled" | "timeout" | "bad_data" | "bad_request" | "unavailable"
+  // F-020 (data-model section 1.4): what the capture proposal door adds.
+  | "proposed" | "not_sent_note" | "not_sent_opted_out" | "source_gone" | "discarded_item_closed";
 
 /** One source as the reply gives it (contract `AnswerSource`). */
 export type AnswerSource =
@@ -63,7 +65,12 @@ export function failureViewOf(category: string): FailureView {
 
 /** The event `result` and the access-log `outcome` of each logged `aiOutcome` (data-model §1 and §5.2). */
 export function resultsOf(aiOutcome: AiOutcome): { eventResult: "allowed" | "denied" | "failed"; entryOutcome: "allowed" | "refused" | "failed" } {
-  if (aiOutcome === "answered" || aiOutcome === "no_sources_found") return { eventResult: "allowed", entryOutcome: "allowed" };
+  // A reply thrown away because the item closed was still read and logged, so it is `allowed`, as `proposed` is.
+  if (aiOutcome === "answered" || aiOutcome === "no_sources_found" || aiOutcome === "proposed" || aiOutcome === "discarded_item_closed") {
+    return { eventResult: "allowed", entryOutcome: "allowed" };
+  }
+  // Nothing was sent, by the hub's own rule (a note, an opt-out): refused like `ai_switched_off`.
+  if (aiOutcome === "not_sent_note" || aiOutcome === "not_sent_opted_out") return { eventResult: "denied", entryOutcome: "refused" };
   // `declined` is with `refused`: the assistant would not answer, and nothing was read (CR-F028-01).
   if (aiOutcome === "denied" || aiOutcome === "withheld_unapproved_source" || aiOutcome === "refused" || aiOutcome === "declined" || aiOutcome === "ai_switched_off") {
     return { eventResult: "denied", entryOutcome: "refused" };

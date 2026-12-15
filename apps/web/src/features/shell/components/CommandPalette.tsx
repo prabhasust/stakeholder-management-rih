@@ -8,7 +8,7 @@ import { NAVIGATION_CATALOGUE, type NavigationItemKey } from "../../../../../../
 import { usePaletteEntries } from "../../../shared/records/palette-hook";
 import { navigate } from "../../../shared/shell/routing";
 import { useCommandPaletteShortcut } from "../hooks/useCommandPaletteShortcut";
-import { useModalDialog } from "../hooks/useModalDialog";
+import { useModalDialog } from "../../../shared/components/useModalDialog";
 
 const LIST_ID = "command-palette-list";
 const NAME = "Go to a page";
@@ -20,8 +20,9 @@ interface PaletteOption {
   run: () => void;
 }
 
-export function CommandPalette({ allowedKeys }: { allowedKeys: readonly NavigationItemKey[] }) {
-  const [open, setOpen] = useState(false);
+/** @param openAtStart the shell adds the palette when it is first asked for, so it arrives open (F-018) */
+export function CommandPalette({ allowedKeys, openAtStart = false }: { allowedKeys: readonly NavigationItemKey[]; openAtStart?: boolean }) {
+  const [open, setOpen] = useState(openAtStart);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
 

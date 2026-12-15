@@ -1,0 +1,14 @@
+gate: G5
+feature: 027-dashboards-and-role-based
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/027-dashboards-and-role-based/tasks.md
+    sha256: "ff49233c9cd7601f70a5d8a0cecc1ff38ef87f7a3d9a61f68143eda961920d46"
+  - path: governance/packs/027-dashboards-and-role-based/G5-pack.md
+    sha256: "804d9769b24252e634db4cb4b9ad28b3d79ce0e824b41a21ff730b72e677ffc9"
+notes: "G5 (code) approved for F-027 Dashboards and role-based reporting by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-027), 11 Dec 2026. 78 of 78 tasks; pr review 0 blocking. Base merged twice (e54400c649, f4b8ff9213), pack 2.20.0, owner seed records GEN-026 and GEN-009-R16 (a5698be749).\n\nEvidence (Observed, this session): full suite --maxWorkers=3: 12,539 passed, 15 failed; re-run alone: 3 relationship-budget cases (accepted as at F-024 and F-026, listNeedsAttention over 62, follow-up with the security lead), 2 T-RFP-01 fixed in eced612224, 4 timeouts at 5.0 to 5.1 s under load that pass alone (3.9 to 4.5 s). F-027 own 86 test files: 655 passed. Type check, web type check, lint, token lint: exit 0. npm run build: exit 0. Browser: dashboards and design-shell-theme specs 80 passed, 7 failed; 2 personal-view tests fixed in 58b5b9e020 (F-025 replaced the status filter; now 4 of 4); 5 design-shell-theme tests fail the same on the base 80931e4a98 (not F-027; follow-up on the base). gitleaks merge-base..HEAD: 1 generic-api-key finding in reviews/plan-review.md line 15 = the synthetic FILTER-014 test-plant token from data/synthetic/test-plants.ts; confirmed a false positive by the owner as security lead in chat, 11 Dec 2026 10:55 (\"FILTER-014 is a false positive\").\n\nFor the security lead (not blocking, listed): eced612224 narrows the F-043 probe content guard so a bare calendar day (a restricted record due date) no longer counts as restricted content; titles and descriptions stay guarded; rollback is one line.\nDecision (product owner point, under DLG-001): the saved-view chart column Status keeps counting the record status, not the relationship status (opinion class, column profile only), so a chart never shows opinion data; follow-up: label it Record status.\nFollow-ups: base design-shell-theme 5 failures (theme v3 shell: logo and focus-ring colour, bottom bar, themed card for /my-commitments); F-026 owner-order flake under load; tests within 1 s of the 5 s timeout."

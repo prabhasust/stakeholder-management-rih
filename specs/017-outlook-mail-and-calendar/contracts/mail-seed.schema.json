@@ -43,7 +43,7 @@
         "name": { "type": "string", "minLength": 1, "maxLength": 255, "x-data-class": "general" },
         "kind": { "enum": ["file", "attached_item", "link"] },
         "mediaType": { "type": ["string", "null"], "maxLength": 255 },
-        "sizeBytes": { "type": "integer", "minimum": 0, "maximum": 4194304 },
+        "sizeBytes": { "type": "integer", "minimum": 0, "maximum": 5242880 },
         "isInline": { "type": "boolean" },
         "contentItemId": { "type": ["string", "null"], "maxLength": 40, "description": "For kind file: the pack document (for example content type 7, formal letter) whose content it carries; null for attached_item and link" }
       }

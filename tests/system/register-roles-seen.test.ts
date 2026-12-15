@@ -14,6 +14,7 @@ import {
   isArchived, keyEntries, onRunDay, registerDoors, seedRow, seedTable, sweepProfilePath, userMayOpen,
 } from "../support/register-doors";
 import { usersWithRoles } from "../support/register-owners";
+import { removeRoleLensRows } from "../support/f015-role-lens-rows";
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
@@ -39,6 +40,9 @@ describe("TS-20 Roles seen (FR-016)", () => {
   }, 120_000);
 
   it("fr_016 a new link with a new role shows in Roles seen, and the person record is not changed", async () => {
+    // F-015 (FR-018) gives the first person every active stakeholder role on its added links, so no role would be new. The check is
+    // of F-014's own rows: F-015's rows are taken out of the run first (tests/support/f015-role-lens-rows.ts).
+    removeRoleLensRows(system.records);
     const lead = usersWithRoles(["se_lead"])[0];
     const token = await system.tokenFor(lead);
     const person = seedTable("contacts").find((row) => !isArchived(row) && row.row.srih_persontype !== "internal" && userMayOpen(lead, row))!;

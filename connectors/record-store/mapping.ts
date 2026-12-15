@@ -41,13 +41,19 @@ const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 // A lookup points at a row in another table. Most lookups always point at the same table.
 const USER_LOOKUPS = [
   "responsiblePerson", "steward", "hubUser", "approver", "submittedBy", "approvedBy", "assessedBy",
-  "escalatedTo", "facilitator", "generatedBy", "internalUser", "user", "participant",
+  "escalatedBy", "actedBy", "flaggedBy", "closedBy", "facilitator", "generatedBy", "internalUser", "user", "participant",
+  // F-033 (CR-F033-01): who started and signed off a batch, who acted on a row, who spot-checked and who decided.
+  "startedBy", "signedOffBy", "stewardActionBy", "spotCheckBy", "decidedBy",
 ];
 const LOOKUP_TARGETS: Record<string, string> = {
   group: "srih_stakeholdergroups", parentGroup: "srih_stakeholdergroups", parentOrganisation: "accounts",
   organisation: "accounts", person: "contacts", role: "srih_roles", category: "srih_categories",
   issue: "srih_issues", currentApprovedVersion: "srih_positionversions", position: "srih_positions",
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
+  risk: "srih_risks", interaction: "srih_interactions", commitment: "srih_commitments", document: "srih_documents",
+  knowledgeSession: "srih_knowledgesessions",
+  // F-015 CR-F015-03 A: the person a role suggestion is about.
+  suggestedPerson: "contacts",
 };
 // A polymorphic lookup says which table it points at, as `<table>:<id>`.
 const POLYMORPHIC_LOOKUPS = ["artefact", "stakeholder"];
@@ -128,7 +134,7 @@ function fieldMappingOf(table: TableName, field: string): FieldMapping {
   return mapping;
 }
 
-/** Whether the name is one of the 29 tables the port knows: the 25 of FS section 5.2 and F-008's four. */
+/** Whether the name is one of the 36 tables the port knows: FS section 5.2's 25, F-023's three, F-008's and F-018's four. */
 export function isTableName(name: unknown): name is TableName {
   return typeof name === "string" && (ALL_TABLE_NAMES as readonly string[]).includes(name);
 }
@@ -162,7 +168,7 @@ const LOG_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 /** The canonical fields of an entry; each is stored as `srih_` and its name in lower case (as accessLogBodyOf writes it). */
 const LOG_ENTRY_FIELDS: ReadonlyArray<keyof AccessLogEntryRow> = [
   "actingUser", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds", "recordCount", "partNumber",
-  "partCount", "page", "documentsHeld", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope", "newScope",
+  "partCount", "page", "documentsHeld", "fieldNames", "settingKey", "oldValue", "newValue", "oldValueHash", "newValueHash", "oldScope", "newScope",
   "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "queryRecord", "queryFrom", "queryTo",
   "entriesReturned", "detail",
 ];
@@ -254,6 +260,30 @@ export function classOf(table: TableName, field: string): string {
 /** The class of a field the table declares, or undefined for a name it does not know (such a field has no class). */
 export function knownClassOf(table: TableName, field: string): string | undefined {
   return mappingOf(table).fields.get(field)?.dataClass;
+}
+
+// F-020 CR-F020-01 (data-model 3.1): the class of an AI suggestion's value, fixed for each target field. Every capture-item
+// field the AI proposes is restricted (as `proposedSummaryAndFields` is) except sentiment, which is an opinion.
+const SUGGESTED_VALUE_CLASSES: Record<string, string> = {
+  "capture-item:sentiment": "opinion",
+  "interaction:sentiment": "opinion",
+  "interaction:summary": "sensitive",
+  "interaction:topics": "general-personal",
+  "interaction:organisations": "general-personal",
+  "link:people": "general-personal",
+  "link:roles": "general-personal",
+  "commitment:deadlines": "general",
+};
+const CAPTURE_ITEM_FIELDS = ["summary", "topics", "people", "organisations", "roles", "deadlines"];
+
+/**
+ * The class of the value of an AI suggestion about `field` of a record in `targetTable`, or nothing for a pair the
+ * model does not list. A caller that gets nothing must not store the value: it has no class to be filtered by.
+ */
+export function suggestedValueClassOf(targetTable: string, field: string): string | undefined {
+  const listed = SUGGESTED_VALUE_CLASSES[`${targetTable}:${field}`];
+  if (listed) return listed;
+  return targetTable === "capture-item" && CAPTURE_ITEM_FIELDS.includes(field) ? "restricted" : undefined;
 }
 
 /** True when the table has the field and a caller may send it. */
@@ -392,6 +422,18 @@ export function archiveBody(table: TableName): Json {
   return toWriteBody(table, { state: "archived" });
 }
 
+/** The tables whose removal is written with `state`, so a restore clears it in the same update (RS-12). */
+const TABLES_WITH_REMOVAL: readonly TableName[] = ["interaction", "commitment", "document"];
+
+/**
+ * The value a write sets to restore a removed interaction (F-016 CR-F016-01 part B) or commitment (F-021 CR-F021-01
+ * part D): active again, with `removal` cleared in the same update. Any other table is sent the state alone, and the
+ * store refuses it (RS-12).
+ */
+export function restoreBody(table: TableName): Json {
+  return toWriteBody(table, TABLES_WITH_REMOVAL.includes(table) ? { state: "active", removal: null } : { state: "active" });
+}
+
 /** The canonical field a column belongs to, for a refusal that names a column (`SRIH:<rule>:<column>`). */
 export function fieldOfColumn(table: TableName, column: string): string | undefined {
   const base = column.replace(BIND_SUFFIX, "");
@@ -406,6 +448,9 @@ export function fieldOfColumn(table: TableName, column: string): string | undefi
 
 const ASSOCIATIONS: Record<string, { table: TableName; navigation: string; targetSet: string }> = {
   topics: { table: "interaction", navigation: "srih_interaction_topic", targetSet: "srih_topics" },
+  documents: { table: "interaction", navigation: "srih_interaction_document", targetSet: "srih_documents" },
+  // F-024 CR-F024-01 part C: a document's topics, on the same footing as an interaction's.
+  documentTopics: { table: "document", navigation: "srih_document_topic", targetSet: "srih_topics" },
   consulted: { table: "commitment", navigation: "srih_commitment_consulted", targetSet: "contacts" },
   informed: { table: "commitment", navigation: "srih_commitment_informed", targetSet: "contacts" },
 };
@@ -415,6 +460,27 @@ export function associationOf(table: TableName, relationship: string, targetId: 
   const association = ASSOCIATIONS[relationship];
   if (!association || association.table !== table) return undefined;
   return { navigation: association.navigation, targetPath: `/${association.targetSet}(${targetId})` };
+}
+
+/** The address word of a relationship and the table it leads to (an interaction's topics lead to `topic`), or nothing if the table lacks it. */
+export function relatedOf(table: TableName, relationship: string): { navigation: string; relatedTable: TableName } | undefined {
+  const association = ASSOCIATIONS[relationship];
+  if (!association || association.table !== table) return undefined;
+  return { navigation: association.navigation, relatedTable: tableOfEntitySet(association.targetSet) };
+}
+
+/** The topics relationship of the tables that have one, and the word it is asked for by (`topics`, or `documentTopics`). */
+const TOPICS_RELATIONSHIP_OF: Partial<Record<TableName, string>> = { interaction: "topics", document: "documentTopics" };
+
+/** The address word of a table's topics, or nothing when the table has none (only interactions and documents do). */
+export function topicsNavigationOf(table: TableName): string | undefined {
+  const relationship = TOPICS_RELATIONSHIP_OF[table];
+  return relationship === undefined ? undefined : ASSOCIATIONS[relationship].navigation;
+}
+
+/** The relationship word of a table's topics, for `associationOf`. */
+export function topicsRelationshipOf(table: TableName): string | undefined {
+  return TOPICS_RELATIONSHIP_OF[table];
 }
 
 // ----- change history (the audit rows) -----

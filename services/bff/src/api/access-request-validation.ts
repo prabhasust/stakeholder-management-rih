@@ -18,17 +18,19 @@ export const MAX_SETTINGS_BODY_CHARACTERS = 4000;
  * Reads a JSON body of at most `maxCharacters`. Returns `{ ok: false }` for a body that is too long or is not JSON;
  * reading stops as soon as the limit is passed, so a large body is never held in memory.
  */
-export async function readJsonBody(request: IncomingMessage, maxCharacters: number): Promise<{ ok: true; value: unknown } | { ok: false }> {
+export async function readJsonBody(
+  request: IncomingMessage, maxCharacters: number,
+): Promise<{ ok: true; value: unknown } | { ok: false; reason: "too_large" | "not_json" }> {
   let text = "";
   request.setEncoding("utf8");
   for await (const chunk of request) {
     text += String(chunk);
-    if (text.length > maxCharacters) return { ok: false };
+    if (text.length > maxCharacters) return { ok: false, reason: "too_large" };
   }
   try {
     return { ok: true, value: JSON.parse(text) as unknown };
   } catch {
-    return { ok: false };
+    return { ok: false, reason: "not_json" };
   }
 }
 

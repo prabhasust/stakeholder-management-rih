@@ -1,0 +1,11 @@
+# plan gate feedback #2
+
+F-027 plan gate (G3), second return by the coordinator under DLG-001, 10 Dec 2026. The live re-check fix is accepted. The coordinator ran E09 and E12 (OI-F027-05); E09 is blocking.
+
+1. E09 B1 (blocking): the FILTER-014 marker is said to be "written at build time under WVR-002", without the waiver's conditions (audit-trail entry, named-person approval before use; F-003 FR-023 for opinion fields). Take option (a): make FILTER-014 a fixed token made by the generator, like FILTER-013's OPINION-MARKER-CON11-013 in data/synthetic/assistant-question-set.ts. No AI writes it and WVR-002 is not used. Update plan.md (lines about 381 and 509), architecture/change-requests.md CR C, privacy-assessment.md (about line 27), test-strategy.md T-SEED-04 and open-items OI-F027-05 (E09 check of the pack text stays at G5).
+2. E09 W2: say that the title and subject of each restricted plant row are taken from existing synthetic records by the script, not new written text.
+3. E12-01: in data-model.md section 4.3, add a table giving the governing record id or ids for each of the 8 tables, including the link tables (InteractionLinks, InteractionTopics, ArtefactLinks). Drop a link row when any record it references is not kept, with ArtefactLinks.artefactId mapped through artefactKind. Add a test for each.
+4. E12-02: carry the live re-read (five kinds, as the viewer, fail closed) into the S1 and S2 sequences in docs/architecture/architecture.md and the SYS-006 row of plan.md (about line 345).
+5. E12-03: Q1 option A sends rows of sensitive records, so record "general, sensitive" for CON-10 and SYS-008 in the processing-location rows (plan.md about 375, architecture.md about 4943), and state in reports-powerbi.openapi.yaml and reports-port.md that the class of subject and title follows the row's dataClass, and that a class other than general or sensitive is bad_data. Add it to the G3 pack as a point for the product owner as security lead at G5.
+6. E12-04: say that the per-user limiter's refusals do not count toward the shared breaker, and test it. E12-05 (byte limit on the reply body): add it.
+Do not change anything else. Commit the plan edits before the gate re-opens.

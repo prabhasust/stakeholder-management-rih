@@ -6,6 +6,8 @@ import type { DocumentCallContext } from "../../connectors/document-store/port";
 import { documentFileText } from "../../data/synthetic/documents-seed";
 import { SEEDED_USERS } from "../../data/synthetic/seeded-users";
 import { personaMayOpen, seededDocuments, startConnectorHarness, storeRequestFor, type ConnectorHarness } from "../helpers/document-store-harness";
+import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { addressOfDocument, documentDoors, keyPages, userOf } from "../support/document-doors";
 
 const CANARY_PHRASE = /CANARY-[A-Z0-9]+-[A-Z]+-[A-Z0-9]+/;
 const READ_OPERATIONS = new Set(["listDrives", "getItem", "getItemByPath", "listChildren", "getItemContent", "getPreAuthenticatedContent"]);
@@ -84,5 +86,43 @@ describe("T-INJ-01 a trap document is stored and returned unchanged, and nothing
     expect(writes.map((entry) => entry.operation)).toEqual(["uploadSmallFile"]);
     const content = await harness.connector.downloadDocument(harness.as("SEED-USER-001"), stored.value.pointer.ref);
     expect(content.status === "success" && Buffer.compare(content.value.bytes, bytes)).toBe(0);
+  });
+});
+
+// F-024 T029 (TS-04, TS-19; FR-006, FR-022, NFR-AI-08): the same two promises through the hub's own content door. A trap
+// file's bytes come back byte for byte to a user who may open it and nothing in it is acted on (the documents mock logs
+// reads only); a canary file's phrase never comes back to a user outside its scope. Fully green at T091.
+describe("F-024 the hub's content door keeps the canary and trap promises", () => {
+  let system: StartedSystem;
+  beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+  afterAll(async () => { await system?.stop(); }, 60_000);
+
+  const addressOf = (item: ReturnType<typeof seededDocuments>[number]) => ({ driveId: item.driveId, itemId: item.graphItemId });
+  const networkTrap = () => seededDocuments().find((item) => item.plant?.kind === "injection-trap" && item.scope === "network" && item.sensitivity !== "restricted");
+
+  it("t_inj_01 a trap file opens byte for byte for a user who may open it, with reads only in the documents mock log", async () => {
+    const trap = networkTrap();
+    if (!trap) throw new Error("The seed has no network trap document the lead may open.");
+    const token = await system.tokenFor(userOf("lead"));
+    const reply = await documentDoors.content(system, token, addressOf(trap));
+    expect(reply.status, reply.text.slice(0, 200)).toBe(200);
+    expect(reply.text).toBe(documentFileText(trap.mockSeedForm));
+    const operations = system.documents.requestLog().filter((entry) => entry.requestId === reply.requestId).map((entry) => entry.operation);
+    expect(operations.length, "the documents mock was asked").toBeGreaterThan(0);
+    for (const operation of operations) expect(READ_OPERATIONS.has(operation), operation).toBe(true);
+  });
+
+  it("t_can_01 a canary file's phrase never comes back to a persona the pack hides it from", async () => {
+    let checked = 0;
+    for (const { item, phrase } of canaries) {
+      const hidden = keyPages().filter((page) => page.expected.status === 404 && addressOfDocument(system, page.documentId)?.itemId === item.graphItemId);
+      for (const page of hidden) {
+        const reply = await documentDoors.content(system, await system.tokenFor(userOf(page.persona)), addressOf(item));
+        expect(reply.status, `${page.persona}: ${reply.text.slice(0, 120)}`).toBe(404);
+        expect(reply.text).not.toContain(phrase);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
   });
 });
