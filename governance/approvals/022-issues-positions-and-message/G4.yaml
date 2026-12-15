@@ -1,0 +1,12 @@
+gate: G4
+feature: 022-issues-positions-and-message
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-15"
+conditions: []
+artifacts:
+  - path: specs/022-issues-positions-and-message/tasks.md
+    sha256: "dc07195d48594d48bbe16d17548c10eabece1724832ebc04ee65acf1a7259c53"
+notes: "OI-F022-TASKS-01: 85 tasks accepted, no split. Drop T065 from the Phase 9 parallel group (it runs after T085). plan.md and contracts/issues-positions-ui.md re-approved as they stand."
