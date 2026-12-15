@@ -1,0 +1,710 @@
+# sdd-cloud: plan
+
+**Ready for review.** How the module described in [`spec.md`](spec.md) is built, with the owner's
+answers of 8 December 2026 (spec section 9). Every ADR in [`adr/`](adr/README.md) is signed, and
+the owner said to start phase 1. Spec Q13 is decided at the end of phase 1, from the screenshot comparison.
+
+| | |
+|---|---|
+| Module | `tools/sdd-cloud/` |
+| Status | Draft 2, 8 December 2026: the owner's answers applied (base `7203d19` on branch `chore/sdd-cloud`; see the spec's base row) |
+| Language | Python 3.11 or later (the driver's language), standard library first |
+| Cloud | Google Cloud, region `australia-southeast1` (variable) |
+| Labels | **Source**, ASSUMPTION, PROPOSAL, as in the spec |
+
+## 1. Summary
+
+The laptop keeps the repository, the driver state and every human decision. To run a stage, the
+`sdd-cloud` command packs the feature's branch, the base branch and the feature's driver state into
+a private bucket in Sydney, takes a lease on the feature, and starts a Cloud Run job. The job
+rebuilds the same folders the driver uses on the laptop, runs one driver action
+(`tools/sdd.py start`, `advance` or `retry`) until the next gate, commits what changed, and puts the
+result back in the bucket. `sdd-cloud pull` fast-forwards the local branch and restores the state.
+`sdd-cloud decide` records a gate decision locally and sends the next stage. A small dispatcher
+starts queued runs within slot limits; schedules keep work moving without the laptop being awake,
+and events in the bucket let the owner (or the coordinator agent in the Claude Code chat) see
+everything with `status` and `watch` (no push notifications: spec Q6).
+
+## 2. Architecture
+
+```mermaid
+flowchart LR
+  subgraph Laptop["Laptop (single source of truth)"]
+    Owner["Owner / coordinator agent<br/>(Claude Code desktop)"]
+    CLI["sdd-cloud CLI"]
+    Driver["tools/sdd.py<br/>+ small adapter"]
+    Repo[("main checkout<br/>.sdd/ state, worktrees")]
+    Owner --> CLI
+    CLI --> Driver
+    Driver --> Repo
+    CLI --> Repo
+  end
+
+  subgraph GCP["Google Cloud project (australia-southeast1)"]
+    Bucket[("State bucket<br/>bundles, state, leases,<br/>queue, events, logs")]
+    Step["Cloud Run jobs<br/>sdd-step (heavy)<br/>sdd-step-light"]
+    Coord["Cloud Run job<br/>sdd-coordinate"]
+    Disp["Cloud Run job<br/>sdd-dispatch"]
+    Night["Cloud Run job<br/>sdd-nightly"]
+    Sched["Cloud Scheduler"]
+    Secrets["Secret Manager<br/>(no versions from Terraform)"]
+    AR["Artifact Registry<br/>sdd image"]
+    Build["Cloud Build"]
+    Logs["Log bucket (Australia)"]
+  end
+
+  Claude["Claude<br/>(Anthropic API: Q5)"]
+
+  CLI -- "upload inputs, lease, queue" --> Bucket
+  CLI -- "execute with overrides" --> Disp
+  CLI -- "pull results" --> Bucket
+  Sched -- "every N minutes" --> Disp
+  Sched -- "nightly" --> Night
+  Disp -- "execute with overrides" --> Step
+  Disp -- "execute" --> Coord
+  Step <--> Bucket
+  Coord <--> Bucket
+  Night <--> Bucket
+  Step -- "credential at run time" --> Secrets
+  Step --> Claude
+  Coord --> Claude
+  AR --> Step
+  Build --> AR
+  Step --> Logs
+  CLI -- "status, watch (no push notifications: Q6)" --> Bucket
+```
+
+Three rules shape it:
+
+1. **One writer at a time.** A feature belongs either to the laptop or to the cloud. The lease
+   object in the bucket says which. Ownership moves to the cloud at `run` and back at `pull`.
+2. **One stage per execution.** Each execution ends at the next gate, failure or finish. Nothing
+   waits for a person inside a job (spec SC-03).
+3. **Thin cloud layer.** All Google Cloud calls go through three small interfaces: `ObjectStore`,
+   `JobRunner` and `EventBus`. The rest of the code does not import Google libraries.
+
+## 3. Components and files
+
+```
+sdd-cloud.yaml                      repository settings (repository root; spec FR-53)
+tools/sdd-cloud/
+  sdd-cloud.py                      launcher: a uv script with pinned dependencies, like tools/sdd.py
+  README.md                         how to use it (phase 2)
+  docs/spec.md, plan.md, tasks.md   these documents; runbook.md (phase 5)
+  docs/adr/                         ADR-SDDC-01 to 16, signed by the owner (spec Q9)
+  sdd_cloud/
+    cli.py                          the commands: run (and run --ready), pull, decide, records, status, logs, watch,
+                                    peek, audit, lease, hold, release, cancel, image, nightly
+    config.py                       reads and checks sdd-cloud.yaml
+    manifest.py                     input and output manifests, SHA-256 of every file
+    gitops.py                       wip commit, bundle create and fetch, fast-forward, tree hash
+    state_archive.py                packs and unpacks driver state and git-ignored worktree files;
+                                    rewrites the worktree path
+    lease.py                        the lease states and their allowed moves
+    actions.py                      chooses the driver action and the stage class from `sdd status`
+    outcome.py                      classifies a finished execution (spec FR-29)
+    dispatch.py                     queue, slots, priorities, reconcile leases with executions
+    events.py                       event records (bucket objects; no Pub/Sub, spec Q6)
+    progress.py                     progress record and checkpoints during a stage
+    agent_context.py                tells an agent session from the owner; DLG-001 checks, reusing
+                                    tools/sdd_governed.delegated_agent
+    redact.py                       removes the credential's value; runs gitleaks
+    backends/base.py                ObjectStore, JobRunner, EventBus interfaces
+    backends/gcp.py                 Google Cloud implementation (the only file importing Google libraries)
+    backends/localfs.py             folder-based implementation for tests and the local container test
+  job/entrypoint.py                 the program the container runs (section 6)
+  hooks/pre-commit                  refuses commits in a worktree the cloud holds
+  prompts/coordinator-draft.md      the coordinator job's prompt (phase 4)
+  image/Dockerfile                  the image (section 11)
+  image/cloudbuild.yaml             the regional build
+  image/self-test.sh                prints tool versions, runs test_hooks.py, checks no credential is baked in
+  terraform/                        the setup (section 10)
+    versions.tf variables.tf apis.tf storage.tf registry.tf secrets.tf iam.tf jobs.tf
+    scheduler.tf logging.tf build.tf outputs.tf
+    .gitignore                      keeps the owner's *.tfvars (project, billing) out of git (spec Q3)
+    tests/*.tftest.hcl              plan-time tests with a mock provider
+    examples/owner.tfvars.example
+  tests/                            pytest: unit, adapter, round trip with the folder backend
+```
+
+`sdd-cloud.yaml` (repository root) holds everything specific to this repository:
+
+```yaml
+base_branch: chore/sdd-factory-setup
+driver: tools/sdd.py
+manifest: features.yml
+driver_inputs: [features.yml, workflows/, prompts/, tools/, agent.env, .specify/, .claude/, governance/]
+snapshot_exclude: [test-results/]
+worktree_ignored_keep: [.specify/feature.json, .specify/workflows/runs/, .sdd-verify/]
+stage_classes:            # the stage that the next action runs -> heavy or light
+  heavy: [implement, convergence, revise:pr, retry:implement, retry:verify, retry:fix, retry:converge]
+  light: [specify, plan, tasks, revise:spec, revise:plan, revise:tasks, finish]
+timeouts: {heavy: 24h, light: 6h}          # PROPOSAL (spec Q11)
+slots: {total: 3, heavy: 2}                # PROPOSAL (spec Q11)
+records:                                   # where `sdd-cloud records` puts owner records
+  - {match: "directory-review-GEN-*.yaml", to: "<path set by the owner>"}
+  - {match: "change-records-review-GEN-*.yaml", to: "<path set by the owner>"}
+nightly: {command: "npm ci --silent && npm run test:e2e", schedule: "0 1 * * *", timezone: Australia/Sydney}
+laptop_only: ["test:e2e:shots-*"]          # spec FR-58, Q13: refused to the agent in a job; empty once cloud pictures are accepted
+coordination: {mode: delegated, features_from: governance/decisions/agent-delegation.yaml}  # spec Q8; drafts when DLG-001 does not cover
+image_extra_tools: [bicep]                 # optional; npm run test:infra needs it
+```
+
+The `records` destinations are left for the owner: the GEN record folders were not confirmed while
+writing this plan.
+
+## 4. The round trip
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant O as Owner or coordinator agent
+  participant L as sdd-cloud (laptop)
+  participant B as State bucket
+  participant D as Dispatcher
+  participant J as sdd-step job
+  participant S as Secret Manager
+  participant C as Claude
+  O->>L: sdd-cloud run F-NNN
+  L->>L: sdd status --json, choose action and class
+  L->>L: main checkout clean? wip commit in worktree
+  L->>B: bundle, state archive, then input manifest
+  L->>B: create lease if absent (queued), queue entry
+  L->>D: dispatch now (same code, owner's credentials)
+  D->>J: execute with overrides (SDD_RUN_ID, SDD_FEATURE)
+  J->>B: lease: running, execution name
+  J->>B: download inputs, check SHA-256
+  J->>S: read the credential (api_key or oauth_token mode)
+  J->>J: restore repository, worktree, state
+  J->>C: sdd.py <action> F-NNN (Spec Kit runs the agents)
+  J->>J: classify, wip commit, redact, secret scan
+  J->>B: attempt outputs, then result marker (create only)
+  J->>B: lease: held; event "awaiting plan"
+  B-->>O: `status` or `watch`: "F-NNN awaiting plan: sdd-cloud pull F-NNN"
+  O->>L: sdd-cloud pull F-NNN
+  L->>B: read result, download, check SHA-256
+  L->>L: fetch into refs/remotes/cloud/F-NNN, fast-forward only, restore state
+  L->>B: delete lease (only if unchanged since read)
+  O->>L: sdd-cloud decide F-NNN approve plan --by <login>
+  L->>L: sdd approve (owner identity), then run the next stage
+```
+
+What each side does, in order:
+
+**`sdd-cloud run F-NNN` (laptop)**
+
+1. Read `sdd status --json`. Choose the action: `ready` → `start`; `approved` or `rejected` →
+   `advance`; `failed` → `retry`. Refuse `awaiting`, `running` (a local `sdd` process on that
+   feature, found the way `resume-1601.sh` finds one), `done`, `closed` and `cloud`.
+2. Choose the stage class from the gate and `sdd-cloud.yaml` (`stage_classes`).
+3. Refuse if the main checkout has uncommitted changes under `driver_inputs` (spec FR-15).
+4. In the worktree, commit uncommitted changes (except `snapshot_exclude`) as
+   `wip(F-NNN): local changes before cloud run <run-id>`, listing the files in the message body.
+5. Create the bundle (`git bundle create` with the feature branch and the base branch, full
+   history), the state archive (section 5.3) and the input manifest. Upload them; the manifest last.
+6. Create the lease with state `queued` (create only if absent). Write the local lease copy
+   `.sdd/cloud/leases/F-NNN.json` and set the worktree's commit guard
+   (`git config --worktree core.hooksPath tools/sdd-cloud/hooks`). **Observed:** this repository
+   already has `extensions.worktreeConfig = true` and no `core.hooksPath`, so this needs no
+   repository-wide change.
+7. Add the queue entry and run the dispatch step once with the owner's credentials.
+8. Print the run ID and the next commands (`status`, `logs`, `pull`).
+
+**The job** (section 6).
+
+**`sdd-cloud pull F-NNN` (laptop)**
+
+1. Read the lease. If it is `queued` or `running`, say so and stop (or wait with `--wait`).
+2. Read the newest result marker for the lease's run and its output manifest. Download and check.
+3. `git fetch <bundle> sdd/F-NNN:refs/remotes/cloud/F-NNN`. The local branch must be an ancestor of
+   the cloud ref and the worktree must be clean; otherwise stop and show both sides (spec FR-20).
+4. Fast-forward the branch in its worktree (`git merge --ff-only`).
+5. Unpack the state archive. Rewrite `worktree` in the state file to the local path. Append the
+   log to `.sdd/logs/F-NNN.log` under a header naming the execution. Put the audit events in
+   `.sdd/audit.d/<execution>.jsonl`.
+6. Remove the commit guard and the local lease copy. Delete the lease object, only if its
+   generation is the one read in step 1.
+7. Print `sdd status` for the feature, the run environment from the outcome (spec FR-57; the pack
+   already states it), any laptop steps pending with their commands (spec FR-58), and the next
+   command (for example the `decide` line).
+
+`pull` is safe to repeat: if the branch already points at the cloud head and the lease is gone, it
+reports "already pulled" and changes nothing.
+
+## 5. State model
+
+### 5.1 Bucket layout
+
+```
+gs://<bucket>/
+  features/F-NNN/lease.json                         the lease (one per feature)
+  features/F-NNN/runs/<run-id>/input/manifest.json  written last by `run`
+  features/F-NNN/runs/<run-id>/input/repo.bundle
+  features/F-NNN/runs/<run-id>/input/state.tar.gz
+  features/F-NNN/runs/<run-id>/attempt-<n>/repo.bundle, state.tar.gz, log.txt,
+                                          audit.jsonl, outcome.json, progress.json,
+                                          checkpoint.bundle
+  features/F-NNN/runs/<run-id>/result.json          create-only marker naming the attempt
+  features/F-NNN/drafts/<run-id>-<gate>.md          coordinator drafts (phase 4)
+  queue/<priority>-<queued-at>-<run-id>.json
+  events/<yyyy-mm-dd>/<time>-<execution>-<kind>.json
+  base/<commit>.bundle                              base for the nightly run
+  nightly/<commit>/result.json, log.txt, report.tar.gz
+  quarantine/<run-id>/...                           outputs held back by the secret scan
+  locks/dispatch.json                               one dispatcher at a time
+```
+
+A run ID is `F-NNN-<UTC yyyymmddThhmmss>-<4 hex>`. The 4 hex characters only separate two runs in
+the same second.
+
+### 5.2 Lease
+
+```mermaid
+stateDiagram-v2
+  [*] --> queued: run (create only if absent)
+  queued --> running: dispatcher starts the execution
+  running --> held: result written
+  running --> failed: execution ended with no result (dispatcher check)
+  held --> queued: delegated decision in the cloud (phase 4b only)
+  held --> [*]: pull (delete if unchanged)
+  failed --> queued: sdd-cloud run --retry-failed (owner)
+  failed --> [*]: lease break (owner, confirmed)
+  queued --> held: cancel
+  running --> held: cancel (execution cancelled, last checkpoint kept)
+```
+
+The lease object holds: `feature`, `run_id`, `state`, `class`, `priority`, `started_by`,
+`execution`, `attempt`, `updated_at` and `history` (the last moves). Every change uses the object's
+generation number as a precondition, so two writers cannot both win. The capacity slot is not the
+lease: a slot is used only while the lease is `running` (spec FR-24).
+
+### 5.3 State archive
+
+| Content | Direction | Why |
+|---|---|---|
+| `.sdd/state/F-NNN.json` | both ways | the driver's record of the run; `worktree` rewritten each way |
+| `.sdd/state/{C-0,W*,R-W*,<dependencies>}.json` | laptop to job only, read-only | `sdd start` checks them (`unmet_before_start`) |
+| `.sdd/approvals/F-NNN/` with `*.approved.md` and `_history/` | both ways | gate decisions and the copies used for stale checks |
+| `.sdd/review/F-NNN/` with `.pending-*` markers | both ways | review packs; markers stop duplicate "pending" audit lines |
+| worktree `.specify/feature.json` | both ways | git-ignored; `feature_dir` reads it first |
+| worktree `.specify/workflows/runs/` | both ways | git-ignored; `specify workflow resume` needs it |
+| worktree `.sdd-verify/` | both ways | git-ignored; the pr pack reads `verify.exit` and `verify.log` |
+| the manifest file named by `SDD_MANIFEST`, if set outside the repository | laptop to job | the phase 1 probe uses a one-feature manifest |
+| execution log, audit events, outcome, progress | job to laptop | separate objects, not in the archive |
+
+The worktree's tracked and untracked (not ignored) files travel in the bundle as the `wip` commit.
+`node_modules/` never travels: the job runs `npm ci` as the test command already does.
+
+### 5.4 Manifests and outcome
+
+The **input manifest** records: run ID, feature, action, class, base branch, base commit, feature
+head, worktree tree hash, merge refs and conflict mode, each file with its size and SHA-256, who
+started it (owner login, `claude-coordinator` or `dispatcher`), the previous run (when chained),
+and the `sdd-cloud` version.
+
+The **outcome file** records: the result (spec FR-29) with its gate or step, tasks ticked and total,
+start and end times, attempt, whether the stage retry was used, the feature head and tree hash
+after the stage, each output file's SHA-256, the image digest, the SHA-256 of `tools/sdd.py` and of
+the workflow file that ran, the Claude Code version, the run environment (operating system, the
+browser the end-to-end tests used and its version, the default sans-serif font; spec FR-57), any
+laptop steps pending (spec FR-58), any stop note path, and any conflicting files.
+
+## 6. The job entrypoint
+
+`job/entrypoint.py` runs as the container's command. Steps:
+
+1. Read `SDD_RUN_ID`, `SDD_FEATURE` and `SDD_JOB_KIND` (`step`, `coordinate` or `nightly`) from the
+   execution's overrides, and the execution name and attempt from Cloud Run's variables
+   (ASSUMPTION A3, checked by T006).
+2. Move the lease from `queued` to `running` and record the execution. If the lease names another
+   run, stop with `infrastructure-error` (someone else holds the feature).
+3. Download the inputs; check every SHA-256 against the manifest.
+4. Restore: clone the bundle into `/work/repo` and check out the base branch by name (the driver
+   reads it with `git rev-parse --abbrev-ref HEAD`); add the worktree `.sdd/worktrees/F-NNN` on
+   `sdd/F-NNN`; unpack the state archive; rewrite `worktree`; compare the worktree's tree hash with
+   the manifest.
+5. Set the credential for the chosen auth mode and remove every other Claude credential variable
+   (as `resume-1601.sh` does today). Set `SDD_CLOUD_JOB=1`, `SDD_HOME=/work/repo`,
+   `SDD_AUDIT_FILE=.sdd/audit.d/<execution>.jsonl`, and the variables that turn off Claude Code's
+   auto-update (name from the Claude Code environment-variable page; checked at T004). Remove
+   `SRIH_BROWSER_CHANNEL`, so the tests use Playwright's Chromium, and set `SDD_RUN_ENVIRONMENT`
+   (for example `cloud job <execution>; Linux; browser: Playwright Chromium (Playwright 1.65.1);
+   sans-serif: Roboto`) for the pack (adapter A6; spec FR-57, Q14). Write a
+   deny rule for each `laptop_only` script into the container's user-level Claude Code settings,
+   never into the repository's `.claude/settings.json` (spec FR-58). A setting in the environment
+   cannot do this: the driver lets `agent.env` override the environment (`tools/sdd.py`
+   `agent_env()`).
+6. Start the progress thread: every `progress_minutes` (PROPOSAL: 5) write `progress.json`
+   (Spec Kit step, tasks ticked, minutes since the last change); every `checkpoint_minutes`
+   (PROPOSAL: 15, as `snapshot-all.sh` today) write a checkpoint bundle from a temporary index,
+   without touching the branch (phase 3).
+7. If `MERGE_REFS` is set, merge each ref into the feature branch. On conflict: `stop` aborts and
+   ends with `merge-conflict`; `builder` (only at a rejected gate) leaves the conflicted files, adds
+   their list to the feedback file the revise step reads, and checks after the stage that no
+   conflict markers remain before committing the merge.
+8. Run `uv run tools/sdd.py <action> F-NNN` from the restored commit, with output to
+   `.sdd/logs/F-NNN.log` as the driver already does.
+9. If the result is `failed at <step>`, the stage retry has not been used, and at least the
+   class's minimum time remains, run `uv run tools/sdd.py retry F-NNN` once.
+10. Classify (`outcome.py`): read `sdd status --json`, look for a new stop note under
+    `governance/stops/`, and look for Claude's usage-limit or rate-limit message in the log.
+11. Commit the worktree's changes as `wip(F-NNN): cloud <stage> <execution> (<outcome>)`, with the
+    same exclusions as on the laptop.
+12. Remove the credential's literal value from the log, audit and outcome files. Run gitleaks on
+    the commits since the input head and on the state archive. A finding sends all outputs to
+    `quarantine/<run-id>/` and makes the result `secret-found`.
+13. Upload the attempt's outputs, then create `result.json` (create only: a second attempt cannot
+    replace a first attempt's finished result).
+14. Move the lease to `held`, write the event object and a structured log line.
+15. Exit 0, or non-zero only for `infrastructure-error` (spec FR-30). Cloud Run then retries the
+    task once (`max_retries = 1`); attempt 2 starts again at step 1 with the same inputs.
+
+**Why the exit-code contract:** a gate reached, a failed agent step or a usage limit is a normal
+answer, not a crash. Letting Cloud Run retry those would repeat an agent stage (tokens and time) or
+hit the same usage limit again.
+
+## 7. Security and access
+
+### 7.1 Identities and permissions (least privilege)
+
+| Identity | Used by | Permissions |
+|---|---|---|
+| `sdd-agent` service account | `sdd-step`, `sdd-step-light`, `sdd-coordinate` | Object read, write and delete in the state bucket only. Secret accessor on the one credential secret of the chosen mode. Vertex mode: Vertex AI user, and no secret. **No permission to run, change or cancel jobs.** |
+| `sdd-dispatch` service account | `sdd-dispatch` | A custom role "job launcher": run a job, run with overrides, get a job, get, list and cancel executions, only on the step and coordinate jobs. Object access in the bucket. No secrets. |
+| `sdd-nightly` service account | `sdd-nightly` | Object access in the bucket. No secrets: the nightly suite needs no Claude. |
+| `sdd-scheduler` service account | Cloud Scheduler | The job launcher role on `sdd-dispatch` and `sdd-nightly` only. |
+| `sdd-build` service account | Cloud Build | Writer on the Artifact Registry repository; write to the build staging prefix; log writer. |
+| Owner (variable `operators`) | the CLI, Terraform | Job launcher on all jobs, object access, log viewer, secret version adder on the secrets. Project admin for Terraform is the owner's own role (out of the module). |
+
+The exact permission names for "run with overrides" and whether the caller also needs
+`iam.serviceAccounts.actAs` on the runtime account are checked in T008 before the role is written.
+
+### 7.2 Threats and controls (short STRIDE)
+
+| Threat | Control |
+|---|---|
+| **Spoofing:** an agent records a decision as the owner | Decisions are made on the laptop through `sdd approve`, which already refuses bot logins unless DLG-001 delegates them (`sdd_governed.approver`). `decide` and `records` also refuse in an agent session except as in spec FR-47 (`agent_context.py` reads the variable Claude Code sets in its shell; name checked at T031). |
+| **Tampering:** a bundle or archive changed in the bucket | SHA-256 in the manifest; `run` keeps a local copy of the input manifest's hash, and `pull` checks that the output manifest names that input. Only the owner and the module's service accounts can write. Versioning keeps every overwritten object. |
+| **Repudiation** | One audit file per execution; the lease's history; Cloud Audit Logs record each job execution and who started it. |
+| **Information disclosure:** the agent reads the credential from its environment, or gets the service account's token from the metadata server, and sends it out | The service account can reach only the bucket, the topic and its one secret. Redaction and gitleaks before upload (spec FR-34). The bucket is private with public access prevention. **Option (phase 5): an egress allow list** (Direct VPC egress with firewall rules naming the Anthropic API, the npm registry and Google APIs). It adds fixed monthly cost and is the owner's choice. |
+| **Denial of service and runaway cost** | Slot limits, task timeouts per class, one retry, `SDD_BUILD_MAX_RUNS` (already in `agent_stage.py`), a budget alert set by the owner. |
+| **Elevation of privilege** | Agent jobs cannot start jobs. Residual risk: an agent with the service account's token could write another feature's objects. That feature's `pull` would refuse them (manifest chain), but the run is lost. Accepted for one owner; per-feature identities are the stronger option if more people share the setup. |
+
+Claude Code runs with the same flags as on the laptop (`agent.env`: `--permission-mode acceptEdits`
+with an allow list and `git push` and `git commit` denied) and the project's hooks. **Source**
+(Claude Code headless page): headless runs load the project's `.claude/settings.json` hooks. No
+bypass mode is used or offered (spec NFR-01). The container runs as a non-root user.
+
+### 7.3 Credentials
+
+| Mode | What the job gets | Where the value lives |
+|---|---|---|
+| `api_key` (default) | `ANTHROPIC_API_KEY` | Secret `sdd-claude-api-key`, value added by the owner |
+| `oauth_token` | `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) | Secret `sdd-claude-oauth-token`, value added by the owner |
+| `vertex` | `CLAUDE_CODE_USE_VERTEX=1`, `CLOUD_ML_REGION`, `ANTHROPIC_VERTEX_PROJECT_ID` | no secret; the job's service account |
+
+The job sets only the variables of the chosen mode and removes the others first. **Source** (Claude
+Code authentication page): an API key in the environment is used in `-p` mode whenever present, so
+leaving a second credential set would change which account pays.
+
+The owner adds a value with `gcloud secrets versions add <secret> --data-file=-` and types or pipes
+it on standard input, so it never appears in shell history or Terraform state.
+
+## 8. Residency
+
+| Item | Setting | Note |
+|---|---|---|
+| Cloud Run jobs | `location = var.region` | Terraform refuses a region that does not start with `australia-` |
+| State bucket | single region `australia-southeast1` | versioning on; lifecycle (section 10) |
+| Artifact Registry | regional repository | |
+| Secret Manager | user-managed replicas in `australia-southeast1` and `australia-southeast2` | |
+| Cloud Logging | a regional log bucket; a sink routes the jobs' logs there; an exclusion keeps them out of the `_Default` bucket | R8: the `_Default` bucket's location is set per project or organisation; checked at T008 |
+| Cloud Build | regional build in `var.region`; source staged in the state bucket's `build/` prefix; logs to Cloud Logging only | R8: the defaults use other buckets; set explicitly |
+| Cloud Scheduler | `var.region` | to confirm Scheduler offers it (T008) |
+| Claude | Anthropic API, outside Australia, as today | owner decision, spec Q5; Vertex AI in `australia-southeast1` stays possible through `auth_mode = vertex` |
+| npm registry, Playwright download, GitHub release downloads | at image build time, and `npm ci` at run time | public package downloads; no product data is sent |
+
+PROPOSAL: the owner sets the organisation policy for resource locations to Australian locations on
+the project, if UST's organisation allows it. That is the Google Cloud counterpart of the Azure
+Policy the residency check relies on. The module also has its own check (T013), because
+`check_residency.py` knows only Azure region names and cannot see a Google region.
+
+## 9. Changes to `tools/sdd.py` (the adapter)
+
+About 25 lines, all behind three environment variables (`SDD_AUDIT_FILE`, `SDD_CLOUD_JOB`,
+`SDD_RUN_ENVIRONMENT`), so the laptop behaves exactly as today when `sdd-cloud` is not used.
+
+| # | Where | Change | Why |
+|---|---|---|---|
+| A1 | `audit()` | Write to `SDD_AUDIT_FILE` when it is set, else `.sdd/audit.jsonl` as today. | One audit file per execution (spec FR-21). The in-process lock stays. |
+| A2 | `reconcile()`, `entry_checks_due()` | Return an empty list when `SDD_CLOUD_JOB=1`. | A job never merges constitution or replanning runs into the base and never runs entry checks (spec FR-28, finding R6). |
+| A3 | new `cloud_lease(fid)` | Read `.sdd/cloud/leases/<fid>.json`; always `None` when `SDD_CLOUD_JOB=1`. | The local copy of the lease. |
+| A4 | `status_of()` | First line: if `cloud_lease(fid)` exists, return `("cloud", "<lease state> <run-id>")`. | `sdd status` shows cloud features. Because `approve`, `retry`, `merge`, `advance` and `start` already require another status, they then refuse by themselves. |
+| A5 | `cmd_reject`, `cmd_reset`, `cmd_rebind`, `mark_merged` | Refuse when `cloud_lease(fid)` exists, naming `sdd-cloud pull <fid>`. | These four do not check the status first. |
+| A6 | `build_pack()` | When `SDD_RUN_ENVIRONMENT` is set, add it as a line in the pack's header, and above the verification log in the pr pack (the tests the pack lists). | Every pack from a cloud run states `browser: Playwright Chromium` next to its tests (spec FR-57, Q14). The driver writes the pack once, at the gate, so the line stays with it. |
+
+No other driver change. Path rewriting is done by `sdd-cloud`, not the driver. The adapter is one
+commit with its own tests (T009, T010).
+
+## 10. Terraform
+
+### 10.1 Resources
+
+| Resource | Purpose | Key settings |
+|---|---|---|
+| `google_project_service` (Run, Artifact Registry, Cloud Build, Storage, Secret Manager, Scheduler, Logging, IAM; Vertex AI only in vertex mode) | turn on the APIs | `disable_on_destroy = false` |
+| `google_artifact_registry_repository` `sdd` | the image | Docker format, regional, cleanup policy keeping the newest `image_keep` versions |
+| `google_storage_bucket` state | bundles, state, leases, queue, events | single region, uniform access, public access prevention enforced, versioning, lifecycle: delete non-current versions after `noncurrent_days`, delete `features/*/runs/` objects after `run_retention_days`, delete `events/` after `event_retention_days` |
+| `google_secret_manager_secret` for the chosen auth mode | credentials | **no `google_secret_manager_secret_version`**; user-managed replication in Australia |
+| `google_service_account` ×5 and their bindings | section 7.1 | bindings on the resource (bucket, secret, topic, job), not the project, wherever the API allows |
+| `google_project_iam_custom_role` `sddJobLauncher` | run jobs with overrides, read executions | permission names confirmed at T008 |
+| `google_cloud_run_v2_job` `sdd-step` | heavy stages | `cpu = var.heavy_cpu`, `memory = var.heavy_memory`, `timeout = var.heavy_timeout`, `max_retries = 1`, `task_count = 1`, image by digest, service account `sdd-agent`, credential from Secret Manager as an environment variable |
+| `google_cloud_run_v2_job` `sdd-step-light` | light stages | same, with the light sizes and timeout |
+| `google_cloud_run_v2_job` `sdd-coordinate` | coordinator drafts | light size; `SDD_JOB_KIND=coordinate` |
+| `google_cloud_run_v2_job` `sdd-dispatch` | dispatcher | smallest size, short timeout, `max_retries = 1`, service account `sdd-dispatch` |
+| `google_cloud_run_v2_job` `sdd-nightly` | full browser suite | heavy size, service account `sdd-nightly`, no secret |
+| `google_cloud_scheduler_job` ×2 | dispatcher every `dispatch_interval`; nightly at `nightly_schedule` in `nightly_timezone` | POST to the Cloud Run Admin API `:run` endpoint with the `sdd-scheduler` identity (**Source:** Cloud Run "jobs on schedule" page) |
+| `google_logging_project_bucket_config` and `google_logging_project_sink`, plus an exclusion on `_Default` | regional logs | retention `log_retention_days` |
+| `google_cloudbuild_trigger` (optional, `enable_build_trigger = false`) | build on a pushed tag | needs a GitHub connection; off by default. The default is `sdd-cloud image build` (`gcloud builds submit`, run by the owner) |
+
+No Pub/Sub topic, log metric, alert policy or notification channel: the owner chose no push
+notifications (spec Q6, ADR-SDDC-09).
+
+The budget alert ($25) is not in the module: it is set on the billing account, which the owner
+manages (spec Q3). It reports spend; it does not stop jobs.
+
+### 10.2 Variables
+
+`project_id`, `region` (default `australia-southeast1`, validated), `secondary_region` (default
+`australia-southeast2`, for secret replicas), `image_digest`, `heavy_cpu`, `heavy_memory`,
+`heavy_timeout`, `light_cpu`, `light_memory`, `light_timeout`, `auth_mode` (`api_key`,
+`oauth_token` or `vertex`), `vertex_region`, `operators` (list of members), `dispatch_interval`, `nightly_schedule`, `nightly_timezone`,
+`bucket_name`, `noncurrent_days`, `run_retention_days`, `event_retention_days`,
+`log_retention_days`, `image_keep`, `labels`, `enable_build_trigger`, `create_jobs` (see risk K9).
+Slot limits and stage classes are not Terraform variables: they live in `sdd-cloud.yaml` and travel
+to the dispatcher in its execution overrides, so a change needs no apply.
+
+### 10.3 Repeatable setup (spec SC-06)
+
+- Provider versions pinned, `.terraform.lock.hcl` committed.
+- The image is referenced by digest, never by a moving tag.
+- No `timestamp()`, `uuid()` or unkeyed `random_*`. Names come from variables.
+- State in a GCS backend bucket in Australia that the owner creates once by hand (it cannot hold
+  itself). The state holds no secret value (spec FR-12).
+- Check: after the first apply, `terraform plan -detailed-exitcode` returns 0.
+
+## 11. The image
+
+PROPOSAL for pins, each read from the repository or the laptop on 8 Dec 2026:
+
+| Tool | Version | Read from |
+|---|---|---|
+| Base | official Node image `24.18.0` on Debian, by digest | `.nvmrc`, `package.json` engines |
+| npm | 11.16.0 | `package.json` engines |
+| Playwright browsers | 1.65.1: Playwright's bundled Chromium with its system libraries. Google Chrome is not installed and the job does not set `SRIH_BROWSER_CHANNEL`, so `browserChannel()` falls back to it (spec R17, Q14; D16) | `package-lock.json`, `tests/e2e/playwright.config.ts` |
+| Python | the Debian release's Python 3 (3.10 or later is required by `tools/sdd.py`) | `tools/sdd.py` header |
+| PyYAML for the agent's `python3` | Debian package `python3-yaml` (added 8 Dec 2026, T074; ADR-SDDC-07 changed) | the governance scripts import it and the laptop's `python3` has it (**Observed**; phase1-evidence.md, defect 3) |
+| uv | 0.9.18 | laptop (**Observed**) |
+| Spec Kit CLI `specify` | 0.12.11 | `.specify/init-options.json`, laptop |
+| Claude Code CLI | 2.1.334 | laptop (**Observed**) |
+| gitleaks | 8.30.1 | laptop (**Observed**) |
+| git, openssl, ca-certificates, jq | Debian packages | |
+| Roboto, set as the default sans-serif font | Debian package | `design/design-system.md` version 2 font stack; spec R15 and Q13 (constitution P21 pictures) |
+| Google client libraries for Python | pinned in the launcher's inline metadata | used only by `sdd-cloud` in its own virtual environment, not on the agent's `PATH` |
+| bicep (optional) | per `image_extra_tools` | `npm run test:infra` |
+
+Build steps, in order: system packages; uv and Python; `specify` (from the Spec Kit release tag);
+Claude Code (a pinned release, checked against its published checksum; the install method is chosen
+at T004, and never a piped shell script); gitleaks (release archive and checksum); Node modules and
+the npm cache from the repository's `package.json` and `package-lock.json`, so `npm ci` at run time
+installs from the cache (`npm_config_prefer_offline=true`); Playwright browsers into a fixed path;
+the `sdd-cloud` code and a pinned copy of the SDD package (spec FR-02) into `/opt/sdd-cloud`; a
+non-root user; `self-test.sh` as the last build step.
+
+**Why the job does not run the image's copy of the driver:** a prompt or workflow merged into the
+base would otherwise need an image rebuild, and the image could run a different driver from the one
+the branch was built with. Each outcome records the SHA-256 of the driver and workflow that ran.
+
+The build runs in Cloud Build in `var.region` (`image/cloudbuild.yaml`), started by the owner with
+`sdd-cloud image build`. A local `docker build` is the same file, for the phase 1 test.
+
+## 12. Scheduling, dispatch and monitoring
+
+**Dispatch** (`dispatch.py`; runs in the `sdd-dispatch` job and inline in `sdd-cloud run`):
+
+1. Take `locks/dispatch.json` (create only; take over an expired one by generation).
+2. List running executions of the step and coordinate jobs. Count heavy and light slots in use.
+3. Reconcile: a `running` lease whose execution has ended with no result becomes `failed`, with an
+   event that `status` lists first. A queue entry with no lease is removed.
+4. While a slot is free: take the queue entry with the highest priority, then the earliest
+   queue time, whose class fits; execute the matching job with overrides; move the lease to
+   `running`; remove the entry.
+5. For each new `gate` event of a feature open to coordination, queue a `coordinate` run (phase 4).
+6. Release the lock.
+
+Why a schedule and not events: the agent jobs must not hold the right to start jobs (section 7.1),
+and an event-driven chain needs two more services. Decision D4 compares the options.
+
+**Dependent features** (spec R16, FR-56): the dispatcher does not read dependencies. A feature
+whose dependencies are not merged is `blocked` in `sdd status` (`unmet_before_start`), and merges
+happen only on the laptop. After each local merge the coordinator runs `sdd-cloud run --ready`. It
+reads `sdd status --json` and runs the same checks as `run` for every `ready` feature that is not on
+hold, queues those that pass, and prints each one it skipped with the reason.
+
+**Progress:** `progress.json` every `progress_minutes`; `status` reads it. A checkpoint bundle every
+`checkpoint_minutes` serves `peek` and, once T040 shows that `specify workflow resume` accepts a run
+whose process was killed, a retry can start from it instead of from the stage's inputs.
+
+**Monitoring:** `status` (bucket and Cloud Run API), `logs` (Cloud Logging while running, bucket
+after), `watch` (polls `events/`, so it needs only bucket access). No push notifications (spec Q6):
+`status` lists first what needs action (failures, usage limits, secret findings, a failed nightly,
+gates waiting for a decision), and the coordinator agent reports them in the Claude Code chat.
+While the laptop sleeps nobody is told; the work waits in the bucket for the next `status`.
+
+**Nightly:** `sdd-cloud sync-base` uploads the base branch bundle (also done by every `run`). At the
+scheduled time `sdd-nightly` runs the configured command on the newest `base/` bundle, unless that
+commit already has a clean result. `sdd-cloud pull --nightly` copies results to
+`.sdd/coordinator/nightly/`. WVR-E2E-01's merge stop stays the coordinator's job; `status` shows the
+nightly result first.
+
+## 13. Coordination
+
+- **Owner decisions** are local: `decide` = `pull` (if needed) + `sdd approve` or `sdd reject` with
+  the owner's `--by` + `run`. Nothing new is decided in the cloud under the owner's name.
+- **Owner records** (`records`): the lease must be local; files go to the `records` destinations in
+  `sdd-cloud.yaml`; one commit, under the laptop's git identity, named
+  `chore(F-NNN): product owner records <names>`. A round that needs records is split (spec US-07).
+- **Coordinator in Claude Code desktop:** uses `status --json`, `watch`, `pull`, `run`, `logs`, and
+  `decide --by claude-coordinator` within DLG-001 (spec FR-47), and `run --ready` after each local
+  merge (spec FR-56). After a `pull` that lists laptop steps pending (spec FR-58), it runs them on
+  the laptop before the gate is decided.
+- **Coordinator job** (phase 4, draft mode): restores the run's output read-only, runs Claude Code
+  with `prompts/coordinator-draft.md` and read-only tools, and writes
+  `features/F-NNN/drafts/<run-id>-<gate>.md` with a decision, the feedback text and the reasons.
+  `status` and `watch` show the exact command, for example
+  `sdd-cloud decide F-NNN reject plan -m "$(sdd-cloud draft F-NNN plan --feedback)"`.
+- **Delegated mode** (phase 4b; the owner answered yes to spec Q8): the coordinator job runs
+  `sdd.py approve F-NNN <gate> --by claude-coordinator` in the restored state, which passes only
+  while DLG-001 names the agent and has not expired, logs the decision, and queues the next stage
+  from the cloud state (lease `held` → `queued`). The laptop catches up with one `pull`. When
+  DLG-001 has expired, does not name the feature, or excludes the gate or change, the job writes a
+  draft instead, as in draft mode.
+
+## 14. Cost drivers (reasoned; no prices)
+
+The owner prices these with Google Cloud's pricing calculator and the Q11 sizes before phase 1.
+
+1. **Job compute** is charged for the CPU and memory allocated for the whole execution. Heavy
+   implement rounds run for hours at the heavy size and are the largest Google Cloud cost. Light
+   stages spend most of their time waiting for Claude, which is why they get a small size
+   (decision D6). **Source:** `australia-southeast1` is a Tier 2 pricing region (Cloud Run
+   locations page), so the same size costs more there than in a Tier 1 region.
+2. **Claude usage** (API tokens, plan limits, or Vertex AI billing) is likely larger than all
+   Google Cloud costs together. The move does not change it, except that retries repeat agent work
+   and a return to full test suites (spec Q7) puts more test output in the agent's context.
+3. **Storage:** about 26 MiB of packed history (**Observed** `git count-objects`) per full bundle,
+   twice per run, plus small state archives (**Observed:** 5.6 MB for all features' approvals
+   folders). Versioning multiplies it; lifecycle rules bound it.
+4. **Logging:** ingestion and retention of agent logs, which can be long. `log_retention_days`
+   bounds it.
+5. **Artifact Registry:** a few gigabytes per image (Node, Python, browsers); `image_keep` bounds it.
+6. **Cloud Build** minutes per image build (rare).
+7. **Dispatcher** executions every `dispatch_interval`: short runs, but many per day. A longer
+   interval costs less and starts queued work later.
+8. **Internet egress** for Claude calls and `npm ci`: small next to compute.
+9. **Secret Manager** accesses (one per execution) and Scheduler jobs: small.
+10. **Optional egress allow list** (phase 5): fixed monthly costs for NAT and firewall rules.
+
+## 15. Test strategy
+
+| Level | What | How | Runs where |
+|---|---|---|---|
+| Unit | manifest and hashes; lease moves with generation preconditions; action and class choice from `sdd status` fixtures; outcome classification from fixture logs and stop notes; path rewrite; config checks; dispatcher slot rules; agent-session detection; redaction | pytest with the folder backend and fakes | laptop, no cloud |
+| Git | wip commit; bundle create, fetch and fast-forward; refusal when the branch moved or the worktree is dirty; tree-hash equality after a round trip | pytest on temporary repositories with real git | laptop |
+| Adapter | A1 to A6 | pytest with a temporary `SDD_HOME`, a one-feature `SDD_MANIFEST`, and a stub `specify` on `PATH` that writes a fake run state | laptop |
+| Round trip without cloud | `run` → entrypoint → `pull` with the folder backend and a stub agent | pytest | laptop |
+| Container | the same round trip inside the built image (`docker run` with a mounted folder as the bucket and a stub `specify`); `self-test.sh` (versions, non-root, `test_hooks.py`, no credential in the image) | `docker` | laptop |
+| Terraform | `terraform fmt -check`, `terraform validate`, `terraform test` with a mock Google provider: refuses a non-Australian region, no secret versions, `max_retries = 1`, image by digest, every location set | Terraform 1.14 (**Observed** on the laptop) | laptop, no credentials |
+| Cloud probe (phase 1 exit) | one real stage, then a local decision, then a second real stage, on a probe feature in an isolated clone | the owner runs it (section 16) | Google Cloud |
+| Security | gitleaks on the image file system, on a run's outputs, and on Terraform state after apply; a planted fake credential is redacted; a planted fake secret commit goes to quarantine | gitleaks 8.30.1 | laptop and job |
+| Residency | list every created resource's location and assert `australia-*` | a script the owner runs after apply (T013) | Google Cloud |
+
+No new lint tool is added; Python is checked with `python3 -m compileall` and the tests.
+
+## 16. Rollout
+
+| Phase | Goal | Exit criterion |
+|---|---|---|
+| 0 | Owner decisions (answered 8 Dec 2026, spec section 9; Q13 decided at the phase 1 stop). Done: project and billing ready; ADR-SDDC-01 to 16 accepted; the owner said to start phase 1. The owner's to manage: the $25 budget alert. Needed only before phase 4b: DLG-001 extended (Q8). The build folder the path guard accepts is done (risk K1) | Done, 8 Dec 2026 |
+| 1 | **One real stage round trip** on a probe feature: minimal image, minimal Terraform (registry, bucket, `sdd-agent`, one secret, `sdd-step`), `run` and `pull` with lease and manifests, the entrypoint steps 1 to 5, 8, 11 and 13 to 15, the driver adapter | Spec SC-01 shown twice: the spec stage, a local decision, then the plan stage. One owner screenshot script run in a job and on the laptop, compared, with the browser of each recorded (spec Q13, Q14). The probe runs in a separate clone of the repository with `SDD_HOME` and `SDD_MANIFEST` pointing at it and one probe feature (`F-900`), so no real feature, branch or `.sdd/` folder is touched |
+| 2 | Safe for real features: outcomes and run environment, exit-code contract, stage retry, usage limit, merge refs, `decide`, `records`, commit guard, laptop-only scripts, redaction and scan, light job, audit merge, lease break, regional logs | One real feature chosen by the owner (not running locally, and one that changes a screen) goes from spec to the pr gate in the cloud; its screenshot scripts run on the laptop after each `pull` (spec FR-58), or, if the owner accepted cloud pictures at phase 1 (spec Q13), its cloud pictures are compared once with laptop pictures of the same commit |
+| 3 | Scheduling and monitoring: queue, dispatcher, `run --ready`, Scheduler, events, `status`, `logs`, `watch`, `peek`, progress, nightly | Three features run overnight with the laptop asleep; the nightly result is in `.sdd/coordinator/nightly/` |
+| 4 | Coordinator job in draft mode, then 4b delegated mode (spec Q8: yes) | The owner judges the drafts before delegated mode is turned on, then the delegated decisions |
+| 5 | Portability and hardening: `sdd-cloud.yaml` reference, a dry run on a small synthetic sample repository, the Azure adapter interface notes, optional build trigger, optional egress allow list, runbook | A second repository round-trips with no code change |
+
+The coordinator's laptop scripts (`snapshot-all.sh`, keep-alive, resume) keep running for features
+that are not in the cloud. Retiring them is the owner's decision after phase 3.
+
+## 17. Risks
+
+| # | Risk | Effect | Response |
+|---|---|---|---|
+| K1 | **The path guard blocks this worktree.** The hooks measure paths from the main checkout, so every file in a worktree under `.claude/worktrees/` counts as `.claude/**` | No file of the module can be written from a session in such a worktree (it stopped the first draft's session from writing these documents on its branch) | **Resolved 8 Dec 2026:** the module is built in a worktree beside the main checkout (`../srih-sdd-cloud`, branch `chore/sdd-cloud`), where the guard measures paths from that folder. Later build sessions use that folder or one like it. The module itself puts nothing under `.claude/` |
+| K2 | Claude usage or rate limits with more features in parallel | Stages stop | Slot limits; `usage-limit` result; API key by default. Since 8 Dec 2026 the owner uses the subscription token (D8), so the jobs and the laptop share one set of limits |
+| K3 | Spec Kit cannot resume a run killed mid-step | A retry repeats the whole stage | Retry from inputs (default); T040 tests resume from a checkpoint |
+| K4 | The in-memory file system plus `npm ci`, browsers and tests exceed memory | The job is killed | Heavy size proposed at 16 GiB; phase 1 records peak memory; sizes are variables |
+| K5 | Tool versions in the image drift from the laptop | Different results | Pins read from repository files; `self-test.sh` prints versions; each outcome records them |
+| K6 | The agent leaks the credential | Account misuse | Section 7.2 controls; rotate the secret value; optional egress allow list |
+| K7 | Local work on a feature while the cloud holds it | Forked branch | Lease, adapter refusals, commit guard, fast-forward-only pull |
+| K8 | The coordinator's laptop scripts touch a feature the cloud holds | Forked branch or a refused commit | The commit guard refuses `snapshot-all.sh` commits there; the coordinator skips `cloud` features |
+| K9 | A job that references a secret with no version may fail to deploy | `terraform apply` fails | Checked at T008; if so, `create_jobs = false` on the first apply, the owner adds the value, then apply again |
+| K10 | Cost above expectation | Budget | Sizes, slots, timeouts, retention; review after phase 2. The budget alert is the owner's to manage (spec Q3). Note: nothing is spent before T020, the owner's first `terraform apply`, so the owner may want the alert in place by then |
+| K11 | UST policy does not allow Google Cloud (Q4) | No build | The interfaces allow an Azure Container Apps jobs adapter instead |
+| K12 | Some Google Cloud default puts data outside Australia (R8) | Residency breach | Every location set explicitly; residency check T013 |
+| K13 | Linux behaves differently from macOS in tests (timeouts, fonts, and Playwright's Chromium instead of installed Chrome) and in P21 screen pictures (line breaks, cut-off text, anti-aliasing) | False failures, or a screen gap the cloud pictures do not show | The first nightly run on the base sets the baseline; compare with the laptop. Every run records its browser and fonts (spec FR-57, Q14). For P21: owner screenshot scripts stay on the laptop until the phase 1 comparison (spec FR-58, Q13); Roboto as the image's default sans-serif |
+| K16 | A dependent feature becomes ready only after a local merge, and nothing queues it | Slots stay idle overnight | `sdd-cloud run --ready` after each local merge (spec FR-56, R16) |
+| K14 | DLG-001 expires (9 Dec 2026; the owner is extending it to 11 Dec), probably before phase 4b exists | Delegated decisions stop | Delegated mode falls back to drafts; nothing else depends on delegation; the owner extends DLG-001 again when phase 4b is ready |
+| K15 | A merge into the feature branch conflicts | Stage cannot start | `stop` by default; `builder` only at a rejected gate, with a marker check |
+
+## 18. Decisions (ADR style)
+
+Each is written as an ADR in [`adr/`](adr/README.md) (ADR-SDDC-01 to 16, numbered as D1 to D16)
+for the owner to sign before phase 1 (spec Q9).
+
+| ID | Decision | Options considered | Chosen and why |
+|---|---|---|---|
+| D1 | How work travels | (a) git bundles and a state archive in a bucket; (b) branches on GitHub; (c) a git repository on a mounted bucket | **(a).** No GitHub token in the cloud, no pushes by agents (DLG-001), data stays in Australia, the laptop stays the source of truth. (c) is unsafe: **Source** (Cloud Storage volume mounts page) no file locking and last write wins |
+| D2 | How a stage's uncommitted work travels | (a) a `wip` commit on the branch; (b) a snapshot commit outside the branch, restored as uncommitted changes; (c) a tar of the worktree | **(a).** It is what `snapshot-all.sh` already does, it makes `pull` a plain fast-forward, and a person can read each cloud stage in `git log`. (b) keeps the branch free of tool commits but needs more restore code. (c) loses git's checks |
+| D3 | Where the lease lives | (a) an object in the bucket with generation preconditions; (b) a Firestore document; (c) a git ref | **(a).** No extra service; atomic create and compare-and-swap are built in |
+| D4 | What starts queued runs | (a) the CLI plus a Cloud Scheduler interval; (b) events through Eventarc and Workflows; (c) each job starts the next | **(a).** Simple, and agent jobs keep no right to start jobs. (b) is faster to react but adds two services. (c) breaks least privilege |
+| D5 | How the code calls Google Cloud | (a) Google's Python client libraries, pinned; (b) the `gcloud` CLI from a subprocess; (c) plain REST with the standard library | **(a)**, inside `backends/gcp.py` only. (b) is large in the image and hands the agent a powerful tool. (c) is more code to read and keep |
+| D6 | Job sizes | (a) a heavy and a light step job; (b) one job at the largest size | **(a).** CPU and memory cannot be set per execution (**Source:** "Execute jobs" page lists only arguments, environment, task count and timeout), and light stages mostly wait |
+| D7 | What the image runs | (a) toolchain in the image, driver and prompts from the restored commit; (b) the image's copy of everything | **(a).** No drift, no rebuild for a prompt change |
+| D8 | Claude credential | (a) API key; (b) subscription token; (c) Vertex AI | **(b) since 8 Dec 2026**, chosen by the owner (spec Q2; first (a)); all three behind `auth_mode`. The jobs share the subscription's usage limits with the laptop. Switching: `docs/runbook.md` |
+| D9 | How the owner is told | (a) log-based alert policies to a Monitoring channel; (b) the job posts to a chat webhook; (c) no push notification: `status` and `watch` in the Claude Code chat | **(c)**, the owner's decision (spec Q6). No topic, channel or alert policy to run, and no webhook secret inside agent jobs |
+| D10 | Language | Python, Go, TypeScript | **Python:** the driver's language and the standard library covers most of the work |
+| D11 | Terraform state | (a) a GCS backend bucket in Australia; (b) a local state file | **(a).** A lost laptop does not lose the setup's record; it holds no secret |
+| D12 | Where repository settings live | (a) `sdd-cloud.yaml` at the repository root; (b) inside `tools/sdd-cloud/` | **(a).** The module folder stays identical across repositories and can be updated by copying |
+| D13 | Audit from jobs | (a) one file per execution, merged on read; (b) appending to one shared object | **(a).** Objects cannot be appended to safely, and today's lock works only within one process |
+| D14 | Refusing commits on a feature the cloud holds | (a) a per-worktree hooks path; (b) making the files read-only | **(a).** **Observed:** per-worktree configuration is already on, no hooks path is set, and the repository has no other git hooks to bypass |
+| D15 | Where the stage jobs run | (a) Google Cloud Run jobs in Australia, set up with Terraform; (b) Azure Container Apps jobs; (c) a larger machine or a CI runner | **(a)**, the owner's ask; UST policy allows it (spec Q4); Claude through the Anthropic API (spec Q5). (b) stays possible behind the interfaces (FR-54) |
+| D16 | Browser for the end-to-end tests in the image | (a) Playwright's bundled Chromium, pinned with Playwright 1.65.1; (b) Google Chrome stable in the image, with `SRIH_BROWSER_CHANNEL=chrome` | **(a)**, the owner's decision (spec Q14). Pinned, so runs are reproducible. No Google Chrome in the image and no `SRIH_BROWSER_CHANNEL`; every pack from a cloud run states `browser: Playwright Chromium` next to its tests (adapter A6); the phase 1 probe records which browser actually ran. **(b) rejected:** Chrome stable is not pinned, so runs would not be reproducible |
+
+## Sources used
+
+The repository files and web pages are listed in `spec.md` ("Sources used"). Additionally read for
+this plan, at commit `16097cf`, and re-checked unchanged at `7203d19` (this branch's base):
+
+| Path | Version | SHA-256 (first 12) |
+|---|---|---|
+| `package.json` | 16097cf | f004294ac10b |
+| `.nvmrc` | 16097cf | 55075b5ec4e8 |
+| `.specify/init-options.json` | 16097cf | 41b36cbcfa32 |
+| `governance/standards/technology-radar.yaml` | 16097cf | 9f509be5d13a |
+| `governance/harness/guardrails.md` | 16097cf | f113299caf37 |
+
+Observed on the laptop on 8 Dec 2026: Claude Code 2.1.334, `specify` 0.12.11, uv 0.9.18, gitleaks
+8.30.1, git 2.50.1, Terraform 1.14.5, Google Cloud SDK 577.0.0, Docker 29.6.1; Playwright 1.65.1 in
+`package-lock.json`; `git count-objects` size-pack 26.16 MiB; `node_modules` 224 MB on macOS;
+`extensions.worktreeConfig = true` and no `core.hooksPath`; `check_gate.py --gate G0 --baseline`
+printed GATE CHECK PASSED.

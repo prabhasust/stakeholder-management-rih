@@ -142,7 +142,7 @@
     "calendar.invite": { "invite": "organiser, attendees, item [subject]", "accept": "responder, meeting", "decline": "responder, meeting", "reschedule": "organiser, meeting, new_at" },
     "calendar.end": { "-": "meeting" },
     "teams.meeting": { "-": "organiser, attendees, item, host_side" },
-    "user.action": { "lodge-submission": "user, item", "direct-call": "user, service", "test-action": "user [item]" },
+    "user.action": { "lodge-submission": "user, item", "direct-call": "user, service", "test-action": "user [item]", "save-to-hub": "user, item", "capture-session-tick": "user" },
     "directory.change": { "role-change": "person, item", "move": "person, item", "departure": "person [item]" },
     "policy.publish": { "-": "item [closes_at]" },
     "identity.change": { "joiner": "user", "mover": "user, scope", "leaver": "user", "planned": "user, change" },

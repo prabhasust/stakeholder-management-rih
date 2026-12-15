@@ -26,6 +26,17 @@ export type DocumentPlant = { kind: "access-plant" | "canary" | "injection-trap"
 export interface DocumentsSeedContext {
   injectionTrapIds: ReadonlyMap<string, string>;
   sensitivityLabelIds: Readonly<Record<Sensitivity, string>>;
+  /** F-024: the documents the document plan lays out, which name their own parent record, type and file name (by pack item id). */
+  plannedDocuments?: ReadonlyMap<string, PlannedFile>;
+}
+
+/** What the document plan decides for one file of the documents seed. */
+export interface PlannedFile {
+  parentTable: "interaction" | "issue" | "position" | "commitment" | "risk" | "organisation" | "person";
+  /** The pack item id of the parent record in the records seed. */
+  parentRecordId: string;
+  documentType: DocumentType;
+  fileName: string;
 }
 
 // The records seed tables a document may hang from; an interaction is the parent of every seeded document.
@@ -144,14 +155,15 @@ export function deriveDocumentsSeedItems(documents: readonly PackItem[], allItem
   let turn = 0;
   return documents.map((item) => {
     const added = ADDED_BY_ID.get(item.itemId);
-    const documentType = added?.documentType ?? DOCUMENT_TYPES[turn++ % DOCUMENT_TYPES.length];
-    const parent = parentOf(item, allItems);
+    const planned = context.plannedDocuments?.get(item.itemId);
+    const documentType = planned?.documentType ?? added?.documentType ?? DOCUMENT_TYPES[turn++ % DOCUMENT_TYPES.length];
+    const parentRecordId = planned?.parentRecordId ?? parentOf(item, allItems).itemId;
     const plant = plantOf(item, context);
     return {
       itemId: item.itemId,
       kind: "document",
-      parentRecordId: parent.itemId,
-      parentTable: "interaction",
+      parentRecordId,
+      parentTable: planned?.parentTable ?? "interaction",
       scope: item.scope,
       sensitivity: item.sensitivity,
       // A document's data class is its folder's level (Q4).
@@ -161,7 +173,7 @@ export function deriveDocumentsSeedItems(documents: readonly PackItem[], allItem
       driveId: `drive-${item.scope}`,
       folderPath: `/${item.sensitivity}`,
       graphItemId: `sim-${item.itemId}`,
-      fileName: documentFileName(item.itemId, String(item.realInterfaceForm.title ?? "")),
+      fileName: planned?.fileName ?? documentFileName(item.itemId, String(item.realInterfaceForm.title ?? "")),
       documentType,
       sensitivityLabelId: context.sensitivityLabelIds[item.sensitivity],
       // Days from T, as every other document of the pack (data-model §6).

@@ -68,6 +68,11 @@ export class MailboxStore {
     return this.mailboxes.get(ownerUserId)?.get(messageId)?.message;
   }
 
+  /** Takes a message out of a mailbox, as deleting it in Outlook would (F-018 TS-33). */
+  public remove(ownerUserId: string, messageId: string): void {
+    this.mailboxes.get(ownerUserId)?.delete(messageId);
+  }
+
   /** Copies of one user's messages, for tests. */
   public messagesOf(ownerUserId: string): GraphMessage[] {
     return [...(this.mailboxes.get(ownerUserId)?.values() ?? [])].map((held) => structuredClone(held.message));

@@ -65,6 +65,8 @@ export type ItemOutcome =
 export interface JobRunContext {
   /** One request identifier for the whole run, sent on every connector call (FR-004, BE-19). */
   requestIdentifier: string;
+  /** The run's own id, for a job that raises a support alert itself (F-041, CR-F041-04). */
+  runId: string;
   triggeringEventTime?: string;
 }
 
@@ -75,16 +77,35 @@ export interface Job {
   connectors: string[];
   /** Only connectors whose catalogue row says the service acts (FR-003). */
   identityByConnector: Record<string, "service">;
+  /**
+   * For a connector whose catalogue row says it acts as a signed-in user and lists one named service use (F-021: CON-08 and the
+   * commitment reminder read): the words of that listing. The job is accepted only while the catalogue row still holds them.
+   */
+  listedServiceUseByConnector?: Record<string, string>;
   /** The items this job has to handle when it runs. */
   collectItems(context: JobRunContext): Promise<WorkItem[]>;
   /** Handles one item. Must be safe to repeat: the runner sends the same item again after a failure. */
   handleItem(item: WorkItem, context: JobRunContext): Promise<ItemOutcome>;
   /** True when this job accepts `triggeringEventTime` (the synthetic test job only in F-012). */
   acceptsTriggeringEventTime?: boolean;
+  /** True when a support alert for a held-aside item of this job names the item: an id, never content (DEC-F041-17). */
+  alertNamesItem?: boolean;
+  /** Told after a send-back is audited and before the new run, so the job can set its own record pending again. */
+  onSentBack?(item: WorkItem): Promise<void>;
+  /** Told after a discard is audited, so the job can close its own record. */
+  onDiscarded?(item: WorkItem): Promise<void>;
 }
 
 /** What the catalogue says about who a connector acts as, passed in at start-up. */
 export type ActsAsLookup = (connectorId: string) => string | undefined;
+
+/** The job declares the service identity for this connector, and the catalogue says the service acts (or lists the job's one named use). */
+function actsAsService(job: Job, connectorId: string, catalogueRow: string): boolean {
+  if (job.identityByConnector[connectorId] !== "service") return false;
+  if (catalogueRow.startsWith("service")) return true;
+  const listedUse = job.listedServiceUseByConnector?.[connectorId];
+  return listedUse !== undefined && listedUse !== "" && catalogueRow.includes(listedUse);
+}
 
 /** Returns an explicit refusal for each connector a job may not use with the service identity (FR-003). */
 export function findIdentityProblems(job: Job, actsAs: ActsAsLookup): string[] {
@@ -93,7 +114,7 @@ export function findIdentityProblems(job: Job, actsAs: ActsAsLookup): string[] {
     const catalogueRow = actsAs(connectorId);
     if (catalogueRow === undefined) {
       problems.push(`${connectorId} is not in the catalogue`);
-    } else if (!catalogueRow.startsWith("service") || job.identityByConnector[connectorId] !== "service") {
+    } else if (!actsAsService(job, connectorId, catalogueRow)) {
       problems.push(`${connectorId} cannot be used with the service identity (catalogue: ${catalogueRow})`);
     }
   }

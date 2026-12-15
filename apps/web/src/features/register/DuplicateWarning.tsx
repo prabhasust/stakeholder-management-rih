@@ -5,6 +5,7 @@
 // returned, which is only what the user may open.
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { InAppLink } from "../../shared/components/InAppLink";
+import { ModalCard } from "../../shared/theme-components/ModalCard";
 import type { DuplicateMatch } from "./register-client";
 import { REGISTER_WORDS } from "./register-messages";
 import { recordPathOf } from "./register-paths";
@@ -27,10 +28,9 @@ export interface DuplicateWarningProps {
 }
 
 export function DuplicateWarning({ matches, onCancel, onOpenExisting, onSaveAnyway, saving }: DuplicateWarningProps) {
-  // The warning is announced as it appears (role="alert" on its heading); focus is not moved by script, so the
-  // stylesheet's focus outline (:focus-visible) shows on whatever the keyboard reaches next.
+  // The warning is announced as it appears (role="alert" on its heading). Escape is Cancel (F-051 FR-056).
   return (
-    <section data-testid="duplicate-warning" aria-labelledby="duplicate-warning-heading" role="region" className="register-panel">
+    <ModalCard labelledBy="duplicate-warning-heading" testId="duplicate-warning" onClose={onCancel}>
       <h3 id="duplicate-warning-heading" role="alert" className="register-panel-title">{REGISTER_WORDS.duplicateWarning}</h3>
       <ul className="register-panel-title">
         {matches.map((match) => (
@@ -45,6 +45,6 @@ export function DuplicateWarning({ matches, onCancel, onOpenExisting, onSaveAnyw
         <SecondaryButton label="Open the existing record" onClick={() => onOpenExisting(matches[0])} disabled={saving} />
         <button type="button" onClick={onSaveAnyway} disabled={saving}>{saving ? "Saving" : "Save anyway"}</button>
       </div>
-    </section>
+    </ModalCard>
   );
 }

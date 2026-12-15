@@ -94,7 +94,8 @@ export class TargetRateLimiter {
   private requestCount = 0;
   private windowStartedAt = 0;
 
-  public constructor(private readonly limits: TargetLimits) {}
+  // Only `rateLimit` is read. Full limits (F-041) and a bare rate limit (F-040 createRequestRateLimiter) are both accepted.
+  public constructor(private readonly limits: TargetLimits | Pick<TargetLimits, "rateLimit">) {}
 
   public tryAcquire(nowMilliseconds = Date.now(), unitMilliseconds = this.unitMilliseconds): boolean {
     if (nowMilliseconds - this.windowStartedAt >= unitMilliseconds) {
@@ -111,6 +112,17 @@ export class TargetRateLimiter {
     if (this.limits.rateLimit.unit === "minute") return 60 * 1000;
     return 60 * 60 * 1000;
   }
+}
+
+/**
+ * The same fixed window with no data classes, for a target that has none approved yet (F-040 NFR-002): a request
+ * limit must hold even while nothing may be sent, and no placeholder class is ever invented to satisfy a check.
+ */
+export function createRequestRateLimiter(rateLimit: TargetLimits["rateLimit"]): TargetRateLimiter {
+  if (!Number.isInteger(rateLimit.requests) || rateLimit.requests <= 0 || !["second", "minute", "hour"].includes(rateLimit.unit)) {
+    throw new Error("The request limit needs a positive whole number of requests per second, minute or hour");
+  }
+  return new TargetRateLimiter({ rateLimit });
 }
 
 /** Creates a limiter only after target limits are verified. */

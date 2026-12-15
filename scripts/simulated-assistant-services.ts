@@ -7,7 +7,7 @@
 import type { IdentityMockServer } from "../mocks/identity/identity-mock-server";
 import { createAssistantMock, type AssistantMock } from "../mocks/assistant/server";
 import { identityOfIdentityMock, type AssistantIdentity, type AssistantTokenOptions } from "../mocks/assistant/tokens";
-import type { DocumentsRun } from "../mocks/document-store/server";
+import type { DocumentsMock, DocumentsRun } from "../mocks/document-store/server";
 import type { MockRunManager } from "../mocks/shared/run-manager";
 import { createAssistantConnector } from "../connectors/assistant";
 import type { AssistantVariables } from "../connectors/assistant/settings";
@@ -35,6 +35,8 @@ export interface StartedDocumentsMock {
   url: string;
   certificatePem: string;
   run: DocumentsRun;
+  /** The mock itself, for the test helper's request log (F-016). */
+  mock: DocumentsMock;
 }
 
 /**
@@ -61,11 +63,17 @@ export async function startSimulatedAssistantMock(input: {
   identityUrl: string;
   port: number;
   harness?: AssistantHarness;
+  /** The start's one simulated "now", shared with the Outlook mocks (F-020: a capture source is found by its moved time). */
+  simulationNow?: Date;
 }): Promise<StartedAssistantMock> {
   const identity = identityOfIdentityMock(input.identity, input.identityUrl);
-  const mock = createAssistantMock({ manager: input.manager, identity, retryAfterSeconds: input.harness?.retryAfterSeconds });
+  const mock = createAssistantMock({
+    manager: input.manager, identity, retryAfterSeconds: input.harness?.retryAfterSeconds,
+    // The Outlook mocks of this start move the seeded times by the same amount as this run does (system-definition.ts).
+    matchMovedSourceTimes: input.simulationNow !== undefined,
+  });
   // Making the run loads and checks the seed, so a seed of another pack version stops the start (AST-10).
-  const run = mock.createRun();
+  const run = mock.createRun(input.simulationNow);
   const listening = await mock.listen(input.port);
   return { mock, runId: run.runId, runCredential: run.runCredential, url: listening.url, certificatePem: listening.certificatePem, identity, close: listening.close };
 }

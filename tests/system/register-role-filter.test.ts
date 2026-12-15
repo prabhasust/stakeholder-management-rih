@@ -14,7 +14,11 @@ import {
 import { oneUserPerRoleSet } from "../support/register-writes";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 120_000);
+beforeAll(async () => {
+  system = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined });
+  // The personType test expects the seed's internal people only; a scheduled pick-up during the run would add more.
+  system.stopScheduledPickup();
+}, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 const internalPeople = () => seedTable("contacts").filter((row) => row.row.srih_persontype === "internal" && !isArchived(row));

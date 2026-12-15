@@ -6,6 +6,7 @@ import { parse } from "yaml";
 import type { AssistantQuestion, AssistantAnswerPart, AssistantSource } from "../../data/synthetic/assistant-question-set";
 import { userMaySee } from "../../data/synthetic/seed-access";
 import { seededUsers, type SeededUser } from "../../data/synthetic/seeded-users";
+import { CAPTURE_REQUEST_EVENT, captureFieldPaths } from "../../connectors/assistant/mapping";
 import { MockTokenRefused, verifyMockToken, type MockTrust } from "../shared/mock-token-verifier";
 import { AGENT_INVOKE_PERMISSION, ASSISTANT_AUDIENCE } from "./tokens";
 
@@ -55,6 +56,17 @@ export function questionTextOf(body: unknown): string | undefined {
   if (activity.type !== "message" || (activity.textFormat !== undefined && activity.textFormat !== "plain")) return undefined;
   const text = activity.text;
   return typeof text === "string" && text.length >= 1 && text.length <= QUESTION_MAX_CHARACTERS ? text : undefined;
+}
+
+/**
+ * AST-13: a capture proposal request is `{activity: {type: "event", name: "srih.captureProposalRequest", value}}` and
+ * nothing else. Returns the value, still unchecked (the contract judges it); undefined for any other body.
+ */
+export function captureRequestOf(body: unknown): { value: unknown } | undefined {
+  if (!isObject(body) || Object.keys(body).some((name) => name !== "activity") || !isObject(body.activity)) return undefined;
+  const { activity } = body;
+  if (Object.keys(activity).some((name) => !["type", "name", "value"].includes(name)) || !("value" in activity)) return undefined;
+  return activity.type === "event" && activity.name === CAPTURE_REQUEST_EVENT ? { value: activity.value } : undefined;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -125,4 +137,12 @@ export interface ReceivedFields {
  */
 export function receivedFields(names: readonly string[], classes: Readonly<Record<string, string>>): ReceivedFields {
   return { fieldNames: [...names], dataClasses: names.map((name) => classes[name] ?? "unclassified") };
+}
+
+/**
+ * The field names an activity carries, as the log names them: `activity.type`, and for a capture request each field
+ * inside `value` by its path (`activity.value.from.address`), so the log can class them one by one.
+ */
+export function activityFieldNames(activity: Record<string, unknown> | undefined): string[] {
+  return Object.entries(activity ?? {}).flatMap(([name, value]) => (name === "value" && isObject(value) ? captureFieldPaths(value, "activity.value") : [`activity.${name}`]));
 }

@@ -40,14 +40,14 @@ describe("T-AREA-01 areas by class (data-model section 4)", () => {
   });
 
   it("fr_007 a user with no role gets no area at all, profile included", () => {
-    expect(areasFor(holding())).toEqual({ areas: [], actions: { business: [], report: [], configuration: [], technical: [] } });
+    expect(areasFor(holding())).toEqual({ areas: [], actions: { business: [], report: [], configuration: [], technical: [], totals: [] } });
   });
 });
 
 describe("T-AREA-01 the per-class actions", () => {
   it("fr_007 an executive holds view and export on business, view on configuration, nothing else", () => {
     expect(areasFor(holding("executive")).actions).toEqual({
-      business: ["view", "export"], report: [], configuration: ["view"], technical: [],
+      business: ["view", "export"], report: [], configuration: ["view"], technical: [], totals: [],
     });
   });
 

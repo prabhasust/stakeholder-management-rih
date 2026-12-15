@@ -7,6 +7,7 @@
 //     people stay under the organisation.
 import { useEffect, useId, useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { ModalCard } from "../../shared/theme-components/ModalCard";
 import { useSave } from "../../shared/records/useSave";
 import type { TreeView } from "./register-client";
 import { registerSaveMessage } from "./register-messages";
@@ -60,13 +61,6 @@ function MoveDialog({ id, version, onChanged, onClose }: MoveOrganisationProps &
     return () => { current = false; };
   }, [client, id]);
 
-  // Escape closes the dialog wherever focus is (UI-08): the button that opened it is gone, so focus may be on the page.
-  useEffect(() => {
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
-
   async function move() {
     if (chosen === undefined || state.saving) return;
     const write = { method: "PATCH" as const, path: `/organisations/${id}`, body: { parentOrganisation: chosen }, ifMatch: version };
@@ -84,7 +78,7 @@ function MoveDialog({ id, version, onChanged, onClose }: MoveOrganisationProps &
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby={headingId} data-testid="move-dialog" className="register-panel">
+    <ModalCard labelledBy={headingId} testId="move-dialog" onClose={onClose}>
       <h4 id={headingId} className="register-panel-title">Move under another organisation</h4>
       {choices === undefined && !readFailed && <p>Loading organisations</p>}
       {readFailed && <p role="alert">The hub could not list organisations. Close this and try again.</p>}
@@ -114,14 +108,18 @@ function MoveDialog({ id, version, onChanged, onClose }: MoveOrganisationProps &
         <button type="button" className="button-primary" onClick={() => { void move(); }} disabled={chosen === undefined || state.saving}>{state.saving ? "Saving" : "Save"}</button>
         <SecondaryButton label="Cancel" onClick={onClose} disabled={state.saving} />
       </div>
-    </div>
+    </ModalCard>
   );
 }
 
 /** The "Move" button of an organisation's page and, once pressed, its dialog. */
 export function MoveOrganisation(props: MoveOrganisationProps) {
   const [open, setOpen] = useState(false);
-  return open
-    ? <MoveDialog {...props} onClose={() => setOpen(false)} />
-    : <SecondaryButton label="Move" onClick={() => setOpen(true)} />;
+  // The button stays on the page behind the dialog, so focus has somewhere to go back to.
+  return (
+    <>
+      <SecondaryButton label="Move" onClick={() => setOpen(true)} />
+      {open && <MoveDialog {...props} onClose={() => setOpen(false)} />}
+    </>
+  );
 }

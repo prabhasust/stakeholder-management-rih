@@ -51,12 +51,13 @@ export class FlowsRunManager extends MockRunManager {
     super(undefined, options);
   }
 
-  public override create(personaId: string, seedName: string) {
+  public override create(personaId: string, seedName: string, simulationNow?: Date) {
     const seed = loadMockSeed(seedName);
     if (seed.packVersion !== this.expectedPackVersion) {
       throw new Error(`Seed ${seedName} has pack version ${seed.packVersion}, but the generated pack version is ${this.expectedPackVersion}`);
     }
-    const run = super.create(personaId, seedName);
+    // The simulated now of the run is passed on: it used to be dropped here, so every run was made at its own `new Date()`.
+    const run = super.create(personaId, seedName, simulationNow);
     this.runByCredential.set(run.credential.credential, run.runId);
     return run;
   }

@@ -1,0 +1,9 @@
+/* The parts of an original that an AI value used (design-system.md 12.5). A tint of the attention colour plus an
+   underline, so the mark is not colour alone. The colour is a token, never a literal. */
+.highlighted-text mark {
+  background: color-mix(in srgb, var(--color-status-cooling) 25%, transparent);
+  /* The heading colour: the body slate was 3.98:1 on the tint, under the 4.5:1 of NFR-UX-04 (found by axe, T067). */
+  color: var(--color-text-heading);
+  text-decoration: underline;
+  text-decoration-color: var(--color-status-cooling);
+}

@@ -21,6 +21,7 @@ export interface GraphEvent {
   isCancelled: boolean;
   body: { contentType: string; content: string };
   sensitivity?: string;
+  iCalUId?: string | null;
 }
 
 /** A delta entry for an event that is gone: Graph sends only its id and `@removed`. */
@@ -85,6 +86,8 @@ export function toCalendarEvent(event: GraphEvent): CalendarEvent {
     seriesRef: event.seriesMasterId ?? null,
     isCancelled: event.isCancelled,
     body: { format: event.body.contentType === "html" ? "html" : "text", content: event.body.content },
+    // An empty value identifies nothing, so it is `null` like a missing one.
+    sharedIdentity: event.iCalUId || null,
   };
 }
 

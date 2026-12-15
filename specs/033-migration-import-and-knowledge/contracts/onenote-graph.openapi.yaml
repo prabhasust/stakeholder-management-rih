@@ -1,0 +1,150 @@
+openapi: 3.1.0
+info:
+  title: Microsoft Graph v1.0 OneNote slice used by CON-06 (consumed vendor interface; copied by the notes mock)
+  version: 1.0.0
+  description: >
+    F-033 FR-017, FR-020, FR-044; SIM-M365-01. Only the read operations CON-06 uses, as the signed-in user (/me).
+    Shapes are [Confirm] items a person checks before the first sandbox run (research R-12); Microsoft documentation
+    is not cited as a source. Replies are validated with x-vendor-extra ignore (extra vendor properties dropped by the
+    connector, never passed on). No write, delete, copy or change-notification operation exists here (MS-33,
+    SIM-M365-03). Listed in EXCLUDED_CONTRACTS (consumed vendor interface, not served by the backend).
+  x-srih-feature: F-033
+  x-vendor-extra: ignore
+servers:
+  - url: https://graph.microsoft.com/v1.0
+    description: sandbox (UST simulation tenant), run by a person
+  - url: https://127.0.0.1:3449/v1.0
+    description: notes mock (simulated)
+security:
+  - DelegatedUser: []
+paths:
+  /me/onenote/notebooks:
+    get:
+      operationId: listNotebooks
+      parameters:
+        - {name: $select, in: query, required: true, schema: {type: string, const: 'id,displayName,userRole,lastModifiedDateTime'}}
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200': {description: Notebooks the user can reach (own and shared), content: {application/json: {schema: {$ref: '#/components/schemas/NotebookCollection'}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/onenote/notebooks/{notebookId}/sections:
+    get:
+      operationId: listSections
+      parameters:
+        - {name: notebookId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+        - {name: $select, in: query, required: true, schema: {type: string, const: 'id,displayName'}}
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200': {description: Sections, content: {application/json: {schema: {$ref: '#/components/schemas/SectionCollection'}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/onenote/sections/{sectionId}/pages:
+    get:
+      operationId: listPages
+      parameters:
+        - {name: sectionId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+        - {name: $select, in: query, required: true, schema: {type: string, const: 'id,title,lastModifiedDateTime'}}
+        - {name: $expand, in: query, required: true, schema: {type: string, const: 'parentNotebook($select=id,userRole)'}}
+        - {name: $top, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+        - {name: $skip, in: query, schema: {type: integer, minimum: 0}}
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200': {description: One page of pages; @odata.nextLink when more, content: {application/json: {schema: {$ref: '#/components/schemas/PageCollection'}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/onenote/pages/{pageId}:
+    get:
+      operationId: getPage
+      parameters:
+        - {name: pageId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+        - {name: $select, in: query, required: true, schema: {type: string, const: 'id,title,lastModifiedDateTime'}}
+        - {name: $expand, in: query, required: true, schema: {type: string, const: 'parentNotebook($select=id,userRole)'}}
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200': {description: Page metadata, content: {application/json: {schema: {$ref: '#/components/schemas/Page'}}}}
+        default: {$ref: '#/components/responses/GraphError'}
+  /me/onenote/pages/{pageId}/content:
+    get:
+      operationId: getPageContent
+      parameters:
+        - {name: pageId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 512}}
+        - $ref: '#/components/parameters/ClientRequestId'
+      responses:
+        '200':
+          description: The page body as HTML; at most 4,194,304 bytes are read (CON06_PAGE_CEILING_BYTES).
+          content: {text/html: {schema: {type: string}}}
+        default: {$ref: '#/components/responses/GraphError'}
+components:
+  securitySchemes:
+    DelegatedUser:
+      type: http
+      scheme: bearer
+      description: The signed-in user's delegated token (Notes.Read, proposed; OI-01). Simulated mode adds x-mock-token-kind delegated.
+  parameters:
+    ClientRequestId:
+      name: client-request-id
+      in: header
+      required: true
+      schema: {type: string, pattern: '^[A-Za-z0-9-]{1,64}$'}
+  schemas:
+    Notebook:
+      type: object
+      required: [id, displayName, userRole, lastModifiedDateTime]
+      properties:
+        id: {type: string, maxLength: 512}
+        displayName: {type: string, maxLength: 200}
+        userRole: {type: string, enum: [Owner, Contributor, Reader, None]}
+        lastModifiedDateTime: {type: string, format: date-time}
+    NotebookCollection:
+      type: object
+      required: [value]
+      properties:
+        value: {type: array, items: {$ref: '#/components/schemas/Notebook'}}
+        '@odata.nextLink': {type: string}
+    Section:
+      type: object
+      required: [id, displayName]
+      properties:
+        id: {type: string, maxLength: 512}
+        displayName: {type: string, maxLength: 200}
+    SectionCollection:
+      type: object
+      required: [value]
+      properties:
+        value: {type: array, items: {$ref: '#/components/schemas/Section'}}
+        '@odata.nextLink': {type: string}
+    Page:
+      type: object
+      required: [id, title, lastModifiedDateTime, parentNotebook]
+      properties:
+        id: {type: string, maxLength: 512}
+        title: {type: string, maxLength: 200}
+        lastModifiedDateTime: {type: string, format: date-time}
+        parentNotebook:
+          type: object
+          required: [id, userRole]
+          properties:
+            id: {type: string, maxLength: 512}
+            userRole: {type: string, enum: [Owner, Contributor, Reader, None]}
+    PageCollection:
+      type: object
+      required: [value]
+      properties:
+        value: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/Page'}}
+        '@odata.nextLink': {type: string}
+    GraphError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+  responses:
+    GraphError:
+      description: 400, 401, 403, 404, 429 (Retry-After), 500, 502, 503, 504 with the Graph error body.
+      headers:
+        Retry-After: {schema: {type: integer, minimum: 0}}
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/GraphError'}

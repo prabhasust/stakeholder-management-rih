@@ -26,6 +26,17 @@ const INTERACTIONS: StoredRecord[] = ["i-1", "i-2", "i-3"].map((id) => row(id, {
 function countingReader() {
   const personReads: string[][] = [];
   const reader = {
+    // F-025: cards read the caller to decide the relationship status; this caller has no profile, so no assessment is read.
+    user: async () => ({
+      hubUserId: "00000000-0000-4000-8000-00000000a601", roles: ["relationship_owner"], scopes: ["network"], clearance: { network: "restricted" },
+      holdsColumnProfile: false, hubWideClearance: "restricted", hiddenFields: ["assessment.statusRating"],
+    }),
+    request: {},
+    // CR-F025-08: contactOf reads the interactions the people are linked to first, in one read of people.
+    listAll(table: string, query: { linkedPersonIn?: string[] }) {
+      const linked = new Set(LINKS.filter((link) => query.linkedPersonIn?.includes(String(link.person))).map((link) => link.artefact));
+      return ok({ rows: table === "interaction" ? INTERACTIONS.filter((interaction) => linked.has(interaction.id)) : [], complete: true });
+    },
     listUnder: (id: string) => ok({ rows: id === "org-1" ? [row("unit-1")] : [], complete: true }),
     listIn(table: string, field: string, values: readonly string[]) {
       if (table === "person") {
@@ -41,6 +52,14 @@ function countingReader() {
 }
 
 describe("organisation cards of one page", () => {
+  it("fr_007 give a caller without the profile a null relationship status that names the masked field", async () => {
+    const { reader } = countingReader();
+    const page = ORGANISATIONS.map((organisation) => ({ table: "organisation" as const, row: organisation }));
+    const cards = await cardsOf(reader, page, newOrganisationCache(), new Date("2026-06-01"));
+    if (!cards.ok) throw new Error("cards failed");
+    expect(cards.value.every((card) => card.relationshipStatus === null && card.maskedFields.join() === "relationshipStatus")).toBe(true);
+  });
+
   it("read the people of every organisation and unit in one batched read", async () => {
     const { reader, personReads } = countingReader();
     const page = ORGANISATIONS.map((organisation) => ({ table: "organisation" as const, row: organisation }));

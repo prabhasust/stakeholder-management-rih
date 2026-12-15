@@ -28,7 +28,7 @@ export interface SaveCall {
 export type CallResult =
   | { state: "waiting" }
   | { state: "saved" }
-  | { state: "failed"; kind: ProblemKind; field?: string };
+  | { state: "failed"; kind: ProblemKind; field?: string; detail?: string };
 
 export interface SaveState {
   saving: boolean;
@@ -43,8 +43,8 @@ interface ActionCall {
 }
 
 /** The problem kind of anything a call threw; an unknown error is `unavailable` (nothing is shown as saved). */
-function failureOf(error: unknown): { kind: ProblemKind; field?: string } {
-  return error instanceof RecordsProblem ? { kind: error.kind, field: error.field } : { kind: "unavailable" };
+function failureOf(error: unknown): { kind: ProblemKind; field?: string; detail?: string } {
+  return error instanceof RecordsProblem ? { kind: error.kind, field: error.field, detail: error.detail } : { kind: "unavailable" };
 }
 
 /** Sends one call; a call that got no answer is sent once more with the same key (Story 4 scenario 3). */

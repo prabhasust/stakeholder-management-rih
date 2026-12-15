@@ -1,7 +1,7 @@
 // Helpers for the F-013 framework specs (T024, T025, T028, T030): signing in as a seeded alias user of the framework
 // answer key, opening a proving page, reading what a list shows and switching the records mock's fault mode through
 // mock control. Test material only.
-import { expect, type APIRequestContext, type Page, type Request } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page, type Request } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolveSeededUserId, seededUsers, type SeededUser } from "../../data/synthetic/seeded-users";
 import { signInToShell } from "./support";
@@ -131,4 +131,16 @@ export async function resetRecords(request: APIRequestContext): Promise<void> {
     data: {},
   });
   expect(reply.status()).toBe(204);
+}
+
+/**
+ * Waits for a Home block to draw its first entry, then opens its arrow when it has one, so every entry is drawn (owner,
+ * 16 Dec 2026: a Home block shows two entries until the user opens it). Each entry is a `.home-entry` table body.
+ */
+export async function showAllHomeEntries(block: Locator): Promise<Locator> {
+  const entries = block.locator(".home-entry");
+  await entries.first().waitFor({ timeout: 20_000 });
+  const arrow = block.getByRole("button", { name: /^Show all \d+ in / });
+  if (await arrow.count() > 0) await arrow.click();
+  return entries;
 }

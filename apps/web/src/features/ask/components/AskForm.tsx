@@ -29,7 +29,7 @@ export function AskForm({ working, inputMessage, onAsk, onEdit }: AskFormProps) 
   }
 
   return (
-    <form onSubmit={submit}>
+    <form className="theme-card ask-form" onSubmit={submit}>
       <label htmlFor="ask-question">Your question</label>
       <textarea
         id="ask-question" ref={box} data-testid="ask-question" value={text} rows={4}
@@ -41,7 +41,8 @@ export function AskForm({ working, inputMessage, onAsk, onEdit }: AskFormProps) 
           {messageText(inputMessage)}
         </p>
       )}
-      <button type="submit" data-testid="ask-submit" disabled={working}>Ask</button>
+      {/* The pane's one amber action. Not `PrimaryButton`: that is a plain button and counts the page's own action. */}
+      <button type="submit" className="button-primary" data-testid="ask-submit" disabled={working}>Ask</button>
     </form>
   );
 }

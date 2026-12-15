@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import { rolesSeenOf, type RoleRow } from "../../services/bff/src/register/roles-seen";
 import type { InteractionRow, LinkRow } from "../../services/bff/src/register/linked-records";
-import { keyEntries, seedTable, userMayOpen, type KeyEntry, type SeedRow } from "../support/register-doors";
+import { keyEntries, seedRow, seedTable, userMayOpen, type KeyEntry, type SeedRow } from "../support/register-doors";
 
 const asLink = (seed: SeedRow): LinkRow => ({
   id: seed.id, person: String(seed.row._srih_person_value), artefact: String(seed.row._srih_artefact_value),
@@ -17,10 +17,15 @@ const asLink = (seed: SeedRow): LinkRow => ({
 const asInteraction = (seed: SeedRow): InteractionRow => ({ id: seed.id, status: (seed.row.srih_status as string | undefined) ?? null });
 const asRole = (seed: SeedRow): RoleRow => ({ id: seed.id, name: (seed.row.srih_name as string | undefined) ?? null, active: seed.row.srih_active !== false });
 
-/** What the module is given for one person and one user: the visible links, interactions and every role row. */
+/**
+ * What the module is given for one person and one user: the visible links, interactions and every role row. A person the
+ * user may not open has no page for that user, so no link is given (FR-002; the page test checks the 404 and the empty key).
+ */
 function inputsFor(entry: KeyEntry) {
   const person = entry.rolesSeen!.person;
-  const links = seedTable("srih_links").filter((row) => row.row._srih_person_value === person && userMayOpen(entry.seededUser, row)).map(asLink);
+  const personRow = seedRow(person);
+  const mayOpenPerson = personRow !== undefined && userMayOpen(entry.seededUser, personRow);
+  const links = seedTable("srih_links").filter((row) => mayOpenPerson && row.row._srih_person_value === person && userMayOpen(entry.seededUser, row)).map(asLink);
   const interactions = seedTable("srih_interactions").filter((row) => userMayOpen(entry.seededUser, row)).map(asInteraction);
   const roles = new Map(seedTable("srih_roles").map((row) => [row.id, asRole(row)]));
   return { links, interactions, roles };

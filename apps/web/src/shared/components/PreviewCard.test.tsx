@@ -9,6 +9,8 @@ import { samplePerson, styleGuideSample } from "../../../../../tests/support/sty
 import { RECORD_NOT_FOUND } from "../design-messages";
 import { RecordsProblem, type TrustFacts } from "../records/records-client";
 import { InAppLink } from "./InAppLink";
+// The card is its own chunk in the app (F-018). Loading it here lets it arrive at once under fake timers.
+import "./PreviewPopover";
 import { PreviewLoaderProvider, type PreviewData, type PreviewLoader } from "./preview-context";
 
 const REST = 400;

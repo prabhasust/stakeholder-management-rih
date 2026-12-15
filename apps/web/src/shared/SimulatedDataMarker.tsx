@@ -8,7 +8,7 @@ export function SimulatedDataMarker({ webMode, backendMode }: { webMode: unknown
   return (
     <div className="simulated-data-marker" role="note" data-testid="simulated-data-marker">
       <span role="img" aria-label="Simulated" className="simulated-data-icon">!</span>
-      <span>SIMULATED DATA</span>
+      <span className="simulated-data-words">SIMULATED DATA</span>
     </div>
   );
 }

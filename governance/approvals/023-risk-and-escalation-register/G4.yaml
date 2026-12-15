@@ -1,0 +1,12 @@
+gate: G4
+feature: 023-risk-and-escalation-register
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/023-risk-and-escalation-register/tasks.md
+    sha256: "04881905b73ca5bd93d638aa5422aabe3dcde38230e81e3c42837914b672378a"
+notes: "Updated during implementation; re-approved at the code gate."

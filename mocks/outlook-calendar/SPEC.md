@@ -12,4 +12,6 @@ The approved specification is `S/mock-specifications/calendar-mock.md`, where S 
 | `engine-intake.ts` | `SYS-021` / `calendar.invite` and `calendar.end` from the scenario engine |
 | `description.ts` | The machine-readable description T-MCK-03 checks |
 
+F-018 (CR-F018-03 part A): an event carries `iCalUId`, asked for in `$select`. A played invite gives every attendee's copy of one meeting the same value; seeded events get theirs from the seed (pack 2.15.0), so a seed without it gives none.
+
 `removeEvent(runId, ownerUserId, eventId)` is reached only by tests in the same process, never over HTTP (DEC-F017-21). Fault mode `down` answers 503 rather than refusing the connection, as the mail mock does (ASSUMPTION D-9 in the implementation notes); changes made while down are logged and not notified.

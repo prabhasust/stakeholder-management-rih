@@ -24,6 +24,8 @@ export const PROVING_RECORD_PAGES: Record<ProvingRecordTable, PageShape> = {
       { title: "Details", fields: [
         { field: "title", label: "Title", editable: true, required: true, hint: "A short name people will recognise." },
         { field: "issueType", label: "Type" },
+        // F-034 CR-15: the category shows by its current name, with "(Retired)" when it no longer is offered.
+        { field: "category", label: "Category" },
         { field: "status", label: "Status" },
         { field: "stateOfPlay", label: "State of play", editable: true },
       ] },

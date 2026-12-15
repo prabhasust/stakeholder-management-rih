@@ -2,7 +2,10 @@ openapi: 3.1.0
 info:
   title: SRIH record store Web API slice - access model additions (overlay on F-005)
   # 1.1.0 (F-019 CR-F019-02, additive): srih_action gains ai-query.
-  version: 1.1.0
+  # 1.2.0 (F-027 CR-F027-03, additive): srih_detail may hold the nine report keys view, format, leftOut, filterRole,
+  # filterTopic, filterOrganisation, filterOwner, filterFrom and filterTo. This file sets no pattern on srih_detail (the
+  # BFF's access-log schema does), so only this note and the version change.
+  version: 1.2.0
   description: >-
     Additions F-006 makes to the Dataverse Web API slice that CON-08 and the records mock both read (F-005
     contracts/record-store-webapi.openapi.yaml, not edited here: plan-context.md rule 3). The records mock's contract
@@ -109,6 +112,9 @@ paths:
         caller); one held srih_incompletemove row is created for every Document the record links to, in the same
         transaction (data-model section 13); if any row cannot be written the whole change rolls back and the reply
         is 503. The reply gives the counts. Plain PATCH of srih_scope or srih_sensitivity stays refused by RS-13.
+        F-015 CR-F015-03 A (DEC-F015-03, reviewed by the security lead before any sandbox build): every
+        srih_aisuggestion row whose target record or suggested person is the record that moves is re-set by RS-31 from
+        both ends as they now are, pending or decided, in the same transaction as the links, and counted once.
       parameters:
         - $ref: '#/components/parameters/ClientRequestId'
         - {name: entitySet, in: path, required: true, schema: {type: string, pattern: '^[a-z_]+s$', maxLength: 64, x-data-class: general}}
@@ -206,6 +212,8 @@ components:
         srih_recordcount: {type: integer, minimum: 0, x-data-class: security}
         srih_fieldnames: {type: string, maxLength: 2000, x-data-class: security}
         srih_settingkey: {type: string, maxLength: 100, x-data-class: security}
+        srih_oldvalue: {type: string, maxLength: 4000, description: 'F-034 CR-05 (D-05): the old value of a configuration or totals change; a stored value over 4000 characters is cut and ends "…(cut)". Never set for an access setting.', x-data-class: security}
+        srih_newvalue: {type: string, maxLength: 4000, description: 'F-034 CR-05 (D-05): the new value, with the same limit and the same rule.', x-data-class: security}
         srih_oldvaluehash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
         srih_newvaluehash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
         srih_oldscope: {type: string, enum: [network, retail-facing, hub-wide, network-and-retail-facing], x-data-class: security}

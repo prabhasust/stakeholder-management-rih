@@ -101,6 +101,11 @@ export interface ElevationScenarioInput {
   approverPersonId?: string;
   approvalOffsetMinutes?: number;
   endEarlyOffsetMinutes?: number;
+  /**
+   * F-034 (CR-08, data-model 5.1a): when the request was submitted, in minutes from 00:00 UTC on the run week's Monday.
+   * Always -2880 or earlier, so the request is in the past on any start day and an access report period can name it.
+   */
+  submittedOffsetMinutes: number;
   pamFault: PamFault;
   siemFault: SiemFault;
   expectedOutcome: RequestOutcome;
@@ -120,7 +125,7 @@ export interface GroupSetup {
 
 export interface FaultFixture {
   fixtureId: string;
-  mock: "sys-010" | "sys-011" | "sys-012";
+  mock: "sys-010" | "sys-011" | "sys-012" | "sys-020";
   kind: "duplicate" | "malformed";
   payload: unknown;
 }

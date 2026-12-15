@@ -119,6 +119,11 @@ describe("T-SEED-05 forms", () => {
       expect(graph.ccRecipients.map((entry) => entry.emailAddress.address)).toEqual(form.cc.map((person) => person.address));
       expect(graph.attachments.map((attachment) => [attachment.name, attachment.size])).toEqual(form.attachments.map((attachment) => [attachment.name, attachment.sizeBytes]));
       for (const attachment of graph.attachments.filter((entry) => entry["@odata.type"] === "#microsoft.graph.fileAttachment")) {
+        // F-018 FR-023: a file over 4 MiB is listed with its size and holds no bytes; the connector refuses it on the size.
+        if (Number(attachment.size) > 4 * 1024 * 1024) {
+          expect(attachment.contentBytes, `${record.itemId} ${String(attachment.id)}`).toBeUndefined();
+          continue;
+        }
         expect(mailContract.validate("Attachment", attachment), `${record.itemId} ${String(attachment.id)}`).toEqual([]);
         expect(Buffer.from(String(attachment.contentBytes), "base64").length).toBe(attachment.size);
       }

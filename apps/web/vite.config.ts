@@ -46,6 +46,12 @@ const localServer = {
       // Trust only the local certificate on this leg.
       agent: new Agent({ ca: certificate }),
     },
+    // F-008's routes (the access report, F-034 CR-07) are under /bff and go to the same backend.
+    "/bff": {
+      target: backendUrl,
+      secure: true,
+      agent: new Agent({ ca: certificate }),
+    },
   },
 };
 
@@ -53,6 +59,9 @@ export default defineConfig({
   root: import.meta.dirname,
   plugins: [react()],
   define: { __SRIH_WEB_SETTINGS__: JSON.stringify(settings) },
+  // Edge, Teams and the other supported browsers preload modules themselves, so no script for that is added to the
+  // first load (F-010's budget).
+  build: { modulePreload: { polyfill: false } },
   server: localServer,
   // `vite preview` serves the production build (F-010 performance run, T054).
   preview: localServer,

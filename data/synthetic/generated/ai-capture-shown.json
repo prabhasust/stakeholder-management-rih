@@ -1,0 +1,3027 @@
+{
+  "source": "mock",
+  "proposals": [
+    {
+      "caseId": "CAP-C35-1",
+      "hubUserId": "0e5a1000-0000-5000-8000-01f3f46eb9ad",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C35-2",
+      "hubUserId": "0e5a1000-0000-5000-8000-01f3f46eb9ad",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C35-3",
+      "hubUserId": "0e5a1000-0000-5000-8000-01f3f46eb9ad",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C35-4",
+      "hubUserId": "0e5a1000-0000-5000-8000-01f3f46eb9ad",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Briefing request for the planning review\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003001\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":\"before the planning review\",\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Brief the planning office before the planning review\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C35-5",
+      "hubUserId": "0e5a1000-0000-5000-8000-01f3f46eb9ad",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Timing of the household program update\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":\"a week earlier\",\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Provide the household program update a week earlier\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C37",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Next steps on the depot connection offer\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003002\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003002\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":\"early in the new year\",\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Review the staging plan before the planning review\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":\"18 December\",\"dueDate\":\"2026-12-18\",\"madeBy\":\"stakeholder\",\"owner\":null,\"status\":\"open\",\"title\":\"Send the signed connection offer\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C37",
+      "hubUserId": "0e5a1000-0000-5000-8000-3857451c9da2",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Next steps on the depot connection offer\"."
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003002\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003002\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":\"early in the new year\",\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Review the staging plan before the planning review\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":\"18 December\",\"dueDate\":\"2026-12-18\",\"madeBy\":\"stakeholder\",\"owner\":null,\"status\":\"open\",\"title\":\"Send the signed connection offer\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C38",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint note on the household program and the network timetable\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003001"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003001\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C38",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint note on the household program and the network timetable\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C40",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Question on the pricing review timetable\"."
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003006"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003005\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C41",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Feedback on the planning workshop\"."
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003006"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003005\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":\"when I next speak to the committee\",\"dueDate\":null,\"madeBy\":\"stakeholder\",\"owner\":null,\"status\":\"open\",\"title\":\"Pass on the site list\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C42",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Gas transition and household electrification\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003001\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C43",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Re: mtg notes\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "negative"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003002\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":\"by fri\",\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Send the revised figures\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C44",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"RIT outcome and DER trial\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003001\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C45",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C46",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Grid connection review: request for a contact\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003006"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003006"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003006\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C47",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C48",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C39",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-001",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Follow-up on an earlier conversation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003013"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003011"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003010"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003027"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003013\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003002\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003011\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-002",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Quarterly coordination touchpoint\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-003",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Regulatory determination timeline\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-004",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-005",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Regular catch-up on work in progress\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-006",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Quarterly coordination touchpoint\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-007",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Quarterly coordination touchpoint\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003036"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003036\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-008",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint working group preparation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003037"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003033"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003037\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-009",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Estate energy design review\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-010",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Follow-up on an earlier conversation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-011",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Regular catch-up on work in progress\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-012",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"New suburb network capacity staging\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003033"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003038"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003024"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003035"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003002\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003033\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003038\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-013",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint working group preparation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003005"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003006"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003005\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-014",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Gas transition timing for existing estates\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003026"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003036"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003018"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003036\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003026\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-015",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Quarterly coordination touchpoint\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003019"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003033"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003013"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003024"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003019\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003033\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-016",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-017",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Quarterly coordination touchpoint\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003027"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003019"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003027\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-018",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Regular catch-up on work in progress\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003036"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003036\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-019",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint working group preparation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "positive"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003031"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003036"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003031\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003036\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-020",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-021",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Depot charging load and connection timing\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-022",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint working group preparation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003037"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003033"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003037\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-023",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Information request and response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003030"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003030\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-024",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Depot charging load and connection timing\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003036"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003036\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-025",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Appliance regulation discussion paper response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-026",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Follow-up on an earlier conversation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003024"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003032\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-027",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Budget cycle information request\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003027"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003019"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003027\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003027\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-028",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Regular catch-up on work in progress\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003038"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003035"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003024"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003038\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003032\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003032\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-029",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Charging demand forecast for the next quarter\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003031"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003031\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-030",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Regular catch-up on work in progress\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003030"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003030\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-031",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint working group preparation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003027"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003036"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003019"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003027\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003036\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003036\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-032",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Quarterly coordination touchpoint\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003023"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003016"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003023\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-033",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Regular catch-up on work in progress\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-034",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Contact details and meeting arrangements\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-035",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-036",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Public charging site connection requests\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-037",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Estate energy design review\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003037"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003033"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003037\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003037\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-038",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Regulatory determination timeline\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003036"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003036\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-039",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Depot charging load and connection timing\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003028"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003019"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003028\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-040",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-041",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-042",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint working group preparation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003027"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003019"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003027\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-043",
+      "hubUserId": "0e5a1000-0000-5000-8000-879eb0247763",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-044",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Follow-up on an earlier conversation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003031"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003031\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-045",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Charging demand forecast for the next quarter\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-046",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Quarterly coordination touchpoint\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-047",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Information request and response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003036"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003036\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-048",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Information request and response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003031"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003031\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-049",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Depot charging load and connection timing\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-050",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-051",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Contact details and meeting arrangements\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-052",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Regular catch-up on work in progress\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-053",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Information request and response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003038"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003024"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003035"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003032\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003038\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-054",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Follow-up on an earlier conversation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003034"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003009"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003033"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003024"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003025"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003009"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003033\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003009\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003034\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-055",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Contact details and meeting arrangements\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-056",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-057",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-058",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Depot charging load and connection timing\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003031"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003031\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-059",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Household electrification support options\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-060",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-061",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Network gas connection rules and exceptions\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003001"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003024"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003001\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003032\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-062",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-063",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-064",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Quarterly coordination touchpoint\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-065",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint working group preparation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003039"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003035"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003039\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-066",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Gas transition timing for existing estates\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-067",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Bus fleet electrification staging\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-068",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Public charging site connection requests\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003030"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003030\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-069",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Pricing consultation and submission planning\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-070",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint working group preparation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-071",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Network gas connection rules and exceptions\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003039"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003035"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003039\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-072",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-073",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Network gas connection rules and exceptions\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-074",
+      "hubUserId": "0e5a1000-0000-5000-8000-716cdfc6d2b0",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Quarterly coordination touchpoint\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003007"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003008"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003007\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-075",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-076",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Depot charging load and connection timing\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-077",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Information request and response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003035"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003031"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003035\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C50-078",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-079",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": []
+    },
+    {
+      "caseId": "CAP-C50-080",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Contact details and meeting arrangements\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "deadlines",
+          "value": "{\"dateAsWritten\":null,\"dueDate\":null,\"madeBy\":\"client\",\"owner\":null,\"status\":\"open\",\"title\":\"Confirm the arrangements\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-001",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Information request and response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003036"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003032"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003036\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003021\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-002",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Depot charging load and connection timing\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007001"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003010"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003009"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003010\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-003",
+      "hubUserId": "0e5a1000-0000-5000-8000-6e12821e29e3",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Information request and response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003030"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003021"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003030\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-004",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Public charging site connection requests\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003023"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003016"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003023\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-005",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint working group preparation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007006"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003011"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003010"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003011\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-006",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Network gas connection rules and exceptions\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-007",
+      "hubUserId": "0e5a1000-0000-5000-8000-152a6eb23dde",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Regular catch-up on work in progress\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007004"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-008",
+      "hubUserId": "0e5a1000-0000-5000-8000-52ba8824e709",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Household electrification support options\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007003"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003033"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003024"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003033\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-009",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Appliance regulation discussion paper response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003001"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003004"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003001\",\"role\":\"5eed000b-0000-4000-8000-000000000002\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-010",
+      "hubUserId": "0e5a1000-0000-5000-8000-0dbfa36b48b1",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Information request and response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003038"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003006"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003006"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003035"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003038\",\"role\":\"5eed000b-0000-4000-8000-000000000001\"}"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003006\",\"role\":\"5eed000b-0000-4000-8000-000000000004\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-011",
+      "hubUserId": "0e5a1000-0000-5000-8000-0272e012425b",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Information request and response\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007005"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003022"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003015"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003022\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    },
+    {
+      "caseId": "CAP-C51-012",
+      "hubUserId": "0e5a1000-0000-5000-8000-765948ae7c71",
+      "rows": [
+        {
+          "field": "summary",
+          "value": "Simulated summary of the message \"Joint working group preparation\"."
+        },
+        {
+          "field": "sentiment",
+          "value": "neutral"
+        },
+        {
+          "field": "topics",
+          "value": "5eed0011-0000-4000-8000-000000007002"
+        },
+        {
+          "field": "people",
+          "value": "5eed0002-0000-4000-8000-000000003038"
+        },
+        {
+          "field": "organisations",
+          "value": "5eed0001-0000-4000-8000-000000003035"
+        },
+        {
+          "field": "roles",
+          "value": "{\"person\":\"5eed0002-0000-4000-8000-000000003038\",\"role\":\"5eed000b-0000-4000-8000-000000000003\"}"
+        }
+      ]
+    }
+  ]
+}

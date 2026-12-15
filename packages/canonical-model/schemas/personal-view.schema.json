@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/personal-view",
+  "title": "Personal View (one user's saved filters of one list screen; only its owner may see it)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_personalview",
+  "x-scope-rule": "no-parent",
+  "x-owner-column": "responsiblePerson",
+  "x-includes": ["common", "responsible"],
+  "x-required-on-create": ["listId", "name", "filters", "scope", "sensitivity", "responsiblePerson"],
+  "properties": {
+    "listId": { "type": "string", "maxLength": 50, "pattern": "^[a-z][a-z0-9-]{0,49}$", "x-data-class": "general" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80, "x-data-class": "general" },
+    "filters": { "type": "string", "maxLength": 4000, "x-data-class": "general" },
+    "chartColumn": { "type": ["string", "null"], "maxLength": 50, "x-data-class": "general" }
+  }
+}
