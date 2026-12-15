@@ -444,6 +444,21 @@ The Spec Kit step that updates an agent context file is **skipped**: `AGENTS.md`
 
 No constitution exception. No waiver requested.
 
+## Addendum 2026-12-15 (tasks gate feedback #1): this build uses no service credential and no copy of the mapping
+
+Coordinator ruling under DLG-001, most restrictive interim; the owner may overturn. The earlier text of this plan is not
+deleted; where it reads option A or option B for the notice inputs, this addendum wins. For re-approval at the code gate.
+
+- **ADR-F031-07** (`architecture/ADR-F031-07-no-notice-inputs-in-this-build.md`): this build uses **no service
+  credential** and keeps **no copy of the group-to-role mapping**, the digest defaults or any user's choice.
+- **P6 row**: the **option B use is not approved** (the "no-user settings read", RS-38, `readNoUserSettings`,
+  `readDigestChoices`). Option A's forward with a service credential is also not built. The P6 listing carries only uses
+  1 (F-014 directory-sync write, `personStatus` on internal people) and 2 (CON-01 read-only directory read, F-009's).
+- **DEC-F031-01** was a coordinator interim, not an owner decision, and stays open for the owner.
+- **Not met in this build**: FR-016 and SC-008 (no digest notices are sent). **Partial, carried**: FR-009's mover rule,
+  Story 3 scenario 8 and SC-005; FR-004's position at create (F-022).
+- The "If CR-F031-01 is refused (option A chosen)" section above is a design for the owner to approve, not for this build.
+
 ## Sources used
 
 | Path | Version | SHA-256 (12) |

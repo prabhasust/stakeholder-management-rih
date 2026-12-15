@@ -102,14 +102,33 @@ None (Observed: "Tasks without trace IDs: none").
 - Coverage: 100% (34/34 have at least one task); 2 partial (FR-004, FR-009)
 - Ambiguity count: 1
 - Duplication count: 0
-- Critical Issues Count: 3
+- Critical Issues Count: 0 open in this build (C1 to C3 were 3 at the first analysis; each is now closed by the tasks gate
+  update below, and the work they describe is blocked, not built)
+
+## Update after tasks gate feedback #1 (2026-12-15)
+
+Coordinator ruling under DLG-001 (most restrictive interim; the owner may overturn). `tasks.md` now has 133 tasks.
+
+| Finding | State | How |
+|---|---|---|
+| C1 (P3, no CR task) | Closed for this build | T132 added, blocked by DEC-F031-01; the copy it covers is not built |
+| C2 (P5, no route contract) | Closed for this build | T133 added, blocked by DEC-F031-01; the route is not built |
+| C3 (P6, service credential not listed) | Closed for this build | ADR-F031-07 and the dated `plan.md` addendum say: no service credential, no copy of the mapping, the P6 option B use not approved |
+| H1 | Open, owner | FR-009 mover rule, Story 3 scenario 8 and SC-005 recorded as partial and carried, not claimed (T123) |
+| H2 | Open, owner | DEC-F031-01 was a coordinator interim; the weekly notice machinery (T086, T088, T089, T092 to T102) is blocked until the owner decides |
+| H3 | Closed for this build | No copies are held, so no start-up gap; FR-016 and SC-008 are recorded as **not met** (T123) |
+| H4 | Closed | T043 no longer tests position create; the position period is tested through recertify (T044); position-at-create is carried (T124) and FR-004 position create is recorded as partial |
+| M1 | Closed | T005 now also puts the dated note at the option A and B passages of `plan.md`; the addendum is written |
+| M2, L1 | Closed | T061 and T064 now sit in Phase 5 before T048 (ids kept); the checkpoint says Phase 7 |
+
+The task count (133) stays an open item for the owner; scope is not split.
 
 ## Next actions
 
-- **Do not run `/speckit-implement`**: three CRITICAL findings block G4.
-- C1-C3: add the tasks yourself in `tasks.md`, or re-run `/speckit-tasks`. You need: a CR on F-006 and F-034 for
-  forwarding, a contract file for the notice inputs route with a contract test, and the P6 listing of the
-  service-credential use. Put all three before T086. List the new plan documents for re-approval at the code gate.
+- **`/speckit-implement` may start for the unblocked tasks.** The blocked set (T086, T088, T089, T092 to T102, T132, T133)
+  is not built until the owner decides DEC-F031-01. A person re-approves the plan changes at the code gate.
+- C1-C3 (history): the first analysis asked for a CR on F-006 and F-034, a route contract and the P6 listing. They are now
+  T132, T133 and the ADR with the plan addendum.
 - H1, H2: the owner confirms or reverses DEC-F031-01 in writing. If it is confirmed, they decide how FR-009, SC-005 and
   Story 3 scenario 8 are amended (spec change request) or accepted as a recorded gap.
 - H3: decide in ADR-F031-07 what the started system does before any save, and test it (T110).
