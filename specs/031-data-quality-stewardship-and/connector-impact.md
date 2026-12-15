@@ -1,5 +1,8 @@
 # Connector impact (D11) — F-031 Data quality, stewardship and weekly digest
 
+> **Not built in this build (DEC-F031-01 open), 2026-12-15.** There is **no third service use of CON-08**: no
+> `readNoUserSettings`, no `readDigestChoices`, no RS-38, no no-user identity, and the job does not read CON-01.
+
 **Ready for review.** F-031 adds **no connector and no backend**. It changes two existing connectors and their mocks
 together (P18), and uses a third unchanged. Live mode stays refused; nothing is set live.
 

@@ -1,5 +1,9 @@
 # Contract — internal person status from the directory (FR-009, FR-029; ADR-F031-06; CR-F031-04 part A, CR-F031-05)
 
+> **Not built in this build, 2026-12-15 (OI-F031-DEC01): no mover event.** The sync has no scope mapping, so a mover is
+> never marked Moved. Only the Left event (leaver) and the Active event (rejoin) are built. FR-009's mover rule is
+> partial and carried, not claimed. The text below is kept for the owner.
+
 **Ready for review.** An addition to F-014's internal-people sync contract (`specs/014-stakeholder-register-and-organisation/
 contracts/internal-people-sync.md`, IPS-01 to IPS-05, **Observed**), made by CR-F031-04 part A. No user calls this. It
 runs in the backend-for-frontend with no user present, after each successful F-009 pick-up, as the listed

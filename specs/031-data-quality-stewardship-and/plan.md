@@ -26,7 +26,7 @@ and notice contents (FR-016 to FR-018, Q1, Q8) are confirmed as written; Q5 the 
 3. **Digest built on opening** (ADR-F031-02): three dates on the records (`interaction.confirmedOn` new,
    `modifiedOn` existing, `lastRecertifiedOn` new; CR-F031-02, CR-F031-06). The change history is never read.
 4. **Weekly notice job** (ADR-F031-04): a 5-minute check in F-012's background service, one item per user per digest
-   week, a notice-request outbox for F-032 (CR-F031-11). **Its inputs need CR-F031-01** (the owner decides at G3; option B,
+   week, a notice-request outbox for F-032 (CR-F031-11) *(2026-12-15: not built in this build, DEC-F031-01 open)*. **Its inputs need CR-F031-01** (the owner decides at G3; option B,
    a narrow listed no-user read of four setting rows and the digest choices, is recommended).
 5. **Digest choice** (ADR-F031-05): a new owner-only table `srih_digestchoice` and a card on F-018's profile page.
 6. **Moved, Left, Active from the directory** (ADR-F031-06): F-014's sync writes `personStatus` on leaver, mover and join
@@ -132,7 +132,7 @@ The brief says "Depends on: F-014" (merged). F-031 also consumes other merged fe
 **New shared modules named for later features**: `packages/data-quality-rules` (review state, next review date, stale
 reasons, digest time, window and week; F-025 may reuse the stale rule), `apps/web/src/shared/data-quality/
 RecordDataQualitySection.tsx` (F-022 and the issue page), `services/background/src/domain/ports/
-notice-request-outbox.ts` (F-032 drains it), CON-08 `readNoUserSettings` (only if CR-F031-01 option B).
+notice-request-outbox.ts` (F-032 drains it), CON-08 `readNoUserSettings` (only if CR-F031-01 option B). *(2026-12-15: none of the notice job files is built in this build, DEC-F031-01 open.)*
 
 ## Project Structure
 
@@ -228,7 +228,7 @@ register their pages through `registerFeaturePage`.
 | Data quality reads (lists, measures, flags, candidates) | SYS-006 | CON-08 | BFF + connector, as the user | "access rules applied to the result?" yes; "ring-fenced?" yes | Yes (records mock) | a person | `data-quality-bff.openapi.yaml` | §31.4 S1 |
 | Recertify, assign steward, save choice | SYS-006 | CON-08 | BFF + connector, as the user, `If-Match`, `Idempotency-Key` | same | Yes, changed by CR-F031-02 | a person | same | §31.4 S2, S6 |
 | Digest | SYS-006 | CON-08 | BFF + connector, as the user | same | Yes | a person | same | §31.4 S3 |
-| Notice job inputs | SYS-006 | CON-08 `readNoUserSettings`, `readDigestChoices` (CR-F031-01 option B) | background + connector, listed no-user identity | "application-only permission?" yes; "business record?" no | Yes, RS-38 (new) | a person (OI-F031-02) | `digest-notice-job.md` DNJ-02 | §31.4 S4 |
+| Notice job inputs **(2026-12-15: not built in this build, DEC-F031-01 open; see the addendum)** | SYS-006 | CON-08 `readNoUserSettings`, `readDigestChoices` (CR-F031-01 option B) | background + connector, listed no-user identity | "application-only permission?" yes; "business record?" no | Yes, RS-38 (new) | a person (OI-F031-02) | `digest-notice-job.md` DNJ-02 | §31.4 S4 |
 | Hub-group members for the job | SYS-001 | CON-01 | background + connector, service, read-only | "application-only permission?" yes | Yes (identity mock) | a person | F-009 / F-004 CON-01 | §31.4 S4 |
 | Notice delivery | SYS-002, SYS-003 | CON-02, CON-04 | **not in F-031**: outbox → F-032 | — | — | — | F-032 | — |
 | Internal person status | SYS-006 | CON-08 `writeInternalPerson` | backend, directory-sync identity (existing) | "application-only permission?" yes | Yes (RS-18 widened) | a person (OI-F014-04) | `internal-person-status.md` | §31.4 S5 |
@@ -310,6 +310,8 @@ person checks sandbox (OI-F031-02, OI-F014-04); a split mover (OI-F031-06); `mod
 
 ## If CR-F031-01 is refused (option A chosen)
 
+> **Not built in this build (DEC-F031-01 open), 2026-12-15.** Neither option is built. See the addendum at the end of this plan.
+
 Only these parts change, and the plan returns to G3 with them: the job reads copies forwarded by the backend (a new port
 and store, its own ADR, residency and cost lines); CR-F031-01 becomes a change request on F-006 and F-034 for forwarding;
 RS-38 and `readNoUserSettings` are dropped; the sync gets no scope mapping, so FR-009's mover rule and Story 3 scenario 8
@@ -326,7 +328,7 @@ depends on the option.
 | ADR-F031-04 | Five-minute notice job, one item per user per digest week, outbox | architect | Proposed |
 | ADR-F031-05 | `srih_digestchoice`, owner-only | architect, security lead consulted | Proposed |
 | ADR-F031-06 | Internal person status from pick-up events | architect, security lead consulted | Proposed |
-| DEC-F031-01 | CR-F031-01: option B (recommended) or A, including the FR-016 sentence and the catalogue words | **owner** (not delegated, FB3-7) | **Open, G3 approval record** |
+| DEC-F031-01 | CR-F031-01: option B (recommended) or A, including the FR-016 sentence and the catalogue words | **owner** (not delegated, FB3-7) | **Open, G3 approval record. 2026-12-15: neither option is built in this build; see the addendum** |
 | DEC-F031-02 | Approve CR-F031-02 (F-005 fields and table) | architect (F-005 owner, WVR-001) | Open, G3 |
 | DEC-F031-03 | Approve CR-F031-03 (F-006 `recertify` grant) | product owner as F-006 owner; security lead | Open, G3 |
 | DEC-F031-04 | Approve CR-F031-04 (F-014 sync status, page section, review date at create) | architect, security lead (A); product owner (B, C) | Open, G3 |
@@ -345,7 +347,7 @@ depends on the option.
 | DEC-F031-17 | List order: review date, then name; candidates by name, at most 200 | product owner | **Proposal**, G3 |
 | DEC-F031-18 | The notice-request outbox is in memory (simulated; lost on restart, so a restart may re-request a notice). Hosted use needs a durable idempotency store on `requestKey` (F-012 DEC-F012-02, F-011); until then F-031 is not run hosted. Not satisfied by this plan | architect with F-011; F-012 owner | Open, decided by G3; durable store in place before the first sandbox run |
 | DEC-F031-19 | `changeDigestChoice` is last-write-wins (no `If-Match`, no `version`): only the owner writes the row and a channel and day carry no cross-user race (ADR-F031-05) | architect | **Proposal**, G3 |
-| OI-F031-02 | Real store security role for the no-user identity (option B), with the hosted identities (OI-F014-04) | architect with F-011; security lead | Open, before the first sandbox run |
+| OI-F031-02 | Real store security role for the no-user identity (option B; 2026-12-15: not built in this build), with the hosted identities (OI-F014-04) | architect with F-011; security lead | Open, before the first sandbox run |
 | OI-F031-03 | D12 decision; REG-003 and REG-004 applicability (stale labels, staff status) | compliance owner | Open, G3 |
 | OI-F031-04 | D14 confirmation for the five surfaces and the notice | compliance owner; security lead | Open, G3 |
 | OI-F031-05 | Confirm Dataverse sets `modifiedon` on every write to the row and no other (A-16) | architect (F-005 owner) | Open, before G5 |
@@ -379,7 +381,7 @@ depends on the option.
 | `recertify` grant (CR-F031-03) | FR-002, FR-006 | role-name test: second rights definition |
 | `srih_digestchoice` | FR-021 | setting per user: administrator's class |
 | Five-minute job + outbox | FR-016, FR-020, FR-022 | weekly anchors: drift with daylight saving; send directly: F-032's |
-| No-user settings read (CR-F031-01 B) | FR-016, FR-009 | copies (option A): a second mapping and a new store |
+| No-user settings read (CR-F031-01 B; 2026-12-15: not built in this build) | FR-016, FR-009 | copies (option A): a second mapping and a new store |
 | Sync status events (CR-F031-04 A, CR-F031-05) | FR-009 | user-cleared Moved: rejected (FB3-4) |
 | Settings in F-034's catalogue (CR-F031-07) | FR-012, FR-014, FR-021 | a second settings mechanism |
 | Generator step and answer key | FR-025 to FR-027 | hand fixtures: forbidden by the brief |

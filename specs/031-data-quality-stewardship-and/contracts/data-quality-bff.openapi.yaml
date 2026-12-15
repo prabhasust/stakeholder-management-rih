@@ -39,6 +39,8 @@ paths:
   /api/v1/data-quality:
     get:
       operationId: getDataQualitySummary
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "five counts and four measures, not a list of records"
       summary: The Data quality page - five list counts and four measures (FR-010, FR-012, Story 4 scenarios 1, 2, 4)
       description: >
         Counts of the five lists in the view asked for, and the four measures over every stewarded record the user may
@@ -93,6 +95,8 @@ paths:
   /api/v1/data-quality/records/{recordType}/{id}:
     get:
       operationId: getRecordDataQuality
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the data quality of one record, not a list of records"
       summary: A record's steward, review date and flags, for its record page (FR-001, FR-005, FR-007, FR-008)
       description: >
         For anyone who may open the record. The stale flag is worked out from the interactions this user may open
@@ -120,6 +124,7 @@ paths:
   /api/v1/data-quality/records/{recordType}/{id}/recertify:
     post:
       operationId: recertifyRecord
+      x-srih-door-kind: write
       summary: Recertify a person, organisation or position in one action (FR-004, FR-006, Story 2 scenarios 3, 4, 8 to 10)
       description: >
         Sets nextReviewDate to today (Canberra) plus the review period for the record's type, read now from the setting,
@@ -192,6 +197,8 @@ paths:
   /api/v1/data-quality/records/{recordType}/{id}/steward-candidates:
     get:
       operationId: listStewardCandidates
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "a pick list of hub users inside a form, not a list of records"
       summary: The hub users who may be named steward of this record (FR-002)
       description: >
         Enabled hub users who hold the recertify grant and may open the record, judged on each one's own access from
@@ -219,6 +226,7 @@ paths:
   /api/v1/digest:
     get:
       operationId: getWeeklyDigest
+      x-srih-role-lens: no-six-type-records
       summary: The signed-in user's weekly digest, built now as that user (FR-017 to FR-019, Stories 6 and 7)
       description: >
         Built when opened, never stored. The digest time comes from the user's own choice and the default day and time
@@ -245,6 +253,8 @@ paths:
   /api/v1/me/digest-choice:
     get:
       operationId: getDigestChoice
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the user's own channel and day, not a list of records"
       summary: The user's own digest channel and day, or the defaults (FR-021, Story 8 scenarios 1, 2)
       parameters:
         - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}

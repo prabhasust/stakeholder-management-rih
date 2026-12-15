@@ -1,5 +1,9 @@
 # Contract — weekly digest notice job (FR-016, FR-020, FR-022; ADR-F031-04; CR-F031-01, CR-F031-11)
 
+> **Not built in this build (DEC-F031-01 open), 2026-12-15.** This job, its outbox and its inputs are not built: no service
+> credential, no copy of the group-to-role mapping, no no-user settings read. FR-016, FR-020, FR-022 and SC-008 are
+> not met in this build. See ADR-F031-07 and the addendum in `plan.md`. The text below is kept for the owner.
+
 **Ready for review.** No user calls this. It is a job of F-012's background service (`services/background`), with id
 `weekly-digest-notices`, implementing F-012's `Job` interface (`services/background/src/domain/job.ts`, **Observed**). It
 reads **no business record** and sends nothing: it puts one **notice request** per due user per digest week into an
