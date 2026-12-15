@@ -9,8 +9,8 @@ lists use §8 `Toolbar`, `FilterPills`/`FilterChips` and `CardGrid` or `DataTabl
 status words use `StatusPill`; the forms and dialogs follow §12.4 (label above the field, 44 px inputs, error under the
 field with an icon, a footer `ActionBar` with the secondary button then the navy primary, one primary per view); the
 colours, type sizes and spacing are tokens only (§13 rule 3). No new pattern is added; if the pictures show one is
-needed, it goes to the design reference first (§13 rule 2) and is recorded as a decision. The screens, viewports, themes and
-named states to be pictured are in `plan.md` "P21 screen list". Words are Year 8 and say what happened and what to do next (FR-025). Every status is an icon
+needed, it goes to the design reference first (§13 rule 2) and is recorded as a decision. The screens, themes and
+named states to be pictured are in `plan.md` "P21 screen list"; the widths are the design-system §11 widths, **1440, 1024 and 390 px**. Words are Year 8 and say what happened and what to do next (FR-025). Every status is an icon
 plus a word (`data-model.md` §7). The word "scope" never appears. Dates "27 Nov 2026", Canberra time.
 
 ## UI-01 Issue list (`/issues`; navigation item `issues` set `built: true`, CR-F022-06)

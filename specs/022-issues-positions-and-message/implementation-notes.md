@@ -26,10 +26,13 @@ The answer-key schema 1.1.0 has no field for a version number, a next review dat
 optional field for each through T002's route, and lists the contract file for re-approval at the code gate.
 **PROPOSAL**: `expectedPage.currentVersionNumber`, `expectedPage.nextReviewDate`, `action.identity`.
 
-### OI-F022-TASKS-03 — design-system viewports
+### OI-F022-TASKS-03 — design-system viewports (closed at tasks feedback 2)
 
-The reviewer named 1280, 1024 and 375 px. `design/design-system.md` §11 names 1440 × 900 and 390 × 844, with 1024 × 768 as a
-sanity pass. The plan lists the reviewer's sizes. T085 records the difference as a decision for the code gate.
+Tasks feedback 1 used 1280, 1024 and 375 px. `design/design-system.md` §11 names 1440 × 900 and 390 × 844, with 1024 × 768 as a
+sanity pass. At tasks feedback 2 the coordinator ruled to use the design-system widths: **1440, 1024 and 390 px**. Changed in
+`plan.md` (P21 screen list), `contracts/issues-positions-ui.md`, `test-strategy.md` (T-A11Y-01, T-PIC-01) and `tasks.md`
+(the picture-task preamble, T065 and T085). Dark and contrast are now taken at 1440 and 390. There is no longer a difference to
+record as a decision at T085.
 
 ### OI-F022-TASKS-04 — reading level
 
@@ -39,6 +42,15 @@ manual G5 review item.
 ## How to read this change
 
 (Written by T075.)
+
+## Tasks feedback 2 — what changed
+
+- Widths now 1440, 1024 and 390 (above). `plan.md` P21 row now says "pending G3 re-approval" for the screen list.
+- T076 to T084: `[P]` removed (one shared spec file); each names its failing test `S1 pictures` to `S9 pictures`.
+- T066 and T068: re-run the pictures and update the T085 table. T021: names the contract file and the route; says which T020
+  tests wait for it.
+- Also re-approval needed at G3 (changed again): `plan.md`, `contracts/issues-positions-ui.md`, `test-strategy.md`.
+- OI-F022-TASKS-01 (85 tasks against 40) is left open for the owner; the count and scope are unchanged.
 
 ## Plan documents updated at tasks feedback 1 (for re-approval at G3)
 

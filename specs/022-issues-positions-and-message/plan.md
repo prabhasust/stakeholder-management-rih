@@ -178,14 +178,13 @@ catalogue control" is stated where the catalogue has none.
 | P18 Connector and mock for every backend | GTE-INT-01, -02, -03, -06 | CON-08 and the records mock change together (parity test T-CON-03); positions, versions, return reasons and the actions refused outside simulated mode until RS-20 to RS-24 and RS-26 exist in the real store, issue–interaction rows until RS-25 does (T-CON-04) | `contracts/record-store-delta.md` | PASS for simulated scope |
 | P19 Nothing leaves on its own | GTE-INT-04 | Nothing is sent; events only recorded for F-032 | — | PASS |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | Records only in Dataverse; no backend copy or cache | `data-model.md` | PASS |
-| P21 A screen is built when it is seen | No catalogue control (the constitution names G3 for the list and G5 for the pictures) | Every screen F-022 adds or changes follows `design/design-system.md` (reused §8 components and §12.4 form pattern; no new pattern is added). The screens, viewports, themes and named states are listed in "P21 screen list" below. Pictures come from the started system (`npm run start:local`, simulated mode), each is compared with the design reference, and each difference is fixed or recorded as a decision | "P21 screen list"; `contracts/issues-positions-ui.md` (re-checked against `design/design-system.md`); picture tasks T076 to T084 and comparison task T085 in `tasks.md` | PASS for the list at plan; pictures and comparison are G5 evidence |
+| P21 A screen is built when it is seen | No catalogue control (the constitution names G3 for the list and G5 for the pictures) | Every screen F-022 adds or changes follows `design/design-system.md` (reused §8 components and §12.4 form pattern; no new pattern is added). The screens, viewports, themes and named states are listed in "P21 screen list" below. Pictures come from the started system (`npm run start:local`, simulated mode), each is compared with the design reference, and each difference is fixed or recorded as a decision | "P21 screen list"; `contracts/issues-positions-ui.md` (re-checked against `design/design-system.md`); picture tasks T076 to T084 and comparison task T085 in `tasks.md` | Screen list: pending G3 re-approval (changed after the G3 approval); pictures and comparison are G5 evidence |
 
 ### P21 screen list (constitution 1.6.0, P21)
 
-**Viewports**: 1280, 1024 and 375 px wide (the sizes the tasks-gate reviewer named). *Reviewer note*: `design/design-system.md`
-§11 names 1440 × 900 and 390 × 844, with 1024 × 768 as a sanity pass. We use the reviewer's three widths; the
-comparison task (T085) records any difference this makes as a decision, and no check is moved to another size to pass.
-**Themes**: light at all three viewports; dark and contrast at 1280 and 375 (design-system §11 captures the list and
+**Viewports**: 1440, 1024 and 390 px wide, the widths of `design/design-system.md` §11 (1440 × 900, 1024 × 768 as the
+sanity pass, and 390 × 844). Changed at tasks feedback 2 (OI-F022-TASKS-03 closed); no check is moved to another size to pass.
+**Themes**: light at all three viewports; dark and contrast at 1440 and 390 (design-system §11 captures the list and
 panel in dark and contrast, and 1024 is the sanity width). **Named states** are listed per screen. All pictures are taken
 as a seeded user from the pack, in simulated mode, from the started system.
 

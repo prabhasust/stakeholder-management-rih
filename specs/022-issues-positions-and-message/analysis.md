@@ -2,7 +2,7 @@
 
 # Specification Analysis Report — F-022 Issues, positions and message library
 
-Stage: analyze, re-run after tasks feedback 1 (`review/tasks-feedback-1.md`). Read-only for `spec.md`. Protocol:
+Stage: analyze, re-run after tasks feedback 2 (`review/tasks-feedback-2.md`; Critical Issues Count 0). Read-only for `spec.md`. Protocol:
 `prompts/analyze-report.md`.
 
 **Observed in this session**: `check_traceability.py --feature 022 --stage tasks` → requirements without tasks: none; tasks
@@ -25,7 +25,9 @@ Findings of the previous run are shown with how each was resolved.
 | A2 | Ambiguity | resolved | tasks.md T065 | Flesch-Kincaid grade ≤ 8 on each message; whole-screen reading stays a manual G5 item | Fixed |
 | T1 | Task count | MEDIUM (open, owner) | tasks.md (85 tasks; limit 40) | Over the limit of 40. Coordinator ruling (DLG-001): no split, no dropped scope. No merge was possible without losing tests-first order or one task per commit | Recorded as OI-F022-TASKS-01 in `implementation-notes.md` for the owner. Not a critical issue under the ruling |
 | T2 | Underspecification | LOW (open) | answer-key schema 1.1.0 | No field for version number, next review date or service identity | OI-F022-TASKS-02: T021 adds optional fields through T002's route |
-| T3 | Inconsistency | LOW (open) | plan P21 viewports vs design-system §11 | Reviewer's 1280, 1024, 375 differ from the design reference's 1440, 390, 1024 | OI-F022-TASKS-03: recorded as a decision at T085 |
+| T3 | Inconsistency | resolved | plan P21 viewports vs design-system §11 | Widths were 1280, 1024, 375; design reference has 1440, 1024, 390 | Fixed at tasks feedback 2: all documents use 1440, 1024 and 390 (OI-F022-TASKS-03 closed) |
+| T4 | Parallelism | resolved | tasks.md T076 to T084 | Nine `[P]` tasks edited one file | `[P]` removed; each names its failing test (`S1 pictures` to `S9 pictures`) |
+| T5 | Underspecification | resolved | tasks.md T066, T068, T021 | Fixes did not re-take pictures; T021's contract route and the T020 tests waiting on it were not named | T066 and T068 re-run T076 to T084 and update T085; T021 names the contract file, T002's route and the waiting tests |
 | A1 | Ambiguity | LOW | spec.md FR-013, FR-009 | "Nobody MUST" read as MUST NOT | Next spec revision |
 | D1 | Duplication | LOW | plan.md dependency table | "Timeout after an approval was sent" appears twice | Next plan edit |
 | I4, I5, I6, U2 | Various | LOW | as in the previous run | Accepted at G3 or noted for the next revision | No change |
