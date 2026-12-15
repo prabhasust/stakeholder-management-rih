@@ -1,7 +1,9 @@
 // F-025 T076 (FR-013, FR-019, FR-020, FR-024; contracts/relationship-screens-ui.md UI-02, UI-05): the heat map screen. The grid
 // and its table twin (under 768 px the table first), the role and owner filters, and a panel listing the people of a chosen cell,
 // each a link. The counts are the backend's; this screen adds nothing up. A caller without the profile sees M-07 only.
-import { useState } from "react";
+// The panel opens over the page at every width (owner, 16 Dec 2026: beside the grid it fell below the fold, so a click seemed
+// to do nothing), and closing it puts focus back on the cell it came from.
+import { useEffect, useRef, useState } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { RELATIONSHIP_STATUS_TONES } from "../../shared/components/status-tones";
@@ -26,13 +28,13 @@ const NARROW_BELOW = 768;
 const NARROW = `(max-width: ${NARROW_BELOW - 1}px)`;
 
 /** The people of one chosen cell, read when the panel opens. */
-export function HeatCellPeople({ choice, load, overlay, onClose }: {
-  choice: HeatCellChoice; load: () => Promise<PeoplePage>; overlay: boolean; onClose: () => void;
+export function HeatCellPeople({ choice, load, onClose }: {
+  choice: HeatCellChoice; load: () => Promise<PeoplePage>; onClose: () => void;
 }) {
   const { state, tryAgain } = useRegisterRead(`${choice.row.organisation.id}:${choice.column}`, load);
   const label = `${choice.row.organisation.name}, ${RELATIONSHIP_STATUS_TONES[choice.column].word}: ${peopleWords(choice.count)}`;
   return (
-    <DetailPanel label={label} overlay={overlay} onClose={onClose}>
+    <DetailPanel label={label} overlay backWords="Back to the heat map" onClose={onClose}>
       <h3>{label}</h3>
       <ReadStateView state={state} tryAgain={tryAgain}>
         {(page) => (
@@ -55,6 +57,17 @@ export function HeatMapBody({ view, loadPeople }: { view: HeatMapView; loadPeopl
   const narrow = useMediaQuery(NARROW);
   const [table, setTable] = useState<boolean | undefined>(undefined);
   const [chosen, setChosen] = useState<HeatCellChoice | undefined>(undefined);
+  const chosenFrom = useRef<HTMLElement | null>(null);
+  // Focus goes back once the panel has gone: while the modal panel is open, nothing behind it can take focus.
+  useEffect(() => {
+    if (chosen !== undefined || chosenFrom.current === null) return;
+    chosenFrom.current.focus();
+    chosenFrom.current = null;
+  }, [chosen]);
+  const choose = (choice: HeatCellChoice) => {
+    chosenFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setChosen(choice);
+  };
   if (!view.assessmentAccess) return <RelationshipMasked />;
   const showTable = table ?? narrow;
   return (
@@ -64,11 +77,11 @@ export function HeatMapBody({ view, loadPeople }: { view: HeatMapView; loadPeopl
       {view.rows.length === 0 ? <p>{RELATIONSHIP_WORDS.M09}</p> : (
         <>
           <SecondaryButton label={showTable ? "Show as a grid" : "Show as a table"} onClick={() => setTable(!showTable)} />
-          {showTable ? <HeatMapTable rows={view.rows} /> : <HeatMapGrid rows={view.rows} onChoose={setChosen} />}
+          {showTable ? <HeatMapTable rows={view.rows} /> : <HeatMapGrid rows={view.rows} onChoose={choose} />}
         </>
       )}
       {chosen !== undefined && (
-        <HeatCellPeople choice={chosen} load={() => loadPeople(chosen)} overlay={narrow} onClose={() => setChosen(undefined)} />
+        <HeatCellPeople choice={chosen} load={() => loadPeople(chosen)} onClose={() => setChosen(undefined)} />
       )}
     </section>
   );

@@ -2,8 +2,10 @@
 // the priority map. Interest runs across and power up, each 1 to 5. Every point is a round button at its place, drawn in one of
 // five sizes by `urgencyStep`, with the status of its first member beside it in icon and word, and "and N more" when the place is
 // shared. Arrow keys move between points in priority order. One person opens their page; a shared place opens a panel of its
-// people. The table twin holds the same content; under 768 px it is shown first. Nothing here works out a place or a size.
-import { useRef, useState, type KeyboardEvent } from "react";
+// people, over the page at every width (owner, 16 Dec 2026: beside the map it fell below the fold, so a click seemed to do
+// nothing), and closing it puts focus back on the point. The table twin holds the same content; under 768 px it is shown
+// first. Nothing here works out a place or a size.
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Icon } from "../../shared/components/Icon";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
@@ -33,10 +35,10 @@ export function pointName(point: MapPoint): string {
   return `${only.stakeholder.name}, power ${point.power}, interest ${point.interest}, urgency ${point.urgencyStep}, Relationship status ${RELATIONSHIP_STATUS_TONES[only.relationshipStatus].word}`;
 }
 
-function SharedPointPanel({ point, overlay, onClose }: { point: MapPoint; overlay: boolean; onClose: () => void }) {
+function SharedPointPanel({ point, onClose }: { point: MapPoint; onClose: () => void }) {
   const shown = point.members.slice(0, PANEL_LIMIT);
   return (
-    <DetailPanel label={`Stakeholders at power ${point.power}, interest ${point.interest}`} overlay={overlay} onClose={onClose}>
+    <DetailPanel label={`Stakeholders at power ${point.power}, interest ${point.interest}`} overlay backWords="Back to the map" onClose={onClose}>
       <h3>{point.count} stakeholders at power {point.power}, interest {point.interest}</h3>
       <ul data-testid="priority-map-panel">
         {shown.map((member) => (
@@ -109,12 +111,24 @@ export function PriorityMap({ view, onOpenSingle }: { view: PriorityMapView; onO
   const narrow = useMediaQuery(NARROW);
   const [table, setTable] = useState<boolean | undefined>(undefined);
   const [opened, setOpened] = useState<MapPoint | undefined>(undefined);
+  const openedFrom = useRef<HTMLElement | null>(null);
+  // Focus goes back once the panel has gone: while the modal panel is open, nothing behind it can take focus.
+  useEffect(() => {
+    if (opened !== undefined || openedFrom.current === null) return;
+    openedFrom.current.focus();
+    openedFrom.current = null;
+  }, [opened]);
   if (!view.assessmentAccess) return <RelationshipMasked />;
   if (!view.settingsReady) return <RelationshipSettingsMissing />;
 
   // Under 768 px the table is shown first; the toggle then shows the map.
   const showTable = table ?? narrow;
-  const open = (point: MapPoint) => (point.count === 1 ? onOpenSingle(stakeholderPathOf(first(point).stakeholder)) : setOpened(point));
+  const open = (point: MapPoint) => {
+    if (point.count === 1) return onOpenSingle(stakeholderPathOf(first(point).stakeholder));
+    // The point that opened the panel, so focus can go back to it when the panel closes.
+    openedFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setOpened(point);
+  };
 
   return (
     // Owner, 15 Dec 2026: a panel with its name and the table switch in a band, as the list has; the plot with its key beside it.
@@ -141,7 +155,7 @@ export function PriorityMap({ view, onOpenSingle }: { view: PriorityMapView; onO
           </div>
         )
       )}
-      {opened !== undefined && <SharedPointPanel point={opened} overlay={narrow} onClose={() => setOpened(undefined)} />}
+      {opened !== undefined && <SharedPointPanel point={opened} onClose={() => setOpened(undefined)} />}
     </section>
   );
 }
