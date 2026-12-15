@@ -5,13 +5,15 @@
 // Every name is shown as React text, never as markup. The sentence comes only from `feed-words.ts`, so it never holds the
 // words of the record itself (FR-010). A new confirmed interaction is drawn as an interaction card instead
 // (FeedInteractionCard.tsx, DEC-F035-COORD-04).
+// Owner, 15 Dec 2026: the trust strip is Home's compact line (ShortFacts.tsx), the usual facts as icons with their words on hover
+// and for a screen reader, so the level is not said twice beside the badge. The stylesheet places the time beside the name.
 import type { ReactNode } from "react";
 import type { components } from "../../features/activity/activity-types";
 import { Avatar } from "../components/Avatar";
 import { Icon } from "../components/Icon";
 import { InAppLink } from "../components/InAppLink";
 import { SensitivityBadge, type SensitivityLevel } from "../components/SensitivityBadge";
-import { TrustStrip } from "../components/TrustStrip";
+import { CompactTrustLine } from "../components/ShortFacts";
 import { feedSentence, type FeedSentenceFacts } from "./feed-words";
 import { FeedInteractionCard, isInteractionItem } from "./FeedInteractionCard";
 import { RelativeTime } from "./RelativeTime";
@@ -78,7 +80,7 @@ export function FeedCard({ item, now, actions, notedBy }: FeedCardProps) {
   return (
     <article className="feed-card" data-system={isSystem ? "true" : undefined} data-testid="feed-card" aria-label={`${actor}: ${feedSentence(sentenceFactsOf(item))}`}>
       <header className="feed-card-actor" data-testid="feed-actor">
-        {isSystem ? <Icon name="hub" /> : item.actor.kind === "you" ? null : <Avatar name={actor} besideName />}
+        {isSystem ? <span className="feed-system-mark"><Icon name="hub" /></span> : item.actor.kind === "you" ? null : <Avatar name={actor} besideName />}
         <span className="feed-actor-name">{actor}</span>
       </header>
       <p className="feed-sentence" data-testid="feed-sentence"><SentenceWithLink item={item} /></p>
@@ -86,7 +88,7 @@ export function FeedCard({ item, now, actions, notedBy }: FeedCardProps) {
         <SensitivityBadge level={item.sensitivity as SensitivityLevel} />
         <RelativeTime instant={item.occurredOn} now={now} />
       </p>
-      <TrustStrip sensitivity={item.sensitivity} trust={item.trust} />
+      <CompactTrustLine sensitivity={item.sensitivity} trust={item.trust} />
       {actions !== undefined && <div className="feed-actions" data-testid="feed-actions">{actions}</div>}
       {notedBy}
     </article>

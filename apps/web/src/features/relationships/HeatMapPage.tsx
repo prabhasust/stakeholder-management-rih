@@ -15,7 +15,7 @@ import { HeatMapTable } from "./HeatMapTable";
 import { peopleWords } from "./heat-map-words";
 import { NO_FILTERS, PriorityFilterBar, type PriorityFilterState } from "./PriorityFilterBar";
 import { RelationshipMasked } from "./RelationshipMasked";
-import { RelationshipTabs } from "./RelationshipTabs";
+import { RelationshipControls } from "./RelationshipTabs";
 import type { HeatMapView, PeoplePage } from "./relationship-client";
 import { RELATIONSHIP_WORDS } from "./relationship-messages";
 import { stakeholderPathOf } from "./relationship-paths";
@@ -80,8 +80,10 @@ export function HeatMapPage() {
   const query = { owner: filters.owner?.id, role: filters.role };
   const { state, tryAgain } = useRegisterRead(JSON.stringify(query), () => client.getHeatMap(query));
   return (
-    <Page description="How many people have each relationship status, by organisation." filters={<RelationshipTabs current="heat-map" />}>
-      <PriorityFilterBar value={filters} onChange={setFilters} fields={["owner", "role"]} />
+    <Page description="How many people have each relationship status, by organisation.">
+      <RelationshipControls current="heat-map">
+        <PriorityFilterBar value={filters} onChange={setFilters} fields={["owner", "role"]} />
+      </RelationshipControls>
       <ReadStateView state={state} tryAgain={tryAgain}>
         {(view) => (
           <HeatMapBody

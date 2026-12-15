@@ -20,6 +20,8 @@ export const AI_WORDS = {
   reject: "Reject",
   saveEdit: "Save edit",
   acceptAll: "Accept all suggestions",
+  /** The line over the values (owner, 15 Dec 2026): "3 of 7 suggestions to decide", or that all are decided. */
+  toDecide: (waiting: number, total: number) => (waiting === 0 ? `All ${total} suggestions decided` : `${waiting} of ${total} suggestions to decide`),
   /** What the sentiment choices are called when a person edits one. */
   sentiments: { positive: "Positive", neutral: "Neutral", negative: "Negative" },
   /** BRU-14: said beside the sentiment, whatever the person decides. */

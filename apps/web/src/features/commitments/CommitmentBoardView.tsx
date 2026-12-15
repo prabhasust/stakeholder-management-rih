@@ -3,7 +3,10 @@
 // Overdue column is never a target. A move to Done asks for the closure note first. The cards are offered a move only when the
 // user's own rights let them edit a business record; the commitment's page then says which targets it allows (`actions.moveTargets`),
 // and the status door decides again, so a move the hub refuses changes nothing and says so.
+// Owner, 15 Dec 2026: a card shows the title, the owner with their initials, then the due date and its marks on one line,
+// with a small "Move to…" under them, as on Home's rows.
 import { useCallback, useEffect, useState } from "react";
+import { Avatar } from "../../shared/components/Avatar";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { StatusPill } from "../../shared/components/StatusPill";
 import { RecordsProblem } from "../../shared/records/records-client";
@@ -45,11 +48,13 @@ function CardBody({ commitment }: { commitment: CommitmentRow }) {
   const status = statusShown(commitment.status);
   return (
     <>
-      <InAppLink path={commitmentPathOf(commitment.id)}>{commitment.title}</InAppLink>
-      <span className="commitment-card-owner">{commitment.owner.displayName}</span>
-      <DueCell dueDate={commitment.dueDate} dueState={commitment.dueState} />
-      {/* An overdue card keeps its own status beside the Overdue mark, so "In progress" is not lost in the Overdue column. */}
-      {dueMarkOf(commitment.dueState) !== null && <StatusPill tone={status.tone} word={status.word} />}
+      <InAppLink path={commitmentPathOf(commitment.id)} className="commitment-card-title">{commitment.title}</InAppLink>
+      <span className="commitment-card-owner"><Avatar name={commitment.owner.displayName} besideName />{commitment.owner.displayName}</span>
+      <span className="commitment-card-facts">
+        <DueCell dueDate={commitment.dueDate} dueState={commitment.dueState} />
+        {/* An overdue card keeps its own status beside the Overdue mark, so "In progress" is not lost in the Overdue column. */}
+        {dueMarkOf(commitment.dueState) !== null && <StatusPill tone={status.tone} word={status.word} />}
+      </span>
     </>
   );
 }
@@ -67,7 +72,7 @@ interface MoveMenuProps {
 function MoveMenu({ commitment, targets, onOpen, onChoose, onCancel, open }: MoveMenuProps) {
   return (
     <div className="commitment-move">
-      <button type="button" className="button-secondary" aria-haspopup="menu" aria-expanded={open} onClick={open ? onCancel : onOpen}>
+      <button type="button" className="button-secondary commitment-move-button" aria-haspopup="menu" aria-expanded={open} onClick={open ? onCancel : onOpen}>
         <span className="visually-hidden">{`Move ${commitment.title} `}</span>Move to…
       </button>
       {open && (

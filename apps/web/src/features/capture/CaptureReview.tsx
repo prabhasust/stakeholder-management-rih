@@ -3,6 +3,7 @@
 // who recorded it. F-020 (T039) adds the AI proposal: the header says "AI suggestion · Not saved" while one is shown.
 import { useEffect, useState } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
+import { Icon } from "../../shared/components/Icon";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { Skeleton } from "../../shared/components/Skeleton";
 import { StatusPill } from "../../shared/components/StatusPill";
@@ -15,6 +16,7 @@ import { isShown } from "./ai/proposal-values";
 import { useProposal } from "./ai/useProposal";
 import type { CaptureClient, CaptureReviewView } from "./capture-client";
 import { MARK_WORDS, REVIEW_WORDS } from "./capture-messages";
+import { SOURCE_KINDS } from "./CaptureItemList";
 import { ReviewEditor } from "./ReviewEditor";
 import { useReview } from "./useReview";
 
@@ -73,17 +75,24 @@ export function CaptureReview({ client, itemId, matchingSwitchedOn, onDiscarded 
   const suggested = proposal.status === "settled" && isShown(proposal.view);
   return (
     <div className="capture-review" data-testid="capture-review">
-      <div className="capture-review-head">
-        <div>
-          <h2 className="capture-review-title">{review.title}</h2>
-          <p className="capture-note">{subtitleOf(review)}</p>
+      {/* One card heads the review, as Home's blocks do (owner, 15 Dec 2026): the kind of source, who and when, the
+          title and where it stands, then the steps. */}
+      <div className="theme-card capture-review-card">
+        <div className="capture-band capture-review-head">
+          <span className="capture-band-tile" aria-hidden="true"><Icon name={SOURCE_KINDS[review.sourceType].icon} /></span>
+          <div className="capture-band-heading">
+            <p className="capture-band-area">{subtitleOf(review)}</p>
+            <h2 className="capture-review-title">{review.title}</h2>
+          </div>
+          <div className="capture-marks">
+            {review.marks.filter((mark) => MARK_WORDS[mark] !== undefined).map((mark) => <span key={mark} className="kind-chip">{MARK_WORDS[mark]}</span>)}
+            {savedId === undefined && !closed && <StatusPill tone="cooling" word={suggested ? AI_WORDS.headerPill : REVIEW_WORDS.notSaved} />}
+          </div>
         </div>
-        <div className="capture-marks">
-          {review.marks.filter((mark) => MARK_WORDS[mark] !== undefined).map((mark) => <span key={mark} className="kind-chip">{MARK_WORDS[mark]}</span>)}
-          {savedId === undefined && !closed && <StatusPill tone="cooling" word={suggested ? AI_WORDS.headerPill : REVIEW_WORDS.notSaved} />}
+        <div className="capture-review-steps">
+          <Stepper steps={REVIEW_WORDS.steps} current={savedId === undefined && !closed ? REVIEWING : ALL_DONE} />
         </div>
       </div>
-      <Stepper steps={REVIEW_WORDS.steps} current={savedId === undefined && !closed ? REVIEWING : ALL_DONE} />
       {savedId !== undefined && <Recorded words={REVIEW_WORDS.confirmed} interactionId={savedId} />}
       {savedId === undefined && closed && <Recorded words={REVIEW_WORDS.recordedClosed(owner)} interactionId={recorded.interactionId} />}
       {savedId === undefined && !closed && (

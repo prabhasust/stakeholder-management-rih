@@ -117,23 +117,29 @@ export function PriorityMap({ view, onOpenSingle }: { view: PriorityMapView; onO
   const open = (point: MapPoint) => (point.count === 1 ? onOpenSingle(stakeholderPathOf(first(point).stakeholder)) : setOpened(point));
 
   return (
-    <section aria-labelledby="priority-map-heading" data-testid="priority-map-view">
-      <h2 id="priority-map-heading">Priority map ({view.total ?? view.points.reduce((sum, point) => sum + point.count, 0)})</h2>
-      {view.complete === false && <p role="status">{RELATIONSHIP_WORDS.M10}</p>}
-      {view.points.length === 0 ? <p>{RELATIONSHIP_WORDS.M09}</p> : (
-        <>
-          <SecondaryButton label={showTable ? "Show as a map" : "Show as a table"} onClick={() => setTable(!showTable)} />
-          {showTable ? <PriorityMapTable points={view.points} /> : (
-            <>
+    // Owner, 15 Dec 2026: a panel with its name and the table switch in a band, as the list has; the plot with its key beside it.
+    <section aria-labelledby="priority-map-heading" data-testid="priority-map-view" className="theme-card band-card relationship-list">
+      <div className="relationship-list-head">
+        <Icon name="map" />
+        <h2 id="priority-map-heading" className="relationship-list-title">Priority map ({view.total ?? view.points.reduce((sum, point) => sum + point.count, 0)})</h2>
+        {view.points.length > 0 && <SecondaryButton label={showTable ? "Show as a map" : "Show as a table"} onClick={() => setTable(!showTable)} />}
+      </div>
+      {view.complete === false && <p role="status" className="relationship-list-note">{RELATIONSHIP_WORDS.M10}</p>}
+      {view.points.length === 0 ? <p className="relationship-list-note">{RELATIONSHIP_WORDS.M09}</p> : (
+        showTable ? <PriorityMapTable points={view.points} /> : (
+          <div className="relationship-map-body">
+            <div className="relationship-map-plot">
               <Plot points={view.points} onOpen={open} />
               <div className="priority-map-axis" data-testid="priority-map-axis">
                 <span>Interest: 1 (low)</span><span>2</span><span>3</span><span>4</span><span>5 (high)</span>
               </div>
+            </div>
+            <div className="relationship-map-key">
               <p className="priority-map-axis">Power, from 1 (low) at the bottom to 5 (high) at the top.</p>
               <Legend />
-            </>
-          )}
-        </>
+            </div>
+          </div>
+        )
       )}
       {opened !== undefined && <SharedPointPanel point={opened} overlay={narrow} onClose={() => setOpened(undefined)} />}
     </section>
