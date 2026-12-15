@@ -63,6 +63,8 @@ export const SOURCE_WORDS = {
   email: "Original email",
   "calendar-event": "Original meeting",
   note: "Your notes",
+  // F-033 added OneNote pages as a capture source; the link under an AI summary names it like the others.
+  "onenote-page": "Original OneNote page",
 } as const;
 
 export const MARK_WORDS: Record<string, string> = {
