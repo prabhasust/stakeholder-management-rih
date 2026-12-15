@@ -1,12 +1,12 @@
 gate: G4
 feature: 030-one-click-briefing-pack
 decision: approved
-approver: "Coordinator agent (claude-coordinator)"
-approver_github: "claude-coordinator"
+approver: "Prabhakaran"
+approver_github: "prabhasust"
 role: tech-lead
 date: "2026-12-15"
 conditions: []
 artifacts:
   - path: specs/030-one-click-briefing-pack/tasks.md
     sha256: "7ba53321ff7a81b11331cf74dc9d9efbe48cdf0b9bce1ebfb5bcc7b471390405"
-notes: "Approved in the cloud by the coordinator job under DLG-001. Draft: features/F-030/drafts/F-030-20261215T111312-a6e6-tasks.md"
+notes: "G10 restart: the T001 stop is closed (base type fix 3c8af0981f merged as b85c07866f). Build the 40 approved tasks as they stand; T018 to T020 stay blocked by OI-F030-DEC03 and the AI path stays off; the interim line limits hold."
