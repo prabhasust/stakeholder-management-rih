@@ -5,7 +5,6 @@
 // AI proposed, so the decision it records is "edited" (AC-04). Nothing is saved here: the hub makes the commitment at confirm.
 import { useState, type ReactNode } from "react";
 import { AiLabel } from "../../../shared/components/AiLabel";
-import { SecondaryButton } from "../../../shared/components/SecondaryButton";
 import { Callout } from "../../../shared/theme-components/Callout";
 import { CommitmentOwnerField } from "../../commitments/CommitmentOwnerField";
 import type { ProposedValue } from "../capture-client";
@@ -66,7 +65,7 @@ export function DraftCommitmentCallout({ shown, words, decision, onDecide }: Dra
   return (
     <>
       {isDecided
-        ? <><span data-testid="ai-words">{words}</span>{" "}<span className="chip" data-testid="ai-mark">{AI_WORDS.decided[decision.state]}</span></>
+        ? <><span data-testid="ai-words">{words}</span>{" "}<span className={`chip capture-ai-mark capture-ai-mark-${decision.state}`} data-testid="ai-mark">{AI_WORDS.decided[decision.state]}</span></>
         : <AiLabel isConfirmed={false} words={AI_WORDS.suggested} tagTestId="ai-label"><span data-testid="ai-words">{words}</span></AiLabel>}
       <Callout tone="amber">
         <dl className="capture-ai-draft">
@@ -80,17 +79,24 @@ export function DraftCommitmentCallout({ shown, words, decision, onDecide }: Dra
             : <Part name={WORDS.owner} isDecided={isDecided}>{draft.owner.name}</Part>}
           <Part name={WORDS.status} isDecided={isDecided}>{WORDS.statusOpen}</Part>
         </dl>
-        <div className="form-field">
-          <label className="form-label" htmlFor={`draft-due-${shown.valueId}`}>{WORDS.dueDate}</label>
-          <input id={`draft-due-${shown.valueId}`} type="date" className="form-control" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+        {/* What the person adds, side by side on a wide card: the due date and the owner. */}
+        <div className="capture-ai-draft-controls">
+          <div className="form-field">
+            <label className="form-label" htmlFor={`draft-due-${shown.valueId}`}>{WORDS.dueDate}</label>
+            <input id={`draft-due-${shown.valueId}`} type="date" className="form-control" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+          </div>
+          <CommitmentOwnerField name={owner?.name ?? ""} onChoose={(hubUser, name) => setOwner({ hubUser, name })} />
         </div>
-        <CommitmentOwnerField name={owner?.name ?? ""} onChoose={(hubUser, name) => setOwner({ hubUser, name })} />
-        {!isComplete && <p className="capture-note">{WORDS.addToAccept}</p>}
-        {changedSinceAccepted && <p className="capture-note" role="status">{WORDS.acceptAgain}</p>}
-        <span className="capture-ai-decide">
-          {isComplete && <SecondaryButton label={AI_WORDS.accept} name={`${AI_WORDS.accept} draft commitment: ${draft.title}`} onClick={accept} />}
-          <SecondaryButton label={AI_WORDS.reject} name={`${AI_WORDS.reject} draft commitment: ${draft.title}`} onClick={() => onDecide({ state: "rejected" })} />
-        </span>
+        <div className="capture-ai-draft-foot">
+          <div>
+            {!isComplete && <p className="capture-note">{WORDS.addToAccept}</p>}
+            {changedSinceAccepted && <p className="capture-note" role="status">{WORDS.acceptAgain}</p>}
+          </div>
+          <div className="capture-ai-decide">
+            {isComplete && <button type="button" className="capture-ai-action capture-ai-action-strong" aria-label={`${AI_WORDS.accept} draft commitment: ${draft.title}`} onClick={accept}>{AI_WORDS.accept}</button>}
+            <button type="button" className="capture-ai-action" aria-label={`${AI_WORDS.reject} draft commitment: ${draft.title}`} onClick={() => onDecide({ state: "rejected" })}>{AI_WORDS.reject}</button>
+          </div>
+        </div>
       </Callout>
     </>
   );

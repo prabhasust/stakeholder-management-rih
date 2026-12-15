@@ -76,10 +76,14 @@ export function ReviewForm({ review, values, setValues, types, files, filesNotLi
         onDecide={(shown, decision) => { if (proposedView) setValues((current) => decide(current, proposedView, shown, decision)); }}
         onAcceptAll={() => { if (proposedView) setValues((current) => acceptAll(current, proposedView)); }}
       />
+      {/* The fields in sections, short ones side by side on a wide card (owner, 15 Dec 2026). */}
       <div className="capture-fields">
+        <h3 className="capture-form-section">{REVIEW_WORDS.sectionDetails}</h3>
         <TextInput label="Title" {...field("title")} />
-        <SelectField label="Type" {...field("type")} choices={types.choices} placeholder="Choose a type" />
-        <TextInput label="Date and time" type="datetime-local" {...field("occurredAt")} />
+        <div className="capture-field-pair">
+          <SelectField label="Type" {...field("type")} choices={types.choices} placeholder="Choose a type" />
+          <TextInput label="Date and time" type="datetime-local" {...field("occurredAt")} />
+        </div>
         <LoadStatus
           isLoading={types.isLoading} isFailed={types.failed} loadingWords={FORM_WORDS.typesLoading}
           failedWords={FORM_WORDS.typesFailed} retryLabel="Try again" onTryAgain={types.tryAgain}
@@ -93,6 +97,7 @@ export function ReviewForm({ review, values, setValues, types, files, filesNotLi
           roles={roles.status === "ready" ? roles.choices : undefined} error={peopleError}
           aiNotKnownNames={proposal.status === "settled" && suggested ? proposal.view.notKnownNames : undefined}
         />
+        {types.hiddenFields !== undefined && <h3 className="capture-form-section">{REVIEW_WORDS.sectionDiscussed}</h3>}
         {types.hiddenFields !== undefined && TEXT_ORDER.map((name) => (types.hiddenFields?.some((hidden) => hidden === name) ? (
           <div key={name} className="form-field">
             <span className="form-label">{TEXT_LABELS[name]}</span>
@@ -108,14 +113,17 @@ export function ReviewForm({ review, values, setValues, types, files, filesNotLi
           active={topics.status === "ready" ? topics.choices : []} held={[]} selected={values.topics}
           onChange={(selected) => setValues((current) => ({ ...current, topics: selected }))}
         />
-        <SelectField
-          label={REVIEW_WORDS.whoCanSee} {...field("team")} placeholder="Choose a team"
-          choices={TEAM_CHOICES.filter((team) => review.scopeChoices.some((allowed) => allowed === team.value))}
-        />
-        <SelectField
-          label="Sensitivity" {...field("sensitivity")} placeholder="Choose a sensitivity"
-          choices={SENSITIVITY_CHOICES.filter((level) => review.sensitivityChoices.some((allowed) => allowed === level.value))}
-        />
+        <h3 className="capture-form-section">{REVIEW_WORDS.sectionAccess}</h3>
+        <div className="capture-field-pair">
+          <SelectField
+            label={REVIEW_WORDS.whoCanSee} {...field("team")} placeholder="Choose a team"
+            choices={TEAM_CHOICES.filter((team) => review.scopeChoices.some((allowed) => allowed === team.value))}
+          />
+          <SelectField
+            label="Sensitivity" {...field("sensitivity")} placeholder="Choose a sensitivity"
+            choices={SENSITIVITY_CHOICES.filter((level) => review.sensitivityChoices.some((allowed) => allowed === level.value))}
+          />
+        </div>
         <AttachmentChoices
           files={files} notListed={filesNotListed} isKept={(file) => isKept(values, file)}
           onKeep={(file, keep) => setValues((current) => ({ ...current, keep: { ...current.keep, [file.attachmentKey]: keep } }))}

@@ -37,6 +37,10 @@ export const INBOX_WORDS = {
   loadFailed: "The hub could not read your capture inbox.",
   importOneNote: "Import from OneNote",
   listName: "Items to confirm",
+  /** The small word over the list panel title, as on Home's blocks. */
+  listArea: "Capture",
+  /** The count in the list panel band: "19 items", or "25+ items" while more can be shown. */
+  countWords: (shown: number, more: boolean) => `${shown}${more ? "+" : ""} ${shown === 1 && !more ? "item" : "items"}`,
   more: "Show more",
   back: "Back to the capture inbox",
   chooseOne: "Choose an item to review it.",
@@ -75,6 +79,10 @@ export const NOT_SAVED_REASONS: Record<string, string> = {
 };
 
 export const REVIEW_WORDS = {
+  /** The section titles of the record form (owner, 15 Dec 2026). */
+  sectionDetails: "Details",
+  sectionDiscussed: "What was discussed",
+  sectionAccess: "Who can see it",
   notSaved: "Not saved",
   sourceLinked: "Source remains linked to the saved record",
   sourceChip: "Source",
