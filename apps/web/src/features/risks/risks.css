@@ -80,3 +80,214 @@
 .risk-tone-cooling { color: var(--component-chip-ink-warn); background: var(--component-chip-tint-warn); }
 .risk-tone-risk { color: var(--component-chip-ink-bad); background: var(--component-chip-tint-bad); }
 .risk-tone-card { color: inherit; background: var(--component-card-background); }
+
+/* ===== The look of Home and the capture inbox on the risk register (owner, 15 Dec 2026) ===== */
+/* The page takes the stakeholder list's look (the register-list-page class, in the register stylesheet): the darker
+   body, compact page buttons, the table in a plain panel and the side panel with its band. The compact filters, the
+   open band, the small table tiles and the flush tables are opt-in parts of the shared theme layer ("Opt-in parts of
+   the Home look"), asked for by class name: this file restyles no shared part (FR-030). What is the register's own is
+   here. */
+
+/* ----- The controls panel: the band with the escalated link and the view switch, then the filters ----- */
+.risk-escalated-link {
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The filters are the panel's lower part: one line between them and the band (band-open-below), no frame of their own. */
+.risk-controls .risk-toolbar {
+  padding: var(--space-2) var(--density-pad);
+  border: 0;
+  border-top: 1px solid var(--component-card-border);
+  border-radius: 0;
+}
+
+/* The choices are narrower than the shared compact default, so the five of them and the owner button fit on one line
+   under the title search (compact-controls). The selector is long enough to come before the shared width. */
+.risk-register-page .risk-controls .risk-toolbar select {
+  min-width: calc(var(--space-unit) * 11);
+  max-width: calc(var(--space-unit) * 22);
+}
+
+@media (max-width: 767px) {
+  .risk-register-page .risk-controls .risk-toolbar select {
+    max-width: none;
+  }
+}
+
+/* ----- The count over the table ----- */
+.risk-register-page .risk-heading {
+  margin: 0;
+  color: var(--component-title-text);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-small);
+}
+
+/* ----- The table: the tile (compact-tiles), type word and title on one centre line, the other cells quieter ----- */
+.risk-register-page .risk-name {
+  gap: var(--space-1);
+}
+
+.risk-register-page .register-table tbody th a {
+  color: var(--component-title-text);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ----- The escalated list: one panel, its name and the way back in the band ----- */
+.risk-escalated-tile {
+  color: var(--component-chip-ink-bad);
+  background: var(--component-chip-tint-bad);
+}
+
+.risk-escalated-panel .register-table thead th,
+.risk-matrix-panel .register-table thead th {
+  background: var(--color-surface);
+}
+
+.risk-escalated-panel .register-table tbody tr {
+  cursor: default;
+}
+
+.risk-escalated-panel .empty-state {
+  margin: var(--space-2) var(--density-pad);
+}
+
+/* ----- The matrix: one panel, its count in the band (compact-buttons), the grid under it ----- */
+.risk-matrix-body {
+  padding: var(--space-2) var(--density-pad);
+}
+
+.risk-matrix-body > [role="status"] {
+  margin: 0 0 var(--space-1);
+}
+
+.risk-matrix-panel .risk-matrix-row > span:first-child {
+  min-width: calc(var(--space-unit) * 12);
+}
+
+.risk-matrix-panel .risk-matrix-axis {
+  font-size: var(--component-type-label-size);
+}
+
+/* A cell: the count stands out in the band's ink, the band word small under it. */
+.risk-matrix-panel .risk-matrix-cell {
+  gap: 0;
+  min-height: calc(var(--space-unit) * 8);
+  border-color: transparent;
+  border-radius: var(--component-tile-radius);
+}
+
+.risk-matrix-panel .risk-matrix-cell:hover {
+  border-color: currentColor;
+}
+
+.risk-matrix-panel .risk-matrix-count {
+  font-size: var(--component-type-body-size);
+  line-height: var(--line-box-small);
+}
+
+.risk-matrix-panel .risk-matrix-cell > span:last-child {
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+/* A cell with no risks is quieter, so the eye goes to the ones that hold risks; it still says its words. */
+.risk-matrix-panel .risk-matrix-cell[data-empty="true"] {
+  color: var(--color-text-muted);
+  background: var(--component-canvas-background);
+  border: 1px dashed var(--component-card-border);
+}
+
+.risk-matrix-panel .risk-matrix-cell[data-empty="true"] .risk-matrix-count {
+  font-weight: var(--font-weight-regular);
+}
+
+/* ===== A risk's page in the same look (owner, 15 Dec 2026) ===== */
+/* The darker body (page-home-look), the header card, then each card's title in a band over its content. Only this page:
+   the other record pages keep the shared look until they are reviewed. */
+
+/* The column's own gap spaces the cards; the shared rule's extra top margin would double it. */
+.risk-record .register-columns section + section {
+  margin-top: 0;
+}
+
+/* Each card's title sits in a band: the shared band-cards rules of the theme layer. */
+
+/* The facts of the Details card: small muted labels, values in the title colour. */
+.risk-record .risk-details {
+  gap: var(--space-1) var(--space-3);
+}
+
+.risk-record .risk-details dd {
+  color: var(--component-title-text);
+}
+
+.risk-record .risk-text {
+  color: var(--component-title-text);
+}
+
+.risk-record .risk-list li + li {
+  border-top: 1px solid var(--component-divider-border);
+}
+
+/* The header card: the facts quieter beside the name, the pills compact. */
+.risk-record .risk-facts dt {
+  margin-bottom: var(--space-xs);
+}
+
+/* The header card's buttons are as compact as the cards' own. */
+.risk-record .record-page-actions button {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+@media (max-width: 767px) {
+  .risk-record .record-page-actions button {
+    min-height: var(--size-touch);
+  }
+}
+
+/* The Documents card under the columns keeps the same gap as the cards above it. */
+.risk-record .register-columns + * {
+  margin-top: var(--space-2);
+}
+
+/* A linked person's name is still a large enough target, without a tall empty line above it. */
+.risk-record .risk-entry a {
+  min-height: var(--size-target-min);
+}
+
+.risk-record .risk-list li {
+  padding: var(--space-xs) 0;
+}
+
+/* The Documents filters: small muted labels over controls of one compact height, as in the lists' filter panels. */
+.risk-record .documents-toolbar {
+  gap: var(--space-1) var(--space-sm);
+}
+
+.risk-record .documents-toolbar label {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-label-weight);
+  line-height: var(--line-box-chip);
+}
+
+.risk-record .documents-toolbar input:not([type="checkbox"]),
+.risk-record .documents-toolbar select {
+  box-sizing: border-box;
+  min-height: var(--size-select-natural);
+  height: var(--size-select-natural);
+  font-size: var(--component-type-meta-size);
+}
+
+@media (max-width: 767px) {
+  .risk-record .documents-toolbar input:not([type="checkbox"]),
+  .risk-record .documents-toolbar select {
+    min-height: var(--size-touch);
+    height: var(--size-touch);
+  }
+}

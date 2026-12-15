@@ -733,10 +733,270 @@ aside.detail-panel .detail-panel-close-words {
   height: var(--size-icon);
 }
 
-/* A phone keeps the full touch size. */
+/* A phone keeps the full touch size, and the band's title keeps the line beside its tile: its switches and buttons go
+   to the next line instead of squeezing the title to a word a line. */
 @media (max-width: 767px) {
   .panel-band .filter-pill,
   .panel-band .view-toggle button {
     min-height: var(--size-touch);
+  }
+
+  .panel-band-tile + .panel-band-heading {
+    flex-basis: calc(100% - var(--size-icon-large) - var(--space-2) * 2);
+  }
+}
+
+/* ===== Cards with their title in a band (owner, 15 Dec 2026): put `band-cards` on a page or an area of one ===== */
+/* Each shared `Card` there gets the look of Home's blocks: its title in a tinted band, its content padded under it. */
+.band-cards section.theme-card:has(> .section-title-row) {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.band-cards section.theme-card > .section-title-row {
+  min-height: calc(var(--size-target-min) + var(--space-1) * 2);
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-1) var(--density-pad);
+  background: var(--component-canvas-background);
+  border-bottom: 1px solid var(--component-card-border);
+}
+
+.band-cards section.theme-card > .section-title-row .section-title {
+  color: var(--component-title-text);
+  font-size: var(--component-type-label-size);
+}
+
+/* What sits under the band keeps the card's padding. */
+.band-cards section.theme-card:has(> .section-title-row) > :not(.section-title-row, .kind-label, [role="dialog"], dialog) {
+  margin: var(--space-2) var(--density-pad);
+}
+
+/* A bar that is a button fills its row less the card's padding, so its count is not cut off at the card's edge; the bars
+   of a list keep their own spacing rather than the card's gap. */
+.band-cards section.theme-card > .status-row-button {
+  width: calc(100% - var(--density-pad) * 2);
+}
+
+.band-cards section.theme-card > .status-row + .status-row {
+  margin-top: 0;
+}
+
+.band-cards section.theme-card > .status-row:has(+ .status-row) {
+  margin-bottom: 0;
+}
+
+/* A card's type tile sits in the band, left of its title; the title already names the type in words. */
+.band-cards section.theme-card > .kind-label {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--density-pad);
+  margin: 0;
+}
+
+.band-cards section.theme-card > .kind-label .kind-chip {
+  display: none;
+}
+
+.band-cards section.theme-card > .kind-label .icon-tile {
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+}
+
+.band-cards section.theme-card > .kind-label .icon-tile .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.band-cards section.theme-card:has(> .kind-label) > .section-title-row {
+  padding-left: calc(var(--density-pad) + var(--size-target-min) + var(--space-1));
+}
+
+/* Buttons in a card's band or body are no taller than the band needs. `compact-buttons` asks for the same size anywhere. */
+.band-cards section.theme-card .button-secondary,
+.band-cards section.theme-card .button-ghost,
+.compact-buttons .button-secondary {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+@media (max-width: 767px) {
+  .band-cards section.theme-card .button-secondary,
+  .band-cards section.theme-card .button-ghost,
+  .compact-buttons .button-secondary {
+    min-height: var(--size-touch);
+  }
+}
+
+/* A card title's own icon (owner, 15 Dec 2026): the icon in a small tinted tile beside the title, as on Home's blocks. */
+.section-title-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.section-title-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+  color: var(--component-tile-icon);
+  background: var(--component-tile-background);
+  border-radius: var(--component-tile-radius);
+}
+
+.section-title-icon .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin: 0;
+}
+
+/* ===== Opt-in parts of the Home look (owner, 15 Dec 2026) =====
+   A screen asks for one of these by class name and so restyles no shared part in its own stylesheet (F-025 FR-024, UI-01).
+   The priority screens were the first to use them. */
+
+/* A page in the Home look: the body on Home's darker grey so the white panels stand out, the panels close together and the
+   page's own buttons compact. Put `page-home-look` on the page's first panel; the menu and header keep their colours. */
+.shell-page-area:has(.page-home-look),
+.shell:has(.page-home-look) > .shell-footer {
+  background: var(--color-surface-alt);
+}
+
+.theme-page:has(> .page-home-look) {
+  gap: var(--space-2);
+}
+
+.theme-page:has(> .page-home-look) .page-actions button {
+  min-height: var(--size-select-natural);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Filters of one compact height: each label in small muted type over its select, and the search, selects and buttons as
+   tall as a select. */
+.compact-controls .filter-select label {
+  display: block;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-label-weight);
+  line-height: var(--line-box-chip);
+}
+
+.compact-controls .filter-select select {
+  min-width: calc(var(--space-unit) * 18);
+}
+
+.compact-controls .search-field input,
+.compact-controls .filter-select select,
+.compact-controls .button-secondary {
+  box-sizing: border-box;
+  min-height: var(--size-select-natural);
+  height: var(--size-select-natural);
+  font-size: var(--component-type-meta-size);
+}
+
+.compact-controls .button-secondary {
+  padding: 0 var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+/* In a compact toolbar the search has the first line to itself, so the choices and buttons under it share the next. */
+.compact-controls .toolbar {
+  align-items: flex-end;
+  gap: var(--space-1) var(--space-sm);
+  margin: 0;
+}
+
+.compact-controls .toolbar > .search-field {
+  flex: 0 0 100%;
+}
+
+.compact-controls .toolbar > .search-field input {
+  width: min(100%, calc(var(--space-unit) * 45));
+}
+
+/* The applied filters sit at the foot of the panel, in line with its padding. */
+.compact-controls .filter-chips {
+  margin: 0;
+  padding: 0 var(--density-pad) var(--space-2);
+}
+
+/* A button that shows a filter's value reads like the selects beside it: its value on the left, as wide as one of them. */
+.compact-controls .filter-value-button > .button-secondary:first-child {
+  min-width: calc(var(--space-unit) * 18);
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* A box that holds only an icon: no word follows it, so the icon has no gap after it. */
+.icon-alone .icon {
+  margin: 0;
+}
+
+/* An icon in a small round neutral chip, before a panel's name. Use it with icon-alone. */
+.icon-chip {
+  display: inline-flex;
+  flex: none;
+  padding: var(--space-xs);
+  color: var(--component-chip-ink-neutral);
+  background: var(--component-chip-tint-neutral);
+  border-radius: var(--radius-pill);
+}
+
+/* A panel whose next part draws the line under the band itself. */
+.band-open-below > .panel-band {
+  border-bottom: 0;
+}
+
+/* Icon tiles in a table's cells are as small as a row needs. */
+.compact-tiles :is(th, td) .icon-tile {
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+}
+
+.compact-tiles :is(th, td) .icon-tile .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+/* A table flush in its card: the card draws the border. On the card itself, so it comes before a list's own table frame. */
+.theme-card.flush-table .list-table-wrap {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* A phone: two filters to a row, and every control keeps the full touch size. */
+@media (max-width: 767px) {
+  .compact-controls .filter-select {
+    flex: 1 1 calc(50% - var(--space-sm));
+    min-width: 0;
+  }
+
+  .compact-controls .toolbar > :not(.search-field) {
+    flex: 1 1 calc(50% - var(--space-sm));
+    min-width: 0;
+  }
+
+  .compact-controls .filter-select select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .compact-controls .search-field input,
+  .compact-controls .filter-select select,
+  .compact-controls .button-secondary,
+  .theme-page:has(> .page-home-look) .page-actions button {
+    min-height: var(--size-touch);
+    height: var(--size-touch);
   }
 }

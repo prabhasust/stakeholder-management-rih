@@ -44,3 +44,253 @@
 .dashboard-row + .dashboard-row { border-top: 1px solid var(--component-card-border); }
 
 .dashboard-panel-title { margin: 0 0 var(--space-sm); color: var(--component-title-text); font-size: var(--component-type-heading-size); line-height: var(--line-box-heading); }
+
+/* ===== The look of Home and the capture inbox on the Dashboards page (owner, 15 Dec 2026) ===== */
+/* The darker body, the view tabs as one small joined switch, the filters in a panel under a header band with what they
+   show at its foot, and each area card's title in a band (the shared `band-cards` rules, theme-components.css). */
+.shell-page-area:has(.dashboards-page),
+.shell:has(.dashboards-page) > .shell-footer {
+  background: var(--color-surface-alt);
+}
+
+.dashboards-page .dashboard-view {
+  gap: var(--space-2);
+}
+
+.dashboards-page .dashboard-columns,
+.dashboards-page .dashboard-column {
+  gap: var(--space-2);
+}
+
+/* The page's own buttons are no taller than the controls under them. */
+.dashboards-page .page-actions button {
+  min-height: var(--size-select-natural);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ----- The view tabs: small buttons joined into one switch, the open one tinted ----- */
+.dashboards-page .tabs-list {
+  gap: 0;
+  margin-bottom: var(--space-2);
+  border-bottom: 0;
+}
+
+.dashboards-page .tabs-tab {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  color: var(--component-title-text);
+  background: var(--component-card-background);
+  border: 1px solid var(--component-button-secondary-border);
+  border-radius: 0;
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.dashboards-page .tabs-tab + .tabs-tab {
+  border-left-width: 0;
+}
+
+.dashboards-page .tabs-tab:first-child {
+  border-start-start-radius: var(--radius-small);
+  border-end-start-radius: var(--radius-small);
+}
+
+.dashboards-page .tabs-tab:last-child {
+  border-start-end-radius: var(--radius-small);
+  border-end-end-radius: var(--radius-small);
+}
+
+.dashboards-page .tabs-tab:hover {
+  background: var(--component-table-header);
+}
+
+.dashboards-page .tabs-tab[aria-selected="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+}
+
+.dashboards-page .tabs-tab:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* ----- The controls panel: the band, the filters with no frame of their own, then what they show ----- */
+.dashboard-controls .dashboard-toolbar {
+  padding: var(--space-2) var(--density-pad);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.dashboard-controls .toolbar {
+  align-items: flex-end;
+  gap: var(--space-1) var(--space-sm);
+  margin: 0;
+}
+
+.dashboard-controls .filter-select label {
+  display: block;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-label-weight);
+  line-height: var(--line-box-chip);
+}
+
+.dashboard-controls .filter-select select,
+.dashboard-controls .form-field input {
+  box-sizing: border-box;
+  min-height: var(--size-select-natural);
+  height: var(--size-select-natural);
+  font-size: var(--component-type-meta-size);
+}
+
+.dashboard-controls .dashboard-toolbar .filter-select {
+  min-width: calc(var(--space-unit) * 16);
+}
+
+/* Me or Everyone: two small buttons joined into one switch, level with the lists beside it. */
+/* The word "Owner" sits over the switch, as the other labels sit over their lists. */
+.dashboard-controls .filter-pills {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0;
+  max-width: max-content;
+}
+
+.dashboard-controls .filter-pills-label {
+  flex: 0 0 100%;
+  margin: 0;
+  line-height: var(--line-box-chip);
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-label-weight);
+}
+
+.dashboard-controls .filter-pill {
+  min-height: var(--size-select-natural);
+  padding: 0 var(--space-2);
+  color: var(--component-title-text);
+  border-color: var(--component-button-secondary-border);
+  border-radius: 0;
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.dashboard-controls .filter-pill + .filter-pill {
+  border-left-width: 0;
+}
+
+.dashboard-controls .filter-pill:first-of-type {
+  border-start-start-radius: var(--radius-small);
+  border-end-start-radius: var(--radius-small);
+}
+
+.dashboard-controls .filter-pill:last-of-type {
+  border-start-end-radius: var(--radius-small);
+  border-end-end-radius: var(--radius-small);
+}
+
+.dashboard-controls .filter-pill:hover {
+  background: var(--component-table-header);
+}
+
+.dashboard-controls .filter-pill[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+}
+
+.dashboard-controls .filter-pill:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* On a phone the filters open in their own sheet; the panel holds only the button that opens it. */
+.dashboard-controls > div:not([class]) {
+  padding: var(--space-2) var(--density-pad);
+}
+
+/* What the figures show, and how fresh they are, at the panel's foot. */
+.dashboard-controls-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-1) var(--density-pad);
+  border-top: 1px solid var(--component-divider-border);
+}
+
+.dashboard-controls-foot .dashboard-statement {
+  color: var(--component-title-text);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.dashboard-controls-foot .dashboard-notes {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-2);
+  margin-top: 0;
+}
+
+.dashboard-controls-foot .button-ghost {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-1);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ----- The area cards: a table runs edge to edge under the band ----- */
+.dashboards-page.band-cards section.theme-card:has(> .section-title-row) > .list-table-wrap {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.dashboards-page section.theme-card .list-table thead th {
+  padding-block: var(--space-sm);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  font-size: var(--component-type-label-size);
+}
+
+.dashboards-page section.theme-card .list-table thead th:first-child,
+.dashboards-page section.theme-card .list-table tbody th {
+  padding-left: var(--density-pad);
+}
+
+.dashboards-page section.theme-card .list-table tbody th,
+.dashboards-page section.theme-card .list-table tbody td {
+  height: auto;
+  padding-block: var(--space-sm);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.dashboards-page section.theme-card .list-table tbody th {
+  color: var(--component-title-text);
+}
+
+.dashboards-page .dashboard-figure {
+  min-width: var(--size-target-min);
+  min-height: var(--size-target-min);
+  font-weight: var(--font-weight-medium);
+}
+
+/* A phone keeps the full touch size for every control. */
+@media (max-width: 767px) {
+  .dashboards-page .tabs-tab,
+  .dashboards-page .page-actions button,
+  .dashboard-controls .button-secondary,
+  .dashboard-controls .filter-pill,
+  .dashboard-controls-foot .button-ghost {
+    min-height: var(--size-touch);
+  }
+
+  .dashboards-page .dashboard-figure {
+    min-width: var(--size-touch);
+    min-height: var(--size-touch);
+  }
+}

@@ -1,0 +1,470 @@
+/* The accountability view's own look (owner, 15 Dec 2026): the look of Home, the capture inbox and the commitments list.
+   Tokens only. The panel band itself is the shared `.band-card` and `.panel-band` (theme-components.css). */
+
+/* The body sits on the same darker grey as Home, so the white panels stand out; the menu and header keep theirs. */
+.shell-page-area:has(.accountability-page),
+.shell:has(.accountability-page) > .shell-footer {
+  background: var(--color-surface-alt);
+}
+
+.accountability-page .theme-page {
+  gap: var(--space-2);
+}
+
+/* The saved-views place is kept for F-027 but draws nothing, so it takes no gap of the page either. */
+.accountability-saved-views:empty {
+  display: none;
+}
+
+/* ----- The controls panel: the band with the view switch, then the filters ----- */
+.accountability-controls .panel-band .button-secondary {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.accountability-controls .toolbar {
+  align-items: flex-end;
+  gap: var(--space-1) var(--space-sm);
+  margin: 0;
+  padding: var(--space-2) var(--density-pad);
+}
+
+/* Every label is the same small muted word, one line above its control, so the four controls start level. */
+.accountability-controls .filter-select label,
+.accountability-controls .risk-field-inline > label {
+  display: block;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-label-weight);
+  line-height: var(--line-box-chip);
+}
+
+.accountability-controls .filter-select select,
+.accountability-controls .risk-search input,
+.accountability-controls .risk-search .button-secondary {
+  box-sizing: border-box;
+  min-height: var(--size-select-natural);
+  height: var(--size-select-natural);
+  font-size: var(--component-type-meta-size);
+}
+
+.accountability-controls .filter-select select {
+  min-width: calc(var(--space-unit) * 11);
+  max-width: calc(var(--space-unit) * 22);
+}
+
+/* The stakeholder search and its button are one joined control, as in the header's search. */
+.accountability-controls .risk-search {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.accountability-controls .risk-search input {
+  width: calc(var(--space-unit) * 18);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.accountability-controls .risk-search .button-secondary {
+  padding: 0 var(--space-2);
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  margin-left: -1px;
+  font-weight: var(--font-weight-medium);
+}
+
+/* The matches of a stakeholder search open under the field, inside the panel. */
+.accountability-controls .risk-field-inline [role="status"],
+.accountability-controls .risk-field-inline [role="alert"] {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--component-type-meta-size);
+}
+
+/* The filters in words sit at the panel's foot, with a line above them. */
+.accountability-controls [data-testid="applied-filters"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-1) var(--density-pad);
+  border-top: 1px solid var(--component-divider-border);
+}
+
+.accountability-controls [data-testid="applied-filters"]:not(:has(*)) {
+  display: none;
+}
+
+.accountability-controls [data-testid="applied-filters"] .register-count {
+  margin: 0;
+}
+
+.accountability-controls [data-testid="applied-filters"] .filter-chips {
+  margin: 0;
+}
+
+.accountability-controls > .callout {
+  margin: 0 var(--density-pad) var(--space-2);
+}
+
+/* ----- The count over the list ----- */
+.accountability-count {
+  margin: 0;
+  color: var(--component-title-text);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-small);
+}
+
+/* ----- Each owner a panel, their initials and name in the band ----- */
+.accountability-owner .panel-band {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+}
+
+.accountability-owner .panel-band .avatar {
+  flex: none;
+}
+
+.accountability-owner .panel-band-title {
+  font-size: var(--component-type-label-size);
+}
+
+/* Overdue, Due soon and the other items are strips inside the owner's panel, each over its own rows. */
+.accountability-page .pinned-group {
+  margin: 0;
+}
+
+.accountability-page .pinned-group + .pinned-group {
+  border-top: 1px solid var(--component-card-border);
+}
+
+.accountability-page .pinned-group-heading {
+  gap: var(--space-sm);
+  margin: 0;
+  padding: var(--space-sm) var(--density-pad);
+  color: var(--component-title-text);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-small);
+  border-bottom: 1px solid var(--component-divider-border);
+}
+
+/* The group's icon in a small tinted circle, in the group's own colour; the heading says it in words too. */
+.accountability-page .pinned-group-heading .icon {
+  box-sizing: content-box;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin: 0;
+  padding: var(--space-xs);
+  color: var(--component-chip-ink-neutral);
+  background: var(--component-chip-tint-neutral);
+  border-radius: var(--radius-pill);
+}
+
+.accountability-page .pinned-group[data-group="overdue"] .pinned-group-heading .icon {
+  color: var(--component-chip-ink-bad);
+  background: var(--component-chip-tint-bad);
+}
+
+.accountability-page .pinned-group[data-group="due-soon"] .pinned-group-heading .icon {
+  color: var(--component-chip-ink-warn);
+  background: var(--component-chip-tint-warn);
+}
+
+/* Inside a panel a table has no frame of its own. */
+.accountability-owner .list-table-wrap,
+.accountability-board-table .list-table-wrap {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ----- The table: fixed column shares, compact rows, the tile and title on one centre line ----- */
+.accountability-table {
+  min-width: calc(var(--space-unit) * 80);
+  table-layout: fixed;
+}
+
+.accountability-col-item { width: 50%; }
+.accountability-col-owner { width: 18%; }
+.accountability-col-due { width: 20%; }
+.accountability-col-status { width: 12%; }
+
+.accountability-table thead th {
+  padding: var(--space-sm) var(--space-1);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  font-size: var(--component-type-label-size);
+}
+
+.accountability-table thead th:first-child,
+.accountability-table tbody th {
+  padding-left: var(--density-pad);
+}
+
+.accountability-table tbody th,
+.accountability-table tbody td {
+  height: auto;
+  padding-block: var(--space-sm);
+  font-size: var(--component-type-meta-size);
+  vertical-align: middle;
+}
+
+.accountability-table tbody tr:hover {
+  background: var(--component-table-header);
+}
+
+.accountability-table tbody td {
+  color: var(--color-text-muted);
+}
+
+.accountability-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.accountability-name .icon-tile {
+  flex: none;
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+}
+
+.accountability-name .icon-tile .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.accountability-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  min-width: 0;
+  color: var(--component-title-text);
+  font-size: var(--component-type-body-size);
+  line-height: var(--line-box-small);
+}
+
+.accountability-title a {
+  color: var(--component-title-text);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.accountability-title a:hover {
+  text-decoration: underline;
+}
+
+.accountability-owner-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+/* The initials are small beside a name in a row or on a card. */
+.accountability-owner-name .avatar {
+  flex: none;
+  width: calc(var(--size-icon) + var(--space-1));
+  height: calc(var(--size-icon) + var(--space-1));
+  font-size: var(--component-type-chip-size);
+  line-height: var(--line-box-chip);
+}
+
+/* A date and its mark sit on one centre line and keep together. */
+.accountability-page .register-marks {
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.accountability-table .register-marks {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+
+.accountability-table .register-marks .chip {
+  margin-right: 0;
+}
+
+.accountability-page .list-pager {
+  margin: 0;
+  font-size: var(--component-type-meta-size);
+}
+
+.accountability-page .list-pager .button-secondary,
+.accountability-page .board .button-secondary,
+.accountability-page .empty-state .button-secondary {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ----- The board table: one panel, its heading in a band ----- */
+.accountability-board-table {
+  padding: 0;
+  overflow: hidden;
+}
+
+.accountability-board-table .section-title-row {
+  margin: 0;
+  padding: var(--space-1) var(--density-pad);
+  background: var(--component-canvas-background);
+  border-bottom: 1px solid var(--component-card-border);
+}
+
+.accountability-board-table .section-title {
+  font-size: var(--component-type-label-size);
+}
+
+/* ----- The board: each column a panel with its name in a band and a line of its colour on top ----- */
+.accountability-page .board {
+  margin: 0;
+}
+
+.accountability-page .board-column {
+  gap: var(--space-sm);
+  padding: 0 0 var(--space-1);
+  overflow: hidden;
+  background: var(--component-canvas-background);
+  border-top: var(--size-accent-line) solid var(--component-chip-ink-neutral);
+}
+
+.accountability-page .board-column[data-column="in-progress"] { border-top-color: var(--component-selected-bar); }
+.accountability-page .board-column[data-column="overdue"] { border-top-color: var(--component-chip-ink-bad); }
+.accountability-page .board-column[data-column="closed"] { border-top-color: var(--component-chip-ink-good); }
+
+.accountability-page .board-heading {
+  padding: var(--space-1) var(--space-2);
+  background: var(--component-card-background);
+  border-bottom: 1px solid var(--component-card-border);
+  font-size: var(--component-type-label-size);
+  line-height: var(--line-box-heading);
+}
+
+.accountability-page .board-cards {
+  gap: var(--space-sm);
+  padding: 0 var(--space-1);
+}
+
+.accountability-page .board-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+}
+
+.accountability-page .board-empty p {
+  margin: 0;
+}
+
+.accountability-page .board-column > .button-secondary {
+  align-self: center;
+}
+
+.accountability-page .board-card {
+  gap: var(--space-xs);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2);
+  background: var(--component-card-background);
+}
+
+.accountability-page .board-card:hover {
+  border-color: var(--component-button-secondary-border);
+}
+
+/* The type strip: a small tile and the type word on one line. */
+.accountability-page .board-card .kind-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.accountability-page .board-card .icon-tile {
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+}
+
+.accountability-page .board-card .icon-tile .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.accountability-card-title {
+  margin: 0;
+  color: var(--component-title-text);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-small);
+}
+
+.accountability-card-title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.accountability-card-title a:hover {
+  text-decoration: underline;
+}
+
+.accountability-page .board-card .accountability-owner-name {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+}
+
+.accountability-card-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+}
+
+.accountability-page .callout {
+  margin: 0;
+}
+
+/* A phone keeps the full touch size for every control, and the filters line up two to a row. */
+@media (max-width: 767px) {
+  .accountability-page .list-pager .button-secondary,
+  .accountability-page .board .button-secondary,
+  .accountability-page .empty-state .button-secondary,
+  .accountability-controls .panel-band .button-secondary {
+    min-height: var(--size-touch);
+  }
+
+  .accountability-controls .toolbar > * {
+    flex: 1 1 calc(50% - var(--space-sm));
+    min-width: 0;
+  }
+
+  /* The stakeholder search needs the whole row for its field and button. */
+  .accountability-controls .toolbar > .risk-field-inline {
+    flex-basis: 100%;
+  }
+
+  .accountability-controls .risk-search input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .accountability-controls .filter-select select {
+    width: 100%;
+    max-width: none;
+  }
+
+  .accountability-controls .filter-select select,
+  .accountability-controls .risk-search input,
+  .accountability-controls .risk-search .button-secondary {
+    height: var(--size-touch);
+  }
+}

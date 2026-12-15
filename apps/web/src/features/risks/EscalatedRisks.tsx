@@ -1,6 +1,7 @@
 // The escalated risks (F-023 FR-012; UI-02, design-system.md 9): those the user may open, newest escalation first,
 // with the level, who escalated and when.
 import { useState } from "react";
+import { Icon } from "../../shared/components/Icon";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { formatDate } from "../../shared/format/date-time";
@@ -48,16 +49,23 @@ export function EscalatedRisks() {
   const cursor = cursors.at(-1);
   const read = useRegisterRead(`escalated-risks:${cursor ?? ""}`, () => client.listEscalatedRisks({ cursor }));
   return (
-    <section data-testid="escalated-risks" aria-label="Escalated risks">
+    <section data-testid="escalated-risks" className="register-list-page risk-register-page compact-tiles" aria-label="Escalated risks">
       <Page description="Risks escalated to ELT or Board, newest first." actions={<ListExport listId="escalated-risks" />}>
-        <InAppLink path={RISKS_PATH}>Back to all risks</InAppLink>
         <ReadStateView state={read.state} tryAgain={read.tryAgain}>
           {(page) => (
             <>
-              <h2 className="risk-heading">Escalated risks ({page.total})</h2>
               {!page.complete && <p role="status">{RISK_WORDS.mayNotBeComplete}</p>}
-              {page.rows.length === 0 ? <EmptyState text="No escalated risks" action={null} /> : (
-                <>
+              {/* One panel: the list's name and the way back in its band, the rows under it. */}
+              <div className="theme-card band-card risk-escalated-panel flush-table">
+                <div className="panel-band">
+                  <span className="panel-band-tile risk-escalated-tile" aria-hidden="true"><Icon name="risk" /></span>
+                  <div className="panel-band-heading">
+                    <p className="panel-band-area">Risks</p>
+                    <h2 className="panel-band-title">Escalated risks ({page.total})</h2>
+                  </div>
+                  <InAppLink path={RISKS_PATH} className="risk-escalated-link">Back to all risks</InAppLink>
+                </div>
+                {page.rows.length === 0 ? <EmptyState text="No escalated risks" action={null} /> : (
                   <div className="list-table-wrap">
                     <table className="list-table register-table">
                       <thead>
@@ -66,14 +74,16 @@ export function EscalatedRisks() {
                       <tbody>{page.rows.map((risk) => <Row key={risk.id} risk={risk} />)}</tbody>
                     </table>
                   </div>
-                  <ListPager
-                    words={showingWords(cursors.length + 1, page.pageSize, page.rows.length)}
-                    hasPrevious={cursors.length > 0}
-                    hasNext={page.nextCursor !== undefined}
-                    onPrevious={() => setCursors(cursors.slice(0, -1))}
-                    onNext={() => setCursors([...cursors, page.nextCursor!])}
-                  />
-                </>
+                )}
+              </div>
+              {page.rows.length > 0 && (
+                <ListPager
+                  words={showingWords(cursors.length + 1, page.pageSize, page.rows.length)}
+                  hasPrevious={cursors.length > 0}
+                  hasNext={page.nextCursor !== undefined}
+                  onPrevious={() => setCursors(cursors.slice(0, -1))}
+                  onNext={() => setCursors([...cursors, page.nextCursor!])}
+                />
               )}
             </>
           )}

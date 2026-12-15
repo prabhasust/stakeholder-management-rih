@@ -7,7 +7,7 @@ import type { Figure } from "./reports-client";
 
 export function OutstandingCommitmentsArea(props: AreaEmptyProps & { figures: readonly Figure[]; onOpen: OpenFigure }) {
   return (
-    <ChartCard {...props} title="Outstanding commitments" columns={["State", "Commitments"]} noun="commitment">
+    <ChartCard {...props} title="Outstanding commitments" icon="commitments" columns={["State", "Commitments"]} noun="commitment">
       <FigureBars figures={props.figures} noun="commitment" onOpen={props.onOpen} />
     </ChartCard>
   );

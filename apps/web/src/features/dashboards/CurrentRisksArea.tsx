@@ -7,7 +7,7 @@ import type { Figure } from "./reports-client";
 
 export function CurrentRisksArea(props: AreaEmptyProps & { figures: readonly Figure[]; onOpen: OpenFigure }) {
   return (
-    <ChartCard {...props} title="Current risks" columns={["Band", "Risks"]} noun="risk">
+    <ChartCard {...props} title="Current risks" icon="risks" columns={["Band", "Risks"]} noun="risk">
       <FigureBars figures={props.figures} noun="risk" onOpen={props.onOpen} />
     </ChartCard>
   );
