@@ -71,7 +71,7 @@ class GcsObjectStore(ObjectStore):
         self.bucket.blob(self.full_key(key)).upload_from_string(data)
 
     def put_file(self, key, path):
-        self.bucket.blob(self.full_key(key)).upload_from_filename(str(path))
+        self.bucket.blob(self.full_key(key)).upload_from_filename(str(path), timeout=600)
 
     def get_file(self, key, path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
