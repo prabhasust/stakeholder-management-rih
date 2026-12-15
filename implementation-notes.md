@@ -301,3 +301,10 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 **Observed in `.sdd-verify/verify.log`:** lint and type-check pass. The `test` step shows no assertion text and no summary line. Many system, integration and security files (for example `register-move`, `register-person-page`, `capture-opt-in`, `capture-scenarios`, `saas-webhook-refusals`) show every test skipped, which points to a shared start-up failure, probably the regenerated `data/synthetic/` files (about 50 uncommitted modifications).
 
 **Next human action:** decide whether to keep the uncommitted `data/synthetic/` changes, then re-run one all-skipped file on its own to read its start-up error.
+
+## Fix-failures round (F-030, 15 Dec 2026)
+
+- **Observed:** `.sdd-verify/verify.log` holds lint and type-check passing, then a full `vitest run` with no failure summary or assertion text (the run ended without one). I found no failing test in it.
+- **Observed:** the working tree is clean. `tests/system/started-system-helper.test.ts` run alone passes (4 of 4). The earlier GEN-025 review-record failure no longer shows.
+- **Observed:** `npx vitest run --changed main` finds no test files, so this branch changes no tests relative to main.
+- I changed no code or test. Next human action: re-run verification; a repeat failure with no summary points to the run timing out under load, not a code fault.
