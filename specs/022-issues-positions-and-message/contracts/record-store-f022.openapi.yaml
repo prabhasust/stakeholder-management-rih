@@ -13,12 +13,12 @@ info:
     400 or a 403 <x> is a column name or "not_allowed"; for a 409 it is a refusal reason, one of the values of
     x-srih-refusal-reasons below (data-model.md section 6). Auth: the signed-in user's delegated token (sandbox) or a
     run-bound mock token (simulated); the store judges every call as that user. Throttling is F-005's (429 with
-    Retry-After). New rules: RS-22 (the three actions). The same rules RS-20 to RS-26 are described in
+    Retry-After). New rules: RS-40 (the three actions). The same rules RS-38 to RS-44 (the plan numbered them RS-20 to RS-26; those were taken, T003) are described in
     record-store-delta.md. Plain create, update and read of the changed and new tables are F-005's operations with
     new columns (CR-F022-02, CR-F022-11) and need no overlay here.
     Every action writes its own srih_accesslogentry row in the same transaction (data-model.md section 1.7), under its
     own privilege; srih_actinguser is the caller. If that row cannot be written the whole call is undone and the reply
-    is 503 with the message "SRIH:RS-22:srih_accesslogentryid".
+    is 503 with the message "SRIH:RS-40:srih_accesslogentryid".
     [Confirm] (DEC-F022-05, before the first sandbox run): the bound-action address and replies against the vendor
     documentation; that the real store honours If-Match on a bound action; how a refused call is recorded when the
     plug-in rolls its transaction back; that a repeated call with the same LogRequestId returns the first reply.
@@ -50,7 +50,7 @@ paths:
       summary: Ask whether the position has an open version the caller cannot see, and whether it may be set aside (FR-033, FR-034).
       description: >-
         Order of checks: the caller must be able to open the position (404, the same body as a missing id); then must
-        hold the update right on it or be an S&E Lead (403 "SRIH:RS-22:not_allowed"); only then are the versions
+        hold the update right on it or be an S&E Lead (403 "SRIH:RS-40:not_allowed"); only then are the versions
         looked at. A caller with no right to change anything learns nothing. The hub calls it only for a position
         write by a caller who sees no open version, never on a page read. It returns no wording, number, author or
         title. OpenStatus is given only when VisibleToCaller is true. CanDiscardUnseen is true only for an S&E Lead
@@ -86,11 +86,11 @@ paths:
                   OpenStatus: {type: string, enum: [draft, in-review], x-data-class: general}
                   CanDiscardUnseen: {type: boolean, x-data-class: general}
         '400':
-          description: A LogDetail that holds positionEvent or breaks the published pattern ("SRIH:RS-22:srih_logdetail"); nothing is written.
+          description: A LogDetail that holds positionEvent or breaks the published pattern ("SRIH:RS-40:srih_logdetail"); nothing is written.
           content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
-        '401': {$ref: '#/components/responses/ODataError'}
+        '401': {$ref: '#/components/responses/Unauthorised'}
         '403':
-          description: No update right and not an S&E Lead ("SRIH:RS-22:not_allowed"). One entry with outcome refused.
+          description: No update right and not an S&E Lead ("SRIH:RS-40:not_allowed"). One entry with outcome refused.
           content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
         '404':
           description: The position is missing or the caller may not open it (one body for both). One entry with outcome refused, receipt scope.
@@ -98,7 +98,7 @@ paths:
         '429': {$ref: '#/components/responses/Throttled'}
         '503':
           description: >-
-            The log entry could not be written ("SRIH:RS-22:srih_accesslogentryid"): nothing answered; the connector
+            The log entry could not be written ("SRIH:RS-40:srih_accesslogentryid"): nothing answered; the connector
             maps it to log_unavailable. Any other 503 is unavailable.
           content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
   /srih_positions({id})/Microsoft.Dynamics.CRM.srih_DiscardOpenDraft:
@@ -140,14 +140,14 @@ paths:
                 required: [Discarded]
                 properties:
                   Discarded: {const: true, x-data-class: general}
-        '400': {description: 'LogDetail refused (SRIH:RS-22:srih_logdetail).', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
-        '401': {$ref: '#/components/responses/ODataError'}
-        '403': {description: 'SRIH:RS-22:not_allowed', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
+        '400': {description: 'LogDetail refused (SRIH:RS-40:srih_logdetail).', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
+        '401': {$ref: '#/components/responses/Unauthorised'}
+        '403': {description: 'SRIH:RS-40:not_allowed', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
         '404': {description: 'Missing, not visible, or never-approved (one body).', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
         '409': {$ref: '#/components/responses/Refused'}
-        '412': {$ref: '#/components/responses/ODataError'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '429': {$ref: '#/components/responses/Throttled'}
-        '503': {description: 'The log entry could not be written (SRIH:RS-22:srih_accesslogentryid) or the store is unavailable.', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
+        '503': {description: 'The log entry could not be written (SRIH:RS-40:srih_accesslogentryid) or the store is unavailable.', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
   /srih_positions({id})/Microsoft.Dynamics.CRM.srih_ChangePositionState:
     post:
       operationId: changePositionState
@@ -208,22 +208,23 @@ paths:
                   LogEntryId: {type: string, format: uuid, x-data-class: security}
         '400':
           description: >-
-            A missing or empty input for the Change ("SRIH:RS-22:srih_versionid", "srih_submissionnumber",
+            A missing or empty input for the Change ("SRIH:RS-40:srih_versionid", "srih_submissionnumber",
             "srih_comment" or "srih_approver"), or a LogDetail that holds positionEvent or breaks the pattern
-            ("SRIH:RS-22:srih_logdetail"). Nothing is written, no entry.
+            ("SRIH:RS-40:srih_logdetail"). Nothing is written, no entry.
           content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
-        '401': {$ref: '#/components/responses/ODataError'}
+        '401': {$ref: '#/components/responses/Unauthorised'}
         '403':
-          description: The caller lacks the right for this Change (no approve right for approve and return, no update right, not the owner for name-approver and return-to-draft). "SRIH:RS-22:not_allowed". One entry with outcome refused.
+          description: The caller lacks the right for this Change (no approve right for approve and return, no update right, not the owner for name-approver and return-to-draft). "SRIH:RS-40:not_allowed". One entry with outcome refused.
           content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}
         '404': {description: 'Missing or not visible (one body).', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
         '409': {$ref: '#/components/responses/Refused'}
-        '412': {$ref: '#/components/responses/ODataError'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
         '429': {$ref: '#/components/responses/Throttled'}
-        '503': {description: 'The log entry could not be written (SRIH:RS-22:srih_accesslogentryid): nothing changed; log_unavailable. Any other 503 is unavailable.', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
+        '503': {description: 'The log entry could not be written (SRIH:RS-40:srih_accesslogentryid): nothing changed; log_unavailable. Any other 503 is unavailable.', content: {application/json: {schema: {$ref: '#/components/schemas/RuleError'}}}}
 components:
-  # ClientRequestId (parameter), ODataError and Throttled (responses) come from F-005's file, into which this overlay
-  # is merged, and are not restated here (as F-006's overlay). A 412 is F-005's plain ODataError: stale If-Match,
+  # ClientRequestId (parameter), Unauthorised, PreconditionFailed and Throttled (responses) come from F-005's file, into
+  # which this overlay is merged, and are not restated here (as F-006's overlay). T-CTR-01 found that F-005 has no
+  # response named ODataError (its schema is of that name), so 401 and 412 now name the responses that exist. A 412 is F-005's plain ODataError: stale If-Match,
   # nothing changed, and the backend writes the entry with outcome failed.
   responses:
     Refused:
@@ -265,5 +266,5 @@ components:
             message:
               type: string
               maxLength: 2000
-              pattern: '^SRIH:RS-(2[1-6]):(own_draft|not_named_approver|approver_not_eligible|approver_is_self|approver_still_eligible|content_changed|stale_submission|version_open|version_in_review|version_locked|change_in_progress|not_retirable|retired|role_side_mismatch|new_version_needed)'
+              pattern: '^SRIH:RS-(39|4[0-4]):(own_draft|not_named_approver|approver_not_eligible|approver_is_self|approver_still_eligible|content_changed|stale_submission|version_open|version_in_review|version_locked|change_in_progress|not_retirable|retired|role_side_mismatch|new_version_needed)'
               x-data-class: general

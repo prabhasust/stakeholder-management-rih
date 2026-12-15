@@ -75,7 +75,9 @@
             "linkedInteractions": {"$ref": "#/$defs/ids"},
             "linkedPositions": {"$ref": "#/$defs/ids"},
             "reviewOverdue": {"type": "boolean"},
-            "stateOfPlayIssueIds": {"$ref": "#/$defs/ids"}
+            "stateOfPlayIssueIds": {"$ref": "#/$defs/ids"},
+            "currentVersionNumber": {"type": "integer", "minimum": 1, "maximum": 10000, "description": "Added in 1.1.0 (OI-F022-TASKS-02): the number of the current approved version."},
+            "nextReviewDate": {"type": "string", "format": "date", "description": "Added in 1.1.0 (OI-F022-TASKS-02): the position's next review date."}
           }
         },
         "action": {
@@ -85,6 +87,7 @@
           "properties": {
             "operationId": {"type": "string", "maxLength": 60},
             "inputRef": {"type": "string", "maxLength": 60, "description": "Generator-produced input for a (test) case."},
+            "identity": {"type": "string", "maxLength": 60, "description": "Added in 1.1.0 (OI-F022-TASKS-02): a service identity, instead of a seeded user, makes the call (FR-030 item 10)."},
             "expected": {"$ref": "#/$defs/outcome"}
           }
         },

@@ -45,6 +45,22 @@ export interface RecordFacts {
   parties?: readonly string[];
   /** F-035 CR-F035-02 B: on a row of an activity table, the hub user who wrote it; absent on a system entry. */
   actor?: string;
+  /**
+   * F-022 CR-F022-01 A: on a position version, every hub user who wrote it. The own-draft refusal bars each of them from
+   * approving it. Absent means no author is known, which bars nobody; the store's own rule (RS-40) bars them too.
+   */
+  authors?: readonly string[];
+  /** F-022 CR-F022-01 D: on an open version or a never-approved position, the hub users who may see it. Read by the audience step. */
+  audience?: readonly string[];
+  /** F-022 CR-F022-01 B: on a position version, the hub user the parent position names as approver. Absent means nobody, so nobody approves. */
+  namedApprover?: string;
+  /** F-022 CR-F022-01 H: on a position version, the status of the parent position (`never-approved`, `approved`, `retired`). */
+  positionStatus?: string;
+  /**
+   * F-022 CR-F022-01 E: on a position, true when a version is open that the caller cannot see (the store's `openVersionState`
+   * says so). Only a change is blocked by it, and only after the role right: a caller with no right is refused for that instead.
+   */
+  openVersionHidden?: boolean;
 }
 
 const KIND_OF_REMOVAL = { archived: "archive", "soft-deleted": "soft-delete" } as const;
@@ -52,6 +68,7 @@ const KIND_OF_REMOVAL = { archived: "archive", "soft-deleted": "soft-delete" } a
 /** The actions that would change a record; none of them is open to anyone on an internal person (F-014 FR-023). */
 const CHANGING_ACTIONS: readonly Action[] = ["create", "edit", "delete"];
 const PERSON_TABLE = "contact";
+const POSITION_TABLE = "srih_position";
 const RISK_TABLE = "srih_risk";
 const COMMITMENT_TABLE = "srih_commitment";
 const MIGRATION_TABLES: readonly string[] = ["srih_migrationbatch", "srih_migrationrow"];
@@ -72,13 +89,36 @@ export function refusal(reason: RefusalReason): Decision {
 }
 
 export function decideAction(user: UserAccess, action: Action, record: RecordFacts): Decision {
+  return decideWith(user, action, record, true);
+}
+
+/**
+ * F-022 CR-F022-01 B: whether the user may return a version to its author with a comment. It asks for the `approve` right as
+ * the named approver and has no own-draft step, so a named approver who also wrote the version may return it but not approve
+ * it. It is not an `Action`: a return is logged as action `approve`, and no value joins the published list (plan gate feedback 2).
+ */
+export function decideReturn(user: UserAccess, record: RecordFacts): Decision {
+  return decideWith(user, "approve", record, false);
+}
+
+/**
+ * F-022 CR-F022-01 H: a link to an issue or a position, or an issue-interaction row, is written as `edit` on its parent,
+ * or as part of `create` when the parent is being created in the same change. It has no right of its own.
+ */
+export function decideChildWrite(user: UserAccess, parent: RecordFacts, parentState: "parent-exists" | "parent-being-created"): Decision {
+  return decideAction(user, parentState === "parent-exists" ? "edit" : "create", parent);
+}
+
+function decideWith(user: UserAccess, action: Action, record: RecordFacts, askOwnDraft: boolean): Decision {
   if (user.roles.length === 0) return refusal("no_role");
   // F-018: decided before scope and level, so the answer never says anything about another user's row.
   if (isAnotherUsersRow(user, record)) return refusal("not_found");
   if (!canSee(user, record.scope, record.sensitivity)) return refusal(whyNotVisible(user, record));
   // F-016 CR-F016-02 A: a draft is its owner's alone; for anyone else it does not exist, whatever the role or action.
   if (isAnotherUsersDraft(user, record)) return refusal("not_found");
-  if (isOwnDraft(user, action, record)) return refusal("own_draft");
+  // F-022 CR-F022-01 D: an open version, and a never-approved position, are missing to a user outside their audience.
+  if (action !== "create" && isOutsideAudience(user, record)) return refusal("draft_audience");
+  if (askOwnDraft && isOwnDraft(user, action, record)) return refusal("own_draft");
   // F-014 CR-F014-04: the directory sync is the only writer of an internal person (ADR-F014-03), whatever the role.
   if (isDirectoryOwned(action, record)) return refusal("directory_owned");
   // F-025 CR-F025-01: an assessment is created by a current owner of its stakeholder and never changed or deleted.
@@ -92,7 +132,33 @@ export function decideAction(user: UserAccess, action: Action, record: RecordFac
   const granted = user.roles.some((role) => ROLE_RIGHTS[role][action]
     .filter((grant) => onlyCondition === undefined || grant.condition === onlyCondition)
     .some((grant) => grantApplies(grant, user, record)));
-  return granted ? { allowed: true, receipt: "action" } : refusal("action_not_allowed");
+  if (!granted) return refusal("action_not_allowed");
+  // F-022 CR-F022-01 E: the open-version block comes after the role right, so a caller who may change nothing is told 403
+  // and never learns that a hidden change is in progress.
+  if (isBlockedByOpenVersion(action, record)) return refusal("change_in_progress");
+  return { allowed: true, receipt: "action" };
+}
+
+/** F-022 CR-F022-01 E: a change to a position or a version while a version the caller cannot see is open. */
+export function isBlockedByOpenVersion(action: Action, record: RecordFacts): boolean {
+  return record.openVersionHidden === true && CHANGING_ACTIONS.includes(action) && POSITION_TABLES.includes(record.table);
+}
+
+/**
+ * F-022 CR-F022-01 D (ADR-F022-02): whether the record is one only its audience may see. That is a Draft or In review version,
+ * a Discarded version (nobody), and a never-approved position. The audience is the owner and the authors, and the named approver
+ * while the version is In review; the store works it out and the hub only reads it. An audience that is not known fails closed.
+ */
+export function isOutsideAudience(user: UserAccess, record: RecordFacts): boolean {
+  if (record.table === POSITION_VERSION_TABLE) {
+    if (record.status === "discarded") return true;
+    if (record.status !== "draft" && record.status !== "in-review") return false;
+  } else if (record.table === POSITION_TABLE) {
+    if (record.status !== "never-approved") return false;
+  } else {
+    return false;
+  }
+  return record.audience?.includes(user.hubUserId) !== true;
 }
 
 /**
@@ -159,9 +225,13 @@ export function isAnotherUsersDraft(user: UserAccess, record: RecordFacts): bool
   return record.isLink && record.linkedDraftOwner !== undefined && record.linkedDraftOwner !== user.hubUserId;
 }
 
-/** AM-03: an approver never approves a Position Version they submitted, whatever roles they hold (FR-005). */
+/**
+ * AM-03: nobody approves a Position Version they wrote, whatever roles they hold (FR-005). F-022 CR-F022-01 A: every author
+ * is barred, not only the one who submitted it; `submittedBy` still counts, so a row that names only a submitter is as safe as before.
+ */
 function isOwnDraft(user: UserAccess, action: Action, record: RecordFacts): boolean {
-  return action === "approve" && record.table === POSITION_VERSION_TABLE && record.submittedBy === user.hubUserId;
+  return action === "approve" && record.table === POSITION_VERSION_TABLE
+    && (record.submittedBy === user.hubUserId || record.authors?.includes(user.hubUserId) === true);
 }
 
 /** F-014 FR-023: a create, edit or delete of an internal person. Viewing one is decided as for any person. */
@@ -176,8 +246,9 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
     case "any": return true;
     case "own": return isOwn;
     case "owned-stakeholder": return isOwn && STAKEHOLDER_TABLES.includes(record.table);
-    case "in-review": return POSITION_TABLES.includes(record.table) && record.status === "in-review";
-    case "position-version": return record.table === POSITION_VERSION_TABLE;
+    // F-022 CR-F022-01 B: the approve right is the named approver's alone; nobody named means nobody approves.
+    case "named-approver": return record.table === POSITION_VERSION_TABLE && record.namedApprover !== undefined && record.namedApprover === user.hubUserId;
+    case "not-position": return !POSITION_TABLES.includes(record.table);
     case "while-elevated": return true; // the mark was checked above; visibility already limits it to the elevation
     case "unverified-stakeholder": return STAKEHOLDER_TABLES.includes(record.table) && record.verified === false;
     case "risk-escalation": return record.table === RISK_TABLE;

@@ -15,7 +15,8 @@ import { TABLE_FIELDS, type TableName } from "../../../../packages/canonical-mod
 // F-014 CR-F014-06: `verified`, so only an unverified organisation or person can be confirmed.
 // F-016 CR-F016-02: `removal`, so a restore is decided by the kind that removed the interaction; `artefact`, so a link
 // to another user's draft can be found.
-const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy", "personType", "verified", "removal", "artefact"];
+// F-022 CR-F022-01 D: `authors` and `audience` (a version, and a never-approved position's audience), `approver` (a position's named approver).
+const FACT_FIELDS = ["scope", "sensitivity", "responsiblePerson", "status", "submittedBy", "personType", "verified", "removal", "artefact", "authors", "audience", "approver", "position"];
 
 /** The store's own table name (`srih_interaction`), which the access model's tables are keyed by. */
 export function storeTableOf(table: TableName): string {
@@ -75,7 +76,28 @@ export function factsOf(table: TableName, record: RecordFields, linkedDraftOwner
     verified: typeof record.verified === "boolean" ? record.verified : undefined,
     removal: record.removal === "archived" || record.removal === "soft-deleted" ? record.removal : undefined,
     linkedDraftOwner,
+    // F-022: lists of hub user ids; anything else is "not known", which bars nobody and grants nothing.
+    authors: idsOf(record.authors),
+    audience: idsOf(record.audience),
+    // A position row names its approver in `approver`; a version takes it from its parent (versionFactsOf).
+    namedApprover: table === "position" ? text(record.approver) : undefined,
   };
+}
+
+function idsOf(value: unknown): readonly string[] | undefined {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string") ? (value as string[]) : undefined;
+}
+
+/**
+ * F-022 CR-F022-01 H: the facts of a position version. A version has no owner of its own, so every decision on it takes the
+ * owner, the named approver and the position's status from the parent position, read as the caller (a parent the caller
+ * cannot read means the version is not found, which the caller of this function decides before getting here). The version
+ * keeps its own scope, level, status, authors and audience.
+ */
+export function versionFactsOf(version: RecordFields, parent: RecordFields): RecordFacts {
+  const own = factsOf("position-version", version);
+  const text = (value: unknown) => (typeof value === "string" ? value : undefined);
+  return { ...own, responsiblePerson: text(parent.responsiblePerson), namedApprover: text(parent.approver), positionStatus: text(parent.status), hasParent: true };
 }
 
 /** The same facts with the owners of the stakeholders an interaction is linked to (CR-F016-02 C), read as the user. */

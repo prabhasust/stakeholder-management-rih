@@ -77,6 +77,14 @@ const RULES: MockRule[] = [
   // F-015 CR-F015-03 A and B. RS-31 is the next free id after F-020's RS-28 and the RS-29 and RS-30 that F-033 and F-035
   // take (it was RS-21, which F-023's and F-018's rules also carry).
   { ruleId: "RS-31", summary: "A role suggestion (srih_aisuggestions with srih_suggestedperson) takes the stricter access of its target record and that person, set by the store on create; a create with field roles and no person is refused, the person and the target never change, and once srih_action is set the action, user and time never change (400 naming the column). The scope change re-sets every suggestion whose target or person moves." },
+  // F-022 CR-F022-03. The plan named these RS-20 to RS-26; those ids were taken, so the mock and the contract files use RS-38 to RS-44 (T003).
+  { ruleId: "RS-38", summary: "An open position version (Draft, In review) and a never-approved position are seen only by their audience, which the store sets: the owner and authors, and the named approver while In review. A Discarded version is seen by nobody. Outside the audience a row is as missing (404, left out of lists, search, the change feed and the change history)." },
+  { ruleId: "RS-39", summary: "Only the plain writes of data-model 2.1 and 2.2, and only the columns named there: a store-set column is refused naming the column (400), an edit of a version that is not a Draft is 409 version_locked, a write to a retired position is 409 retired, a caller with no update right is 403. A refused plain write leaves one refused access log entry." },
+  { ruleId: "RS-40", summary: "The three bound actions srih_PositionOpenVersionState, srih_DiscardOpenDraft and srih_ChangePositionState: each judges the call, writes its changes and its own access log entry together or nothing (503 srih_accesslogentryid), refuses with 409 and one of the published reasons, and sets positionEvent itself." },
+  { ruleId: "RS-41", summary: "While a position has an open version, a change to the position, a link to it, a new version and a scope change are accepted from that version's audience only; anyone else gets 409 change_in_progress." },
+  { ruleId: "RS-42", summary: "A position has at most one open version (409 version_open), and a new version's number is the count of approved versions plus one (400 srih_versionnumber)." },
+  { ruleId: "RS-43", summary: "A row of srih_issueinteractions is one for each issue and interaction pair, takes the shared scope and the stricter level of its two ends, is returned only to a caller who may open both, and is never changed or deleted (403)." },
+  { ruleId: "RS-44", summary: "A row of srih_positionreturns (a return reason) is created only inside srih_ChangePositionState; no signed-in user lists, reads, creates, changes or deletes one (403)." },
 ];
 
 // Copied from mock-specification.md section 6, so a reader of the running mock sees the same list.

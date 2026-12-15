@@ -12,6 +12,9 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_issue: "business",
   srih_position: "business",
   srih_positionversion: "business",
+  // F-022 CR-F022-11: the relation of an issue to an interaction. srih_positionreturn has no class on purpose: a table
+  // without a class grants nothing (fail closed), so no signed-in user reads a return comment.
+  srih_issueinteraction: "business",
   srih_commitment: "business",
   // F-021 CR-F021-02 part B: without a class a table grants nothing (P7), so the history could not be read.
   srih_commitmenthistory: "business",

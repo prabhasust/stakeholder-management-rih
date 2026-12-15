@@ -69,6 +69,8 @@ const KIND_CLASS: Record<string, KindClass> = {
   srih_riskescalations: "business", srih_escalationevents: "business", srih_riskrelations: "business",
   // F-021 (CR-F021-02): a commitment's history is a business record, as the commitment is.
   srih_commitmenthistories: "business",
+  // F-022 (RS-43): an issue and interaction pair is a business record, as the issue is.
+  srih_issueinteractions: "business",
   // F-024: a document's links and history are business records, as the document is.
   srih_documentlinks: "business", srih_documenthistories: "business",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
@@ -109,14 +111,16 @@ const FIELD_PREFIX: Record<string, string> = {
   srih_commitmenthistories: "commitmentHistory", srih_documentlinks: "documentLink", srih_documenthistories: "documentHistory",
   // F-035: the feed's tables.
   srih_activities: "activity", srih_follows: "follow", srih_mentions: "mention", srih_notedmarks: "notedMark",
-  srih_aisuggestions: "aiSuggestion",
+  srih_aisuggestions: "aiSuggestion", srih_issueinteractions: "issueInteraction",
 };
 
 // ---------------------------------------------------------------------------------------------
 // Data-model section 3: what each role grants, as data (one row per grant; a qualifier narrows a grant)
 
-interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review" | "unverified-stakeholder"; kinds?: readonly string[] }
-const grant = (action: Action, kindClass: KindClass, qualifier: Grant["qualifier"] = "none", kinds?: readonly string[]): Grant => ({ action, kindClass, qualifier, kinds });
+// `notKinds` (F-022 CR-F022-01 C): a grant that covers a class except the kinds listed, as the relationship owner's create does.
+interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review" | "unverified-stakeholder"; kinds?: readonly string[]; notKinds?: readonly string[] }
+const grant = (action: Action, kindClass: KindClass, qualifier: Grant["qualifier"] = "none", kinds?: readonly string[], notKinds?: readonly string[]): Grant => ({ action, kindClass, qualifier, kinds, notKinds });
+const POSITION_KINDS = ["srih_positions", "srih_positionversions"] as const;
 
 const VIEW_BUSINESS_AND_CONFIGURATION = [grant("view", "business"), grant("view", "configuration")];
 const BUSINESS_EDITOR = ["create", "edit", "export", "delete"].map((action) => grant(action as Action, "business"));
@@ -126,12 +130,14 @@ const ROLE_GRANTS: Record<string, readonly Grant[]> = {
   // F-033 CR-F033-02 E: the engager's export is from an own saved view, and none exists until F-027, so the engager has no export grant.
   // F-016 CR-F016-02 C: an interaction the relationship owner is responsible for (DEC-F016-07); the grant for an
   // interaction linked to a stakeholder they own needs facts a key row cannot hold, so the link cases are F-016's tests.
-  relationship_owner: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business"), grant("edit", "business", "owned-stakeholder", ["accounts", "contacts"]),
+  // F-022 CR-F022-01 C: a relationship owner creates no position and no position version.
+  relationship_owner: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business", "none", undefined, POSITION_KINDS), grant("edit", "business", "owned-stakeholder", ["accounts", "contacts"]),
     grant("edit", "business", "own", ["srih_interactions"]), grant("export", "business")],
   // F-023 CR-F023-02: the S&E lead's one approve right is escalating or clearing a risk.
   se_lead: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR, grant("approve", "business", "none", ["srih_risks"])],
-  approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("edit", "business", "in-review", ["srih_positions", "srih_positionversions"]),
-    grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
+  // F-022 CR-F022-01 B: the approver no longer edits an In review position or version. The approve right is the named approver's:
+  // the key's allowed row is the case where the user is named, and a test shapes the record so (recordFor in access-role-matrix).
+  approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
   data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR,
     grant("approve", "business", "unverified-stakeholder", ["accounts", "contacts"])],
   executive: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("export", "business")],
@@ -148,7 +154,7 @@ const ACTIONS: readonly Action[] = ["view", "create", "edit", "approve", "export
 function grantsOf(user: SeededHubUserEntry, action: Action, kind: string): Grant[] {
   const kindClass = classOf(kind);
   return user.roles.flatMap((role) => ROLE_GRANTS[role] ?? [])
-    .filter((candidate) => candidate.action === action && candidate.kindClass === kindClass && (!candidate.kinds || candidate.kinds.includes(kind)));
+    .filter((candidate) => candidate.action === action && candidate.kindClass === kindClass && (!candidate.kinds || candidate.kinds.includes(kind)) && !candidate.notKinds?.includes(kind));
 }
 
 /** The rows for one user, action and kind: an allowed row per way it is granted, and the refusal beside a narrowed grant. */

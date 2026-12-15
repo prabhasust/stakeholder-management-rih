@@ -117,6 +117,8 @@ const KIND_CODES = {
   // the F-034 base merge) and its pack kind.
   "ai-suggestion": { prefix: "AIS", guid: "0023" },
   "measure-result": { prefix: "MSR", guid: "0024" },
+  // F-022 (T022): the relation of an issue to an interaction (CR-F022-11). 0030 is clear of every code above and of those staged elsewhere.
+  "issue-interaction": { prefix: "IIN", guid: "0030" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -134,7 +136,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
   activity: "srih_activities", follow: "srih_follows", mention: "srih_mentions", "noted-mark": "srih_notedmarks",
   "interaction-type": "srih_interactiontypes", "rating-value": "srih_ratingvalues", "weekly-activity": "srih_weeklyactivities",
-  "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults",
+  "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults", "issue-interaction": "srih_issueinteractions",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -150,7 +152,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
   activity: "srih_activityid", follow: "srih_followid", mention: "srih_mentionid", "noted-mark": "srih_notedmarkid",
   "interaction-type": "srih_interactiontypeid", "rating-value": "srih_ratingvalueid", "weekly-activity": "srih_weeklyactivityid",
-  "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid",
+  "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid", "issue-interaction": "srih_issueinteractionid",
 };
 
 function rowId(kind: HubKind, number: number): string {
@@ -376,14 +378,22 @@ function createCombinationItems(combination: Combination, people: readonly Recor
     ...responsibleColumn(owner),
   }, placement, "sensitive"));
 
+  // F-022 (T023, CR-F022-08; data-model.md section 8): every placeholder position is a position statement. Position 2 is the
+  // one that is approved, with its first version approved and locked (a position holds at most one open version, RS-24, and
+  // position 2's other version is the Draft of the own-draft case). The others are never approved, with their owner as audience.
+  const isApprovedPosition = n === 2;
   items.push(makeItem("position", n, {
-    srih_title: `Synthetic position ${code}`, srih_positiontype: "policy", srih_status: "draft", srih_nextreviewdate: "2027-03-01",
+    srih_title: `Synthetic position ${code}`, srih_positiontype: "position-statement", srih_status: isApprovedPosition ? "approved" : "never-approved",
+    srih_nextreviewdate: "2027-03-01", srih_audience: isApprovedPosition ? [] : [owner.hubUserId],
+    ...(isApprovedPosition ? { _srih_currentapprovedversion_value: rowId("position-version", n) } : {}),
     ...responsibleColumn(owner),
   }, placement, "general"));
 
   items.push(makeItem("position-version", n, {
-    _srih_position_value: rowId("position", n), srih_versionnumber: 1, srih_status: "draft", srih_locked: false,
+    _srih_position_value: rowId("position", n), srih_versionnumber: 1, srih_status: isApprovedPosition ? "approved" : "draft", srih_locked: isApprovedPosition,
     srih_body: text(combination, "PVR", `Synthetic position wording ${code}.`),
+    srih_proposedtitle: `Synthetic position ${code}`, srih_proposedtype: "position-statement",
+    srih_authors: [owner.hubUserId], srih_audience: isApprovedPosition ? [] : [owner.hubUserId], srih_submissionnumber: isApprovedPosition ? 1 : 0,
   }, placement, "sensitive"));
 
   items.push(makeItem("risk", n, {
@@ -461,9 +471,13 @@ function createOtherResponsibleItems(people: readonly RecordPerson[]): PackItem[
 function createApproverDraftItem(people: readonly RecordPerson[]): PackItem {
   const combination = COMBINATIONS.find((candidate) => candidate.scope === "network" && candidate.sensitivity === "sensitive")!;
   const approver = firstOf(people.filter((person) => person.roles.includes("approver") && clearedTo(person, combination.scope, combination.sensitivity)), "approver network sensitive");
+  // F-022 (T023): a Draft authored by the seeded approver, who is not the owner; it is the Draft's audience's alone (owner and author).
+  const owner = ownerFor(combination.scope, people);
   return makeItem("position-version", COMBINATIONS.length + 1, {
     _srih_position_value: rowId("position", combination.index + 1), srih_versionnumber: 2, srih_status: "draft", srih_locked: false,
     srih_body: `Synthetic position wording, second draft ${combination.code}.`, _srih_submittedby_value: approver.hubUserId,
+    srih_proposedtitle: `Synthetic position ${combination.code}`, srih_proposedtype: "position-statement",
+    srih_authors: [approver.hubUserId], srih_audience: [...new Set([owner.hubUserId, approver.hubUserId])], srih_submissionnumber: 0,
   }, placementFor(combination, people), "sensitive");
 }
 

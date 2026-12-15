@@ -7,6 +7,7 @@ import type { SeededHubUser } from "../shared/persona";
 import { canSeeRow, isColumnHiddenFrom, isHiddenField } from "./access-rules";
 import { columnClass, RESTRICTED_CLASS } from "./columns";
 import { isAnotherUsersDraft } from "./draft-rule";
+import { isHiddenByAudience } from "./position-audience";
 import { accessOf, ARCHIVED_STATE, type RecordStore, type StoredRow } from "./store";
 
 export const MAX_SEARCH_RESULTS = 100;
@@ -21,7 +22,8 @@ const SEARCHED_COLUMNS: Record<string, string[]> = {
   contacts: ["firstname", "lastname", "fullname", "jobtitle", "srih_branch", "emailaddress1", "telephone1"],
   accounts: ["name"],
   srih_positions: ["srih_title"],
-  srih_positionversions: ["srih_body"],
+  // F-022: a version's wording and its proposed title, so a user in an open version's audience finds the position by either (RS-38).
+  srih_positionversions: ["srih_body", "srih_proposedtitle"],
 };
 
 // The one column a hit carries; the caller reads the record by id for anything more.
@@ -87,7 +89,8 @@ function matchesText(row: StoredRow, lowerCaseText: string): boolean {
 
 function isFindableBy(store: RecordStore, user: SeededHubUser, row: StoredRow): boolean {
   // RS-20 (F-016): another user's draft interaction is never found.
-  return row.columns.statecode !== ARCHIVED_STATE && canSeeRow(user, accessOf(row)) && !isAnotherUsersDraft(store, user, row);
+  // RS-38 (F-022): nor is an open position version outside its audience, or a never-approved position outside its own.
+  return row.columns.statecode !== ARCHIVED_STATE && canSeeRow(user, accessOf(row)) && !isAnotherUsersDraft(store, user, row) && !isHiddenByAudience(store, user, row);
 }
 
 function hitFor(row: StoredRow, user: SeededHubUser, selectColumns: string[] | undefined): SearchHit {

@@ -143,6 +143,12 @@ function factsForOutcome(row: Outcome, user: SeededHubUserEntry): RecordFacts {
     // F-016 CR-F016-02 A: shaped as T-ACT-02 shapes it, a confirmed interaction, so the row is about the role's right.
     status: row.qualifier === "in-review" ? "in-review" : (row.kind === "srih_interactions" ? "confirmed" : "draft"),
     submittedBy: row.qualifier === "own-draft" ? user.hubUserId : OTHER_USER,
+    // F-022 CR-F022-01 A and B: the approve right is the named approver's, and every author is barred. The key's allowed row is the
+    // one where the user is named; its own-draft row is the one where the user is also an author.
+    ...(row.kind === "srih_positionversions" && row.action === "approve"
+      ? { namedApprover: user.hubUserId, authors: row.qualifier === "own-draft" ? [user.hubUserId] : [OTHER_USER] } : {}),
+    // An open version is seen by its audience (CR-F022-01 D); the key's rows are about the role's right, so the user is in it.
+    ...(row.kind === "srih_positionversions" ? { audience: [user.hubUserId] } : {}),
     // F-014 CR-F014-06: the data steward's confirm right is about an unverified stakeholder.
     ...(row.qualifier === "unverified-stakeholder" ? { verified: false } : {}),
     // F-016 CR-F016-02 B: the hub's `delete` of an interaction is its archive kind (access-changes `archiveRecord`).

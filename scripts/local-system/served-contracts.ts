@@ -80,6 +80,8 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml", reason: "Vendor interface: the Dataverse Web API slice that the record store connector calls." },
   { path: "specs/006-access-model/contracts/record-store-access.openapi.yaml", reason: "Vendor interface: F-006's overlay on the Dataverse Web API slice, called by the connector." },
   { path: "specs/016-interaction-history/contracts/record-store-hidden-links.openapi.yaml", reason: "Vendor interface: F-016's overlay on the Dataverse Web API slice, called by the connector (CR-F016-09)." },
+  { path: "specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml", reason: "F-022 doors are built in Phases 4 to 8 of its tasks; flipped to served at T064." },
+  { path: "specs/022-issues-positions-and-message/contracts/record-store-f022.openapi.yaml", reason: "Vendor interface: F-022's overlay on the Dataverse Web API slice (the three position actions), called by the connector and copied by the records mock." },
   { path: "specs/007-document-store-connector/contracts/document-store-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph slice that the document store connector calls." },
   { path: "specs/019-assistant-connector-and-ai/contracts/assistant-copilot-studio.openapi.yaml", reason: "Vendor interface: the Copilot Studio conversation slice that the assistant connector calls; the assistant mock copies it." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml", reason: "Mock contract: stands in for the audit and labels service." },

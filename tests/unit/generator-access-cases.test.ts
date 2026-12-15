@@ -90,8 +90,9 @@ function caseCounts(pack: Pack): Array<{ name: string; atLeast: number; found: n
   cases.push({ name: "101 logged records in one list", atLeast: 101, found: Math.max(0, ...cellSizes.values()) });
   // Exactly the bulk read the pack scripts: the 101 bulk issues plus F-050's two (pack 2.7.0) and F-026's retail-facing
   // accountability issue (pack 2.18.0), so 104. An equality again, so a pack that grows or shrinks the bulk read changes this
-  // number on purpose (T043 undoes the `>= 101` loosening).
-  cases.push({ name: "104-record read in the scripted events", atLeast: 1, found: pack.expectedLogEntries.filter((entry) => entry.action === "read" && entry.recordCount === 104).length });
+  // number on purpose (T043 undoes the `>= 101` loosening). F-022 (pack 2.31.0) adds three open retail-facing issues this reader may
+  // open (ML-105, ML-106 and ML-110 of its plan; the restricted retail-facing one, ML-107, is not readable by them), so 107.
+  cases.push({ name: "107-record read in the scripted events", atLeast: 1, found: pack.expectedLogEntries.filter((entry) => entry.action === "read" && entry.recordCount === 107).length });
   const documentIds = new Set(records.filter((record) => entitySetOf(record) === "srih_documents").map((record) => String(record.mockSeedForm.srih_documentid)));
   cases.push({ name: "record with a linked Document", atLeast: 1, found: records.filter((record) => entitySetOf(record) === "srih_links" && documentIds.has(String(record.mockSeedForm._srih_artefact_value))).length });
   return cases;

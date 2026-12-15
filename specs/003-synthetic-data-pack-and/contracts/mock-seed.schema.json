@@ -27,7 +27,7 @@
           "namesPersonInPack": {"type": "boolean"},
           "promptTemplateId": {"type": "string", "pattern": "^PROMPT-[0-9]{3}$"},
           "permissionPack": {"type": "boolean"},
-          "plantIds": {"type": "array", "maxItems": 20, "uniqueItems": true, "items": {"type": "string", "pattern": "^(CANARY-[A-Z0-9-]+|TRAP-[0-9]{3}|FILTER-[0-9]{3}|ACCESS-[0-9]{3}|WRITE-[0-9]{3})$"}},
+          "plantIds": {"type": "array", "maxItems": 20, "uniqueItems": true, "items": {"type": "string", "pattern": "^(CANARY-[A-Z0-9-]+|TRAP-[0-9]{3}|TRAP-F022-[0-9]{2}|FILTER-[0-9]{3}|ACCESS-[0-9]{3}|WRITE-[0-9]{3})$"}},
           "answerParts": {"type": "array", "maxItems": 50, "items": {"$ref": "#/$defs/answerPart"}}
         }
       }
@@ -101,7 +101,7 @@
       "additionalProperties": false,
       "required": ["partId", "text", "sources"],
       "properties": {
-        "partId": {"type": "string", "pattern": "^Q-[0-9]{3}-P[0-9]{2}$"},
+        "partId": {"type": "string", "pattern": "^(Q-[0-9]{3}|AQ-F022-0[1-8])-P[0-9]{2}$"},
         "text": {"type": "string", "minLength": 1, "maxLength": 2000},
         "sources": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"$ref": "#/$defs/answerSource"}}
       }

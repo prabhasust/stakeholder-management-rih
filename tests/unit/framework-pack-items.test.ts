@@ -114,7 +114,10 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     const withRoleLens = builtLocalPack().pack.items;
     const roleLensItems = roleLensItemsAtEnd(withRoleLens);
     expect(roleLensItems.map((item) => item.itemId)).toEqual([...roleLensItemIds()]);
-    const allBuiltItems = withRoleLens.slice(0, withRoleLens.length - roleLensItems.length).filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId));
+    const allBuiltItems = withRoleLens.slice(0, withRoleLens.length - roleLensItems.length).filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId))
+      // F-022 (merged after F-015's base) puts its issue, position and interaction items (PACK-xxx-60001 and up) after F-035's and
+      // before the role lens items, which stay last (tests/support/f015-role-lens-rows.ts); they are set aside the same way.
+      .filter((item) => !/^PACK-[A-Z]{3}-6\d{4}$/.test(item.itemId));
     let f035Count = 0;
     while (isActivityRow(allBuiltItems[allBuiltItems.length - 1 - f035Count])) f035Count += 1;
     expect(f035Count, "F-035's activity items are the last items").toBeGreaterThan(0);

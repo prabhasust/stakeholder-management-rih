@@ -489,7 +489,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: '#/components/schemas/OwnerRequest'}
+            schema: {$ref: '#/components/schemas/PositionOwnerRequest'}
       responses: *positionWriteResponses
   /api/v1/positions/{id}/retire:
     parameters:
@@ -524,6 +524,7 @@ paths:
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
       responses: *positionWriteResponses
   /api/v1/positions/{id}/versions:
     parameters:
@@ -1074,7 +1075,7 @@ components:
       required: [approver]
       properties:
         approver: {type: string, format: uuid, description: A hub user id., x-data-class: general-personal}
-    OwnerRequest:
+    PositionOwnerRequest:
       type: object
       additionalProperties: false
       required: [owner]

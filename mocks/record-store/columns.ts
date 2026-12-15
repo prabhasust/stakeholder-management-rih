@@ -176,6 +176,11 @@ export function tableNameOfEntitySet(entitySet: string): string | undefined {
   return schemaName?.replace(/(?<!^)([A-Z])/g, "-$1").toLowerCase();
 }
 
+/** The store's own table name of an entity set (`srih_positions` is `srih_position`), as an access log entry names the table. */
+export function logicalNameOfEntitySet(entitySet: string): string {
+  return entitySet.endsWith("ies") ? `${entitySet.slice(0, -3)}y` : entitySet.slice(0, -1);
+}
+
 /**
  * The canonical field name of a column with its table, as `access.hiddenFields` names fields (`srih_notes` of
  * `srih_interactions` is `interaction.notes`), or nothing for a column the contract gives no canonical name.

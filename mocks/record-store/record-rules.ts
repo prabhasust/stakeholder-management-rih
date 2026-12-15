@@ -24,6 +24,8 @@ const SETTING_INTERACTION_TYPES = "interaction.types";
 // Also read by the scope-change action (RS-14), which re-sets a record's children.
 export const PARENT_COLUMN: Record<string, string> = {
   srih_positionversions: "srih_position@odata.bind",
+  // F-022 CR-F022-11 (RS-44): a return reason takes its position's scope and level, and moves with it.
+  srih_positionreturns: "srih_position@odata.bind",
   srih_briefingsources: "srih_briefingpack@odata.bind",
   srih_migrationrows: "srih_migrationbatch@odata.bind",
   srih_relationshipassignments: "srih_stakeholder@odata.bind",
@@ -214,8 +216,10 @@ function expectedAccess(context: OperationContext, entitySet: string, body: Colu
   if (rule === "reference") return { scope: "hub-wide", sensitivity: "general" };
   // F-008's four tables: only a user cleared to restricted reads them (CR-F008-03; the compliance reviewer reads).
   if (rule === "security") return { scope: "hub-wide", sensitivity: "restricted" };
-  if (rule === "link-stricter") {
-    const parents = ["srih_person@odata.bind", "srih_artefact@odata.bind"].map((column) => ({ column, target: targetOf(body[column]) }));
+  // F-022 (RS-43): an issue-interaction row spans its issue and its interaction as a link spans its person and its artefact.
+  if (rule === "link-stricter" || rule.startsWith("pair-stricter")) {
+    const ends = rule === "link-stricter" ? ["srih_person@odata.bind", "srih_artefact@odata.bind"] : ["srih_issue@odata.bind", "srih_interaction@odata.bind"];
+    const parents = ends.map((column) => ({ column, target: targetOf(body[column]) }));
     if (parents.some((parent) => !parent.target)) return undefined;
     const rows = parents.map((parent) => ({ column: parent.column, row: findVisibleRow(context, parent.target!.entitySet, parent.target!.id) }));
     const missing = rows.find((entry) => !entry.row);
@@ -296,7 +300,7 @@ function checkSuggestionUnchanged(row: StoredRow, body: ColumnValues): Reply | u
 
 function applyScopeRule(context: OperationContext, entitySet: string, body: ColumnValues): RuleOutcome {
   const rule = scopeRuleOf(entitySet);
-  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("suggestion-stricter") ? "RS-31" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
+  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("pair-stricter") ? "RS-43" : rule.startsWith("suggestion-stricter") ? "RS-31" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
   if (rule === "no-parent") {
     for (const column of ["srih_scope", "srih_sensitivity"]) {
       if (body[column] === undefined) return { refusal: ruleRefusal(ruleId, column, "A value is required when the record is created."), body };

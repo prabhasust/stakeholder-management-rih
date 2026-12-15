@@ -59,6 +59,7 @@ export const SOURCE_WORDS = {
   email: "Original email",
   "calendar-event": "Original meeting",
   note: "Your notes",
+  "onenote-page": "Original OneNote page",
 } as const;
 
 export const MARK_WORDS: Record<string, string> = {

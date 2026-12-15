@@ -187,6 +187,7 @@ export class RecordStore {
   private readonly faultFixtures: ColumnValues[] = [];
   private readonly unwritableTables = new Set<FailableTable>();
   private readonly seededIds = new Set<string>();
+  private readonly actionReplies = new Map<string, { status: number; body: unknown }>();
   // F-020 (RS-28e): the security events the log rules raised. Kept outside `snapshot`, so a refused write's event
   // stays when the change set it was in is put back.
   private readonly securityEventList: Array<{ rowId: string; ruleId: string; time: string }> = [];
@@ -277,13 +278,29 @@ export class RecordStore {
     const associations = this.associations.map((entry) => ({ ...entry }));
     const sequence = this.sequence;
     return () => {
+      // F-022: the access log is append-only, so an entry written inside the change set (the `refused` entry of a refused
+      // write, RS-39 and RS-41 to RS-44) stays when the change set is put back.
+      const log = this.tables.get(ACCESS_LOG_ENTITY_SET);
       this.tables.clear();
       for (const [name, rows] of tables) this.tables.set(name, rows);
+      if (log) this.tables.set(ACCESS_LOG_ENTITY_SET, log);
       this.deletions.length = lengths.deletions;
       this.auditTrail.length = lengths.auditTrail;
       this.associations.splice(0, this.associations.length, ...associations);
       this.sequence = sequence;
     };
+  }
+
+  /**
+   * F-022 (RS-40): the reply a store action gave to an accepted call, kept by the caller, the action and the LogRequestId, so a
+   * repeat of the same call gets the first reply and writes nothing more. Only an accepted call is kept.
+   */
+  public rememberActionReply(key: string, reply: { status: number; body: unknown }): void {
+    this.actionReplies.set(key, reply);
+  }
+
+  public actionReplyOf(key: string): { status: number; body: unknown } | undefined {
+    return this.actionReplies.get(key);
   }
 
   /** F-020 (RS-28e): one security event for a refused write. It holds the row id, the rule id and the time, never a value. */
