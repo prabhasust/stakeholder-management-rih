@@ -189,7 +189,7 @@ describe("a registered card", () => {
     await renderHome();
     await within(card("Due soon")).findByRole("link", { name: "Send the pack" });
     const facts = within(card("Due soon")).getByRole("region", { name: "About this record" });
-    const source = facts.querySelector("[data-trust-part='source'] .home-fact")!;
+    const source = facts.querySelector("[data-trust-part='source'] .short-fact")!;
     expect(source.getAttribute("title")).toBe("Entered in the hub");
     expect(within(source as HTMLElement).getByText("Entered in the hub").classList).toContain("visually-hidden");
     expect(facts.querySelector("[data-trust-part='who-can-see']")?.getAttribute("title")).toBe("Your team");

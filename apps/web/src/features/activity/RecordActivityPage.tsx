@@ -60,7 +60,9 @@ function RecordActivityList({ kind, id }: { kind: ActivityRecordKind; id: string
               </ol>
             )}
             {moreProblem !== undefined && <ErrorState message={problemMessage(moreProblem, "read").lines.join(" ")} />}
-            {last.nextCursor !== null && <SecondaryButton label="Show more" onClick={() => { void showMore(last.nextCursor as string); }} />}
+            {last.nextCursor !== null && (
+              <p className="feed-more"><SecondaryButton label="Show more" onClick={() => { void showMore(last.nextCursor as string); }} /></p>
+            )}
           </>
         );
       }}
