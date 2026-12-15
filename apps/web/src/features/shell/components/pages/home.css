@@ -105,11 +105,13 @@
   overflow: hidden;
 }
 
+/* A slim band (owner, 15 Dec 2026): the tile, the area word over the title, the count in the middle and the links on
+   the right, all on one band two lines high. */
 .home-block-header {
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  padding: var(--space-2) var(--density-pad);
+  align-items: center;
+  gap: var(--space-sm) var(--space-2);
+  padding: var(--space-1) var(--density-pad);
   background: var(--component-canvas-background);
   border-bottom: 1px solid var(--component-card-border);
 }
@@ -119,8 +121,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--size-tile);
-  height: var(--size-tile);
+  width: calc(var(--size-icon-large) + var(--space-2));
+  height: calc(var(--size-icon-large) + var(--space-2));
   color: var(--color-brand-onPrimary);
   background: var(--color-brand-primary);
   border-radius: var(--component-tile-radius);
@@ -133,7 +135,7 @@
 }
 
 .home-block-heading {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
 }
 
@@ -154,7 +156,9 @@
 }
 
 .home-block-meta {
-  margin-top: var(--space-xs);
+  flex: 1;
+  min-width: 0;
+  text-align: center;
 }
 
 .home-block-actions {
@@ -170,8 +174,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--size-tile);
-  height: var(--size-tile);
+  width: calc(var(--size-icon-large) + var(--space-2));
+  height: calc(var(--size-icon-large) + var(--space-2));
   padding: 0;
   color: var(--color-text-muted);
 }

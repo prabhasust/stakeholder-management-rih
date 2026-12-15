@@ -42,8 +42,9 @@ export function HomeBlock({ title, area, icon, entryCount, seeAll, testId, child
         <div className="home-block-heading">
           <p className="home-block-area">{area}</p>
           <h2 id={headingId} className="home-block-title">{title}</h2>
-          {count > 0 && <p className="home-block-meta">{countWords(count)}{hasMore && !open && ` · Showing ${FIRST_SHOWN}`}</p>}
         </div>
+        {/* The count sits in the middle of the band, between the title and the links, so the band stays two lines high. */}
+        <p className="home-block-meta">{count > 0 && <>{countWords(count)}{hasMore && !open && ` · Showing ${FIRST_SHOWN}`}</>}</p>
         <div className="home-block-actions">
           {seeAll !== undefined && count > 0 && <InAppLink path={seeAll.href}>{seeAll.words}</InAppLink>}
           {hasMore && (
