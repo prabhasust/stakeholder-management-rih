@@ -204,7 +204,7 @@ paths:
                 required: [PositionVersion, LogEntryId]
                 properties:
                   Version: {type: string, maxLength: 100, x-data-class: general, description: 'The version row''s new row version. Absent for retire and name-approver.'}
-                  PositionVersion: {type: string, maxLength: 100, x-data-class: general}
+                  PositionVersion: {type: string, maxLength: 100, x-data-class: general, description: 'The position row''s new row version after the change, for the next If-Match on the position. For retire and name-approver it is the only row version returned (they change the position row alone, so Version is absent); it is the value the caller sends as If-Match on the next retire or name-approver. For a version change it is the position row''s row version after the change (unchanged if the change did not write the position row).'}
                   LogEntryId: {type: string, format: uuid, x-data-class: security}
         '400':
           description: >-

@@ -96,7 +96,7 @@ CR-F022-04.
 | B6 contract for the three store actions (E12 B1) | `contracts/record-store-f022.openapi.yaml`; CR-F022-03 adds `vendor-errors.ts`, `failure.ts` (`reason`), `contract.ts`, mock routes; T-CON-06 |
 | E04 W1 to W9 | `nfr-verification-plan.md` (real-service steps, When and Owner columns, NFR-PERF-10 total, NFR-UX-10 review, NFR-DAT rows); T-A11Y-01 and T-KBD-01 list; T-SPEED-01 worst cases; T-CON-05 (log down, approval timeout); T-APR-05 setting case; WVR-PERF-01 file cited |
 | E09 W1 to W5 | `data-model.md` §9.3 (named person's review, DEC-F022-14), §9.2 (SAF-F022-01 defined), PA-1 AI path, §8 (Q-026, Q-032 changes), §9.1 AQ-F022-08 (injection trap) |
-| E12 W1 to W8 | `record-store-delta.md` §2 (retry per action), §3, §4 (a mode check per port operation; `getIssue`, `createIssue`, `linkToIssue` outside simulated mode answer 503); §1 (`x-data-class` per column; T-CTR-01); §5 (sandbox note); DEC-F022-05 list; architecture §15 S9; budgets for write doors |
+| E12 W1 to W8 | `record-store-delta.md` §2 (retry per action), §3, §4 (a mode check per port operation; `getIssue`, `createIssue`, `linkToIssue` outside simulated mode answer 503); §1 (`x-data-class` per column; T-CTR-01); §5 (sandbox note); DEC-F022-05 list; architecture section 31 S9; budgets for write doors |
 | E13 W-01 to W-06 | `record-store-delta.md` §4, §6 (lift condition); `privacy-assessment.md` (full D12); `ring-fencing-residency.md` §4 (REG-002, REG-006; refusal tests); T-REC-01 settings flip; WVR-002 covers F-022 |
 | E14 W1 to W9 | `cost-model.md` rewritten to D13; P14 below |
 | Decided (compliance owner) | PA-1, PA-4 / DEC-F022-12, SC-009 / R3, WVR-002: see the decisions table; Q7, Q8, A-09, DEC-F022-01, -03, -07, -09, -11 and the pack §5 readings accepted as stated |
@@ -161,7 +161,7 @@ catalogue control" is stated where the catalogue has none.
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Every FR, NFR and SC maps to a design element and a named test | "Requirement-to-design map"; `test-strategy.md` | PASS at G3; GTE-SPEC-02 at G4 |
 | P2 Readable by the pair | GTE-READ-01 | Small modules by concern (`lifecycle`, `viewer-status`, `approver-eligibility`; the store rules in one `position-actions.ts`); one message list; glossary names (issue, position, version, state of play, named approver) | Project Structure; `data-model.md` | PASS at plan; confirmed at G5 (E06) |
 | P3 Simplest approved solution (reuse rule) | No catalogue control | **Reused**: F-006 decide/read/change steps, problem format, access log, scope-change door and bound-action pattern; F-013 record-door conventions, `startSystem()`, cursor and page size; F-014 `If-Match`, change sets, `once` idempotency, `groupsOfNamedUser`, `HubUserRef`, linked records; F-050 components; F-043 `user.action`; F-048 generator, cast, reconcile; F-014 answer-key envelope; the review-period setting. **Defined for the first time**: issue and position enums, version fields, two tables, RS-20 to RS-26, `PositionStorePort`, problem type `refused` and its reasons, the access-log key `positionEvent` and its values, `decideReturn`, SCK-08, SAF-F022-01, `isOpenIssue`, `wording-to-use.ts`, `roles-of-links.ts`. **Changed through CRs**: CR-F022-01 to -11 | "Simplicity check"; `architecture/change-requests.md` | PASS (reviewed by E06 at G5) |
-| P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Web app → BFF → CON-08 only; no direct call; vendor names only in `connectors/record-store/` | "Integration decisions"; architecture §15 | PASS |
+| P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Web app → BFF → CON-08 only; no direct call; vendor names only in `connectors/record-store/` | "Integration decisions"; architecture section 31 | PASS |
 | P5 Contracts before implementation | GTE-ARCH-03 | `contracts/issues-positions-bff.openapi.yaml` (25 operations), **`record-store-f022.openapi.yaml` (the three store actions)**, `record-store-delta.md`, `message-library-answer-key.schema.json` (1.1.0), `issues-positions-ui.md` written before code | `contracts/` | Parse **passed** (**Observed** 2026-12-08). **Lint NOT RUN** (Spectral is not installed), so GTE-ARCH-03 is **not** marked passed (DEC-F022-06) |
 | P6 Identity and security by default | GTE-SEC-03 (G3); GTE-SEC-01, -02, -04 (G5) | Every read and write as the signed-in user, including the three store actions; **service identity use listed**: none new; F-006's create-only access-log writer records changes made by plain writes, and the store actions write their own entry (as F-006's scope change does). No secret in browser code; no Graph scope | `threat-model.md` | GTE-SEC-03: evidence ready for the security lead (decides) |
 | P7 One access rule on every surface | GTE-RF-01 | RS-20 in the store + F-006 `draft_audience` on every route; every new surface in the ring-fencing pack and probe (CR-F022-09); fail closed (an unreadable audience or status = not shown); kept replies only after a fresh decision | `ring-fencing-residency.md`; T-FENCE-01, T-DRF-01 to -08 | **Condition**: simulated early warning only (P18); real evidence in sandbox after DEC-F022-05 |
@@ -174,7 +174,7 @@ catalogue control" is stated where the catalogue has none.
 | P14 Cost is a design input | GTE-COST-01 | No new licence, service or AI usage; zeros stated with reasons; every line has its register ID and class (D13) | `cost-model.md` | PASS at plan; the cost owner reviews (E14) |
 | P15 Approved technology only | GTE-ARCH-04 | No new dependency | `package.json` unchanged | PASS |
 | P16 Client-neutral core | GTE-ARCH-02 | Review period is a setting; types and statuses are product values | `data-model.md` | PASS |
-| P17 Architecture artefacts current | No catalogue control | `docs/architecture/architecture.md` §15 (context, containers, boundaries, flows, eight sequences with failure paths, locations, rollback) | architecture §15 | PASS |
+| P17 Architecture artefacts current | No catalogue control | `docs/architecture/architecture.md` section 31 (context, containers, boundaries, flows, eight sequences with failure paths, locations, rollback) | architecture section 31 | PASS |
 | P18 Connector and mock for every backend | GTE-INT-01, -02, -03, -06 | CON-08 and the records mock change together (parity test T-CON-03); positions, versions, return reasons and the actions refused outside simulated mode until RS-20 to RS-24 and RS-26 exist in the real store, issue–interaction rows until RS-25 does (T-CON-04) | `contracts/record-store-delta.md` | PASS for simulated scope |
 | P19 Nothing leaves on its own | GTE-INT-04 | Nothing is sent; events only recorded for F-032 | — | PASS |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | Records only in Dataverse; no backend copy or cache | `data-model.md` | PASS |
@@ -347,8 +347,7 @@ Context and container views, trust boundaries B1 to B3, data flows and ten seque
 the owner's return; blocked change and blind discard; draft privacy on an existing route; create a position and start a
 new draft; showcase step 7; raise an issue from a meeting; link a position to an issue; **S9 an expired sign-in; S10 a
 connector retry and a refused change that is not retried**), each with its failure path: `docs/architecture/architecture.md`,
-section **"31. F-022 issues, positions and message library"**. Earlier drafts of this plan and the reviews call it
-"§15" (its number before the document was merged with others); "§15 S1 to S8" means sequences S1 to S8 of section 31.
+section **"31. F-022 issues, positions and message library"**. (Sections 15 of that document hold F-016 and F-023, not F-022.)
 
 ## Integration decisions
 
@@ -357,13 +356,13 @@ section **"31. F-022 issues, positions and message library"**. Earlier drafts of
 
 | Touchpoint | Target | Connector | Pattern | IA-01 row(s) that decided it | Mock exists? | Sandbox | Contract file | Sequence |
 |---|---|---|---|---|---|---|---|---|
-| Issues and links: list, search, read, create, update | SYS-006 | CON-08 | BFF + connector | "hub access rules applied to the result"; "Sensitive or higher, or ring-fenced"; "token audience other than the service" | Yes (records mock) | Evo-Sim, by a person | `issues-positions-bff.openapi.yaml`; F-005 store contract 1.4.0 (CR-F022-02) | §15 S4 |
-| Positions and versions: read, write, change sets | SYS-006 | CON-08 | BFF + connector | as above; "target throttles" | Yes (RS-20 to RS-24 added) | Evo-Sim, after DEC-F022-05 | as above; `record-store-delta.md` | §15 S1, S2, S5, S8 |
-| Position store actions (3) | SYS-006 | CON-08 (`PositionStorePort`) | BFF + connector | as above | Yes (RS-22, new `position-actions.ts`) | after DEC-F022-05 | **`record-store-f022.openapi.yaml`**; `record-store-delta.md` §2 | §15 S1, S2, S3, S9 |
-| Issue–interaction rows; return reasons | SYS-006 | CON-08 | BFF + connector | as above | Yes (RS-25, RS-26) | after DEC-F022-05 | `record-store-delta.md` §1, §3 | §15 S7, S2 |
-| Access-log entries (events) | SYS-006 | CON-08 (F-006 writer) | BFF + connector (unchanged) | "application-only permission" (F-006's create-only identity) | Yes | Evo-Sim | F-006 | §15 S1 |
-| Ask source check (SCK-08) | SYS-006 | CON-08 via F-019 | BFF + connector (unchanged path) | "hub access rules applied" | Yes | as F-019 | F-019 | §15 S4 |
-| Showcase step 7 | the hub itself | — (scenario engine calls the BFF) | simulated only | — (no external system) | n/a | none | F-043 | §15 S6 |
+| Issues and links: list, search, read, create, update | SYS-006 | CON-08 | BFF + connector | "hub access rules applied to the result"; "Sensitive or higher, or ring-fenced"; "token audience other than the service" | Yes (records mock) | Evo-Sim, by a person | `issues-positions-bff.openapi.yaml`; F-005 store contract 1.4.0 (CR-F022-02) | section 31 S4 |
+| Positions and versions: read, write, change sets | SYS-006 | CON-08 | BFF + connector | as above; "target throttles" | Yes (RS-20 to RS-24 added) | Evo-Sim, after DEC-F022-05 | as above; `record-store-delta.md` | section 31 S1, S2, S5, S8 |
+| Position store actions (3) | SYS-006 | CON-08 (`PositionStorePort`) | BFF + connector | as above | Yes (RS-22, new `position-actions.ts`) | after DEC-F022-05 | **`record-store-f022.openapi.yaml`**; `record-store-delta.md` §2 | section 31 S1, S2, S3, S9 |
+| Issue–interaction rows; return reasons | SYS-006 | CON-08 | BFF + connector | as above | Yes (RS-25, RS-26) | after DEC-F022-05 | `record-store-delta.md` §1, §3 | section 31 S7, S2 |
+| Access-log entries (events) | SYS-006 | CON-08 (F-006 writer) | BFF + connector (unchanged) | "application-only permission" (F-006's create-only identity) | Yes | Evo-Sim | F-006 | section 31 S1 |
+| Ask source check (SCK-08) | SYS-006 | CON-08 via F-019 | BFF + connector (unchanged path) | "hub access rules applied" | Yes | as F-019 | F-019 | section 31 S4 |
+| Showcase step 7 | the hub itself | — (scenario engine calls the BFF) | simulated only | — (no external system) | n/a | none | F-043 | section 31 S6 |
 
 ### Direct calls (NFR-INT-06)
 
