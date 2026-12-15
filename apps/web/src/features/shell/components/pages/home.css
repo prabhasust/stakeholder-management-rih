@@ -339,33 +339,6 @@
   background: var(--component-button-primary-background-dark);
 }
 
-/* Short facts (owner, 15 Dec 2026): an icon and one or two words each, in one wrapping line. The trust facts are one
-   compact group of icons; a word shows only where a record differs from the usual. */
-.home-trust {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-xs) var(--space-sm);
-}
-
-.home-fact,
-.home-fact-group {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  white-space: nowrap;
-}
-
-.home-fact .icon {
-  width: var(--size-icon);
-  height: var(--size-icon);
-  margin: 0;
-}
-
-.home-fact-quiet {
-  color: var(--color-text-muted);
-}
-
 /* The hero line: what features say about the user's week, such as "6 commitments due this week" (F-021, CR-F021-05). */
 .home-hero-line {
   margin: 0 0 var(--space-2);

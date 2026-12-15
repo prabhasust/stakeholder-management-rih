@@ -35,7 +35,7 @@ export function ReviewActionBar({ marked, onConfirm, confirmDisabled, onDiscard,
           {problem}
         </p>
       )}
-      {onConfirm && <p className="capture-note">{REVIEW_WORDS.nothingSaved}</p>}
+      {onConfirm && <p className="capture-note capture-action-note"><Icon name="lock" />{REVIEW_WORDS.nothingSaved}</p>}
       <div className="capture-action-buttons">
         {marked ? <>{discard}{reviewSource}</> : <>{reviewSource}{discard}</>}
         {onConfirm && <ConfirmButton label={REVIEW_WORDS.confirm} onClick={onConfirm} disabled={busy || confirmDisabled} />}

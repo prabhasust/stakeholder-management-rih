@@ -5,7 +5,6 @@
 // A draft commitment is not shown here: it needs a due date and an owner, so it has its own controls (`DraftCommitmentCallout`, T054).
 import { useEffect, useRef, useState } from "react";
 import { AiLabel } from "../../../shared/components/AiLabel";
-import { SecondaryButton } from "../../../shared/components/SecondaryButton";
 import type { Choice } from "../../../shared/theme-components/form-fields";
 import type { ProposedValue } from "../capture-client";
 import { AI_WORDS } from "./ai-capture-messages";
@@ -80,24 +79,31 @@ export function ValueDecision({ shown, kind, words, decision, roleChoices, onDec
   }
 
   const wordsText = <span data-testid="ai-words">{words}</span>;
+  // The button of the decision taken looks chosen, beside the mark that says it in words.
+  const chosen = (state: Decision["state"]) => `capture-ai-action${decision?.state === state ? " is-chosen" : ""}`;
+  // One row (owner, 15 Dec 2026): the value and its mark on the left, the three small joined buttons on the right.
   return (
-    <>
-      {decision === undefined
-        ? <AiLabel isConfirmed={false} words={AI_WORDS.suggested} tagTestId="ai-label">{wordsText}</AiLabel>
-        : <>{wordsText}{" "}<span className="chip" data-testid="ai-mark">{AI_WORDS.decided[decision.state]}</span></>}
+    <div className="capture-ai-row">
+      <div className="capture-ai-words">
+        {decision === undefined
+          ? <AiLabel isConfirmed={false} words={AI_WORDS.suggested} tagTestId="ai-label">{wordsText}</AiLabel>
+          : <>{wordsText}{" "}<span className={`chip capture-ai-mark capture-ai-mark-${decision.state}`} data-testid="ai-mark">{AI_WORDS.decided[decision.state]}</span></>}
+      </div>
       {editing ? (
-        <span className="capture-ai-edit">
+        <div className="capture-ai-edit">
           <EditControl shown={shown} name={`${AI_WORDS.edit} ${kind.toLowerCase()}`} value={draft} onChange={setDraft} roleChoices={roleChoices} />
-          <SecondaryButton label={AI_WORDS.saveEdit} disabled={!canSave} onClick={saveEdit} />
-          <SecondaryButton label="Cancel" onClick={() => setEditing(false)} />
-        </span>
+          <div className="capture-ai-decide">
+            <button type="button" className="capture-ai-action capture-ai-action-strong" disabled={!canSave} onClick={saveEdit}>{AI_WORDS.saveEdit}</button>
+            <button type="button" className="capture-ai-action" onClick={() => setEditing(false)}>Cancel</button>
+          </div>
+        </div>
       ) : (
-        <span className="capture-ai-decide">
-          <SecondaryButton label={AI_WORDS.accept} name={`${AI_WORDS.accept} ${about}`} onClick={() => onDecide({ state: "accepted" })} />
-          {canEdit && <SecondaryButton label={AI_WORDS.edit} name={`${AI_WORDS.edit} ${about}`} onClick={startEdit} />}
-          <SecondaryButton label={AI_WORDS.reject} name={`${AI_WORDS.reject} ${about}`} onClick={() => onDecide({ state: "rejected" })} />
-        </span>
+        <div className="capture-ai-decide">
+          <button type="button" className={chosen("accepted")} aria-label={`${AI_WORDS.accept} ${about}`} onClick={() => onDecide({ state: "accepted" })}>{AI_WORDS.accept}</button>
+          {canEdit && <button type="button" className={chosen("edited")} aria-label={`${AI_WORDS.edit} ${about}`} onClick={startEdit}>{AI_WORDS.edit}</button>}
+          <button type="button" className={chosen("rejected")} aria-label={`${AI_WORDS.reject} ${about}`} onClick={() => onDecide({ state: "rejected" })}>{AI_WORDS.reject}</button>
+        </div>
       )}
-    </>
+    </div>
   );
 }

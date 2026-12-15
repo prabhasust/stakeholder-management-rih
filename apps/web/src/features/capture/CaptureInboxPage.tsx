@@ -3,6 +3,7 @@
 // (`/capture-inbox/<id>`) with a link back. "Add notes" sits in the page header.
 import { useMemo, useState } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
+import { Icon } from "../../shared/components/Icon";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { Skeleton } from "../../shared/components/Skeleton";
@@ -103,10 +104,19 @@ function Inbox({ signIn, itemId }: { signIn: NonNullable<ReturnType<typeof useCa
         <EmptyNote icon="inbox" text={inbox.matchingSwitchedOn ? INBOX_WORDS.emptyWithMatching : INBOX_WORDS.emptyWithoutMatching} />
       ) : (
         <div className="capture-columns">
-          <div className="capture-list">
+          {/* The waiting items in one panel with a header band, as Home's blocks are (owner, 15 Dec 2026). */}
+          <section className="theme-card capture-list" aria-labelledby="capture-list-title">
+            <div className="capture-band">
+              <span className="capture-band-tile" aria-hidden="true"><Icon name="inbox" /></span>
+              <div className="capture-band-heading">
+                <p className="capture-band-area">{INBOX_WORDS.listArea}</p>
+                <h2 id="capture-list-title" className="capture-band-title">{INBOX_WORDS.listName}</h2>
+              </div>
+              <p className="capture-band-meta">{INBOX_WORDS.countWords(items.length, inbox.hasMore)}</p>
+            </div>
             {items.length > 0 && <CaptureItemList items={items} selectedId={chosen} onOpen={open} />}
-            {inbox.hasMore && <SecondaryButton label={INBOX_WORDS.more} onClick={inbox.showMore} />}
-          </div>
+            {inbox.hasMore && <p className="capture-list-more"><SecondaryButton label={INBOX_WORDS.more} onClick={inbox.showMore} /></p>}
+          </section>
           {sideBySide && review}
         </div>
       )}

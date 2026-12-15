@@ -4,6 +4,7 @@
 // states are the picture list of UI-05: loading, loaded, empty (M-01 or M-04), incomplete (M-08) and failed (M-05, M-06).
 import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
+import { Icon } from "../../shared/components/Icon";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { FeedCard } from "../../shared/feed/FeedCard";
@@ -116,7 +117,9 @@ function FeedList({ filter }: { filter: FeedFilter }) {
               </ol>
             )}
             {moreProblem !== undefined && <ErrorState message={problemMessage(moreProblem, "read").lines.join(" ")} />}
-            {last.nextCursor !== null && <SecondaryButton label="Show more" onClick={() => { void showMore(last.nextCursor as string); }} />}
+            {last.nextCursor !== null && (
+              <p className="feed-more"><SecondaryButton label="Show more" onClick={() => { void showMore(last.nextCursor as string); }} /></p>
+            )}
           </>
         );
       }}
@@ -124,16 +127,41 @@ function FeedList({ filter }: { filter: FeedFilter }) {
   );
 }
 
+/**
+ * The feed's choices, in a panel with Home's header band (owner, 15 Dec 2026): the four filters, the chosen one in words,
+ * and the way to the records the user follows. On a wide screen the panel stands beside the list; it comes first in the
+ * page's order either way, so Tab reaches the filters before the cards.
+ */
+function FeedChoices({ filter, onChange }: { filter: FeedFilter; onChange: (filter: FeedFilter) => void }) {
+  return (
+    <div className="theme-card feed-side">
+      <div className="feed-band">
+        <span className="feed-band-tile" aria-hidden="true"><Icon name="list" /></span>
+        <div className="feed-band-heading">
+          <p className="feed-band-area">Activity</p>
+          <h2 className="feed-band-title">What to show</h2>
+        </div>
+      </div>
+      <FilterPills label="Show" value={filter} options={FILTER_OPTIONS} onChange={(value) => onChange(value as FeedFilter)} />
+      <p className="feed-filter-words" data-testid="feed-filter-words">{FILTER_WORDS[filter]}</p>
+      <p className="feed-following-link">
+        <Icon name="follow" />
+        <InAppLink path={FOLLOWING_PATH}>Records you follow</InAppLink>
+      </p>
+    </div>
+  );
+}
+
 export function FeedPage() {
   const [filter, setFilter] = useState<FeedFilter>("all");
   return (
-    <Page
-      description="Changes to the records you follow or own, and mentions of you, from the last 30 days."
-      filters={<FilterPills label="Show" value={filter} options={FILTER_OPTIONS} onChange={(value) => setFilter(value as FeedFilter)} />}
-    >
-      <p className="feed-filter-words" data-testid="feed-filter-words">{FILTER_WORDS[filter]}</p>
-      <p><InAppLink path={FOLLOWING_PATH}>Records you follow</InAppLink></p>
-      <FeedList key={filter} filter={filter} />
+    <Page description="Changes to the records you follow or own, and mentions of you, from the last 30 days.">
+      <div className="feed-layout">
+        <FeedChoices filter={filter} onChange={setFilter} />
+        <div className="feed-main">
+          <FeedList key={filter} filter={filter} />
+        </div>
+      </div>
     </Page>
   );
 }

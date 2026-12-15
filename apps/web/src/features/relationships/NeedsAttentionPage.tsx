@@ -12,7 +12,7 @@ import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
 import { StakeholderName } from "./PriorityList";
 import { RelationshipSettingsMissing } from "./RelationshipMasked";
-import { RelationshipTabs } from "./RelationshipTabs";
+import { RelationshipControls } from "./RelationshipTabs";
 import { reasonWordsOf, type AttentionItem } from "./attention-words";
 import type { NeedsAttentionPage as NeedsAttentionRead } from "./relationship-client";
 import { RELATIONSHIP_WORDS } from "./relationship-messages";
@@ -70,7 +70,8 @@ export function NeedsAttentionPage() {
   }
 
   return (
-    <Page description="Stakeholders whose relationship status or lack of contact needs a look." filters={<RelationshipTabs current="needs-attention" />}>
+    <Page description="Stakeholders whose relationship status or lack of contact needs a look.">
+      <RelationshipControls current="needs-attention" />
       <ReadStateView state={first.state} tryAgain={first.tryAgain}>
         {(head) => {
           const pages = [head, ...more];

@@ -8,7 +8,7 @@ import { Avatar } from "../components/Avatar";
 import { Icon } from "../components/Icon";
 import { InAppLink } from "../components/InAppLink";
 import { SensitivityBadge, type SensitivityLevel } from "../components/SensitivityBadge";
-import { TrustStrip } from "../components/TrustStrip";
+import { CompactTrustLine } from "../components/ShortFacts";
 import { formatDate } from "../format/date-time";
 import { displayOfKind } from "../timeline/entry-kind-display";
 import type { FeedItem } from "./FeedCard";
@@ -90,7 +90,7 @@ export function FeedInteractionCard({ item, actor, sentence, now, actions, noted
       <p className="feed-interaction-facts" data-testid="feed-interaction-facts">{`${typeName} · ${formatDate(item.occurredOn)}`}</p>
       <RecordItIsOn item={item} />
       <p className="feed-meta"><SensitivityBadge level={item.sensitivity as SensitivityLevel} /></p>
-      <TrustStrip sensitivity={item.sensitivity} trust={item.trust} />
+      <CompactTrustLine sensitivity={item.sensitivity} trust={item.trust} />
       {actions !== undefined && <div className="feed-actions" data-testid="feed-actions">{actions}</div>}
       {notedBy}
     </article>
