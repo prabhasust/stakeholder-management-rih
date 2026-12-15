@@ -9,10 +9,10 @@ import { useDueSoonCard } from "../../../commitments/use-due-soon-card";
 import { useHomeInteractionCards } from "../../../interactions/use-home-interaction-cards";
 import { HomeHeroLine } from "./HomeHeroLine";
 import { useOpenRisksCard } from "../../../risks/use-open-risks-card";
-import { Card } from "../../../../shared/theme-components/Card";
 import { EmptyNote } from "../../../../shared/theme-components/EmptyNote";
 import { HomeStats, TypeCountCard, useOrganisationTypeCounts } from "./HomeCounts";
 import { HomeRiskCard, HomeRowCard, HomeWaitingCard } from "./HomeRowCards";
+import { HomeBlock } from "./HomeBlock";
 
 /** `children` sit between the stat strip and the two columns: the shortcut tiles. */
 export default function HomeBoard({ children }: { children: ReactNode }) {
@@ -40,9 +40,9 @@ export default function HomeBoard({ children }: { children: ReactNode }) {
         <div className="home-column">
           {/* The interactions the user may open that are still ahead, soonest first (design-system.md 10). */}
           <HomeRowCard row="upcoming-engagement" />
-          <Card title="Weekly digest">
-            <EmptyNote icon="briefings" text="A weekly summary of what changed will appear here." />
-          </Card>
+          <HomeBlock title="Weekly digest" area="Briefings" icon="briefings">
+            {() => <EmptyNote icon="briefings" text="A weekly summary of what changed will appear here." />}
+          </HomeBlock>
           <TypeCountCard kind="stakeholders" state={counts} />
           <TypeCountCard kind="organisations" state={counts} />
           <HomeRiskCard />

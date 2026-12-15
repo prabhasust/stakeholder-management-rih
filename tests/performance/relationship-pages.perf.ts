@@ -46,7 +46,7 @@ test("nfr_001 Home with its row, the list, the map, the heat map, needs attentio
     await moveTo(page, "/stakeholders");
     const started = Date.now();
     await moveTo(page, "/");
-    await expect(page.locator("section.theme-card").filter({ has: page.getByRole("heading", { name: "Needs your attention" }) }).locator(".home-row, [data-testid='empty-note']").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("section.theme-card").filter({ has: page.getByRole("heading", { name: "Needs your attention" }) }).locator(".home-entry, [data-testid='empty-note']").first()).toBeVisible({ timeout: 30_000 });
     home.push(Date.now() - started);
   }
   Object.assign(results, { homeMs: home, listMs: list, mapMs: map, heatMapMs: heat, needsAttentionMs: attention, personPageMs: person });

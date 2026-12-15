@@ -7,7 +7,7 @@
 // Written after the screens, so not seen to fail first; see the notes.
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { moveTo, resetRecords } from "./framework-support";
+import { moveTo, resetRecords, showAllHomeEntries } from "./framework-support";
 import { laidCommitment, linkPersonAndOpenTheirPage, openAs } from "./commitment-support";
 import { openInteractionsTab } from "./timeline-support";
 
@@ -59,7 +59,7 @@ test("fr_012 a person's list, an organisation's list and the timeline show it th
 test("fr_012 the Home card shows an overdue row with colour, icon and word", async ({ page }) => {
   await openAs(page, "lead", "/");
   const card = page.getByRole("region", { name: "Due soon" });
-  const row = card.getByRole("listitem").filter({ hasText: "Overdue" }).first();
+  const row = (await showAllHomeEntries(card)).filter({ hasText: "Overdue" }).first();
   await expect(row).toBeVisible();
   await expectOverdueMark(row, "the Home card");
 });
@@ -67,7 +67,7 @@ test("fr_012 the Home card shows an overdue row with colour, icon and word", asy
 /** Every card and row of a commitment says "Commitment" (FR-030): the page's header, the Home card's rows and the timeline's entries. */
 test("fr_030 the Home card's rows and the commitment page carry the Commitment marker", async ({ page }) => {
   await openAs(page, "lead", "/");
-  const rows = page.getByRole("region", { name: "Due soon" }).getByRole("listitem");
+  const rows = await showAllHomeEntries(page.getByRole("region", { name: "Due soon" }));
   await expect(rows.first()).toBeVisible();
   for (const chip of await rows.locator(".kind-chip").all()) await expect(chip).toHaveText("Commitment");
   expect(await rows.locator(".kind-chip").count()).toBe(await rows.count());

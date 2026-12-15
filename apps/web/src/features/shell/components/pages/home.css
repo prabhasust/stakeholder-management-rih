@@ -54,16 +54,182 @@
   }
 }
 
-.home-rows {
-  margin: 0;
+/* A Home block in the list-view look (owner, 16 Dec 2026): a pale header band with a solid brand tile, the area word
+   over the title and a count line, then a numbered table with a header row and hairlines between rows. Tokens only. */
+.theme-card.home-block {
   padding: 0;
-  list-style: none;
+  overflow: hidden;
 }
 
-.home-row + .home-row {
-  margin-top: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--component-card-border);
+.home-block-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-2) var(--density-pad);
+  background: var(--component-canvas-background);
+  border-bottom: 1px solid var(--component-card-border);
+}
+
+.home-block-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  color: var(--color-brand-onPrimary);
+  background: var(--color-brand-primary);
+  border-radius: var(--component-tile-radius);
+}
+
+.home-block-tile .icon {
+  width: var(--size-icon-large);
+  height: var(--size-icon-large);
+  margin: 0;
+}
+
+.home-block-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-block-area,
+.home-block-meta {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.home-block-title {
+  margin: 0;
+  color: var(--component-title-text);
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--component-type-heading-weight);
+  line-height: var(--line-box-heading);
+}
+
+.home-block-meta {
+  margin-top: var(--space-xs);
+}
+
+.home-block-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--component-type-meta-size);
+}
+
+/* The arrow: a small quiet square button, like the list view's icon buttons. It turns over while the block is open. */
+.home-block-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-tile);
+  height: var(--size-tile);
+  padding: 0;
+  color: var(--color-text-muted);
+}
+
+.home-block-toggle:hover {
+  color: var(--component-title-text);
+}
+
+.home-block-toggle .icon {
+  margin: 0;
+  transition: transform var(--component-motion-short);
+}
+
+.home-block-toggle[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+
+.home-block-body {
+  padding: var(--space-2) var(--density-pad);
+}
+
+/* A table fills the block edge to edge, as in a list view; its first and last cells keep the block's inner margin. */
+.home-block-body:has(> .home-table:first-child) {
+  padding: 0;
+}
+
+.home-block-body > .count-total {
+  padding: 0 var(--density-pad) var(--space-2);
+}
+
+.home-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.home-table th,
+.home-table td {
+  padding: var(--space-1) var(--space-sm);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--component-card-border);
+}
+
+.home-table th:first-child,
+.home-table td:first-child {
+  padding-left: var(--density-pad);
+}
+
+.home-table th:last-child,
+.home-table td:last-child {
+  padding-right: var(--density-pad);
+}
+
+.home-table thead th {
+  color: var(--component-title-text);
+  background: var(--component-table-header);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-small);
+}
+
+.home-table tbody:last-child tr:last-child > * {
+  border-bottom: 0;
+}
+
+.home-table tbody tr:hover,
+.home-table tbody.home-entry:hover {
+  background: var(--component-table-header);
+}
+
+/* An entry of a row is two lines in one body: its columns, then its trust strip across the full width. The line
+   between them is dropped so the two read as one entry. */
+.home-entry tr:first-child > * {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.home-entry .trust-strip {
+  padding: 0;
+  border-top: 0;
+}
+
+.home-table-number {
+  width: var(--size-tile);
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+}
+
+.home-table-name {
+  font-weight: var(--font-weight-medium);
+}
+
+.home-table-details,
+.home-table-share {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.home-table-share .status-track {
+  display: block;
+  margin-top: var(--space-xs);
 }
 
 .home-row-main {

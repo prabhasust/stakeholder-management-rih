@@ -2,7 +2,7 @@
 // F-051 T014 (TS-08, TS-09; FR-039 to FR-042, FR-055 as amended by FR-064): the Home page. Tiles show only where the
 // role and a built page allow them; the rows show designed empty states until a feature registers a card; the two
 // type charts and the stat strip come from one count read and never show a partial or invented number.
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RegisterClient } from "../../../register/register-client";
 import { registerRegisterPages } from "../../../register/register-registrations";
@@ -69,20 +69,56 @@ describe("tiles", () => {
 });
 
 describe("rows with nothing registered", () => {
+  // Each block's header says its area in a small word above the title (the list-view look, owner 16 Dec 2026).
   it.each([
-    ["Needs your attention", "Overdue items and records due for review will appear here."],
-    ["Recent interactions", "Your recent interactions with stakeholders will appear here."],
-    ["Due soon", "Commitments due in the next 7 days will appear here."],
-    ["Recent changes", "Interactions, commitments, issues and risks that change will appear here."],
-    ["To confirm", "Meetings and emails the hub captures for you to confirm will appear here."],
-    ["Upcoming engagement", "Your next meetings with stakeholders will appear here."],
-    ["Weekly digest", "A weekly summary of what changed will appear here."],
-    ["Open risks", "Risks you may open will be counted here by how likely and how serious they are."],
-  ])("%s shows its sentence, no number and no link", async (title, sentence) => {
+    ["Needs your attention", "Relationships", "Overdue items and records due for review will appear here."],
+    ["Recent interactions", "Interactions", "Your recent interactions with stakeholders will appear here."],
+    ["Due soon", "Commitments", "Commitments due in the next 7 days will appear here."],
+    ["Recent changes", "Records", "Interactions, commitments, issues and risks that change will appear here."],
+    ["To confirm", "Capture", "Meetings and emails the hub captures for you to confirm will appear here."],
+    ["Upcoming engagement", "Interactions", "Your next meetings with stakeholders will appear here."],
+    ["Weekly digest", "Briefings", "A weekly summary of what changed will appear here."],
+    ["Open risks", "Risks", "Risks you may open will be counted here by how likely and how serious they are."],
+  ])("%s shows its sentence, no number, no link and no arrow", async (title, area, sentence) => {
     await renderHome();
     const found = card(title);
-    expect(found.textContent).toBe(`${title}${sentence}`);
+    expect(found.textContent).toBe(`${area}${title}${sentence}`);
     expect(within(found).queryByRole("link")).toBeNull();
+    expect(within(found).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("the first two entries and the arrow", () => {
+  // Owner, 16 Dec 2026: a block shows two entries; the arrow at its top right opens the rest, and is there only when
+  // there are more than two.
+  const items = (count: number) => Array.from({ length: count }, (_, index) => ({ title: `Item ${index + 1}`, href: `/stakeholders?item=${index}`, trust }));
+  const registerDueSoon = (count: number) => removers.push(registerHomeCard({ row: "due-soon", id: "arrow-card", load: async () => items(count) }));
+
+  it("shows two of four entries, and the arrow opens all four and closes them again", async () => {
+    registerDueSoon(4);
+    await renderHome();
+    const block = card("Due soon");
+    await within(block).findByRole("link", { name: "Item 1" });
+    expect(within(block).getAllByRole("link")).toHaveLength(2);
+    expect(within(block).queryByRole("link", { name: "Item 3" })).toBeNull();
+    expect(block.textContent).toContain("4 items · Showing 2");
+    const arrow = within(block).getByRole("button", { name: "Show all 4 in Due soon" });
+    expect(arrow.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(arrow);
+    expect(within(block).getAllByRole("link")).toHaveLength(4);
+    const close = within(block).getByRole("button", { name: "Show fewer in Due soon" });
+    expect(close.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(close);
+    expect(within(block).getAllByRole("link")).toHaveLength(2);
+  });
+
+  it.each([1, 2])("shows all %i entries and no arrow", async (count) => {
+    registerDueSoon(count);
+    await renderHome();
+    const block = card("Due soon");
+    await within(block).findByRole("link", { name: "Item 1" });
+    expect(within(block).getAllByRole("link")).toHaveLength(count);
+    expect(within(block).queryByRole("button")).toBeNull();
   });
 });
 
