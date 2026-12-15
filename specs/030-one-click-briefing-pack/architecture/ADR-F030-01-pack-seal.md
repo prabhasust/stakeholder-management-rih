@@ -9,7 +9,7 @@
 - **Options considered:**
   1. **Signed seal (chosen).** HMAC-SHA-256 over a payload of identifiers and digests (data-model §6), given to the browser and sent back.
      - Pros: no store; the service checks every claim; no new package (`node:crypto`); nothing readable of the pack is in it.
-     - Cons: the per-process key ends open packs on restart; a second instance needs a shared key; the seal grows with the line count (≤ 64 KB, about 2,000 lines).
+     - Cons: the per-process key ends open packs on restart; a second instance needs a shared key; the seal grows with the line count, so the pack is capped. **Worked out** (data-model §6, DEC-F030-17): a line costs 132 characters in the payload (16-character `lineId`, 32-character digest, keys), plus 4 per source index, and each record id in `drawnOn` costs 39 (a 36-character uuid, quotes, comma). With the caps of 160 lines, 10 sources per line and 350 records, the payload is at most 45,570 characters; base64url growth (4/3) and the signature make **60,807**, inside the 61,000 limit. The figure "about 2,000 lines" in the first draft was wrong: with a 64-character digest and a uuid per source written out in full, 65,536 characters held only about 220 lines.
      - Cost: none.
      - Risk: a stolen seal is useless to another user (the `oid` check) and useless after 8 hours. It holds no wording.
   2. **Server-side cache of packs** (memory, Redis):
@@ -24,7 +24,8 @@
   - **Lifetime:** 8 hours from generate, never extended.
   - **Key:** 32 random bytes per BFF process (`randomBytes`), never logged or written.
   - **Checks:** constant-time signature comparison (`timingSafeEqual`), then the version, the expiry and the `oid`.
-  - **Wording:** each line's digest is the SHA-256 of its wording. "From records" wording is rebuilt from the records at review and at export, and compared with the digest; AI wording is accepted from the browser only when its digest matches an `ai-confirmed` line. Edits are taken by the service in the `edit` action, which records the new digest with the line's **original** sources (spec A-06).
+  - **Size:** each record id is written once, in `drawnOn`, and lines point to it by index; the digest is the first 32 hex characters of the SHA-256 (the payload is HMAC-covered, so a shorter digest weakens nothing); caps of 160 lines, 10 sources per line and 350 records keep the seal at or under 60,807 characters, and the limit is 61,000. At a cap, generate cuts the pack, says so with the notice `pack-shortened` and each section's `notShown` count, and never returns an oversize seal. A request body over its limit is refused 413 (test T-SEAL-03).
+  - **Wording:** each line's digest is the first 32 hex characters of the SHA-256 of its wording. "From records" wording is rebuilt from the records at review and at export, and compared with the digest; AI wording is accepted from the browser only when its digest matches an `ai-confirmed` line. Edits are taken by the service in the `edit` action, which records the new digest with the line's **original** sources (spec A-06).
   - **Part (b):** before a second BFF instance runs, the key comes from Key Vault through F-011's secret path. The same condition as F-018's DEC-F018-08, named in DEC-F030-01(b) and owned by the tech lead.
 - **Consequences:**
   - **Security:** forging a seal needs the key; replaying one only repeats what the same user was allowed. Each request is still decided afresh (P7), and the seal never grants access. Digests of long AI text cannot practically be reversed, and the seal goes only to the user who already has the text.

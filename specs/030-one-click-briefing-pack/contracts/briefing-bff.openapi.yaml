@@ -35,6 +35,9 @@ paths:
         fails this request: the reply is 200 with "From records" lines and the notice ai-unavailable. Writes one access-log
         read entry when a restricted, ring-fenced or status-rating value was returned (FR-034), the AI query entries and
         the AI Suggestion log entries of data-model sections 8 and 11. Synchronous; bounded by CON-11's 28,000 ms budget.
+        The pack is built within the data-model section 3 caps (160 lines, 10 sources a line, 350 records). Past a cap it
+        is cut in a fixed order, each cut section says how many lines are not shown (notShown), and the notice
+        pack-shortened is added; the seal is never over its limit. A body over 4,000 characters is 413 too_large.
       parameters:
         - $ref: '#/components/parameters/RequestId'
       requestBody:
@@ -55,6 +58,7 @@ paths:
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429': { $ref: '#/components/responses/Throttled' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/v1/briefings/ai-line-actions:
@@ -63,7 +67,10 @@ paths:
       summary: Confirm, edit or remove one AI line (FR-010, FR-012, A-06)
       description: >
         Only for a user whose role holds a create grant (FR-033); an Executive or Approver is refused 403 and the refusal
-        is logged (Story 5 scenario 7). The line must be an AI line in the seal. confirm moves ai-draft or ai-edited to
+        is logged (Story 5 scenario 7). The line must be an AI line in the seal; a lineId that is not in the seal (or is a
+        "From records" line) is 400 bad_request with field lineId, the same reply in every case so nothing is hinted: the
+        seal is signed, so a valid seal without the line is a caller error, not a conflict (data-model section 6). A body
+        over 70,000 characters is 413 too_large. confirm moves ai-draft or ai-edited to
         ai-confirmed; edit takes the new text (plain characters, 1 to 2,000), keeps the line's original sources and sets
         ai-edited; remove takes the line out. Each action writes one AI Suggestion log entry (accepted, edited, rejected)
         holding no text; if the entry cannot be written the action is refused 503 and the seal is unchanged. Replies with
@@ -90,6 +97,7 @@ paths:
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '409': { $ref: '#/components/responses/SealNotValid' }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429': { $ref: '#/components/responses/Throttled' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/v1/briefings/reviews:
@@ -103,7 +111,7 @@ paths:
         dropped with the notice lines-dropped-access or lines-changed; an AI line with a source that now fails is dropped
         with the denied entry and alert (FR-010). It writes one access-log read entry (FR-034) and nothing else; it prints
         the reviewer's display name and today's date (Canberra). A refusal is 403 (no right) or 409 (not ready) and is
-        logged as a refused request (FR-021). Replies with status reviewed and a new seal.
+        logged as a refused request (FR-021). A body over 70,000 characters is 413 too_large. Replies with status reviewed and a new seal.
       parameters:
         - $ref: '#/components/parameters/RequestId'
       requestBody:
@@ -124,6 +132,7 @@ paths:
         '401': { $ref: '#/components/responses/NotSignedIn' }
         '403': { $ref: '#/components/responses/NotAllowed' }
         '409': { $ref: '#/components/responses/NotReady' }
+        '413': { $ref: '#/components/responses/TooLarge' }
         '429': { $ref: '#/components/responses/Throttled' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /api/v1/briefings/exports:
@@ -136,7 +145,7 @@ paths:
         confirmedTexts only for lines the seal holds as ai-confirmed and only when the text's SHA-256 equals the seal's
         digest; any other AI wording is refused 400 field confirmedTexts. Checks F-006's export right for every record in
         the seal's drawnOn list (FR-033); any failure is 403 with the plain message, naming no person or record, and is
-        logged. Drops lines that fail (lines-dropped-access, lines-changed, position-changed) and says so in the file.
+        logged. The same check covers every record a count line counted but did not cite (data-model section 3). A body over 100,000 characters is 413 too_large. Drops lines that fail (lines-dropped-access, lines-changed, position-changed) and says so in the file.
         Writes the export access-log entry (alwaysLogged) before the reply, which gives the record.export event at the
         security monitoring mock (FR-021). The file goes only to the caller as a download; nothing is kept (Cache-Control
         no-store). Idempotency-Key required; only the request id is kept for a repeat, never the file; a repeat is
@@ -268,7 +277,7 @@ components:
           minLength: 1
           maxLength: 512
           x-data-class: general
-          description: A uuid for person, organisation and issue (else 400 field subject.id); the calendar event id for meeting.
+          description: A uuid for person, organisation and issue (else 400 field subject.id); the calendar event id for meeting (printable ASCII only, else 400 field subject.id, so the seal stays inside its limit).
     GenerateRequest:
       type: object
       additionalProperties: false
@@ -287,10 +296,12 @@ components:
     Seal:
       type: string
       minLength: 1
-      maxLength: 65536
+      maxLength: 61000
       pattern: '^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
       x-data-class: general
-      description: The pack seal (data-model section 6). Identifiers and digests only.
+      description: >
+        The pack seal (data-model section 6). Identifiers and digests only. The limit is worked out from the pack caps
+        (160 lines, 10 sources a line, 350 records): the worst case is 60,807 characters (DEC-F030-17).
     SealOnly:
       type: object
       additionalProperties: false
@@ -321,7 +332,7 @@ components:
         confirmedTexts:
           type: array
           minItems: 0
-          maxItems: 200
+          maxItems: 8
           x-data-class: restricted
           items:
             type: object
@@ -376,13 +387,13 @@ components:
         citations:
           type: array
           minItems: 1
-          maxItems: 200
+          maxItems: 10
           items: { $ref: '#/components/schemas/Citation' }
           x-data-class: restricted
     Section:
       type: object
       additionalProperties: false
-      required: [id, lines, noneRecorded]
+      required: [id, lines, noneRecorded, notShown]
       properties:
         id:
           type: string
@@ -390,10 +401,22 @@ components:
           x-data-class: general
         lines:
           type: array
-          maxItems: 2000
+          maxItems: 45
           items: { $ref: '#/components/schemas/Line' }
           x-data-class: restricted
-        noneRecorded: { type: boolean, x-data-class: general }
+          description: >
+            At most the section's cap (data-model section 3: 6, 20, 15, 15, 15, 20, 45, 24 in section order; 160 in the
+            whole pack). 45 is the largest. The BFF's response validator checks the section's own cap and the pack total.
+        noneRecorded:
+          type: boolean
+          x-data-class: general
+          description: True exactly when lines is empty and notShown is 0.
+        notShown:
+          type: integer
+          minimum: 0
+          maximum: 5000
+          x-data-class: general
+          description: How many lines the caps left out of this section; 0 unless the notice pack-shortened is present.
     BriefingPack:
       type: object
       additionalProperties: false
@@ -426,11 +449,11 @@ components:
           x-data-class: restricted
         notices:
           type: array
-          maxItems: 8
+          maxItems: 9
           uniqueItems: true
           items:
             type: string
-            enum: [ai-switched-off, ai-unavailable, ai-not-for-role, ai-lines-left-out, lines-dropped-access, lines-changed, position-changed, some-invitees-not-covered]
+            enum: [ai-switched-off, ai-unavailable, ai-not-for-role, ai-lines-left-out, lines-dropped-access, lines-changed, position-changed, some-invitees-not-covered, pack-shortened]
             x-data-class: general
           x-data-class: general
         counts:
@@ -540,7 +563,12 @@ components:
       headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     TooLarge:
-      description: The file would exceed 20 MB, or the body exceeds 600,000 characters
+      description: >
+        too_large. The request body is over the operation's limit, checked before the seal is read: 4,000 characters for
+        generateBriefing, 70,000 for actOnAiLine and markBriefingReviewed, 100,000 for exportBriefing (CR-F030-07,
+        data-model section 6). For exportBriefing it is also given when the file would exceed 20 MB. Logged as a refused
+        request. generateBriefing never returns a seal over the Seal limit: it cuts the pack at the data-model section 3
+        caps and says so (notice pack-shortened), so a 413 is never the answer to a long pack.
       headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     Throttled:

@@ -1,6 +1,6 @@
 # ADR-F030-04 — AI Suggestion log entries for briefing lines, through F-020's log writer, create only
 
-- **Status:** proposed. **Needs input**: it rests on G02-A (`../review/G02-plan-conflicts.md`). The security lead, as owner of ADR-F020-05, and the product owner (spec wording) decide at G3.
+- **Status:** **open, not accepted.** It departs from the approved FR-012 and rests on DEC-F030-03 / G02-A (`../review/G02-plan-conflicts.md`), which is reported to the owner and not decided in this plan. The coordinator's ruling (DLG-001, most restrictive) was to make the design follow FR-012 if it can. It cannot without overriding higher authority (see "Why the design cannot follow FR-012" in the G02 report). The security lead, as owner of ADR-F020-05, and the product owner (spec wording) decide.
 - **Requirements driving it:** FR-010, FR-012, FR-033; FS-AIG-04; Decision SF1-F030 B4; Decision SF2-F030 N1; spec OI-11, A-15, A-17
 - **Context:**
   - FR-012 says each AI line action gives one AI Suggestion log entry targeting the subject record, holding references and no AI text, "written as the signed-in user under their create right, which needs the schema change of OI-11 for an Engager".
@@ -17,10 +17,10 @@
   2. **A user-token write path, as FR-012 reads**:
      - Cons: it reverses F-020's security control; it needs `responsiblePerson` on `srih_aisuggestion` (a schema change); users could write or suppress log rows directly in the store; an Engager's `own` create grant cannot cover a row with no owner until the schema change.
   3. **No log for briefing lines:** breaks FS-AIG-04 and SC-006.
-- **Decision (interim, pending G02-A):** option 1. The spec's FR-012 condition "MUST NOT give anyone a new right" holds, because the user gains no right on the table and the service identity gains only new target kinds on a table it already writes.
+- **Decision (interim only, pending G02-A; not accepted):** option 1 is what the rest of the plan is built on, because it is the only reading the merged code and the constitution allow. It keeps FR-012's other words: the entry is attributed to the signed-in user (`user` column), is checked against that user's create right first, holds references and no AI text, and gives anyone no new right. The spec's FR-012 condition "MUST NOT give anyone a new right" holds, because the user gains no right on the table and the service identity gains only new target kinds on a table it already writes.
 - **Consequences:**
   - **Security:** a forged log row would need the service identity. A refused write raises the F-008 event (RS-24b pattern). The N1 rule runs before any write, so no row holds a source id more restricted than its target.
-  - **Data:** the row's class is `general`, references only.
+  - **Data:** the row's class is `general`, references only. **It is `general` only because the N1 rule (`isNoMoreRestricted`, data-model §7 check 4) has already been applied to the `sources` references.** Each reference is a `table:id` of a record that may be more restricted than the target; the N1 rule is what stops the row naming a record above its own scope and level. If N1 is dropped or run after the write, the row's `general` class is wrong. N1 must not be dropped, and must run before any row is written.
   - **Run:** one row per line action. A pack with 8 AI lines and 8 actions gives 16 rows.
   - **Cost:** none.
 - **Reversal:** remove the briefing target kinds from RS-28a and the real-store control, and the BFF writer call. Briefing AI lines then cannot be shown (FR-012: no entry, no line).

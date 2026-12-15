@@ -31,11 +31,11 @@
 | S-30-10 | E7 | **Information disclosure**: the hub keeps or sends a copy of a file | the file is made in memory and sent once as an attachment with `no-store`; no store call; F-027 pattern | T-EXP-06: no copy and no outbound call / any |
 | S-30-11 | E7 | **Information disclosure**: a file loses its marking | marking in every page header and footer; "SIMULATED DATA" on every page; level = highest drawn on | T-EXP-02: on every page / missing on any |
 | S-30-12 | E1 | **Tampering**: record text rendered as markup, a script or a link | text only; the only links are built by the BFF from `linkOf` | T-UI-02: characters only / any element made |
-| S-30-13 | E2 | **Denial of service**: very large packs or bodies | section caps (data-model §3); body limits (CR-F030-07); 20 MB file cap; rate limit | T-CTR-01 limits; T-EXP-02 size: 413 / crash |
+| S-30-13 | E2 | **Denial of service**: very large packs or bodies | the one table of caps (data-model §3 "Caps": read caps, pack caps, seal 61,000, body limits 4,000 / 70,000 / 100,000, 20 MB file); generate cuts the pack at the caps and never returns an oversize seal; 413 `too_large` over a body limit; rate limit | T-SEAL-03 (cut pack, seal ≤ 61,000, oversize bodies refused 413); T-SEAL-05; T-CTR-01 limits; T-EXP-02 size: 413 / crash |
 | S-30-14 | E6 | **Information disclosure**: reading another person's calendar, or reading without opt-in | F-018 switch and opt-in check before any call; own calendar only (`forUser`) | T-MEET-01, T-MEET-03: 0 calls / any call |
 | S-30-15 | E2, E8 | **Repudiation**: an export or refusal not logged | the export entry is written before sending (`alwaysLogged`); refusals give `access.denied` | T-EXP-04, T-EXP-03: one entry and one event / none |
 | S-30-16 | E2 | **Elevation via the repeat key**: a kept reply goes to a caller now refused | each repeat decided afresh; only the request id is kept (P7) | T-AI-06 repeat; T-EXP-03 repeat after a move: refused and logged / kept reply given |
-| S-30-17 | E3 | **Information disclosure**: the seal holds pack text | digests and ids only | T-SEAL-02: no wording / any |
+| S-30-17 | E3 | **Information disclosure**: the seal holds pack text | digests (the first 32 hex characters of a SHA-256, 128 bits; the payload is HMAC-covered, DEC-F030-17) and ids only | T-SEAL-02: no wording / any |
 
 ## Privacy threats (LINDDUN) for the new flows
 

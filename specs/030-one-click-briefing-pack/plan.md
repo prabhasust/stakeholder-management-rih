@@ -32,7 +32,9 @@ Every choice is a named decision `DEC-F030-nn` with an owner and a gate. Nothing
    - The access-log export entry goes out before the file, which reaches SYS-011 as `record.export`.
 5. **The pages**: the Briefings page and the pack page (`apps/web/src/features/briefings/`, lazy), following design system §12.2 less FR-031's dropped parts, plus three new shared components.
 6. **Meetings** behind F-018's calendar switch, which ships off. While it is off, no calendar is read (DEC-F030-06).
-7. **Generator slice**: briefing subjects and cases, the answer key and the assistant seed lines. Pack 2.30.0 becomes the next free minor at rebase.
+7. **Generator slice**: briefing subjects and cases, the answer key and the assistant seed lines. The pack version is the next free minor at rebase: **2.31.0 if the base is 2.30.0** (DEC-F030-10), read from `BASE_PACK_VERSION`, never hard-coded.
+
+**What generate does at the cap (DEC-F030-17; FR-018).** A pack has at most 160 lines, 10 citations a line and 350 records in the seal's `drawnOn` (`data-model.md` §3, one table of caps). Past a cap, generate cuts the pack in a fixed order, sets `notShown` on each cut section, adds the notice `pack-shortened` with the message `MSG-PACK-SHORTENED`, and a line cut for length keeps the wording "(shortened; open the source for the full text)". The caps are checked while the pack is built, so **generate never returns a seal over 61,000 characters**; the worst case at every cap is 60,807 (`data-model.md` §6). A request body over its limit (generate 4,000; action and review 70,000; export 100,000) is refused 413. Tests: T-SEAL-03, T-SEAL-05.
 
 Nothing goes live. F-030 is simulated only (spec OI-03).
 
@@ -82,12 +84,12 @@ Detail: `test-strategy.md`.
 - text-only rendering;
 - nothing in browser storage;
 - simulated mode only;
-- section caps (data-model §3);
-- body limits of 4,000, 70,000 and 600,000 characters (CR-F030-07);
+- every cap is in one table, `data-model.md` §3 "Caps": read caps (≤ 500 links, ≤ 400 interactions, ≤ 200 artefacts per kind), pack caps (≤ 160 lines, ≤ 10 citations a line, ≤ 350 records in `drawnOn`), seal ≤ 61,000 characters;
+- body limits of 4,000 (generate), 70,000 (AI-line action, review) and 100,000 (export) characters (CR-F030-07 as changed by DEC-F030-17; 413 over a limit);
 - files ≤ 20 MB.
 
 **Scale/Scope**:
-- 7 to 11 briefing subjects (data-model §13);
+- 8 to 12 briefing subjects (data-model §13, including `BRF-LONG-01` for the over-size seal test);
 - 5 test users × 2 filter cases × 5 causes for history;
 - 6 routes;
 - 2 pages;
@@ -283,7 +285,7 @@ specs/030-one-click-briefing-pack/sandbox-handoff.md                            
 | FR-007 | points builder (data-model §5); `dueState`; `latestAssessmentOf` | T-GEN-06 |
 | FR-008 | eligibility rules; current approved version only | T-GEN-04, T-GEN-05 |
 | FR-009 | `Citation`; Source preview; `linkOf` | T-UI-01, T-GEN-02 |
-| FR-010 | `ai-lines.ts` checks 1 to 6 (data-model §7) | T-AI-01 to T-AI-05, T-AI-08 |
+| FR-010 | `ai-lines.ts` checks 1 to 7 (data-model §7) | T-AI-01 to T-AI-05, T-AI-08 |
 | FR-011 | `canMarkReviewed`; `review-door.ts` | T-REV-01, T-UI-07 |
 | FR-012 | log rows (data-model §8; ADR-F030-04, G02-A) | T-AI-05, T-AI-06, T-AI-07 |
 | FR-013 | Evidence review counts; no message guard | T-UI-01 |
@@ -291,7 +293,7 @@ specs/030-one-click-briefing-pack/sandbox-handoff.md                            
 | FR-015 | no hidden values; status only for the profile; candidates are ids | T-FENCE-02, T-FENCE-03, T-GEN-06, T-AI-09 |
 | FR-016 | instruction file; seeded lines; trap | T-AI-10, T-AI-11; T-HAND-02, T-HAND-04 |
 | FR-017 | CR-F030-08 surfaces and doors | T-FENCE-05 |
-| FR-018 | seal; service decides Reviewed; leave warning | T-REV-01, T-EXP-01, T-SEAL-01, T-UI-04 |
+| FR-018 | seal; service decides Reviewed; leave warning; seal size held by the caps (DEC-F030-17) | T-REV-01, T-EXP-01, T-SEAL-01, T-SEAL-03, T-SEAL-05, T-UI-04 |
 | FR-019 | no store; seal holds no wording | T-REV-03, T-SEAL-02 |
 | FR-020 | `export-door.ts`; rebuild; digest check; Word and PDF | T-EXP-01, T-EXP-02, T-EXP-05, T-EXP-06, T-REV-02 |
 | FR-021 | export entry before the file; refusals `access.denied` | T-EXP-04, T-EXP-03 |
@@ -339,7 +341,7 @@ Context and container views, trust boundaries, data flows, and six sequences, ea
 | AI summary and insights | SYS-009 | CON-11 (F-019) `proposeBriefingLines` | BFF + connector | "hub access rules applied to the result"; "token audience other than the service"; "target throttles" | Yes (`mocks/assistant`; AST-14 added) | Evo-Sim, by a person, after OI-03 | `assistant-briefing-lines-port.md` (port 1.4.0) | §31 S1 |
 | AI Suggestion log rows | SYS-006 | CON-08 log writer (F-020) | BFF + connector | "application-only permission" (the listed service writer) | Yes (records mock, RS-28a extended) | Evo-Sim, T-HAND-03 | F-005, F-020; CR-F030-04 | §31 S1, S3 |
 | Access log, export and refusal events | SYS-011 | CON-13 (F-008 outbox) | BFF + connector (unchanged) | "application-only permission" | Yes | Evo-Sim | F-008 | §31 S5 |
-| Own upcoming meetings (switch on only) | SYS-021 | CON-03 (F-017) via F-018's gateway | BFF + connector | "token audience other than the service"; "hub access rules applied" (matching to register people) | Yes (calendar mock 3446) | Evo-Sim, by a person, after DEC-F018-27 | F-017 | §31 S6 |
+| Own upcoming meetings, and the one event re-read at generate for a meeting pack (switch and opt-in on only) | SYS-021 | CON-03 (F-017) via F-018's gateway | BFF + connector | "token audience other than the service"; "hub access rules applied" (matching to register people) | Yes (calendar mock 3446) | Evo-Sim, by a person, after DEC-F018-27 | F-017 | §31 S6 |
 | Sign-in | SYS-001 | CON-01 (F-004) | existing | existing | Yes (identity mock) | Evo-Sim | F-004 | existing |
 
 ### Direct calls (NFR-INT-06)
@@ -443,26 +445,28 @@ Owners are roles. Under WVR-001 the product owner holds the tech lead, architect
 |---|---|---|---|---|
 | ADR-F030-01 / DEC-F030-01 | (a) Pack seal: HMAC, ids and digests only, 8 hours, per-process key (spec OI-13). (b) Key from Key Vault before a second BFF instance | Architect; security lead; (b) tech lead | G3; (b) before F-011 runs two instances | Proposed |
 | ADR-F030-02 / DEC-F030-02 | `proposeBriefingLines` sends ids only; F-019 FR-015's rule read for this operation as "no content, ids of records the user may open" (spec OI-02) | Architect; **security lead** | G3 | Proposed |
-| DEC-F030-03 (G02-A) | AI Suggestion rows written by F-020's log writer, create only, after the user's create check; OI-11's schema change not needed | **Security lead** with product owner | G3 | **Needs input** (interim applied) |
-| DEC-F030-04 (G02-B) | Engager export: F-006 as enforced (`own-saved-view`, so refused); Story 5 sc. 6(b) not met; the answer key expects `refused` | **Security lead** with product owner | G3 | **Needs input** (interim applied) |
+| DEC-F030-03 (G02-A) | **Conflict with approved FR-012 ("written as the signed-in user"), reported, not accepted.** The coordinator's ruling was to make the design follow FR-012. It cannot: the constitution (P6) outranks the spec, F-020's merged control (ADR-F020-05, RS-28a, T-SBX-03) refuses a user-token write, and FR-012's own way (OI-11's schema change) is an owner decision (`review/G02-plan-conflicts.md`, "Why the design cannot follow FR-012"). The plan is **built on the interim** only so work can proceed: F-020's log writer, create only, after the signed-in user's create check, the row attributed to that user, OI-11's schema change not needed. FR-012 is **not** marked met | **Security lead** with product owner | G3 | **Open** (not accepted) |
+| DEC-F030-04 (G02-B) | Engager export: F-006 as enforced (`own-saved-view`, so refused); Story 5 sc. 6(b) not met; the answer key expects `refused`. **For the owner; not decided in this revise** (feedback item 9) | **Security lead** with product owner | G3 | **Open** (interim applied; scenario 6(b) not met) |
 | ADR-F030-03 / DEC-F030-05 | Word through F-027's `docxOf`; PDF through an in-house `pdfOf`; `restricted` marking (CR-F030-06) | Architect | G3 | Proposed |
 | DEC-F030-06 | Story 2 built now, behind F-018's calendar switch and opt-in; with the shipped switch off, no calendar is read and no meeting listed. Alternative: defer Story 2 until DEC-F018-27 | Product owner; security lead (the switch is F-018's DEC-F018-27) | G3 | Proposed |
 | DEC-F030-07 | Field mode `briefing-pack.body` in `AI_ENABLED_FIELDS` (CR-F030-02) | Tech lead | G3 | Proposed |
-| ADR-F030-04 / DEC-F030-08 | AI Suggestion row shape for briefings (data-model §8); RS-28a targets (CR-F030-04) | Architect; security lead | G3 | Proposed (rests on DEC-F030-03) |
+| ADR-F030-04 / DEC-F030-08 | AI Suggestion row shape for briefings (data-model §8); RS-28a targets (CR-F030-04) | Architect; security lead | G3 | **Open** (rests on DEC-F030-03; the row is `general` only because N1 has been applied to its `sources`, so N1 must not be dropped) |
 | DEC-F030-09 | N1 reading of "no more restricted" (research R-07; G2 pack note 6) | **Security lead** | G3 | Proposed |
 | DEC-F030-10 | Pack version: the next free minor after the base at rebase (2.31.0 if the base is 2.30.0); read from `BASE_PACK_VERSION`, never hard-coded | Coordinator | Before implement; G5 | Proposed |
 | DEC-F030-11 | P-01: 14 days ahead; at most 50 meetings | Product owner | G3 | Proposed (confirms spec P-01) |
 | DEC-F030-12 | F-028's assistant configuration unchanged; briefing instructions in `connectors/assistant/instructions/briefing-lines.md` 1.0.0 (spec OI-05, NFR-AI-10). **[Confirm]**: whether the real agent needs a topic for `srih.briefingLinesRequest` (as F-020's capture event) | Architect; a person confirms | G3; [Confirm] before the first sandbox run | Proposed; [Confirm] open |
-| DEC-F030-13 | Untagged PDF acceptable for the MVP, with Word as the accessible format; otherwise reopen ADR-F030-03 option 2 | Product owner | Before G4 | **Open** |
+| DEC-F030-13 | Untagged PDF acceptable for the MVP, with Word as the accessible format (the interim); otherwise reopen ADR-F030-03 option 2. **For the owner; not decided in this revise** | Product owner | Before G4 | **Open** |
 | DEC-F030-14 | Contract parse and lint not run at plan (permission; Spectral not installed). GTE-ARCH-03 **not** marked passed. The first implement task parses and validates every new and changed contract file (T-CTR-02); a person runs the lint | Tech lead | First implement task (parse); G5 (lint) | **Open** |
 | DEC-F030-15 | Tasks stage: 40 tasks or fewer (coordinator cap, as F-028 DEC-F028-10); no task edits `spec.md` after G3 | Product owner | G4 | Proposed (assumption) |
 | DEC-F030-16 | Message wording (`briefing-page-ui.md` §4), Year 8, reviewed at G5 | Product owner | G3; G5 | Proposed |
+| DEC-F030-17 | **Seal size and pack caps** (plan review pass 1, blocking item 1; FR-018). (a) Digest = first 32 hex characters of SHA-256 (the payload is HMAC-covered). (b) Each record id once, in `drawnOn`; lines point to it by index. (c) Caps from the arithmetic in research R-15 and data-model §6: ≤ 160 lines, ≤ 10 citations a line, ≤ 350 records, ≤ 8 AI lines; the one table of caps is data-model §3. (d) `Seal.maxLength` 61,000 (worst case 60,807). (e) At the cap generate cuts in a fixed order, sets `notShown`, adds `pack-shortened`; never returns an oversize seal. (f) Body limits 4,000 / 70,000 / **100,000**: **Reviewer note**: the feedback listed CR-F030-07's 600,000 for export as a limit to align; it was set for 200 AI lines, and CON-11 returns at most 8, so the aligned figure is 100,000 (seal 61,000 + 8 texts × about 4,090 = 93,820). The reviewer can restore 600,000 at no cost to the seal. (g) `lineId` not in the seal: 400 `field lineId` (the seal is signed, so it is a caller error). (h) AI citations per line 1 to 10 in CON-11's reply (was 1 to 20; the operation is new in this feature). (i) A count line cites at most 10 records; the export right is also checked for every record it counted, from the records the service re-reads at export. (j) T-SEAL-04 is the old T-SEAL-03 (restart); T-SEAL-03 is now the over-size test. **Needs the owner's eye**: (i), because `drawnOn` no longer lists every counted record | Architect; security lead for (i) | G3 | Proposed |
 | CR-F030-01 to CR-F030-09 | Additive changes to F-003, F-005, F-006, F-013, F-014, F-019, F-020, F-027, F-043, F-048, F-051 artefacts | Architect (G3); each owner accepts at G5 | G3, G5 | Proposed |
 | OI-F030-03 | Documents as briefing sources (roadmap note from F-024) are not in the approved spec, so not built; a spec change is needed if wanted | Product owner | Replanning | **Open** |
 | Spec OI-01, OI-03, OI-04, OI-06 to OI-09, OI-14, OI-F030-01, OI-F030-02 | As spec | As spec | As spec | **Open** |
 | Spec OI-02, OI-05, OI-11, OI-13 | Addressed by ADR-F030-02, DEC-F030-12, ADR-F030-04 (OI-11 not needed if G02-A goes as interim), ADR-F030-01 | As above | G3 | **Addressed** (approval is G3's) |
 | Spec OI-10 | Design system §12.2 is on the base (F-051 merged) | — | — | **Closed** (Observed) |
-| E-reviews | E02, E03, E04, E07, E09, E12, E14 to be run by an independent reviewer before G3 approval; a builder does not arrange its own review | Coordinator | Before G3 approval | **Not run** |
+| DEC-F030-18 | **Meeting packs** (E12-1): one assistant call per pack, `subjectKind` `meeting`, `subjectId` the uuid v5 of the event id, `inviteeIds` ≤ 50; the event is re-read once at generate behind the switch and opt-in; the log row's target is the invitee of the line's first citation; the mock seed is matched on the uuid v5. The first draft left this undefined | Architect | G3 | Proposed |
+| E-reviews | E09 (AI) and E12 (integration) **run in plan revise 1** (`reviews/E09-ai-feature-safety-review.md`: 0 blocking; `reviews/E12-integration-connector-review.md`: 1 blocking, fixed by DEC-F030-18, rest fixed or noted). E02 and E03 ran at pass 1 (`reviews/plan-review.md`). E04, E07, E14 remain **not run**; the coordinator or the approver decides whether they run at G5 | Coordinator | Before G3 approval (E04, E07, E14) | E09, E12 done; others **Not run** |
 | NFR-AI-11, NFR-AI-12 / MS-29 | AI approvals | Product owner; client | G7 | **Open**, flagged |
 | WVR-001 | Single approver (to 2027-03-31) | — | — | In force |
 | WVR-002 | Build-time writing of synthetic content by the coding agent | — | — | In force |

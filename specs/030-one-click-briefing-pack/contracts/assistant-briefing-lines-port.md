@@ -23,8 +23,9 @@ proposeBriefingLines(
 | Field | Type | Rule | Data class |
 |---|---|---|---|
 | `requestIdentifier` | uuid v4 | the BFF request's id; sent as `x-ms-client-request-id` (FR-026) | general |
-| `subjectKind` | `"person" \| "organisation" \| "issue" \| "meeting-invitee"` | anything else → `bad_data`, no call | general |
-| `subjectId` | uuid | a hub record id | general |
+| `subjectKind` | `"person" \| "organisation" \| "issue" \| "meeting"` | anything else → `bad_data`, no call. A meeting pack makes **one** call, never one per invitee (DEC-F030-18) | general |
+| `subjectId` | uuid | a hub record id; for `meeting`, the uuid v5 of the event id under F-020's namespace, so no calendar id leaves the hub | general |
+| `inviteeIds` | 1 to 50 uuid | only for `meeting`: the matched invitees' person ids (data-model §12); refused for any other kind | general |
 | `timeFrame` | `TimeFrame` | data-model §1 | general |
 | `roleIds` | 0 to 20 uuid | empty = all roles | general |
 | `candidateSources` | 1 to 400 `{table, id}` | only ids the BFF found the user may open, eligible (data-model §3) and passing the log rule (research R-07). An empty list means no call is made | general |
@@ -38,7 +39,7 @@ The connector sends these as one event activity named `srih.briefingLinesRequest
 
 | `kind` | When | Content |
 |---|---|---|
-| `lines` | the stream holds exactly one event activity named `srih.briefingLines` whose `value`, **after projection**, validates against `BriefingLinesReplyValue` | `lines`: 0 to 8 of `{lineType: "relationship-summary" \| "insight", text: 1..1,000, citations: 1..20 of {table, id}}`; `droppedActivityCount`; `droppedPartCount` |
+| `lines` | the stream holds exactly one event activity named `srih.briefingLines` whose `value`, **after projection**, validates against `BriefingLinesReplyValue` | `lines`: 0 to 8 of `{lineType: "relationship-summary" \| "insight", text: 1..1,000, citations: 1..10 of {table, id}}`; `droppedActivityCount`; `droppedPartCount` |
 | `no_lines` | no such event | `droppedActivityCount` |
 
 - **Projection** (`connectors/assistant/briefing-lines-reader.ts`, the same steps as `capture-proposal-reader.ts`): undeclared properties are dropped at every level and counted. A message, a card, a suggested action or an event of any other name, including `srih.writeRefused`, is dropped and counted. Nothing is carried out.
@@ -60,6 +61,7 @@ Each failure gives the BFF's `ai-unavailable` notice with "From records" lines (
 ## What the mock does (rule AST-14, CR-F030-01)
 
 - Reads `briefingLines[]` from its seed (`sys-009`, data-model §13).
+- For a `meeting` request the entry is matched on the uuid v5 `subjectId` (the seed holds it for `BRF-MEETING-01` to `-04`), with the same `timeFrame`, `roleIds` and user.
 - Finds the entry whose `subjectId`, `timeFrame` and sorted `roleIds` equal the request's and whose `userAlias` is the token's user. No match gives a stream with no `srih.briefingLines` event (`no_lines`).
 - Answers that entry's lines as one `srih.briefingLines` event. Before answering it **removes every citation not among the request's `candidateSources`**, and every line left with none. So the mock, like the configured agent, cites only what the hub offered. The BFF still re-checks every citation, so a mock fault cannot leak.
 - Test-only `plantBriefingLines` (beside F-019's `plantAnswer`) answers a chosen set, to prove that the BFF drops a line whose citation fails (Story 3 scenario 3) or that is not among the candidates.

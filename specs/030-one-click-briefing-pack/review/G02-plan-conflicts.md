@@ -19,6 +19,15 @@ Written by the plan agent (B04) on 2026-12-15. The plan does **not** choose. For
 
 **Interim (plan):** F-020's writer, create only, briefing targets added (ADR-F030-04, CR-F030-04). If the owner chooses FR-012's reading, the plan changes ADR-F030-04 and CR-F030-04 and adds an ADR and a CR for OI-11's schema change before G4.
 
+**Why the design cannot follow FR-012 (plan revise 1, coordinator ruling 8 under DLG-001).** The ruling was to make the design follow FR-012 and, if that cannot be done, to leave DEC-F030-03 open. It cannot be done by this plan, for three reasons:
+1. **Order of authority (A4 rule 1).** The constitution outranks the approved spec. P6 says system-owned records a user must not be able to write, change or suppress are written by a listed create-only service identity. F-020's ADR-F020-05 (security lead, 10 Dec 2026) put `srih_aisuggestion` in that class. FR-012's user-token write reverses it.
+2. **The merged control refuses it.** The records mock's RS-28a and the real-store control (F-020 T-SBX-03) refuse any `srih_aisuggestion` write by a user token, so a user-token design would fail those tests, and F-030 may not weaken a merged feature's control.
+3. **It needs decisions this plan cannot make.** FR-012 itself says it needs OI-11's schema change (a responsible person on `srih_aisuggestion`) for an Engager. That is a schema change and a public interface change: an ADR, a G3 change request and a security-lead decision, and it changes F-020's control.
+
+What the plan does keep of FR-012: one entry per action; the entry targets the subject record; it holds references and no AI text; it is attributed to the signed-in user (`user` column); it is written only after that user's create right is checked; it gives no one a new right. Only "who writes it" differs.
+
+**Status: open, not accepted.** DEC-F030-03 and ADR-F030-04 are marked **Open** in `plan.md` (they are no longer shown as accepted or as a settled interim). The plan is built on the interim only so that work can proceed; nothing in the plan marks FR-012 met. If the owner decides for FR-012's reading, the cost is stated above and in "Interim (plan)".
+
 **Owner:** security lead (owner of ADR-F020-05 and of P6's service-identity list) with the product owner (spec wording). Under WVR-001 one person holds both roles.
 
 ## B. The Engager's right to export a briefing pack

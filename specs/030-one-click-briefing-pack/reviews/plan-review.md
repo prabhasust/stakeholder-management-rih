@@ -1,52 +1,56 @@
 # Independent review: plan gate
 
-Pass: 1
-Feature: 030-one-click-briefing-pack. Reviewed against E02 (architecture plan) and E03 (security threat), plus the plan items of `prompts/author-self-check.md`.
+Pass: 2
+Feature: 030-one-click-briefing-pack. Reviewed against E02 and E03 and the plan items of `prompts/author-self-check.md`. I read `plan-feedback-1.md`, the pass 1 review, the changed files (`git diff --stat`: 14 files), and the two specialist reviews E09 and E12.
 
 Blocking findings: 1
 
 ## First item: the spec at this gate
-`spec.md` hashes to `9d5442aed7e6`, which is what `governance/approvals/030-one-click-briefing-pack/G2.yaml` records (full hash matches). The plan says it did not change the spec. **Observed**: the hash matches, and `git status` shows no change to `spec.md`. G2 is not stale. I relied on the G2 record, and did not run the check for G3.
+`git status` shows `spec.md` unchanged in this run, so the G2 record still stands. I did not run the check for G3 (it is the gate under review).
+
+## Pass 1 findings: fixed or not
+| Pass 1 item | Status |
+|---|---|
+| Blocking: seal size (R-15, ADR-F030-01, data-model §6, contract, test) | **Fixed as arithmetic** (see Blocking 1 for the side effect). I re-did the sums: lines 160 × 132 = 21,120; indexes 6,400; `drawnOn` 350 × 39 = 13,650; names 400; header 4,000 → 45,570; × 4/3 = 60,760; + 47 = 60,807, under `Seal.maxLength` 61,000. Body limits 4,000 / 70,000 / 100,000 follow from it. The contract carries `maxLength: 61000`. T-SEAL-03 (generate at the cap and oversize request refused) is added. |
+| One table of caps in data-model §3 | Fixed. `plan.md` and `threat-model.md` S-30-13 point at it. |
+| 413 on generate, action and review; `lineId` not in the seal | Fixed. 413 `TooLarge` is on all four POST operations; the unknown `lineId` is 400 `bad_request`, with the reason. |
+| Pack version wording | Fixed (`plan.md` item 7, "2.31.0 if the base is 2.30.0"). |
+| ADR-F030-04 N1 sentence | Fixed. |
+| E09 and E12 run now | Done. E09 has 0 blocking. E12 had 1 blocking (meeting flow), fixed as DEC-F030-18. |
+| Ruling 8, DEC-F030-03 against FR-012 | Handled as the ruling allows: the G02 report says why the design cannot follow FR-012, and DEC-F030-03 and ADR-F030-04 are marked **open, not accepted**. |
+| Open owner items (DEC-F030-13, DEC-F030-04, OI-F030-03) | Left open, as ruled. |
 
 ## Blocking
-- `data-model.md` §6 and `contracts/briefing-bff.openapi.yaml` (`Seal`, `maxLength: 65536`) against `architecture/ADR-F030-01-pack-seal.md` line 12 and `research.md` R-15 (line 232):
-  - The seal is limited to 65,536 characters. The ADR says that holds "about 2,000 lines". That is about 32 characters a line.
-  - Each seal line carries a 16-character `lineId`, a 64-character hex SHA-256 digest and one 36-character uuid per source, and the whole payload is then base64url-encoded (about 4/3 larger). That is roughly 200 characters or more a line, so the limit holds only a few hundred lines.
-  - The plan's own read caps allow far more (≤ 400 interactions, ≤ 200 artefacts per kind, ≤ 500 links, up to 200 citations per line, and `drawnOn` lists every record). The contract allows 2,000 lines per section.
-  - Nothing says what happens when the seal would exceed the limit: generate would return a seal the contract forbids, or a seal the next request rejects with the 70,000-character body limit. No test in `test-strategy.md` covers an over-size seal.
-  - The "very long pack" edge case is therefore undefined for the one control (FR-018) on which review and export depend.
-  - Fix: do the arithmetic and state a real cap (lines per pack, citations per line, `drawnOn` size). Or shorten the digests (a truncated digest of 16 to 32 hex characters is enough for an HMAC-covered payload), or compress `drawnOn`, or set the seal limit from the caps. Then say what generate does at the cap (cut with the "shortened" wording, plus a notice) and add a test (T-SEAL-03). Align `Seal.maxLength`, the 70,000 and 600,000 body limits, and `Section.lines.maxItems`.
+- `data-model.md` §3 "Caps" and "At the cap", `plan.md` line 37 and DEC-F030-17, against `spec.md` edge case "A very long pack" (line 238) and FR-006: the spec, by Decision SF1-F030, says "no stored-length limit applies; every line is shown and exported, and none is cut without saying so". The plan now cuts a pack to 160 lines, with per-section caps (6 relationship-history, 20 open-commitments, 15 risks, and so on), 10 citations a line and 350 records. A person with 200 open commitments gets 20. FR-006 says each section holds "exactly what the table gives".
+  - The cut is said in words, which meets "none is cut without saying so". It does not meet "every line is shown and exported".
+  - Nothing in `review/G02-plan-conflicts.md`, the decisions table or the open items names this as a departure from an approved spec decision. DEC-F030-17 presents the caps as settled design. The `BRF-LONG-01` answer key would make the cut the expected result.
+  - The cut is a product decision (what a person loses from a briefing), not only an engineering one, and A4 rule 4 says to raise G02 when the plan and the spec differ.
+  - Fix: add a G02 item (or an open DEC) that quotes the edge case and FR-006 against the caps. Say the caps are interim and the owner decides: accept the caps and amend the edge case at the spec gate, or choose another design. Mark DEC-F030-17(c) as depending on that decision. The seal arithmetic can stay as it is.
 
 ## Worth fixing
-- Dangling reference: `plan.md` "Constraints" ("section caps (data-model §3)") and `threat-model.md` S-30-13 point to caps in `data-model.md` §3. §3 has only the 500-links cap (line 81). The other caps are in `research.md` R-15. Fix: put one table of caps in data-model §3 and point to it.
-- Contract completeness (self-check "every operation complete"): `TooLarge` (413) is declared only on `exportBriefing`. CR-F030-07 sets body limits of 4,000, 70,000 and 600,000 for generate, action/review and export. The over-limit reply on `generateBriefing`, `actOnAiLine` and `markBriefingReviewed` is not declared. `actOnAiLine` does not say what happens for a `lineId` that is not in the seal (400 or 409?). Fix: declare 413 on those operations and name the `lineId` case.
-- Contract parse and lint were **not run** at plan (plan P5, DEC-F030-14), and the plan says so honestly. I could not run them either (the permission was not granted in this session). By eye, the OpenAPI file is well formed and consistent with data-model §2 and §6: six operations, `additionalProperties: false` throughout, `x-data-class` on every schema, 401/403/429/503 on each operation. GTE-ARCH-03 stays **not run**. The first implement task must parse it, as DEC-F030-14 says.
-- Pack version wording differs: `plan.md` Summary item 7 says "Pack 2.30.0 becomes the next free minor", DEC-F030-10 says "2.31.0 if the base is 2.30.0", and the Sources table has `pack.json` at 2.30.0. Make the Summary agree with DEC-F030-10.
-- `ADR-F030-04` "Data: the row's class is `general`, references only". `sources` holds `table:id` references to records that can be more restricted than the target; that is why N1 exists. State that the class is general only because the N1 rule has already been applied, so the next reader does not drop N1.
-- E-reviews: the plan lists E04, E07, E09, E12 and E14 as "not run". This review covers E02 and E03 only. The coordinator or a person should run the others, E09 and E12 first because this feature adds an AI operation and changes a connector and its mock, or the approver should accept that they run at G5.
-- `OI-F030-03`: F-024's roadmap note says documents should be briefing sources, and the approved spec has none. The plan records it as open for the product owner. It is not a plan defect, but the approver should know a spec change is needed if documents are wanted.
+- `research.md` line 151 (R-08 count lines): "The ids are all kept in the seal, so the digest still covers them." This contradicts the cap of 10 citations a line and 350 records in `drawnOn`. A count line may count up to 400 interactions. `data-model.md` §3 line 123 gives the right rule (the export right is checked from a rebuild, not from the seal). Fix: change the research sentence to match.
+- Margin of the seal limit: the worst case is 60,807 against a limit of 61,000, a 193-character margin. It rests on a header estimate of 3,923 that includes a meeting event id of 512 characters. An event id with `"` or `\` doubles in JSON (up to +512), and a reviewer name with escapes does the same, so a worst-case header can pass 4,000. The plan says the caps are checked while the pack is built, "not after the seal is made". Fix: also assert the length after signing (cut further or refuse, never return over 61,000), or raise the limit and the body limits a little. Add it to T-SEAL-03.
+- E12-5 and E12-6 are left to the approver, as that review says: the vendor event schema is not drafted, and the CON-11 retry and 429 lines are missing from the sequence diagrams in `docs/architecture/architecture.md`. Neither changes what is built.
+- Contract parse and lint were **not run** (DEC-F030-14), and I did not run them. GTE-ARCH-03 stays not run; the first implement task must do it.
+- `E04`, `E07` and `E14` are still "not run". The approver should accept that they run at G5 or ask for them now.
 
 ## Assumed or interim defaults for the approver (approving G3 confirms these)
 | Item | Default applied | Weakens a control? |
 |---|---|---|
-| DEC-F030-03 / G02-A | AI Suggestion rows written by F-020's service log writer, create only. This departs from FR-012's "written as the signed-in user"; OI-11's schema change is not needed. | No. It is more restrictive and matches constitution P6 and F-020's ADR-F020-05. The spec wording needs a later edit. |
-| DEC-F030-04 / G02-B | Engager export refused, because F-006 grants `own-saved-view` (**Observed** `packages/access-model/role-rights.ts:67`). Story 5 scenario 6(b) is reported not met. | No. It is the more restrictive reading; the approver should know a spec scenario will not pass. |
-| DEC-F030-06 | Story 2 (meetings) is built behind F-018's calendar switch, which ships off. | No. No calendar is read while the switch is off. |
-| DEC-F030-09 | N1 rule: `isNoMoreRestricted` compares scope and level. | No. It fails closed on an unknown scope or level. |
+| DEC-F030-03 / G02-A | AI Suggestion rows are written by F-020's service log writer, create only. **Marked open, not accepted.** It departs from FR-012's "written as the signed-in user". | No. It is more restrictive. The owner must decide it; approving the plan does not settle it. |
+| DEC-F030-04 / G02-B | Engager export refused (F-006 grants `own-saved-view`). Story 5 scenario 6(b) is not met. | No. More restrictive. |
+| DEC-F030-06 | Story 2 (meetings) built behind F-018's switch, which ships off. | No. |
+| DEC-F030-09 | N1 rule `isNoMoreRestricted`, failing closed. | No. |
 | DEC-F030-11 | 14 days ahead, at most 50 meetings. | No. |
-| DEC-F030-13 | Untagged PDF accepted for the MVP, with Word as the accessible format. Open. Due before G4. | Affects WCAG 2.1 AA (NFR-002) for one format; the owner decides. |
-| DEC-F030-15 | 40 tasks or fewer at the tasks stage. | No. |
+| DEC-F030-13 | Untagged PDF for the MVP; Word is the accessible format. Open, due before G4. | Affects WCAG 2.1 AA (NFR-002) for one format; the owner decides. |
+| DEC-F030-15 | 40 tasks or fewer. | No. |
+| DEC-F030-17 | Pack caps and seal limit (see Blocking). | No control weakened; it changes what a very long pack shows. |
+| DEC-F030-18 | One CON-11 call per meeting pack, with a uuid v5 subject id. | No. |
 
 ## Checked and found sound
-- **E02 check 1, requirement map:** every FR-001 to FR-037 and NFR-001 to NFR-004 maps to a design element and a named test in `plan.md` "Requirement-to-design map". Three gaps are named, not hidden (Story 5 sc. 6(b), FS-BRF-07 for issues, positions and assessments, and Story 2 while the switch is off).
-- **Checks 2 and 10, Constitution Check:** P1 to P21 each have a control, evidence and a status. Where no catalogue control exists, the table says so. Conditions and the one "not run" are stated rather than passed. The Simplicity check ties each addition to a requirement. No new package: ADR-F030-03 covers the in-house PDF writer.
-- **Check 4, cost, run and rollback:** run cost is zero in this build with the reason given. The rollback is a single revert and lists what it removes. Support and monitoring are payload-free.
-- **Checks 6 and 11, architecture views:** `docs/architecture/architecture.md` has the §1 paragraph, two §3 rows and a new §31 (containers, flows, rollback). I read §31's start and the §31.6 rollback heading but did not read every sequence.
-- **Check 7, integrations:** each touchpoint names its connector, pattern, IA-01 row, mock and contract. No direct call (NFR-INT-06). No new Graph scope.
-- **Check 9, location:** every component has a recorded location. SYS-009 is honestly "Not recorded", and sandbox is refused until it is recorded as Australia.
-- **E03, threat model:** it covers each trust boundary (B1 to B4) and the new elements: the browser, the BFF module, the seal, CON-11, the record store and its log writer, the calendar, the files and the access log. Each STRIDE and LINDDUN row has a control and a pass/fail test. OWASP LLM items are covered and residual risks have owners.
-- **E03 checks 3, 6, 7 and 8, service identities:** every record read, assistant call and calendar read is as the user. The only service identities are the F-020 log writer (create only, briefing rows only), F-006's access-log writer and F-008's outbox writer. The seal key is in BFF memory only. Authorisation is server-side on all six routes, with refusal tests (T-REV-01, T-EXP-03, T-SEAL-01, T-FENCE-*).
-- **Plan, data model and contract agree** on routes, section ids (8), line states, notices, problem types, field names (`confirmedTexts`, `roleIds`, `drawnOn`) and limits (2,000 per line, 20,000 for a position body, 20 MB file), apart from the seal size above.
-- **Needs-input items are surfaced, not decided:** G02-A and G02-B are reported in `review/G02-plan-conflicts.md` with the interim more restrictive in each case, and the plan names the owner.
-- **Not claimed beyond evidence:** the plan does not mark GTE-ARCH-03 passed and states that simulated mode is early warning only (P18).
-- **Human-owned files:** the run touched none other than the architecture document it is asked to update. `governance/**`, `prompts/**`, `AGENTS.md` and `CLAUDE.md` are untouched by `git status`.
+- Pass 1 sound items still hold; the diff does not touch them. Every FR and NFR still maps to a design element and a test.
+- Plan, data model and contract agree on the seal fields (`drawnOn` by index, 32-hex digest, 16-hex `lineId`), the 160-line total and the section caps (6, 20, 15, 15, 15, 20, 45, 24 sum to 160), the 8-line AI cap, `pack-shortened`, `notShown`, and the 413 and 400 replies.
+- N1 is stated in ADR-F030-04 as the reason the row is `general`.
+- The browser holds no key; the seal key stays in BFF memory; every read and the assistant call are as the user; service identities are unchanged from pass 1.
+- T-SEAL-03 asserts a cut pack, a seal of at most 61,000 characters and a 413 for an oversize body, so it would fail if the behaviour were missing.
+- Human-owned files: the run changed none (`git status` lists only files under `specs/030-one-click-briefing-pack/`).

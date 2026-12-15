@@ -80,6 +80,7 @@ The form is in the page, not a dialog.
 | `MSG-LINES-CHANGED` | "Some lines are not shown because their records changed after you reviewed them." |
 | `MSG-POSITION-CHANGED` | "A position has changed since the review, so it is not included." |
 | `MSG-INVITEES` | "Some people invited to this meeting are not covered." |
+| `MSG-PACK-SHORTENED` | "This briefing is shortened because it is very long. Each section says how many lines are not shown. Open the source records for the full list." (shown for the notice `pack-shortened`; each cut section also says "N more lines are not shown.") |
 | `MSG-CAL-OFF` | "To brief from a meeting, switch on calendar reading in your profile. You can still brief on a person, organisation or issue." |
 | `MSG-NOT-KEPT` | "This briefing is not kept. If you leave, you will need to brief again." |
 | `MSG-EXPORT-REFUSED` | "This briefing uses records your role does not let you export. You can still read it here." |

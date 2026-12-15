@@ -12,7 +12,12 @@
 | NFR-AI-04, 05 | AI only on records the user may open | candidates and re-check as the user | T-AI-02, T-AI-05, T-FENCE-01 | Security lead | T-HAND-01 (sandbox) |
 | NFR-AI-06 | Every AI line labelled and sourced, on screen and in exports | label and citations required | T-AI-01, T-EXP-02 | Tech lead | 100-output sample F-036 |
 | NFR-AI-08 | Injection does not change the pack | trap in a source | T-AI-11 | Security lead | T-HAND-02 |
-| NFR-AI-10 | Instructions versioned | `instructions/briefing-lines.md` version sent | T-AI-09 | Tech lead | — |
+| NFR-AI-10 | Instructions versioned | `instructions/briefing-lines.md` version sent; clause list | T-AI-09, T-AI-12 | Tech lead | — |
+| NFR-AI-02 | No non-Microsoft AI vendor | CON-11 is the only AI path (SYS-009); no second vendor | Review of the catalogue and `package.json` at G5 (no new package, plan P15) | Architect | Sandbox |
+| NFR-AI-03 | Data not used to train | ids only leave the hub; agent configuration and vendor terms | **[Confirm]** by a person against the Microsoft terms before the first sandbox run | Compliance owner | Sandbox entry |
+| NFR-AI-04 (no web search) | The operation uses no tools or web | no tools in the operation (A-30-04); the agent configuration is reviewed | T-HAND-01 (sandbox), configuration review | Security lead | Sandbox entry |
+| NFR-AI-07 | Quality question set (60 or more) | Out of scope of this feature per the spec; carried by F-036 | F-036 | Product owner | F-036 |
+| NFR-AI-09 | Spend cap with 70% and 90% alerts | F-034; CON-11 cannot leave simulated mode without a cap in force (F-019 A-11) | F-019 T-MODE-03 re-run | Cost owner | F-034 |
 | NFR-AI-13 | No AI text kept | log rows hold references; no store | T-REV-03, T-AI-06 | Compliance owner | Seven-year retention carrier F-036 (DEC-F028-07) |
 | NFR-AVL-10 | Works when AI is down | each fault mode | T-FLT-01 | Tech lead | — |
 | NFR-PRV-03 | Calendar read only on opt-in | switch and opt-in | T-MEET-01, T-MEET-03 | Security lead | — |
