@@ -74,10 +74,10 @@ Critical Issues Count: 0
 | FR-035 | Yes | T006, T013, T022; T005, T012, T021 | |
 | FR-036 | Yes | T013, T032; T012, T030 | |
 | FR-037 | Yes (part blocked) | T014, T020, T025; T012, T018, T024 | assistant-down and log-rule causes **Blocked** |
-| NFR-001 | Yes | T034 | P1 |
+| NFR-001 | Yes | T013, T034; T012 (T-SPEED-01) | P1 resolved: fails first in T012 |
 | NFR-002 | Yes | T033; T031 | |
 | NFR-003 | Yes | T017; F-019 T-MODE-03 via `npm test` (T040), T036 | |
-| NFR-004 | Yes | T034 | P1 |
+| NFR-004 | Yes | T013, T034; T012 (T-OFF-01) | P1 resolved: fails first in T012 |
 | SC-001 | Yes | T012 | |
 | SC-002 | Yes (part blocked) | T030, T018 | U4 |
 | SC-003 | Yes (part blocked) | T021, T018 | |
@@ -87,7 +87,7 @@ Critical Issues Count: 0
 | SC-007 | Yes (part blocked) | T024, T018 | |
 | SC-008 | Yes | T021 | |
 | SC-009 | Yes | T026 | |
-| SC-010 | Yes | T034 | |
+| SC-010 | Yes | T012, T034 | |
 | SC-011 | Yes | T009 | |
 | SC-012 | Yes | T031 | |
 | SC-013 | Yes | T031, T035 | Person compares pictures (P21) |
@@ -112,24 +112,28 @@ Critical Issues Count: 0
 - Coverage (requirements with ≥ 1 task): 100% (56/56). With some part met only by blocked tasks: 10 (FR-010, FR-012, FR-016, FR-024, FR-037, SC-002, SC-003, SC-006, SC-007, and FR-013's AI count)
 - Ambiguity count: 1 (U2)
 - Duplication count: 0
-- Findings: CRITICAL 0, HIGH 4, MEDIUM 3, LOW 5
+- Findings: CRITICAL 0, HIGH 3, MEDIUM 0, LOW 3 (after tasks feedback 1; P1, U1, U2, U3, A1 and U4 resolved)
 
 Critical Issues Count: 0
 
 ## Next actions
 
-- No CRITICAL finding, so G4 is not blocked by this report. The four HIGH findings need a person's decision or acknowledgement at G4:
-  - C1: decide OI-F030-DEC03, or accept that T018–T020 stay blocked.
-  - I1: confirm the G3 notes override plan.md L26–29.
-  - I2: decide DEC-F030-19 before G5.
-  - P1: choose to move the two tests or to record them as a P10 gap.
-- MEDIUM findings: suggested edits, which a person makes or approves. Do **not** edit `tasks.md` (implement may only tick boxes):
-  - name an Approver user (U2);
-  - note the Engager minimum (U3);
-  - decide the interim message (U1).
-- Suggested commands, run only after a person decides: `/speckit-tasks` to rework T034 and T021/T030 (P1, U2). A spec change request for FR-012 and the "very long pack" edge case (C1, I2).
+- No CRITICAL finding, so G4 is not blocked by this report. Still open for a person: C1 (decide OI-F030-DEC03, or accept that T018–T020 stay blocked), I1 (confirm the G3 notes override plan.md L26–29) and I2 (decide DEC-F030-19 before G5).
 
-Would you like concrete remediation edits for the top 4 issues? None will be applied without your approval.
+## Resolved by tasks feedback 1 (coordinator rulings under DLG-001)
+
+`tasks.md` was edited in place; the critical count is still 0.
+
+| Finding | Resolution in `tasks.md` |
+|---|---|
+| P1 | T-SPEED-01 and T-OFF-01 are failing tests in T012; T034 re-runs them and keeps only the bundle test as a regression guard (a P10 gap is recorded if T012 cannot hold either). |
+| U1 | DEC-F030-16 wording: the code stays `ai-unavailable`; while AI lines are off the text says AI suggestions are not available in briefing packs for now, with no "try again later" (preamble item 1, T012, T030, T032, T020). |
+| U2 | T001 names a seeded Approver (`personaKey` `approver`); T021 and T030 use that user. |
+| U3 | T009 and T035 say the FR-030 Engager export minimum is met through Fiona's `relationship_owner` right (DEC-F030-04 known gap). |
+| A1 | T012 (four sub-commits) and T021 (five) are split by file; the split is noted in `implementation-notes.md`. |
+| U4 | T031 has an Open source navigation check for SC-002. |
+
+Unchanged by ruling: T018 to T020 stay blocked, the DEC-F030-19 interim caps are kept, and the Engager export gap is kept. The Metrics line gives the counts after these changes.
 
 ## Sources used
 
