@@ -4,9 +4,9 @@ decision: approved
 approver: "Prabhakaran"
 approver_github: "prabhasust"
 role: tech-lead
-date: "2026-12-15"
+date: "2026-12-16"
 conditions: []
 artifacts:
   - path: specs/022-issues-positions-and-message/tasks.md
     sha256: "dc07195d48594d48bbe16d17548c10eabece1724832ebc04ee65acf1a7259c53"
-notes: "OI-F022-TASKS-01: 85 tasks accepted, no split. Drop T065 from the Phase 9 parallel group (it runs after T085). plan.md and contracts/issues-positions-ui.md re-approved as they stand."
+notes: "G10 restart: the converge failure is closed (base type fix merged as 334e789c3f, tsconfig edit undone in 064f10ceaa). Build the 67 open approved tasks as they stand; the three contract files edited by T002 and T021 are re-approved at G5."
