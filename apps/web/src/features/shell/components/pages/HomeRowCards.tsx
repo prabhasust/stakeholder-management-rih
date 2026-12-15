@@ -194,41 +194,80 @@ function cellWords(cell: HomeRiskCell): string {
   return `Likelihood ${cell.likelihood}, consequence ${cell.consequence}: ${risks}, ${cell.bandWord}`;
 }
 
-/** The band words of the grid, once each, quietest first, as a key under it. */
-function bandKey(grid: HomeRiskGrid): Array<{ tone: HomeRiskCell["tone"]; word: string }> {
-  const order: ReadonlyArray<HomeRiskCell["tone"]> = ["good", "cooling", "risk"];
-  return order.flatMap((tone) => {
-    const cell = grid.cells.find((each) => each.tone === tone);
-    return cell === undefined ? [] : [{ tone, word: cell.bandWord }];
-  });
+interface BandTotal { key: string; tone: HomeRiskCell["tone"]; word: string; count: number; bandId?: string }
+
+/** The open risks added up by band, most serious first, for the headline over the grid. Bands with none are left out. */
+function bandTotals(grid: HomeRiskGrid): BandTotal[] {
+  const totals = new Map<string, BandTotal>();
+  for (const cell of grid.cells) {
+    if (cell.count === 0) continue;
+    const key = cell.bandId ?? cell.bandWord;
+    const found = totals.get(key) ?? { key, tone: cell.tone, word: cell.bandWord, count: 0, bandId: cell.bandId };
+    found.count += cell.count;
+    totals.set(key, found);
+  }
+  const order: ReadonlyArray<HomeRiskCell["tone"]> = ["risk", "cooling", "good", "card"];
+  return [...totals.values()].sort((one, other) => order.indexOf(one.tone) - order.indexOf(other.tone));
 }
 
+/** The register list of the risks in one cell, as a click on a cell of the register matrix shows it. */
+const cellPath = (href: string, cell: HomeRiskCell) => `${href}?likelihood=${cell.likelihood}&consequence=${cell.consequence}`;
+
 /**
- * Likelihood runs across and consequence up, so the likelihood 5, consequence 5 cell is at the top right. Each cell
- * shows its count on the colour of its band; the band words are said once, in the key (owner, 15 Dec 2026), and a
- * screen reader still hears each cell as one whole sentence.
+ * The open risks as a 5 x 5 grid, likelihood across and consequence up, so the top right is the most serious corner
+ * (owner, 15 Dec 2026): a headline with the total and the count in each band, both scales labelled, and each cell that
+ * holds risks a link to those risks in the register. Each cell shows its count on the colour of its band, and a screen
+ * reader hears it as one whole sentence.
  */
 function RiskGrid({ grid }: { grid: HomeRiskGrid }) {
   const cells = [...RISK_SCALE].reverse().flatMap((consequence) => RISK_SCALE.map((likelihood) =>
     grid.cells.find((cell) => cell.likelihood === likelihood && cell.consequence === consequence)!));
+  const total = grid.cells.reduce((sum, cell) => sum + cell.count, 0);
   return (
     <>
       {grid.notes.map((note) => <p key={note} role="status">{note}</p>)}
-      <ul className="risk-grid">
-        {cells.map((cell) => (
-          <li key={`${cell.likelihood}-${cell.consequence}`} className={`risk-cell home-tone-${cell.tone}${cell.count === 0 ? " risk-cell-none" : ""}`}>
-            <span className="risk-cell-count" aria-hidden="true">{cell.count}</span>
-            <span className="visually-hidden">{cellWords(cell)}</span>
-          </li>
-        ))}
-      </ul>
-      <div className="risk-key-line">
-        <ul className="risk-key" aria-label="Key">
-          {bandKey(grid).map((band) => <li key={band.tone}><span className={`risk-key-swatch home-tone-${band.tone}`} aria-hidden="true" />{band.word}</li>)}
+      <div className="risk-headline">
+        <p className="risk-total"><strong>{total}</strong> open {total === 1 ? "risk" : "risks"}</p>
+        <ul className="risk-bands" aria-label="Open risks by band">
+          {bandTotals(grid).map((band) => {
+            const words = `${band.count} ${band.word}`;
+            return (
+              <li key={band.key}>
+                {band.bandId === undefined
+                  ? <span className={`risk-band home-tone-${band.tone}`}>{words}</span>
+                  : <InAppLink path={`${grid.href}?band=${encodeURIComponent(band.bandId)}`} className={`risk-band home-tone-${band.tone}`}>{words}</InAppLink>}
+              </li>
+            );
+          })}
         </ul>
-        <InAppLink path={grid.href}>Open the risk register</InAppLink>
       </div>
-      <p className="home-caption">Likelihood across, consequence up</p>
+      <div className="risk-plot">
+        <p className="risk-axis risk-axis-up" aria-hidden="true">Consequence</p>
+        <ol className="risk-steps risk-steps-up" aria-hidden="true">{[...RISK_SCALE].reverse().map((step) => <li key={step}>{step}</li>)}</ol>
+        <ul className="risk-grid">
+          {cells.map((cell) => (
+            <li key={`${cell.likelihood}-${cell.consequence}`} className={`risk-cell home-tone-${cell.tone}${cell.count === 0 ? " risk-cell-none" : ""}`}>
+              {cell.count === 0 ? (
+                <>
+                  <span className="risk-cell-count" aria-hidden="true">{cell.count}</span>
+                  <span className="visually-hidden">{cellWords(cell)}</span>
+                </>
+              ) : (
+                <InAppLink path={cellPath(grid.href, cell)} className="risk-cell-link" accessibleName={`${cellWords(cell)}. Show these risks`}>
+                  <span className="risk-cell-count" aria-hidden="true">{cell.count}</span>
+                  <span className="visually-hidden">{cellWords(cell)}</span>
+                </InAppLink>
+              )}
+            </li>
+          ))}
+        </ul>
+        <ol className="risk-steps risk-steps-across" aria-hidden="true">{RISK_SCALE.map((step) => <li key={step}>{step}</li>)}</ol>
+        <p className="risk-axis risk-axis-across" aria-hidden="true">Likelihood</p>
+      </div>
+      <p className="risk-foot">
+        <span className="home-caption">1 is the lowest, 5 the highest. Choose a number to see those risks.</span>
+        <InAppLink path={grid.href}>Open the risk register</InAppLink>
+      </p>
     </>
   );
 }

@@ -38,7 +38,8 @@ export const reasonFullWords = (reason: string | HomeReason): string => (typeof 
 /** The colour of a band, named as the design tokens' status colours; `card` is a cell with no band. */
 export type RiskTone = "good" | "cooling" | "risk" | "card";
 /** One cell of the 5 x 5 matrix, with the words and colour the risk feature gives its band (F-023 FR-031). */
-export interface HomeRiskCell { likelihood: number; consequence: number; count: number; bandWord: string; tone: RiskTone }
+/** `bandId` is the band the cell falls in, so Home can link to the register filtered by it; left out with no band. */
+export interface HomeRiskCell { likelihood: number; consequence: number; count: number; bandWord: string; tone: RiskTone; bandId?: string }
 /**
  * The open risks counted by cell. It holds counts and no record, so unlike a row item it carries no trust facts
  * (F-023 CR-F023-06). `notes` are sentences about the counts, for example that they may be short.

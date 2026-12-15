@@ -237,7 +237,7 @@ describe("a registered card", () => {
   const riskCells = (count: number) => scale.flatMap((likelihood) => scale.map((consequence) => ({ likelihood, consequence, count, bandWord: "Medium", tone: "cooling" as const })));
   const registerRisks = (count: number) => removers.push(registerHomeCard({ row: "open-risks", id: "risks", load: async () => ({ cells: riskCells(count), href: "/risks", notes: [] }) }));
 
-  it("draws the 5 by 5 risk grid with count and colour in each cell, the bands in a key, and a link to the register", async () => {
+  it("draws the 5 by 5 risk grid with a headline by band, each cell with risks a link to them, and a link to the register", async () => {
     registerRisks(1);
     await renderHome();
     const risks = card("Open risks");
@@ -247,10 +247,23 @@ describe("a registered card", () => {
     // Likelihood runs across and consequence up, so the first cell is likelihood 1, consequence 5.
     expect(cells[0].textContent).toContain("Likelihood 1, consequence 5");
     expect(cells[0].classList).toContain("home-tone-cooling");
-    // Owner, 15 Dec 2026: the band word is said once, in the key, not in every cell.
-    expect(within(cells[0]).queryByText("Medium")).toBeNull();
-    expect(within(within(risks).getByRole("list", { name: "Key" })).getByText("Medium")).toBeTruthy();
+    // Owner, 15 Dec 2026: the total and each band count lead the panel, and a cell opens its risks in the register.
+    expect(risks.textContent).toContain("25 open risks");
+    expect(within(within(risks).getByRole("list", { name: "Open risks by band" })).getByText("25 Medium")).toBeTruthy();
+    expect(within(risks).getByRole("link", { name: "Likelihood 1, consequence 5: 1 risk, Medium. Show these risks" }).getAttribute("href"))
+      .toBe("/risks?likelihood=1&consequence=5");
     expect(within(risks).getByRole("link", { name: "Open the risk register" }).getAttribute("href")).toBe("/risks");
+  });
+
+  it("links a band chip to the register filtered by that band when the band is known", async () => {
+    const cells = riskCells(0).map((cell) => (cell.likelihood === 5 && cell.consequence === 5
+      ? { ...cell, count: 2, bandWord: "High", tone: "risk" as const, bandId: "band-high" } : cell));
+    removers.push(registerHomeCard({ row: "open-risks", id: "risks", load: async () => ({ cells, href: "/risks", notes: [] }) }));
+    await renderHome();
+    const chip = await within(card("Open risks")).findByRole("link", { name: "2 High" });
+    expect(chip.getAttribute("href")).toBe("/risks?band=band-high");
+    // A cell with no risks is not a link.
+    expect(within(card("Open risks")).queryByRole("link", { name: /Likelihood 1, consequence 1/ })).toBeNull();
   });
 
   it("shows the empty state, no number and no link when the user may open no open risk", async () => {

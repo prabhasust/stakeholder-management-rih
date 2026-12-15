@@ -414,36 +414,134 @@
   opacity: 0.45;
 }
 
-.risk-key-line {
+/* The headline over the risk grid: the total, then a chip for each band with its count (owner, 15 Dec 2026). */
+.risk-headline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
-  margin-top: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.risk-total {
+  margin: 0;
+  color: var(--color-text-muted);
   font-size: var(--component-type-meta-size);
 }
 
-.risk-key {
+.risk-total strong {
+  color: var(--component-title-text);
+  font-size: var(--component-type-heading-size);
+}
+
+.risk-bands {
   display: flex;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.risk-band {
+  display: inline-block;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--component-chip-radius);
+  font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-chip);
+  text-decoration: none;
+}
+
+a.risk-band:hover {
+  text-decoration: underline;
+}
+
+/* The grid with its two scales: the consequence word and steps up the left, the likelihood steps and word along the
+   bottom. */
+.risk-plot {
+  display: grid;
+  grid-template-areas:
+    "up-word up-steps grid"
+    ". . across-steps"
+    ". . across-word";
+  grid-template-columns: auto auto minmax(0, 1fr);
+  column-gap: var(--space-xs);
+}
+
+.risk-plot .risk-grid { grid-area: grid; }
+
+.risk-axis {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+  text-align: center;
+}
+
+.risk-axis-up {
+  grid-area: up-word;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.risk-axis-across {
+  grid-area: across-word;
+}
+
+.risk-axis-up::after { content: " \2192"; }
+.risk-axis-across::after { content: " \2192"; }
+
+.risk-steps {
   margin: 0;
   padding: 0;
   list-style: none;
   color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
 }
 
-.risk-key li {
-  display: inline-flex;
-  align-items: center;
+.risk-steps-up {
+  grid-area: up-steps;
+  display: grid;
+  grid-template-rows: repeat(5, minmax(0, 1fr));
   gap: var(--space-xs);
+  align-items: center;
 }
 
-.risk-key-swatch {
-  width: var(--size-icon);
-  height: var(--size-icon);
-  border: 1px solid var(--component-card-border);
-  border-radius: var(--radius-small);
+.risk-steps-across {
+  grid-area: across-steps;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-xs);
+  margin-top: var(--space-xs);
+  text-align: center;
+}
+
+/* A cell that holds risks is a link that fills the cell. */
+.risk-cell-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.risk-cell:has(.risk-cell-link):hover {
+  border-color: var(--component-title-text);
+}
+
+.risk-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: var(--space-2) 0 0;
+  font-size: var(--component-type-meta-size);
+}
+
+.risk-foot .home-caption {
+  margin: 0;
 }
 
 /* The tints and inks of the register's matrix, which meet contrast in every value set. */
