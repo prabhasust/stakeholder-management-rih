@@ -53,11 +53,23 @@ export type HomeCardRegistration =
   | { row: "open-risks"; id: string; load: () => Promise<HomeRiskGrid> };
 
 /**
- * F-018 (CR-F018-05): the "To confirm" row may instead say how much is waiting, with where to do it. It names no
- * record, so unlike a row item it carries no trust facts, and it is not a registration of items. The load answers
+ * F-018 (CR-F018-05): the "To confirm" row may instead say how much is waiting, with where to do it. Since the owner's
+ * decision of 15 Dec 2026 it also lists the first waiting items, like the other rows. A waiting item is not a record
+ * yet, so unlike a row item it carries no trust facts, and it is not a registration of items. The load answers
  * undefined when nothing is waiting.
  */
-export interface HomeWaiting { words: string; linkWords: string; href: string }
+export interface HomeWaiting {
+  /** How many are waiting in all; `atLeast` when there are more than that (the inbox counts up to 999). */
+  total: number;
+  atLeast: boolean;
+  linkWords: string;
+  href: string;
+  /** The first few waiting items, newest first, each opening its review. */
+  items: HomeWaitingItem[];
+}
+
+/** One waiting item: its title, the kind of source with its icon, when it came, and any marks in words. */
+export interface HomeWaitingItem { title: string; href: string; kindWord: string; icon: IconName; date: string; marks: string[] }
 export type HomeWaitingLoad = () => Promise<HomeWaiting | undefined>;
 
 const MAX_ITEMS_PER_ROW = 5;

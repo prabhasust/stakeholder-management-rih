@@ -13,6 +13,7 @@ import { RecordsProblem, type ProblemKind, type RecordsClient, type TrustFacts }
 import { formatDateTime } from "../../../../shared/format/date-time";
 import { greetingOf } from "./greeting";
 import { HomePage } from "./HomePage";
+import { HomeWaitingCard } from "./HomeRowCards";
 
 const trust: TrustFacts = { whoCanSee: "Your team", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] };
 const type = (name: string) => ({ id: "7b0b6f2e-1c1a-4f55-9a51-2f8b1f0d9c01", name });
@@ -85,6 +86,35 @@ describe("rows with nothing registered", () => {
     expect(found.textContent).toBe(`${area}${title}${sentence}`);
     expect(within(found).queryByRole("link")).toBeNull();
     expect(within(found).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("To confirm lists the waiting capture items", () => {
+  // Owner, 15 Dec 2026: the block lists the first waiting items like the other rows, with the count of all of them.
+  const waitingItem = (n: number) => ({
+    title: `Captured email ${n}`, href: `/capture-inbox/00000000-0000-4000-8000-00000000000${n}`, kindWord: "Email", icon: "email" as const,
+    date: new Date(Date.now() - n * 60 * 60 * 1000).toISOString(), marks: n === 1 ? ["Automatic reply"] : [],
+  });
+
+  it("shows two of the first five, the count of all 19, each opening its review, and the way to the inbox", async () => {
+    const load = async () => ({ total: 19, atLeast: false, linkWords: "Open capture inbox", href: "/capture-inbox", items: [1, 2, 3, 4, 5].map(waitingItem) });
+    render(<HomeWaitingCard load={load} />);
+    const block = await screen.findByRole("region", { name: "To confirm" });
+    await within(block).findByRole("link", { name: "Captured email 1" });
+    expect(block.textContent).toContain("19 items · Showing 2");
+    expect(within(block).getByRole("link", { name: "Captured email 1" }).getAttribute("href")).toBe("/capture-inbox/00000000-0000-4000-8000-000000000001");
+    expect(within(block).getByText("Automatic reply")).toBeTruthy();
+    expect(within(block).getByRole("link", { name: "Open capture inbox" }).getAttribute("href")).toBe("/capture-inbox");
+    fireEvent.click(within(block).getByRole("button", { name: "Show 5 in To confirm" }));
+    expect(within(block).getAllByRole("link", { name: /^Captured email/ })).toHaveLength(5);
+    expect(block.textContent).toContain("19 items · Showing 5");
+  });
+
+  it("shows the empty sentence and no count when nothing is waiting", async () => {
+    render(<HomeWaitingCard load={async () => undefined} />);
+    const block = await screen.findByRole("region", { name: "To confirm" });
+    await within(block).findByText("Meetings and emails the hub captures for you to confirm will appear here.");
+    expect(block.textContent).not.toMatch(/\d/);
   });
 });
 

@@ -318,13 +318,6 @@
   margin-top: var(--space-xs);
 }
 
-.home-row-main {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-bottom: var(--space-1);
-}
-
 /* The hero line: what features say about the user's week, such as "6 commitments due this week" (F-021, CR-F021-05). */
 .home-hero-line {
   margin: 0 0 var(--space-2);

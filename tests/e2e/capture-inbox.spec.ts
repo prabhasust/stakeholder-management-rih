@@ -45,7 +45,9 @@ test("TS-18 the header and Home show the count and lead to the inbox", async ({ 
 
   await expect(page.getByTestId("header-place-capture-inbox").getByRole("link")).toHaveText("Capture inbox 5");
   const card = page.getByRole("region", { name: "To confirm" });
-  await expect(card).toContainText("5 items to confirm");
+  // Since 15 Dec 2026 (owner) the card lists the first waiting items under the count, like the other Home rows.
+  await expect(card).toContainText("5 items · Showing 2");
+  await expect(card.locator("a[href^='/capture-inbox/']")).toHaveCount(2);
   await card.getByRole("link", { name: "Open capture inbox" }).click();
   await expect(page.getByTestId("page-title")).toHaveText("Capture inbox");
 });

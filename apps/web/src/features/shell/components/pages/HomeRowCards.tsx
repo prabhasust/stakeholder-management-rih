@@ -9,13 +9,12 @@ import { TruncatedText } from "../../../../shared/components/TruncatedText";
 import { formatDate, formatDateTime, formatRelative } from "../../../../shared/format/date-time";
 import {
   homeCardsOf, isDrawableRiskGrid, loadHomeRow, problemToShow, RISK_SCALE,
-  type HomeCardItem, type HomeItemRow, type HomeRiskCell, type HomeRiskGrid, type HomeRowResult, type HomeWaiting, type HomeWaitingLoad,
+  type HomeCardItem, type HomeItemRow, type HomeRiskCell, type HomeRiskGrid, type HomeRowResult, type HomeWaiting, type HomeWaitingItem, type HomeWaitingLoad,
 } from "../../../../shared/records/home-card-registry";
 import { problemMessage } from "../../../../shared/records/problem-messages";
 import type { ProblemKind } from "../../../../shared/records/records-client";
 import { KINDS } from "../../../../shared/theme-components/Card";
 import { EmptyNote } from "../../../../shared/theme-components/EmptyNote";
-import { ListRow } from "../../../../shared/theme-components/ListRow";
 import { HomeBlock } from "./HomeBlock";
 import { HomeTrustLine, ShortFact } from "./HomeFacts";
 
@@ -136,7 +135,44 @@ export function HomeRowCard({ row }: { row: HomeItemRow }) {
   );
 }
 
-/** "To confirm" for a user whose capture inbox is counted (F-018): the number waiting and the way there. */
+/**
+ * The waiting items as a small list view, like the other rows: number, title opening its review, and the kind of
+ * source, when it came and any marks as short facts. A waiting item is not a record yet, so it has no trust facts.
+ */
+function WaitingTable({ items, shown }: { items: HomeWaitingItem[]; shown: number }) {
+  const now = new Date().toISOString();
+  return (
+    <table className="home-table">
+      <thead>
+        <tr>
+          <th scope="col" className="home-table-number"><span className="visually-hidden">Number</span></th>
+          <th scope="col">Name</th>
+          <th scope="col">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.slice(0, shown).map((item, index) => (
+          <tr key={item.href} className="home-row">
+            <td className="home-table-number">{index + 1}</td>
+            <td className="home-table-name"><InAppLink path={item.href}><TruncatedText text={item.title} maxCharacters={TITLE_LENGTH} /></InAppLink></td>
+            <td className="home-table-details">
+              <div className="home-details">
+                <ShortFact icon={item.icon} short={item.kindWord} full={item.kindWord} />
+                <ShortFact icon="calendar" short={formatRelative(item.date, now)} full={formatRelative(item.date, now)} />
+                {item.marks.map((mark) => <span key={mark} className="kind-chip">{mark}</span>)}
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * "To confirm" for a user whose capture inbox is counted (F-018): the first waiting items like the other rows (owner,
+ * 15 Dec 2026), the number waiting in all, and the way to the inbox.
+ */
 export function HomeWaitingCard({ load }: { load: HomeWaitingLoad }) {
   const { title, area, icon, empty } = ITEM_ROWS["to-confirm"];
   const result = useLoadedOnce<{ waiting?: HomeWaiting; problem?: ProblemKind }>(async () => {
@@ -146,18 +182,18 @@ export function HomeWaitingCard({ load }: { load: HomeWaitingLoad }) {
       return { problem: problemToShow(error) };
     }
   });
-  // One line that counts what is waiting, so the block has no entries to open and no arrow.
+  const waiting = result?.waiting;
   return (
-    <HomeBlock title={title} area={area} icon={icon}>
-      {() => result === undefined ? <Skeleton shape="list" rows={1} />
-        : result.waiting !== undefined ? (
-          <div className="home-row-main">
-            <ListRow icon="inbox" title={result.waiting.words}>
-              <InAppLink path={result.waiting.href}>{result.waiting.linkWords}</InAppLink>
-            </ListRow>
-          </div>
-        ) : result.problem !== undefined ? <ProblemLines kind={result.problem} />
-          : <EmptyNote icon={icon} text={empty} />}
+    <HomeBlock
+      title={title} area={area} icon={icon}
+      entryCount={waiting?.items.length}
+      total={waiting && { count: waiting.total, atLeast: waiting.atLeast }}
+      seeAll={waiting && { href: waiting.href, words: waiting.linkWords }}
+    >
+      {(shown) => result === undefined ? <Skeleton shape="list" rows={2} />
+        : waiting !== undefined ? <WaitingTable items={waiting.items} shown={shown} />
+          : result.problem !== undefined ? <ProblemLines kind={result.problem} />
+            : <EmptyNote icon={icon} text={empty} />}
     </HomeBlock>
   );
 }
