@@ -11,8 +11,11 @@
 // 3. The filter choices come from the register itself: organisations the user may open, internal people with a hub
 //    user (the owners), and the three person statuses.
 // 4. The selected row is screen state only. The panel is beside the list where there is room, and over it below 1280px.
+// 5. Owner, 15 Dec 2026: the look of Home and the capture inbox. The kind pills, the view switch, the search and the
+//    filters sit in one panel under a header band; "Include archived" is drawn as the hub's switch.
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { Icon } from "../../shared/components/Icon";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { RELATIONSHIP_STATUS_TONES } from "../../shared/components/status-tones";
@@ -246,7 +249,7 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
   const openNewForm = () => navigate(kind === "organisation" ? NEW_ORGANISATION_PATH : NEW_PERSON_PATH);
 
   return (
-    <section data-testid="stakeholder-list" aria-label={kind === "organisation" ? "Organisations" : "Stakeholders"}>
+    <section data-testid="stakeholder-list" className="register-list-page" aria-label={kind === "organisation" ? "Organisations" : "Stakeholders"}>
       <Page
         description={kind === "organisation" ? "Organisations you can open" : "People and organisations you can open"}
         actions={(
@@ -256,15 +259,24 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
             {kind !== "organisation" && <ListExport listId="stakeholders" />}
           </>
         )}
-        filters={kind === undefined && (
-          <FilterPills
-            label="Show"
-            value={view.filter.kind ?? "all"}
-            options={KIND_OPTIONS}
-            onChange={(value) => setFilter("kind", value === "all" ? undefined : value)}
-          />
-        )}
       >
+        <div className="theme-card band-card register-controls">
+        <div className="panel-band">
+          <span className="panel-band-tile" aria-hidden="true"><Icon name={kind === "organisation" ? "organisations" : "people"} /></span>
+          <div className="panel-band-heading">
+            <p className="panel-band-area">{kind === "organisation" ? "Organisations" : "Stakeholders"}</p>
+            <h2 className="panel-band-title">{kind === "organisation" ? "Find organisations" : "Find people and organisations"}</h2>
+          </div>
+          {kind === undefined && (
+            <FilterPills
+              label="Show"
+              value={view.filter.kind ?? "all"}
+              options={KIND_OPTIONS}
+              onChange={(value) => setFilter("kind", value === "all" ? undefined : value)}
+            />
+          )}
+          <ViewToggle view={view.view} onChange={(choice) => changeView({ ...view, view: choice })} />
+        </div>
         <div className="register-toolbar">
           <ListSearch
             key={searchReset}
@@ -285,18 +297,18 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
           )}
           <div className="register-list-controls">
             {view.keyword === undefined && (
-              <span>
+              <span className="switch register-archived">
                 <input
                   id={archivedId}
                   type="checkbox"
                   checked={view.includeArchived}
                   onChange={(event) => changeView(fromPageOne({ ...view, includeArchived: event.target.checked }))}
                 />
-                <label htmlFor={archivedId}> Include archived</label>
+                <label htmlFor={archivedId}>Include archived</label>
               </span>
             )}
-            <ViewToggle view={view.view} onChange={(choice) => changeView({ ...view, view: choice })} />
           </div>
+        </div>
         </div>
         {view.keyword !== undefined && <p data-testid="search-words">Showing records that match “{view.keyword}”.</p>}
         {view.keyword === undefined && personalViews.views !== undefined && (

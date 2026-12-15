@@ -15,7 +15,7 @@ import { problemMessage } from "../../../../shared/records/problem-messages";
 import type { ProblemKind } from "../../../../shared/records/records-client";
 import { KINDS } from "../../../../shared/theme-components/Card";
 import { HomeBlock } from "./HomeBlock";
-import { HomeTrustLine, ShortFact } from "./HomeFacts";
+import { CompactTrustLine, ShortFact } from "../../../../shared/components/ShortFacts";
 
 /** Each row's title, the area word above it, its icon and the sentence it shows while it has nothing. */
 /** `showKind`: the row mixes kinds of record, so each entry says its kind; a row of one kind says it in its title. */
@@ -71,10 +71,10 @@ function RowItem({ item, showKind }: { item: HomeCardItem; showKind: boolean }) 
       <div className="home-entry-meta">
         {/* F-025 CR-F025-04: the reasons an item is on the row, with no colour of their own. */}
         {(item.reasonWords ?? []).map((reason) => (typeof reason === "string"
-          ? <span key={reason} className="home-fact">{reason}</span>
+          ? <span key={reason} className="short-fact">{reason}</span>
           : <ShortFact key={reason.words} icon={reason.icon} short={reason.short} full={reason.words} />))}
         {when !== undefined && <ShortFact icon="calendar" short={when} full={when} />}
-        <HomeTrustLine sensitivity={item.sensitivity ?? ""} trust={item.trust} />
+        <CompactTrustLine sensitivity={item.sensitivity ?? ""} trust={item.trust} />
       </div>
     </li>
   );

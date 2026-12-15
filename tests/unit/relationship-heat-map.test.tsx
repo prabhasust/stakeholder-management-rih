@@ -10,8 +10,10 @@ import { HeatMapGrid } from "../../apps/web/src/features/relationships/HeatMapGr
 import { peopleWords } from "../../apps/web/src/features/relationships/heat-map-words";
 import type { HeatMapView, PeoplePage } from "../../apps/web/src/features/relationships/relationship-client";
 import { RELATIONSHIP_WORDS } from "../../apps/web/src/features/relationships/relationship-messages";
+import { installDialogStandIn } from "../helpers/dialog-stand-in";
 
 beforeEach(() => {
+  installDialogStandIn();
   window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
 });
 afterEach(cleanup);
@@ -87,6 +89,20 @@ describe("TS-24 the cell's people and the table twin", () => {
       "/stakeholders/people/00000001-0000-4000-8000-000000000000", "/stakeholders/people/00000002-0000-4000-8000-000000000000",
     ]);
     expect(loadPeople).toHaveBeenCalledWith(expect.objectContaining({ column: "cooling", count: 3 }));
+  });
+
+  // Owner, 16 Dec 2026: on a wide screen the panel was drawn under the grid, below the fold, so a click seemed to do nothing.
+  it("fr_013 a chosen cell opens its people over the page on a wide screen, and closing it returns focus to the cell", async () => {
+    render(<HeatMapBody view={view()} loadPeople={vi.fn().mockResolvedValue(people)} />);
+    const cell = screen.getByRole("button", { name: "Test Department One, Cooling: 3 people" });
+    cell.focus();
+    fireEvent.click(cell);
+    const dialog = screen.getByRole("dialog", { name: "Test Department One, Cooling: 3 people" });
+    expect(dialog.hasAttribute("open")).toBe(true);
+    await waitFor(() => screen.getByTestId("heat-cell-people"));
+    fireEvent.click(within(dialog).getByTestId("detail-close"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Test Department One, Cooling: 3 people" }));
   });
 
   it("fr_013 the table holds the same organisations and the same words", () => {

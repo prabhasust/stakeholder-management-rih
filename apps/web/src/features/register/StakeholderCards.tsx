@@ -2,6 +2,7 @@
 // the name (the link that opens the record), title, organisation, status, last contact ("27 Nov 2026", Canberra time)
 // and primary owner, or "No primary owner" in words. The list page and the organisation's people section both use it;
 // the list page also passes a selection, which opens its detail panel (design-system.md 9).
+// Owner, 15 Dec 2026: a value that says there is none ("None yet", "No primary owner") is drawn quieter than a real one.
 import { Avatar } from "../../shared/components/Avatar";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { PERSON_STATUS_TONES } from "../../shared/components/status-tones";
@@ -71,8 +72,8 @@ function TableRow({ card, showTitle, rowProps }: { card: StakeholderCard; showTi
       {showTitle && <td data-column="title">{card.positionTitle ?? ""}</td>}
       <td data-column="organisation" data-testid="stakeholder-organisation">{words.organisation}</td>
       <td><CardMarks card={card} /></td>
-      <td data-column="last-contact" data-testid="stakeholder-last-contact">{words.lastContact}</td>
-      <td data-column="primary-owner" data-testid="stakeholder-primary-owner">{words.primaryOwner}</td>
+      <td data-column="last-contact" data-testid="stakeholder-last-contact" data-none={card.lastContact === null ? "true" : undefined}>{words.lastContact}</td>
+      <td data-column="primary-owner" data-testid="stakeholder-primary-owner" data-none={card.primaryOwner === undefined || card.primaryOwner === null ? "true" : undefined}>{words.primaryOwner}</td>
     </tr>
   );
 }

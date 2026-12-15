@@ -4,7 +4,7 @@
 // Each value can be accepted, edited or rejected (T045, `ValueDecision`), or all at once with "Accept all suggestions"; nothing
 // here is saved until "Confirm and save".
 import { AiUnavailableState } from "../../../shared/components/AiUnavailableState";
-import { SecondaryButton } from "../../../shared/components/SecondaryButton";
+import { Icon } from "../../../shared/components/Icon";
 import type { Choice } from "../../../shared/theme-components/form-fields";
 import type { CaptureReviewView, ProposedValue } from "../capture-client";
 import { SOURCE_WORDS } from "../capture-messages";
@@ -52,14 +52,20 @@ export function ProposalPanel({ proposal, sourceType, onShowSource, decisions, r
   if (unavailable !== undefined) return <div role="status"><AiUnavailableState message={unavailable} /></div>;
   if (!isShown(view)) return null;
 
+  const waiting = view.values.filter((shown) => decisions[shown.valueId] === undefined).length;
   return (
     <>
-      <SecondaryButton label={AI_WORDS.acceptAll} onClick={onAcceptAll} />
+      {/* A line over the values: how many still wait for a decision, and the one action for all of them. */}
+      <div className="capture-ai-toolbar">
+        <p className="capture-ai-count"><Icon name="ai" />{AI_WORDS.toDecide(waiting, view.values.length)}</p>
+        <button type="button" className="capture-ai-action" onClick={onAcceptAll}>{AI_WORDS.acceptAll}</button>
+      </div>
       <ul className="capture-ai-values" aria-label={AI_WORDS.panelLabel}>
         {view.values.map((shown) => (
           // The id lets a refused confirm move focus to the first value still waiting.
-          <li key={shown.valueId} id={valueElementId(shown.valueId)} data-testid="ai-value">
-            <span className="capture-note">{AI_WORDS.fields[shown.field]}: </span>
+          <li key={shown.valueId} id={valueElementId(shown.valueId)} data-testid="ai-value" className="capture-ai-value">
+            {/* The kind of value, small, over its words; a screen reader hears "Summary:" before them. */}
+            <span className="capture-ai-kind">{AI_WORDS.fields[shown.field]}<span className="visually-hidden">: </span></span>
             {shown.field === "deadlines"
               ? <DraftCommitmentCallout shown={shown} words={wordsOf(view, shown)} decision={decisions[shown.valueId]} onDecide={(decision) => onDecide(shown, decision)} />
               : <ValueRow shown={shown} words={wordsOf(view, shown)} decision={decisions[shown.valueId]} roleChoices={roleChoices} onDecide={(decision) => onDecide(shown, decision)} />}

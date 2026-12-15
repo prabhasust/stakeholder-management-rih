@@ -9,11 +9,12 @@ import { PriorityMap, pointName } from "../../apps/web/src/features/relationship
 import { sortedRows, tableRowsOf } from "../../apps/web/src/features/relationships/PriorityMapTable";
 import type { MapPoint, PriorityMapView } from "../../apps/web/src/features/relationships/relationship-client";
 import { RELATIONSHIP_WORDS } from "../../apps/web/src/features/relationships/relationship-messages";
+import { installDialogStandIn } from "../helpers/dialog-stand-in";
 
 function narrowScreen(narrow: boolean) {
   window.matchMedia = ((query: string) => ({ matches: narrow, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
 }
-beforeEach(() => narrowScreen(false));
+beforeEach(() => { narrowScreen(false); installDialogStandIn(); });
 afterEach(cleanup);
 
 const ref = (n: number, name: string) => ({ kind: "person", id: `0000000${n}-0000-4000-8000-000000000000`, name, sensitivity: "general" }) as const;
@@ -83,6 +84,20 @@ describe("TS-24 the priority map", () => {
     fireEvent.click(screen.getByRole("button", { name: "3 stakeholders at power 2, interest 2" }));
     const panel = within(screen.getByTestId("priority-map-panel"));
     expect(panel.getAllByRole("link").map((link) => link.textContent)).toEqual(["Test Person Two", "Test Person Three", "Test Person Four"]);
+  });
+
+  // Owner, 16 Dec 2026: on a wide screen the panel was drawn under the map, below the fold, so a click seemed to do nothing.
+  // It now opens over the page at every width, and closing it puts focus back on the point it came from.
+  it("fr_012 a shared point opens its panel over the page on a wide screen, and closing it returns focus to the point", () => {
+    render(<PriorityMap view={view()} onOpenSingle={() => {}} />);
+    const point = screen.getByRole("button", { name: "3 stakeholders at power 2, interest 2" });
+    point.focus();
+    fireEvent.click(point);
+    const dialog = screen.getByRole("dialog", { name: "Stakeholders at power 2, interest 2" });
+    expect(dialog.hasAttribute("open")).toBe(true);
+    fireEvent.click(within(dialog).getByTestId("detail-close"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "3 stakeholders at power 2, interest 2" }));
   });
 
   it("fr_012 a place with more than 20 people lists 20 and links to the list filtered by that power and interest", () => {

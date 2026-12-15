@@ -1,6 +1,7 @@
 // The commitments toolbar (F-021 FR-017, FR-018, FR-019; UI-02 S-1, S-2): the title search, the choice filters, the role filter,
 // the due-date range, the owner filter with F-014's owner picker, and the active filters as removable chips. On the board the
 // status, column and sort have no meaning (the board reads every status and orders its own columns), so they are not offered.
+// Owner, 15 Dec 2026: every control sits in one row of the same height, the dates beside the selects, the owner button last.
 import { useEffect, useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { DateField } from "../../shared/theme-components/form-fields";
@@ -83,13 +84,11 @@ export function CommitmentFilterBar({ state }: { state: ListViewControls }) {
             <FilterSelect key={choice.name} label={choice.label} value={view.filter[choice.name]} options={choice.options}
               onChange={(value) => setFilters({ [choice.name]: value })} />
           ))}
-          <SecondaryButton label="Filter by owner" onClick={() => setPicking(true)} />
-        </Toolbar>
-        <div className="commitment-dates">
           <DateField label="Due from" value={dueFrom ?? ""} onChange={(value) => setFilters({ dueFrom: value || undefined })} />
           <DateField label="Due by" value={dueTo ?? ""} onChange={(value) => setFilters({ dueTo: value || undefined })}
             error={reversed ? "Choose a day on or after the day it is due from." : undefined} />
-        </div>
+          <SecondaryButton label="Filter by owner" onClick={() => setPicking(true)} />
+        </Toolbar>
       </div>
       <FilterChips
         chips={chips}

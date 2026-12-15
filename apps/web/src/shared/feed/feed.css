@@ -2,8 +2,8 @@
    design tokens: the shared parts inside the card keep their own look. A system entry has its own surface from the component token and
    the system icon and the word "System", so colour is never the only signal (FR-028). */
 .feed-card {
-  display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-2);
-  background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--radius-small);
+  display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-2) var(--density-pad);
+  background: var(--component-card-background); border: 1px solid var(--component-card-border); border-radius: var(--component-card-radius);
 }
 /* The muted text colour does not reach 4.5:1 on the alternate surface (axe, T071), so inside a system card it reads as heading text.
    Only the token changes; the shared parts (trust strip, relative time) keep their own rules (T073). */
@@ -12,8 +12,56 @@
   --component-text-muted: var(--component-title-text);
 }
 .feed-card-actor { display: inline-flex; gap: var(--space-sm); align-items: center; font-weight: var(--font-weight-medium); }
+.feed-actor-name { color: var(--component-title-text); font-weight: var(--font-weight-medium); }
 .feed-sentence { margin: 0; overflow-wrap: anywhere; }
-.feed-meta { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.feed-meta { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); align-items: center; margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.feed-meta .chip { margin: 0; }
+
+/* Owner, 15 Dec 2026: a post in Home's look. The avatar beside two lines, the name with the badge and the time after it and the
+   trust icons on the right, then the sentence; the small actions under them. The page order stays as UI-03 lists it; only the
+   places change. The header's box gives way, so its avatar and name take their own places in the grid. */
+.feed-card:not(.feed-interaction) {
+  display: grid;
+  grid-template-columns: calc(var(--space-unit) * 5) auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "mark name meta trust"
+    "mark sentence sentence sentence"
+    ". actions actions actions"
+    ". noted noted noted";
+  gap: 0 var(--space-1);
+  align-items: center;
+}
+.feed-card:not(.feed-interaction) > .feed-card-actor { display: contents; }
+.feed-card:not(.feed-interaction) > .feed-card-actor > .avatar,
+.feed-card:not(.feed-interaction) > .feed-card-actor > .feed-system-mark { grid-area: mark; align-self: center; }
+.feed-card:not(.feed-interaction) .feed-actor-name { grid-area: name; }
+.feed-card:not(.feed-interaction) > .feed-meta { grid-area: meta; }
+.feed-card:not(.feed-interaction) > .compact-trust { grid-area: trust; justify-self: end; }
+.feed-card:not(.feed-interaction) > .feed-sentence { grid-area: sentence; margin-top: var(--space-xs); }
+.feed-card:not(.feed-interaction) > .feed-actions { grid-area: actions; margin-top: var(--space-1); }
+.feed-card:not(.feed-interaction) > .noted-by { grid-area: noted; margin-top: var(--space-1); }
+/* A system entry has no person: the hub's icon stands where the avatar would. */
+.feed-system-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: calc(var(--space-unit) * 5); height: calc(var(--space-unit) * 5);
+  color: var(--component-title-text); background: var(--component-card-background); border-radius: var(--radius-pill);
+}
+.feed-system-mark .icon { width: var(--size-icon-large); height: var(--size-icon-large); margin: 0; }
+/* On a phone the trust icons go under the sentence, so the name and the time keep the first line. */
+@media (max-width: 767px) {
+  .feed-card:not(.feed-interaction) {
+    grid-template-columns: calc(var(--space-unit) * 5) minmax(0, 1fr);
+    grid-template-areas:
+      "mark name"
+      "mark meta"
+      "sentence sentence"
+      "trust trust"
+      "actions actions"
+      "noted noted";
+  }
+  .feed-card:not(.feed-interaction) > .compact-trust { justify-self: start; margin-top: var(--space-xs); }
+}
+
 /* The interaction card (the owner's post card) of a new confirmed interaction (DEC-F035-COORD-04): the author and, on the right, the type icon as the timeline draws
    its node (design-system.md 12.1) and the time; then the title as the card's own title, the type and date, and the record it is on. */
 .feed-interaction-header { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; justify-content: space-between; }
@@ -28,7 +76,57 @@
 .feed-interaction-title a { font: inherit; }
 .feed-interaction-facts { margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
 .feed-interaction-record { margin: 0; overflow-wrap: anywhere; }
+/* Owner, 15 Dec 2026: the post's last line holds the actions on the left and its badge and trust icons on the right. */
+.feed-card.feed-interaction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "head head head"
+    "title title title"
+    "facts facts facts"
+    "record record record"
+    "actions meta trust"
+    "noted noted noted";
+  gap: var(--space-xs) var(--space-2);
+  align-items: center;
+}
+.feed-interaction > .feed-interaction-header { grid-area: head; margin-bottom: var(--space-xs); }
+.feed-interaction > .feed-interaction-title { grid-area: title; }
+.feed-interaction > .feed-interaction-facts { grid-area: facts; }
+.feed-interaction > .feed-interaction-record { grid-area: record; }
+.feed-interaction > .feed-meta { grid-area: meta; }
+.feed-interaction > .compact-trust { grid-area: trust; }
+.feed-interaction > .feed-actions { grid-area: actions; margin-top: var(--space-1); }
+.feed-interaction > .noted-by { grid-area: noted; }
+@media (max-width: 767px) {
+  .feed-card.feed-interaction {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "head head" "title title" "facts facts" "record record" "meta trust" "actions actions" "noted noted";
+  }
+}
+
+/* The actions (Noted, Follow, Mention a colleague): small outlined buttons sized to their words, a gap between each, so they
+   never touch. One that is on (Noted, Following) is tinted, and says so in words and by `aria-pressed`. A phone keeps the
+   full touch size. */
 .feed-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
+@media (min-width: 768px) {
+  .feed-actions .button-secondary {
+    min-height: var(--size-target-min);
+    padding: 0 var(--space-1);
+    color: var(--component-title-text);
+    border-radius: var(--component-chip-radius);
+    font-size: var(--component-type-meta-size);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-box-small);
+  }
+}
+.feed-actions .button-secondary:hover:not(:disabled) { background: var(--component-table-header); }
+.feed-actions .button-secondary[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-background);
+}
+.feed-actions .button-secondary .icon { width: var(--size-icon); height: var(--size-icon); margin: 0; }
 
 /* The exact time shows on hover through the title, and here on focus too, so a keyboard user reads it. */
 .relative-time { position: relative; }
