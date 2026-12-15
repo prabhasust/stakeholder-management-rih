@@ -58,7 +58,7 @@ export function PriorityMapTable({ points }: { points: readonly MapPoint[] }) {
   }
 
   return (
-    <table data-testid="priority-map-table">
+    <table data-testid="priority-map-table" className="list-table relationship-table">
       <caption className="visually-hidden">Stakeholders on the priority map</caption>
       <thead>
         <tr>

@@ -611,3 +611,132 @@ aside.detail-panel .detail-panel-close-words {
   font-size: var(--component-type-heading-size);
   line-height: var(--line-box-heading);
 }
+
+/* ===== A panel with a header band (owner, 15 Dec 2026): the look of Home's blocks and the capture inbox, for any page ===== */
+/* The panel: no padding of its own, so the band runs edge to edge; the content under it sets its own. */
+.theme-card.band-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* The band: a solid tile, a small area line over the title, and the panel's own switches on the right. */
+.panel-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-2);
+  padding: var(--space-1) var(--density-pad);
+  background: var(--component-canvas-background);
+  border-bottom: 1px solid var(--component-card-border);
+}
+
+.panel-band-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--size-icon-large) + var(--space-2));
+  height: calc(var(--size-icon-large) + var(--space-2));
+  color: var(--color-brand-onPrimary);
+  background: var(--color-brand-primary);
+  border-radius: var(--component-tile-radius);
+}
+
+.panel-band-tile .icon {
+  width: var(--size-icon-large);
+  height: var(--size-icon-large);
+  margin: 0;
+}
+
+.panel-band-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.panel-band-area {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+}
+
+.panel-band-title {
+  margin: 0;
+  color: var(--component-title-text);
+  font-size: var(--component-type-heading-size);
+  font-weight: var(--component-type-heading-weight);
+  line-height: var(--line-box-heading);
+}
+
+/* Pills in a band are small buttons joined into one switch; the chosen one is tinted and `aria-pressed` says so. */
+.panel-band .filter-pills {
+  flex-wrap: nowrap;
+  gap: 0;
+}
+
+.panel-band .filter-pills-label {
+  margin-right: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-regular);
+}
+
+.panel-band .filter-pill {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  color: var(--component-title-text);
+  border-color: var(--component-button-secondary-border);
+  border-radius: 0;
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.panel-band .filter-pill + .filter-pill {
+  border-left-width: 0;
+}
+
+.panel-band .filter-pill:first-of-type {
+  border-start-start-radius: var(--radius-small);
+  border-end-start-radius: var(--radius-small);
+}
+
+.panel-band .filter-pill:last-of-type {
+  border-start-end-radius: var(--radius-small);
+  border-end-end-radius: var(--radius-small);
+}
+
+.panel-band .filter-pill:hover {
+  background: var(--component-table-header);
+}
+
+.panel-band .filter-pill[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+}
+
+/* The ring of a focused pill is drawn over its neighbours. */
+.panel-band .filter-pill:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* The table and cards switch in a band is as small as the pills beside it. */
+.panel-band .view-toggle button {
+  min-width: var(--size-target-min);
+  min-height: var(--size-target-min);
+  border-color: var(--component-button-secondary-border);
+}
+
+.panel-band .view-toggle button .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+/* A phone keeps the full touch size. */
+@media (max-width: 767px) {
+  .panel-band .filter-pill,
+  .panel-band .view-toggle button {
+    min-height: var(--size-touch);
+  }
+}
