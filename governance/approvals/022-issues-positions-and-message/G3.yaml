@@ -1,0 +1,32 @@
+gate: G3
+feature: 022-issues-positions-and-message
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-15"
+conditions: []
+artifacts:
+  - path: specs/022-issues-positions-and-message/cost-model.md
+    sha256: "835b290c4de4504ff9f1f8440e1a96a56296f8bf721c462563517cb13c65b830"
+  - path: specs/022-issues-positions-and-message/data-model.md
+    sha256: "ffa2238b3d0eed6c2670de653745f78edcfaefe4cde27a38eb77a6ad85e450e4"
+  - path: specs/022-issues-positions-and-message/plan.md
+    sha256: "c06d6ad4a9257c2bed9d757e5af5624f3bbd2ff31a7e0d0f2d238284b17ca4bd"
+  - path: specs/022-issues-positions-and-message/quickstart.md
+    sha256: "6b5a2bc9883cd56abcd42dc71ce73dc867356d24951b30e87b672deb898a3e27"
+  - path: specs/022-issues-positions-and-message/research.md
+    sha256: "86cc7ab92f846e26a44f3e46f1e5d62385c7e9457b3331c86667dd00b678c7a6"
+  - path: specs/022-issues-positions-and-message/threat-model.md
+    sha256: "0d89aabfdafb30025fb2d1e9ce01dbc1be91ae49186a62f2e133688761a83a29"
+  - path: specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml
+    sha256: "ddca89014cd6b21ad1a1af4dd9809a99bf4d34e2cef07bfc7918fc9bc031ae4e"
+  - path: specs/022-issues-positions-and-message/contracts/issues-positions-ui.md
+    sha256: "c7e0efc683b68a8074f7946cae3403b28ee2af61d203e0f23940d9c340bc48ea"
+  - path: specs/022-issues-positions-and-message/contracts/message-library-answer-key.schema.json
+    sha256: "cd03d09a6c14c7d58d776ed6fc47b204fa0f4a519e0397ed68b02f563523d0d9"
+  - path: specs/022-issues-positions-and-message/contracts/record-store-delta.md
+    sha256: "e9583bf83e3d1ead2682b95561760737cd044cdd6fe8e69722e82a25c46e8683"
+  - path: specs/022-issues-positions-and-message/contracts/record-store-f022.openapi.yaml
+    sha256: "fe910792d6c6aea15d5de7c0111de0c051fc9b654d8da4a5beec3ac857cbdd41"
+notes: "Product owner, also security lead and compliance owner under WVR-001, 15 Dec 2026. Approved. Q1: the draft audience, the three store actions, the return-reason table, CR-F022-12 (assistant configuration 1.0.0 to 1.1.0) and the D13 costs approved. Q2: the review reading of the changed assistant design accepted; no separate E09 run. Q3: PA-1, PA-4 and DEC-F022-12, SC-009 and R3, and R-22-03 confirmed; the 1,800 peak total stays Confirm, for sandbox and F-036; the SC-009 refusal stays until sandbox proves it."
