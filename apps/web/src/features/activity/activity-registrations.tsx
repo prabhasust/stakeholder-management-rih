@@ -12,8 +12,12 @@ import { registerRecordPageSlots } from "../../shared/records/record-page-slots"
 import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/feature-pages";
 import { activityPageOf, recordActivityAddressOf, type ActivityRecordKind } from "./activity-paths";
 import type { ActivityView } from "./ActivityScreens";
-import { FollowAction } from "./FollowAction";
-import { MentionAction } from "./MentionAction";
+
+// The Follow and Mention buttons load when a record page first draws them, not with the app (owner, 16 Dec 2026: "trim
+// the first load"). Until then a button is simply not there, as it already is while it asks the backend whether it is
+// offered.
+const FollowAction = lazy(() => import("./FollowAction").then((module) => ({ default: module.FollowAction })));
+const MentionAction = lazy(() => import("./MentionAction").then((module) => ({ default: module.MentionAction })));
 
 const ActivityScreens = lazy(() => import("./ActivityScreens"));
 
@@ -37,11 +41,14 @@ export function activityRoutePage(path: string): NonNullable<FeaturePageView> | 
 registerFeaturePage("feed", { ownsSubPaths: true, render: activityRoutePage });
 
 // Registered once, when the app loads. Each action asks the backend whether it is offered, so it shows only where it is.
-registerRecordHeaderAction("person", { id: "follow", render: (record) => <FollowAction kind="people" id={record.id} /> });
-registerRecordHeaderAction("organisation", { id: "follow", render: (record) => <FollowAction kind="organisations" id={record.id} /> });
+registerRecordHeaderAction("person", { id: "follow", render: (record) => <Suspense fallback={null}><FollowAction kind="people" id={record.id} /></Suspense> });
+registerRecordHeaderAction("organisation", {
+  id: "follow",
+  render: (record) => <Suspense fallback={null}><FollowAction kind="organisations" id={record.id} /></Suspense>,
+});
 const MENTION_TABLES: ReadonlyArray<[string, ActivityRecordKind]> = [["person", "people"], ["organisation", "organisations"], ["commitment", "commitments"], ["issue", "issues"]];
 for (const [table, kind] of MENTION_TABLES) {
-  registerRecordHeaderAction(table, { id: "mention", render: (record) => <MentionAction kind={kind} id={record.id} /> });
+  registerRecordHeaderAction(table, { id: "mention", render: (record) => <Suspense fallback={null}><MentionAction kind={kind} id={record.id} /></Suspense> });
 }
 
 // The "Activity" tab of a record's page. The pages place it by `RECORD_TAB_ORDER`, so it takes its place whoever registers first.

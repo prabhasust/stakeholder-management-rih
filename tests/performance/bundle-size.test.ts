@@ -20,6 +20,33 @@ describe("first-load JavaScript budget", () => {
     }
   }, 120_000);
 
+  // Owner, 16 Dec 2026 ("trim the first load"): the page needs only the token values at start. The contrast pairs and the
+  // contrast report are for the style guide and the checks, so no first-load script carries them.
+  it("keeps the contrast pairs out of the first load", async () => {
+    const folder = await buildWebApp();
+    try {
+      for (const path of firstLoadScripts(folder)) {
+        // The arguments of one entry of TOKEN_PAIRS, as the minified build writes them.
+        expect(readFileSync(join(folder, path), "utf8"), `${path} holds none of the contrast pairs`).not.toMatch(/"UI-07",\s*"UI-12"/);
+      }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  // Owner, 16 Dec 2026 ("trim the first load"): the hover preview of a name loads with the first page that shows one; until then the
+  // name is a plain link. Its touch check is a string only PreviewLink.tsx holds.
+  it("keeps the hover preview of a name out of the first load", async () => {
+    const folder = await buildWebApp();
+    try {
+      for (const path of firstLoadScripts(folder)) {
+        expect(readFileSync(join(folder, path), "utf8"), `${path} holds none of PreviewLink`).not.toContain("(hover: none) and (pointer: coarse)");
+      }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   // F-050 T033 (FR-045, NFR-PERF-02): the style guide is its own chunk, which the first load never asks for, and the synthetic
   // sample it shows is inside that chunk and nowhere in the first load.
   it("keeps the style guide in a separate chunk that the first load does not request", async () => {
