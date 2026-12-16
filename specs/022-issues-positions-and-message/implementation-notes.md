@@ -527,3 +527,12 @@ Not run: the full `npm test`, the browser specs and smoke set, `npm run probe`, 
 - T003 stays open. I tried the document renumbering RS-20..26 to RS-38..44 (17 plan documents) and the permission system refused the in-place edit; no file changed. The G5 pack records the coordinator's ruling that holds it. The code, mocks and `record-store-f022.openapi.yaml` already use RS-38 to RS-44.
 - Not run: e2e, probe, screenshots, speed (GEN-034). T045, T055, T066, T068, T073, T074 and T085 stay unticked for the reasons above.
 - Gate check: G3 STALE for three F-022 contract files, G4 STALE for `tasks.md` (ticks and the appended Phase 11). Expected under AGENTS.md.
+
+## Owner ruling, 16 Dec 2026: ML-202 and ML-203 (recorded by the coordinator)
+The product owner decided in chat: the approved rights win in all three G02 conflicts. The code keeps 403 in each case. Correct the three answer-key entries to match the approved rights and contract, and update their tests to match:
+- ML-202, submit by the non-owner author (an Engager who authors but does not own the Draft): 403, not 409 approver_not_eligible.
+- ML-203, blind discard by the owner: 403 as the contract says, not 409 version_open.
+- ML-202, the non-owner author discards their own Draft: 403 (mayUpdatePosition, RS-35), not 200.
+Regenerate the answer key by its generator if it has one, rather than by hand, and record the change in implementation-notes.md naming this ruling. No access rule, right or contract changes. Then finish T045 and T055.
+
+This replaces ruling 6 of pr-feedback-2 ("stay red until the owner decides"): the owner has decided.
