@@ -163,17 +163,17 @@ describe("T053 the blind discard (FR-034, T-DRF-07)", () => {
     expect(JSON.stringify((await positionDoors.get(system, target.ownerId, target.id)).body ?? {})).not.toContain(draft.id);
   }, 300_000);
 
-  // RED until the owner of the plan rules (G02, implementation-notes): the key says an author who is not the owner discards their own Draft (200),
-  // but the approved rights give an Engager the update right on a position only for one they own, and the store's rule copy (RS-35) says 403.
-  it("fr_034 the key's author-discard case: a non-owner author sets their own Draft aside", async () => {
-    const cases = actionEntries("discardPositionVersion").filter((entry) => entry.action!.expected.status === 200);
+  // The owner's ruling of 16 Dec 2026 (implementation-notes): the approved rights give an Engager the update right on a position only for one they
+  // own (RS-35), so an author who is not the owner cannot set their own Draft aside. The key says 403.
+  it("fr_034 the key's author-discard case: a non-owner author is refused 403 when they set their own Draft aside", async () => {
+    const cases = actionEntries("discardPositionVersion").filter((entry) => entry.action!.expected.status === 403);
     expect(cases.length).toBeGreaterThan(0);
     for (const entry of cases) {
       const target = laidPosition(entry.caseId);
       const draft = target.versions.find((version) => version.status === "draft")!;
       const page = (await positionDoors.get(system, entry.seededUser, target.id)).body;
       const discarded = await positionDoors.discardVersion(system, entry.seededUser, target.id, draft.id, page.openDraft.version);
-      expect(discarded.status, JSON.stringify(discarded.body)).toBe(200);
+      expect(discarded.status, JSON.stringify(discarded.body)).toBe(403);
     }
   }, 300_000);
 });

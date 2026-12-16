@@ -7644,7 +7644,7 @@ Store: caller is the named approver, not an author; version In review; number ma
 Backend --> Approver: 200 PositionView (Approved, Version N)
 
 Failure paths:
-No or ineligible approver at submit -> 409 approver_not_eligible -> "The named approver can't approve this position..."
+No or ineligible approver at submit -> 409 approver_not_eligible -> "That person can't approve this position..."
 Approver is an author -> 409 own_draft (logged) -> "You helped write this version..."
 No approve right -> 403 not_allowed; right but not the named approver -> 409 not_named_approver
 Outside the audience -> 404 not_found

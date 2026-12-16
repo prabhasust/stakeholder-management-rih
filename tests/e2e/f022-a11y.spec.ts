@@ -5,7 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { APPROVAL_WORDS } from "../../apps/web/src/features/message-library/library-messages";
-import { actionEntries, laidIssue, messageLayout } from "../support/issue-doors";
+import { laidIssue, messageLayout } from "../support/issue-doors";
 import { laidPosition } from "../support/position-doors";
 import { DESIGN_SCREENS } from "./design-screens";
 import { moveTo, signInAsSeeded } from "./framework-support";
@@ -32,14 +32,18 @@ export const SCREENS: Screen[] = [
 ];
 
 /** The components that open over a page: each is its own scan (the dialog is the part a person meets). */
-const OPENED: Array<{ name: string; path: () => string; open: (page: Page) => Promise<void>; shown: string }> = [
+const OPENED: Array<{ name: string; path: () => string; open: (page: Page) => Promise<void>; shown: string; user?: () => string }> = [
+  // "Link a person" is an item of the "More actions" menu, so the menu is opened first.
   { name: "LinkDialog", path: () => `/issues/${laidIssue("ML-101").id}`, shown: "issue-link-dialog",
-    open: async (page) => { await page.getByRole("button", { name: /link a person/i }).click(); } },
+    open: async (page) => {
+      await page.getByRole("button", { name: "More actions" }).click();
+      await page.getByRole("menuitem", { name: /link a person/i }).click();
+    } },
   { name: "VersionEditor", path: () => `/positions/${draftOf("ML-204").id}`, shown: "version-editor",
     open: async (page) => { await page.getByRole("button", { name: APPROVAL_WORDS.edit }).click(); } },
-  { name: "DecisionDialog (approve)", path: () => `/positions/${draftOf("ML-201").id}`, shown: "decision-dialog",
+  { name: "DecisionDialog (approve)", path: () => `/positions/${draftOf("ML-201").id}`, shown: "decision-dialog", user: () => messageLayout().userIds.approverNamed,
     open: async (page) => { await page.getByRole("button", { name: APPROVAL_WORDS.approve, exact: true }).click(); } },
-  { name: "DecisionDialog (return)", path: () => `/positions/${draftOf("ML-201").id}`, shown: "decision-dialog",
+  { name: "DecisionDialog (return)", path: () => `/positions/${draftOf("ML-201").id}`, shown: "decision-dialog", user: () => messageLayout().userIds.approverNamed,
     open: async (page) => { await page.getByRole("button", { name: APPROVAL_WORDS.return, exact: true }).click(); } },
 ];
 
@@ -59,7 +63,7 @@ for (const width of [1440, 1024, 390]) {
 
     for (const opened of OPENED) {
       test(`nfr_ux_01 ${opened.name} has no axe violation at ${width}`, async ({ page }) => {
-        await signInAsSeeded(page, owner());
+        await signInAsSeeded(page, (opened.user ?? owner)());
         await moveTo(page, opened.path());
         await opened.open(page);
         await expect(page.getByTestId(opened.shown)).toBeVisible({ timeout: 30_000 });
@@ -68,10 +72,9 @@ for (const width of [1440, 1024, 390]) {
     }
 
     test(`nfr_ux_01 the blocked message with its discard offer has no axe violation at ${width}`, async ({ page }) => {
-      const blocked = actionEntries("updatePosition").find((entry) => entry.action!.expected.reason === "change_in_progress");
-      test.skip(blocked === undefined, "the key holds no change_in_progress case");
-      await signInAsSeeded(page, blocked!.seededUser);
-      await moveTo(page, `/positions/${blocked!.recordId}`);
+      // The same page the picture task uses: the lead reads ML-203, which holds a Draft the lead cannot see.
+      await signInAsSeeded(page, messageLayout().userIds.lead);
+      await moveTo(page, `/positions/${laidPosition("ML-203").id}`);
       await expect(page.getByTestId("position-page")).toBeVisible({ timeout: 30_000 });
       await expectNoViolations(page, `blocked message at ${width}`);
     });

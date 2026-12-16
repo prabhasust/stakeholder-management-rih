@@ -10,7 +10,7 @@ export const REFUSAL_WORDS: Record<string, string> = {
   new_version_needed: "Start a new version of this position and choose the issue there.",
   own_draft: "You helped write this version, so you can't approve it. Ask the position owner to name another approver.",
   not_named_approver: "Only the approver named on this position can approve or return it.",
-  approver_not_eligible: "The named approver can't approve this position. Name another approver, then submit again.",
+  approver_not_eligible: "That person can't approve this position. Choose someone else and submit again.",
   approver_is_self: "You can't name yourself as the approver. Choose someone else.",
   approver_still_eligible: "The named approver can still decide this version, so only they can return it.",
   content_changed: "This version changed after it was submitted. Nothing was approved. Open it again to see the latest.",

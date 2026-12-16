@@ -1,0 +1,10 @@
+/* The facts row under an issue's or a position's title: type, status, owner, review date, sensitivity and the actions menu.
+   It had no rule, so the facts ran together on a phone (T085 picture review). The values are the shared record header's
+   (records.css `.record-header-facts`), with the items centred on one line. */
+.register-header-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}

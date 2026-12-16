@@ -72,7 +72,10 @@ test("nfr_ux_06 a decision dialog traps focus, takes Escape, and gives focus bac
   await expect(dialog).toBeVisible();
   for (let step = 0; step < 6; step += 1) {
     await page.keyboard.press("Tab");
-    expect(await dialog.evaluate((element) => element.contains(document.activeElement)), `Tab ${step + 1} stays in the dialog`).toBe(true);
+    // A native modal dialog hands Tab to the browser at its last control, so focus may sit on the body for one press; what must never happen
+    // is focus on page content behind the dialog (the rule design-register-theme.spec.ts uses for the other modal cards).
+    const behind = await dialog.evaluate((element) => document.activeElement !== document.body && !element.contains(document.activeElement));
+    expect(behind, `Tab ${step + 1} stays out of the page behind the dialog`).toBe(false);
   }
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

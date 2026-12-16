@@ -188,14 +188,14 @@ export function createMessageLibraryAnswerKey(inputs: MessageLibraryKeyInputs): 
   act("ML-202", 5, "author", "updatePositionVersion", { status: 200 });
   act("ML-202", 5, "lead", "updatePositionVersion", { status: 404 });
   act("ML-202", 5, "engagerGeneral", "updatePositionVersion", { status: 404 });
-  act("ML-202", 5, "author", "submitPositionVersion", { status: 409, reason: "approver_not_eligible" });
+  act("ML-202", 5, "author", "submitPositionVersion", { status: 403 });
   act("ML-202", 5, "owner", "namePositionApprover", { status: 200 });
   act("ML-202", 5, "author", "namePositionApprover", { status: 403 });
-  act("ML-202", 5, "author", "discardPositionVersion", { status: 200 });
+  act("ML-202", 5, "author", "discardPositionVersion", { status: 403 });
   act("ML-202", 5, "owner", "retirePosition", { status: 409, reason: "not_retirable" });
   act("ML-203", 5, "lead", "discardOpenDraftUnseen", { status: 200 });
   act("ML-203", 5, "steward", "discardOpenDraftUnseen", { status: 403 });
-  act("ML-203", 5, "owner", "discardOpenDraftUnseen", { status: 409, reason: "version_open" });
+  act("ML-203", 5, "owner", "discardOpenDraftUnseen", { status: 403 });
   act("ML-203", 5, "lead", "updatePosition", { status: 409, reason: "change_in_progress" });
   act("ML-203", 5, "engagerGeneral", "updatePosition", { status: 404 });
   act("ML-203", 5, "owner", "updatePosition", { status: 200 });

@@ -43,7 +43,7 @@ for (const screen of PAGES) {
 
 for (const search of [
   { name: "issue search", address: "/issues", box: "Search issues", route: "**/api/v1/issues/search*", ready: "issue-list" },
-  { name: "library search", address: "/positions", box: "Search the library", route: "**/api/v1/positions/search*", ready: "library" },
+  { name: "library search", address: "/positions", box: "Search positions", route: "**/api/v1/positions/search*", ready: "library" },
 ]) {
   test(`t_speed_01 ${search.name} answers in under 5 seconds, ${LOADS} searches`, async ({ page }) => {
     await signInAsSeeded(page, owner());
@@ -51,8 +51,11 @@ for (const search of [
     const times: number[] = [];
     for (let run = 0; run < LOADS; run += 1) {
       const started = Date.now();
+      // The page is already showing its list, so the time is to the search reply, not to the list being there.
+      const reply = page.waitForResponse((response) => response.url().includes(`${search.address === "/issues" ? "/api/v1/issues" : "/api/v1/positions"}/search`), { timeout: 15_000 });
       await page.getByRole("searchbox", { name: search.box }).fill(run % 2 === 0 ? "connection" : "message");
       await page.keyboard.press("Enter");
+      await reply;
       await expect(page.getByTestId(search.ready)).toBeVisible({ timeout: 15_000 });
       times.push(Date.now() - started);
     }
@@ -79,8 +82,10 @@ test("t_speed_03 planted delay: a search held past 5 s is reported over budget",
   await moveTo(page, "/issues");
   await page.route("**/api/v1/issues/search*", async (route) => { await new Promise((resolve) => setTimeout(resolve, SEARCH_BUDGET_MS + 500)); await route.continue(); });
   const started = Date.now();
+  const reply = page.waitForResponse((response) => response.url().includes("/api/v1/issues/search"), { timeout: 20_000 });
   await page.getByRole("searchbox", { name: "Search issues" }).fill("connection");
   await page.keyboard.press("Enter");
+  await reply;
   await expect(page.getByTestId("issue-list")).toBeVisible({ timeout: 20_000 });
   expect(Date.now() - started > SEARCH_BUDGET_MS).toBe(true);
 });

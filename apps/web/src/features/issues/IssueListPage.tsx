@@ -38,7 +38,7 @@ function IssueCardView({ card }: { card: IssueCard }) {
       <span className="chip" data-testid="issue-type-chip">{issueTypeWords(card.issueType)}</span>
       <IssueStatusMark status={card.status} />
       <span data-testid="issue-owner">{card.owner.displayName}</span>
-      <SensitivityBadge level={card.sensitivity} />
+      <span data-testid="sensitivity-badge"><SensitivityBadge level={card.sensitivity} /></span>
     </li>
   );
 }

@@ -45,3 +45,7 @@ lead decides the budgets. The load run itself belongs to the end-to-end pass (F-
 `specs/019-assistant-connector-and-ai/contracts/assistant-answer-key.schema.json`, `specs/043-scenario-engine-and-simulation/contracts/scenario.schema.json`,
 `specs/014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml`. The records mock's as-built rules match `record-store-delta.md` §3
 as far as the tests show; no difference was found, and §5 was not edited.
+
+## Fails closed outside simulated mode (pr-feedback-2, ruling 4)
+
+Every F-022 door answers 503 outside simulated mode. This is accepted as built: it fails closed. A person running sandbox mode should expect 503 from the issue and library doors until the real store of section 1 is connected, and should not read it as a fault.

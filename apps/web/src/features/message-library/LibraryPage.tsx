@@ -51,7 +51,7 @@ function PositionCardView({ card }: { card: PositionCard }) {
       {marker !== undefined && <span className="chip" data-testid="open-version-marker">{marker}</span>}
       {card.nextReviewDate !== undefined && card.nextReviewDate !== null && <span data-testid="review-date">Review {formatDate(card.nextReviewDate)}</span>}
       {card.reviewOverdue && <span className="chip" data-testid="review-overdue"><Icon name="overdue" /><span>Review overdue</span></span>}
-      <SensitivityBadge level={card.sensitivity} />
+      <span data-testid="sensitivity-badge"><SensitivityBadge level={card.sensitivity} /></span>
     </li>
   );
 }

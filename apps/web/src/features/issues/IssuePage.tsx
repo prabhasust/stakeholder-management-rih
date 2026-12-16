@@ -24,6 +24,7 @@ import { issueTypeWords } from "./issue-words";
 import type { IssueView } from "./issues-types";
 import { useIssuesClient } from "./issues-session";
 import "../register/register.css";
+import "../message-library/library-pages.css";
 
 function Positions({ issue }: { issue: IssueView }) {
   return (
@@ -93,7 +94,7 @@ function IssueContent({ issue, onSaved }: { issue: IssueView; onSaved: (issue: I
         <span className="chip" data-testid="issue-type-chip">{issueTypeWords(issue.issueType)}</span>
         <IssueStatusMark status={issue.status} />
         <span data-testid="issue-owner">Owner: {issue.owner.displayName}</span>
-        <SensitivityBadge level={issue.sensitivity} />
+        <span data-testid="sensitivity-badge"><SensitivityBadge level={issue.sensitivity} /></span>
         <RecordActions primaryAction={main} moreActions={more} />
       </div>
       {problem && <div role="alert" data-testid="save-problem">{problem.lines.map((line) => <p key={line}>{line}</p>)}</div>}

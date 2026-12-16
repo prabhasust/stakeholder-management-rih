@@ -9,11 +9,6 @@ import { readingGradeOf, syllablesOf } from "../support/reading-grade";
 const MAX_GRADE = 8;
 /** A label of fewer words is not a sentence, so the formula says nothing of it. */
 const MIN_WORDS = 4;
-/**
- * A message whose words the UI contract fixes (issues-positions-ui.md, UI-05) and that scores above the limit. It is allowed up to the grade it has and
- * no more, and is recorded as an open finding in implementation-notes.md for a person to decide: change the contract's words, or accept them.
- */
-const FIXED_BY_CONTRACT: Record<string, number> = { approver_not_eligible: 9 };
 
 /** The sentences of each list, one at a time (a label of one or two words scores as one sentence). */
 const SCREEN_WORDS: Array<[string, string]> = [
@@ -39,6 +34,6 @@ describe("T065 the screen words read at about Year 8 or lower (NFR-002)", () => 
   });
 
   it.each(SCREEN_WORDS)("nfr_002 %s scores at most grade 8", (name, text) => {
-    expect(readingGradeOf(text), `${name}: ${text}`).toBeLessThanOrEqual(FIXED_BY_CONTRACT[name] ?? MAX_GRADE);
+    expect(readingGradeOf(text), `${name}: ${text}`).toBeLessThanOrEqual(MAX_GRADE);
   });
 });

@@ -6,10 +6,13 @@
 import { expect, test } from "@playwright/test";
 import { APPROVAL_WORDS, REFUSAL_WORDS } from "../../apps/web/src/features/message-library/library-messages";
 import { actionEntries, messageLayout } from "../support/issue-doors";
+import { laidPosition } from "../support/position-doors";
 import { moveTo, signInAsSeeded } from "./framework-support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
+/** An action case of the key names its position by case id; the key's `recordId` is empty for it, so the page address comes from the pack's layout. */
+const positionOf = (entry: { caseId: string }) => laidPosition(entry.caseId).id;
 const laid = (id: string) => messageLayout().positions.find((position) => position.id === id)!;
 /** The key's first case of this operation that the hub accepts (status 200 or 201). */
 const accepted = (operationId: string) => actionEntries(operationId).find((entry) => [200, 201].includes(entry.action!.expected.status))!;
@@ -20,7 +23,7 @@ const refusedWithWords = (operationId: string) =>
 test("fr_015 the owner of a Draft edits it in VersionEditor and sees the saved wording", async ({ page }) => {
   const entry = accepted("updatePositionVersion");
   await signInAsSeeded(page, entry.seededUser);
-  await moveTo(page, `/positions/${entry.recordId}`);
+  await moveTo(page, `/positions/${positionOf(entry)}`);
   await page.getByRole("button", { name: APPROVAL_WORDS.edit }).click();
   const editor = page.getByTestId("version-editor");
   await expect(editor).toBeVisible();
@@ -32,7 +35,7 @@ test("fr_015 the owner of a Draft edits it in VersionEditor and sees the saved w
 test("fr_015 an empty title or wording is named beside the field and nothing is sent", async ({ page }) => {
   const entry = accepted("updatePositionVersion");
   await signInAsSeeded(page, entry.seededUser);
-  await moveTo(page, `/positions/${entry.recordId}`);
+  await moveTo(page, `/positions/${positionOf(entry)}`);
   await page.getByRole("button", { name: APPROVAL_WORDS.edit }).click();
   const editor = page.getByTestId("version-editor");
   await editor.getByLabel("Wording").fill("");
@@ -44,7 +47,7 @@ test("fr_015 an empty title or wording is named beside the field and nothing is 
 test("fr_016 Submit is offered only on a Draft the user may submit, and says what happens next", async ({ page }) => {
   const entry = accepted("submitPositionVersion");
   await signInAsSeeded(page, entry.seededUser);
-  await moveTo(page, `/positions/${entry.recordId}`);
+  await moveTo(page, `/positions/${positionOf(entry)}`);
   await page.getByRole("button", { name: APPROVAL_WORDS.submit }).click();
   await expect(page.getByTestId("open-version-section").getByTestId("not-approved-label")).toContainText("In review — not approved");
   await expect(page.getByRole("button", { name: APPROVAL_WORDS.submit })).toHaveCount(0);
@@ -53,7 +56,7 @@ test("fr_016 Submit is offered only on a Draft the user may submit, and says wha
 test("fr_016 the named approver is offered Approve and Return; Return requires a comment", async ({ page }) => {
   const entry = accepted("returnPositionVersion");
   await signInAsSeeded(page, entry.seededUser);
-  await moveTo(page, `/positions/${entry.recordId}`);
+  await moveTo(page, `/positions/${positionOf(entry)}`);
   await expect(page.getByRole("button", { name: APPROVAL_WORDS.approve })).toBeVisible();
   await page.getByRole("button", { name: APPROVAL_WORDS.return }).click();
   const dialog = page.getByTestId("decision-dialog");
@@ -68,7 +71,7 @@ test("fr_016 the named approver is offered Approve and Return; Return requires a
 test("fr_016 approving shows the approved mark and the lock; the version is current", async ({ page }) => {
   const entry = accepted("approvePositionVersion");
   await signInAsSeeded(page, entry.seededUser);
-  await moveTo(page, `/positions/${entry.recordId}`);
+  await moveTo(page, `/positions/${positionOf(entry)}`);
   await page.getByRole("button", { name: APPROVAL_WORDS.approve }).click();
   await page.getByTestId("decision-dialog").getByRole("button", { name: APPROVAL_WORDS.approveConfirm }).click();
   await expect(page.getByTestId("approved-section").getByTestId("approved-mark")).toContainText("Approved");
@@ -79,7 +82,7 @@ test("fr_016 an approver who wrote the version sees Return and no Approve", asyn
   const own = actionEntries("approvePositionVersion").find((entry) => entry.action!.expected.reason === "own_draft");
   test.skip(own === undefined, "the key has no own-draft approval case");
   await signInAsSeeded(page, own!.seededUser);
-  await moveTo(page, `/positions/${own!.recordId}`);
+  await moveTo(page, `/positions/${positionOf(own!)}`);
   await expect(page.getByRole("button", { name: APPROVAL_WORDS.approve })).toHaveCount(0);
   await expect(page.getByRole("button", { name: APPROVAL_WORDS.return })).toBeVisible();
 });
@@ -89,7 +92,7 @@ test("fr_025 every refusal the key expects is shown in plain English with what t
   expect(cases.length, "refusal cases from the key").toBeGreaterThan(0);
   for (const entry of cases.slice(0, 3)) {
     await signInAsSeeded(page, entry.seededUser);
-    await moveTo(page, `/positions/${entry.recordId}`);
+    await moveTo(page, `/positions/${positionOf(entry)}`);
     const button = page.getByRole("button", { name: entry.action!.operationId === "approvePositionVersion" ? APPROVAL_WORDS.approve : APPROVAL_WORDS.submit });
     // A button the page does not offer is the better refusal: the screen never invites a change the hub will refuse.
     if (await button.count() === 0) continue;
@@ -103,7 +106,7 @@ test("fr_025 every refusal the key expects is shown in plain English with what t
 
 test("fr_017 the return comment shows to the owner and the authors, and to nobody else", async ({ page }) => {
   const entry = actionEntries("returnPositionVersion").find((candidate) => candidate.action!.expected.status === 200)!;
-  const position = laid(entry.recordId!);
+  const position = laid(positionOf(entry));
   await signInAsSeeded(page, position.ownerId);
   await moveTo(page, `/positions/${position.id}`);
   const comment = page.getByTestId("return-comment");
@@ -113,7 +116,7 @@ test("fr_017 the return comment shows to the owner and the authors, and to nobod
 test("nfr_002 a status is shown with an icon and a word", async ({ page }) => {
   const entry = accepted("updatePositionVersion");
   await signInAsSeeded(page, entry.seededUser);
-  await moveTo(page, `/positions/${entry.recordId}`);
+  await moveTo(page, `/positions/${positionOf(entry)}`);
   const label = page.getByTestId("open-version-section").getByTestId("not-approved-label");
   await expect(label).toContainText(/Draft — not approved|In review — not approved/);
   await expect(label.locator("svg")).toHaveCount(1);

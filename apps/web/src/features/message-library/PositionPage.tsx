@@ -22,6 +22,7 @@ import { NotApprovedLabel } from "./NotApprovedLabel";
 import { PositionActions } from "./PositionActions";
 import { PositionStatusMark } from "./PositionStatusMark";
 import "../register/register.css";
+import "./library-pages.css";
 
 function ApprovedVersion({ version, position }: { version: ApprovedVersionView; position: PositionView }) {
   return (
@@ -65,7 +66,7 @@ function PositionContent({ position, onChanged }: { position: PositionView; onCh
         <span>Owner: {position.owner.displayName}</span>
         {position.nextReviewDate != null && <span>Review {formatDate(position.nextReviewDate)}</span>}
         {position.reviewOverdue && <span data-testid="review-overdue">Review overdue</span>}
-        <SensitivityBadge level={position.sensitivity} />
+        <span data-testid="sensitivity-badge"><SensitivityBadge level={position.sensitivity} /></span>
       </div>
       {position.issue != null && <p>Issue: <InAppLink path={issuePathOf(position.issue.id)}>{position.issue.title}</InAppLink></p>}
       <div className="register-columns">
