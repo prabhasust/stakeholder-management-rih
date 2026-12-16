@@ -14,6 +14,8 @@
     "currentApprovedVersion": { "type": "string", "format": "uuid", "x-data-class": "general" },
     "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
     "approver": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
-    "nextReviewDate": { "type": "string", "format": "date", "x-data-class": "general" }
+    "nextReviewDate": { "type": "string", "format": "date", "x-data-class": "general" },
+    "lastRecertifiedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "steward": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }
   }
 }

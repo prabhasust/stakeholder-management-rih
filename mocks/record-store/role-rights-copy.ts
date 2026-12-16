@@ -56,6 +56,8 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_waitingattachments: "business",
   // F-027: saved list views, owner-only (RS-21).
   srih_personalviews: "business",
+  // F-031 CR-F031-02: one user's weekly digest choice, owner-only (RS-21).
+  srih_digestchoices: "business",
   // F-014 (T014): the register's owner assignments, which the records seed now holds.
   srih_relationshipassignments: "business",
   srih_stakeholdergroups: "configuration",
@@ -125,6 +127,15 @@ export function refusesDirectoryOwnedChange(action: string, personType: unknown)
  */
 export function mayConfirmUnverifiedStakeholder(roles: readonly string[], table: string, verified: unknown): boolean {
   return roles.includes("data_steward") && (table === "account" || table === "contact") && verified === false;
+}
+
+/**
+ * F-031 CR-F031-03 (FR-006): the mock's own reading of the recertify right. Only an SRIH Data Steward recertifies, on an
+ * Organisation (`account`), a Person (`contact`) or a Position (`srih_position`), verified or not; an issue is not
+ * recertified. Written here again, not imported, so the comparison test can catch a mistake in either copy.
+ */
+export function mayRecertify(roles: readonly string[], table: string): boolean {
+  return roles.includes("data_steward") && (table === "account" || table === "contact" || table === "srih_position");
 }
 
 /**

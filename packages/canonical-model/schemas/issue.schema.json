@@ -13,6 +13,7 @@
     "category": { "type": "string", "format": "uuid", "x-data-class": "general" },
     "stateOfPlay": { "type": "string", "maxLength": 4000, "x-data-class": "sensitive" },
     "description": { "type": "string", "maxLength": 4000, "x-data-class": "sensitive" },
-    "status": { "type": "string", "maxLength": 50, "x-data-class": "general" }
+    "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "steward": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }
   }
 }

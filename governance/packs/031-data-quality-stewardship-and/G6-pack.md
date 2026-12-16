@@ -40,3 +40,6 @@ Constitution: not read in full this run (**not run**); no MUST violation was see
 | `specs/031-data-quality-stewardship-and/tasks.md` | with Phase 15 | not hashed |
 | `specs/031-data-quality-stewardship-and/implementation-notes.md` | this run | not hashed |
 | `governance/packs/031-data-quality-stewardship-and/G4-pack.md` | G4 | not hashed |
+
+## Update 2026-12-16 (second converge)
+**Blocked.** **Not converged.** 2 tasks appended as `## Phase 16: Convergence` (T142 HIGH, T143 MEDIUM). T134 to T136 are ticked and their code is present (**Observed**: modified F-005 contract, access model, settings catalogue and F-034 contract files in the working tree). 101 earlier tasks stay open; every one waits on the pack-version pins and the GEN-034 review record (T142), or on DEC-F031-01 (notice job, FR-016, FR-020, FR-022, SC-008 not met). Tests were **not run** this session (Inferred from `implementation-notes.md`; mock evidence is early warning only, access, AI and report-security evidence needs sandbox mode). G4 check: failed on G3 STALE only for the files T001, T004 to T006 told the implementer to update; carried on per AGENTS.md. A person re-approves them at the code gate.

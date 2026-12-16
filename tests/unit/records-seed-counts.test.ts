@@ -1,5 +1,6 @@
 // Records seed minimum counts (T-SEED-05, T-SEED-07; Story 3 scenarios 12 and 17).
 // FR-038, FR-041, SYN-CHK-08. Fault fixtures and nothing else are left out of every count.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { userMaySee } from "../../data/synthetic/seed-access";
 import { resolveSeededUserId, seededUsers } from "../../data/synthetic/seeded-users";
@@ -100,5 +101,29 @@ describe("T-SEED-07 canaries of N2 (FR-038)", () => {
       expect(viewers.every(holdsBoth)).toBe(true);
       expect(users.filter((user) => user.scopes.length === 1).some((user) => userMaySee(user, link.scope, link.sensitivity))).toBe(false);
     }
+  });
+});
+
+// F-031 T026 (FR-025, FR-026): pack 2.31.0 changes some earlier counts on purpose (the unverified people and organisations, the
+// Moved and Left people, the stewards). The figures are read from the data quality answer key, never typed here, and each is above 0.
+describe("F-031 the counts the data quality key holds are the seed's (T026)", () => {
+  // Read inside each test, so a missing key fails these two tests and no earlier one.
+  const readKey = () => JSON.parse(readFileSync("data/synthetic/answer-key/data-quality-answer-key.json", "utf8")) as { counts: Record<string, number> };
+  const inScope = (record: SeedRecord) => record.mockSeedForm.statecode === 0 && record.mockSeedForm.srih_removal === undefined && ["network", "retail-facing"].includes(record.scope);
+  const forms = (entitySet: string) => counted.filter((record) => entitySetOf(record) === entitySet).filter(inScope).map((record) => record.mockSeedForm);
+
+  it("holds the key's unverified count: external people and organisations with verified false", () => {
+    const unverified = [...forms("contacts").filter((form) => form.srih_persontype === "external"), ...forms("accounts")].filter((form) => form.srih_verified === false);
+    const key = readKey();
+    expect(key.counts.unverified).toBeGreaterThan(0);
+    expect(unverified).toHaveLength(key.counts.unverified);
+  });
+
+  it("holds at least the key's Moved and Left external people", () => {
+    const people = forms("contacts").filter((form) => form.srih_persontype === "external");
+    const key = readKey();
+    expect(key.counts.externalMoved).toBeGreaterThan(0);
+    expect(people.filter((form) => form.srih_personstatus === "moved")).toHaveLength(key.counts.externalMoved);
+    expect(people.filter((form) => form.srih_personstatus === "left")).toHaveLength(key.counts.externalLeft);
   });
 });

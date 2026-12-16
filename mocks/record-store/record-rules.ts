@@ -484,6 +484,27 @@ function checkCanConfirm(context: OperationContext, id: string, interactionType:
 // ----- the entry points -----
 
 /** Judges a create and returns the body to save, with scope, sensitivity and owning team filled in. */
+// ----- RS-39: the two moments a write stamps (F-031 CR-F031-02, FR-017, FR-006) -----
+
+/**
+ * RS-39: `srih_confirmedon` is accepted only in the write that sets `srih_status` to `confirmed`, and never again once the
+ * row holds it; `srih_lastrecertifiedon` is accepted only in a write that also names `srih_nextreviewdate` (the recertify
+ * write). A user write that names either on its own is refused, so a person cannot make a record look confirmed or
+ * recertified. The store holds no caller kind to tell a "confirm path" from a "user", so the rule judges the write itself.
+ */
+export function checkStamps(entitySet: string, current: StoredRow | undefined, body: ColumnValues): Reply | undefined {
+  if (entitySet === "srih_interactions" && body.srih_confirmedon !== undefined) {
+    const confirming = body.srih_status === "confirmed" && current?.columns.srih_status !== "confirmed";
+    if (!confirming) return ruleRefusal("RS-39", "srih_confirmedon", "It is set in the write that confirms the interaction, and only then.");
+    if (current?.columns.srih_confirmedon) return ruleRefusal("RS-39", "srih_confirmedon", "It is set once and never changed.");
+  }
+  const recertifiable = ["accounts", "contacts", "srih_positions"].includes(entitySet);
+  if (recertifiable && body.srih_lastrecertifiedon !== undefined && body.srih_nextreviewdate === undefined) {
+    return ruleRefusal("RS-39", "srih_lastrecertifiedon", "It is set in the write that recertifies a record, with its next review date.");
+  }
+  return undefined;
+}
+
 export function prepareCreate(context: OperationContext, entitySet: string, id: string, body: ColumnValues): RuleOutcome {
   const refuse = (refusal: Reply | undefined): RuleOutcome | undefined => (refusal ? { refusal, body } : undefined);
   if (entitySet === "srih_links" && !targetOf(body["srih_role@odata.bind"])) return { refusal: ruleRefusal("RS-04", "srih_role", "A link has exactly one role."), body };
@@ -495,6 +516,7 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
   const filled = scoped.body;
 
   const rules = [
+    checkStamps(entitySet, undefined, filled),
     entitySet === "srih_links" ? checkLink(context, filled) : undefined,
     checkNoRetiredValue(context, filled),
     checkDocumentLinkAccess(context, entitySet, filled),
@@ -560,6 +582,7 @@ export function refuseChange(context: OperationContext, row: StoredRow, body: Co
     ?? checkDocumentParentUnchanged(row, body)
     ?? checkSuggestionUnchanged(row, body)
     ?? checkShape(row.entitySet, body)
+    ?? checkStamps(row.entitySet, row, body)
     ?? checkNoRetiredValue(context, body)
     ?? (row.entitySet === "srih_interactions" ? checkInteractionType(context, row, body) : undefined)
     ?? checkCodesNameActiveRows(context, row.entitySet, row, body);

@@ -18,7 +18,10 @@
     {"changeId": "CHG-SIM-011", "changeKind": "clearance_gain", "offsetDays": 0, "pick": {"personaKey": "engager", "clearance": {"network": "general"}, "nth": 1}, "addGroups": ["owning-network-sensitive"]},
     {"changeId": "CHG-SIM-012", "changeKind": "clearance_loss", "offsetDays": 0, "pick": {"personaKey": "engager", "clearance": {"network": "restricted"}, "nth": 1}, "removeGroups": ["owning-network-restricted"], "addGroups": ["owning-network-sensitive"]},
     {"changeId": "CHG-SIM-013", "changeKind": "leaver_disabled", "offsetDays": 0, "pick": {"personaKey": "executive", "clearance": {"network": "restricted", "retail-facing": "sensitive"}}, "removeAllGroups": true},
-    {"changeId": "CHG-SIM-014", "changeKind": "joiner_reenabled", "offsetDays": 1, "sameUserAs": "CHG-SIM-013"}
+    {"changeId": "CHG-SIM-014", "changeKind": "joiner_reenabled", "offsetDays": 1, "sameUserAs": "CHG-SIM-013"},
+    {"changeId": "CHG-SIM-015", "changeKind": "leaver_disabled", "offsetDays": 0, "pick": {"personaKey": "data-steward", "nth": 1}, "removeAllGroups": true},
+    {"changeId": "CHG-SIM-016", "changeKind": "mover", "offsetDays": 0, "pick": {"role": "engager", "clearance": {"network": "general"}, "nth": 2}, "targetScope": "Retail-facing"},
+    {"changeId": "CHG-SIM-017", "changeKind": "joiner_reenabled", "offsetDays": 1, "sameUserAs": "CHG-SIM-015"}
   ],
   "supportRoles": [
     {"roleId": "f009-support-network", "scopes": ["network"], "levels": ["general", "sensitive", "restricted"]},
