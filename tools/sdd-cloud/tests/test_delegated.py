@@ -26,6 +26,7 @@ from test_round_trip import run_job
 from sdd_cloud.backends.localfs import FolderObjectStore
 from sdd_cloud.cli import pull, run
 from sdd_cloud.config import load_config
+from sdd_cloud.agent_context import load_sdd_governed
 from sdd_cloud.delegated import gate_refusal
 from sdd_cloud.events import read_events
 from sdd_cloud.layout import decisions_prefix, draft_key, input_folder
@@ -199,6 +200,8 @@ def test_fr50_in_draft_mode_nothing_is_approved(tmp_path):
 # Which gates and changes the cloud may decide (FR-50; DLG-001 not_delegated) ----------------------
 
 CLEAN_PACK = "# Review pack\n\n## Blocking checks: none\n"
+# This repository's driver: its approval records folder and constitution draft path.
+THIS_DRIVER = load_sdd_governed(DRIVER)
 
 
 def nothing_protected(path):
@@ -207,19 +210,19 @@ def nothing_protected(path):
 
 @pytest.mark.parametrize("gate", ["spec", "plan", "tasks", "convergence"])
 def test_fr50_the_cloud_may_decide_these_gates(gate):
-    assert gate_refusal(gate, "approve", CLEAN_PACK, ["specs/001/plan.md"], nothing_protected) is None
+    assert gate_refusal(gate, "approve", CLEAN_PACK, ["specs/001/plan.md"], nothing_protected, THIS_DRIVER) is None
 
 
 @pytest.mark.parametrize("gate", ["constitution", "pr", "replan"])
 def test_fr50_the_cloud_never_decides_these_gates(gate):
     # pr: the laptop's pictures check comes first (NFR-14), and G5 is a person's code review.
-    assert f"the {gate} gate" in gate_refusal(gate, "approve", CLEAN_PACK, [], nothing_protected)
+    assert f"the {gate} gate" in gate_refusal(gate, "approve", CLEAN_PACK, [], nothing_protected, THIS_DRIVER)
 
 
 def test_fr50_a_review_pack_with_blocking_checks_gets_a_draft_instead():
     pack = "# Review pack\n\n## Blocking checks\n- the independent review raised 1 blocking finding(s)\n"
 
-    assert "blocking checks" in gate_refusal("plan", "approve", pack, [], nothing_protected)
+    assert "blocking checks" in gate_refusal("plan", "approve", pack, [], nothing_protected, THIS_DRIVER)
 
 
 def test_fr50_only_the_drivers_own_blocking_heading_counts():
@@ -227,18 +230,18 @@ def test_fr50_only_the_drivers_own_blocking_heading_counts():
     pack = ("# Review pack\n\n## Independent review\n\n## Blocking checks: none\n\n"
             "## Blocking checks\n- the independent review raised 1 blocking finding(s)\n")
 
-    assert "blocking checks" in gate_refusal("plan", "approve", pack, [], nothing_protected)
+    assert "blocking checks" in gate_refusal("plan", "approve", pack, [], nothing_protected, THIS_DRIVER)
 
 
 def test_fr50_a_review_pack_that_cannot_be_read_gets_a_draft_instead():
-    assert "review pack" in gate_refusal("plan", "approve", "", [], nothing_protected)
+    assert "review pack" in gate_refusal("plan", "approve", "", [], nothing_protected, THIS_DRIVER)
 
 
 def test_fr50_a_change_to_a_human_owned_file_gets_a_draft_instead():
     def protected(path):
         return ".claude/**" if path.startswith(".claude/") else None
 
-    reason = gate_refusal("plan", "approve", CLEAN_PACK, ["src/app.ts", ".claude/settings.json"], protected)
+    reason = gate_refusal("plan", "approve", CLEAN_PACK, ["src/app.ts", ".claude/settings.json"], protected, THIS_DRIVER)
 
     assert "human-owned" in reason and ".claude/settings.json" in reason
 
@@ -248,13 +251,47 @@ def test_fr50_the_drivers_own_gate_records_are_not_a_human_owned_change():
     def protected(path):
         return "governance/**" if path.startswith("governance/") else None
 
-    assert gate_refusal("plan", "approve", CLEAN_PACK, ["governance/approvals/001-probe/G2.yaml"], protected) is None
+    assert gate_refusal("plan", "approve", CLEAN_PACK, ["governance/approvals/001-probe/G2.yaml"], protected, THIS_DRIVER) is None
 
 
 def test_fr50_a_constitution_amendment_gets_a_draft_instead():
     changed = ["governance/packs/constitution/constitution.draft.md"]
 
-    assert "constitution" in gate_refusal("plan", "approve", CLEAN_PACK, changed, nothing_protected)
+    assert "constitution" in gate_refusal("plan", "approve", CLEAN_PACK, changed, nothing_protected, THIS_DRIVER)
+
+
+def another_driver(folder):
+    """A driver whose governance library keeps the approval records and the constitution draft
+    somewhere else, as another repository's might (T053)."""
+    (folder / "sdd_governed.py").write_text('APPROVALS = "records/gates"\nDRAFT = "records/constitution.draft.md"\n')
+    return load_sdd_governed(folder / "sdd.py")
+
+
+def test_fr50_the_approval_records_folder_is_the_drivers_own(tmp_path):
+    # Read from the driver, as DLG-001's path is (T103), so another repository's driver is followed.
+    def protected(path):
+        return "records/** and governance/**" if path.startswith(("records/", "governance/")) else None
+    governed = another_driver(tmp_path)
+
+    assert gate_refusal("plan", "approve", CLEAN_PACK, ["records/gates/001-probe/G2.yaml"], protected, governed) is None
+    reason = gate_refusal("plan", "approve", CLEAN_PACK, ["governance/approvals/001-probe/G2.yaml"], protected, governed)
+    assert "human-owned" in reason
+
+
+def test_fr50_the_constitution_draft_path_is_the_drivers_own(tmp_path):
+    governed = another_driver(tmp_path)
+
+    reason = gate_refusal("plan", "approve", CLEAN_PACK, ["records/constitution.draft.md"], nothing_protected, governed)
+    assert "constitution" in reason
+
+
+def test_fr50_a_folder_that_only_shares_the_records_folders_name_is_not_the_drivers():
+    # The driver names the folder with no closing slash.
+    def protected(path):
+        return "governance/**" if path.startswith("governance/") else None
+
+    reason = gate_refusal("plan", "approve", CLEAN_PACK, ["governance/approvals-archive/G2.yaml"], protected, THIS_DRIVER)
+    assert "human-owned" in reason
 
 
 # What watch says (FR-50) ----------------------------------------------------------------------------
