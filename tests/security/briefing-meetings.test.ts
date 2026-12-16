@@ -15,7 +15,7 @@ const plannedMeetings = () => (briefingPlan() as unknown as { meetings: Array<{ 
 
 describe("briefing meetings: the caller's own calendar only", () => {
   let system: StartedSystem;
-  beforeAll(async () => { system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true }); }, 300_000);
+  beforeAll(async () => { system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true, briefingMeetingSubjectsTestSwitch: true }); }, 300_000);
   afterAll(async () => { await system?.stop(); }, 60_000);
 
   it("sc_009 another user's event id is 404 not_found, exactly as an event that does not exist", async () => {

@@ -4,7 +4,7 @@ Status: **Draft**, written in the implement run of 2026-12-16. Everything runs i
 
 ## What a person sees
 
-- A **Briefings** item in the menu. It offers a search for an issue to brief on, and a list of your own meetings in the next 14 days (only when calendar reading is switched on and you have opted in; otherwise there is no meetings section).
+- A **Briefings** item in the menu. It offers a search for an issue to brief on, and a list of your own meetings in the next 14 days (**off in this release**: no calendar event is read and there is no meetings section, until the owner decides OI-F030-MEETING-BODY; the code and tests are kept, switched off).
 - **Brief me** on a person's page and an organisation's page. It opens a pack page with "Last 6 months" and "All roles" chosen. **Generate** makes the briefing.
 - The briefing is a document of sections, each line with numbered sources. Choosing a number shows the source and **Open source** (to the record page) or "No page yet". Text is shown as text; no link or markup is made from a record's words.
 - **Preview** shows the read-only layout with status, labels, sources and the sensitivity marking. It downloads nothing.

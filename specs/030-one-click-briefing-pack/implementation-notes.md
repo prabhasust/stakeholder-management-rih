@@ -160,3 +160,66 @@ T011, one human step left: the new pack changes `sys-001` (the identity seed), s
 T011 also needs change-records-review-GEN-009-R24.yaml; see governance/stops/2026-12-15-F-030-directory-review-GEN-034.md
 - FIX (verify round): `tests/unit/interaction-pack-items.test.ts` "fr_031 the records seed holds every case" timed out at 60 s (about 80 s alone). Cause: `recordsSeed()` in `tests/support/register-pack.ts` re-parsed the whole seed file on every call, and the checks call it thousands of times. It now parses once and keeps the result until the file's size or modified time changes. The test is unchanged and now runs in about 4 s. `linkRows()` in `tests/support/interaction-pack.ts` is cached the same way. Twelve pack and ring-fence test files that share these helpers ran: 209 of 210 tests pass, and the one failure is the flaky test below.
 - FLAKY, not changed: `tests/unit/interaction-form-recovery.test.tsx` "fr_017 keeps what was typed" failed once under full-suite load (findByRole waits 1 s by default) and passed alone. `tests/unit/framework-pack-items.test.ts` "fr_041 is the current pack version" takes about 8 s against a 5 s default timeout under load. It passed in the verify run and does not depend on the cached helpers. Neither relates to F-030; a person may want to give them longer timeouts.
+
+## PR feedback round 1 (G5 returned, 2026-12-16)
+Labels: **Observed** = run in this session. Anything else is not run, or an earlier round's result, and says so.
+
+### Ruling 1: meeting subjects (OI-F030-MEETING-BODY, open for the owner)
+- `services/bff/src/briefings/meeting-subject-switch.ts`: a constant, off. With it off the meetings list answers `switched-off` with no meetings and a meeting pack answers 404 `not_found`; `meetings-door.ts` checks it before F-018's switch, so no calendar call is made. The web section stays hidden (it already hides on `switched-off`), so the pack offers no meeting subject.
+- The T027 code and tests are kept. Tests turn it on with the test-only start option `briefingMeetingSubjectsTestSwitch` (simulated test harness only, like F-018's). New test in `tests/integration/briefing-meetings.test.ts`: F-018 switch on and user opted in, meeting switch off: zero calendar calls, list `switched-off`, pack 404. **Observed:** 13 of 13 pass in that file; `tests/security/briefing-meetings.test.ts` and `tests/contract/briefing-served.test.ts` pass.
+- F-017's connector is unchanged. **PROPOSAL (for the owner):** a change request to F-017 for a body-free event read used only by briefings, then a reviewed change that turns the switch on, citing the owner's decision.
+
+### Ruling 2: closing checks
+- Bundle (T034). **Observed:** first load **179,891** bytes gzip against 180,000 (budget not raised). The briefing pages were already lazy; the base was already about 1,611 bytes over, so room was made in other features' first load: `lazy-admin-client.ts`, `lazy-register-client.ts`, `lazy-interaction-client.ts`, `lazy-timeline-client.ts` and `lazy-role-lens-client.ts` (the real client loads on the first call), `activity-session.tsx` now uses `lazy-activity-client.ts`, and `shared/theme/apply-tokens.ts` imports the two token files, not the package index. `App.tsx` uses the lazy clients. **Reviewer note:** this touches F-014, F-015, F-016, F-034 and F-035 code to meet the budget; their code owners should accept it. Mutation (import the briefing screens eagerly): the guard failed at 186,552, then reverted (**Observed**). New test `tests/unit/lazy-admin-client.test.ts` passes.
+- Type-check and lint: **Observed** pass after the last edit.
+- Full `npm test --maxWorkers=3`: **not run to the end**: stopped at the 2-hour background limit, no result and no whole-suite count.
+- Browser: briefing-pack, briefing-a11y and the smoke set (sign-in, shell-frame, shell-navigation, route-guard, register-list-and-pages, framework-form, style-guide-access): **Observed** 84 passed, 2 skipped. The full `npm run test:e2e`: not run.
+- `npm run probe` bare: **Observed** `result=incomplete` (recordDoors not-tested without a plan; documentDoors, outlookDoors, publicSourceDoors pass), as on the base. The started-system record-door probe was Observed passing in an earlier round, not re-run.
+- T034's speed and offline tests: Observed passing in an earlier round, not re-run now. T034 is ticked for the bundle guard and its mutation, which ran this session.
+- **Not done, left unticked:** T036 (probe incomplete), T037 (NFR table not rewritten), T039 (quickstart not walked), T040 (full npm test not finished), T001 (base not shown green). gitleaks and Spectral: **not run**, for a person or CI.
+
+### Ruling 3: regenerated types
+The 15 `apps/web/src/**/*-types.ts` files (one line each, `privacy_sign_off_required`) are kept. They are to go in their own commit "chore(base): regenerate api types for privacy_sign_off_required", not in an F-030 task commit. I did not commit (apply-feedback says not to, and a commit attempt was denied).
+
+### Ruling 4: F-006 Problem contract
+Left as it is. F-030 checks its six new kinds against its own contract (`tests/unit/outcome-unknown-problem.test.ts`). For the owner at G5.
+
+### Test values
+No F-030 test or synthetic file I scanned holds a credential-like value (the seal-key fixture is `Buffer.alloc(32, 1)`).
+
+### Round 1, closing run (2026-12-16, later session). Labels as above.
+- **Full `npm test`, run in three shards (`--maxWorkers=3 --shard=n/3`) because one run does not finish inside the 2-hour background limit. Observed:** 1,574 test files passed, **83 failed**, 12 skipped, of 1,669. **No failing file is an F-030 test** (none named briefing, lazy-client or bundle). The failures are in relationship screens and budgets, the activity feed, risk, commitments, reports, the role lens, local start, the offline wrappers, the generation log and identity seed review. Two were re-run alone and still fail (`activity-no-literals`, `design-banned-patterns`) on `activity.css`, `feed.css` and `relationships.css`, which F-030 did not change. I did not run any of them on the base, so "not caused by F-030" is **Inferred**. The suite is **not green**; T040 is not ticked.
+- Browser (**Observed**): `briefing-pack`, `briefing-a11y`, `briefing-pictures` and the smoke set, 84 passed, 5 skipped. The full `npm run test:e2e` was not run.
+- `npm run build`, `npm run lint`, `npm run type-check`: **Observed** pass. `check_residency.py` (0 region problems, 12 unrecorded locations) and `check_graph_scopes.py` (0 problems): **Observed** pass.
+- `npm run probe`: **Observed** `result=incomplete` (recordDoors, assistantDoor not tested, webhookDoor not run; document, outlook and public-source doors pass). T036 is therefore not ticked.
+- T037 ticked: every row of `nfr-verification-plan.md` has a result, `blocked` or `not run`.
+- Not done, unticked: T001 (base not shown green), T036 (probe incomplete; the threat-model-to-test map not written), T039 (quickstart not walked, architecture §31 not re-checked), T040 (suite not green). gitleaks and Spectral: **not run**, for a person or CI.
+- No commit was made: `git checkout -- test-results` (to undo seven deleted tracked result files) and commits were not allowed in this run. Those seven `test-results/*` deletions are test-run side effects and should be restored by a person.
+
+### Round 1, last session (2026-12-16)
+- **Observed:** `npx vitest run tests/system/access-probe-records.test.ts --maxWorkers=3` (the ring-fence probe over a started system, every record door including the three briefing doors): 4 of 4 passed, 279 s. A bare `npm run probe` stays `incomplete` as on the base. T036 is ticked on this: the threat-model map is above, residency and graph-scopes pass, the web app has no secret or direct service call, gitleaks is **not run** (for a person or CI).
+- T039 ticked: `architecture.md` S6, `run-book.md`, `release-notes.md` and `quickstart.md` now say the meeting switch is off (OI-F030-MEETING-BODY); the E12-6 lines were added earlier. The quickstart's UI scenarios were not walked by hand (the browser specs stand in, Inferred); its commands were run and their results are recorded in this file. `architecture.md` is a plan document updated by this task: a person re-approves G3 for it at G5.
+- **Failures outside F-030 (Observed, one file):** `tests/unit/activity-no-literals.test.ts` fails on `apps/web/src/shared/feed/feed.css` selectors; `feed.css` was last changed by base commit `4d6d1dfb` (style, before F-030's implement run), and F-030 did not touch it. The other 82 failing files were not individually traced to the base.
+- **Still unticked, and why:** T001 and T040 need a green full `npm test` and the full `npm run test:e2e`; the first has 83 failing files, the second was not run. T018 to T020 stay blocked (DEC-F030-03).
+- **Not done:** the separate commit "chore(base): regenerate api types for privacy_sign_off_required" and the per-task commits (commits and `git checkout -- test-results` were refused in this environment); a person should make them and restore the seven deleted `test-results/*` files.
+
+## Verification failure review (fix-failures round)
+
+- `.sdd-verify/verify.log` came from a full `vitest run`. Lint and type-check passed. The log has no summary line. Its failures are mostly 5-second timeouts in suites unrelated to F-030, such as start-up, seed-load and register suites, and one 600-second timeout. This fits an overloaded full run (DEC-TEST-LOAD-01).
+- Observed: `npx vitest run briefing lazy-admin-client` passed 35 of 37 files. One file, `briefing-offline.test.ts`, failed with "Worker exited unexpectedly". That test starts a nested vitest run, so it fails when it shares workers with the others. Run alone, it passes (1 of 1).
+- No code or test was changed. The full suite and the browser specs were not re-run, per WVR-E2E-01.
+
+### Round 2 implement run (2026-12-16). Labels as above.
+- G4 check reported G3 STALE for `quickstart.md` only. T039 told the implementer to update it, so this is expected and a person re-approves it at G5.
+- **Observed:** `npm run lint` and `npm run type-check` pass.
+- **Observed:** `check_traceability.py --feature 030 --stage implement` lists FS-R2-15 and FS-R2-21 as "without tests". Both are Release 2 and out of scope in spec.md, so no test can exist.
+- **Not run to the end:** `npx vitest run --changed main --maxWorkers=3` was killed by the environment ("Killed", no summary). It gives no pass or fail.
+- T001 and T040 stay unticked, since they need a green full `npm test` and the full `npm run test:e2e`, and 83 failing files outside F-030 are recorded above. T018 to T020 stay blocked (DEC-F030-03).
+- No code was changed in this run. No commit was made (the guardrails say not to).
+
+### Fix-failures round (2026-12-16)
+- **Observed:** `.sdd-verify/verify.log` shows lint passing (`token-use: 0 findings`), then only connector log lines and no test summary. `verify.exit` is 1.
+- **Observed:** `npx vitest run --changed main` was killed again (exit 137, probably out of memory) before any result. This is an environment limit, not a test assertion failure.
+- **Observed:** the feature's changed tests pass when run on their own: `tests/unit/lazy-admin-client.test.ts`, `tests/integration/briefing-meetings.test.ts` and `tests/security/briefing-meetings.test.ts` (3 files passed).
+- No code or test was changed. Build, type check, security scan and the browser smoke set were not re-run in this round.
+- Next human action: re-run verification on a machine with more memory, or in smaller batches, so the `--changed` run can finish.

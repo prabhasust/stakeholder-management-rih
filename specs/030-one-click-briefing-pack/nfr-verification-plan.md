@@ -27,6 +27,26 @@
 | NFR-ARC-01 | No hub copy of exports | no store or outbound call | T-EXP-06 | Architect | — |
 | NFR-PERF-10 / IA-11 | 50% headroom on platform request limits | one assistant call and ≤ about 20 record list calls per pack; the pilot volume is for the cost owner | review | Architect | F-036 |
 
+## Results in this run (T037, 2026-12-16, simulated mode)
+
+Observed = run in this session. The full `npm test` (three shards) had 83 failing files of 1,669, none an F-030 test; the failing files were not run on the base, so nothing here rests on them. T018 to T020 are blocked (DEC-F030-03), so AI rows are `blocked`. A person adds the real evidence in the last column of the table above.
+
+| NFR | Result in this run | What a person adds (owner, gate) |
+|---|---|---|
+| NFR-001 / NFR-PERF-06 **[Proposed, not binding]** | `tests/performance/briefing-speed.test.ts` is in the shard runs and none of the three shards failed it (Observed). Times are not recorded in this note: `not run` for the recorded-times part. | 90% measurement (Tech lead, F-036) |
+| NFR-002 / NFR-UX-01 | `briefing-a11y.spec.ts` in the browser run: Observed pass (84 passed, 5 skipped across the briefing specs and smoke set) | Independent audit (F-036) |
+| NFR-UX-03 to 10 | `briefing-pack.spec.ts`, `briefing-pictures.spec.ts`: Observed pass | G5 picture review (Product owner) |
+| NFR-003 / NFR-AI-01 | AI path blocked (T018 to T020): `blocked` | Location recorded (F-019 OI-02) |
+| NFR-004 / NFR-INT-09 | `briefing-offline.test.ts` not in any failing file of the three shards: Observed | none |
+| NFR-AI-02, 03, 04, 05, 06, 07, 08, 09, 10, 13 | `blocked` (no AI line is built); the interim gate test passes in the shards | Sandbox T-HAND-01, 02, 04; Microsoft terms check; F-034; F-036 |
+| NFR-AVL-10 | Records-only pack when the assistant is down: interim gate shows records only (Observed in shards); the fault-mode tests wait on T018 | none |
+| NFR-PRV-03 | Meeting subjects switched off, zero calendar reads proven by `briefing-meetings` integration and security tests (Observed pass, earlier this round; not in a failing file of the shards) | OI-F030-MEETING-BODY (owner) |
+| NFR-RF-01, 04 | `briefing-fence`, `briefing-surfaces`, `briefing-answer-key-isolation` in the shards, none failing: Observed. `npm run probe` result `incomplete` (recordDoors not tested without a plan; document, outlook and public-source doors pass) | Sandbox ring-fencing run (person) |
+| NFR-SEC-L01, D03, D05 | `briefing-export`, `briefing-seal` tests: none in a failing file: Observed | T-HAND-05 (person) |
+| NFR-ARC-01 | `briefing-export` tests as above: Observed | none |
+| NFR-SEC-D03, NFR-PERF-10 | review only: `not run` | Architect, F-036 |
+| First-load size (NFR-004 guard) | 179,891 bytes gzip against 180,000, mutation failed the guard at 186,552: Observed in the earlier round of this feedback | none |
+
 ## Sources used
 
 See `plan.md` "Sources used".

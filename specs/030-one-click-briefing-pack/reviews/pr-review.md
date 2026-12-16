@@ -1,31 +1,43 @@
 # Independent review: pr gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 2
+Blocking findings: 0
 
-Gate state (Observed, `check_gate.py --gate G4`): G3 STALE only for `quickstart.md`, which T039 told the implementer to update. Expected; a person re-approves it here. I relied on the G2 and G4 records. G4 `tasks.md` was changed by more than ticking boxes (BLOCKED markers on T018 to T020): list for re-approval.
+Gate state: I did not run the G5 check (it is the gate under review). I relied on the G2 and G4 records from pass 1. Expected for the person to re-approve at this gate: G3 STALE for `quickstart.md` and `docs/architecture/architecture.md` (T039 told the implementer to update both); G4 `tasks.md` was changed by more than ticking boxes (BLOCKED markers on T018 to T020, kept from round 0). All the round's changes are uncommitted in the working tree; I reviewed the working tree.
+
+## Earlier findings (pass 1)
+| Finding | Status |
+|---|---|
+| Blocking 1: meeting bodies read from the calendar | **Fixed.** `meeting-subject-switch.ts` is a constant, off; `meetings-door.ts:31` closes the gate before F-018's switch, so no calendar call is made; the web section hides on `switched-off`. Observed: I ran `briefing-meetings` (integration, 13 of 13), the security file and `briefing-served`; the new test proves zero calendar calls and 404 for a real and a missing event even with F-018's switch on and the user opted in. The T027 code and tests are kept, switched on only by a test option the server refuses outside a simulated harness. F-017 is untouched. |
+| Blocking 2: closing checks incomplete | **Now stated honestly as open; not a hidden gap.** Bundle: Observed `bundle-size.test.ts` passes (2 of 2) against the unchanged 180,000 budget. Type-check and lint: Observed pass. The full `npm test` (83 failing files), the full `npm run test:e2e` and a complete `npm run probe` are still not green or not run. T001 and T040 stay unticked and the pack lists them as open. That is for the person to decide (see "For the approver"). |
+| Types files outside F-030 | Not fixed yet: still uncommitted in the working tree; the pack hands the separate commit to a person. Worth fixing. |
+| Test order, T034 route times, §31 sequences, F-006 contract | Unchanged or answered: the §31 CON-11 retry, sign-in and 429 lines are now in `architecture.md` (lines about 7598 to 7601, Observed). F-006 left as ruled, noted for the owner. |
 
 ## Blocking
-- `implementation-notes.md` (DEVIATION T027), `services/bff/src/briefings/meetings-door.ts`: the plan says a calendar event body is never requested, but F-017's connector always selects the body, so meeting packs pull invitee-visible body text into the BFF. The code discards it and a security test checks it is in no reply, but the plan's control is not met and the notes leave the choice to a person. Fix: the approver decides explicitly in the G5 pack whether to accept this, or whether F-017's `EVENT_SELECT` drops the body (a change to another feature that needs a CR). The G5 pack does not mention it.
-- Closing checks T036, T037, T039 and T040 are unticked and the evidence is incomplete: bundle-size guard fails (181,719 bytes against 180,000); `npm run probe` is `incomplete` (`recordDoors` and `assistantDoor` not tested; the started-system test is offered instead); full `npm test`, `npm run test:e2e`, the smoke set, Spectral and gitleaks did not run. The G5 pack's "Nothing was committed" line is out of date. Fix: the approver must either accept these in writing (budget raise or waiver) or send the feature back; the pack should state each as an open decision rather than a pass.
+None. Nothing in the diff builds the wrong thing or weakens a control. The feature is `partial` by its own account, and that is not a code defect.
+
+## For the approver (decisions, not defects)
+- **83 failing test files in the full suite.** None is an F-030 file. I checked the concern that the lazy-client change in shared web code caused them: I ran `apply-tokens`, `register-client`, `use-shell-session`, `sign-in-components`, `timeline-block`, `admin-usage-section` and `design-system-threats` (all pass). The two failures I reproduced (`activity-no-literals` on `feed.css`, `design-banned-patterns` on `relationships.css`) are in style sheets this branch does not modify. The remaining 81 were not traced; "not caused by F-030" is still **Inferred**. Decide whether to accept that, or have the base shown green first (T001).
+- Open for the owner, none passed: DEC-F030-03 (T018 to T020 blocked, so Story 3 scenarios 2 to 6 and the AI rows are not met), OI-F030-MEETING-BODY, DEC-F030-19.
+- Shared-code edits to meet the first-load budget touch F-014, F-015, F-016, F-034 and F-035 code (`lazy-*-client.ts`, `activity-session.tsx`, `apply-tokens.ts`, `App.tsx`). Their code owners should accept them. Result is 179,891 of 180,000 bytes by the notes, which leaves 109 bytes of room; any later change will break the guard.
 
 ## Worth fixing
-- Scope: 15 regenerated `*-types.ts` files outside F-030 (for example `apps/web/src/features/risks/risk-types.ts`) add `privacy_sign_off_required` to the Problem type list. This is correct base drift, not an F-030 task (E06 check 1). Restore them or split into their own commit.
-- Test order (RD / P10): the pages (T032, T033) and the browser specs were written before their tests, so the 27 component tests were never seen failing. The notes disclose it; a person weighs it.
-- T034 times only record subjects, not the meeting, review or export routes. NFR-PERF-06 is [Proposed], so not a gap in a requirement.
-- AI lines (T018 to T020) are absent by decision DEC-F030-03. Coverage of S-30-07 to -09 and A-30-01, -02, -05 is blocked; the interim notice `ai-unavailable` is shown. Not a finding against the code.
-- `architecture.md` §31 sequences for CON-11 retry, sign-in and 429 were not rewritten (E12-6); the `quickstart.md` was not walked by hand.
-- Five tasks with the same test in the base fail by timeout under load (listed in the notes). Not caused by this feature.
-- F-006's shared Problem contract does not list the six new problem kinds; decide at G5.
+- `tasks.md` T036: ticked, but its stated test is "`npm run probe` passes" and it is `incomplete`. The notes substitute the started-system probe test (4 of 4, Observed in an earlier session, not re-run by me). Either say that beside the tick or leave T036 unticked. The notes also still say "T036 not ticked" earlier in the same section; the later lines override them. Tidy the section so a reader does not have to work out which line is current.
+- T034: ticked on the bundle guard and its mutation only; the notes say the speed and offline tests were "not re-run now". The task text says they run again over all routes. The NFR table's "none of the three shards failed it" is an inference from a suite that is not green. Label it Inferred (the table says Observed).
+- T039: ticked though "the quickstart's UI scenarios were not walked by hand" (browser specs stand in, Inferred). The task test is "every quickstart command is run". The notes say the commands were run; confirm the results are written down.
+- `test-results/`: seven tracked files are deleted and two are modified in the working tree as test-run side effects (`contrast-report*.json`, `register-performance.json`, `themed-performance.json`, `debug-t016.txt`, and the two changed files). Restore them so the PR does not carry them. The pack already says so.
+- The pack's "How to read this change" says nothing is committed, and the per-task commits plus the types commit are still to be made. The 83 failures list is by theme, not by file; a person cannot re-check it from the pack.
+- Tests for the pages (T032, T033) were written after the code, as in pass 1; disclosed.
 
 ## Checked and found sound
-- Observed: `npm run type-check` and `npm run lint` pass.
-- Observed: 21 F-030 test files, 181 tests, all pass, including `briefing-served` (earlier red on purpose), the seal, the fence, export security and the contract tests. The export security test checks that the canary, opinion marker and hidden free text are in no Word or PDF file.
-- `seal.ts`: HMAC-SHA-256 with a per-process key held in memory, `timingSafeEqual`, canonical base64url check, expiry, per-user `oid` binding, no wording in the seal. Failure paths do not echo the seal.
-- `export-door.ts` and `sealed-rebuild.ts`: the seal must say reviewed; records are read again as the user; every source is checked against the export right; one export entry is written before the reply; the file name carries no subject name; the file is `no-store`.
-- No secret, `fetch` or `process.env` in the briefing web code (notes, grep). Residency and Graph-scope checks pass per the notes (not re-run by me).
-- Test assertions I read check behaviour (refusals, counts, absence of wording), not trivia.
+- Observed: `npm run type-check` and `npm run lint` pass (this session).
+- Observed: `bundle-size.test.ts`, `lazy-admin-client.test.ts`, `briefing-meetings` (integration and security) and `briefing-served`: 5 files, 27 tests pass.
+- The meeting switch is not a user or admin setting: a constant, with the test option refused unless the mode is `simulated` and `SRIH_TEST_HARNESS=1` (`server.ts`, `assertMeetingSubjectsTestSwitchAllowed`). No new secret, scope, region or live connector.
+- New tests assert behaviour (zero calendar calls counted, 404 equal for a real and a missing event, `switched-off` with an empty list), not trivia.
+- Seal, export and review controls from pass 1 are unchanged.
+- The G5 pack now lists each open decision as open and each check as Observed or not run; gitleaks and Spectral are "not run" with a reason, as ruled.
+- Protected files: nothing under `governance/`, `.github/`, `AGENTS.md` or `CLAUDE.md` is in the diff that is mine to flag.
 
 ## Assumed defaults for the approver
 | Item | Default taken |
@@ -33,5 +45,5 @@ Gate state (Observed, `check_gate.py --gate G4`): G3 STALE only for `quickstart.
 | T008 seal cutting | one line at a time from the fullest section |
 | T008 signature text | covers `"v1." + base64url(payload)` |
 | T013 issue chooser | 50 newest, read over up to five pages |
-| T013 meeting subject | 404 until the meeting door exists (now built) |
+| T013 meeting subject | now 404 and an empty list while the meeting switch is off (OI-F030-MEETING-BODY) |
 | T023 export reads | not logged as reads; one export entry |

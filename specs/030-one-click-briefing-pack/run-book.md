@@ -35,7 +35,7 @@ As the hub administrator: `PUT /api/v1/ai/switch` with `{"enabled": false}`, and
 
 ## The calendar switch
 
-F-018's. It is not changed by this feature (DEC-F018-27). With it off, the Briefings page shows no meetings section and a meeting pack answers 404.
+There are two. F-018's calendar switch is not changed by this feature (DEC-F018-27). F-030 adds its own constant, `BRIEFING_MEETING_SUBJECTS_SWITCHED_ON` in `services/bff/src/briefings/meeting-subject-switch.ts`, which ships **off** until the owner decides what may be done with an event body (OI-F030-MEETING-BODY); only a reviewed change that cites that decision turns it on. With either off, the Briefings page shows no meetings section and a meeting pack answers 404.
 
 ## The two diagnostics
 

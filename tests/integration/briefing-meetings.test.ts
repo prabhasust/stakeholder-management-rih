@@ -64,9 +64,35 @@ describe("T-MEET-01 the shipped switch is off", () => {
   }, 120_000);
 });
 
-describe("with the test switch on", () => {
+// Pr feedback 1, ruling 1 (OI-F030-MEETING-BODY): even with F-018's calendar switch on and the user opted in, no calendar event is read
+// while the owner has not decided what may be done with an event body.
+describe("the meeting subject switch is off while F-018's calendar switch is on", () => {
   let system: StartedSystem;
   beforeAll(async () => { system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true }); }, 300_000);
+  afterAll(async () => { await system?.stop(); }, 60_000);
+
+  it("fr_002 the list says switched-off with no meeting, and no calendar call is made", async () => {
+    const before = calendarCalls(system);
+    const reply = await listMeetings(system, await tokenFor(system, OPTED_IN));
+    expect(reply.status).toBe(200);
+    expect(reply.body as MeetingList).toEqual({ state: "switched-off", meetings: [] });
+    expect(calendarCalls(system) - before).toBe(0);
+  }, 120_000);
+
+  it("fr_002 a meeting pack is 404 not_found, the same as a meeting that does not exist, and no calendar call is made", async () => {
+    const entry = keyEntries("BRF-MEETING-01").find((candidate) => candidate.filterCase === "default")!;
+    const before = calendarCalls(system);
+    const real = await generateMeeting(system, await tokenFor(system, OPTED_IN), eventIdOf(system, OPTED_IN, "BRF-MEETING-01"), entry);
+    const missing = await generateMeeting(system, await tokenFor(system, OPTED_IN), "no-such-event", entry);
+    expect(real.status).toBe(404);
+    expect(missing.status).toBe(404);
+    expect(calendarCalls(system) - before).toBe(0);
+  }, 120_000);
+});
+
+describe("with the test switches on", () => {
+  let system: StartedSystem;
+  beforeAll(async () => { system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true, briefingMeetingSubjectsTestSwitch: true }); }, 300_000);
   afterAll(async () => { await system?.stop(); }, 60_000);
 
   describe("T-MEET-02 a user's own meetings", () => {

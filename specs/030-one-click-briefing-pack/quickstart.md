@@ -28,7 +28,7 @@ npm run start:local        # web app, BFF, every mock (simulated); prints the lo
 | 6 | Sign in as the executive (Satoshi Charlton) | Records-only pack; "From records" history; no Confirm, Mark reviewed or Export | T-HIST-01, T-UI-07 |
 | 7 | Switch the assistant mock to `down` (scenario engine `fault.set`); brief again | "AI summaries are not available right now…"; "From records" history | T-FLT-01 |
 | 8 | Brief on `BRF-GENERAL-01` as Fiona Macrae | The summary citing the Sensitive interaction is left out, with its notice; no AI Suggestion row holds that interaction's id | T-AI-05 |
-| 9 | Open **Briefings** | The issue chooser; no meetings section (F-018's switch is off) | T-MEET-01, T-UI-06 |
+| 9 | Open **Briefings** | The issue chooser; no meetings section (F-030's meeting switch is off, OI-F030-MEETING-BODY; no calendar read) | T-MEET-01, T-UI-06 |
 | 10 | As a hub administrator (Thuy Feng) | No Briefings item and no **Brief me**; direct calls give 403 | T-FENCE-04 |
 
 ## Run the checks
@@ -42,4 +42,4 @@ python3 governance/scripts/check_residency.py
 python3 governance/scripts/check_graph_scopes.py
 ```
 
-Expected: every command passes. The probe reports the briefing doors as "nothing given" for Network records from the Retail side.
+Expected: build, lint and type-check pass. `npm test` has failures outside F-030 (see `implementation-notes.md`, round 1). A bare `npm run probe` says `result=incomplete`, as on the base; the record doors are exercised by `npx vitest run tests/system/access-probe-records.test.ts`. The probe reports the briefing doors as "nothing given" for Network records from the Retail side.

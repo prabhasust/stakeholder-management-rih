@@ -28,6 +28,8 @@ type CalendarGate = { kind: "open"; calendar: UserCalendar } | { kind: "closed";
 
 /** Decides before any call: the switch first, then the caller's own opt-in (which also needs the capture right), then the calendar itself. */
 export async function calendarGateOf(services: BriefingDoorServices, call: BriefingDoorCall, reader: RegisterReader, now: Date): Promise<CalendarGate> {
+  // The owner has not decided what may be done with an event body (OI-F030-MEETING-BODY): until then no calendar event is read.
+  if (services.meetingSubjectsSwitchedOn !== true) return { kind: "closed", state: "switched-off" };
   if (services.calendarMatchingSwitchedOn !== true) return { kind: "closed", state: "switched-off" };
   const decision = await currentDecision({ reader, switchedOn: true, now });
   if (decision.status === "failure") return { kind: "unavailable", outcome: { kind: "problem", problem: problemOfStoreFailure(decision, "one") } };

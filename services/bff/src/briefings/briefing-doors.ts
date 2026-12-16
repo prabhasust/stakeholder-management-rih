@@ -10,7 +10,7 @@ export type BriefingOperation = "generateBriefing" | "actOnAiLine" | "markBriefi
 
 export interface BriefingRoute { operation: BriefingOperation }
 /** The register's services, and the mode the hub runs in, so an export says "SIMULATED DATA" outside a live system (SIM-DAT-09). */
-export type BriefingDoorServices = RegisterDoorServices & { connectorMode?: ConnectorMode; calendarMatchingSwitchedOn?: boolean };
+export type BriefingDoorServices = RegisterDoorServices & { connectorMode?: ConnectorMode; calendarMatchingSwitchedOn?: boolean; meetingSubjectsSwitchedOn?: boolean };
 /** A file to send as it is: its bytes and its headers (content type, file name, no-store, marking). */
 export interface BriefingFileOutcome { kind: "file"; bytes: Buffer; headers: Record<string, string> }
 export type BriefingDoorOutcome = RegisterDoorOutcome | BriefingFileOutcome;

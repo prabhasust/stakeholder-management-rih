@@ -1,49 +1,51 @@
 Needs input
 
-# G5 pack — F-030 One-click Briefing Pack — prepared by the implementer for human review
+# G5 pack — F-030 One-click Briefing Pack — PR feedback round 1
 
-Prepared 2026-12-16 (implement run of 2026-12-15). **This run is partial.** Do not approve G5 as a finished feature.
+Updated 2026-12-16 after the G5 return (`specs/030-one-click-briefing-pack/review/pr-feedback-1.md`). **Still partial.** Do not approve as a finished feature.
 
 ## How to read this change
 
-Read `specs/030-one-click-briefing-pack/implementation-notes.md` first: "How to read this change", then "Progress" (newest first), "Decisions taken by default" and "Blocked tasks". The code is in `services/bff/src/briefings/` (doors, seal, pack builders), `services/bff/src/reports/pdf/` (PDF writer), `services/bff/src/api/problem.ts` and `server.ts` (six problem kinds, the briefing routes, a file reply), `mocks/ring-fence-probe/door-registry.ts` (three probe doors) and the tests named in the notes. Nothing was committed.
+Read `specs/030-one-click-briefing-pack/implementation-notes.md`: "How to read this change", then "PR feedback round 1" at the end. Nothing is committed: the per-task commits and the separate `chore(base): regenerate api types for privacy_sign_off_required` commit for the 15 regenerated types files are for a person to make.
 
 ## 1. Task status (`tasks.md`)
 
-- **Ticked:** T002 to T014, T022, T024, T025, T028, T029.
-- **Built, not ticked (part of the listed tests not written):** T021 and T023 (review and export). Missing: a user's scope moved after generate (`lines-dropped-access`), a quoted position retired after review (`position-changed`), one read entry per request for restricted records (T-ACC-01), the answer-key sweep over every allowed export, a direct 403 test of the seeded Approver on review and export, and the `pdf_characters_replaced` diagnostic.
-- **T001 not ticked on purpose:** base `npm test` is not green (see notes).
-- **Not started:** T015 to T017 (AST-14 and `proposeBriefingLines`), T026 and T027 (meetings), T030 to T033 (web pages and shared components), T034 to T040. T035 and T038 have drafts (`sandbox-handoff.md`, `run-book.md`), not ticked. T036, T037, T039 and T040 are not done.
-- **Blocked:** T018 to T020 (DEC-F030-03).
+- T034, T036, T037 and T039 ticked this round. T036 rests on the started-system ring-fence probe test (Observed, 4 of 4); a bare `npm run probe` stays `incomplete`, as on the base. T039: the quickstart's UI scenarios were stood in for by browser specs (Inferred).
+- **Open, not ticked:** T001 (base not shown green) and T040 (full `npm test` has 83 failing files outside F-030; full `npm run test:e2e` not run).
+- **Blocked:** T018, T019, T020 (DEC-F030-03).
 
-## 2. Checks run in this session
+## 2. Checks (Observed = run this session)
 
 | Check | Result |
 |---|---|
-| `npm run build` | ✔ Observed |
-| `npm run lint` | ✔ Observed |
-| `npm run type-check` | ✔ Observed (after the last edit) |
-| security scan | not run: no scan command is set in `AGENTS.md` (placeholder) |
-| `check_residency.py` | ✔ Observed: 0 region problems, 12 unrecorded locations (warnings) |
-| `check_graph_scopes.py` | ✔ Observed: 0 problems |
-| `npx vitest run --changed main` | **not completed**: stopped at the 50-minute background limit with no result. Not restarted. |
-| Targeted runs | ✔ Observed: briefing review, export, limits, mode, interim, `briefing-export` security, surfaces, PDF unit, field-mode, problem-kind unit tests (all passed in their last runs); `tests/system/access-probe-records.test.ts` (the probe over a started system, 352 s) passed |
-| `tests/contract/briefing-served.test.ts` | ✘ 1 failing: the meetings route answers 501 until T027 |
-| Browser specs, smoke set, full `npm test`, `npm run test:e2e` | not run (no pages built; the full runs are for the G5-pack round and did not fit) |
-| `npm run probe` bare | `result=incomplete`, as on the base (no plan file); the started-system probe test above is the evidence |
+| `npm run type-check`, `npm run lint` | Observed pass (after the last edit) |
+| `npm run build` | Observed pass |
+| Bundle first load | Observed 179,891 bytes gzip, budget 180,000; mutation (eager import) failed the guard at 186,552, reverted |
+| Meeting switch tests (`briefing-meetings` integration, security, `briefing-served`) | Observed pass; 13 of 13 in the integration file |
+| `tests/unit/lazy-admin-client.test.ts` | Observed pass |
+| Browser: briefing-pack, briefing-a11y, smoke set | Observed 84 passed, 2 skipped |
+| Full `npm test --maxWorkers=3`, three shards | Observed **not green**: 1,574 files passed, 83 failed, 12 skipped (of 1,669). No failing file is an F-030 test. Not run on the base, so "not caused by F-030" is inferred |
+| Full `npm run test:e2e` | not run |
+| `npm run probe` | Observed `result=incomplete` (recordDoors not-tested without a plan, as on the base) |
+| `check_residency.py`, `check_graph_scopes.py` | Observed pass (0 region problems, 0 scope problems) |
+| gitleaks, Spectral | **not run**: for a person or CI |
 
-## 3. Things a person must decide or do
+## 3. Open decisions (all open, none passed)
 
-1. Whether F-006's shared Problem list should list the six new kinds (this feature checks them against its own contract instead).
-2. Keep or restore 15 drifted `apps/web/src/**/*-types.ts` files (`git checkout -- apps/web/src` keeps the new `briefings/` folder).
-3. Write the two human-owned review records (GEN-034 and GEN-009-R24); commit `27e09ebe` seeded them, so check them.
-4. Test-order breaks to weigh: the PDF writer, the AI-setting gate and the ring-fence surfaces were written before their tests, so those tests were not seen failing. Noted in each Progress line.
-5. Run `spectral lint` and `gitleaks` (not installed here), and the sandbox checks in `sandbox-handoff.md`.
-6. Decide whether to run the next implement round for T015 to T017, T026/T027, T030 to T033, the missing T021 tests, and T034 to T040.
+- **DEC-F030-03** (AI lines; T018 to T020 blocked).
+- **OI-F030-MEETING-BODY** (owner): meeting subjects are switched off, no calendar event is read. PROPOSAL: a change request to F-017 for a body-free event read used only by briefings.
+- **DEC-F030-19** (the very long pack edge case).
 
-## 4. Sources used
+## 4. For a person
+
+1. Make the commits as above.
+2. Accept the first-load changes in other features' code (admin, register, interaction, timeline, activity, role-lens clients, `apply-tokens`) needed to bring the first load under 180,000.
+3. F-006's shared Problem contract is unchanged; F-030 checks its six kinds against its own contract. Decide whether to list them there.
+4. Run gitleaks and Spectral; make the per-task commits and the separate types commit; restore the seven deleted `test-results/*` files; decide the 83 failing test files outside F-030 and run the full `npm run test:e2e`, so T001 and T040 can be ticked.
+
+## 5. Sources used
 
 | Path | Version | Hash |
 |---|---|---|
-| `specs/030-one-click-briefing-pack/tasks.md` | as edited (ticks only) | not computed |
-| `specs/030-one-click-briefing-pack/contracts/briefing-bff.openapi.yaml` | unchanged | not computed |
+| `specs/030-one-click-briefing-pack/review/pr-feedback-1.md` | round 1 | not computed |
+| `specs/030-one-click-briefing-pack/tasks.md` | as edited (T034 ticked) | not computed |
