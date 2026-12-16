@@ -1,0 +1,3726 @@
+{
+  "rich": {
+    "packId": "ebe733d8-fb5f-455f-8a57-17e61209bafa",
+    "subject": {
+      "kind": "person",
+      "id": "5eed0002-0000-4000-8000-000000030001",
+      "title": "Ingrid Valbrook"
+    },
+    "timeFrame": "last-6-months",
+    "roleIds": [],
+    "status": "ai-draft",
+    "sensitivity": "sensitive",
+    "sections": [
+      {
+        "id": "relationship-history",
+        "lines": [
+          {
+            "lineId": "3fe01804354d6848",
+            "kind": "from-records",
+            "text": "First contact in this period: 2026-08-08, meeting: Joint review of the connection queue.",
+            "citations": [
+              {
+                "number": 1,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030003",
+                "title": "Joint review of the connection queue",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030003",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "6f840c29565f6b36",
+            "kind": "from-records",
+            "text": "Latest contact: 2026-11-24, meeting: Quarterly feeder constraint working session.",
+            "citations": [
+              {
+                "number": 2,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030001",
+                "title": "Quarterly feeder constraint working session",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030001",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "6326d6c1443d881d",
+            "kind": "from-records",
+            "text": "1 call interaction(s) in this period.",
+            "citations": [
+              {
+                "number": 3,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030002",
+                "title": "Hosting capacity data sharing call",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030002",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "945814dbe292a18b",
+            "kind": "from-records",
+            "text": "3 meeting interaction(s) in this period.",
+            "citations": [
+              {
+                "number": 2,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030001",
+                "title": "Quarterly feeder constraint working session",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030001",
+                "noPageYet": false
+              },
+              {
+                "number": 4,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030008",
+                "title": "Planning update",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030008",
+                "noPageYet": false
+              },
+              {
+                "number": 1,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030003",
+                "title": "Joint review of the connection queue",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030003",
+                "noPageYet": false
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "key-contacts",
+        "lines": [
+          {
+            "lineId": "bfcd3befc5538767",
+            "kind": "from-records",
+            "text": "Ingrid Valbrook, Director, Grid Planning. Roles: Policy setter, Regulator.",
+            "citations": [
+              {
+                "number": 5,
+                "table": "person",
+                "recordId": "5eed0002-0000-4000-8000-000000030001",
+                "title": "Ingrid Valbrook",
+                "link": "/records/person/5eed0002-0000-4000-8000-000000030001",
+                "noPageYet": false
+              },
+              {
+                "number": 6,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030015",
+                "title": "Link",
+                "noPageYet": true
+              },
+              {
+                "number": 7,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030008",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "7565cd22e1ec2e3b",
+            "kind": "from-records",
+            "text": "Hub user is primary owner for Ingrid Valbrook.",
+            "citations": [
+              {
+                "number": 8,
+                "table": "relationship-assignment",
+                "recordId": "5eed000f-0000-4000-8000-000000030001",
+                "title": "Relationship owner assignment",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "bfee15b2c81db545",
+            "kind": "from-records",
+            "text": "Hub user is secondary owner for Ingrid Valbrook.",
+            "citations": [
+              {
+                "number": 9,
+                "table": "relationship-assignment",
+                "recordId": "5eed000f-0000-4000-8000-000000030002",
+                "title": "Relationship owner assignment",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "current-issues",
+        "lines": [
+          {
+            "lineId": "505faddda004dfb3",
+            "kind": "from-records",
+            "text": "Connection queue timetable (issue). State of play: A revised timetable is with the planning office..",
+            "citations": [
+              {
+                "number": 10,
+                "table": "issue",
+                "recordId": "5eed0006-0000-4000-8000-000000030002",
+                "title": "Connection queue timetable",
+                "noPageYet": true
+              },
+              {
+                "number": 11,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030003",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "b9e61af9a400c5be",
+            "kind": "from-records",
+            "text": "Feeder constraint reporting for the Tessellate Valley (issue). State of play: The planning office has asked for a quarterly constraint report..",
+            "citations": [
+              {
+                "number": 12,
+                "table": "issue",
+                "recordId": "5eed0006-0000-4000-8000-000000030001",
+                "title": "Feeder constraint reporting for the Tessellate Valley",
+                "noPageYet": true
+              },
+              {
+                "number": 13,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030001",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "risks",
+        "lines": [
+          {
+            "lineId": "81a3f1c169a14ecf",
+            "kind": "from-records",
+            "text": "Constraint reports may reach the office late. Rating 16 of 25, escalated to ELT.",
+            "citations": [
+              {
+                "number": 14,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030001",
+                "title": "Constraint reports may reach the office late",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030001",
+                "noPageYet": false
+              },
+              {
+                "number": 15,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030013",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "approved-positions",
+        "lines": [
+          {
+            "lineId": "ac9b7ef8933b69b2",
+            "kind": "from-records",
+            "text": "Position on hosting capacity data sharing, version 1, approved 2026-09-17T09:00:00.000Z: “The hub shares hosting capacity data with the planning office on request.”",
+            "citations": [
+              {
+                "number": 16,
+                "table": "position",
+                "recordId": "5eed0007-0000-4000-8000-000000030002",
+                "title": "Position on hosting capacity data sharing",
+                "noPageYet": true
+              },
+              {
+                "number": 17,
+                "table": "position-version",
+                "recordId": "5eed0008-0000-4000-8000-000000030005",
+                "title": "Version 1",
+                "noPageYet": true
+              },
+              {
+                "number": 18,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030005",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "open-commitments",
+        "lines": [
+          {
+            "lineId": "48a438059fdc01de",
+            "kind": "from-records",
+            "text": "Share the revised feeder constraint map, owned by Synth InternalNET, due 2026-11-26.",
+            "table": {
+              "title": "Share the revised feeder constraint map",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-11-26",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 19,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030001",
+                "title": "Share the revised feeder constraint map",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030001",
+                "noPageYet": false
+              },
+              {
+                "number": 20,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030007",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "6eaf555e0ccfc9c4",
+            "kind": "from-records",
+            "text": "Confirm the date of the planning workshop, owned by Synth InternalNET, due 2027-01-15.",
+            "table": {
+              "title": "Confirm the date of the planning workshop",
+              "owner": "Synth InternalNET",
+              "dueDate": "2027-01-15",
+              "overdue": false
+            },
+            "citations": [
+              {
+                "number": 21,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030002",
+                "title": "Confirm the date of the planning workshop",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030002",
+                "noPageYet": false
+              },
+              {
+                "number": 7,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030008",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "recent-interactions",
+        "lines": [
+          {
+            "lineId": "508e7779a85bbf0e",
+            "kind": "from-records",
+            "text": "2026-11-24 · meeting · Quarterly feeder constraint working session. People: Ingrid Valbrook (Policy setter), Tomas Reyland (Customer / developer), Halima Corriveau (Regulator).",
+            "citations": [
+              {
+                "number": 2,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030001",
+                "title": "Quarterly feeder constraint working session",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030001",
+                "noPageYet": false
+              },
+              {
+                "number": 6,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030015",
+                "title": "Link",
+                "noPageYet": true
+              },
+              {
+                "number": 22,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030016",
+                "title": "Link",
+                "noPageYet": true
+              },
+              {
+                "number": 23,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030017",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "89a65a08bb6a8397",
+            "kind": "from-records",
+            "text": "2026-11-11 · meeting · Planning update. People: Ingrid Valbrook (Regulator).",
+            "citations": [
+              {
+                "number": 4,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030008",
+                "title": "Planning update",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030008",
+                "noPageYet": false
+              },
+              {
+                "number": 24,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030024",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "16b71f926aa3f28e",
+            "kind": "from-records",
+            "text": "2026-10-22 · call · Hosting capacity data sharing call. People: Ingrid Valbrook (Regulator).",
+            "citations": [
+              {
+                "number": 3,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030002",
+                "title": "Hosting capacity data sharing call",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030002",
+                "noPageYet": false
+              },
+              {
+                "number": 25,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030018",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "01673db42f29bfc1",
+            "kind": "from-records",
+            "text": "2026-08-08 · meeting · Joint review of the connection queue. People: Ingrid Valbrook (Policy setter).",
+            "citations": [
+              {
+                "number": 1,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030003",
+                "title": "Joint review of the connection queue",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030003",
+                "noPageYet": false
+              },
+              {
+                "number": 26,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030019",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "points-to-note",
+        "lines": [
+          {
+            "lineId": "63c9693e6334ac1c",
+            "kind": "from-records",
+            "text": "Relationship status is Cooling (assessed 2026-12-01).",
+            "pointKind": "relationship-status",
+            "citations": [
+              {
+                "number": 27,
+                "table": "assessment",
+                "recordId": "5eed000a-0000-4000-8000-000000030002",
+                "title": "Assessment of 2026-12-01",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "9489fa44daefa322",
+            "kind": "from-records",
+            "text": "Overdue: Share the revised feeder constraint map, due 2026-11-26.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 19,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030001",
+                "title": "Share the revised feeder constraint map",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030001",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "d55ca0944c11b04b",
+            "kind": "from-records",
+            "text": "Position due for review: Position on hosting capacity data sharing, review date 2026-11-04.",
+            "pointKind": "position-review-due",
+            "citations": [
+              {
+                "number": 16,
+                "table": "position",
+                "recordId": "5eed0007-0000-4000-8000-000000030002",
+                "title": "Position on hosting capacity data sharing",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      }
+    ],
+    "notices": [
+      "ai-unavailable"
+    ],
+    "counts": {
+      "fromRecords": 20,
+      "aiToConfirm": 0
+    },
+    "canMarkReviewed": true,
+    "canExport": true,
+    "offersAiActions": false,
+    "seal": "v1.eyJ2IjoxLCJwYWNrSWQiOiJlYmU3MzNkOC1mYjVmLTQ1NWYtOGE1Ny0xN2U2MTIwOWJhZmEiLCJvaWQiOiIwZTVhMTAwMC0wMDAwLTUwMDAtODAwMC1hYzE1ZTZkMDEwYzUiLCJzdWJqZWN0Ijp7ImtpbmQiOiJwZXJzb24iLCJpZCI6IjVlZWQwMDAyLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwMSJ9LCJ0aW1lRnJhbWUiOiJsYXN0LTYtbW9udGhzIiwicm9sZUlkcyI6W10sImlzc3VlZEF0IjoiMjAyNi0xMi0xNlQwNDozNjowNC42MjBaIiwiZXhwaXJlc0F0IjoiMjAyNi0xMi0xNlQxMjozNjowNC42MjBaIiwic3RhdHVzIjoiYWktZHJhZnQiLCJhaUF2YWlsYWJsZSI6ZmFsc2UsImRyYXduT24iOnsicGVyc29uIjpbIjVlZWQwMDAyLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwMSJdLCJpbnRlcmFjdGlvbiI6WyI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDMiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDEiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDIiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDgiXSwiY29tbWl0bWVudCI6WyI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDEiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDIiXSwicmlzayI6WyI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDEiXSwiaXNzdWUiOlsiNWVlZDAwMDYtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDMwMDAyIiwiNWVlZDAwMDYtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDMwMDAxIl0sInBvc2l0aW9uIjpbIjVlZWQwMDA3LTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwMiJdLCJwb3NpdGlvbi12ZXJzaW9uIjpbIjVlZWQwMDA4LTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwNSJdLCJhc3Nlc3NtZW50IjpbIjVlZWQwMDBhLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwMiJdLCJyZWxhdGlvbnNoaXAtYXNzaWdubWVudCI6WyI1ZWVkMDAwZi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDEiLCI1ZWVkMDAwZi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDIiXSwibGluayI6WyI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDEiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDciLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTciLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMjQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTkiXX0sImxpbmVzIjpbeyJsaW5lSWQiOiIzZmUwMTgwNDM1NGQ2ODQ4Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjI4NmE3NDRmMTYxNzJlYjBiM2JlMTk0NWJiNDE3YjUwIiwic291cmNlcyI6WzFdfSx7ImxpbmVJZCI6IjZmODQwYzI5NTY1ZjZiMzYiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMzI1MTdmYTcxMDIxNmVhZWQ2NjBkMDk0ZjYzNGVlOWYiLCJzb3VyY2VzIjpbMl19LHsibGluZUlkIjoiNjMyNmQ2YzE0NDNkODgxZCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIzZDM4YmJlMDY4MDg5MWM2NzFiNzc0N2IzZDEyM2NkZCIsInNvdXJjZXMiOlszXX0seyJsaW5lSWQiOiI5NDU4MTRkYmUyOTJhMThiIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjNjZjIyZDMwNjRiM2IzMDJhODNhOGJkNzFhNjc0Mjc5Iiwic291cmNlcyI6WzIsNCwxXX0seyJsaW5lSWQiOiJiZmNkM2JlZmM1NTM4NzY3Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImVkYTBjOTM2NmQ1MjJhN2Q2MzIwY2VlNGMwMmU4MWE0Iiwic291cmNlcyI6WzAsMTUsMTZdfSx7ImxpbmVJZCI6Ijc1NjVjZDIyZTFlYzJlM2IiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMjBlYmYxZjM2MTk2ZGUwY2JkNzA1OTc2MGEzNTFkMGQiLCJzb3VyY2VzIjpbMTNdfSx7ImxpbmVJZCI6ImJmZWUxNWIyYzgxZGI1NDUiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMDg5MmMyNGI2MDgwYzliNWEyYTIwMWQ3NWI5MGMyMDIiLCJzb3VyY2VzIjpbMTRdfSx7ImxpbmVJZCI6IjUwNWZhZGRkYTAwNGRmYjMiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNTlhYTMzYTI1NDk1OWRkZGU4NmQ2YzczM2UzNGMyZDEiLCJzb3VyY2VzIjpbOCwxN119LHsibGluZUlkIjoiYjllNjFhZjlhNDAwYzViZSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIwMGQ5OGNkYjM0ZjNlNDBiN2Y0ZGVlYzljMmVlODU3MiIsInNvdXJjZXMiOls5LDE4XX0seyJsaW5lSWQiOiI4MWEzZjFjMTY5YTE0ZWNmIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImNiYTkyMWMxODhjNjI1Zjg4ZjJkNzNhNDIxZjZlZWQ4Iiwic291cmNlcyI6WzcsMTldfSx7ImxpbmVJZCI6ImFjOWI3ZWY4OTMzYjY5YjIiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMGFlYjRmOTFhMGM1NzIwNzgwMGJlOWZmYmYxZmFjODciLCJzb3VyY2VzIjpbMTAsMTEsMjBdfSx7ImxpbmVJZCI6IjQ4YTQzODA1OWZkYzAxZGUiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiOTIyZTdmMDhkNGNiYWJiYzAzNGIxNGM4ZDNjYzRhYWIiLCJzb3VyY2VzIjpbNSwyMV19LHsibGluZUlkIjoiNmVhZjU1NWUwY2NmYzljNCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI5Y2M4YTg4OTEwNzVlNTI4NmE3N2QxYTVjMjJmNTMwZSIsInNvdXJjZXMiOls2LDE2XX0seyJsaW5lSWQiOiI1MDhlNzc3OWE4NWJiZjBlIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjM2MTdjNDJlYjc3YjE4YTk4M2I3NmIxMzJhMWEyNzA0Iiwic291cmNlcyI6WzIsMTUsMjIsMjNdfSx7ImxpbmVJZCI6Ijg5YTY1YTA4YmI2YTgzOTciLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiZWJiOWMzMDJiYTM2ODhkZjFkNDNkODAwNWZhZGM5NWEiLCJzb3VyY2VzIjpbNCwyNF19LHsibGluZUlkIjoiMTZiNzFmOTI2YWEzZjI4ZSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJiNTU2MjM1OGRkYWRmOTBjZTJlMzJkYjU4YTQyZGNhNiIsInNvdXJjZXMiOlszLDI1XX0seyJsaW5lSWQiOiIwMTY3M2RiNDJmMjliZmMxIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImY1OTFhN2M0ZmRlYTdhMzQ0ZGQ2YWE0Y2NlN2I2MWIzIiwic291cmNlcyI6WzEsMjZdfSx7ImxpbmVJZCI6IjYzYzk2OTNlNjMzNGFjMWMiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiODE5NWJjZDYyOGM4NjEyNDQ4ZDIzYzUyYTA2NzgwZjQiLCJzb3VyY2VzIjpbMTJdfSx7ImxpbmVJZCI6Ijk0ODlmYTQ0ZGFlZmEzMjIiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiODJmMzNiZWQzN2ZmYTE0YmQ4MTliZTQzMTY0NzM3NDMiLCJzb3VyY2VzIjpbNV19LHsibGluZUlkIjoiZDU1Y2EwOTQ0YzExYjA0YiIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI1NGRjYmRiZmNmNjk1NzU0YjMyNWEyYmY5ZWYwZWYxMiIsInNvdXJjZXMiOlsxMF19XX0.MHS5FjCWfqfpWUj2_8QaKC-LIoGPXdVohMr6Eqkpn88"
+  },
+  "forRole": {
+    "packId": "c9681210-ddb8-4b6f-b477-55a0c5422eb1",
+    "subject": {
+      "kind": "person",
+      "id": "5eed0002-0000-4000-8000-000000030001",
+      "title": "Ingrid Valbrook"
+    },
+    "timeFrame": "last-6-months",
+    "roleIds": [],
+    "status": "ai-draft",
+    "sensitivity": "restricted",
+    "sections": [
+      {
+        "id": "relationship-history",
+        "lines": [
+          {
+            "lineId": "3fe01804354d6848",
+            "kind": "from-records",
+            "text": "First contact in this period: 2026-08-08, meeting: Joint review of the connection queue.",
+            "citations": [
+              {
+                "number": 1,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030003",
+                "title": "Joint review of the connection queue",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030003",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "6f840c29565f6b36",
+            "kind": "from-records",
+            "text": "Latest contact: 2026-11-24, meeting: Quarterly feeder constraint working session.",
+            "citations": [
+              {
+                "number": 2,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030001",
+                "title": "Quarterly feeder constraint working session",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030001",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "f976de767830a1cb",
+            "kind": "from-records",
+            "text": "2 call interaction(s) in this period.",
+            "citations": [
+              {
+                "number": 3,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030002",
+                "title": "Hosting capacity data sharing call",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030002",
+                "noPageYet": false
+              },
+              {
+                "number": 4,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030007",
+                "title": "Retail program briefing",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030007",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "70e75e8fabc9993b",
+            "kind": "from-records",
+            "text": "4 meeting interaction(s) in this period.",
+            "citations": [
+              {
+                "number": 2,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030001",
+                "title": "Quarterly feeder constraint working session",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030001",
+                "noPageYet": false
+              },
+              {
+                "number": 5,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030008",
+                "title": "Planning update",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030008",
+                "noPageYet": false
+              },
+              {
+                "number": 6,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030004",
+                "title": "Closed briefing on a planning matter",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030004",
+                "noPageYet": false
+              },
+              {
+                "number": 1,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030003",
+                "title": "Joint review of the connection queue",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030003",
+                "noPageYet": false
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "key-contacts",
+        "lines": [
+          {
+            "lineId": "5510ad0433ac9ef8",
+            "kind": "from-records",
+            "text": "Ingrid Valbrook, Director, Grid Planning. Roles: Policy setter, Regulator, Customer / developer, Owner.",
+            "citations": [
+              {
+                "number": 7,
+                "table": "person",
+                "recordId": "5eed0002-0000-4000-8000-000000030001",
+                "title": "Ingrid Valbrook",
+                "link": "/records/person/5eed0002-0000-4000-8000-000000030001",
+                "noPageYet": false
+              },
+              {
+                "number": 8,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030015",
+                "title": "Link",
+                "noPageYet": true
+              },
+              {
+                "number": 9,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030008",
+                "title": "Link",
+                "noPageYet": true
+              },
+              {
+                "number": 10,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030023",
+                "title": "Link",
+                "noPageYet": true
+              },
+              {
+                "number": 11,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030020",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "7565cd22e1ec2e3b",
+            "kind": "from-records",
+            "text": "Hub user is primary owner for Ingrid Valbrook.",
+            "citations": [
+              {
+                "number": 12,
+                "table": "relationship-assignment",
+                "recordId": "5eed000f-0000-4000-8000-000000030001",
+                "title": "Relationship owner assignment",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "bfee15b2c81db545",
+            "kind": "from-records",
+            "text": "Hub user is secondary owner for Ingrid Valbrook.",
+            "citations": [
+              {
+                "number": 13,
+                "table": "relationship-assignment",
+                "recordId": "5eed000f-0000-4000-8000-000000030002",
+                "title": "Relationship owner assignment",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "current-issues",
+        "lines": [
+          {
+            "lineId": "505faddda004dfb3",
+            "kind": "from-records",
+            "text": "Connection queue timetable (issue). State of play: A revised timetable is with the planning office..",
+            "citations": [
+              {
+                "number": 14,
+                "table": "issue",
+                "recordId": "5eed0006-0000-4000-8000-000000030002",
+                "title": "Connection queue timetable",
+                "noPageYet": true
+              },
+              {
+                "number": 15,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030003",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "b9e61af9a400c5be",
+            "kind": "from-records",
+            "text": "Feeder constraint reporting for the Tessellate Valley (issue). State of play: The planning office has asked for a quarterly constraint report..",
+            "citations": [
+              {
+                "number": 16,
+                "table": "issue",
+                "recordId": "5eed0006-0000-4000-8000-000000030001",
+                "title": "Feeder constraint reporting for the Tessellate Valley",
+                "noPageYet": true
+              },
+              {
+                "number": 17,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030001",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "risks",
+        "lines": [
+          {
+            "lineId": "81a3f1c169a14ecf",
+            "kind": "from-records",
+            "text": "Constraint reports may reach the office late. Rating 16 of 25, escalated to ELT.",
+            "citations": [
+              {
+                "number": 18,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030001",
+                "title": "Constraint reports may reach the office late",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030001",
+                "noPageYet": false
+              },
+              {
+                "number": 19,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030013",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "approved-positions",
+        "lines": [
+          {
+            "lineId": "ac9b7ef8933b69b2",
+            "kind": "from-records",
+            "text": "Position on hosting capacity data sharing, version 1, approved 2026-09-17T09:00:00.000Z: “The hub shares hosting capacity data with the planning office on request.”",
+            "citations": [
+              {
+                "number": 20,
+                "table": "position",
+                "recordId": "5eed0007-0000-4000-8000-000000030002",
+                "title": "Position on hosting capacity data sharing",
+                "noPageYet": true
+              },
+              {
+                "number": 21,
+                "table": "position-version",
+                "recordId": "5eed0008-0000-4000-8000-000000030005",
+                "title": "Version 1",
+                "noPageYet": true
+              },
+              {
+                "number": 22,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030005",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "open-commitments",
+        "lines": [
+          {
+            "lineId": "48a438059fdc01de",
+            "kind": "from-records",
+            "text": "Share the revised feeder constraint map, owned by Synth InternalNET, due 2026-11-26.",
+            "table": {
+              "title": "Share the revised feeder constraint map",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-11-26",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 23,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030001",
+                "title": "Share the revised feeder constraint map",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030001",
+                "noPageYet": false
+              },
+              {
+                "number": 24,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030007",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "6eaf555e0ccfc9c4",
+            "kind": "from-records",
+            "text": "Confirm the date of the planning workshop, owned by Synth InternalNET, due 2027-01-15.",
+            "table": {
+              "title": "Confirm the date of the planning workshop",
+              "owner": "Synth InternalNET",
+              "dueDate": "2027-01-15",
+              "overdue": false
+            },
+            "citations": [
+              {
+                "number": 25,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030002",
+                "title": "Confirm the date of the planning workshop",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030002",
+                "noPageYet": false
+              },
+              {
+                "number": 9,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030008",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "recent-interactions",
+        "lines": [
+          {
+            "lineId": "508e7779a85bbf0e",
+            "kind": "from-records",
+            "text": "2026-11-24 · meeting · Quarterly feeder constraint working session. People: Ingrid Valbrook (Policy setter), Tomas Reyland (Customer / developer), Halima Corriveau (Regulator).",
+            "citations": [
+              {
+                "number": 2,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030001",
+                "title": "Quarterly feeder constraint working session",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030001",
+                "noPageYet": false
+              },
+              {
+                "number": 8,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030015",
+                "title": "Link",
+                "noPageYet": true
+              },
+              {
+                "number": 26,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030016",
+                "title": "Link",
+                "noPageYet": true
+              },
+              {
+                "number": 27,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030017",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "89a65a08bb6a8397",
+            "kind": "from-records",
+            "text": "2026-11-11 · meeting · Planning update. People: Ingrid Valbrook (Regulator).",
+            "citations": [
+              {
+                "number": 5,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030008",
+                "title": "Planning update",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030008",
+                "noPageYet": false
+              },
+              {
+                "number": 28,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030024",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "16b71f926aa3f28e",
+            "kind": "from-records",
+            "text": "2026-10-22 · call · Hosting capacity data sharing call. People: Ingrid Valbrook (Regulator).",
+            "citations": [
+              {
+                "number": 3,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030002",
+                "title": "Hosting capacity data sharing call",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030002",
+                "noPageYet": false
+              },
+              {
+                "number": 29,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030018",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "def002abc3c6aff8",
+            "kind": "from-records",
+            "text": "2026-10-07 · call · Retail program briefing. People: Ingrid Valbrook (Customer / developer).",
+            "citations": [
+              {
+                "number": 4,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030007",
+                "title": "Retail program briefing",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030007",
+                "noPageYet": false
+              },
+              {
+                "number": 10,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030023",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "b8ac140d18b531c0",
+            "kind": "from-records",
+            "text": "2026-09-07 · meeting · Closed briefing on a planning matter. People: Ingrid Valbrook (Owner).",
+            "citations": [
+              {
+                "number": 6,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030004",
+                "title": "Closed briefing on a planning matter",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030004",
+                "noPageYet": false
+              },
+              {
+                "number": 11,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030020",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "01673db42f29bfc1",
+            "kind": "from-records",
+            "text": "2026-08-08 · meeting · Joint review of the connection queue. People: Ingrid Valbrook (Policy setter).",
+            "citations": [
+              {
+                "number": 1,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030003",
+                "title": "Joint review of the connection queue",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030003",
+                "noPageYet": false
+              },
+              {
+                "number": 30,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030019",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "points-to-note",
+        "lines": [
+          {
+            "lineId": "9489fa44daefa322",
+            "kind": "from-records",
+            "text": "Overdue: Share the revised feeder constraint map, due 2026-11-26.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 23,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030001",
+                "title": "Share the revised feeder constraint map",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030001",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "d55ca0944c11b04b",
+            "kind": "from-records",
+            "text": "Position due for review: Position on hosting capacity data sharing, review date 2026-11-04.",
+            "pointKind": "position-review-due",
+            "citations": [
+              {
+                "number": 20,
+                "table": "position",
+                "recordId": "5eed0007-0000-4000-8000-000000030002",
+                "title": "Position on hosting capacity data sharing",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      }
+    ],
+    "notices": [
+      "ai-not-for-role"
+    ],
+    "counts": {
+      "fromRecords": 21,
+      "aiToConfirm": 0
+    },
+    "canMarkReviewed": false,
+    "canExport": false,
+    "offersAiActions": false,
+    "seal": "v1.eyJ2IjoxLCJwYWNrSWQiOiJjOTY4MTIxMC1kZGI4LTRiNmYtYjQ3Ny01NWEwYzU0MjJlYjEiLCJvaWQiOiIwZTVhMTAwMC0wMDAwLTUwMDAtODAwMC0xYzM4ZDU0OTEzNWUiLCJzdWJqZWN0Ijp7ImtpbmQiOiJwZXJzb24iLCJpZCI6IjVlZWQwMDAyLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwMSJ9LCJ0aW1lRnJhbWUiOiJsYXN0LTYtbW9udGhzIiwicm9sZUlkcyI6W10sImlzc3VlZEF0IjoiMjAyNi0xMi0xNlQwNDozNjowNi41MzhaIiwiZXhwaXJlc0F0IjoiMjAyNi0xMi0xNlQxMjozNjowNi41MzhaIiwic3RhdHVzIjoiYWktZHJhZnQiLCJhaUF2YWlsYWJsZSI6ZmFsc2UsImRyYXduT24iOnsicGVyc29uIjpbIjVlZWQwMDAyLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwMSJdLCJpbnRlcmFjdGlvbiI6WyI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDMiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDEiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDIiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDciLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDgiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDQiXSwiY29tbWl0bWVudCI6WyI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDEiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDIiXSwicmlzayI6WyI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDEiXSwiaXNzdWUiOlsiNWVlZDAwMDYtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDMwMDAyIiwiNWVlZDAwMDYtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDMwMDAxIl0sInBvc2l0aW9uIjpbIjVlZWQwMDA3LTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwMiJdLCJwb3NpdGlvbi12ZXJzaW9uIjpbIjVlZWQwMDA4LTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwNSJdLCJyZWxhdGlvbnNoaXAtYXNzaWdubWVudCI6WyI1ZWVkMDAwZi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDEiLCI1ZWVkMDAwZi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDIiXSwibGluayI6WyI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMjMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMjAiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDEiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDciLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTciLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMjQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTkiXX0sImxpbmVzIjpbeyJsaW5lSWQiOiIzZmUwMTgwNDM1NGQ2ODQ4Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjI4NmE3NDRmMTYxNzJlYjBiM2JlMTk0NWJiNDE3YjUwIiwic291cmNlcyI6WzFdfSx7ImxpbmVJZCI6IjZmODQwYzI5NTY1ZjZiMzYiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMzI1MTdmYTcxMDIxNmVhZWQ2NjBkMDk0ZjYzNGVlOWYiLCJzb3VyY2VzIjpbMl19LHsibGluZUlkIjoiZjk3NmRlNzY3ODMwYTFjYiIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJhZTY0YTMzNmExZTZkZmQwMWFlMjczZDQ1NWZmMzBmOSIsInNvdXJjZXMiOlszLDRdfSx7ImxpbmVJZCI6IjcwZTc1ZThmYWJjOTk5M2IiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMThmOGU0MDAzYTk5MTAyZjg0YTdkNDQ4ZTM2MTA2OGUiLCJzb3VyY2VzIjpbMiw1LDYsMV19LHsibGluZUlkIjoiNTUxMGFkMDQzM2FjOWVmOCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJlOGVhZTA0ZDlhZWE4NjZmOWNlYWZmNGM1NThmOGZmOSIsInNvdXJjZXMiOlswLDE2LDE3LDE4LDE5XX0seyJsaW5lSWQiOiI3NTY1Y2QyMmUxZWMyZTNiIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjIwZWJmMWYzNjE5NmRlMGNiZDcwNTk3NjBhMzUxZDBkIiwic291cmNlcyI6WzE0XX0seyJsaW5lSWQiOiJiZmVlMTViMmM4MWRiNTQ1Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjA4OTJjMjRiNjA4MGM5YjVhMmEyMDFkNzViOTBjMjAyIiwic291cmNlcyI6WzE1XX0seyJsaW5lSWQiOiI1MDVmYWRkZGEwMDRkZmIzIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjU5YWEzM2EyNTQ5NTlkZGRlODZkNmM3MzNlMzRjMmQxIiwic291cmNlcyI6WzEwLDIwXX0seyJsaW5lSWQiOiJiOWU2MWFmOWE0MDBjNWJlIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjAwZDk4Y2RiMzRmM2U0MGI3ZjRkZWVjOWMyZWU4NTcyIiwic291cmNlcyI6WzExLDIxXX0seyJsaW5lSWQiOiI4MWEzZjFjMTY5YTE0ZWNmIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImNiYTkyMWMxODhjNjI1Zjg4ZjJkNzNhNDIxZjZlZWQ4Iiwic291cmNlcyI6WzksMjJdfSx7ImxpbmVJZCI6ImFjOWI3ZWY4OTMzYjY5YjIiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMGFlYjRmOTFhMGM1NzIwNzgwMGJlOWZmYmYxZmFjODciLCJzb3VyY2VzIjpbMTIsMTMsMjNdfSx7ImxpbmVJZCI6IjQ4YTQzODA1OWZkYzAxZGUiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiOTIyZTdmMDhkNGNiYWJiYzAzNGIxNGM4ZDNjYzRhYWIiLCJzb3VyY2VzIjpbNywyNF19LHsibGluZUlkIjoiNmVhZjU1NWUwY2NmYzljNCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI5Y2M4YTg4OTEwNzVlNTI4NmE3N2QxYTVjMjJmNTMwZSIsInNvdXJjZXMiOls4LDE3XX0seyJsaW5lSWQiOiI1MDhlNzc3OWE4NWJiZjBlIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjM2MTdjNDJlYjc3YjE4YTk4M2I3NmIxMzJhMWEyNzA0Iiwic291cmNlcyI6WzIsMTYsMjUsMjZdfSx7ImxpbmVJZCI6Ijg5YTY1YTA4YmI2YTgzOTciLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiZWJiOWMzMDJiYTM2ODhkZjFkNDNkODAwNWZhZGM5NWEiLCJzb3VyY2VzIjpbNSwyN119LHsibGluZUlkIjoiMTZiNzFmOTI2YWEzZjI4ZSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJiNTU2MjM1OGRkYWRmOTBjZTJlMzJkYjU4YTQyZGNhNiIsInNvdXJjZXMiOlszLDI4XX0seyJsaW5lSWQiOiJkZWYwMDJhYmMzYzZhZmY4Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImNiYzAwZjBiMTNjZWM3ZWQ1MmNlYzNiYzUzNTM4NWIyIiwic291cmNlcyI6WzQsMThdfSx7ImxpbmVJZCI6ImI4YWMxNDBkMThiNTMxYzAiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMzI2NmU5Zjc0N2U1NDdlMjUyZjI2NjQ5NzE0NjU5OGYiLCJzb3VyY2VzIjpbNiwxOV19LHsibGluZUlkIjoiMDE2NzNkYjQyZjI5YmZjMSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJmNTkxYTdjNGZkZWE3YTM0NGRkNmFhNGNjZTdiNjFiMyIsInNvdXJjZXMiOlsxLDI5XX0seyJsaW5lSWQiOiI5NDg5ZmE0NGRhZWZhMzIyIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjgyZjMzYmVkMzdmZmExNGJkODE5YmU0MzE2NDczNzQzIiwic291cmNlcyI6WzddfSx7ImxpbmVJZCI6ImQ1NWNhMDk0NGMxMWIwNGIiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNTRkY2JkYmZjZjY5NTc1NGIzMjVhMmJmOWVmMGVmMTIiLCJzb3VyY2VzIjpbMTJdfV19.wbhOSJjgncIIrZCCK8I7ivG3Npifxdp15_cf7rYpm_4"
+  },
+  "shortened": {
+    "packId": "4939cfcf-f717-4a79-8e5b-8138c28e882a",
+    "subject": {
+      "kind": "person",
+      "id": "5eed0002-0000-4000-8000-000000030008",
+      "title": "Rosalind Kemperle"
+    },
+    "timeFrame": "last-6-months",
+    "roleIds": [],
+    "status": "ai-draft",
+    "sensitivity": "general",
+    "sections": [
+      {
+        "id": "relationship-history",
+        "lines": [
+          {
+            "lineId": "e51fc6bcb81aa4a4",
+            "kind": "from-records",
+            "text": "First contact in this period: 2026-06-18, meeting: Volume session 099.",
+            "citations": [
+              {
+                "number": 1,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030133",
+                "title": "Volume session 099",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030133",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "71998da79f725252",
+            "kind": "from-records",
+            "text": "Latest contact: 2026-12-11, meeting: Volume session 001.",
+            "citations": [
+              {
+                "number": 2,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030035",
+                "title": "Volume session 001",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030035",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "c8de760f44b4827f",
+            "kind": "from-records",
+            "text": "49 call interaction(s) in this period.",
+            "citations": [
+              {
+                "number": 3,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030036",
+                "title": "Volume session 002",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030036",
+                "noPageYet": false
+              },
+              {
+                "number": 4,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030038",
+                "title": "Volume session 004",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030038",
+                "noPageYet": false
+              },
+              {
+                "number": 5,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030040",
+                "title": "Volume session 006",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030040",
+                "noPageYet": false
+              },
+              {
+                "number": 6,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030042",
+                "title": "Volume session 008",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030042",
+                "noPageYet": false
+              },
+              {
+                "number": 7,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030044",
+                "title": "Volume session 010",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030044",
+                "noPageYet": false
+              },
+              {
+                "number": 8,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030046",
+                "title": "Volume session 012",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030046",
+                "noPageYet": false
+              },
+              {
+                "number": 9,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030048",
+                "title": "Volume session 014",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030048",
+                "noPageYet": false
+              },
+              {
+                "number": 10,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030050",
+                "title": "Volume session 016",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030050",
+                "noPageYet": false
+              },
+              {
+                "number": 11,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030052",
+                "title": "Volume session 018",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030052",
+                "noPageYet": false
+              },
+              {
+                "number": 12,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030054",
+                "title": "Volume session 020",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030054",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "3cfb8e294a338f2b",
+            "kind": "from-records",
+            "text": "50 meeting interaction(s) in this period.",
+            "citations": [
+              {
+                "number": 2,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030035",
+                "title": "Volume session 001",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030035",
+                "noPageYet": false
+              },
+              {
+                "number": 13,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030037",
+                "title": "Volume session 003",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030037",
+                "noPageYet": false
+              },
+              {
+                "number": 14,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030039",
+                "title": "Volume session 005",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030039",
+                "noPageYet": false
+              },
+              {
+                "number": 15,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030041",
+                "title": "Volume session 007",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030041",
+                "noPageYet": false
+              },
+              {
+                "number": 16,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030043",
+                "title": "Volume session 009",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030043",
+                "noPageYet": false
+              },
+              {
+                "number": 17,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030045",
+                "title": "Volume session 011",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030045",
+                "noPageYet": false
+              },
+              {
+                "number": 18,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030047",
+                "title": "Volume session 013",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030047",
+                "noPageYet": false
+              },
+              {
+                "number": 19,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030049",
+                "title": "Volume session 015",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030049",
+                "noPageYet": false
+              },
+              {
+                "number": 20,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030051",
+                "title": "Volume session 017",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030051",
+                "noPageYet": false
+              },
+              {
+                "number": 21,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030053",
+                "title": "Volume session 019",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030053",
+                "noPageYet": false
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "key-contacts",
+        "lines": [
+          {
+            "lineId": "b17ef7e8f5b6125c",
+            "kind": "from-records",
+            "text": "Rosalind Kemperle, Chief Planner. Roles: Policy setter.",
+            "citations": [
+              {
+                "number": 22,
+                "table": "person",
+                "recordId": "5eed0002-0000-4000-8000-000000030008",
+                "title": "Rosalind Kemperle",
+                "link": "/records/person/5eed0002-0000-4000-8000-000000030008",
+                "noPageYet": false
+              },
+              {
+                "number": 23,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030452",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 0
+      },
+      {
+        "id": "current-issues",
+        "lines": [],
+        "noneRecorded": true,
+        "notShown": 0
+      },
+      {
+        "id": "risks",
+        "lines": [
+          {
+            "lineId": "669ba4b676cb437c",
+            "kind": "from-records",
+            "text": "Volume risk 001. Rating 1 of 25.",
+            "citations": [
+              {
+                "number": 24,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030003",
+                "title": "Volume risk 001",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030003",
+                "noPageYet": false
+              },
+              {
+                "number": 25,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030052",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "9a5775ad217f9c08",
+            "kind": "from-records",
+            "text": "Volume risk 002. Rating 6 of 25.",
+            "citations": [
+              {
+                "number": 26,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030004",
+                "title": "Volume risk 002",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030004",
+                "noPageYet": false
+              },
+              {
+                "number": 27,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030053",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "6e28c63dfc6a5680",
+            "kind": "from-records",
+            "text": "Volume risk 003. Rating 15 of 25.",
+            "citations": [
+              {
+                "number": 28,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030005",
+                "title": "Volume risk 003",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030005",
+                "noPageYet": false
+              },
+              {
+                "number": 29,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030054",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "5b55404c92a66da1",
+            "kind": "from-records",
+            "text": "Volume risk 004. Rating 8 of 25.",
+            "citations": [
+              {
+                "number": 30,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030006",
+                "title": "Volume risk 004",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030006",
+                "noPageYet": false
+              },
+              {
+                "number": 31,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030055",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "7efdb3fa587ab469",
+            "kind": "from-records",
+            "text": "Volume risk 005. Rating 20 of 25.",
+            "citations": [
+              {
+                "number": 32,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030007",
+                "title": "Volume risk 005",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030007",
+                "noPageYet": false
+              },
+              {
+                "number": 33,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030056",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "607976300ec38b35",
+            "kind": "from-records",
+            "text": "Volume risk 006. Rating 1 of 25.",
+            "citations": [
+              {
+                "number": 34,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030008",
+                "title": "Volume risk 006",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030008",
+                "noPageYet": false
+              },
+              {
+                "number": 35,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030057",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "d9d386fc2ec5fab1",
+            "kind": "from-records",
+            "text": "Volume risk 007. Rating 6 of 25.",
+            "citations": [
+              {
+                "number": 36,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030009",
+                "title": "Volume risk 007",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030009",
+                "noPageYet": false
+              },
+              {
+                "number": 37,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030058",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "f0ec0b61aa49fc01",
+            "kind": "from-records",
+            "text": "Volume risk 008. Rating 15 of 25.",
+            "citations": [
+              {
+                "number": 38,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030010",
+                "title": "Volume risk 008",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030010",
+                "noPageYet": false
+              },
+              {
+                "number": 39,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030059",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "1e6f515b1a76bbc2",
+            "kind": "from-records",
+            "text": "Volume risk 009. Rating 8 of 25.",
+            "citations": [
+              {
+                "number": 40,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030011",
+                "title": "Volume risk 009",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030011",
+                "noPageYet": false
+              },
+              {
+                "number": 41,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030060",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "c6e4b6547bc2f2d0",
+            "kind": "from-records",
+            "text": "Volume risk 010. Rating 20 of 25.",
+            "citations": [
+              {
+                "number": 42,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030012",
+                "title": "Volume risk 010",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030012",
+                "noPageYet": false
+              },
+              {
+                "number": 43,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030061",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "fe35645e4080ab07",
+            "kind": "from-records",
+            "text": "Volume risk 011. Rating 1 of 25.",
+            "citations": [
+              {
+                "number": 44,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030013",
+                "title": "Volume risk 011",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030013",
+                "noPageYet": false
+              },
+              {
+                "number": 45,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030062",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "3e201b06a8159fc3",
+            "kind": "from-records",
+            "text": "Volume risk 012. Rating 6 of 25.",
+            "citations": [
+              {
+                "number": 46,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030014",
+                "title": "Volume risk 012",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030014",
+                "noPageYet": false
+              },
+              {
+                "number": 47,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030063",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "a96ec84299ba2e28",
+            "kind": "from-records",
+            "text": "Volume risk 013. Rating 15 of 25.",
+            "citations": [
+              {
+                "number": 48,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030015",
+                "title": "Volume risk 013",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030015",
+                "noPageYet": false
+              },
+              {
+                "number": 49,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030064",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "a8494ccbde48a728",
+            "kind": "from-records",
+            "text": "Volume risk 014. Rating 8 of 25.",
+            "citations": [
+              {
+                "number": 50,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030016",
+                "title": "Volume risk 014",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030016",
+                "noPageYet": false
+              },
+              {
+                "number": 51,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030065",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "5c39341a3a54a0e1",
+            "kind": "from-records",
+            "text": "Volume risk 015. Rating 20 of 25.",
+            "citations": [
+              {
+                "number": 52,
+                "table": "risk",
+                "recordId": "5eed0009-0000-4000-8000-000000030017",
+                "title": "Volume risk 015",
+                "link": "/records/risk/5eed0009-0000-4000-8000-000000030017",
+                "noPageYet": false
+              },
+              {
+                "number": 53,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030066",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 185
+      },
+      {
+        "id": "approved-positions",
+        "lines": [],
+        "noneRecorded": true,
+        "notShown": 0
+      },
+      {
+        "id": "open-commitments",
+        "lines": [
+          {
+            "lineId": "4e2378e347524bee",
+            "kind": "from-records",
+            "text": "Volume action 197, owned by Synth InternalNET, due 2026-05-31.",
+            "table": {
+              "title": "Volume action 197",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-05-31",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 54,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030203",
+                "title": "Volume action 197",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030203",
+                "noPageYet": false
+              },
+              {
+                "number": 55,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030448",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "8349fa7080218f41",
+            "kind": "from-records",
+            "text": "Volume action 193, owned by Synth InternalNET, due 2026-06-04.",
+            "table": {
+              "title": "Volume action 193",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-06-04",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 56,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030199",
+                "title": "Volume action 193",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030199",
+                "noPageYet": false
+              },
+              {
+                "number": 57,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030444",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "8918334868933900",
+            "kind": "from-records",
+            "text": "Volume action 189, owned by Synth InternalNET, due 2026-06-08.",
+            "table": {
+              "title": "Volume action 189",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-06-08",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 58,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030195",
+                "title": "Volume action 189",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030195",
+                "noPageYet": false
+              },
+              {
+                "number": 59,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030440",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "f9ce2caf5c6b30c3",
+            "kind": "from-records",
+            "text": "Volume action 185, owned by Synth InternalNET, due 2026-06-12.",
+            "table": {
+              "title": "Volume action 185",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-06-12",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 60,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030191",
+                "title": "Volume action 185",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030191",
+                "noPageYet": false
+              },
+              {
+                "number": 61,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030436",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "64d44403baedfc48",
+            "kind": "from-records",
+            "text": "Volume action 181, owned by Synth InternalNET, due 2026-06-16.",
+            "table": {
+              "title": "Volume action 181",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-06-16",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 62,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030187",
+                "title": "Volume action 181",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030187",
+                "noPageYet": false
+              },
+              {
+                "number": 63,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030432",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "e528093abef855d8",
+            "kind": "from-records",
+            "text": "Volume action 177, owned by Synth InternalNET, due 2026-06-20.",
+            "table": {
+              "title": "Volume action 177",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-06-20",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 64,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030183",
+                "title": "Volume action 177",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030183",
+                "noPageYet": false
+              },
+              {
+                "number": 65,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030428",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "c867dfbe9f0c9650",
+            "kind": "from-records",
+            "text": "Volume action 173, owned by Synth InternalNET, due 2026-06-24.",
+            "table": {
+              "title": "Volume action 173",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-06-24",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 66,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030179",
+                "title": "Volume action 173",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030179",
+                "noPageYet": false
+              },
+              {
+                "number": 67,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030424",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "1d460b5ff36d429a",
+            "kind": "from-records",
+            "text": "Volume action 169, owned by Synth InternalNET, due 2026-06-28.",
+            "table": {
+              "title": "Volume action 169",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-06-28",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 68,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030175",
+                "title": "Volume action 169",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030175",
+                "noPageYet": false
+              },
+              {
+                "number": 69,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030420",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "e19acea0d53c7c98",
+            "kind": "from-records",
+            "text": "Volume action 165, owned by Synth InternalNET, due 2026-07-02.",
+            "table": {
+              "title": "Volume action 165",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-07-02",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 70,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030171",
+                "title": "Volume action 165",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030171",
+                "noPageYet": false
+              },
+              {
+                "number": 71,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030416",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "e3bc4e5c80e38d2d",
+            "kind": "from-records",
+            "text": "Volume action 161, owned by Synth InternalNET, due 2026-07-06.",
+            "table": {
+              "title": "Volume action 161",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-07-06",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 72,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030167",
+                "title": "Volume action 161",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030167",
+                "noPageYet": false
+              },
+              {
+                "number": 73,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030412",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "9f8e374e6d7aa37a",
+            "kind": "from-records",
+            "text": "Volume action 157, owned by Synth InternalNET, due 2026-07-10.",
+            "table": {
+              "title": "Volume action 157",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-07-10",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 74,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030163",
+                "title": "Volume action 157",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030163",
+                "noPageYet": false
+              },
+              {
+                "number": 75,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030408",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "050dfa2b28feb7ee",
+            "kind": "from-records",
+            "text": "Volume action 153, owned by Synth InternalNET, due 2026-07-14.",
+            "table": {
+              "title": "Volume action 153",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-07-14",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 76,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030159",
+                "title": "Volume action 153",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030159",
+                "noPageYet": false
+              },
+              {
+                "number": 77,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030404",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "4a5e13f56f8d7b14",
+            "kind": "from-records",
+            "text": "Volume action 149, owned by Synth InternalNET, due 2026-07-18.",
+            "table": {
+              "title": "Volume action 149",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-07-18",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 78,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030155",
+                "title": "Volume action 149",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030155",
+                "noPageYet": false
+              },
+              {
+                "number": 79,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030400",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "8acb9f7df2a48e5b",
+            "kind": "from-records",
+            "text": "Volume action 145, owned by Synth InternalNET, due 2026-07-22.",
+            "table": {
+              "title": "Volume action 145",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-07-22",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 80,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030151",
+                "title": "Volume action 145",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030151",
+                "noPageYet": false
+              },
+              {
+                "number": 81,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030396",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "7535d36245a8e3f8",
+            "kind": "from-records",
+            "text": "Volume action 141, owned by Synth InternalNET, due 2026-07-26.",
+            "table": {
+              "title": "Volume action 141",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-07-26",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 82,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030147",
+                "title": "Volume action 141",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030147",
+                "noPageYet": false
+              },
+              {
+                "number": 83,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030392",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "2f7659cdb3cf04ea",
+            "kind": "from-records",
+            "text": "Volume action 137, owned by Synth InternalNET, due 2026-07-30.",
+            "table": {
+              "title": "Volume action 137",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-07-30",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 84,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030143",
+                "title": "Volume action 137",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030143",
+                "noPageYet": false
+              },
+              {
+                "number": 85,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030388",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "6d3d93778fd0b0e3",
+            "kind": "from-records",
+            "text": "Volume action 133, owned by Synth InternalNET, due 2026-08-03.",
+            "table": {
+              "title": "Volume action 133",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-08-03",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 86,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030139",
+                "title": "Volume action 133",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030139",
+                "noPageYet": false
+              },
+              {
+                "number": 87,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030384",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "b6a92ce34904e2c4",
+            "kind": "from-records",
+            "text": "Volume action 129, owned by Synth InternalNET, due 2026-08-07.",
+            "table": {
+              "title": "Volume action 129",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-08-07",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 88,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030135",
+                "title": "Volume action 129",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030135",
+                "noPageYet": false
+              },
+              {
+                "number": 89,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030380",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "3860dd64dca79919",
+            "kind": "from-records",
+            "text": "Volume action 125, owned by Synth InternalNET, due 2026-08-11.",
+            "table": {
+              "title": "Volume action 125",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-08-11",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 90,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030131",
+                "title": "Volume action 125",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030131",
+                "noPageYet": false
+              },
+              {
+                "number": 91,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030376",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "3ffd33da81e55e61",
+            "kind": "from-records",
+            "text": "Volume action 121, owned by Synth InternalNET, due 2026-08-15.",
+            "table": {
+              "title": "Volume action 121",
+              "owner": "Synth InternalNET",
+              "dueDate": "2026-08-15",
+              "overdue": true
+            },
+            "citations": [
+              {
+                "number": 92,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030127",
+                "title": "Volume action 121",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030127",
+                "noPageYet": false
+              },
+              {
+                "number": 93,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030372",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 180
+      },
+      {
+        "id": "recent-interactions",
+        "lines": [
+          {
+            "lineId": "443929da973894bc",
+            "kind": "from-records",
+            "text": "2026-12-11 · meeting · Volume session 001. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 2,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030035",
+                "title": "Volume session 001",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030035",
+                "noPageYet": false
+              },
+              {
+                "number": 23,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030452",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "c7c406abf2c926fb",
+            "kind": "from-records",
+            "text": "2026-12-10 · call · Volume session 002. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 3,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030036",
+                "title": "Volume session 002",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030036",
+                "noPageYet": false
+              },
+              {
+                "number": 94,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030453",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "d464ca6d153d0797",
+            "kind": "from-records",
+            "text": "2026-12-08 · meeting · Volume session 003. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 13,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030037",
+                "title": "Volume session 003",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030037",
+                "noPageYet": false
+              },
+              {
+                "number": 95,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030454",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "5163d6a7b41820ea",
+            "kind": "from-records",
+            "text": "2026-12-06 · call · Volume session 004. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 4,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030038",
+                "title": "Volume session 004",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030038",
+                "noPageYet": false
+              },
+              {
+                "number": 96,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030455",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "fde32c4c08f66faa",
+            "kind": "from-records",
+            "text": "2026-12-04 · meeting · Volume session 005. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 14,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030039",
+                "title": "Volume session 005",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030039",
+                "noPageYet": false
+              },
+              {
+                "number": 97,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030456",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "89f9d63533616e49",
+            "kind": "from-records",
+            "text": "2026-12-02 · call · Volume session 006. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 5,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030040",
+                "title": "Volume session 006",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030040",
+                "noPageYet": false
+              },
+              {
+                "number": 98,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030457",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "85d9796adf64d626",
+            "kind": "from-records",
+            "text": "2026-12-01 · meeting · Volume session 007. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 15,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030041",
+                "title": "Volume session 007",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030041",
+                "noPageYet": false
+              },
+              {
+                "number": 99,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030458",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "207f4be09b5875ad",
+            "kind": "from-records",
+            "text": "2026-11-29 · call · Volume session 008. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 6,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030042",
+                "title": "Volume session 008",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030042",
+                "noPageYet": false
+              },
+              {
+                "number": 100,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030459",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "29d98dbe0a3da4fd",
+            "kind": "from-records",
+            "text": "2026-11-27 · meeting · Volume session 009. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 16,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030043",
+                "title": "Volume session 009",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030043",
+                "noPageYet": false
+              },
+              {
+                "number": 101,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030460",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "107f4f0f2bccbc0e",
+            "kind": "from-records",
+            "text": "2026-11-25 · call · Volume session 010. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 7,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030044",
+                "title": "Volume session 010",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030044",
+                "noPageYet": false
+              },
+              {
+                "number": 102,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030461",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "0a2840d817ec663f",
+            "kind": "from-records",
+            "text": "2026-11-23 · meeting · Volume session 011. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 17,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030045",
+                "title": "Volume session 011",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030045",
+                "noPageYet": false
+              },
+              {
+                "number": 103,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030462",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "fdb5d0bf9bef6b68",
+            "kind": "from-records",
+            "text": "2026-11-22 · call · Volume session 012. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 8,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030046",
+                "title": "Volume session 012",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030046",
+                "noPageYet": false
+              },
+              {
+                "number": 104,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030463",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "17042d616f387a88",
+            "kind": "from-records",
+            "text": "2026-11-20 · meeting · Volume session 013. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 18,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030047",
+                "title": "Volume session 013",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030047",
+                "noPageYet": false
+              },
+              {
+                "number": 105,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030464",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "990c096caad864a3",
+            "kind": "from-records",
+            "text": "2026-11-18 · call · Volume session 014. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 9,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030048",
+                "title": "Volume session 014",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030048",
+                "noPageYet": false
+              },
+              {
+                "number": 106,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030465",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "71576abc4c9ae8c9",
+            "kind": "from-records",
+            "text": "2026-11-16 · meeting · Volume session 015. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 19,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030049",
+                "title": "Volume session 015",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030049",
+                "noPageYet": false
+              },
+              {
+                "number": 107,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030466",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "1df3513585e3afd6",
+            "kind": "from-records",
+            "text": "2026-11-14 · call · Volume session 016. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 10,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030050",
+                "title": "Volume session 016",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030050",
+                "noPageYet": false
+              },
+              {
+                "number": 108,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030467",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "4c270047541bbf64",
+            "kind": "from-records",
+            "text": "2026-11-13 · meeting · Volume session 017. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 20,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030051",
+                "title": "Volume session 017",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030051",
+                "noPageYet": false
+              },
+              {
+                "number": 109,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030468",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "89e9f581725218ce",
+            "kind": "from-records",
+            "text": "2026-11-11 · call · Volume session 018. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 11,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030052",
+                "title": "Volume session 018",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030052",
+                "noPageYet": false
+              },
+              {
+                "number": 110,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030469",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "5e1aabf83f5218fc",
+            "kind": "from-records",
+            "text": "2026-11-09 · meeting · Volume session 019. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 21,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030053",
+                "title": "Volume session 019",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030053",
+                "noPageYet": false
+              },
+              {
+                "number": 111,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030470",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "06809794ceec5a31",
+            "kind": "from-records",
+            "text": "2026-11-07 · call · Volume session 020. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 12,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030054",
+                "title": "Volume session 020",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030054",
+                "noPageYet": false
+              },
+              {
+                "number": 112,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030471",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "068a29001c68383b",
+            "kind": "from-records",
+            "text": "2026-11-05 · meeting · Volume session 021. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 113,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030055",
+                "title": "Volume session 021",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030055",
+                "noPageYet": false
+              },
+              {
+                "number": 114,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030472",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "f76c6c3fe95b5061",
+            "kind": "from-records",
+            "text": "2026-11-04 · call · Volume session 022. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 115,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030056",
+                "title": "Volume session 022",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030056",
+                "noPageYet": false
+              },
+              {
+                "number": 116,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030473",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "19874bb7a286dae9",
+            "kind": "from-records",
+            "text": "2026-11-02 · meeting · Volume session 023. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 117,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030057",
+                "title": "Volume session 023",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030057",
+                "noPageYet": false
+              },
+              {
+                "number": 118,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030474",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "938058cf356d1a8c",
+            "kind": "from-records",
+            "text": "2026-10-31 · call · Volume session 024. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 119,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030058",
+                "title": "Volume session 024",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030058",
+                "noPageYet": false
+              },
+              {
+                "number": 120,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030475",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "52c76da18bf926d8",
+            "kind": "from-records",
+            "text": "2026-10-29 · meeting · Volume session 025. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 121,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030059",
+                "title": "Volume session 025",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030059",
+                "noPageYet": false
+              },
+              {
+                "number": 122,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030476",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "6cb8b999aa4d7185",
+            "kind": "from-records",
+            "text": "2026-10-27 · call · Volume session 026. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 123,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030060",
+                "title": "Volume session 026",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030060",
+                "noPageYet": false
+              },
+              {
+                "number": 124,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030477",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "7da1a79c149ccce5",
+            "kind": "from-records",
+            "text": "2026-10-26 · meeting · Volume session 027. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 125,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030061",
+                "title": "Volume session 027",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030061",
+                "noPageYet": false
+              },
+              {
+                "number": 126,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030478",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "1abdc735031f95ce",
+            "kind": "from-records",
+            "text": "2026-10-24 · call · Volume session 028. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 127,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030062",
+                "title": "Volume session 028",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030062",
+                "noPageYet": false
+              },
+              {
+                "number": 128,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030479",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "c495c0cbb00a1b5b",
+            "kind": "from-records",
+            "text": "2026-10-22 · meeting · Volume session 029. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 129,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030063",
+                "title": "Volume session 029",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030063",
+                "noPageYet": false
+              },
+              {
+                "number": 130,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030480",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "95913a461ff2dfc7",
+            "kind": "from-records",
+            "text": "2026-10-20 · call · Volume session 030. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 131,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030064",
+                "title": "Volume session 030",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030064",
+                "noPageYet": false
+              },
+              {
+                "number": 132,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030481",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "d393043000d2ee01",
+            "kind": "from-records",
+            "text": "2026-10-18 · meeting · Volume session 031. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 133,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030065",
+                "title": "Volume session 031",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030065",
+                "noPageYet": false
+              },
+              {
+                "number": 134,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030482",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "dda29b2563a17f11",
+            "kind": "from-records",
+            "text": "2026-10-17 · call · Volume session 032. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 135,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030066",
+                "title": "Volume session 032",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030066",
+                "noPageYet": false
+              },
+              {
+                "number": 136,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030483",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "7b10d7e218d1f782",
+            "kind": "from-records",
+            "text": "2026-10-15 · meeting · Volume session 033. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 137,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030067",
+                "title": "Volume session 033",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030067",
+                "noPageYet": false
+              },
+              {
+                "number": 138,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030484",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "fe19fc6f6b78dc65",
+            "kind": "from-records",
+            "text": "2026-10-13 · call · Volume session 034. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 139,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030068",
+                "title": "Volume session 034",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030068",
+                "noPageYet": false
+              },
+              {
+                "number": 140,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030485",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "390b852f38c4e2d2",
+            "kind": "from-records",
+            "text": "2026-10-11 · meeting · Volume session 035. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 141,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030069",
+                "title": "Volume session 035",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030069",
+                "noPageYet": false
+              },
+              {
+                "number": 142,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030486",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "534ba49e622934ae",
+            "kind": "from-records",
+            "text": "2026-10-09 · call · Volume session 036. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 143,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030070",
+                "title": "Volume session 036",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030070",
+                "noPageYet": false
+              },
+              {
+                "number": 144,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030487",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "03291a56dd65dad9",
+            "kind": "from-records",
+            "text": "2026-10-08 · meeting · Volume session 037. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 145,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030071",
+                "title": "Volume session 037",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030071",
+                "noPageYet": false
+              },
+              {
+                "number": 146,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030488",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "3460e1cb31e94864",
+            "kind": "from-records",
+            "text": "2026-10-06 · call · Volume session 038. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 147,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030072",
+                "title": "Volume session 038",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030072",
+                "noPageYet": false
+              },
+              {
+                "number": 148,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030489",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "ac12748f00f7ff3d",
+            "kind": "from-records",
+            "text": "2026-10-04 · meeting · Volume session 039. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 149,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030073",
+                "title": "Volume session 039",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030073",
+                "noPageYet": false
+              },
+              {
+                "number": 150,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030490",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "8c8bcc224b591ca0",
+            "kind": "from-records",
+            "text": "2026-10-02 · call · Volume session 040. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 151,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030074",
+                "title": "Volume session 040",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030074",
+                "noPageYet": false
+              },
+              {
+                "number": 152,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030491",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "62d9034f154182b8",
+            "kind": "from-records",
+            "text": "2026-09-30 · meeting · Volume session 041. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 153,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030075",
+                "title": "Volume session 041",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030075",
+                "noPageYet": false
+              },
+              {
+                "number": 154,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030492",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "b20ffcaf8987d047",
+            "kind": "from-records",
+            "text": "2026-09-29 · call · Volume session 042. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 155,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030076",
+                "title": "Volume session 042",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030076",
+                "noPageYet": false
+              },
+              {
+                "number": 156,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030493",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "7f6de380c09174a0",
+            "kind": "from-records",
+            "text": "2026-09-27 · meeting · Volume session 043. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 157,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030077",
+                "title": "Volume session 043",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030077",
+                "noPageYet": false
+              },
+              {
+                "number": 158,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030494",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "0d87fa21d15e2d72",
+            "kind": "from-records",
+            "text": "2026-09-25 · call · Volume session 044. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 159,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030078",
+                "title": "Volume session 044",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030078",
+                "noPageYet": false
+              },
+              {
+                "number": 160,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030495",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          },
+          {
+            "lineId": "a95fdf3b1f61c150",
+            "kind": "from-records",
+            "text": "2026-09-23 · meeting · Volume session 045. People: Rosalind Kemperle (Policy setter).",
+            "citations": [
+              {
+                "number": 161,
+                "table": "interaction",
+                "recordId": "5eed0003-0000-4000-8000-000000030079",
+                "title": "Volume session 045",
+                "link": "/records/interaction/5eed0003-0000-4000-8000-000000030079",
+                "noPageYet": false
+              },
+              {
+                "number": 162,
+                "table": "link",
+                "recordId": "5eed0004-0000-4000-8000-000000030496",
+                "title": "Link",
+                "noPageYet": true
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 54
+      },
+      {
+        "id": "points-to-note",
+        "lines": [
+          {
+            "lineId": "7287d9826dec0c69",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 197, due 2026-05-31.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 54,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030203",
+                "title": "Volume action 197",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030203",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "c0db18b47556ac97",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 193, due 2026-06-04.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 56,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030199",
+                "title": "Volume action 193",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030199",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "3a1c962b024d889a",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 189, due 2026-06-08.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 58,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030195",
+                "title": "Volume action 189",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030195",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "0057fa1d8db359a6",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 185, due 2026-06-12.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 60,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030191",
+                "title": "Volume action 185",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030191",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "e69d5f970b6f28fd",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 181, due 2026-06-16.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 62,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030187",
+                "title": "Volume action 181",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030187",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "8c4b7c5e73f95749",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 177, due 2026-06-20.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 64,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030183",
+                "title": "Volume action 177",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030183",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "57a824f42cc08345",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 173, due 2026-06-24.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 66,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030179",
+                "title": "Volume action 173",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030179",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "9b395a664f7dccf0",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 169, due 2026-06-28.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 68,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030175",
+                "title": "Volume action 169",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030175",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "c1236c804a82ae6a",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 165, due 2026-07-02.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 70,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030171",
+                "title": "Volume action 165",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030171",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "0ce241f4d0494260",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 161, due 2026-07-06.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 72,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030167",
+                "title": "Volume action 161",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030167",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "ce4a31cfa8664100",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 157, due 2026-07-10.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 74,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030163",
+                "title": "Volume action 157",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030163",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "4daa85324e02b7ae",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 153, due 2026-07-14.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 76,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030159",
+                "title": "Volume action 153",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030159",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "3c386a933d5fc6d1",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 149, due 2026-07-18.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 78,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030155",
+                "title": "Volume action 149",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030155",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "267578cf845ccbc0",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 145, due 2026-07-22.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 80,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030151",
+                "title": "Volume action 145",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030151",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "019572529f93343e",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 141, due 2026-07-26.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 82,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030147",
+                "title": "Volume action 141",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030147",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "0483c190dfc967ab",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 137, due 2026-07-30.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 84,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030143",
+                "title": "Volume action 137",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030143",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "72e2949fceeaae32",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 133, due 2026-08-03.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 86,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030139",
+                "title": "Volume action 133",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030139",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "aa8e76d853bbeeac",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 129, due 2026-08-07.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 88,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030135",
+                "title": "Volume action 129",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030135",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "8a6d0143eb2575da",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 125, due 2026-08-11.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 90,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030131",
+                "title": "Volume action 125",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030131",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "b4b6558d74666d01",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 121, due 2026-08-15.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 92,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030127",
+                "title": "Volume action 121",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030127",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "9855bf6a1e95d699",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 117, due 2026-08-19.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 163,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030123",
+                "title": "Volume action 117",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030123",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "1394c097f26fb090",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 113, due 2026-08-23.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 164,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030119",
+                "title": "Volume action 113",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030119",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "87bec303e2940248",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 109, due 2026-08-27.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 165,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030115",
+                "title": "Volume action 109",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030115",
+                "noPageYet": false
+              }
+            ]
+          },
+          {
+            "lineId": "1088e2128ba76237",
+            "kind": "from-records",
+            "text": "Overdue: Volume action 105, due 2026-08-31.",
+            "pointKind": "overdue-commitment",
+            "citations": [
+              {
+                "number": 166,
+                "table": "commitment",
+                "recordId": "5eed0005-0000-4000-8000-000000030111",
+                "title": "Volume action 105",
+                "link": "/records/commitment/5eed0005-0000-4000-8000-000000030111",
+                "noPageYet": false
+              }
+            ]
+          }
+        ],
+        "noneRecorded": false,
+        "notShown": 26
+      }
+    ],
+    "notices": [
+      "ai-unavailable",
+      "pack-shortened"
+    ],
+    "counts": {
+      "fromRecords": 109,
+      "aiToConfirm": 0
+    },
+    "canMarkReviewed": true,
+    "canExport": true,
+    "offersAiActions": false,
+    "seal": "v1.eyJ2IjoxLCJwYWNrSWQiOiI0OTM5Y2ZjZi1mNzE3LTRhNzktOGU1Yi04MTM4YzI4ZTg4MmEiLCJvaWQiOiIwZTVhMTAwMC0wMDAwLTUwMDAtODAwMC1hYzE1ZTZkMDEwYzUiLCJzdWJqZWN0Ijp7ImtpbmQiOiJwZXJzb24iLCJpZCI6IjVlZWQwMDAyLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwOCJ9LCJ0aW1lRnJhbWUiOiJsYXN0LTYtbW9udGhzIiwicm9sZUlkcyI6W10sImlzc3VlZEF0IjoiMjAyNi0xMi0xNlQwNDozNjowNy4wNjlaIiwiZXhwaXJlc0F0IjoiMjAyNi0xMi0xNlQxMjozNjowNy4wNjlaIiwic3RhdHVzIjoiYWktZHJhZnQiLCJhaUF2YWlsYWJsZSI6ZmFsc2UsImRyYXduT24iOnsicGVyc29uIjpbIjVlZWQwMDAyLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwOCJdLCJpbnRlcmFjdGlvbiI6WyI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxMzMiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMzUiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMzYiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMzgiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNDAiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNDIiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNDQiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNDYiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNDgiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTAiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTIiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTQiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMzciLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMzkiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNDEiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNDMiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNDUiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNDciLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNDkiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTEiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTMiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTUiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTYiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTciLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTgiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTkiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjAiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjEiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjIiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjMiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjQiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjUiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjYiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjciLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjgiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjkiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNzAiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNzEiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNzIiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNzMiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNzQiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNzUiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNzYiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNzciLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNzgiLCI1ZWVkMDAwMy0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNzkiXSwiY29tbWl0bWVudCI6WyI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAyMDMiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxOTkiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxOTUiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxOTEiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxODciLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxODMiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxNzkiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxNzUiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxNzEiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxNjciLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxNjMiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxNTkiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxNTUiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxNTEiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxNDciLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxNDMiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxMzkiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxMzUiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxMzEiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxMjciLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxMjMiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxMTkiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxMTUiLCI1ZWVkMDAwNS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAxMTEiXSwicmlzayI6WyI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDMiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDQiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDUiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDYiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDciLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDgiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMDkiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTAiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTEiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTIiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTMiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTQiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTUiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTYiLCI1ZWVkMDAwOS0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwMTciXSwibGluayI6WyI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NTIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTciLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNTkiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjAiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjEiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAwNjYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NDgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NDQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NDAiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0MzYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0MzIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0MjgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0MjQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0MjAiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0MTYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0MTIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0MDgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0MDQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0MDAiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAzOTYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAzOTIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAzODgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAzODQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAzODAiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAzNzYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzAzNzIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NTMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NTQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NTUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NTYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NTciLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NTgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NTkiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NjAiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NjEiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NjIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NjMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NjQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NjUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NjYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NjciLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NjgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NjkiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NzAiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NzEiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NzIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NzMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NzQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NzUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NzYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NzciLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NzgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0NzkiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0ODAiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0ODEiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0ODIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0ODMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0ODQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0ODUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0ODYiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0ODciLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0ODgiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0ODkiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0OTAiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0OTEiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0OTIiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0OTMiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0OTQiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0OTUiLCI1ZWVkMDAwNC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMzA0OTYiXX0sImxpbmVzIjpbeyJsaW5lSWQiOiJlNTFmYzZiY2I4MWFhNGE0Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImM1YjI1MGYxNTczZjM1MWZjYjA1ZjJhM2IxZTM5Y2YyIiwic291cmNlcyI6WzFdfSx7ImxpbmVJZCI6IjcxOTk4ZGE3OWY3MjUyNTIiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYjA2ZDU2NzQ2N2UwMjA3ZjY2YjM4MDg2ODFmOWNkZGYiLCJzb3VyY2VzIjpbMl19LHsibGluZUlkIjoiYzhkZTc2MGY0NGI0ODI3ZiIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIyMDU4YTg2YmE0YmZiM2E1Y2RhODI4YzVlYzc4MWEzMCIsInNvdXJjZXMiOlszLDQsNSw2LDcsOCw5LDEwLDExLDEyXX0seyJsaW5lSWQiOiIzY2ZiOGUyOTRhMzM4ZjJiIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjAzZmY4NTlmNGIzMDBkYzk2ZWRhYjUyNjAyNzY1ZDNiIiwic291cmNlcyI6WzIsMTMsMTQsMTUsMTYsMTcsMTgsMTksMjAsMjFdfSx7ImxpbmVJZCI6ImIxN2VmN2U4ZjViNjEyNWMiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYjBhZTczN2Y2YjQ0MTVkZTQzMWY5NzNiMGJmYTMzNmYiLCJzb3VyY2VzIjpbMCw4Nl19LHsibGluZUlkIjoiNjY5YmE0YjY3NmNiNDM3YyIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI0MzUyNzIyMzcwMzdiNDYyZDhiN2Q3ODM3YWU2ZjgzZCIsInNvdXJjZXMiOls3MSw4N119LHsibGluZUlkIjoiOWE1Nzc1YWQyMTdmOWMwOCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIyM2RlNDJmMDAxZjEyYTI2YWI4ZjMzMDkxOTU5ZjE1OCIsInNvdXJjZXMiOls3Miw4OF19LHsibGluZUlkIjoiNmUyOGM2M2RmYzZhNTY4MCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJiZDAwZWNjYjUxNDI1YTM3NTVmODRkNDU3NjQxYTYwZCIsInNvdXJjZXMiOls3Myw4OV19LHsibGluZUlkIjoiNWI1NTQwNGM5MmE2NmRhMSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI5Zjk5MGNlYThmOTY5YWQwYTk5MmQ1NWFjZGEwZDMwZCIsInNvdXJjZXMiOls3NCw5MF19LHsibGluZUlkIjoiN2VmZGIzZmE1ODdhYjQ2OSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIyNGFhZGViYTAxNzUyNTc2MmIyZjA1NmFiMTQwMjM3YiIsInNvdXJjZXMiOls3NSw5MV19LHsibGluZUlkIjoiNjA3OTc2MzAwZWMzOGIzNSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI1YjNlMjI0NWNmMTg1ZTYxYzkyZjNmYTA3Yzc4MTRhYiIsInNvdXJjZXMiOls3Niw5Ml19LHsibGluZUlkIjoiZDlkMzg2ZmMyZWM1ZmFiMSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJjMzFjZmMyMWZjY2NkYmFiNTViMWFiNWQ1MDQxZTgzZSIsInNvdXJjZXMiOls3Nyw5M119LHsibGluZUlkIjoiZjBlYzBiNjFhYTQ5ZmMwMSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI5ZDk5YzcyMGIyNjhkZWY3ZTYyY2Y1OWIxODJiNjRmYiIsInNvdXJjZXMiOls3OCw5NF19LHsibGluZUlkIjoiMWU2ZjUxNWIxYTc2YmJjMiIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI1NjZiMGZhNTE0MDlhY2ZkNDI1ZTY0NjUwZTAzNjVlMCIsInNvdXJjZXMiOls3OSw5NV19LHsibGluZUlkIjoiYzZlNGI2NTQ3YmMyZjJkMCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIyMTVkNDM3OTc1Y2U4YjQ5MTIzYmFmODE2MzJmM2FhYyIsInNvdXJjZXMiOls4MCw5Nl19LHsibGluZUlkIjoiZmUzNTY0NWU0MDgwYWIwNyIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJhODgyZjBjNGZjNjdjYjlkODAxY2I0ZDBlZGVkZmE2MiIsInNvdXJjZXMiOls4MSw5N119LHsibGluZUlkIjoiM2UyMDFiMDZhODE1OWZjMyIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIwNzg1OGM4ZmQzMWE3NGZlMzcyNTMyZWExOTE2MmQ5OSIsInNvdXJjZXMiOls4Miw5OF19LHsibGluZUlkIjoiYTk2ZWM4NDI5OWJhMmUyOCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI3OWQwNmUzZDg4Mjg5YjViMmFlMmNjYjgwMjdlOTRlMiIsInNvdXJjZXMiOls4Myw5OV19LHsibGluZUlkIjoiYTg0OTRjY2JkZTQ4YTcyOCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI4Mzg2ZTNhMDk1YTRiNGYxNTBkMzgyNjY1ODlmM2E2ZiIsInNvdXJjZXMiOls4NCwxMDBdfSx7ImxpbmVJZCI6IjVjMzkzNDFhM2E1NGEwZTEiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYWVjZGI4ZWNmZjU0NmIzOTg4YTc4Nzg0NjZjMTM0YzUiLCJzb3VyY2VzIjpbODUsMTAxXX0seyJsaW5lSWQiOiI0ZTIzNzhlMzQ3NTI0YmVlIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImYwNGU1MmJhOTk2MmM3OWI2ZmUwYWNhNmEzNjkyZmRjIiwic291cmNlcyI6WzQ3LDEwMl19LHsibGluZUlkIjoiODM0OWZhNzA4MDIxOGY0MSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJiM2Y3ODAzODY5ODA5NWVjYjg5ODUxODkwMzJkNzNiNiIsInNvdXJjZXMiOls0OCwxMDNdfSx7ImxpbmVJZCI6Ijg5MTgzMzQ4Njg5MzM5MDAiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiZDZkMzVlNWRkZDJiZmNmY2U3YjliOGFhYTI0NmRjZWUiLCJzb3VyY2VzIjpbNDksMTA0XX0seyJsaW5lSWQiOiJmOWNlMmNhZjVjNmIzMGMzIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImIxZDRjYjI0Yjc1ZGIzZjEyMmE5YmI5NGVkODA4NTM5Iiwic291cmNlcyI6WzUwLDEwNV19LHsibGluZUlkIjoiNjRkNDQ0MDNiYWVkZmM0OCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJhZjc4Mjg4ZTEwNjkyMWIyODVmMzMzYmExYmQzZDk4ZCIsInNvdXJjZXMiOls1MSwxMDZdfSx7ImxpbmVJZCI6ImU1MjgwOTNhYmVmODU1ZDgiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNjFjMDhkYTY4ZTc1OWYyZGVlNDEzYjE4ODlmNmE2ODEiLCJzb3VyY2VzIjpbNTIsMTA3XX0seyJsaW5lSWQiOiJjODY3ZGZiZTlmMGM5NjUwIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImE4ZjRkZDM5Y2M4NGFjZmJiMTg1ZjA2MWQ4NzU1MGE4Iiwic291cmNlcyI6WzUzLDEwOF19LHsibGluZUlkIjoiMWQ0NjBiNWZmMzZkNDI5YSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIyNzhmZWMzMjI4MmY3OWM1YjFiMjk2YmZjMmQwYzZhYiIsInNvdXJjZXMiOls1NCwxMDldfSx7ImxpbmVJZCI6ImUxOWFjZWEwZDUzYzdjOTgiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiOWRmOTllYjg4NDNmNzgxNGVlNWNkOTMwZmZhZWU2YTAiLCJzb3VyY2VzIjpbNTUsMTEwXX0seyJsaW5lSWQiOiJlM2JjNGU1YzgwZTM4ZDJkIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjZlMWY5NWZjNDQ1NDFmNTFlMjlkM2RmM2Q5ZmU1MTI5Iiwic291cmNlcyI6WzU2LDExMV19LHsibGluZUlkIjoiOWY4ZTM3NGU2ZDdhYTM3YSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJmZjQ3MDgzNTQxZjA1OWFmYzk5MTIzODNkN2RhMzc3NCIsInNvdXJjZXMiOls1NywxMTJdfSx7ImxpbmVJZCI6IjA1MGRmYTJiMjhmZWI3ZWUiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiZmZlNmY4ZTIzYjYxNjg1YTlhOGNkMTg2MzlkMzZmNzUiLCJzb3VyY2VzIjpbNTgsMTEzXX0seyJsaW5lSWQiOiI0YTVlMTNmNTZmOGQ3YjE0Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjMyYTc0ZjM3YTEwMDdjMjQ1N2ViNGY3YjAxYmU2MGFkIiwic291cmNlcyI6WzU5LDExNF19LHsibGluZUlkIjoiOGFjYjlmN2RmMmE0OGU1YiIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIzZDFhMTUwZDA4MjM1NzE1MjBlODU0NDIyNmE0MzE5YSIsInNvdXJjZXMiOls2MCwxMTVdfSx7ImxpbmVJZCI6Ijc1MzVkMzYyNDVhOGUzZjgiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiOTFkZDkwODUxODI5NTk1Mjg4MTQ4MzZiMWZkNzYwZDciLCJzb3VyY2VzIjpbNjEsMTE2XX0seyJsaW5lSWQiOiIyZjc2NTljZGIzY2YwNGVhIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjU4NWIxZDJhYTgwNTA0Y2RiYmIwNTZiMGE1ZTU2YjU5Iiwic291cmNlcyI6WzYyLDExN119LHsibGluZUlkIjoiNmQzZDkzNzc4ZmQwYjBlMyIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJhOTY1MGRlMTQzMDM4YzNkM2EwZDJlN2I4ZmVlNmQ3MCIsInNvdXJjZXMiOls2MywxMThdfSx7ImxpbmVJZCI6ImI2YTkyY2UzNDkwNGUyYzQiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNzVkZmFkODQxYThhNmRjODgzY2JhYTUyOGQ4YjVkMjUiLCJzb3VyY2VzIjpbNjQsMTE5XX0seyJsaW5lSWQiOiIzODYwZGQ2NGRjYTc5OTE5Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjgyM2M0MGE0YjhlY2U5MTBiZGQ3N2Y1OTBjZWQ1ODNmIiwic291cmNlcyI6WzY1LDEyMF19LHsibGluZUlkIjoiM2ZmZDMzZGE4MWU1NWU2MSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI2OWFjYTJiYzM1ZDcxMWMxODM1NjNiNDk0Y2U2MjJiNCIsInNvdXJjZXMiOls2NiwxMjFdfSx7ImxpbmVJZCI6IjQ0MzkyOWRhOTczODk0YmMiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiOGM4OWQ4NGI5MjQyNjQ1ZTk2YmVmMjNhODgwNDI5MTMiLCJzb3VyY2VzIjpbMiw4Nl19LHsibGluZUlkIjoiYzdjNDA2YWJmMmM5MjZmYiIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI2NDJmYTQ0NzFmYjJkMjhhNjQyNDQyYmI5ZTE5ZGMxYSIsInNvdXJjZXMiOlszLDEyMl19LHsibGluZUlkIjoiZDQ2NGNhNmQxNTNkMDc5NyIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI1Zjc1YzNmYjFhNDljZjIyMzVmMWJjYmUzMGIwNDAwMCIsInNvdXJjZXMiOlsxMywxMjNdfSx7ImxpbmVJZCI6IjUxNjNkNmE3YjQxODIwZWEiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYmY5OTQzMmUyNTU5NGJmMjQwN2IwYTVlMzNjZmVhYzUiLCJzb3VyY2VzIjpbNCwxMjRdfSx7ImxpbmVJZCI6ImZkZTMyYzRjMDhmNjZmYWEiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYjE2YTdlNzQ0OTM1ZjEzNWFkMTAzMjIyOWVjMWJjMGYiLCJzb3VyY2VzIjpbMTQsMTI1XX0seyJsaW5lSWQiOiI4OWY5ZDYzNTMzNjE2ZTQ5Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjI5ZGMzMGVhZjg2ZTExZmMwMWRmYmRjZGRhMTAyM2NiIiwic291cmNlcyI6WzUsMTI2XX0seyJsaW5lSWQiOiI4NWQ5Nzk2YWRmNjRkNjI2Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjEzODlmZDUzY2EwNmFmOGM4YmU4YjcyNGI3YmI0YjA5Iiwic291cmNlcyI6WzE1LDEyN119LHsibGluZUlkIjoiMjA3ZjRiZTA5YjU4NzVhZCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI0YWVlYzIzMDM2MWY2MTFlODlhMjRiNzU3NzY5MjE2MyIsInNvdXJjZXMiOls2LDEyOF19LHsibGluZUlkIjoiMjlkOThkYmUwYTNkYTRmZCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI4YWI3Nzc4NzlhNTgxMTRiOTYzM2MxOWIyN2I2YmFkMiIsInNvdXJjZXMiOlsxNiwxMjldfSx7ImxpbmVJZCI6IjEwN2Y0ZjBmMmJjY2JjMGUiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYmUwMmVlYzlkODBmM2IzNmY4MDk4NjU1M2Y3ZGQxMjIiLCJzb3VyY2VzIjpbNywxMzBdfSx7ImxpbmVJZCI6IjBhMjg0MGQ4MTdlYzY2M2YiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYzA1NTBhYmU1NjQwYzg0NGM3OGJlZGVjZTVkMTJiMmYiLCJzb3VyY2VzIjpbMTcsMTMxXX0seyJsaW5lSWQiOiJmZGI1ZDBiZjliZWY2YjY4Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjA3NDk2YWQ2MzU5ODA1NGEzN2IxMDM3MjMxNGMwZDYwIiwic291cmNlcyI6WzgsMTMyXX0seyJsaW5lSWQiOiIxNzA0MmQ2MTZmMzg3YTg4Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjBjNWU0ZmE0ODE0YmQzMmI1OGZjYmY2MTM0MjE1OWNkIiwic291cmNlcyI6WzE4LDEzM119LHsibGluZUlkIjoiOTkwYzA5NmNhYWQ4NjRhMyIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIwNjU4MGNmZDg1MzE1MWQ4M2M0OWZjZTc3ZjM4MDZkMiIsInNvdXJjZXMiOls5LDEzNF19LHsibGluZUlkIjoiNzE1NzZhYmM0YzlhZThjOSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJjNWJjMGE0ZDM2YTVjOGNkYzg0MTAwMzA5ODViNjY3MCIsInNvdXJjZXMiOlsxOSwxMzVdfSx7ImxpbmVJZCI6IjFkZjM1MTM1ODVlM2FmZDYiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNzVmZDUyNDVlY2NiNDI2Yjg0NmNlODFmOTRkYzNhZTkiLCJzb3VyY2VzIjpbMTAsMTM2XX0seyJsaW5lSWQiOiI0YzI3MDA0NzU0MWJiZjY0Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6Ijg4OWFmZThkZWNjOWIzZjAyNzA4Njg5NzNjOWM0MzM0Iiwic291cmNlcyI6WzIwLDEzN119LHsibGluZUlkIjoiODllOWY1ODE3MjUyMThjZSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI2Yzc1Y2Q3YTk4ZjE3OGE0NzY1MzgxNGNmMjk0ZDU4NCIsInNvdXJjZXMiOlsxMSwxMzhdfSx7ImxpbmVJZCI6IjVlMWFhYmY4M2Y1MjE4ZmMiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiZDhlNzVhNDQzYzg3ZGViZmViMjUzY2E1MGZmYWViMDUiLCJzb3VyY2VzIjpbMjEsMTM5XX0seyJsaW5lSWQiOiIwNjgwOTc5NGNlZWM1YTMxIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImRkMDczNzQ1NGVmYmJmNTdmZDFhNzZiZWJiZjcxZjUzIiwic291cmNlcyI6WzEyLDE0MF19LHsibGluZUlkIjoiMDY4YTI5MDAxYzY4MzgzYiIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJkMmM3ODVjZjdhYTdlZTVhMjRhMzA4YzdhNDhlZGE2NCIsInNvdXJjZXMiOlsyMiwxNDFdfSx7ImxpbmVJZCI6ImY3NmM2YzNmZTk1YjUwNjEiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYmUwMWM5N2VmYzdhMDMxYWJjOTkxYzg1YTQ5ZGVhYWMiLCJzb3VyY2VzIjpbMjMsMTQyXX0seyJsaW5lSWQiOiIxOTg3NGJiN2EyODZkYWU5Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjdjMWI3MmJlZjUyMzBhNGUxM2U5MWYyMzRlZGZiZjc0Iiwic291cmNlcyI6WzI0LDE0M119LHsibGluZUlkIjoiOTM4MDU4Y2YzNTZkMWE4YyIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIzODhkNThkYTUxNDYyOThhZjdiMzkxZmU5NjkwM2VjYyIsInNvdXJjZXMiOlsyNSwxNDRdfSx7ImxpbmVJZCI6IjUyYzc2ZGExOGJmOTI2ZDgiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNjQ1MGYxNzFkMmRkOThkNDI2MTQzNzgyNjQ0MTZlNWYiLCJzb3VyY2VzIjpbMjYsMTQ1XX0seyJsaW5lSWQiOiI2Y2I4Yjk5OWFhNGQ3MTg1Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjhjOTNhYjFiYjUyOWFhY2JkNTQ2Yjk2NGUxMjRiZjIwIiwic291cmNlcyI6WzI3LDE0Nl19LHsibGluZUlkIjoiN2RhMWE3OWMxNDljY2NlNSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIzNGJjNjkxOTZiYWMwODhiMjYzODdjNjY1NWI3ODBjMCIsInNvdXJjZXMiOlsyOCwxNDddfSx7ImxpbmVJZCI6IjFhYmRjNzM1MDMxZjk1Y2UiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiODg5YWE2MWQ5OGJjZmExZWE2NWU0ZmY3NDgzOWMzYjciLCJzb3VyY2VzIjpbMjksMTQ4XX0seyJsaW5lSWQiOiJjNDk1YzBjYmIwMGExYjViIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjQ3YTJkNjY1NzU0YmI2NWI5YThmMjE3ZmNhOTIxMzc3Iiwic291cmNlcyI6WzMwLDE0OV19LHsibGluZUlkIjoiOTU5MTNhNDYxZmYyZGZjNyIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI4YzM4NzRiNDg5ZTJhYjU5YzU5M2Y3MzMzYzFjNDUzMiIsInNvdXJjZXMiOlszMSwxNTBdfSx7ImxpbmVJZCI6ImQzOTMwNDMwMDBkMmVlMDEiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNGM4MDE2NzA4YjgwYWUxMDRhOGNlZjMzY2JlNzBlMTYiLCJzb3VyY2VzIjpbMzIsMTUxXX0seyJsaW5lSWQiOiJkZGEyOWIyNTYzYTE3ZjExIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjRmZjVmNTU0ZWRhZjQwNWNjZWMxNTAyYWJkYWYwMmU2Iiwic291cmNlcyI6WzMzLDE1Ml19LHsibGluZUlkIjoiN2IxMGQ3ZTIxOGQxZjc4MiIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiI1YmIzMDliM2NjNzJjY2EyMmUzMGUxNDM4NWYxOTMzNSIsInNvdXJjZXMiOlszNCwxNTNdfSx7ImxpbmVJZCI6ImZlMTlmYzZmNmI3OGRjNjUiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNDMyODczMDJiZWM3Y2NmOGVkMjRmMDE3MzZmYjNkZDQiLCJzb3VyY2VzIjpbMzUsMTU0XX0seyJsaW5lSWQiOiIzOTBiODUyZjM4YzRlMmQyIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImY1N2MyZTg4Yzg0ZTY5MWRmOTc1NDM1MGQxNGQwY2RlIiwic291cmNlcyI6WzM2LDE1NV19LHsibGluZUlkIjoiNTM0YmE0OWU2MjI5MzRhZSIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJmYzNjZDhiMmM2NGQ5NGJjMWFjZTFjYjVmMDRjN2JmNyIsInNvdXJjZXMiOlszNywxNTZdfSx7ImxpbmVJZCI6IjAzMjkxYTU2ZGQ2NWRhZDkiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNWY5NDEzMmRmMGQ2MTM4NjFlNzRjZTBlMjcwYTYwZTgiLCJzb3VyY2VzIjpbMzgsMTU3XX0seyJsaW5lSWQiOiIzNDYwZTFjYjMxZTk0ODY0Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImY5ZThmZDEyYjY2NDY5NjY1NDQ3ZTRjODI5ZDU3NmZhIiwic291cmNlcyI6WzM5LDE1OF19LHsibGluZUlkIjoiYWMxMjc0OGYwMGY3ZmYzZCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJhZGJhY2E2NTJhNjE3YmNkNWM3ZmM0ZGQyYWYzMTA4OCIsInNvdXJjZXMiOls0MCwxNTldfSx7ImxpbmVJZCI6IjhjOGJjYzIyNGI1OTFjYTAiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNDk4NmQwZjJkOTliMTYwZjI2Yzc0NjM4MjdmZTQ3MTkiLCJzb3VyY2VzIjpbNDEsMTYwXX0seyJsaW5lSWQiOiI2MmQ5MDM0ZjE1NDE4MmI4Iiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6IjQxZDhjNThiZGVjOWZhNjYyNWQyNDI0M2IwYzlmOGM3Iiwic291cmNlcyI6WzQyLDE2MV19LHsibGluZUlkIjoiYjIwZmZjYWY4OTg3ZDA0NyIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiJiMTBkMjA5MmE1ZGI3ZmY3ZGVjMWY1NTAxNzcxYzIxOSIsInNvdXJjZXMiOls0MywxNjJdfSx7ImxpbmVJZCI6IjdmNmRlMzgwYzA5MTc0YTAiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYjM0YWJjZTJjZDQ0MmU3YTI5NGZmYTY4ZjcxY2ZmOTAiLCJzb3VyY2VzIjpbNDQsMTYzXX0seyJsaW5lSWQiOiIwZDg3ZmEyMWQxNWUyZDcyIiwia2luZCI6ImZyb20tcmVjb3JkcyIsImRpZ2VzdCI6ImZlYzE5ZTNhMjA5ZDcwOTA0MDEwNTkxNmU4NWM5NjY5Iiwic291cmNlcyI6WzQ1LDE2NF19LHsibGluZUlkIjoiYTk1ZmRmM2IxZjYxYzE1MCIsImtpbmQiOiJmcm9tLXJlY29yZHMiLCJkaWdlc3QiOiIyNjZlYzczN2ZhNTczYmI5YTM4ZmI3MjliNGE1ZTlhNSIsInNvdXJjZXMiOls0NiwxNjVdfSx7ImxpbmVJZCI6IjcyODdkOTgyNmRlYzBjNjkiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMDFiOTI4NTQ1ZGNlZDZmNWE1ZmYzNzcxNjdiYjgxNGQiLCJzb3VyY2VzIjpbNDddfSx7ImxpbmVJZCI6ImMwZGIxOGI0NzU1NmFjOTciLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiM2E4N2EzMGVlYmE5ZGJiNTk0M2IyZmNmY2IyMmRmMzEiLCJzb3VyY2VzIjpbNDhdfSx7ImxpbmVJZCI6IjNhMWM5NjJiMDI0ZDg4OWEiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMGJlOTg5MjBhMGU2MzlkZGI0MGU4ZTljYjU2YWIzMmUiLCJzb3VyY2VzIjpbNDldfSx7ImxpbmVJZCI6IjAwNTdmYTFkOGRiMzU5YTYiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMjNjZjJjOWRjODRmNTEyNWQ4MGE0NzJhOWU3ZDhjMDciLCJzb3VyY2VzIjpbNTBdfSx7ImxpbmVJZCI6ImU2OWQ1Zjk3MGI2ZjI4ZmQiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiZTc0YzM3M2JlZTdkNTU0MzE1MmFlYWM3ZjVlMTcyYTMiLCJzb3VyY2VzIjpbNTFdfSx7ImxpbmVJZCI6IjhjNGI3YzVlNzNmOTU3NDkiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMmU5YmU4MTU0OTBjZjc5YThmZTMzZjYwZDNiNGViZDgiLCJzb3VyY2VzIjpbNTJdfSx7ImxpbmVJZCI6IjU3YTgyNGY0MmNjMDgzNDUiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYWJkODBkZDIwOWNlNWZiNWY4NWIwYjIwMjEyMTc0NTgiLCJzb3VyY2VzIjpbNTNdfSx7ImxpbmVJZCI6IjliMzk1YTY2NGY3ZGNjZjAiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYTMzNWIzZDJkOGVmNWJhYzQ2OGUwMjc2YzM4MDg5M2QiLCJzb3VyY2VzIjpbNTRdfSx7ImxpbmVJZCI6ImMxMjM2YzgwNGE4MmFlNmEiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiZTE2NWUyY2FmMGQ0ZDUzNGU1ZDNiYzBlODY5MTU3OGQiLCJzb3VyY2VzIjpbNTVdfSx7ImxpbmVJZCI6IjBjZTI0MWY0ZDA0OTQyNjAiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYWMxOGZlODU0ZThkODk0OWUyYmQzZjM2ZDM4MjYwNDciLCJzb3VyY2VzIjpbNTZdfSx7ImxpbmVJZCI6ImNlNGEzMWNmYTg2NjQxMDAiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiODQ0YjI4NGRlZWYzMDRhMmU1NTQ5YTk1MmFmYWUxZDIiLCJzb3VyY2VzIjpbNTddfSx7ImxpbmVJZCI6IjRkYWE4NTMyNGUwMmI3YWUiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYjYwOGJjN2UzZDNmNzU4N2RkYzg3YjBjMjQ0NTExNTYiLCJzb3VyY2VzIjpbNThdfSx7ImxpbmVJZCI6IjNjMzg2YTkzM2Q1ZmM2ZDEiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYTUyYmZhNjg5MTA0YTcyNWY2NzQzNTIzMTBhOGUwMWYiLCJzb3VyY2VzIjpbNTldfSx7ImxpbmVJZCI6IjI2NzU3OGNmODQ1Y2NiYzAiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMDQzODY3ODk0NzJmYjU2Y2RkZWFmN2M1MjVmZTFlODUiLCJzb3VyY2VzIjpbNjBdfSx7ImxpbmVJZCI6IjAxOTU3MjUyOWY5MzM0M2UiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNzU2MGY3NjRlYTE0NWYwZGJiOTMyOWM3YjM2NDNjNGMiLCJzb3VyY2VzIjpbNjFdfSx7ImxpbmVJZCI6IjA0ODNjMTkwZGZjOTY3YWIiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYTJkMzE5MjE0NDI3ZGU4MWM5NmFmMDI2NmQzNGQyN2QiLCJzb3VyY2VzIjpbNjJdfSx7ImxpbmVJZCI6IjcyZTI5NDlmY2VlYWFlMzIiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMjU1YjVjY2ZmZTgwNzQzYWE0YzI2NGFhMmFkNGM1NDMiLCJzb3VyY2VzIjpbNjNdfSx7ImxpbmVJZCI6ImFhOGU3NmQ4NTNiYmVlYWMiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiZDhlNjAyODNjMjExNGE3ODE4NGY0NWE3OTAxZGU5NzkiLCJzb3VyY2VzIjpbNjRdfSx7ImxpbmVJZCI6IjhhNmQwMTQzZWIyNTc1ZGEiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiM2YyMmMzN2FmOGNjNWI1ZWU1YzMwNDZhZTE3YTMyZjQiLCJzb3VyY2VzIjpbNjVdfSx7ImxpbmVJZCI6ImI0YjY1NThkNzQ2NjZkMDEiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiNmYyNWQ1YjYyYzUzZTU4NWZlNDRlZDY0MTY4NDUyOTIiLCJzb3VyY2VzIjpbNjZdfSx7ImxpbmVJZCI6Ijk4NTViZjZhMWU5NWQ2OTkiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiMDRlMmFkNTkwNzlhMWI0NDg0OTNlOGIyYTQ2MDJjNTQiLCJzb3VyY2VzIjpbNjddfSx7ImxpbmVJZCI6IjEzOTRjMDk3ZjI2ZmIwOTAiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYWQ0NTg3YzMyOTRhZTc1NjJlZmM3OGQ2M2M4NjUyNjUiLCJzb3VyY2VzIjpbNjhdfSx7ImxpbmVJZCI6Ijg3YmVjMzAzZTI5NDAyNDgiLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYTRlMzk1ZDRhY2YxZmMyMTM4YjEzMDcxMzI1OGJmZjIiLCJzb3VyY2VzIjpbNjldfSx7ImxpbmVJZCI6IjEwODhlMjEyOGJhNzYyMzciLCJraW5kIjoiZnJvbS1yZWNvcmRzIiwiZGlnZXN0IjoiYWQ3NmE4NWE4ZWY0N2U3ZWFhZjQ1NmI1Y2RlMDFjOGEiLCJzb3VyY2VzIjpbNzBdfV19.8aqvhvcZbOSdhgdpVrHJrxIWBaJ6IQrRLbqJI3aDIsE"
+  },
+  "empty": {
+    "packId": "52f1b5eb-c6b1-4b79-9104-cd3324c56dbc",
+    "subject": {
+      "kind": "person",
+      "id": "5eed0002-0000-4000-8000-000000030005",
+      "title": "Benedikt Aranda"
+    },
+    "timeFrame": "last-3-months",
+    "roleIds": [
+      "5eed000b-0000-4000-8000-000000000003"
+    ],
+    "status": "ai-draft",
+    "sensitivity": "general",
+    "sections": [
+      {
+        "id": "relationship-history",
+        "lines": [],
+        "noneRecorded": true,
+        "notShown": 0
+      },
+      {
+        "id": "key-contacts",
+        "lines": [],
+        "noneRecorded": true,
+        "notShown": 0
+      },
+      {
+        "id": "current-issues",
+        "lines": [],
+        "noneRecorded": true,
+        "notShown": 0
+      },
+      {
+        "id": "risks",
+        "lines": [],
+        "noneRecorded": true,
+        "notShown": 0
+      },
+      {
+        "id": "approved-positions",
+        "lines": [],
+        "noneRecorded": true,
+        "notShown": 0
+      },
+      {
+        "id": "open-commitments",
+        "lines": [],
+        "noneRecorded": true,
+        "notShown": 0
+      },
+      {
+        "id": "recent-interactions",
+        "lines": [],
+        "noneRecorded": true,
+        "notShown": 0
+      },
+      {
+        "id": "points-to-note",
+        "lines": [],
+        "noneRecorded": true,
+        "notShown": 0
+      }
+    ],
+    "notices": [
+      "ai-unavailable"
+    ],
+    "counts": {
+      "fromRecords": 0,
+      "aiToConfirm": 0
+    },
+    "canMarkReviewed": false,
+    "canExport": false,
+    "offersAiActions": false,
+    "seal": "v1.eyJ2IjoxLCJwYWNrSWQiOiI1MmYxYjVlYi1jNmIxLTRiNzktOTEwNC1jZDMzMjRjNTZkYmMiLCJvaWQiOiIwZTVhMTAwMC0wMDAwLTUwMDAtODAwMC1jNDdmNDZlYmZhZjQiLCJzdWJqZWN0Ijp7ImtpbmQiOiJwZXJzb24iLCJpZCI6IjVlZWQwMDAyLTAwMDAtNDAwMC04MDAwLTAwMDAwMDAzMDAwNSJ9LCJ0aW1lRnJhbWUiOiJsYXN0LTMtbW9udGhzIiwicm9sZUlkcyI6WyI1ZWVkMDAwYi0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDMiXSwiaXNzdWVkQXQiOiIyMDI2LTEyLTE2VDA0OjM2OjEwLjY4NVoiLCJleHBpcmVzQXQiOiIyMDI2LTEyLTE2VDEyOjM2OjEwLjY4NVoiLCJzdGF0dXMiOiJhaS1kcmFmdCIsImFpQXZhaWxhYmxlIjpmYWxzZSwiZHJhd25PbiI6eyJwZXJzb24iOlsiNWVlZDAwMDItMDAwMC00MDAwLTgwMDAtMDAwMDAwMDMwMDA1Il19LCJsaW5lcyI6W119.zckRSv_EkH2ixcr3vyux1fKZ4aBr5jsrSrthSjl2O8Q"
+  }
+}

@@ -156,7 +156,7 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
         {/* F-025: the relationship status is a header fact next to the relationship owner. */}
         {slots.headerMark !== undefined && <p data-testid="organisation-relationship-status">Relationship status: {slots.headerMark(organisation)}</p>}
         <QuickLinkRow
-          recordId={organisation.id} onNextSteps={() => setChosenTab("commitments")}
+          recordId={organisation.id} recordKind="organisation" onNextSteps={() => setChosenTab("commitments")}
           {...(tabs.some((tab) => tab.id === "documents") ? { onDocuments: () => setChosenTab("documents") } : {})}
         />
       </RecordPageHeader>

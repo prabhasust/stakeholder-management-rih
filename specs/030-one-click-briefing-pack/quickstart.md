@@ -16,6 +16,8 @@ npm run start:local        # web app, BFF, every mock (simulated); prints the lo
 
 ## Scenarios
 
+> Implement run, 2026-12-16: scenarios 1, 2, 6, 9 and 10 (the records-only parts) are covered by `tests/e2e/briefing-pack.spec.ts` and the integration tests, which ran. Scenarios 3, 7 and 8 need AI lines, which DEC-F030-03 keeps shut, so they show the interim notice instead (T018 to T020 are blocked). Scenario 5 shows the interim export refusal. Nobody has walked this table by hand.
+
 | # | Do | Expect | Tests |
 |---|---|---|---|
 | 1 | Sign in as the S&E lead test user (Yumi Rowntree). Open the briefing person subject `BRF-PERSON-01` (names: `answer-key/briefing-answer-key.json`). Select **Brief me**, keep the defaults, **Generate** | 8 sections in order; AI lines labelled "AI draft"; citations numbered; Evidence review counts | T-GEN-01, T-GEN-02, T-AI-01 |

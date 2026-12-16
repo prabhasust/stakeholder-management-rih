@@ -21,6 +21,7 @@ import { DocumentSessionProvider } from "../features/documents/document-session-
 import { MigrationSessionProvider } from "../features/migration/migration-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { AccountabilitySessionProvider } from "../features/accountability/accountability-session-provider";
+import { BriefingSessionProvider } from "../features/briefings/briefing-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
@@ -116,9 +117,12 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
                         <MigrationSessionProvider signIn={riskSignIn}>
                           {/* F-035: the activity screens sign in the same way; their client is built when one of them is opened. */}
                           <ActivitySessionProvider signIn={riskSignIn}>
-                            <AdminSessionProvider client={admin}>
-                              <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
-                            </AdminSessionProvider>
+                            {/* F-030: the Briefings screens sign in the same way; their client is built when one of them is opened. */}
+                            <BriefingSessionProvider signIn={riskSignIn}>
+                              <AdminSessionProvider client={admin}>
+                                <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                              </AdminSessionProvider>
+                            </BriefingSessionProvider>
                           </ActivitySessionProvider>
                         </MigrationSessionProvider>
                       </DocumentSessionProvider>

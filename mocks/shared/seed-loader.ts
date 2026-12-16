@@ -12,6 +12,8 @@ export interface MockSeed {
   questionSet?: readonly unknown[];
   /** The assistant mock's scripted capture proposals, one for each known source (F-020, AST-13). */
   captureProposals?: readonly unknown[];
+  /** The assistant mock's scripted briefing lines, one entry for each subject, user, time frame and set of roles (F-030, AST-14). */
+  briefingLines?: readonly unknown[];
   packId?: string;
   packVersion?: string;
   targetSysId?: string;

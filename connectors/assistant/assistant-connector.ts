@@ -15,9 +15,11 @@ import { createPayloadFreeDiagnostic, type ConnectorDiagnostic, type RequestCont
 import { createFailureResult, createSuccessResult, type ConnectorResult } from "../shared/result";
 import { parseRetryAfter, retryConnectorCall } from "../shared/retry";
 import { readCaptureProposal, type CaptureActivity, type CaptureReading as ReaderReading } from "./capture-proposal-reader";
+import { readBriefingLines, type BriefingActivity, type BriefingReading } from "./briefing-lines-reader";
 import { API_VERSION, type ConversationAttempt, type ConversationClient } from "./conversation-client";
 import {
-  CAPTURE_REQUEST_EVENT, captureFieldPaths, loadCaptureContract, loadCaptureInstructionsVersion, mapCitationUrl, type CaptureContract, type VendorContract,
+  BRIEFING_REQUEST_EVENT, CAPTURE_REQUEST_EVENT, captureFieldPaths, loadBriefingContract, loadBriefingInstructionsVersion, loadCaptureContract,
+  loadCaptureInstructionsVersion, mapCitationUrl, type BriefingContract, type CaptureContract, type VendorContract,
 } from "./mapping";
 import {
   ASSISTANT_OPERATIONS, QUESTION_MAX_CHARACTERS, type AskQuestion, type AssistantCallContext, type AssistantFailureCategory,
@@ -45,6 +47,9 @@ export interface AssistantConnectorParts {
    */
   captureContract?: CaptureContract;
   captureInstructionsVersion?: string;
+  /** The briefing lines event's schema file and the version of the briefing instruction file (F-030); read from their files when left out. */
+  briefingContract?: BriefingContract;
+  briefingInstructionsVersion?: string;
   client: ConversationClient;
   /** The names of the extra headers the client sends, so the data-class filter sees them too. */
   extraHeaderNames: readonly string[];
@@ -82,6 +87,9 @@ interface AskReading {
 /** What one capture attempt read: the proposal or its absence. Bad data is thrown, never returned. */
 type CaptureAttemptReading = Exclude<ReaderReading, { kind: "bad_data" }>;
 
+/** What one briefing attempt read: the lines or their absence. Bad data is thrown, never returned. */
+type BriefingAttemptReading = Exclude<BriefingReading, { kind: "bad_data" }>;
+
 /** One attempt's end: what it read, or a failure that is not worth a retry. */
 type AttemptOutcome<Reading> =
   | { kind: "read"; reading: Reading }
@@ -92,10 +100,12 @@ export class AssistantConnector implements AssistantPort {
   private readonly requestLimiter: PerUserRateLimiter;
   private readonly now: () => number;
   private readonly capture: { contract: CaptureContract; instructionsVersion: string };
+  private readonly briefing: { contract: BriefingContract; instructionsVersion: string };
 
   public constructor(private readonly parts: AssistantConnectorParts) {
     const { settings } = parts;
     this.now = parts.now ?? Date.now;
+    this.briefing = { contract: parts.briefingContract ?? loadBriefingContract(), instructionsVersion: parts.briefingInstructionsVersion ?? loadBriefingInstructionsVersion() };
     this.capture = {
       contract: parts.captureContract ?? loadCaptureContract(),
       instructionsVersion: parts.captureInstructionsVersion ?? loadCaptureInstructionsVersion(),
@@ -169,12 +179,32 @@ export class AssistantConnector implements AssistantPort {
   }
 
   /**
-   * F-030 (CR-F030-01): not built yet. Until T017 builds it, the operation refuses every call as `unavailable` and sends
-   * nothing, so no briefing request can reach the assistant by accident (fail closed). The BFF then gives the notice
-   * `ai-unavailable` with "From records" lines (FR-024).
+   * F-030 (CR-F030-01; contracts/assistant-briefing-lines-port.md): the ids of the records the user may open, sent as one
+   * event activity as the signed-in user, and up to 8 proposed lines read back. The same guards as a capture request, in the
+   * same order: only the signed-in user, the request checked against the contract (any name, title or text field is `bad_data`
+   * and nothing is sent), the data-class filter, the user's share of the request limit, the breaker, then F-002's retry. The
+   * reply is read by `briefing-lines-reader.ts`; it never judges a citation (the BFF does, data-model §7).
    */
-  public async proposeBriefingLines(_request: BriefingLinesRequest, _context: AssistantCallContext): Promise<ConnectorResult<BriefingLinesReply>> {
-    return this.failure("proposeBriefingLines", new AssistantCallFailed("unavailable"), Date.now());
+  public async proposeBriefingLines(request: BriefingLinesRequest, context: AssistantCallContext): Promise<ConnectorResult<BriefingLinesReply>> {
+    const startedAt = Date.now();
+    let dropped = { droppedActivityCount: 0, droppedPartCount: 0 };
+    let attempts = 0;
+    let result: ConnectorResult<BriefingLinesReply>;
+    try {
+      if (context.identity.kind !== "signed-in") throw new AssistantCallFailed("forbidden");
+      const value = this.briefingRequestValue(request);
+      this.checkBriefingDataClasses(value, request.requestIdentifier);
+      this.takeTurn(context.identity.reference);
+
+      const attempt: ConversationAttempt = { userToken: context.userToken, requestIdentifier: request.requestIdentifier };
+      const reading = await this.withRetryAndBreaker(() => this.proposeBriefingOnce(attempt, value), () => { attempts += 1; });
+      dropped = { droppedActivityCount: reading.droppedActivityCount, droppedPartCount: reading.kind === "lines" ? reading.droppedPartCount : 0 };
+      result = createSuccessResult({ operation: "proposeBriefingLines", value: reading, durationMilliseconds: Date.now() - startedAt, retryCount: Math.max(0, attempts - 1) });
+    } catch (error) {
+      result = this.failure("proposeBriefingLines", error, startedAt, Math.max(0, attempts - 1));
+    }
+    this.report("proposeBriefingLines", result, startedAt, { ...context.requestContext, requestIdentifier: request.requestIdentifier }, dropped);
+    return result;
   }
 
   /** The user's share of the request limit, then the breaker (FR-013). Either one refuses with no call. */
@@ -246,6 +276,19 @@ export class AssistantConnector implements AssistantPort {
     return reading;
   }
 
+  /** One briefing attempt: a new conversation, the request event, and the whole reply read. Throws AssistantCallFailed. */
+  private async proposeBriefingOnce(attempt: ConversationAttempt, value: Record<string, unknown>): Promise<BriefingAttemptReading> {
+    const sendEvent = this.parts.client.sendEventInConversation;
+    if (!sendEvent) throw new AssistantCallFailed("unavailable");
+    const conversationId = await this.startConversation(attempt);
+    const answered = await sendEvent.call(this.parts.client, attempt, conversationId, { name: BRIEFING_REQUEST_EVENT, value });
+    const parsed = parseActivityStream(this.bodyOf(answered), this.parts.contract.contract);
+    if (parsed.kind === "bad_data") throw new AssistantCallFailed("bad_data");
+    const reading = readBriefingLines(parsed.activities as BriefingActivity[], this.briefing.contract);
+    if (reading.kind === "bad_data") throw new AssistantCallFailed("bad_data");
+    return reading;
+  }
+
   /** What F-002's retry gave up with: the last retried failure, its own time-out, or `throttled` past the budget. */
   private failedFromRetry(thrown: unknown): AssistantCallFailed {
     if (thrown instanceof AssistantCallFailed) return thrown;
@@ -297,6 +340,16 @@ export class AssistantConnector implements AssistantPort {
     }, { ...this.parts.contract.outgoingDataClasses, ...this.capture.contract.requestClasses });
   }
 
+  /** The same filter for a briefing lines request (F-030): the fixed fields, the event's name, and each field of the value by its path. */
+  private checkBriefingDataClasses(value: Record<string, unknown>, requestIdentifier: string): void {
+    this.refuseUnapproved({
+      ...this.fixedOutgoingFields(requestIdentifier),
+      "activity.type": "event",
+      "activity.name": BRIEFING_REQUEST_EVENT,
+      ...Object.fromEntries(captureFieldPaths(value).map((path) => [path, "request value"])),
+    }, { ...this.parts.contract.outgoingDataClasses, ...this.briefing.contract.requestClasses });
+  }
+
   /** The fields every call of a conversation carries, whatever it asks (path, query, headers, start body). */
   private fixedOutgoingFields(requestIdentifier: string): Record<string, unknown> {
     return {
@@ -328,6 +381,17 @@ export class AssistantConnector implements AssistantPort {
   private captureRequestValue(request: CaptureProposalRequest): Record<string, unknown> {
     const value = { ...request, instructionsVersion: this.capture.instructionsVersion };
     if (this.capture.contract.validateRequest(value).length > 0) throw new AssistantCallFailed("bad_data");
+    return value;
+  }
+
+  /**
+   * The request as the event's value: what the caller gave with the instruction file's version added (a version the caller put
+   * in is replaced, NFR-AI-10), checked against the contract. Any undeclared field, a missing or empty candidate list, or a
+   * value beyond its limits is `bad_data` and nothing is sent (FR-023, ADR-F030-02: ids only).
+   */
+  private briefingRequestValue(request: BriefingLinesRequest): Record<string, unknown> {
+    const value = { ...request, instructionsVersion: this.briefing.instructionsVersion };
+    if (this.briefing.contract.validateRequest(value).length > 0) throw new AssistantCallFailed("bad_data");
     return value;
   }
 

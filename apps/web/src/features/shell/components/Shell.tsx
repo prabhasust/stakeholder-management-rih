@@ -23,6 +23,7 @@ import "../../activity/activity-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
 import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
+import { registerBriefingPages } from "../../briefings/briefing-registrations";
 import { registerAdminPages } from "../../admin/admin-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
@@ -149,6 +150,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-026 (FR-011): the accountability page, registered the same way.
   useState(registerAccountabilityPages);
   useEffect(() => registerAccountabilityPages(), []);
+  // F-030 (CR-F030-05): the Briefings page and the pack pages under it, registered the same way.
+  useState(registerBriefingPages);
+  useEffect(() => registerBriefingPages(), []);
   // F-027 (CR-F027-04): the Dashboards page, registered the same way.
   useState(registerDashboardsPage);
   useEffect(() => registerDashboardsPage(), []);

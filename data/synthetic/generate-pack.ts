@@ -626,7 +626,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   for (const person of briefingLayout.persons) {
     if (matchAgainstList(person.name, list.entries, briefingScreeningResources) !== null) throw new NameScreeningError(`briefing-person-matches-list ${person.key}`);
   }
-  const briefingKey = createBriefingAnswerKey({ packVersion: config.packVersion, calendarAnchorT: config.calendarAnchorT, layout: briefingLayout, users: access.seededHubUsers });
+  // The calendar opt-in mark is put on the seeded users only at the end of the run (F-017), but a meeting's access in this key depends on it, so
+  // the key is given the users with the same mark.
+  const briefingOptIn = calendarOptInOf(access.seededHubUsers);
+  const briefingUsers = access.seededHubUsers.map((user) => (briefingOptIn.has(user.hubUserId) ? { ...user, calendarOptIn: briefingOptIn.get(user.hubUserId) } : user));
+  const briefingKey = createBriefingAnswerKey({ packVersion: config.packVersion, calendarAnchorT: config.calendarAnchorT, layout: briefingLayout, users: briefingUsers });
   const briefingItems = briefingItemsOf(briefingLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const briefingGenerationLog: BriefingGenerationLog = {
     packVersion: config.packVersion,

@@ -7542,7 +7542,7 @@ values) and reads of the suggestion table with its `suggestedPerson` column. Res
 nothing partial and no lost change (`role-lens-door-faults.test.ts`); a change set that fails leaves no link and every suggestion pending; a reply lost after
 the store applied gives `outcome_unknown`.
 
-## 31. F-030 briefing pack (proposal, plan stage)
+## 31. F-030 briefing pack (built in simulated mode except the AI lines, which DEC-F030-03 keeps shut; awaiting G5)
 
 **Proposal (G3).** Source: `specs/030-one-click-briefing-pack/plan.md`, ADR-F030-01 to ADR-F030-04. Everything runs in simulated mode; nothing is deployed.
 
@@ -7595,6 +7595,11 @@ Failure paths:
 - subject hidden or missing -> 404 not_found (same reply); nothing else read
 - records store down -> 503 unavailable; nothing partial
 - assistant down / slow / throttled / bad data -> 200 with "From records" lines incl. history (FR-037), notice ai-unavailable
+- CON-11 retry (E12-6): one attempt, then ONE retry in a new conversation only for a time-out, 429, 502, 503 or 504,
+  all inside the 28 s budget (F-002's retry and breaker); a 429 whose Retry-After is longer than the budget is not
+  waited for -> `throttled` at once; retries exhausted or breaker open -> notice ai-unavailable, "From records" lines only
+- CON-11 sign-in (E12-6): the assistant answers 401 or 403 (user token refused or expired) -> no retry, `unauthorised`
+  or `forbidden` -> 200 with "From records" lines, notice ai-unavailable (never a hub 401 or 403); no AI line, no log row
 - a citation denied -> whole line dropped; AI query entry denied (permissionTest=failed) -> SYS-011 alert
 - a source more restricted than the target -> line left out before any log row; notice ai-lines-left-out
 - log writer refuses -> line not shown; access log not writable -> 503 log_unavailable

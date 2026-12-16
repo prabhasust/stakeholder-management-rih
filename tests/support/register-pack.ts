@@ -1,7 +1,7 @@
 // F-014 T013 (TS-37, TS-38): reads the generated pack, the seeds, the register plan and the register answer key, and
 // answers the questions the pack tests ask of them (which rows are the register's, who may see a row, the hierarchy).
 // Test-only: nothing here is loaded by the hub or a mock.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 
 export type Row = Record<string, unknown>;
 export type Sensitivity = "general" | "sensitive" | "restricted";
@@ -55,7 +55,18 @@ export const PATHS = {
 } as const;
 
 export const packVersion = (): string => readJson<{ packVersion: string }>(PATHS.packConfig).packVersion;
-export const recordsSeed = () => readJson<{ packVersion: string; records: SeedRecord[] }>(PATHS.recordsSeed);
+type RecordsSeed = { packVersion: string; records: SeedRecord[] };
+let recordsSeedCache: { key: string; seed: RecordsSeed } | undefined;
+/**
+ * The records seed is large and tests ask for it thousands of times, so it is parsed once and kept until the file changes
+ * (size and modified time are the key). Callers read it; none changes it.
+ */
+export const recordsSeed = (): RecordsSeed => {
+  const file = statSync(PATHS.recordsSeed);
+  const key = `${file.size}:${file.mtimeMs}`;
+  if (recordsSeedCache?.key !== key) recordsSeedCache = { key, seed: readJson<RecordsSeed>(PATHS.recordsSeed) };
+  return recordsSeedCache.seed;
+};
 export const identitySeed = () => readJson<{ packVersion: string; records: Array<SeedRecord & { itemKind: string; accountKind?: string; tenantKey?: string }> }>(PATHS.identitySeed);
 export const organisationReference = () => readJson<OrganisationReference[]>(PATHS.organisations);
 export const castPlan = () => readJson<CastPlanEntry[]>(PATHS.castPlan);

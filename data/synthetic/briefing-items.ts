@@ -85,7 +85,8 @@ function meetingItems(layout: BriefingLayout): PackItem[] {
     const form = addSimulatedMarking("meeting", calendarForm(meeting.subject, meeting.organiserCast, meeting.attendees.map((attendee) => attendee.cast), `A synthetic meeting for the briefing cases: ${meeting.subject}.`, { addresses }));
     return {
       itemId: meeting.itemId, kind: "meeting", scope: "network", sensitivity: "general", dataClass: "general", realInterfaceForm: form, mockSeedForm: form, simulatedMarking: true, sentiment: null,
-      rebasingRuleId: "rebasing-t", dateOffsetDays: meeting.daysBeforeT, seedTargets: [CALENDAR_TARGET], permittedViewers: ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"],
+      // `daysBeforeT` is negative for a meeting after T; the seed's day offset runs the other way (as `placementOf` does for records).
+      rebasingRuleId: "rebasing-t", dateOffsetDays: -meeting.daysBeforeT, seedTargets: [CALENDAR_TARGET], permittedViewers: ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"],
     } satisfies PackItem;
   });
 }

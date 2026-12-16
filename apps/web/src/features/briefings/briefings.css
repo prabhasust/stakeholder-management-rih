@@ -1,0 +1,43 @@
+/*
+ * The look of the Briefings screens (F-030 T033; contracts/briefing-page-ui.md). Tokens only (NFR-UX-07): every colour, length and
+ * duration comes from the theme, so a second brand reaches these screens with no code change. The three-column layout starts at 1200 pixels;
+ * below it the document comes first (FS section 9.7). The label words ("From records", "AI draft") carry the meaning, never colour alone.
+ */
+.briefing-page { display: flex; flex-direction: column; gap: var(--space-2); }
+.briefing-muted { color: var(--component-text-muted); }
+.briefing-header { display: flex; flex-direction: column; gap: var(--space-1); }
+.briefing-title { margin: 0; font-family: var(--font-serif, serif); }
+.briefing-header-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
+.briefing-export { position: relative; display: inline-flex; gap: var(--space-1); }
+.briefing-export-menu { display: inline-flex; gap: var(--space-1); }
+
+.briefing-layout { display: flex; flex-direction: column; gap: var(--space-2); }
+.briefing-layout-wide { display: grid; grid-template-columns: calc(var(--space-unit) * 28) minmax(0, 1fr) calc(var(--space-unit) * 36); align-items: start; }
+.briefing-left, .briefing-right { position: sticky; top: var(--space-2); }
+
+.briefing-document { min-width: 0; padding: var(--space-3); background: var(--color-surface); border-radius: var(--radius-small); }
+.briefing-subject { font-family: var(--font-serif, serif); margin-top: 0; }
+.briefing-section { margin-bottom: var(--space-3); }
+.briefing-lines { margin: 0; padding: 0; list-style: none; }
+.briefing-line { padding: var(--space-1) 0; }
+.briefing-line-label { color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.briefing-unverified, .briefing-point { font-weight: var(--component-type-label-weight); }
+.briefing-none, .briefing-not-shown { color: var(--component-text-muted); }
+.briefing-line-editing textarea { width: 100%; }
+.briefing-line-actions { display: flex; gap: var(--space-1); margin-top: var(--space-1); }
+
+.briefing-table { width: 100%; border-collapse: collapse; }
+.briefing-table th, .briefing-table td { padding: var(--space-1); text-align: left; vertical-align: top; }
+.briefing-table-caption { text-align: left; color: var(--component-text-muted); }
+
+.briefing-notices { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); }
+.briefing-side section { margin-bottom: var(--space-2); padding: var(--space-2); background: var(--color-surface); border-radius: var(--radius-small); }
+.briefing-count { min-height: var(--density-control); color: var(--component-link-text); background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
+.briefing-count:disabled { color: var(--component-text-muted); text-decoration: none; cursor: default; }
+
+.briefing-filters { display: flex; flex-direction: column; gap: var(--space-2); max-width: calc(var(--space-unit) * 60); }
+.briefing-filter { display: flex; flex-direction: column; gap: var(--space-1); }
+.briefing-filter label { display: flex; gap: var(--space-1); align-items: center; }
+.briefing-search { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: flex-end; }
+.briefing-choices { margin: 0; padding: 0; list-style: none; }
+.briefing-choices li { padding: var(--space-1) 0; }

@@ -24,6 +24,8 @@ const EVERY_KIND = {
   source_throttled: true,
   // F-020 CR-F020-02 (c): sentiment cannot be switched on outside a simulation.
   privacy_sign_off_required: true,
+  // F-030: the briefing seal and export refusals.
+  export_not_allowed: true, seal_not_valid: true, seal_not_yours: true, not_ready: true, not_reviewed: true, too_large: true,
 } satisfies Record<ProblemKind, true>;
 
 interface CapturedReply {
@@ -70,9 +72,19 @@ describe("TS-38 outcome_unknown has its own problem type", () => {
   });
 });
 
+// F-030's six kinds are typed by F-030's own contract (contracts/briefing-bff.openapi.yaml, Problem). F-006's contract is not
+// changed by F-030: its shared list stays as approved, and these kinds are checked against the contract that declares them.
+const BRIEFING_KINDS: readonly ProblemKind[] = ["export_not_allowed", "seal_not_valid", "seal_not_yours", "not_ready", "not_reviewed", "too_large"];
+const validateBriefingProblem = compileOpenApiSchema(loadOpenApi("briefing-bff.openapi.yaml", "specs/030-one-click-briefing-pack/contracts"), "Problem");
+
 describe("RDC-07 every problem kind the backend sends is on F-006's shared list", () => {
-  it.each(Object.keys(EVERY_KIND) as ProblemKind[])("fr_030 %s validates against F-006's Problem schema", (kind) => {
+  it.each((Object.keys(EVERY_KIND) as ProblemKind[]).filter((kind) => !BRIEFING_KINDS.includes(kind)))("fr_030 %s validates against F-006's Problem schema", (kind) => {
     const body = replyFor(kind).body;
     expect(validateProblem(body), JSON.stringify(validateProblem.errors)).toBe(true);
+  });
+
+  it.each(BRIEFING_KINDS)("F-030 %s validates against F-030's Problem schema", (kind) => {
+    const body = replyFor(kind).body;
+    expect(validateBriefingProblem(body), JSON.stringify(validateBriefingProblem.errors)).toBe(true);
   });
 });

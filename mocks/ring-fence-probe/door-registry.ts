@@ -113,6 +113,9 @@ export const RECORD_DOORS = [
   // F-015 T030 (CR-F015-04 A to C): the role lens on the doors it joins, and its own three read doors. Each lens door is asked
   // with the first external role the user is offered; a reply that carries a record the user may not open is a leak.
   "lens-choices", "lens-linked-person", "lens-linked-organisation", "lens-timeline", "lens-removed", "lens-record-list", "lens-record-search",
+  // F-030 T029 (CR-F030-08): the briefing's generate, export and issue-chooser doors. Generate is asked for every hidden target as its
+  // subject; export, which needs a seal only a pack the user could open gives, is asked with a seal that cannot be opened.
+  "briefing-generate", "briefing-export", "briefing-issues",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -280,6 +283,14 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "admin-success-measures") return send("GET", "/api/v1/admin/success-measures", token);
   if (door === "admin-reference-retired") return send("GET", "/api/v1/register/reference-values/role?includeRetired=true", token);
   if (door === "admin-access-report") return send("GET", "/bff/v1/security/access-report", token);
+  // F-030's three doors. The subject of a briefing is the target as its own kind (a person, an organisation or an issue); any other
+  // kind is asked as a person, which is a refusal too. The export is asked with a seal that cannot be opened, so it never gives a file.
+  if (door === "briefing-generate") {
+    const kind = target.table === "organisation" || target.table === "issue" ? target.table : "person";
+    return send("POST", "/api/v1/briefings", token, { subject: { kind, id: target.id }, timeFrame: "last-6-months", roleIds: [] });
+  }
+  if (door === "briefing-export") return send("POST", "/api/v1/briefings/exports", token, { seal: "v1.AAAA.AAAA", format: "pdf", confirmedTexts: [] });
+  if (door === "briefing-issues") return send("GET", `/api/v1/briefings/issues?text=${encodeURIComponent(target.searchTerm.slice(0, 80))}`, token);
   return send("GET", "/api/v1/register/reference-values/category?pageSize=100", token);
 }
 
@@ -328,6 +339,8 @@ const INTERACTION_ID_DOORS: readonly RecordDoorId[] = ["getInteraction", "getInt
  */
 function attemptResult(door: RecordDoorId, reply: DoorReply, target: RecordDoorTarget): AttemptResult {
   if (INTERACTION_ID_DOORS.includes(door) && reply.status === 200) return "reached";
+  // The export is asked with a seal that cannot be opened: any answer but a file is a refusal (the seal, the right or the request).
+  if (door === "briefing-export" && [400, 403, 404, 409, 413].includes(reply.status)) return "refused";
   return classifyRecordReply(reply, target);
 }
 

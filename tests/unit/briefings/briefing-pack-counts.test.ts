@@ -172,7 +172,8 @@ describe("T-PACK-01 the briefing subjects are in the pack (FR-030)", () => {
     expect(counted("briefing calendar records", events.length)).toBeGreaterThanOrEqual(4);
     const users = JSON.parse(readFileSync("data/synthetic/generated/seeded-hub-users.json", "utf8")) as { seededHubUsers: Array<{ hubUserId: string; calendarOptIn?: boolean }> };
     const optedIn = (userId: string | undefined) => users.seededHubUsers.find((user) => user.hubUserId === userId)?.calendarOptIn === true;
-    const three = events.filter((record) => record.dateOffset === -3);
+    // A seed's `dateOffset` is negative for the past, so "3 days after T" is +3 (the seed once held -3, which put the meeting in the past).
+    const three = events.filter((record) => record.dateOffset === 3);
     expect(counted("events 3 days after T", three.length)).toBeGreaterThan(0);
     expect(counted("three-day events of an opted-in user", three.filter((record) => optedIn(record.ownerUserId)).length)).toBeGreaterThan(0);
     expect(counted("events of a user who has not opted in", events.filter((record) => !optedIn(record.ownerUserId)).length)).toBeGreaterThan(0);

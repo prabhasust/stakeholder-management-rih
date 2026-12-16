@@ -82,7 +82,9 @@ export interface KeyEntry {
 }
 export interface BriefingAnswerKey { packVersion: string; calendarAnchorT: string; counts: Record<string, number>; entries: KeyEntry[] }
 
-export const briefingKey = (): BriefingAnswerKey => JSON.parse(readFileSync(BRIEFING_KEY_PATH, "utf8")) as BriefingAnswerKey;
+// Read once: a test may keep an entry as a map key and find it again through another call.
+let loadedKey: BriefingAnswerKey | undefined;
+export const briefingKey = (): BriefingAnswerKey => (loadedKey ??= JSON.parse(readFileSync(BRIEFING_KEY_PATH, "utf8")) as BriefingAnswerKey);
 
 /** The assistant seed's briefing lines block (sys-009). */
 export interface BriefingSeedEntry { subjectKey: string; subjectKind: string; subjectId: string; userAlias: string; timeFrame: string; roleIds: string[]; lines: Array<{ lineType: string; text: string; citations: string[] }> }

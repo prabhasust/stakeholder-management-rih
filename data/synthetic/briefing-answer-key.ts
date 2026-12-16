@@ -207,7 +207,9 @@ export function createBriefingAnswerKey(inputs: BriefingAnswerKeyInputs): Briefi
     const keyContactLine = (person: LaidPerson): KeyLine | undefined => {
       const links = reader.linksOf(person.id);
       if (roleIds.length > 0 && !links.some((link) => roleIds.includes(link.roleId))) return undefined;
-      const newestPerRole = [...new Map([...links].sort((first, second) => byText(second.date, first.date) || second.number - first.number).map((link) => [link.roleId, link] as const)).values()];
+      // Newest first, then the first link of each role: a Map built from the list would keep the oldest link of a role instead.
+      const newestFirst = [...links].sort((first, second) => byText(second.date, first.date) || second.number - first.number);
+      const newestPerRole = newestFirst.filter((link, at) => newestFirst.findIndex((other) => other.roleId === link.roleId) === at);
       return { templateId: "KC-PERSON", kind: "from-records", sourceIds: [person.id, ...newestPerRole.slice(0, CITATION_CAP - 1).map((link) => link.id)], ...(person.verified ? {} : { marker: "unverified" as const }) };
     };
     const ownerLines = (stakeholderId: string): KeyLine[] => assignmentsOfStakeholder(stakeholderId)
@@ -436,7 +438,9 @@ export function createBriefingAnswerKey(inputs: BriefingAnswerKeyInputs): Briefi
     const place: Placed = matched[0] ? { scope: matched[0].scope, sensitivity: matched[0].sensitivity, ownerId: matched[0].ownerId } : { scope: "network", sensitivity: "general", ownerId: meeting.ownerUserId };
     const subject: Subject = { subjectKey: meeting.subjectKey, kind: "meeting", subjectId: meeting.subjectId, place, personIds: matched.map((person) => person.id), rootId: meeting.eventId, matched: matched.length, invited: meeting.attendees.length };
     subjects.push({ subjectKey: meeting.subjectKey, subjectKind: "meeting", subjectId: meeting.subjectId });
-    const access: KeyEntry["access"] = owner.calendarOptIn === true ? (matched.length > 0 ? "ok" : "no-match") : "not-opted-in";
+    // A meeting none of whose invitees match a person is still a pack: every section says "None recorded" and the invitees left out are
+    // said once (Story 2 scenario 4), so it is "ok" here and its sections are empty because no person is matched.
+    const access: KeyEntry["access"] = owner.calendarOptIn === true ? "ok" : "not-opted-in";
     for (const [filterCase, frame] of frames(planned.nonDefault)) entries.push(entryOf(subject, meeting.ownerUserKey, meeting.ownerUserId, filterCase, frame, true, access));
   }
 

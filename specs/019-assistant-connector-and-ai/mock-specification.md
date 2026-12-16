@@ -43,7 +43,7 @@ The real assistant sends no change notifications to the hub; the mock sends none
 
 ## What it leaves out (SIM-M365-05; stated in its description)
 
-The real agent's judgement of what is off-topic; generative answers and answer quality; real permission trimming and column security; in-region processing; conversation state beyond one question; topics, knowledge configuration, authentication flows of the real service, and its usage metering.
+The real agent's judgement of what is off-topic; generative answers and answer quality; real permission trimming and column security; in-region processing; conversation state beyond one question; topics, knowledge configuration, authentication flows of the real service, and its usage metering; the real agent's judgement of what a briefing line may say and cite: each set of briefing lines is scripted from the answer key, and the mock removes citations only by the request's candidate list.
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
