@@ -1,0 +1,9 @@
+generationId: GEN-009-R24
+outcome: approved
+seedSha256: bbacbe6a991cd639c57dcc5406a42705e504b7f995404cecdccb2a574b19a236
+feature: 009-joiners-movers-and-leavers
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the synthetic directory change records (FR-019, FR-020), under WVR-001"
+date: "2026-12-16"
+checked: "Regeneration for pack 2.31.0 for F-031 (T030, data quality and stewardship). seeds/sys-001-changes.json holds the 14 earlier planned directory changes (CHG-SIM-001 to CHG-SIM-014), unchanged from GEN-009-R23, plus three new synthetic changes the approved F-031 tasks plan: CHG-SIM-015 (leaver, account disabled and three group memberships removed), CHG-SIM-016 (mover, group memberships changed) and CHG-SIM-017 (the CHG-SIM-015 person re-enabled a day later, memberships added back). Every id is a synthetic directory object or group id (0e5a1000-...); no names, email addresses or real identifiers. packVersion 2.30.0 to 2.31.0. Not cleared for a client showcase (manifest decision 5)."
