@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RecordsProblem } from "../../../shared/records/records-client";
 import type { BriefingClient, BriefingPack, GenerateInput } from "../api/briefing-client";
+import { keepAiWords } from "./keep-ai-words";
 
 export type PackState =
   | { phase: "idle" }
@@ -76,7 +77,7 @@ export function useBriefingPack(client: BriefingClient): UseBriefingPack {
     setActionFailure(undefined);
     try {
       const next = await run(current.pack);
-      if (next !== undefined) setState({ phase: "ready", pack: next, generatedAt: current.generatedAt });
+      if (next !== undefined) setState({ phase: "ready", pack: keepAiWords(current.pack, next), generatedAt: current.generatedAt });
     } catch (error) {
       setActionFailure({ problem: asProblem(error) });
     } finally {

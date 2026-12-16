@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { briefingKey, briefingPlan, briefingSeed, counted, rowsIn, type KeyEntry } from "../support/briefing-pack";
 import { generate, packOf, readableRecordEntries, recordEntries, replySourcesOf, tokenOf, type PackReply } from "../support/briefing-doors";
+import { setAiSwitch } from "../helpers/ai-capture-door";
 import { callBackend } from "../helpers/record-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 
@@ -19,6 +20,9 @@ const keyOf = (entry: KeyEntry) => `${entry.subjectKey}/${entry.userKey}/${entry
 
 beforeAll(async () => {
   system = await startSystem({ write: () => undefined });
+  // This file compares the "From records" pack with the key, so the AI switch is off here. The AI lines have their own files
+  // (briefing-ai-lines, briefing-ai-faults, briefing-history-causes).
+  expect((await setAiSwitch(system, false)).status).toBe(200);
   for (const entry of readableRecordEntries()) {
     if (!tokens.has(entry.userKey)) tokens.set(entry.userKey, await tokenOf(system, entry.userKey));
     const reply = await generate(system, tokens.get(entry.userKey)!, entry);
@@ -59,7 +63,8 @@ describe("T-GEN-02 every subject, user and filter case equals the key", () => {
           .toEqual(keySection.lines.map((line) => lineIdOf(keySection.id, line.templateId, line.sourceIds)));
         linesChecked += section.lines.length;
       }
-      expect(pack.notices.sort(), keyOf(entry)).toEqual([...entry.interimNotices].sort());
+      // With the switch off, a person who is offered AI lines is told it is off; anyone else gets the key's notices as they are.
+      expect(pack.notices.sort(), keyOf(entry)).toEqual([...entry.notices, ...(entry.aiOffered ? ["ai-switched-off"] : [])].sort());
     }
     expect(counted("lines checked", linesChecked)).toBeGreaterThan(200);
   });
@@ -242,10 +247,10 @@ describe("T-REV-03 and T-FENCE: generate keeps nothing", () => {
     }
   });
 
-  it("export is allowed or refused as the key says, and AI actions are never offered while the interim gate is shut", () => {
+  it("export is allowed or refused as the key says, and the review and AI actions are offered only to a person who holds the create right", () => {
     for (const [entry, pack] of replies) {
       expect(pack.canExport, keyOf(entry)).toBe(entry.export === "allowed");
-      expect(pack.offersAiActions).toBe(false);
+      expect(pack.offersAiActions, keyOf(entry)).toBe(entry.aiOffered);
     }
   });
 });

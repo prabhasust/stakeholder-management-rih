@@ -4,13 +4,20 @@
 import { createRegisterReader, type RegisterReader } from "../register/register-reads";
 import type { RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices } from "../api/register-door-call";
 import type { ConnectorMode } from "../../../../connectors/shared/types";
+import type { SecurityEventOutbox } from "../../../../packages/security-domain/src/ports";
+import type { AssistantServices } from "../assistant/ask-route";
 import { CAPS } from "./caps";
 
 export type BriefingOperation = "generateBriefing" | "actOnAiLine" | "markBriefingReviewed" | "exportBriefing" | "listBriefingMeetings" | "listBriefingIssues";
 
 export interface BriefingRoute { operation: BriefingOperation }
 /** The register's services, and the mode the hub runs in, so an export says "SIMULATED DATA" outside a live system (SIM-DAT-09). */
-export type BriefingDoorServices = RegisterDoorServices & { connectorMode?: ConnectorMode; calendarMatchingSwitchedOn?: boolean; meetingSubjectsSwitchedOn?: boolean };
+export type BriefingDoorServices = RegisterDoorServices & {
+  connectorMode?: ConnectorMode; calendarMatchingSwitchedOn?: boolean;
+  /** The assistant (CON-11) and F-008's event outbox, for the AI lines. Without either, no call is made and the pack says AI is unavailable. */
+  ai?: { assistant: AssistantServices };
+  securityEvents?: SecurityEventOutbox;
+};
 /** A file to send as it is: its bytes and its headers (content type, file name, no-store, marking). */
 export interface BriefingFileOutcome { kind: "file"; bytes: Buffer; headers: Record<string, string> }
 export type BriefingDoorOutcome = RegisterDoorOutcome | BriefingFileOutcome;

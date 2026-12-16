@@ -16,7 +16,7 @@ npm run start:local        # web app, BFF, every mock (simulated); prints the lo
 
 ## Scenarios
 
-> Implement run, 2026-12-16: scenarios 1, 2, 6, 9 and 10 (the records-only parts) are covered by `tests/e2e/briefing-pack.spec.ts` and the integration tests, which ran. Scenarios 3, 7 and 8 need AI lines, which DEC-F030-03 keeps shut, so they show the interim notice instead (T018 to T020 are blocked). Scenario 5 shows the interim export refusal. Nobody has walked this table by hand.
+> Implement run, 2026-12-16: scenarios 1, 2, 6, 9 and 10 (the records-only parts) are covered by `tests/e2e/briefing-pack.spec.ts` and the integration tests, which ran. Scenarios 3, 7 and 8 need AI lines, now built (T018 to T020); the integration tests `briefing-ai-lines` and `briefing-ai-faults` cover them on the mocks (Inferred equivalence to a hand walk). Scenario 5 shows the export refusal. Nobody has walked this table by hand.
 
 | # | Do | Expect | Tests |
 |---|---|---|---|
@@ -28,7 +28,7 @@ npm run start:local        # web app, BFF, every mock (simulated); prints the lo
 | 6 | Sign in as the executive (Satoshi Charlton) | Records-only pack; "From records" history; no Confirm, Mark reviewed or Export | T-HIST-01, T-UI-07 |
 | 7 | Switch the assistant mock to `down` (scenario engine `fault.set`); brief again | "AI summaries are not available right now…"; "From records" history | T-FLT-01 |
 | 8 | Brief on `BRF-GENERAL-01` as Fiona Macrae | The summary citing the Sensitive interaction is left out, with its notice; no AI Suggestion row holds that interaction's id | T-AI-05 |
-| 9 | Open **Briefings** | The issue chooser; no meetings section (F-030's meeting switch is off, OI-F030-MEETING-BODY; no calendar read) | T-MEET-01, T-UI-06 |
+| 9 | Open **Briefings** | The issue chooser; no meetings section while F-018's calendar switch is off or the user has not opted in (no calendar read); otherwise the user's own meetings, read without any event body (CR-F017-BRIEF) | T-MEET-01, T-UI-06 |
 | 10 | As a hub administrator (Thuy Feng) | No Briefings item and no **Brief me**; direct calls give 403 | T-FENCE-04 |
 
 ## Run the checks

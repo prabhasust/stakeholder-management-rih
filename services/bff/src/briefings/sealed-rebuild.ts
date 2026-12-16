@@ -4,7 +4,8 @@
 import { logRefusal } from "../access/refusal-log";
 import type { UserAccess } from "../../../../packages/access-model";
 import type { RegisterReader } from "../register/register-reads";
-import { aiNoticesOf } from "./ai-lines";
+import { rebuildAiLines } from "./ai-line-rebuild";
+import { aiNoticesOf, withAiLines } from "./ai-lines";
 import type { PackNotice } from "./briefing-messages";
 import { notAllowed, notFound, sealProblemOf, type BriefingDoorCall, type BriefingDoorOutcome, type BriefingDoorServices } from "./briefing-doors";
 import { firstUnexportable, holdsCreateGrant } from "./create-right";
@@ -13,7 +14,7 @@ import { readMeetingPackInputs, readPackInputs, TIME_FRAMES, type PackInputs, ty
 import { packViewOf, type BriefingPackView } from "./pack-view";
 import type { Source } from "./pack-types";
 import { processSealer } from "./process-sealer";
-import { SealRefused, type SealPayload } from "./seal";
+import { SealRefused, type SealLine, type SealPayload } from "./seal";
 import { holdsBusinessRole } from "../admin/usage-marks";
 
 export interface OpenedSeal { sealed: SealPayload }
@@ -40,8 +41,10 @@ export async function openSealOf(
 
 /** The pack as the seal describes it, rebuilt from the records now; undefined when the subject can no longer be opened. */
 export async function rebuildSealed(
-  reader: RegisterReader, user: UserAccess, sealed: SealPayload, now: Date, review: { reviewedBy: string; reviewedOn: string }, setting: "on" | "off",
+  reader: RegisterReader, user: UserAccess, sealed: SealPayload, now: Date, review: { reviewedBy?: string; reviewedOn?: string }, setting: "on" | "off",
   door: { services: BriefingDoorServices; call: BriefingDoorCall },
+  /** The words of an AI line when the request brings them (an edit, or the confirmed texts of an export); a line with none keeps the placeholder. */
+  textOf: (line: SealLine) => string | undefined = () => undefined,
 ): Promise<{ view: BriefingPackView; sources: Source[] } | BriefingDoorOutcome> {
   const kind = sealed.subject.kind;
   const timeFrame = TIME_FRAMES.find((candidate) => candidate === sealed.timeFrame) as TimeFrame;
@@ -62,9 +65,13 @@ export async function rebuildSealed(
   if (inputs === undefined) return notFound;
 
   const mayCreate = holdsCreateGrant(user, inputs.subjectSource.scope);
-  const notices = [...aiNoticesOf(mayCreate, setting), ...meetingNotices];
+  const ai = await rebuildAiLines(door.services, door.call, reader, sealed, textOf);
+  if (ai.logFailed) return { kind: "problem", problem: { kind: "unavailable" } };
+  // The pack as the seal has it: its AI lines (those whose sources still pass) in place of, or after, the lines from records.
+  const lines = withAiLines(inputs.lines, ai.lines, ai.heldSummary);
+  const notices: PackNotice[] = [...aiNoticesOf(mayCreate, setting), ...meetingNotices, ...(ai.droppedAny ? ["lines-dropped-access" as const] : [])];
   const sources: Source[] = [];
-  const view = packViewOf(processSealer(), inputs.lines, {
+  const view = packViewOf(processSealer(), lines, {
     subject: { kind, id: inputs.subject.id, title: inputs.title, source: inputs.subjectSource },
     timeFrame: sealed.timeFrame, roleIds: sealed.roleIds, callerOid: sealed.oid, now, mayCreate, notices, aiAvailable: sealed.aiAvailable,
     readCapReached: inputs.readCapReached, review: { sealed, ...review },

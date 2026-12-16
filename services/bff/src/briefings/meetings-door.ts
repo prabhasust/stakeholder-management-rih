@@ -1,7 +1,8 @@
 // F-030 T027 (FR-002, FR-003, FR-006, NFR-PRV-03, SC-009; DEC-F030-06, DEC-F030-11, DEC-F030-18; contracts/briefing-bff.openapi.yaml
 // `listBriefingMeetings`): briefing from the caller's own upcoming meetings. The calendar is read only when F-018's switch is on AND the
 // caller's own opt-in is on; before that nothing is asked of it. F-018's switch and opt-in are used as they are and never changed here.
-// The calendar gives the hub the subject, start and attendee addresses of the caller's own events; the event body is never used.
+// The calendar gives the hub the subject, start and attendee addresses of the caller's own events. Every call here is F-017's body-free read
+// (`withoutBody: true`, CR-F017-BRIEF), so the event body is never requested and never reaches the hub.
 import type { CalendarEvent } from "../../../../connectors/outlook-calendar/port";
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import { logRefusal } from "../access/refusal-log";
@@ -28,8 +29,7 @@ type CalendarGate = { kind: "open"; calendar: UserCalendar } | { kind: "closed";
 
 /** Decides before any call: the switch first, then the caller's own opt-in (which also needs the capture right), then the calendar itself. */
 export async function calendarGateOf(services: BriefingDoorServices, call: BriefingDoorCall, reader: RegisterReader, now: Date): Promise<CalendarGate> {
-  // The owner has not decided what may be done with an event body (OI-F030-MEETING-BODY): until then no calendar event is read.
-  if (services.meetingSubjectsSwitchedOn !== true) return { kind: "closed", state: "switched-off" };
+  // Both of F-018's switches must be on for any calendar call: the matching switch here, and the caller's own opt-in below.
   if (services.calendarMatchingSwitchedOn !== true) return { kind: "closed", state: "switched-off" };
   const decision = await currentDecision({ reader, switchedOn: true, now });
   if (decision.status === "failure") return { kind: "unavailable", outcome: { kind: "problem", problem: problemOfStoreFailure(decision, "one") } };
@@ -64,7 +64,7 @@ export const listBriefingMeetingsDoor: BriefingDoor = async (services, call): Pr
   const found: CalendarEvent[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MOST_PAGES; page += 1) {
-    const listed = await gate.calendar.listEvents({ window, optInState: "opted_in", pageSize: PAGE_SIZE, cursor });
+    const listed = await gate.calendar.listEvents({ window, optInState: "opted_in", pageSize: PAGE_SIZE, cursor, withoutBody: true });
     if (listed.status === "failure") return unavailable;
     found.push(...listed.value.events.filter((event) => isUpcoming(event, now)));
     cursor = listed.value.nextCursor ?? undefined;
@@ -91,7 +91,7 @@ export async function readOwnMeeting(
   const gate = await calendarGateOf(services, call, reader, now);
   if (gate.kind === "closed") return undefined;
   if (gate.kind === "unavailable") return "unavailable";
-  const read = await gate.calendar.readEvent({ eventRef: eventId, optInState: "opted_in" });
+  const read = await gate.calendar.readEvent({ eventRef: eventId, optInState: "opted_in", withoutBody: true });
   if (read.status === "failure") return ["not_found", "forbidden", "bad_data", "unauthorised"].includes(read.error.category) ? undefined : "unavailable";
   if (!isUpcoming(read.value, now)) return undefined;
   const addresses = [...new Set(read.value.attendees.map((attendee) => attendee.workEmail.toLowerCase()))];

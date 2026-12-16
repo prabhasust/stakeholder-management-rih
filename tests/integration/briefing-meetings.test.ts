@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { briefingKey, briefingPlan, counted, type KeyEntry } from "../support/briefing-pack";
 import { callWithKey, generate, hubUserIdOf, packOf, replySourcesOf, type PackReply } from "../support/briefing-doors";
+import { setAiSwitch } from "../helpers/ai-capture-door";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import type { DoorReply } from "../helpers/record-doors";
 
@@ -64,35 +65,11 @@ describe("T-MEET-01 the shipped switch is off", () => {
   }, 120_000);
 });
 
-// Pr feedback 1, ruling 1 (OI-F030-MEETING-BODY): even with F-018's calendar switch on and the user opted in, no calendar event is read
-// while the owner has not decided what may be done with an event body.
-describe("the meeting subject switch is off while F-018's calendar switch is on", () => {
+// CR-F017-BRIEF: F-030 has no meeting switch of its own any more. The two switches that stay are F-018's calendar switch (tested above, off)
+// and the user's own opt-in (T-MEET-03 below). The body-free request is tested in tests/security/briefing-meetings.test.ts.
+describe("with F-018's calendar switch on (test switch)", () => {
   let system: StartedSystem;
   beforeAll(async () => { system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true }); }, 300_000);
-  afterAll(async () => { await system?.stop(); }, 60_000);
-
-  it("fr_002 the list says switched-off with no meeting, and no calendar call is made", async () => {
-    const before = calendarCalls(system);
-    const reply = await listMeetings(system, await tokenFor(system, OPTED_IN));
-    expect(reply.status).toBe(200);
-    expect(reply.body as MeetingList).toEqual({ state: "switched-off", meetings: [] });
-    expect(calendarCalls(system) - before).toBe(0);
-  }, 120_000);
-
-  it("fr_002 a meeting pack is 404 not_found, the same as a meeting that does not exist, and no calendar call is made", async () => {
-    const entry = keyEntries("BRF-MEETING-01").find((candidate) => candidate.filterCase === "default")!;
-    const before = calendarCalls(system);
-    const real = await generateMeeting(system, await tokenFor(system, OPTED_IN), eventIdOf(system, OPTED_IN, "BRF-MEETING-01"), entry);
-    const missing = await generateMeeting(system, await tokenFor(system, OPTED_IN), "no-such-event", entry);
-    expect(real.status).toBe(404);
-    expect(missing.status).toBe(404);
-    expect(calendarCalls(system) - before).toBe(0);
-  }, 120_000);
-});
-
-describe("with the test switches on", () => {
-  let system: StartedSystem;
-  beforeAll(async () => { system = await startSystem({ write: () => undefined, calendarMatchingTestSwitch: true, briefingMeetingSubjectsTestSwitch: true }); }, 300_000);
   afterAll(async () => { await system?.stop(); }, 60_000);
 
   describe("T-MEET-02 a user's own meetings", () => {
@@ -149,6 +126,8 @@ describe("with the test switches on", () => {
       const token = await tokenFor(system, OPTED_IN);
       const eventId = eventIdOf(system, OPTED_IN, "BRF-MEETING-01");
       let checked = 0;
+      // The "From records" pack is compared with the key, so the AI switch is off for this test and on again after it.
+      expect((await setAiSwitch(system, false)).status).toBe(200);
       for (const entry of keyEntries("BRF-MEETING-01")) {
         const reply = await generateMeeting(system, token, eventId, entry);
         expect(reply.status, `${entry.filterCase}: ${reply.text.slice(0, 200)}`).toBe(200);
@@ -163,7 +142,7 @@ describe("with the test switches on", () => {
           expect(section.lines.map((line) => line.lineId)).toEqual(keySection.lines.map((line) => lineIdOf(keySection.id, line.templateId, line.sourceIds)));
           checked += section.lines.length;
         }
-        expect(pack.notices.sort()).toEqual([...entry.interimNotices].sort());
+        expect(pack.notices.sort()).toEqual([...entry.notices, ...(entry.aiOffered ? ["ai-switched-off"] : [])].sort());
         // A record two invitees are both linked to is on a section once.
         for (const section of pack.sections.filter((candidate) => ["recent-interactions", "key-contacts", "current-issues", "risks", "open-commitments"].includes(candidate.id))) {
           const first = section.lines.map((line) => line.citations[0]?.recordId);
@@ -171,6 +150,7 @@ describe("with the test switches on", () => {
         }
       }
       expect(counted("meeting lines checked", checked)).toBeGreaterThan(20);
+      expect((await setAiSwitch(system, true)).status).toBe(200);
     }, 180_000);
 
     it.each(["BRF-MEETING-03", "BRF-MEETING-04"])("fr_003 %s: invitees that match no person leave every section 'None recorded' and the notice some-invitees-not-covered, and nothing more", async (subjectKey) => {
@@ -182,7 +162,8 @@ describe("with the test switches on", () => {
         expect(reply.status, `${subjectKey} ${entry.filterCase}`).toBe(200);
         const pack = packOf(reply);
         expect(pack.sections.every((section) => section.lines.length === 0 && section.noneRecorded), `${subjectKey} ${entry.filterCase} every section is none recorded`).toBe(true);
-        expect(pack.notices, subjectKey).toEqual(entry.interimNotices);
+        // With no invitee matched there is nothing to offer the assistant, so none is asked and the notices are the key's.
+        expect(pack.notices, subjectKey).toEqual(entry.notices);
         expect(pack.notices).toContain("some-invitees-not-covered");
         // No hint that a match exists: no invitee's name, address or count in the reply.
         expect(reply.text).not.toMatch(/@/);

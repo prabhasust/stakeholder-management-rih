@@ -30,6 +30,10 @@ export interface BuiltLine {
   pointKind?: PointKind;
   table?: CommitmentTableRow;
   marker?: "unverified";
+  /** Set only on an AI line (data-model section 7): its type and where it is in the person's confirm, edit or remove steps. */
+  ai?: { type: "relationship-summary" | "insight"; state: "ai-draft" | "ai-edited" | "ai-confirmed"; digest?: string };
+  /** An AI line keeps the id it was given when it was made, through edit and confirm; a line from records has its id worked out. */
+  lineId?: string;
 }
 
 export type SectionLines = Record<SectionId, BuiltLine[]>;

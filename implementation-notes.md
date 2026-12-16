@@ -308,3 +308,17 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 - **Observed:** the working tree is clean. `tests/system/started-system-helper.test.ts` run alone passes (4 of 4). The earlier GEN-025 review-record failure no longer shows.
 - **Observed:** `npx vitest run --changed main` finds no test files, so this branch changes no tests relative to main.
 - I changed no code or test. Next human action: re-run verification; a repeat failure with no summary points to the run timing out under load, not a code fault.
+
+## Fix-failures round (F-030, 16 Dec 2026)
+
+- **Observed:** `.sdd-verify/verify.log` (133 MB): lint and type-check pass; the full `vitest run` ends with no summary and 127 failed tests across many files (system, integration, start-up, register, commitment, role-lens).
+- **Observed (re-run alone):** `framework-pack-items` fails only by the 5 s default timeout (cold pack build took about 10 s; the pack version, 2.31.0, matches `tests/helpers/pack-version.ts`). `timeline-block.test.tsx` passes alone. The briefing suite (`vitest.briefing-offline.config.ts`, 27 tests) passes.
+- **Inferred:** the rest are timeouts and start-up contention in an overloaded full run, as in the earlier rounds; I did not re-run them all.
+- **Observed, one real failure not clearly F-030's:** `tests/system/role-lens-call-budget.test.ts` nfr_001 (updateInteraction) makes 13 store calls against a budget of 10. F-030's diff does not touch the interaction update path, so I could not tie it to this feature, and I did not check main. Changing the budget or the path is a F-015/F-016 decision, so I changed nothing.
+- I changed no code or test. Next human action: re-run the failed files singly with `--testTimeout=60000`; decide who owns the call-budget overrun (check whether it also fails on main).
+
+## Verification fix round (fix-failures)
+
+- Fixed: `scripts/list-routes.ts` had no Screens-table row for the Briefings page (`/briefings`). Added `briefings` to `ROW_OF_BUILT_ITEM` (row 27, "any other screen on the base") and to `FEATURES_WITH_ROWS`, as earlier features did. `tests/unit/design-screen-list.test.ts` now passes (6/6; Observed).
+- Not fixed, not F-030: `tests/unit/design-banned-patterns.test.ts` flags `apps/web/src/features/relationships/relationships.css` ("decorative multi-colour tiles"). That file is not changed by F-030 (last touched by a style commit outside this feature); it needs a decision by its owner.
+- Not fixed: the other ~60 failing files in `.sdd-verify/verify.log` are timeouts (5 s up to 15 min) from a full `vitest run` on a machine with about 1 GB free of 16 GB; a worker also crashed once on re-run. They were not re-run in full (waiver WVR-E2E-01). Re-run the failed files alone on an idle machine.

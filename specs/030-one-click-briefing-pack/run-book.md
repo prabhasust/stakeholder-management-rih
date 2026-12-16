@@ -16,7 +16,7 @@ Send `x-request-id` (a UUID). The reply echoes it, and the access log entry and 
 
 | Answer | Meaning | What an operator does |
 |---|---|---|
-| 200 with notice `ai-unavailable` | AI lines are shut for now (the interim gate, DEC-F030-03). Nothing was sent to the assistant. | Nothing; it lifts only when a person decides DEC-F030-03 and T018 to T020 are built. |
+| 200 with notice `ai-unavailable` | The assistant or the AI Suggestion log writer was unavailable, or a check refused every line. The pack is from records. | Try again later; if it persists, check the assistant connector and F-020's log writer (the AI lines are built, DEC-F030-03 option A). |
 | notice `ai-switched-off` | The AI switch or the briefing mode is off. | See "Switch AI off" below. |
 | notice `ai-not-for-role` | The user holds no create grant (Executive, Approver). | Nothing. |
 | notices `lines-dropped-access`, `lines-changed`, `position-changed` | A review or export left lines out because the user's access changed or the record changed since the pack was made. | Make the pack again. |
@@ -35,7 +35,7 @@ As the hub administrator: `PUT /api/v1/ai/switch` with `{"enabled": false}`, and
 
 ## The calendar switch
 
-There are two. F-018's calendar switch is not changed by this feature (DEC-F018-27). F-030 adds its own constant, `BRIEFING_MEETING_SUBJECTS_SWITCHED_ON` in `services/bff/src/briefings/meeting-subject-switch.ts`, which ships **off** until the owner decides what may be done with an event body (OI-F030-MEETING-BODY); only a reviewed change that cites that decision turns it on. With either off, the Briefings page shows no meetings section and a meeting pack answers 404.
+There are two. F-018's calendar switch is not changed by this feature (DEC-F018-27). F-030 adds no switch of its own: the owner ruled on OI-F030-MEETING-BODY (option B, CR-F017-BRIEF) and the meetings door uses F-017's body-free read, which never asks for the event body. The calendar is read only while F-018's switch is on **and** the user's own opt-in is on; with either off, the Briefings page shows no meetings section and a meeting pack answers 404.
 
 ## The two diagnostics
 

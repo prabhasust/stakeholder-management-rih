@@ -91,7 +91,6 @@ import { readSaasHealth } from "./saas/health-route";
 import { captureRouteOf, serveCaptureDoor } from "./api/capture-doors";
 import type { CaptureDoorServices } from "./api/capture-door-call";
 import { isMatchingSwitchedOn } from "./capture/calendar-matching-switch";
-import { isMeetingSubjectSwitchedOn } from "./briefings/meeting-subject-switch";
 import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
 import type { SaasBackendServices } from "./saas/settings";
 import { dashboardRouteOf, serveDashboards } from "./reports/dashboard-routes";
@@ -174,8 +173,6 @@ export interface BackendOptions {
    * and the test harness variable is set, so no other build can read a calendar before DEC-F018-27 is decided.
    */
   calendarMatchingTestSwitch?: boolean;
-  /** Test only (F-030): switches briefing on a meeting on. Refused at start unless the mode is `simulated` and the test harness variable is set. */
-  briefingMeetingSubjectsTestSwitch?: boolean;
   /**
    * Test only (F-025): the clock the relationship doors count days with. The records mock moves the pack's dates to the
    * day the system started, so a test that compares day counts with the answer key fixes the time of day too. Refused at
@@ -212,14 +209,6 @@ function assertMatchingTestSwitchAllowed(options: BackendOptions): void {
   if (options.calendarMatchingTestSwitch !== true) return;
   if (options.profile.mode !== "simulated"|| process.env.SRIH_TEST_HARNESS !== "1") {
     throw new Error("The backend refuses the calendar matching test switch outside a simulated test harness.");
-  }
-}
-
-/** F-030: the same rule for the switch that turns briefing on a meeting on. */
-function assertMeetingSubjectsTestSwitchAllowed(options: BackendOptions): void {
-  if (options.briefingMeetingSubjectsTestSwitch !== true) return;
-  if (options.profile.mode !== "simulated" || process.env.SRIH_TEST_HARNESS !== "1") {
-    throw new Error("The backend refuses the briefing meeting test switch outside a simulated test harness.");
   }
 }
 
@@ -492,7 +481,6 @@ export function createBackendServer(options: BackendOptions): Server {
   // F-021: "Add commitment" on an interaction's page. Registering again replaces the same place, so a restart in one process is safe.
   registerCommitmentFollowUp();
   assertMatchingTestSwitchAllowed(options);
-  assertMeetingSubjectsTestSwitchAllowed(options);
   assertRelationshipClockAllowed(options);
   const { profile } = options;
   const verifier = options.verifier
@@ -520,7 +508,6 @@ export function createBackendServer(options: BackendOptions): Server {
   const exportReplies: ExportReplies = { kept: createIdempotentReplies<KeptExport>(), inFlight: new Map() };
   const activityReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const calendarMatchingSwitchedOn = isMatchingSwitchedOn(options.calendarMatchingTestSwitch);
-  const meetingSubjectsSwitchedOn = isMeetingSubjectSwitchedOn(options.briefingMeetingSubjectsTestSwitch);
   // F-033: the four area switches are read once, here, at start (T015).
   const areaSwitches = readAreaSwitches(process.env, profile.mode);
   const areaReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
@@ -852,7 +839,8 @@ export function createBackendServer(options: BackendOptions): Server {
     }
     if (apiRoute === "briefing-read" || apiRoute === "briefing-query" || apiRoute === "briefing-write") {
       const services: BriefingDoorServices = {
-        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies, connectorMode: profile.mode, calendarMatchingSwitchedOn, meetingSubjectsSwitchedOn,
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies, connectorMode: profile.mode, calendarMatchingSwitchedOn,
+        securityEvents: options.securityEvents, ai: options.assistant === undefined ? undefined : { assistant: options.assistant },
         groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
       };
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };

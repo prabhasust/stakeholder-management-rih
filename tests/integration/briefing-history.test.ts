@@ -1,6 +1,9 @@
-// T012 (T-HIST-01 part; FR-008, FR-037, BRU-004): while no AI line is shown, Relationship history is built from records: the first and
+// T012 (T-HIST-01 part; FR-008, FR-037, BRU-004): when no AI line is shown, Relationship history is built from records: the first and
 // the latest contact and a count by type, each counted after access filtering. "None recorded" only when no interaction is visible.
+// Here the cause is `ai-off` (the switch is off) for a user who is offered AI lines and `executive` for one who is not; the causes
+// `assistant-down` and `log-rule` are in briefing-history-causes.test.ts.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setAiSwitch } from "../helpers/ai-capture-door";
 import { counted } from "../support/briefing-pack";
 import { generate, inRunDays, packOf, readableRecordEntries, replySourcesOf, tokenOf, type PackReply } from "../support/briefing-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
@@ -8,7 +11,10 @@ import { startSystem, type StartedSystem } from "../helpers/started-system";
 let system: StartedSystem;
 const personEntries = () => readableRecordEntries().filter((entry) => entry.subjectKind === "person");
 
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 300_000);
+beforeAll(async () => {
+  system = await startSystem({ write: () => undefined });
+  expect((await setAiSwitch(system, false)).status).toBe(200);
+}, 300_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 describe("T-HIST-01 Relationship history from records", () => {
@@ -17,8 +23,8 @@ describe("T-HIST-01 Relationship history from records", () => {
     for (const entry of personEntries()) {
       const pack: PackReply = packOf(await generate(system, await tokenOf(system, entry.userKey), entry));
       const history = pack.sections.find((section) => section.id === "relationship-history")!;
-      // The Executive has no AI line at all; every other user has none while the interim gate is shut (DEC-F030-03).
-      const reading = entry.relationshipHistory.fromRecordsByCause[entry.aiOffered ? "assistant-down" : "executive"];
+      // The Executive is never offered AI lines; every other user has none here because the switch is off.
+      const reading = entry.relationshipHistory.fromRecordsByCause[entry.aiOffered ? "ai-off" : "executive"];
       if (reading.first === null) {
         expect(history.noneRecorded, `${entry.userKey} ${entry.subjectKey}`).toBe(true);
         continue;

@@ -7653,14 +7653,13 @@ export right fails -> 403 export_not_allowed (fixed message, logged, access.deni
 file > 20 MB -> 413; log not writable -> 503 log_unavailable, no file
 ```
 
-**S6 Meetings (behind F-030's meeting switch, which ships off, and F-018's switch)**
+**S6 Meetings (behind F-018's switch and the user's opt-in; body-free read, CR-F017-BRIEF, owner ruling on OI-F030-MEETING-BODY)**
 
 ```
 Web -> BFF: GET /api/v1/briefings/meetings
-BFF: F-030 meeting switch off (OI-F030-MEETING-BODY, owner undecided) -> 200 {switched-off, []}  (no calendar call; a meeting pack answers 404 not_found)
 BFF: isMatchingSwitchedOn()? no -> 200 {switched-off, []}  (no calendar call)
 BFF -> Records (as user): srih_calendaroptin; not on -> 200 {not-opted-in, []}  (no calendar call)
-BFF -> CON-03 (as user, own calendar): next 14 days; subject, start, attendees
+BFF -> CON-03 (as user, own calendar, body-free read `withoutBody`: $select has no body or bodyPreview): next 14 days; subject, start, attendees
 BFF: drop cancelled, private and started events -> 200 {listed, meetings}
 Failure path: calendar down or throttled -> 503 unavailable for this list only; briefing from records still works
 ```

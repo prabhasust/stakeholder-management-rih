@@ -42,8 +42,11 @@ export const ACCESS_LOG_ENTITY_SET = "srih_accesslogentries";
  * by the scope-change action and is read only through the visibility of its Document.
  */
 export const INCOMPLETE_MOVE_ENTITY_SET = "srih_incompletemoves";
-/** The two tables a test may make unwritable, to prove a failed write undoes the whole scope change (RS-14). */
-export type FailableTable = typeof ACCESS_LOG_ENTITY_SET | typeof INCOMPLETE_MOVE_ENTITY_SET;
+/**
+ * The tables a test may make unwritable: the access log and the held-move table, to prove a failed write undoes the whole scope change
+ * (RS-14); and, for F-030's "log writer down" case, the AI Suggestion log, for the log writer only (RS-28).
+ */
+export type FailableTable = typeof ACCESS_LOG_ENTITY_SET | typeof INCOMPLETE_MOVE_ENTITY_SET | "srih_aisuggestions";
 const HELD = "held";
 const COMPLETED = "completed";
 

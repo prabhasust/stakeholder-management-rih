@@ -5,7 +5,8 @@ import { randomUUID } from "node:crypto";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 import { callBackend, type DoorReply } from "../helpers/record-doors";
 import { sendRequest, type TestResponse } from "../helpers/identity-mock-harness";
-import type { StartedSystem } from "../helpers/started-system";
+import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { setAiSwitch } from "../helpers/ai-capture-door";
 import { canberraDateOf } from "../../packages/commitment-rules";
 import { briefingKey, briefingPlan, DAY_MS, T_MS, type KeyEntry, type KeySection } from "./briefing-pack";
 
@@ -25,7 +26,7 @@ export interface PackReply {
   seal: string;
 }
 export interface PackLine {
-  lineId: string; kind: string; text: string; pointKind?: string; marker?: string;
+  lineId: string; kind: string; text: string; pointKind?: string; marker?: string; state?: "ai-draft" | "ai-edited" | "ai-confirmed";
   table?: { title: string; owner: string; dueDate: string; overdue: boolean };
   citations: Array<{ number: number; table: string; recordId: string; title: string; link?: string; noPageYet: boolean }>;
 }
@@ -37,6 +38,24 @@ export interface PackLine {
 export function inRunDays(system: StartedSystem, keyDate: string): string {
   const days = Math.round((Date.parse(canberraDateOf(system.simulationNow)) - T_MS) / DAY_MS);
   return new Date(Date.parse(keyDate) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+/**
+ * A started system with the AI switch off, so every pack is made from records alone. The review, export and limit files compare "From
+ * records" packs with the key; the AI lines are tested in briefing-ai-lines, briefing-ai-faults and briefing-ai-flow.
+ */
+export async function startRecordsOnlySystem(): Promise<StartedSystem> {
+  const system = await startSystem({ write: () => undefined });
+  const switched = await setAiSwitch(system, false);
+  if (switched.status !== 200) throw new Error(`The AI switch could not be turned off (${switched.status}).`);
+  return system;
+}
+
+/** Puts the records mock back as seeded, then switches AI off again (a reset brings the seeded switch back), for the records-only files. */
+export async function resetRecordsOnly(system: StartedSystem): Promise<void> {
+  system.records.reset();
+  const switched = await setAiSwitch(system, false);
+  if (switched.status !== 200) throw new Error(`The AI switch could not be turned off (${switched.status}).`);
 }
 
 /** The hub user id the key names for a user key (`fiona-network-engager`). */

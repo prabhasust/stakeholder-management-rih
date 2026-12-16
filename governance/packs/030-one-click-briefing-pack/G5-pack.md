@@ -1,51 +1,53 @@
 Needs input
 
-# G5 pack — F-030 One-click Briefing Pack — PR feedback round 1
+# G5 pack — F-030 One-click Briefing Pack — PR feedback round 2
 
-Updated 2026-12-16 after the G5 return (`specs/030-one-click-briefing-pack/review/pr-feedback-1.md`). **Still partial.** Do not approve as a finished feature.
+Updated after `specs/030-one-click-briefing-pack/review/pr-feedback-2.md`. **Still partial**: not ready to approve as finished. Nothing is committed.
 
 ## How to read this change
 
-Read `specs/030-one-click-briefing-pack/implementation-notes.md`: "How to read this change", then "PR feedback round 1" at the end. Nothing is committed: the per-task commits and the separate `chore(base): regenerate api types for privacy_sign_off_required` commit for the 15 regenerated types files are for a person to make.
+1. `specs/030-one-click-briefing-pack/implementation-notes.md`: "How to read this change", then "PR feedback round 2" at the end.
+2. AI lines, in `services/bff/src/briefings/`: `ai-lines.ts` → `ai-log-rows.ts` → `ai-line-deps.ts` → `ai-line-door.ts` → `ai-line-rebuild.ts` → `generate-door.ts`, `sealed-rebuild.ts`, `pack-view.ts`. Web: `hooks/keep-ai-words.ts`, `useBriefingPack.ts`.
+3. AI log rule: `mocks/record-store/ai-suggestion-log-rule.ts` (RS-28a for briefing targets), `connectors/record-store/port.ts`, `mocks/record-store/store.ts`.
+4. Meetings: `connectors/outlook-calendar/*` (body-free read), `mocks/outlook-calendar/server.ts`, `meetings-door.ts`.
+5. Tests: `tests/unit/briefings/ai-lines.test.ts`, `tests/integration/briefing-ai-lines.test.ts`, `briefing-ai-faults.test.ts`, `tests/security/briefing-ai-log.test.ts`; the older briefing suites were moved to AI-off where they compare against the records-only key.
 
 ## 1. Task status (`tasks.md`)
 
-- T034, T036, T037 and T039 ticked this round. T036 rests on the started-system ring-fence probe test (Observed, 4 of 4); a bare `npm run probe` stays `incomplete`, as on the base. T039: the quickstart's UI scenarios were stood in for by browser specs (Inferred).
-- **Open, not ticked:** T001 (base not shown green) and T040 (full `npm test` has 83 failing files outside F-030; full `npm run test:e2e` not run).
-- **Blocked:** T018, T019, T020 (DEC-F030-03).
+- Ticked now: T018, T019, T020 (BLOCKED markers removed, the only non-tick change), T034 (speed and offline re-run in this job), T037, T039 (quickstart UI scenarios not walked by hand; Inferred from the browser specs). `tasks.md` also lost its "AI lines are blocked" paragraph and the "(blocked)" words in the trace table (G4 re-approval at the code gate).
+- **Unticked:** T001 and T040 (full suite: coordinator gate suite); **T036** (`npm run probe` prints `result=incomplete`).
 
-## 2. Checks (Observed = run this session)
+## 2. Checks (Observed = run in this job)
 
 | Check | Result |
 |---|---|
-| `npm run type-check`, `npm run lint` | Observed pass (after the last edit) |
-| `npm run build` | Observed pass |
-| Bundle first load | Observed 179,891 bytes gzip, budget 180,000; mutation (eager import) failed the guard at 186,552, reverted |
-| Meeting switch tests (`briefing-meetings` integration, security, `briefing-served`) | Observed pass; 13 of 13 in the integration file |
-| `tests/unit/lazy-admin-client.test.ts` | Observed pass |
-| Browser: briefing-pack, briefing-a11y, smoke set | Observed 84 passed, 2 skipped |
-| Full `npm test --maxWorkers=3`, three shards | Observed **not green**: 1,574 files passed, 83 failed, 12 skipped (of 1,669). No failing file is an F-030 test. Not run on the base, so "not caused by F-030" is inferred |
-| Full `npm run test:e2e` | not run |
-| `npm run probe` | Observed `result=incomplete` (recordDoors not-tested without a plan, as on the base) |
-| `check_residency.py`, `check_graph_scopes.py` | Observed pass (0 region problems, 0 scope problems) |
-| gitleaks, Spectral | **not run**: for a person or CI |
+| `npm run lint`, `type-check`, `build` | Observed pass |
+| `npx vitest run briefing outlook-calendar bundle-size ai-suggestion` (F-030 files, F-017 calendar tests, record-store AI log tests, speed, offline, bundle) | Observed 423 tests in 49 files; one stale web test (`pack-states` Preview: several "AI draft" labels now) fixed, then pass |
+| Bundle first load (`bundle-size.test.ts`, run explicitly) | Observed **179,878** bytes gzip, budget 180,000 (122 left); both tests pass |
+| Speed (seven record subjects, one pass) and offline tests | Observed pass in the run above (meeting, review and export routes are not timed: gap) |
+| Browser `briefing-pack`, `briefing-a11y` | Observed 26 passed. Smoke set and pictures: not run |
+| Started-system ring-fence probe (`access-probe-records.test.ts`) | Observed 4 of 4. Stands in for T036; bare `npm run probe` is `incomplete` |
+| `check_residency.py`, `check_graph_scopes.py` | Observed pass |
+| `local-pack.test.ts` (`dateOffsetDays` above 0, four items) | Observed fail; data not changed here; not run on base |
+| `record-store-interactions.test.ts` (two fault-mode cases, 30 s timeout) | Observed fail, also alone; cause not found; not run on base |
+| Full `npm test`, full `npm run test:e2e` | not run (ruling 6: coordinator gate suite) |
+| gitleaks, Spectral | not run (for a person or CI) |
 
-## 3. Open decisions (all open, none passed)
+## 3. Open for a person
 
-- **DEC-F030-03** (AI lines; T018 to T020 blocked).
-- **OI-F030-MEETING-BODY** (owner): meeting subjects are switched off, no calendar event is read. PROPOSAL: a change request to F-017 for a body-free event read used only by briefings.
-- **DEC-F030-19** (the very long pack edge case).
+- **Contract gap:** AI wording in action and review replies. Built as placeholder-and-merge in the web hook; `contracts/briefing-bff.openapi.yaml` not changed. Accept, or amend the contract.
+- **Commits:** ruling 9 asks for per-task commits and a separate types commit; `apply-feedback` says not to commit. None made. A person or the coordinator commits.
+- **Test order:** the AI suites were written first, but no failing-first run was kept for each; N1 was checked by mutation. Weigh at G5.
+- **DEC-F030-19** (caps): open, interim caps kept.
+- The two failing contract files above, to be checked against the base by the coordinator gate suite.
+- Shared first-load code outside F-030, for each owner to accept at merge: `apps/web/src/app/App.tsx` (F-010); `shared/theme/apply-tokens.ts` (F-010); `features/activity/activity-session.tsx`, `lazy-activity-client.ts` (F-035); `features/admin/api/lazy-admin-client.ts` (F-034); `features/register/lazy-register-client.ts` (F-014); `features/interactions/lazy-interaction-client.ts` (F-016); `shared/timeline/lazy-timeline-client.ts` (F-016, assumed); `shared/role-lens/lazy-role-lens-client.ts` (F-015).
+- Other features' code changed this round: F-020 (`ai-suggestion-log-rule.ts`, `record-store/port.ts`, `store.ts`), F-017 (`connectors/outlook-calendar/*`, its mock and openapi file), F-019 (`ai-query-entry.ts`). Plan documents to re-approve: `architecture.md`, `quickstart.md`, F-017's openapi file.
+- `test-results/`: the seven deleted tracked files were restored to their committed state in this job (written from `git show HEAD:<path>`); no run output is added.
+- Real-store control for the new AI rows: T-HAND-03, run by the tester.
 
-## 4. For a person
-
-1. Make the commits as above.
-2. Accept the first-load changes in other features' code (admin, register, interaction, timeline, activity, role-lens clients, `apply-tokens`) needed to bring the first load under 180,000.
-3. F-006's shared Problem contract is unchanged; F-030 checks its six kinds against its own contract. Decide whether to list them there.
-4. Run gitleaks and Spectral; make the per-task commits and the separate types commit; restore the seven deleted `test-results/*` files; decide the 83 failing test files outside F-030 and run the full `npm run test:e2e`, so T001 and T040 can be ticked.
-
-## 5. Sources used
+## 4. Sources used
 
 | Path | Version | Hash |
 |---|---|---|
-| `specs/030-one-click-briefing-pack/review/pr-feedback-1.md` | round 1 | not computed |
-| `specs/030-one-click-briefing-pack/tasks.md` | as edited (T034 ticked) | not computed |
+| `specs/030-one-click-briefing-pack/review/pr-feedback-2.md` | round 2 | not computed |
+| `specs/030-one-click-briefing-pack/tasks.md` | as edited | not computed |

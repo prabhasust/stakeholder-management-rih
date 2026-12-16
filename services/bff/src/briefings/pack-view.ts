@@ -14,7 +14,8 @@ const LEVELS = ["general", "sensitive", "restricted"] as const;
 
 export interface ViewCitation { number: number; table: string; recordId: string; title: string; link?: string; noPageYet: boolean }
 export interface ViewLine {
-  lineId: string; kind: "from-records"; text: string; pointKind?: string; marker?: "unverified";
+  lineId: string; kind: "from-records" | "ai"; state?: "ai-draft" | "ai-edited" | "ai-confirmed"; aiType?: "relationship-summary" | "insight";
+  text: string; pointKind?: string; marker?: "unverified";
   table?: { title: string; owner: string; dueDate: string; overdue: boolean }; citations: ViewCitation[];
 }
 export interface ViewSection { id: SectionId; lines: ViewLine[]; noneRecorded: boolean; notShown: number }
@@ -27,6 +28,8 @@ export interface BriefingPackView {
 
 /** The first 16 hex characters of SHA-256 over `section | template | sorted source ids` (data-model section 4). */
 export function lineIdOf(sectionId: SectionId, line: BuiltLine): string {
+  // An AI line keeps the id it was made with, so editing its words never changes which line it is.
+  if (line.lineId !== undefined) return line.lineId;
   const ids = line.sources.map((source) => source.id).sort().join(",");
   return createHash("sha256").update(`${sectionId}|${line.templateId}|${ids}`).digest("hex").slice(0, 16);
 }
@@ -66,7 +69,7 @@ export function cutToCaps(lines: SectionLines, subject: Source): Cut {
 }
 
 /** What a review or an export is given about the pack the person saw: the seal that was opened and, for a review, who reviews and when. */
-export interface ReviewFacts { sealed: SealPayload; reviewedBy: string; reviewedOn: string }
+export interface ReviewFacts { sealed: SealPayload; reviewedBy?: string; reviewedOn?: string }
 
 /**
  * Keeps only the lines the person saw, as they were (R-08). A line the seal holds that is no longer built (its source now fails the
@@ -85,6 +88,8 @@ export function keepSealedLines(cut: Cut, sealed: SealPayload, subject: Source):
     let notShown = section.notShown;
     for (const line of section.lines) {
       const lineId = lineIdOf(section.id, line);
+      // An AI line was checked against the seal when it was rebuilt (ai-line-rebuild.ts), so it passes through.
+      if (line.ai !== undefined) { kept.push(line); for (const source of line.sources) drawn.set(source.id, source); continue; }
       const digest = sealedDigests.get(lineId);
       if (digest === undefined) { notShown += 1; continue; }
       found.add(lineId);
@@ -143,6 +148,8 @@ export interface PackFacts {
   notices: PackNotice[];
   aiAvailable: boolean;
   readCapReached: boolean;
+  /** The pack's id when it is made at generate, so the AI Suggestion log rows can name it before the reply exists. */
+  packId?: string;
   /** A meeting's matched invitees (at most 50); sealed so a review can rebuild the pack. */
   inviteeIds?: string[];
   /** Set for a review or an export: the pack is rebuilt to what the sealed pack held, and kept as it was made (same id, same expiry). */
@@ -156,8 +163,10 @@ export function packViewOf(sealer: Sealer, lines: SectionLines, facts: PackFacts
   const cut = kept?.cut ?? fullCut;
   const reviewedBy = facts.review?.sealed.status === "reviewed" ? facts.review.sealed.reviewedBy : facts.review?.reviewedBy;
   const reviewedOn = facts.review?.sealed.status === "reviewed" ? facts.review.sealed.reviewedOn : facts.review?.reviewedOn;
+  // A pack is reviewed when its seal says so or when this request marks it; an action on an AI line leaves the status as the seal has it.
+  const isReviewed = facts.review !== undefined && (facts.review.sealed.status === "reviewed" || facts.review.reviewedBy !== undefined);
   const { groups, indexOf } = drawnOnIndex(cut.drawnOn);
-  const packId = facts.review?.sealed.packId ?? randomUUID();
+  const packId = facts.review?.sealed.packId ?? facts.packId ?? randomUUID();
   const numbers = new Map<string, number>();
 
   const viewSections: ViewSection[] = [];
@@ -167,11 +176,17 @@ export function packViewOf(sealer: Sealer, lines: SectionLines, facts: PackFacts
     const sealLines: SealLine[] = [];
     for (const line of section.lines) {
       const lineId = lineIdOf(section.id, line);
+      const kind = line.ai === undefined ? "from-records" : "ai";
       viewLines.push({
-        lineId, kind: "from-records", text: line.text, ...(line.pointKind ? { pointKind: line.pointKind } : {}), ...(line.marker ? { marker: line.marker } : {}),
+        lineId, kind, ...(line.ai ? { state: line.ai.state, aiType: line.ai.type } : {}), text: line.text,
+        ...(line.pointKind ? { pointKind: line.pointKind } : line.ai?.type === "insight" ? { pointKind: "ai-insight" } : {}), ...(line.marker ? { marker: line.marker } : {}),
         ...(line.table ? { table: line.table } : {}), citations: citationsOf(line, numbers),
       });
-      sealLines.push({ lineId, kind: "from-records", digest: digestOf(line.text), sources: [...new Set(line.sources.map((source) => indexOf.get(source.id)!))] });
+      // An AI line's digest is of the words as produced, edited or confirmed; the seal never holds the words themselves.
+      sealLines.push({
+        lineId, kind, ...(line.ai ? { state: line.ai.state, aiType: line.ai.type } : {}), digest: line.ai?.digest ?? digestOf(line.text),
+        sources: [...new Set(line.sources.map((source) => indexOf.get(source.id)!))],
+      });
     }
     viewSections.push({ id: section.id, lines: viewLines, noneRecorded: viewLines.length === 0 && section.notShown === 0, notShown: section.notShown });
     sealSections.push({ id: section.id, lines: sealLines, notShown: section.notShown });
@@ -180,7 +195,7 @@ export function packViewOf(sealer: Sealer, lines: SectionLines, facts: PackFacts
   const payload: Omit<SealPayload, "lines"> = {
     v: 1, packId, oid: facts.callerOid, subject: { kind: facts.subject.kind, id: facts.subject.id }, timeFrame: facts.timeFrame, roleIds: facts.roleIds,
     issuedAt: facts.review?.sealed.issuedAt ?? facts.now.toISOString(), expiresAt: facts.review?.sealed.expiresAt ?? expiryOf(facts.now),
-    status: facts.review === undefined ? "ai-draft" : "reviewed", ...(facts.review === undefined ? {} : { reviewedBy, reviewedOn }),
+    status: isReviewed ? "reviewed" : "ai-draft", ...(isReviewed ? { reviewedBy, reviewedOn } : {}),
     aiAvailable: facts.aiAvailable, drawnOn: groups,
   };
   // A meeting's seal names the matched invitees, so a review and an export rebuild the same pack without asking the calendar who was invited.
@@ -197,15 +212,21 @@ export function packViewOf(sealer: Sealer, lines: SectionLines, facts: PackFacts
   });
   const cutAnyLine = finalSections.some((section) => section.notShown > 0);
   const lineCount = finalSections.reduce((total, section) => total + section.lines.length, 0);
+  const allLines = finalSections.flatMap((section) => section.lines);
+  const aiLineCount = allLines.filter((line) => line.kind === "ai").length;
+  const aiToConfirm = allLines.filter((line) => line.kind === "ai" && line.state !== "ai-confirmed").length;
   const notices = [...facts.notices, ...(kept?.notices ?? []), ...(cutAnyLine || facts.readCapReached ? (["pack-shortened"] as const) : [])];
   const sources = cut.drawnOn;
   // Always asked, so a caller that wants the records the pack draws on (an export) is given them.
   const everythingExportable = facts.mayExportEverything(sources);
   return {
     packId, subject: { kind: facts.subject.kind, id: facts.subject.id, title: facts.subject.title }, timeFrame: facts.timeFrame, roleIds: facts.roleIds,
-    status: facts.review === undefined ? "ai-draft" : "reviewed", ...(facts.review === undefined ? {} : { reviewedBy, reviewedOn }),
+    status: isReviewed ? "reviewed" : "ai-draft", ...(isReviewed ? { reviewedBy, reviewedOn } : {}),
     sensitivity: highestSensitivity(sources), sections: finalSections, notices: [...new Set(notices)],
-    counts: { fromRecords: lineCount, aiToConfirm: 0 },
-    canMarkReviewed: facts.mayCreate && lineCount > 0, canExport: facts.mayCreate && lineCount > 0 && everythingExportable, offersAiActions: false, seal: sealed.seal,
+    // `fromRecords` counts every line that holds a source, as before; `aiToConfirm` counts the AI lines a person has not confirmed yet.
+    counts: { fromRecords: lineCount - aiLineCount, aiToConfirm },
+    // The service decides, not the page: a pack with an AI line still to confirm cannot be marked reviewed (FR-011, FR-018).
+    canMarkReviewed: facts.mayCreate && lineCount > 0 && aiToConfirm === 0, canExport: facts.mayCreate && lineCount > 0 && everythingExportable,
+    offersAiActions: facts.mayCreate, seal: sealed.seal,
   };
 }

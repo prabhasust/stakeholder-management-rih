@@ -3,11 +3,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { allText, headersAndFooters, packageProblems } from "../helpers/ooxml-package";
 import { briefingKey } from "../support/briefing-pack";
-import { generate, packOf, readableRecordEntries, review, tokenOf, exportFile, type PackReply } from "../support/briefing-doors";
-import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { generate, packOf, readableRecordEntries, resetRecordsOnly, review, startRecordsOnlySystem, tokenOf, exportFile, type PackReply } from "../support/briefing-doors";
+import type { StartedSystem } from "../helpers/started-system";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 300_000);
+beforeAll(async () => { system = await startRecordsOnlySystem(); }, 300_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 const exportableEntry = () => readableRecordEntries().find((entry) => entry.aiOffered && entry.export === "allowed" && entry.filterCase === "default" && entry.subjectKind === "person" && entry.sections.some((section) => section.lines.length > 0))!;
@@ -146,7 +146,7 @@ describe("T-EXP-05 (position) a position that is no longer current is not export
       const other = pack.sections.flatMap((section) => section.lines).find((line) => line.citations.every((citation) => citation.table !== "position" && citation.table !== "position-version"))!;
       expect(text).toContain(other.text);
     } finally {
-      system.records.reset();
+      await resetRecordsOnly(system);
     }
   }, 120_000);
 });
@@ -172,7 +172,7 @@ describe("T-EXP-07 (diagnostic) characters the PDF font cannot write are counted
       expect(reply.bytes.toString("latin1")).toContain("hosting ? capacity");
     } finally {
       spy.mockRestore();
-      system.records.reset();
+      await resetRecordsOnly(system);
     }
   }, 120_000);
 });

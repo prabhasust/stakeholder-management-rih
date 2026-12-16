@@ -18,6 +18,8 @@ export interface SealLine {
   lineId: string;
   kind: "from-records" | "ai";
   state?: "ai-draft" | "ai-edited" | "ai-confirmed";
+  /** Only on an AI line: it says which section the line sits in (a summary in relationship history, an insight in points to note). */
+  aiType?: "relationship-summary" | "insight";
   /** The first 32 hex characters of the SHA-256 of the line's text as produced, edited or confirmed. */
   digest: string;
   sources: number[];
@@ -161,7 +163,7 @@ function canonicalJson(payload: SealPayload): string {
     reviewedOn: payload.reviewedOn,
     aiAvailable: payload.aiAvailable,
     drawnOn: payload.drawnOn,
-    lines: payload.lines.map((line) => ({ lineId: line.lineId, kind: line.kind, state: line.state, digest: line.digest, sources: line.sources })),
+    lines: payload.lines.map((line) => ({ lineId: line.lineId, kind: line.kind, state: line.state, aiType: line.aiType, digest: line.digest, sources: line.sources })),
   };
   return JSON.stringify(ordered).replace(/[\u007f-￿]/g, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }

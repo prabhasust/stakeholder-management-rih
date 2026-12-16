@@ -3,11 +3,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { canberraDateOf } from "../../packages/commitment-rules";
 import { briefingKey } from "../support/briefing-pack";
-import { callWithKey, generate, hubUserIdOf, packOf, readableRecordEntries, review, tokenOf } from "../support/briefing-doors";
-import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { callWithKey, generate, hubUserIdOf, packOf, readableRecordEntries, resetRecordsOnly, review, startRecordsOnlySystem, tokenOf } from "../support/briefing-doors";
+import type { StartedSystem } from "../helpers/started-system";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 300_000);
+beforeAll(async () => { system = await startRecordsOnlySystem(); }, 300_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 /** The name the token carries; the review prints it as the reviewer. */
@@ -98,7 +98,7 @@ describe("T-REV-02 (b) a user whose access moved after generate", () => {
       const asha = briefingKey().entries.find((candidate) => candidate.subjectKey === entry.subjectKey && candidate.userKey === "asha-retail-engager" && candidate.filterCase === "default")!;
       expect(keptIds.length).toBeLessThanOrEqual(asha.sections.reduce((total, section) => total + section.lines.length, 0));
     } finally {
-      system.records.reset();
+      await resetRecordsOnly(system);
     }
   }, 120_000);
 });

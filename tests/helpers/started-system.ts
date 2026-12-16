@@ -70,8 +70,6 @@ export interface SystemOptions {
    * simulated mode under the test harness.
    */
   calendarMatchingTestSwitch?: boolean;
-  /** F-030: switches briefing on a meeting on (off as shipped, OI-F030-MEETING-BODY); simulated test harness only. */
-  briefingMeetingSubjectsTestSwitch?: boolean;
   /** F-019 T030: the assistant part's fault-test seams (connector settings, breaker clock, Retry-After, token). */
   assistantHarness?: AssistantHarness;
   /** F-027 T058: the reports part's fault-test seams (waits on the mock, connector limits). */
@@ -204,6 +202,8 @@ export interface RecordsMockControls {
   setFault(mode: FaultMode): void;
   /** Makes the access log refuse writes (false) or accept them again (true). */
   setAccessLogWritable(writable: boolean): void;
+  /** F-030: makes the AI Suggestion log refuse the log writer's writes (false) or accept them again (true). */
+  setAiLogWritable(writable: boolean): void;
   /** Every access log row the run holds, as stored. */
   accessLogRows(): ColumnValues[];
   /** The run's request log (latest 100 entries): payload-free names, outcome and the caller's request id. */
@@ -338,6 +338,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     controlCredential: manager.getRun(runId)?.credential.credential ?? "",
     setFault: (mode) => { manager.setFault(runId, mode); },
     setAccessLogWritable: (writable) => { mock.setWritable(runId, ACCESS_LOG_ENTITY_SET, writable); },
+    setAiLogWritable: (writable) => { mock.setWritable(runId, "srih_aisuggestions", writable); },
     accessLogRows: () => mock.readRows(runId, ACCESS_LOG_ENTITY_SET),
     requestLog: () => manager.status(runId)?.requestLog ?? [],
     readRow: (entitySet, id) => mock.readRow(runId, entitySet, id),
@@ -464,7 +465,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
   // The backend runs in this process and checks the harness marker in this process's environment before it mounts a
   // test route (LS-08). Only this test helper sets it, and only for its two test doors and F-018's test switch.
   const stateDoor = options.saas?.stateDoor;
-  const needsHarnessMarker = options.provingWriteDoor === true || stateDoor !== undefined || options.calendarMatchingTestSwitch === true || options.briefingMeetingSubjectsTestSwitch === true;
+  const needsHarnessMarker = options.provingWriteDoor === true || stateDoor !== undefined || options.calendarMatchingTestSwitch === true;
   if (needsHarnessMarker) process.env.SRIH_TEST_HARNESS = "1";
   // F-041: the webhook state door reads the stores, which exist only once the system has started.
   let hubCounts: () => Promise<{ accepted: number; outcomes: number }> = async () => ({ accepted: 0, outcomes: 0 });
@@ -482,7 +483,6 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
         ? { testRoutes: createWebhookStateDoor(typeof stateDoor === "function" ? stateDoor : () => hubCounts()) }
         : {}),
       ...(options.calendarMatchingTestSwitch === true ? { calendarMatchingTestSwitch: true } : {}),
-      ...(options.briefingMeetingSubjectsTestSwitch === true ? { briefingMeetingSubjectsTestSwitch: true } : {}),
     },
     assistantHarness: options.assistantHarness,
     reportsHarness: options.reportsHarness,

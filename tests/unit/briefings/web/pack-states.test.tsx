@@ -73,12 +73,13 @@ describe("the pack from records", () => {
     expect(screen.getAllByText("None recorded")).toHaveLength(8);
   });
 
-  it("fr_009 the interim notice names that AI is not offered for now and never says 'try again'", async () => {
+  it("fr_009 the AI-unavailable notice says the pack is from records and that AI can be tried again later", async () => {
     const pack = { ...recordedReplies().rich, notices: ["ai-unavailable" as const] };
     await generated(pack);
     const notices = screen.getByTestId("briefing-notices");
     expect(notices.textContent).toContain(BRIEFING_MESSAGES["MSG-AI-UNAVAILABLE"]);
-    expect(notices.textContent).not.toMatch(/try again/i);
+    expect(notices.textContent).toMatch(/comes from records/i);
+    expect(notices.textContent).toMatch(/try again later/i);
   });
 
   it("fr_009 every notice shows its one fixed message", async () => {
@@ -128,7 +129,8 @@ describe("review and export", () => {
     await generated();
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
     const dialog = await screen.findByRole("dialog", { hidden: true });
-    expect(within(dialog).getByText(/AI draft/)).toBeTruthy();
+    // The status line and each AI line carry the "AI draft" label, so there can be several.
+    expect(within(dialog).getAllByText(/AI draft/).length).toBeGreaterThan(0);
     expect(within(dialog).getByText("Sources")).toBeTruthy();
     expect(within(dialog).queryAllByRole("link", { hidden: true })).toHaveLength(0);
     fireEvent.click(within(dialog).getByRole("button", { name: "Close", hidden: true }));

@@ -3,11 +3,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { allText } from "../helpers/ooxml-package";
 import { briefingPlan, counted } from "../support/briefing-pack";
-import { generate, packOf, readableRecordEntries, review, tokenOf, exportFile, type PackReply } from "../support/briefing-doors";
-import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { generate, packOf, readableRecordEntries, review, startRecordsOnlySystem, tokenOf, exportFile, type PackReply } from "../support/briefing-doors";
+import type { StartedSystem } from "../helpers/started-system";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 300_000);
+beforeAll(async () => { system = await startRecordsOnlySystem(); }, 300_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 const entry = () => readableRecordEntries().find((candidate) => candidate.aiOffered && candidate.export === "allowed" && candidate.filterCase === "default" && candidate.subjectKind === "person" && candidate.sections.some((section) => section.lines.length > 0))!;

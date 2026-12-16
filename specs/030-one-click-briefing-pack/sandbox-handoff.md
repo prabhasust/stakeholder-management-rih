@@ -1,6 +1,6 @@
 # Sandbox hand-off: F-030 One-click Briefing Pack
 
-Status: **Partial**. Written in the implement run of 2026-12-15 and brought up to date on 2026-12-16 (meetings T026, T027 and the web pages T030 to T033 are now built; T018 to T020 stay blocked). Nothing here is a pass. A person runs these checks in sandbox mode (the UST tenant or a vendor test system); the build runs on the mocks only (simulated mode), with no tenant signed in to and nothing set live (NFR-INT-02).
+Status: **Partial**. Written in the implement run of 2026-12-15 and brought up to date on 2026-12-16 (meetings T026, T027 and the web pages T030 to T033 are now built; T018 to T020 are built on the mocks, DEC-F030-03 option A). Nothing here is a pass. A person runs these checks in sandbox mode (the UST tenant or a vendor test system); the build runs on the mocks only (simulated mode), with no tenant signed in to and nothing set live (NFR-INT-02).
 
 ## What a person runs
 
@@ -8,7 +8,7 @@ Status: **Partial**. Written in the implement run of 2026-12-15 and brought up t
 |---|---|---|---|
 | T-HAND-01 | IT-17 with the real assistant: lines and citations for the A8 meeting and a person subject, each citation re-checked | The tester, with the product owner | F-019's on-behalf-of exchange, OI-03, DEC-F030-12 **[Confirm]**, and DEC-F030-03 (T018 to T020 are blocked, so no AI line exists yet) |
 | T-HAND-02 | IT-37: a trap in a real record does not change the real agent's lines. This is the **entry criterion** for the AI path. | The tester | As T-HAND-01 |
-| T-HAND-03 | The real-store control for AI Suggestion rows (F-020 T-SBX-03) with the three briefing target kinds | The tester | CR-F030-04 and G02-A; waits on DEC-F030-03 |
+| T-HAND-03 | The real-store control for AI Suggestion rows (F-020 T-SBX-03) with the three briefing target kinds | The tester | CR-F030-04 (approved with DEC-F030-03, option A, 16 Dec 2026); runs against a real store with F-020's log writer, which the mock's RS-28a copy only warns about early |
 | T-HAND-04 | The real agent gives no opinion, rating or prediction in insights (a sample of 20 packs) | The tester with the compliance owner | As T-HAND-01 |
 | T-HAND-05 | The Word and PDF files opened in real Word and a real PDF reader; the marking shows on every page | Any person with both programs | Nothing. The PDF is **not tagged**; the first page says so. The Word file is the accessible format (DEC-F030-13) |
 
@@ -38,7 +38,7 @@ Status: **Partial**. Written in the implement run of 2026-12-15 and brought up t
 ## Interim and not met
 
 - Story 5 scenario 6(b), Engager export: **not met** (G02-B, DEC-F030-04). Fiona's export comes only from her `relationship_owner` right, which is not Engager coverage.
-- FR-012 and Story 3 scenarios 2 to 6 while DEC-F030-03 is open: the AI lines are shut, and generate sends nothing to the assistant.
+- FR-012 and Story 3 scenarios 2 to 6: built on the mocks as the owner decided (DEC-F030-03 option A, CR-F030-FR012); the real-service evidence is the sandbox checks above.
 - The edge case "A very long pack" (DEC-F030-19): the caps are interim.
 - Meetings (T026, T027) and the web pages (T030 to T033) are built and run on the mocks. The meetings list and meeting packs have a person's check only in sandbox mode (a real calendar), and `T-SPEED-01` does not yet time the meeting, review or export routes (a gap for G5).
 - The web page warns before the browser tab is closed or reloaded and shows `MSG-NOT-KEPT`, but the shell has no guard for moving to another page inside the app, so that case has no warning (limitation for G5).

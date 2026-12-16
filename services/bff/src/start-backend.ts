@@ -65,8 +65,6 @@ export interface StartBackendOptions {
   reports?: BackendOptions["reports"];
   /** Test only (F-018): `createBackendServer` refuses it outside a simulated test harness. */
   calendarMatchingTestSwitch?: boolean;
-  /** Test only (F-030): `createBackendServer` refuses it outside a simulated test harness. */
-  briefingMeetingSubjectsTestSwitch?: boolean;
   /** Test only (F-025): `createBackendServer` refuses it outside a simulated test harness. */
   relationshipClock?: () => Date;
 }
@@ -143,7 +141,6 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     saas: options.saas,
     reports: options.reports,
     calendarMatchingTestSwitch: options.calendarMatchingTestSwitch,
-    briefingMeetingSubjectsTestSwitch: options.briefingMeetingSubjectsTestSwitch,
     relationshipClock: options.relationshipClock,
     membership:{ record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },
   });

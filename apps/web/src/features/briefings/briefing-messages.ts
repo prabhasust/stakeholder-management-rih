@@ -7,8 +7,8 @@ export type PackNotice = components["schemas"]["BriefingPack"]["notices"][number
 
 export const BRIEFING_MESSAGES = {
   "MSG-AI-OFF": "AI summaries are switched off. Everything below comes from records.",
-  // While the interim gate holds (DEC-F030-03) no AI line can be made, so this says so and never offers "try again later".
-  "MSG-AI-UNAVAILABLE": "AI suggestions are not available in briefing packs for now. Everything below comes from records, and you can review and export this pack as usual.",
+  // Shown when the assistant, or the AI Suggestion log it needs, faulted for this pack: a fault passes, so "try again later" is true.
+  "MSG-AI-UNAVAILABLE": "AI suggestions are not available right now. Everything below comes from records, and you can review and export this pack as usual. You can try again later.",
   "MSG-AI-NOT-FOR-ROLE": "AI summaries are shown only to people who can review them. Everything below comes from records.",
   "MSG-AI-LEFT-OUT": "Some AI statements are not shown because they would draw on more restricted records.",
   "MSG-DROPPED-ACCESS": "Some lines are not shown because of your current access.",

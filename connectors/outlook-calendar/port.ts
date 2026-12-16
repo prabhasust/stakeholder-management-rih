@@ -141,11 +141,15 @@ export interface ListEventsInput {
   /** 1 to 100, 50 when left out. */
   pageSize?: number;
   cursor?: string;
+  /** CR-F017-BRIEF: ask for no body. Only F-030's briefing on a meeting sets it; the returned `body.content` is then empty. */
+  withoutBody?: boolean;
 }
 
 export interface ReadEventInput {
   eventRef: string;
   optInState?: OptInState;
+  /** CR-F017-BRIEF: as in `ListEventsInput`. */
+  withoutBody?: boolean;
 }
 
 export interface ReadChangesInput {

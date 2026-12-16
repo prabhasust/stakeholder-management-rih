@@ -2,12 +2,12 @@
 // One character over a limit is 413 `too_large`, before the seal is read, naming nothing; a seal one over its limit is 400 naming `seal`.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CAPS } from "../../services/bff/src/briefings/caps";
-import { callWithKey, exportFile, generate, packOf, readableRecordEntries, review, tokenOf } from "../support/briefing-doors";
+import { callWithKey, exportFile, generate, packOf, readableRecordEntries, review, startRecordsOnlySystem, tokenOf } from "../support/briefing-doors";
 import { callBackend } from "../helpers/record-doors";
-import { startSystem, type StartedSystem } from "../helpers/started-system";
+import type { StartedSystem } from "../helpers/started-system";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 300_000);
+beforeAll(async () => { system = await startRecordsOnlySystem(); }, 300_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 const entry = () => readableRecordEntries().find((candidate) => candidate.aiOffered && candidate.filterCase === "default" && candidate.subjectKind === "person")!;

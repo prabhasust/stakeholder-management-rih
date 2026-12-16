@@ -48,13 +48,17 @@ describe("T-MODE-01 the AI switch and the briefing mode", () => {
     await expectRecordsOnly();
   }, 180_000);
 
-  it("with both on, a user offered AI lines is told they are not available for now (the interim gate), not that AI is switched off", async () => {
+  it("with both on, a user offered AI lines is asked for them once: the assistant is called and the pack holds AI lines to confirm", async () => {
     expect((await setAiSwitch(system, true)).status).toBe(200);
     expect(await setMode("suggest")).toBe(200);
     const entry = offered();
     const made = packOf(await generate(system, await tokenOf(system, entry.userKey), entry));
-    expect(made.notices).toContain("ai-unavailable");
     expect(made.notices).not.toContain("ai-switched-off");
+    expect(made.notices).not.toContain("ai-unavailable");
+    expect(made.sections.flatMap((section) => section.lines).some((line) => line.kind === "ai")).toBe(true);
+    expect(made.counts.aiToConfirm).toBeGreaterThan(0);
+    expect(made.offersAiActions).toBe(true);
+    expect(system.assistant.mock.fieldLog(system.assistant.runId).filter((call) => JSON.stringify(call).includes("briefing")).length).toBe(1);
   }, 180_000);
 
   it("the Executive, who is never offered AI lines, is told so whatever the switch says", async () => {

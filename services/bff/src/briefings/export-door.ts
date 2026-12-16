@@ -17,6 +17,7 @@ import { CAPS } from "./caps";
 import { firstUnexportable } from "./create-right";
 import { briefingExportContentOf } from "./export/briefing-export-content";
 import type { Source } from "./pack-types";
+import { digestOf, type SealPayload } from "./seal";
 import { isOutcome, openSealOf, rebuildSealed } from "./sealed-rebuild";
 import { StoreReadFailed } from "./subject-reads";
 
@@ -25,17 +26,32 @@ const MOST_FILE_BYTES = 20 * 1024 * 1024;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The field at fault in the request, or the request when it is well formed. While no AI line exists, `confirmedTexts` must be empty. */
-function exportRequestOf(body: unknown): { seal: string; format: keyof typeof FORMATS } | { field: string } {
+/** The shape of one `confirmedTexts` entry (contract `ExportRequest`): a line id and its words, nothing else. */
+const isConfirmedText = (entry: unknown): entry is { lineId: string; text: string } =>
+  isObject(entry) && Object.keys(entry).length === 2 && typeof entry.lineId === "string" && /^[0-9a-f]{16}$/.test(entry.lineId)
+  && typeof entry.text === "string" && entry.text.length >= 1 && entry.text.length <= CAPS.editedAiText;
+
+/** The field at fault in the request, or the request when it is well formed. Whether the texts match the seal is decided once the seal is open. */
+function exportRequestOf(body: unknown): { seal: string; format: keyof typeof FORMATS; confirmedTexts: Array<{ lineId: string; text: string }> } | { field: string } {
   if (!isObject(body)) return { field: "body" };
   const extra = Object.keys(body).find((name) => !["seal", "format", "confirmedTexts"].includes(name));
   if (extra !== undefined) return { field: extra.slice(0, 60) };
   if (typeof body.seal !== "string" || body.seal.length < 1 || body.seal.length > CAPS.seal) return { field: "seal" };
   const format = body.format === "docx" || body.format === "pdf" ? body.format : undefined;
   if (format === undefined) return { field: "format" };
-  // One entry for each ai-confirmed line in the seal, and no other: with none in any seal, the list must be empty.
-  if (!Array.isArray(body.confirmedTexts) || body.confirmedTexts.length > 0) return { field: "confirmedTexts" };
-  return { seal: body.seal, format };
+  if (!Array.isArray(body.confirmedTexts) || body.confirmedTexts.length > CAPS.aiLines || !body.confirmedTexts.every(isConfirmedText)) return { field: "confirmedTexts" };
+  return { seal: body.seal, format, confirmedTexts: body.confirmedTexts };
+}
+
+/**
+ * One entry for each ai-confirmed line in the seal, and no other, and each text's digest equals the seal's (FR-018, FR-020). The words of an
+ * AI line come only from the person, and only if they are the words that were confirmed. Undefined when they all match.
+ */
+function confirmedTextsProblem(sealed: SealPayload, texts: ReadonlyArray<{ lineId: string; text: string }>): "confirmedTexts" | undefined {
+  const confirmed = sealed.lines.filter((line) => line.kind === "ai" && line.state === "ai-confirmed");
+  if (texts.length !== confirmed.length || new Set(texts.map((entry) => entry.lineId)).size !== texts.length) return "confirmedTexts";
+  const matches = confirmed.every((line) => texts.some((entry) => entry.lineId === line.lineId && digestOf(entry.text) === line.digest));
+  return matches ? undefined : "confirmedTexts";
 }
 
 /** The records the file draws on, as plain rows by table, for the one export entry (ids, scope and level; never wording). */
@@ -68,6 +84,8 @@ export const exportBriefingDoor: BriefingDoor = async (services, call): Promise<
   }
   // The key is checked after the seal, so a caller with no right or no valid seal learns nothing from its absence.
   if (call.headers?.idempotencyKey === undefined || !UUID.test(call.headers.idempotencyKey)) return refused("Idempotency-Key");
+  const wrongTexts = confirmedTextsProblem(opened, asked.confirmedTexts);
+  if (wrongTexts !== undefined) return refused(wrongTexts);
 
   try {
     const now = (services.now ?? (() => new Date()))();
@@ -75,7 +93,8 @@ export const exportBriefingDoor: BriefingDoor = async (services, call): Promise<
     if (setting === "unreadable") return unavailable;
     // The reads below are not logged as reads: the one entry of this request is the export entry (data-model section 9).
     reader.request.gathered = [];
-    const rebuilt = await rebuildSealed(reader, user, opened, now, { reviewedBy: opened.reviewedBy ?? "", reviewedOn: opened.reviewedOn ?? "" }, setting, { services, call })
+    const rebuilt = await rebuildSealed(reader, user, opened, now, { reviewedBy: opened.reviewedBy ?? "", reviewedOn: opened.reviewedOn ?? "" }, setting, { services, call },
+      (line) => asked.confirmedTexts.find((entry) => entry.lineId === line.lineId)?.text)
       .finally(() => { reader.request.gathered = undefined; });
     if (isOutcome(rebuilt)) return rebuilt;
     if (rebuilt.view.counts.fromRecords === 0) {
