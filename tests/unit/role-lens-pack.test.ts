@@ -27,7 +27,7 @@ const stepItems = (): PackRow[] => {
     const items = (JSON.parse(readFileSync(PACK_PATH, "utf8")) as { items: PackRow[] }).items;
     const first = items.findIndex((item) => item.itemId === `PACK-ROL-${plan.firstNumber}`);
     expect(first, "the step's placeholder role is in the pack").toBeGreaterThanOrEqual(0);
-    cachedStep = items.slice(first);
+    cachedStep = items.slice(first).filter((item) => !/^PACK-DQ-\d+$/.test(item.itemId)); // F-031 appends PACK-DQ items after the step
   }
   return cachedStep;
 };

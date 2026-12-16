@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-031" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -398,6 +398,22 @@ export const ADMIN_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Only the hub administrator reads the measures or adds a manual result; figures are whole-hub counts and name no record" },
   { id: "access-report-page", builtBy: "F-034", checkedBy: "tests/integration/admin-access-report.test.ts",
     roleRule: "The page shows what F-008's door returns for the signed-in user; a user without the right is refused by the door, and the page is not offered to them" },
+];
+
+/**
+ * F-031's data quality and digest surfaces (FR-024, NFR-RF-01, NFR-RF-04; CR-F031-09; ring-fencing-residency.md). Four are listed, as tasks T108 and
+ * T109 say. The digest notice is BLOCKED by DEC-F031-01 option A and has no row. The steward candidates door is asked by the probe (dq-steward-candidates)
+ * and checked with the steward tests; the assessment lists it as a fifth surface, which the tasks do not (reported in implementation-notes.md).
+ */
+export const DATA_QUALITY_SURFACES: readonly RingFencingSurface[] = [
+  { id: "data-quality-page", builtBy: "F-031", checkedBy: "tests/security/data-quality-page-roles.test.ts",
+    roleRule: "Only holders of edit on any scope open the page; every table is read as the user, each row needs view, and counts and measures cover only returned rows; the hub administrator sees nothing" },
+  { id: "record-flags", builtBy: "F-031", checkedBy: "tests/security/data-quality-stale-hidden-contact.test.ts",
+    roleRule: "Steward, review date and stale reasons are shown to anyone who may open the record; the flag is worked out per viewer and never reveals a hidden contact" },
+  { id: "profile-digest-choice", builtBy: "F-031", checkedBy: "tests/security/digest-roles.test.ts",
+    roleRule: "A user reads and changes only their own channel and day (an owner-only row, RS-21); a user without a business role is refused" },
+  { id: "digest-page", builtBy: "F-031", checkedBy: "tests/security/digest-access.test.ts",
+    roleRule: "The digest is built as the user from rows they may open, each row needs view, and a restricted read is logged; nothing outside the user's ring fence appears" },
 ];
 
 /** What happens to a surface built after this list (FR-036). */

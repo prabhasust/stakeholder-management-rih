@@ -22,6 +22,26 @@
 
 Mocks are early warning, not proof (NFR-INT-11); sandbox checks are a person's (`quickstart.md` §4).
 
+## Evidence (T127, 2026-12-16; Observed unless it says otherwise)
+
+| NFR | Result | Command or file |
+|---|---|---|
+| NFR-001 / NFR-PERF-08 (notice in 5 minutes) | not run: the notice job is not built (DEC-F031-01 option A) | none |
+| NFR-002 / NFR-PERF-02 (3 s) | store-call budgets met (summary, list page, record flags, digest within 40, 40, 8, 30): 2 tests pass. The 20-load speed check **failed**: 95th percentile summary 4.9 s, list page 6.7 s, digest 3.4 s at the Local pack, so the quick check is not met. The long 95th percentile runs: `not run, deferred under WVR-PERF-01 (T121)` | `npm test -- tests/system/data-quality-budgets.test.ts`; `npm run test:perf:data-quality`; test-results/data-quality-performance.json |
+| NFR-003 / NFR-UX-01 (WCAG 2.1 AA) | page, accessibility and display specs pass after the last page edit: 24 of 24 (axe at 1440, 1024, 390); independent audit is F-036 | `npm run test:e2e -- data-quality-page data-quality-accessibility data-quality-display` |
+| NFR-004 / NFR-INT-09 (no tenant) | the F-031 suites pass with outbound network blocked, in six runs | `npm test -- tests/integration/data-quality-offline.test.ts` |
+| NFR-005 / NFR-DAT-01 (audit) | history values and recertify and assign audit tests pass (TS-06, TS-09, TS-12); retention is F-008's, `not run` here | tests/system/data-quality-assign-steward, -recertify, -internal-people |
+| NFR-DAT-07 (four measures) | pass against the answer key | tests/system/data-quality-measures.test.ts |
+| NFR-DAT-08, NFR-MNT-01 (settings) | pass (TS-08, TS-21, TS-34) | tests/system/data-quality-review-dates, -settings-unavailable; tests/unit/settings-catalogue-data-quality |
+| NFR-DAT-09 (in part) | leaver handover passes (TS-12, TS-20); the mover part is carried, not met | tests/system/data-quality-leaver-handover, -directory-status* |
+| NFR-INT-03 (retry, no lost item) | not run: needs the job (blocked) | none |
+| NFR-INT-08, NFR-INT-13 (Teams general only, hub users) | not run: needs the notice (blocked) | none |
+| NFR-SEC-A11 (as the user) | doors as the user pass; the listed no-user use is not built; sandbox by a person | tests/security/data-quality-* |
+| NFR-SEC-L01 (restricted reads logged) | pass; the door log line has the request id and no content | tests/security/digest-access; tests/unit/data-quality-logging |
+| NFR-RF-01, NFR-RF-04 (ring fence) | the probe asks six read doors for every seeded user: all refused, exit 0; four surfaces listed | tests/security/data-quality-ring-fencing.test.ts |
+| NFR-UX-04, 05, 06, 07, 09, 10 | pass: display, keyboard, reading level, error words, fault coverage | tests/e2e/data-quality-display, -accessibility; tests/unit/data-quality-reading-level; tests/system/data-quality-faults |
+| NFR-AVL-02 (Canberra time) | pass for the digest time and window; the job part (TS-28) is not run | tests/unit/data-quality-rules-digest-time |
+
 ## Sources used
 
 As `plan.md` "Sources used".

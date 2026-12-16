@@ -172,7 +172,18 @@ export function createDataQualityAnswerKey(inputs: DataQualityKeyInputs): DataQu
   };
   const lastContactOf = (viewer: SeededHubUserEntry, row: WorldRow): string | undefined => {
     if (entitySetOf(row) === "contacts") return lastContactOfPerson(viewer, idOf(row));
-    const people = setRows("contacts").filter((person) => person.mockSeedForm._parentcustomerid_value === idOf(row) && live(person) && mayOpen(viewer, person));
+    // F-014's roll-up (A-06): the organisation's own people and the people of every unit under it, at any depth
+    // (the store's "Under" query returns all descendants), as `rollUpsOf` reads them.
+    const covered = new Set([idOf(row)]);
+    const accounts = setRows("accounts");
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const unit of accounts) {
+        const id = idOf(unit);
+        if (!covered.has(id) && covered.has(String(unit.mockSeedForm._parentaccountid_value))) { covered.add(id); grew = true; }
+      }
+    }
+    const people = setRows("contacts").filter((person) => covered.has(String(person.mockSeedForm._parentcustomerid_value)) && live(person) && mayOpen(viewer, person));
     return people.flatMap((person) => lastContactOfPerson(viewer, idOf(person)) ?? []).sort().at(-1);
   };
   const staleReasons = (viewer: SeededHubUserEntry, row: WorldRow): StaleReason[] => {

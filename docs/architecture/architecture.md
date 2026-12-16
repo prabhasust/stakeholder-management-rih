@@ -7546,6 +7546,16 @@ the store applied gives `outcome_unknown`.
 next free number. CR-F031-01 (the no-user settings read) is **Open**: the owner decides it at G3; the flows below show
 option B, the recommended one, and 31.7 says what changes under option A.
 
+**What was built (T120, read against the doors in this build).** The nine doors, the web screens (Data quality page, record
+section, digest page, profile card), the pick-up listener, `personStatus` sync, `confirmedOn` and the review-date rules match
+31.2 to 31.4 for sequences S1, S2, S3 and S6 (status). **S4 (the weekly notice job), the outbox, the no-user settings read
+(CR-F031-01 B, RS-38), the notice-input forwarding and the hub-group listing for the job are NOT built: decision DEC-F031-01
+option A.** So there is no background job, no B4 or B5 boundary in this build, and no notice trigger; sections 31.1 and 31.2
+show them as the proposed design, not as running code. **S5 has no mover**: no mover event is built (DEC-F031-01 option A), so
+nothing marks a person Moved and the leaver handover list holds leavers only; FR-009's mover rule is carried, not met. The doors are logged by one wrapper
+(`api/data-quality-door-logging.ts`: operation, outcome, request id, no content). Status of the ADRs is the owner's to
+record (ADR-F031-01 to 07 are listed in implementation-notes.md and are not edited here).
+
 ### 31.1 Context (delta)
 
 ```text

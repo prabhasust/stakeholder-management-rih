@@ -9,6 +9,8 @@ import { ROLE_IDS } from "../../packages/access-model";
 const FOLDERS = ["services/bff/src/data-quality", "services/bff/src/digest", "packages/data-quality-rules"];
 const FILES = ["services/background/src/jobs/weekly-digest-notices.ts"];
 const ALLOWED = ["services/bff/src/digest/digest-sections.ts"];
+// "approver" is also the name of a column on a position (the list of fields the quality section reads), not a role tested for.
+const FIELD_NAMES_THAT_LOOK_LIKE_ROLES: Record<string, string[]> = { "services/bff/src/data-quality/record-flags.ts": ["approver"] };
 
 function sourceFilesIn(folder: string): string[] {
   if (!existsSync(folder)) return [];
@@ -37,7 +39,7 @@ describe("TS-38 no F-031 module tests a role name, except digest-sections.ts", (
   it("fr_002 finds no role name in code outside the allowed file", () => {
     const findings = files.filter((file) => !ALLOWED.includes(file)).flatMap((file) => {
       const code = withoutComments(readFileSync(file, "utf8"));
-      return ROLE_WORDS.filter((word) => code.includes(word)).map((word) => `${file}: ${word}`);
+      return ROLE_WORDS.filter((word) => code.includes(word) && !FIELD_NAMES_THAT_LOOK_LIKE_ROLES[file]?.includes(word)).map((word) => `${file}: ${word}`);
     });
     expect(findings).toEqual([]);
   });

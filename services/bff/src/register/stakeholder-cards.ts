@@ -47,7 +47,7 @@ export async function visibleReferencesOf(reader: RegisterReader, ids: readonly 
  * batched `whereIn` and shared out again. Each organisation gets the same people as `rollUpOf`: its own and its
  * units', first 300 by record id.
  */
-async function rollUpsOf(reader: RegisterReader, organisationIds: readonly string[]): Promise<ReadResult<Map<string, string[]>>> {
+export async function rollUpsOf(reader: RegisterReader, organisationIds: readonly string[]): Promise<ReadResult<Map<string, string[]>>> {
   const unitsOf = new Map<string, string[]>();
   for (const id of organisationIds) {
     const units = await reader.listUnder(id, ["name", "parentOrganisation"], 1);

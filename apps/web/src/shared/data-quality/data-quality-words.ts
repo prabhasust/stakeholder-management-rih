@@ -69,3 +69,38 @@ export function dataQualityMessage(problem: DataQualityProblem, context: Problem
   if (problem.kind === "unavailable" && problem.detail === SETTINGS_UNAVAILABLE_SENTENCE) return { lines: [DATA_QUALITY_WORDS.settingsUnavailable] };
   return problemMessage(problem.kind, context);
 }
+
+// What a list item or a record section shows (UI-05). The page and the record section both read these, so a flag reads alike everywhere.
+export const NO_RECENT_CONTACT = "No recent confirmed contact";
+export const NO_REVIEW_DATE = "No review date";
+
+type Reason = "review-overdue" | "review-due-today" | "no-contact" | "moved" | "left" | "unverified" | "no-steward" | "steward-left" | "steward-no-role" | "steward-cannot-open" | "leaver-part";
+
+/** The flag for one reason of a list item. `leaver-part` has no flag of its own: the item names the leaver and the parts instead. */
+export function reasonWord(reason: Reason): string | undefined {
+  const words: Record<Reason, string | undefined> = {
+    "review-overdue": DATA_QUALITY_WORDS.reviewOverdue, "review-due-today": DATA_QUALITY_WORDS.reviewDueToday,
+    "no-contact": NO_RECENT_CONTACT, moved: DATA_QUALITY_WORDS.moved, left: DATA_QUALITY_WORDS.left,
+    unverified: DATA_QUALITY_WORDS.unverified, "no-steward": DATA_QUALITY_WORDS.noSteward,
+    "steward-left": DATA_QUALITY_WORDS.stewardLeft, "steward-no-role": DATA_QUALITY_WORDS.stewardNoRole,
+    "steward-cannot-open": DATA_QUALITY_WORDS.stewardCannotOpen, "leaver-part": undefined,
+  };
+  return words[reason];
+}
+
+/** The flag for a stale reason of a record (the record section). */
+export function staleReasonWord(reason: "no-contact" | "moved" | "left"): string {
+  return reason === "no-contact" ? NO_RECENT_CONTACT : reason === "moved" ? DATA_QUALITY_WORDS.moved : DATA_QUALITY_WORDS.left;
+}
+
+/** The review state in words; "not due" says when the next review is, and "none" says there is no date. */
+export function reviewStateWord(state: "overdue" | "due-today" | "not-due" | "none", nextReviewDate: string | null): string {
+  if (state === "overdue") return DATA_QUALITY_WORDS.reviewOverdue;
+  if (state === "due-today") return DATA_QUALITY_WORDS.reviewDueToday;
+  return nextReviewDate === null ? NO_REVIEW_DATE : `Next review ${nextReviewDate}`;
+}
+
+/** The part a leaver held, in words. */
+export function leaverPartWord(part: "steward" | "primary-owner" | "secondary-owner"): string {
+  return part === "steward" ? "Steward" : part === "primary-owner" ? "Primary owner" : "Secondary owner";
+}

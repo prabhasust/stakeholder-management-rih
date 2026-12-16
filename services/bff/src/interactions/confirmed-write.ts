@@ -94,10 +94,11 @@ export interface AiDecisions {
 
 /** The writes of an interaction that is confirmed as it is made. */
 export function confirmedInteractionWrites(
-  input: InteractionInput, owner: string, source: SourceAcceptance, sharedIdentity: string | null, idOf: IdOf, fromAi?: AiDecisions,
+  input: InteractionInput, owner: string, source: SourceAcceptance, sharedIdentity: string | null, idOf: IdOf, now: Date, fromAi?: AiDecisions,
 ): ChangeSetWrite[] {
+  // `confirmedOn` goes in the same write as the status: the store accepts it only then, and never lets it change (RS-39, CR-F031-06).
   const rowFields: RecordFields = {
-    status: "confirmed", ...acceptedSourceFields(source), ...(sharedIdentity && { sharedIdentity }), ...(fromAi?.sentiment && { sentiment: fromAi.sentiment }),
+    status: "confirmed", confirmedOn: now.toISOString(),...acceptedSourceFields(source), ...(sharedIdentity && { sharedIdentity }), ...(fromAi?.sentiment && { sentiment: fromAi.sentiment }),
   };
   return newInteractionWrites(input, owner, rowFields, idOf, fromAi?.roleSourceOf);
 }

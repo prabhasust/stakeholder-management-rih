@@ -33,6 +33,7 @@ export function startLocalInternalPeopleSync(options: {
     // Counts and categories only (IPS-04).
     log: (line) => { process.stderr.write(`internal-people-sync: ${JSON.stringify(line)}\n`); },
   });
-  directoryPickup.afterSuccessfulPickup(() => sync.runNow());
+  // F-031 (CR-F031-05): the pick-up's run is passed on, so the sync can mark a leaver Left and a rejoiner Active (IPST-01).
+  directoryPickup.afterSuccessfulPickup((run) => sync.runNow(run));
   return sync;
 }

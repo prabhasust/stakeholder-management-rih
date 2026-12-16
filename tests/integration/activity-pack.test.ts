@@ -10,6 +10,7 @@ import { createActivityItems, isActivityRow } from "../../data/synthetic/activit
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { activityId, followId, mentionRowId, notedMarkId } from "../../services/bff/src/activity/activity-ids";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { withoutF031ColumnsDeep } from "../support/f031-earlier-rows";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -191,12 +192,13 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
 
   it("fr_032 every earlier row of the records seed is unchanged", () => {
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
-    for (const record of earlierSeed().records) expect(now.get(record.itemId), record.itemId).toEqual(record);
+    // F-031 (CR-F031-02) adds a steward column to some rows; that column alone is left out of the comparison.
+    for (const record of earlierSeed().records) expect(withoutF031ColumnsDeep(now.get(record.itemId)), record.itemId).toEqual(withoutF031ColumnsDeep(record));
   });
 
   it("fr_032 the earlier features' answer keys are unchanged but for the pack version and the hashes of the seed files", () => {
     // Drops the fields a version bump or a new seed row must change; everything else has to be equal.
-    const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (name, inner) => (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name) ? undefined : inner)));
+    const plain = (value: unknown): unknown => withoutF031ColumnsDeep(JSON.parse(JSON.stringify(value, (name, inner) => (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name) ? undefined : inner))));
     for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key", "commitment-answer-key", "relationship-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
       const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;

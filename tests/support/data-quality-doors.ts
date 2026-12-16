@@ -12,12 +12,10 @@ export const DATA_QUALITY_CONTRACT = "specs/031-data-quality-stewardship-and/con
  * The operations whose door a later task builds. Until then each answers 501, and the generic door inventory
  * (door-inventory.test.ts) lets exactly these through. Each door task removes its operation from this list; the data quality
  * inventory fails if a built door is still listed, so the list only shrinks and is empty when F-031's doors are done.
- * Today every operation is listed: the route layer exists (T021) and no door has been built yet.
+ * Built so far: getRecordDataQuality, assignSteward, listStewardCandidates (T040, T041) and listDataQualityItems (T042, for the
+ * `no-steward` list; the other four lists answer 501 until their own tasks, so the door stays listed while any list is unbuilt).
  */
-export const DATA_QUALITY_DOORS_NOT_BUILT: readonly string[] = [
-  "getDataQualitySummary", "listDataQualityItems", "getRecordDataQuality", "recertifyRecord", "assignSteward",
-  "listStewardCandidates", "getWeeklyDigest", "getDigestChoice", "changeDigestChoice",
-];
+export const DATA_QUALITY_DOORS_NOT_BUILT: readonly string[] = [];
 
 /** The first seeded user who holds a role (role ids are F-006's; a test names the role it needs). */
 export function seededUserWithRole(role: string): string {
@@ -31,8 +29,11 @@ export const tokenForRole = (system: StartedSystem, role: string): Promise<strin
 /** One declared operation with its path filled with sample values, and the statuses its contract declares. */
 export interface DeclaredOperation { method: string; path: string; name: string; takesBody: boolean; declared: string[] }
 
-/** Sample values for the path parameters: a list and a record type the contract allows. */
-const SAMPLE_PATH_VALUES: Record<string, string> = { list: "reviews-due", recordType: "person" };
+/**
+ * Sample values for the path parameters: a list and a record type the contract allows. The list is the last one built (the order of the
+ * phases), so `listDataQualityItems` answers 501 until every list is built and then leaves the not-built list.
+ */
+const SAMPLE_PATH_VALUES: Record<string, string> = { list: "leaver-handover", recordType: "person" };
 
 export function declaredOperations(): DeclaredOperation[] {
   const document = loadContractFile(DATA_QUALITY_CONTRACT);

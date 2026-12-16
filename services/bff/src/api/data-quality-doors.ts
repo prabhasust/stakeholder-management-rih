@@ -5,25 +5,19 @@
 // answers 501, and the door inventory test lists exactly those.
 // Two checks are made here, once, for every operation, before any door runs: a query parameter the contract does not declare
 // (or one sent twice) is 400, and so is a body property it does not declare. Both name the thing at fault, never its value.
-import type { RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import { checkedQuery } from "./risk-door-call";
+import type {
+  DataQualityDoor, DataQualityDoorCall, DataQualityDoorOutcome, DataQualityDoorServices, DataQualityOperation, DataQualityRoute,
+} from "./data-quality-door-call";
+import { loggedDataQualityDoor, type DataQualityDoorLogWriter } from "./data-quality-door-logging";
+import { getRecordDataQualityDoor } from "./data-quality-record-doors";
+import { assignStewardDoor, listStewardCandidatesDoor } from "./data-quality-steward-doors";
+import { listDataQualityItemsDoor } from "./data-quality-list-doors";
+import { recertifyRecordDoor } from "./data-quality-recertify-door";
+import { summaryDoor } from "./data-quality-summary-door";
+import { changeDigestChoiceDoor, getDigestChoiceDoor, getWeeklyDigestDoor } from "./digest-doors";
 
-export type DataQualityOperation =
-  | "getDataQualitySummary" | "listDataQualityItems" | "getRecordDataQuality" | "recertifyRecord" | "assignSteward"
-  | "listStewardCandidates" | "getWeeklyDigest" | "getDigestChoice" | "changeDigestChoice";
-
-export interface DataQualityRoute {
-  operation: DataQualityOperation;
-  /** The path values, as sent; each door checks its own against the contract's limits. */
-  list?: string;
-  recordType?: string;
-  id?: string;
-}
-
-export type DataQualityDoorServices = RegisterDoorServices;
-export type DataQualityDoorOutcome = RegisterDoorOutcome;
-export type DataQualityDoorCall = Omit<RegisterDoorCall, "route"> & { route: DataQualityRoute };
-export type DataQualityDoor = (services: DataQualityDoorServices, call: DataQualityDoorCall) => Promise<DataQualityDoorOutcome>;
+export type { DataQualityDoor, DataQualityDoorCall, DataQualityDoorOutcome, DataQualityDoorServices, DataQualityOperation, DataQualityRoute };
 
 /** The nine operations of the contract, in its order. */
 export const DATA_QUALITY_OPERATIONS: readonly DataQualityOperation[] = [
@@ -81,6 +75,7 @@ export const MAX_DATA_QUALITY_BODY_CHARACTERS = 2_000;
 
 const badRequest = (field: string): DataQualityDoorOutcome => ({ kind: "problem", problem: { kind: "bad_request", field } });
 
+
 /** The first body property the contract does not declare, or a body that is not an object at all; undefined when the body is fine. */
 function undeclaredBodyProblem(operation: DataQualityOperation, body: unknown): DataQualityDoorOutcome | undefined {
   const declared = BODY_PROPERTIES[operation] ?? [];
@@ -90,16 +85,40 @@ function undeclaredBodyProblem(operation: DataQualityOperation, body: unknown): 
 }
 
 /** The doors that are built. An operation missing here answers 501 (`not_built`). Each door task adds its own line. */
-export const BUILT_DATA_QUALITY_DOORS: Partial<Record<DataQualityOperation, DataQualityDoor>> = {};
+export const BUILT_DATA_QUALITY_DOORS: Partial<Record<DataQualityOperation, DataQualityDoor>> = {
+  getDataQualitySummary: summaryDoor,
+  getRecordDataQuality: getRecordDataQualityDoor,
+  recertifyRecord: recertifyRecordDoor,
+  assignSteward: assignStewardDoor,
+  listStewardCandidates: listStewardCandidatesDoor,
+  listDataQualityItems: listDataQualityItemsDoor,
+  getWeeklyDigest: getWeeklyDigestDoor,
+  getDigestChoice: getDigestChoiceDoor,
+  changeDigestChoice: changeDigestChoiceDoor,
+};
 
-export async function serveDataQualityDoor(services: DataQualityDoorServices, call: DataQualityDoorCall): Promise<DataQualityDoorOutcome> {
-  const { operation } = call.route;
-  const { refusal } = checkedQuery(call.query, QUERY_PARAMETERS[operation] ?? []);
-  if (refusal) return refusal;
-  if (dataQualityOperationTakesBody(operation)) {
-    const stray = undeclaredBodyProblem(operation, call.body);
-    if (stray) return stray;
-  }
-  const door = BUILT_DATA_QUALITY_DOORS[operation];
-  return door ? door(services, call) : { kind: "not_built" };
+/**
+ * A server of these doors: the contract's checks of the query and body, then the door, all inside the logging wrapper (T114), so every call to every
+ * operation, built or not, writes its one payload-free line. Tests give their own doors and writer; the app uses the built doors and standard output.
+ */
+export function dataQualityDoorServer(
+  doors: Partial<Record<DataQualityOperation, DataQualityDoor>>,
+  write?: DataQualityDoorLogWriter,
+): DataQualityDoor {
+  return (services, call) => {
+    const { operation } = call.route;
+    const checked: DataQualityDoor = async (inner, innerCall) => {
+      const { refusal } = checkedQuery(innerCall.query, QUERY_PARAMETERS[operation] ?? []);
+      if (refusal) return refusal;
+      if (dataQualityOperationTakesBody(operation)) {
+        const stray = undeclaredBodyProblem(operation, innerCall.body);
+        if (stray) return stray;
+      }
+      const door = doors[operation];
+      return door ? door(inner, innerCall) : { kind: "not_built" };
+    };
+    return loggedDataQualityDoor(operation, checked, write)(services, call);
+  };
 }
+
+export const serveDataQualityDoor = dataQualityDoorServer(BUILT_DATA_QUALITY_DOORS);
