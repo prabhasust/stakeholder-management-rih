@@ -1000,3 +1000,125 @@ aside.detail-panel .detail-panel-close-words {
     height: var(--size-touch);
   }
 }
+
+/* A large icon, as in a band's tile. */
+.icon-large .icon {
+  width: var(--size-icon-large);
+  height: var(--size-icon-large);
+}
+
+/* Chips in a row that sets its own gap: no margin after each. */
+.chips-in-gap .chip {
+  margin: 0;
+}
+
+/* Small outlined actions sized to their words, with a gap between each so they never touch. One that is on is tinted and
+   says so in words and by `aria-pressed`. A phone keeps the full touch size. The activity feed's card was the first. */
+@media (min-width: 768px) {
+  .toggle-actions .button-secondary {
+    min-height: var(--size-target-min);
+    padding: 0 var(--space-1);
+    color: var(--component-title-text);
+    border-radius: var(--component-chip-radius);
+    font-size: var(--component-type-meta-size);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-box-small);
+  }
+}
+
+.toggle-actions .button-secondary:hover:not(:disabled) {
+  background: var(--component-table-header);
+}
+
+.toggle-actions .button-secondary[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-background);
+}
+
+.toggle-actions .button-secondary .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin: 0;
+}
+
+/* A side panel's filter pills: one joined group of small buttons on a narrow screen, and beside a list on a wide screen
+   a short menu, each on its own line, the chosen one marked by a bar. The panel's title names them, so the label is
+   hidden. The activity feed's choices were the first. */
+.pills-menu .filter-pills {
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: var(--space-2) var(--density-pad) var(--space-1);
+}
+
+.pills-menu .filter-pills-label {
+  display: none;
+}
+
+.pills-menu .filter-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-1);
+  color: var(--component-title-text);
+  border-color: var(--component-button-secondary-border);
+  border-radius: 0;
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.pills-menu .filter-pill + .filter-pill {
+  border-left-width: 0;
+}
+
+.pills-menu .filter-pill:first-of-type {
+  border-start-start-radius: var(--radius-small);
+  border-end-start-radius: var(--radius-small);
+}
+
+.pills-menu .filter-pill:last-of-type {
+  border-start-end-radius: var(--radius-small);
+  border-end-end-radius: var(--radius-small);
+}
+
+.pills-menu .filter-pill:hover {
+  background: var(--component-table-header);
+}
+
+/* The chosen filter looks chosen; a line near the group says it in words, so colour is not the only signal. */
+.pills-menu .filter-pill[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+}
+
+/* The ring of a focused pill is drawn over its neighbours. */
+.pills-menu .filter-pill:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+@media (min-width: 1200px) {
+  .pills-menu .filter-pills {
+    flex-direction: column;
+    align-items: stretch;
+    margin: var(--space-1) 0;
+  }
+
+  .pills-menu .filter-pill,
+  .pills-menu .filter-pill + .filter-pill {
+    min-height: var(--size-target-min);
+    padding: 0 var(--density-pad);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-left: var(--size-accent-line) solid transparent;
+    border-radius: 0;
+    font-size: inherit;
+  }
+
+  .pills-menu .filter-pill[aria-pressed="true"] {
+    background: var(--component-selected-background);
+    border-left-color: var(--component-selected-bar);
+  }
+}

@@ -15,7 +15,6 @@
 .feed-actor-name { color: var(--component-title-text); font-weight: var(--font-weight-medium); }
 .feed-sentence { margin: 0; overflow-wrap: anywhere; }
 .feed-meta { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); align-items: center; margin: 0; color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
-.feed-meta .chip { margin: 0; }
 
 /* Owner, 15 Dec 2026: a post in Home's look. The avatar beside two lines, the name with the badge and the time after it and the
    trust icons on the right, then the sentence; the small actions under them. The page order stays as UI-03 lists it; only the
@@ -32,11 +31,11 @@
   align-items: center;
 }
 .feed-card:not(.feed-interaction) > .feed-card-actor { display: contents; }
-.feed-card:not(.feed-interaction) > .feed-card-actor > .avatar,
-.feed-card:not(.feed-interaction) > .feed-card-actor > .feed-system-mark { grid-area: mark; align-self: center; }
+/* The avatar, or the hub's mark: whatever stands before the name. */
+.feed-card:not(.feed-interaction) > .feed-card-actor > :not(.feed-actor-name) { grid-area: mark; align-self: center; }
 .feed-card:not(.feed-interaction) .feed-actor-name { grid-area: name; }
 .feed-card:not(.feed-interaction) > .feed-meta { grid-area: meta; }
-.feed-card:not(.feed-interaction) > .compact-trust { grid-area: trust; justify-self: end; }
+.feed-card:not(.feed-interaction) > .feed-trust { grid-area: trust; justify-self: end; }
 .feed-card:not(.feed-interaction) > .feed-sentence { grid-area: sentence; margin-top: var(--space-xs); }
 .feed-card:not(.feed-interaction) > .feed-actions { grid-area: actions; margin-top: var(--space-1); }
 .feed-card:not(.feed-interaction) > .noted-by { grid-area: noted; margin-top: var(--space-1); }
@@ -46,7 +45,6 @@
   width: calc(var(--space-unit) * 5); height: calc(var(--space-unit) * 5);
   color: var(--component-title-text); background: var(--component-card-background); border-radius: var(--radius-pill);
 }
-.feed-system-mark .icon { width: var(--size-icon-large); height: var(--size-icon-large); margin: 0; }
 /* On a phone the trust icons go under the sentence, so the name and the time keep the first line. */
 @media (max-width: 767px) {
   .feed-card:not(.feed-interaction) {
@@ -59,7 +57,7 @@
       "actions actions"
       "noted noted";
   }
-  .feed-card:not(.feed-interaction) > .compact-trust { justify-self: start; margin-top: var(--space-xs); }
+  .feed-card:not(.feed-interaction) > .feed-trust { justify-self: start; margin-top: var(--space-xs); }
 }
 
 /* The interaction card (the owner's post card) of a new confirmed interaction (DEC-F035-COORD-04): the author and, on the right, the type icon as the timeline draws
@@ -95,7 +93,7 @@
 .feed-interaction > .feed-interaction-facts { grid-area: facts; }
 .feed-interaction > .feed-interaction-record { grid-area: record; }
 .feed-interaction > .feed-meta { grid-area: meta; }
-.feed-interaction > .compact-trust { grid-area: trust; }
+.feed-interaction > .feed-trust { grid-area: trust; }
 .feed-interaction > .feed-actions { grid-area: actions; margin-top: var(--space-1); }
 .feed-interaction > .noted-by { grid-area: noted; }
 @media (max-width: 767px) {
@@ -105,28 +103,8 @@
   }
 }
 
-/* The actions (Noted, Follow, Mention a colleague): small outlined buttons sized to their words, a gap between each, so they
-   never touch. One that is on (Noted, Following) is tinted, and says so in words and by `aria-pressed`. A phone keeps the
-   full touch size. */
+/* The actions (Noted, Follow, Mention a colleague) in a row; each is a small toggle action (toggle-actions). */
 .feed-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); align-items: center; }
-@media (min-width: 768px) {
-  .feed-actions .button-secondary {
-    min-height: var(--size-target-min);
-    padding: 0 var(--space-1);
-    color: var(--component-title-text);
-    border-radius: var(--component-chip-radius);
-    font-size: var(--component-type-meta-size);
-    font-weight: var(--font-weight-medium);
-    line-height: var(--line-box-small);
-  }
-}
-.feed-actions .button-secondary:hover:not(:disabled) { background: var(--component-table-header); }
-.feed-actions .button-secondary[aria-pressed="true"] {
-  color: var(--component-toggle-selected-text);
-  background: var(--component-toggle-selected-background);
-  border-color: var(--component-toggle-selected-background);
-}
-.feed-actions .button-secondary .icon { width: var(--size-icon); height: var(--size-icon); margin: 0; }
 
 /* The exact time shows on hover through the title, and here on focus too, so a keyboard user reads it. */
 .relative-time { position: relative; }
