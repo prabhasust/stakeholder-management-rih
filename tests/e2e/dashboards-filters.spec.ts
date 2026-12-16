@@ -1,9 +1,35 @@
 // F-027 T039 (T-FILT-01 browser part; FR-004, FR-005): each filter changes what is asked for and the statement in words,
 // "Clear filters" removes them, and a choice that matches nothing says so with one action.
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import type { ViewerKey } from "../../data/synthetic/reports-answer-key";
 import { areaCard, nextView, openDashboards, reportsKey, sumOf, figuresOf, type ViewReply } from "./dashboards-support";
 
 const AREAS = ["Key relationships", "Current risks", "Engagement activity", "Outstanding commitments", "Escalated risks"];
+
+interface SeedFile { records: Array<{ mockSeedForm?: Record<string, unknown> }> }
+interface KeyItem {
+  table?: string;
+  seededBackends: Array<{ itemId: string; sysId: string }>;
+  connectorTests: Array<{ testId: string; expectedByViewer: Record<string, string> }>;
+}
+
+/**
+ * How many outstanding commitments with no due date the viewer is shown. A commitment with no due date is in every period
+ * (F-027 data-model §2.3), and F-034's pack holds one brought over from the old system, so no period empties Outstanding
+ * commitments for a viewer shown it. Counted from the pack: its undated commitments that are not done, whose report row the
+ * key returns to the viewer (T-MCK-03).
+ */
+function undatedOutstandingShownTo(viewer: ViewerKey): number {
+  const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as SeedFile;
+  const undated = new Set(seed.records.map((record) => record.mockSeedForm ?? {})
+    .filter((row) => row["@srih.entitySet"] === "srih_commitments" && !row.srih_duedate && row.srih_status !== "done")
+    .map((row) => String(row.srih_commitmentid)));
+  const items = (JSON.parse(readFileSync("data/synthetic/answer-key/reports-answer-key.json", "utf8")) as { items: KeyItem[] }).items;
+  return items.filter((item) => item.table === "Commitments"
+    && item.seededBackends.some((backend) => backend.sysId === "SYS-006" && undated.has(backend.itemId))
+    && item.connectorTests.some((check) => check.testId === "T-MCK-03" && check.expectedByViewer[viewer] === "returned")).length;
+}
 
 function keyCase(filterCaseId: string) {
   const found = reportsKey.filterCases.find((candidate) => candidate.filterCaseId === filterCaseId);
@@ -82,11 +108,15 @@ test("fr_005 a period with nothing in it says so in every area, with Clear filte
   await openDashboards(page, "V4-EXEC-RES");
   await page.getByLabel("Period").selectOption({ label: "Custom" });
   await page.getByLabel("From", { exact: true }).fill("2020-01-01");
-  await nextView(page, () => page.getByLabel("To", { exact: true }).fill("2020-01-31"));
-  for (const name of AREAS) {
+  const view = await nextView(page, () => page.getByLabel("To", { exact: true }).fill("2020-01-31"));
+  // Only the undated commitments are in a period this old; while the viewer is shown one, that area is not empty.
+  const undated = undatedOutstandingShownTo("V4-EXEC-RES");
+  expect(sumOf(figuresOf(view, "outstanding-commitments"))).toBe(undated);
+  for (const name of AREAS.filter((area) => undated === 0 || area !== "Outstanding commitments")) {
     await expect(areaCard(page, name).getByTestId("empty-state"), name).toHaveText("No records match these filters.");
     await expect(areaCard(page, name).getByRole("button", { name: "Clear filters" }), name).toBeVisible();
   }
+  if (undated > 0) await expect(areaCard(page, "Outstanding commitments").getByTestId("empty-state")).toHaveCount(0);
   await areaCard(page, "Current risks").getByRole("button", { name: "Clear filters" }).click();
   await expect(areaCard(page, "Current risks").getByTestId("empty-state")).toHaveCount(0);
 });
