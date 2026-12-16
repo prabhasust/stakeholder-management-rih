@@ -378,22 +378,18 @@ function createCombinationItems(combination: Combination, people: readonly Recor
     ...responsibleColumn(owner),
   }, placement, "sensitive"));
 
-  // F-022 (T023, CR-F022-08; data-model.md section 8): every placeholder position is a position statement. Position 2 is the
-  // one that is approved, with its first version approved and locked (a position holds at most one open version, RS-24, and
-  // position 2's other version is the Draft of the own-draft case). The others are never approved, with their owner as audience.
-  const isApprovedPosition = n === 2;
+  // F-022 (T023, CR-F022-08; FR-028, A-07; pr feedback 4, ruling 1): a placeholder position becomes a position statement, Approved,
+  // and nothing else about it changes. Approved is the status with no audience, so every user's access to the position and to
+  // what hangs off it (versions, links, documents) stays as the earlier answer keys say. Scope, sensitivity, audience, owner and
+  // parent are as before; the versions are not changed at all. F-022's own cases use F-022's own positions, not these.
   items.push(makeItem("position", n, {
-    srih_title: `Synthetic position ${code}`, srih_positiontype: "position-statement", srih_status: isApprovedPosition ? "approved" : "never-approved",
-    srih_nextreviewdate: "2027-03-01", srih_audience: isApprovedPosition ? [] : [owner.hubUserId],
-    ...(isApprovedPosition ? { _srih_currentapprovedversion_value: rowId("position-version", n) } : {}),
+    srih_title: `Synthetic position ${code}`, srih_positiontype: "position-statement", srih_status: "approved", srih_nextreviewdate: "2027-03-01",
     ...responsibleColumn(owner),
   }, placement, "general"));
 
   items.push(makeItem("position-version", n, {
-    _srih_position_value: rowId("position", n), srih_versionnumber: 1, srih_status: isApprovedPosition ? "approved" : "draft", srih_locked: isApprovedPosition,
+    _srih_position_value: rowId("position", n), srih_versionnumber: 1, srih_status: "draft", srih_locked: false,
     srih_body: text(combination, "PVR", `Synthetic position wording ${code}.`),
-    srih_proposedtitle: `Synthetic position ${code}`, srih_proposedtype: "position-statement",
-    srih_authors: [owner.hubUserId], srih_audience: isApprovedPosition ? [] : [owner.hubUserId], srih_submissionnumber: isApprovedPosition ? 1 : 0,
   }, placement, "sensitive"));
 
   items.push(makeItem("risk", n, {
@@ -471,13 +467,9 @@ function createOtherResponsibleItems(people: readonly RecordPerson[]): PackItem[
 function createApproverDraftItem(people: readonly RecordPerson[]): PackItem {
   const combination = COMBINATIONS.find((candidate) => candidate.scope === "network" && candidate.sensitivity === "sensitive")!;
   const approver = firstOf(people.filter((person) => person.roles.includes("approver") && clearedTo(person, combination.scope, combination.sensitivity)), "approver network sensitive");
-  // F-022 (T023): a Draft authored by the seeded approver, who is not the owner; it is the Draft's audience's alone (owner and author).
-  const owner = ownerFor(combination.scope, people);
   return makeItem("position-version", COMBINATIONS.length + 1, {
     _srih_position_value: rowId("position", combination.index + 1), srih_versionnumber: 2, srih_status: "draft", srih_locked: false,
     srih_body: `Synthetic position wording, second draft ${combination.code}.`, _srih_submittedby_value: approver.hubUserId,
-    srih_proposedtitle: `Synthetic position ${combination.code}`, srih_proposedtype: "position-statement",
-    srih_authors: [approver.hubUserId], srih_audience: [...new Set([owner.hubUserId, approver.hubUserId])], srih_submissionnumber: 0,
   }, placementFor(combination, people), "sensitive");
 }
 

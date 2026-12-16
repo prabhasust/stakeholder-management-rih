@@ -30,39 +30,34 @@ describe("T-PACK-04 allowed types and statuses at T", () => {
     const awaiting = new Set(versions.filter((row) => text(row, "srih_status") === "in-review").map((row) => idOfRow(row, "_srih_position_value")));
     expect(awaiting.size).toBe(1);
     const openByPosition = new Map<string, number>();
-    for (const row of versions.filter((candidate) => ["draft", "in-review"].includes(text(candidate, "srih_status")))) {
+    // The placeholder versions (PACK-PVR-001 to 007) are exactly as the earlier features left them (pr feedback 4, ruling 1):
+    // position 2 keeps its two Drafts. Only F-022's own positions are held to RS-24.
+    const placeholderVersion = (row: { itemId: string }): boolean => /^PACK-PVR-00[1-7]$/.test(row.itemId);
+    for (const row of versions.filter((candidate) => !placeholderVersion(candidate) && ["draft", "in-review"].includes(text(candidate, "srih_status")))) {
       const id = idOfRow(row, "_srih_position_value");
       openByPosition.set(id, (openByPosition.get(id) ?? 0) + 1);
     }
     for (const [position, count] of openByPosition) expect(count, position).toBe(1);
   });
 
-  it("fr_028 the six placeholder positions moved to position-statement, never-approved, owner as audience, version 1 authored by the owner", () => {
+  it("fr_028 the six placeholder positions are position statements, Approved, and nothing else about them or their versions changed", () => {
     const positions = allRows("srih_positions").filter((row) => /^PACK-POS-00[1-6]$/.test(row.itemId));
     expect(positions).toHaveLength(6);
     for (const position of positions) {
-      const id = idOfRow(position, "srih_positionid");
-      const owner = idOfRow(position, "_srih_responsibleperson_value");
-      const isTwo = position.itemId === "PACK-POS-002";
       expect(text(position, "srih_positiontype")).toBe("position-statement");
-      expect(text(position, "srih_status")).toBe(isTwo ? "approved" : "never-approved");
-      const first = allRows("srih_positionversions").find((row) => idOfRow(row, "_srih_position_value") === id && Number(row.mockSeedForm.srih_versionnumber) === 1)!;
-      expect(first.mockSeedForm.srih_authors).toEqual([owner]);
-      if (!isTwo) expect(position.mockSeedForm.srih_audience).toEqual([owner]);
+      expect(text(position, "srih_status")).toBe("approved");
+      // Pr feedback 4, ruling 1: no audience and no approved version, so access is what the earlier answer keys say.
+      expect(position.mockSeedForm.srih_audience).toBeUndefined();
+      expect(position.mockSeedForm._srih_currentapprovedversion_value).toBeUndefined();
     }
-  });
-
-  it("fr_028 position 2's first version is approved and locked, and version 7 stays a draft authored by the seeded approver", () => {
-    const two = allRows("srih_positions").find((row) => row.itemId === "PACK-POS-002")!;
-    const versions = allRows("srih_positionversions").filter((row) => idOfRow(row, "_srih_position_value") === idOfRow(two, "srih_positionid"));
-    const first = versions.find((row) => Number(row.mockSeedForm.srih_versionnumber) === 1)!;
-    expect(text(first, "srih_status")).toBe("approved");
-    expect(first.mockSeedForm.srih_locked).toBe(true);
-    expect(idOfRow(two, "_srih_currentapprovedversion_value")).toBe(idOfRow(first, "srih_positionversionid"));
-    const draft = versions.find((row) => Number(row.mockSeedForm.srih_versionnumber) === 2)!;
-    expect(text(draft, "srih_status")).toBe("draft");
-    const [author] = draft.mockSeedForm.srih_authors as string[];
-    expect(users().find((user) => user.hubUserId === author)?.roles).toContain("approver");
+    const versions = allRows("srih_positionversions").filter((row) => /^PACK-PVR-00[1-7]$/.test(row.itemId));
+    expect(versions).toHaveLength(7);
+    for (const version of versions) {
+      expect(text(version, "srih_status")).toBe("draft");
+      for (const column of ["srih_audience", "srih_authors", "srih_proposedtitle", "srih_proposedtype", "srih_submissionnumber"]) {
+        expect(version.mockSeedForm[column], `${version.itemId} ${column}`).toBeUndefined();
+      }
+    }
   });
 
   it("syn_chk_15 records the pack version in the seed (2.31.0)", () => {

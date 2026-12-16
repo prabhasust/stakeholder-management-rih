@@ -109,12 +109,12 @@ function withF033ChangesTakenBack(item: SourceItem): SourceItem {
 }
 
 /**
- * F-022, merged with the base after F-015, changes 13 earlier items by design and nothing else among them: the placeholder
- * positions PACK-POS-001 to 006 and versions PACK-PVR-001 to 007 gain the columns of `withoutF022Changes`. Checked
- * (Observed, T086) by comparing the records seed at the F-015 base commit with the seed now: exactly those 13 rows differ.
- * The digest below is the one the earlier items give with those columns taken back.
+ * F-022, merged with the base after F-015, changes the type and status of the six placeholder positions PACK-POS-001 to 006
+ * and nothing else (pr feedback 4, ruling 1; the seven versions PACK-PVR-001 to 007 are as they were). The digest below is
+ * the one the earlier items give with those two columns of those six rows taken back; it was recomputed at pr feedback 4
+ * because the versions are no longer taken back.
  */
-const EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_F033_AND_F022 = "c0b7283310ea74366d075f51b274429624ba5f275859da0261a7f2205b5329a7";
+const EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_F033_AND_F022 = "8d3603a315fa2a613527ae87856513c9edc56911bf6b016de0f4bbd28195f5a2";
 
 /** The item with F-022's changed columns taken back from both forms. */
 function withF022ChangesTakenBack(item: SourceItem): SourceItem {
@@ -392,8 +392,8 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
     // compared as they are, against the base digest with their phrase taken back.
     const withoutF020 = withoutF027.map((item) => (F020_GAINED_PHRASE.includes(item.itemId) ? withLastPhraseTakenBack(item) : item));
     const withoutF033 = withoutF020.filter((item) => !F033_REPLACED_PLANTS.includes(item.itemId)).map(withF033ChangesTakenBack);
-    // F-022 (pack 2.31.0, T086): the seven version columns and four position columns it changes on F-014's placeholder
-    // rows are taken back (tests/support/f022-earlier-rows.ts); every other column of those rows is still hashed.
+    // F-022 (pack 2.31.0, T086): the type and status it changes on F-014's six placeholder positions (no version is changed);
+    // those two columns are taken back (tests/support/f022-earlier-rows.ts); every other column of those rows is still hashed.
     const withoutF022 = withoutF033.map(withF022ChangesTakenBack);
     const lines = withoutF022.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
     expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_F033_AND_F022);

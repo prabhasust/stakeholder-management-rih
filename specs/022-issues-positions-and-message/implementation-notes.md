@@ -752,3 +752,44 @@ Gate check: G3 is STALE for the four contract files (T002 and T021 told the impl
 Observed: `.sdd-verify/verify.log` is a full `vitest run` on a machine with about 14 of 16 GB in use. Most failures in it are 100 to 1000 second timeouts of suites that start whole services (offline grants, type-check probes, fault cases). One run reported `ERR_MODULE_NOT_FOUND` for files under `node_modules/vitest/dist`; they are present now. A re-run of `npx vitest run --changed` was killed by the system (exit 137, out of memory) after one passing file. These are load faults, not code faults, and WVR-E2E-01 says not to re-run the full suite for a cleaner result.
 Observed: `tests/integration/accountability-pack.test.ts` alone gives 12 of 13. The one red is the earlier-records check, on the 13 placeholder positions and versions already listed under "Earlier records F-022 changes". It needs the owner's ruling (FR-028, RS-21, RS-24), so nothing was changed or weakened.
 Not run: the browser specs and the smoke set (memory).
+
+## Round 2026-12-17 (pr feedback 4 applied)
+
+Everything below is **Observed** in this round unless it says otherwise. Each file was run alone on this branch.
+
+### Ruling 1: the 13 placeholder records
+- `data/synthetic/hub-records.ts`: the six placeholder positions (PACK-POS-001 to 006) now change **type and status only**: `position-statement`, `approved`. Approved is the one status with no audience, so every user's access to the position and to what hangs off it is what the earlier keys say. Scope, sensitivity, audience, owner and parent are as before.
+- The seven placeholder versions (PACK-PVR-001 to 007) are **not changed at all** (Draft, no audience, no authors, no proposed columns). PACK-POS-002 keeps its two Drafts; F-022's own cases use F-022's own positions.
+- Pack regenerated (2.31.0, `npm run generate`). This supersedes "Earlier records F-022 changes" above: only the six positions' type and status differ now.
+- Passing alone: access-mock-parity, document-ring-fence, document-answer-key-replay, f022-pack-seed, relationship-pack, document-pack, accountability-pack, commitment-pack, assistant-start (assistant-performance edited the same way; its pass is not separately recorded).
+- `tests/security/access-mock-parity.test.ts` needed F-022's own rows described to it: the hub step gets status and audience for position and version rows, a link to a position follows its position, and the mock's copy of RS-38 is applied. Without these the test judged F-022's own open versions visible to everyone (PACK-PVR-60004, PACK-LNK-60030). No earlier key changed.
+
+### Ruling 2: the named list
+`tests/support/f022-earlier-rows.ts` (`withoutF022Changes`) names only `srih_positiontype` and `srih_status` of `srih_positions`, no version column. Tests that read it: accountability-pack, commitment-pack, relationship-pack, document-pack (digest recomputed: `8d3603a3...`), activity-pack, register-pack-items, interaction-pack-items, capture-pack.
+
+### Ruling 5: assistant count
+`assistant-start.test.ts` and `assistant-performance.test.ts`: 79 became 87 (65 + 14 + 8 of F-022), with a comment naming F-022. Nothing else changed.
+
+### Not fixed in this round (still red; for the owner)
+- **record-scope-no-change, record-store-search-changes, f009-roles, access-log-entries**: these tests create or `put` a position or version with no audience, then read it as another user, or approve an In review version with no audience. F-022's approved rules refuse that: a created position is never-approved with its owner as audience (RS-38, RS-39), and the hub fails closed on a missing audience (ADR-F022-02; `f022-draft-audience.test.ts` fr_019). Passing them unchanged needs a decision: the earlier tests set an audience, or the hub and mock treat a missing audience as "not judged". The second widens access, so it was **not done**. access-log-entries also shows an extra `edit` entry on archive that looks like `refreshAudience` saving a row (Inferred, not confirmed).
+- **record-cursor fr_009**: the mock's list cursor is a count. F-022's retail-facing issues (ML-105, -106, -110) sort into page 1 of the user with most issues, so losing the retail-facing scope shifts the count and skips visible rows (6103, 6105, 60008, 60002 answer 200 and are missing from page 2). Titles and scopes come from the approved plan. Owner: change the plan's titles or scopes, or give the list a key-based cursor.
+- **role-lens-coverage (8 doors)**: listIssues, searchIssues, getIssue, prefillIssueFromInteraction, listPositions, searchPositions, getPosition, listEligibleApprovers carry no `x-srih-role-lens`. The list and search doors filter by `stakeholderRole` and `clientRole` (also the answer key's names); the lens wants `internalRole` and `externalRole` (or a body `lens`). Renaming changes the contract, the key schema, the web client and the key, so it was **not done**. The other four are one-record or non-list doors that could carry `not-a-list` or `no-six-type-records` with a reason once the owner agrees. Not added to the pending list.
+  - **Update (same round, Observed)**: those four now carry a marker in `contracts/issues-positions-bff.openapi.yaml` (a declaration only, no behaviour changed): getIssue, getPosition and prefillIssueFromInteraction `not-a-list` with a reason; listEligibleApprovers `no-six-type-records` (it lists people). `role-lens-coverage` now reports 4 problems, not 8: listIssues, searchIssues, listPositions, searchPositions. F-015 FR-005 names issues and the positions library as lists that carry the lens, so these four stay red until the owner rules whether they take `internalRole` and `externalRole` (a rename of `clientRole` and `stakeholderRole`). The contract file stays STALE for G3, as T002 and T021 told the implementer to change it.
+- **relationship-priority (fr_009, fr_010, fr_014), relationship-settings (fr_020), needs-attention, budgets**: F-022's new people and links move earlier people's results and the store-call counts. `listNeedsAttention` makes 94 calls (limit 62); the holder adds 12 (limit 3). The rows were not re-placed this round. **OI-F022-BUDGETS** for the tech lead: 94 and 12 after F-022 against 62 and 3; the budgets are not raised.
+
+### Known failures that are not F-022's (not touched)
+activity-no-literals, relationship-no-literals, design-banned-patterns, web-direct-call-boundary (F-035's cycle), commitment-timeline-kind, the local-start, start-token, tls-web-dev-server and port tests, and timeouts under load.
+
+### Checks this round
+build and lint passed; type-check printed no error; security scan not run; full `npm test` and browser specs not run (feedback 4, ruling 6).
+Re-run at the end of the round (Observed): `npm run build`, `npm run lint`, `npm run type-check` all exit 0. `tests/contract/f022-contracts.test.ts` passes (13 of 13). Still red when run alone: record-scope-no-change, record-store-search-changes, f009-roles TS-F009-ROLE-02, access-log-entries fr_015 (create path of RS-38/RS-39 gives a new position an owner-only audience; changing that would change F-022's approved access rule, so it was not done), role-lens-coverage (4 list doors), and the relationship budget files listed above.
+
+### Progress
+- T003, T068: still open, waiting on the owner (DEC-F022-10) and the tech lead (OI-F022-BUDGETS). Feedback-4 round closed with the remaining red files listed above. Test command: `npx vitest run <files>`; results as recorded in this section.
+
+## Round 2026-12-17 (fix-failures, one attempt)
+
+Observed: `.sdd-verify/verify.log` ends with "Killed" (out of memory) after a full `vitest run`; most reds in it are load timeouts (5 s to 12 s) in suites that start whole services, as recorded above. Nothing was changed in this round.
+Observed, run alone: `npx vitest run tests/system/f022-store-budgets.test.ts` gives 6 failed, 6 passed. These are real, not load: searchPositions makes 6 store requests (budget 4), createPosition 12 (budget 4), createIssue 12 (budget 6); listIssues with a role filter, prefillIssueFromInteraction, getIssue and the other position changes are also over. The budgets are the approved ones in `nfr-verification-plan.md` ("Store-call budgets per door") and the test says a budget is lowered only by a measurement and never raised. So the fix is either fewer store requests in the issue and position services (a design change touching the access-log and audience reads) or a budget ruling by the tech lead (OI-F022-BUDGETS). Neither is a safe minimal change, so no test or budget was touched.
+Still open from the round above: record-scope-no-change, record-store-search-changes, f009-roles, access-log-entries, record-cursor fr_009, role-lens-coverage (4 list doors), and the relationship budget files.
+Next human action: the tech lead rules on the F-022 store-request budgets (add them to OI-F022-BUDGETS) and the owner on DEC-F022-10.

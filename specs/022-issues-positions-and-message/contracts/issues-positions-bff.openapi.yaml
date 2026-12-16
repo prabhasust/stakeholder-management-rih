@@ -137,6 +137,8 @@ paths:
   /api/v1/issues/prefill:
     get:
       operationId: prefillIssueFromInteraction
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the links a new issue form starts with, not a list of records"
       summary: The links a new issue starts with when made from an interaction (FR-008)
       description: >
         Reads the interaction and its people links as the caller; returns only what the caller may open. Creates
@@ -164,6 +166,8 @@ paths:
       - $ref: '#/components/parameters/Id'
     get:
       operationId: getIssue
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one issue page, not a list"
       summary: The issue page (FR-004)
       description: >
         Linked people (role, organisation), interactions and positions, each only if the caller may open it; each
@@ -351,6 +355,8 @@ paths:
       - $ref: '#/components/parameters/Id'
     get:
       operationId: getPosition
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one position page, not a list"
       summary: The position page (FR-012, FR-014, FR-018, FR-019)
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
@@ -446,6 +452,7 @@ paths:
       - $ref: '#/components/parameters/Id'
     get:
       operationId: listEligibleApprovers
+      x-srih-role-lens: no-six-type-records
       summary: Hub users the owner may name as approver (FR-013)
       description: Owner only (403 otherwise). Names and ids of eligible hub users, the caller left out. At most 100.
       x-srih-door-kind: read

@@ -5,8 +5,10 @@
 
 type Form = Record<string, unknown>;
 
-const POSITION_COLUMNS = ["srih_positiontype", "srih_status", "srih_audience", "_srih_currentapprovedversion_value"];
-const VERSION_COLUMNS = ["srih_status", "srih_locked", "srih_proposedtitle", "srih_proposedtype", "srih_authors", "srih_audience", "srih_submissionnumber"];
+// Pr feedback 4, ruling 1: only the type and status of the six placeholder positions (PACK-POS-001 to 006) change. The seven
+// placeholder versions (PACK-PVR-001 to 007) are exactly as before, so no version column is left out.
+const POSITION_COLUMNS = ["srih_positiontype", "srih_status"];
+const VERSION_COLUMNS: string[] = [];
 
 /** The id of an interaction, issue, position or version that F-022 adds to the records seed (rows 60001 and up). */
 export const F022_ROW_ID = /^5eed00\d\d-0000-4000-8000-0000000600\d\d$/;

@@ -12,6 +12,7 @@ import { layoutAccountability, type LaidCase } from "../../data/synthetic/accoun
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { withoutF022Changes } from "../support/f022-earlier-rows";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { isF022AddedRow } from "../support/f022-added-rows";
 import { isF034Row } from "../support/f034-admin-rows";
@@ -137,7 +138,8 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // F-033, merged with the base after F-026, changes two values and nothing else (tests/support/f033-earlier-rows.ts:
     // CR-F033-06 E and CR-F033-01 D); both sides leave them out, as commitment-pack fr_032 does.
     const comparable = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>): string =>
-      withoutF027Marker(withoutF033Changes(form, earlierForm));
+      // F-022 changes the type and status of the six placeholder positions and nothing else (pr feedback 4, ruling 2).
+      withoutF027Marker(withoutF022Changes(withoutF033Changes(form, earlierForm)));
     const changed = before
       .filter((record) => comparable(now.get(record.itemId)?.mockSeedForm, record.mockSeedForm) !== comparable(record.mockSeedForm, record.mockSeedForm))
       .map((record) => record.itemId);
