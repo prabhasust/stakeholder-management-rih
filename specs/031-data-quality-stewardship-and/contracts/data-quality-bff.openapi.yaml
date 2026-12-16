@@ -67,6 +67,7 @@ paths:
   /api/v1/data-quality/lists/{list}:
     get:
       operationId: listDataQualityItems
+      x-srih-role-lens: required
       summary: One page of one Data quality list (FR-003, FR-005, FR-007, FR-010, FR-011, FR-015)
       description: >
         The items of one list in the view asked for, in the order of data-model.md section 4. no-steward and
@@ -78,6 +79,8 @@ paths:
         - {$ref: '#/components/parameters/View'}
         - {$ref: '#/components/parameters/PageSize'}
         - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/InternalRole'}
+        - {$ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/ExternalRole'}
       responses:
         '200':
           description: One page.

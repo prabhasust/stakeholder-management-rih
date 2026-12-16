@@ -58,7 +58,8 @@ export function dataQualityRouteOf(method: string | undefined, path: string): Da
 /** The query parameters each operation declares. An operation not listed takes none. */
 const QUERY_PARAMETERS: Partial<Record<DataQualityOperation, readonly string[]>> = {
   getDataQualitySummary: ["view"],
-  listDataQualityItems: ["view", "pageSize", "cursor"],
+  // internalRole and externalRole are F-015's role lens (T139): the owner ruled that this list takes it.
+  listDataQualityItems: ["view", "pageSize", "cursor", "internalRole", "externalRole"],
 };
 
 /** The body properties each write declares. An operation not listed takes no body. */

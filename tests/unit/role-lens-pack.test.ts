@@ -9,6 +9,7 @@ import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { layoutRoleLens, loadRoleLensInputs, createRoleLensItems, type RoleLensPlan, type SeedRow } from "../../data/synthetic/role-lens-items";
 import { loadVolumeParameters, makeVolumePeople, makeVolumeRecords, volumePersonKey, volumeRecordKey } from "../../data/synthetic/role-lens-volume";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { isF031Item } from "../support/f031-pack-items";
 import { countEntryRun, entriesFor, expectEntriesRun, resetEntryCount, roleLensKey } from "../helpers/role-lens-key";
 import { hubUsers, recordsSeed, rowsOf } from "../support/register-pack";
 
@@ -27,7 +28,7 @@ const stepItems = (): PackRow[] => {
     const items = (JSON.parse(readFileSync(PACK_PATH, "utf8")) as { items: PackRow[] }).items;
     const first = items.findIndex((item) => item.itemId === `PACK-ROL-${plan.firstNumber}`);
     expect(first, "the step's placeholder role is in the pack").toBeGreaterThanOrEqual(0);
-    cachedStep = items.slice(first).filter((item) => !/^PACK-DQ-\d+$/.test(item.itemId)); // F-031 appends PACK-DQ items after the step
+    cachedStep = items.slice(first).filter((item) => !isF031Item(item.itemId)); // F-031 appends its named items after the step
   }
   return cachedStep;
 };

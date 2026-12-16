@@ -4,6 +4,8 @@
 // `view` and always show everything the user may open. A page is cut from the whole list in a fixed order, and its cursor is bound to
 // the user and the list, so another user's or an edited cursor is refused 400 and a page never repeats or skips a record.
 import { issueCursor, readCursor } from "./record-cursor";
+import { checkedLens, recordsMatchingLens } from "../role-lens/lens-records";
+import type { RoleLensChoice } from "../role-lens/lens-input";
 import { canberraDateOf } from "../../../../packages/commitment-rules/canberra-date";
 import {
   itemOf, isListId, byDateNameId, BUILT_LISTS, LISTS_THAT_IGNORE_VIEW, matchesOfList, staleCandidates, staleMatches, stewardIdsOf,
@@ -40,8 +42,23 @@ export const listDataQualityItemsDoor: DataQualityDoor = async (services, call) 
   // The lists of later phases answer 501 until their tasks are built; the role step above is already theirs.
   if (!BUILT_LISTS.includes(list)) return { kind: "not_built" };
 
-  // The view asked for is part of what a cursor is bound to, so a cursor of one view is refused on another.
-  const bound = { user: call.claims.oid, list: `${list}:${view ?? "default"}` };
+  // The role lens (F-015, T139): the two role ids as sent, checked against the role list before any record is read. An id of the
+  // wrong side or not on the list is 400 naming the parameter, never its value.
+  const sentLens: Record<string, string> = {};
+  for (const name of ["internalRole", "externalRole"]) {
+    const value = call.query.get(name);
+    if (value !== null) sentLens[name] = value.toLowerCase();
+  }
+  let lens: RoleLensChoice | undefined;
+  if (Object.keys(sentLens).length > 0) {
+    const checked = await checkedLens(reader.request, sentLens);
+    if (!checked.ok) return readFailure(reader, checked.failure, "many");
+    if (!checked.value.ok) return badRequest(checked.value.field);
+    lens = checked.value.lens;
+  }
+
+  // The view and the lens asked for are part of what a cursor is bound to, so a cursor of one is refused on another.
+  const bound = { user: call.claims.oid, list: `${list}:${view ?? "default"}:${lens?.internalRole ?? "-"}:${lens?.externalRole ?? "-"}` };
   const sent = call.query.get("cursor");
   let offset = 0;
   if (sent !== null) {
@@ -80,6 +97,16 @@ export const listDataQualityItemsDoor: DataQualityDoor = async (services, call) 
     matched = handover.value.matches;
   } else {
     matched = matchesOfList(list, context);
+  }
+  // The lens is for the record types that hold a role on a link: issues and positions (F-015 FR-004). A person or an organisation is
+  // not on a link as a record, so a lens leaves them as the list gave them.
+  if (lens !== undefined) {
+    const holding = await recordsMatchingLens(reader.request, lens);
+    if (!holding.ok) return readFailure(reader, holding.failure, "many");
+    const ids = holding.value.ids;
+    if (ids !== null) matched = matched.filter((match) => (match.entry.type !== "issue" && match.entry.type !== "position") || ids.has(match.entry.row.id.toLowerCase()));
+    // A lens that could not read every link would show too few records; no partial list is shown (most restrictive).
+    if (!holding.value.complete) return unavailable;
   }
   const names = await stewardNames(reader, stewardIdsOf(matched));
   if (!names.ok) return readFailure(reader, names.failure, "many");

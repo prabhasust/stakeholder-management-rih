@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { rowIdOf } from "../../data/synthetic/hub-records";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { F031_ITEM_IDS } from "../support/f031-pack-items";
 import { hubUsers, identitySeed, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 const KEY_PATH = "data/synthetic/answer-key/data-quality-answer-key.json";
@@ -257,6 +258,14 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
     // Earlier people may sit in the report's rejected-names table (they were replaced); the step's own names must not, and the result must pass.
     expect(report).toMatch(/\| Result \| passed \|/);
     for (const name of names.filter((value) => /^Synth /.test(value))) expect(report).not.toContain(name);
+  });
+
+  it("syn_seed_01 the named list of F-031's items (tests/support/f031-pack-items.ts) is the pack's PACK-DQ items, in order, and they are its last", () => {
+    const items = (JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Array<{ itemId: string }> }).items.map((item) => item.itemId);
+    const own = items.filter((itemId) => /^PACK-DQ-/.test(itemId));
+    expect(own.length).toBeGreaterThan(0);
+    expect(own).toEqual([...F031_ITEM_IDS]);
+    expect(items.slice(-own.length)).toEqual(own);
   });
 
   it("syn_chk_19 the records seed rows of the step are in the seed once each, with ids that do not clash", () => {

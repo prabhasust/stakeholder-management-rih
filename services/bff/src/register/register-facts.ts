@@ -50,13 +50,17 @@ async function linkedInteractionsOf(reader: RegisterReader, personIds: readonly 
   return { ok: true, value: rows };
 }
 
-/** The people's links the user may open, and the interactions among the linked records the user may open. */
-export async function contactOf(reader: RegisterReader, personIds: readonly string[]): Promise<ReadResult<ContactRows>> {
+/**
+ * The people's links the user may open, and the interactions among the linked records the user may open.
+ * `datesOnly` (F-031 T115): the caller uses the result only to date the last contact (`lastContactByPerson`), so a link counts only
+ * through an interaction read as the user below, and the second check need not read each link's artefact one by one.
+ */
+export async function contactOf(reader: RegisterReader, personIds: readonly string[], options: { datesOnly?: boolean } = {}): Promise<ReadResult<ContactRows>> {
   if (personIds.length === 0) return { ok: true, value: { links: [], interactions: [] } };
   const unique = [...new Set(personIds)];
   const known = await linkedInteractionsOf(reader, unique);
   if (!known.ok) return known;
-  const links = await reader.listIn("link", "person", unique, { fields: LINK_FIELDS });
+  const links = await reader.listIn("link", "person", unique, { fields: LINK_FIELDS }, options.datesOnly ? { artefactsReadAgainAsTheUser: true } : {});
   if (!links.ok) return links;
   const linkRows = links.value.map(linkRowOf);
   const knownIds = new Set(known.value.map((row) => row.id));

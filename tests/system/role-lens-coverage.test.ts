@@ -42,8 +42,6 @@ export const LENS_PENDING_DOORS: ReadonlyMap<string, string> = new Map([
   ["getDashboardView", "F-027 dashboard view (counts of the six types)"],
   ["listFigureRows", "F-027 rows behind a dashboard figure"],
   ["exportDashboardView", "F-027 export of a dashboard view"],
-  // F-031 (T021): the Data quality lists show people, organisations, issues and positions; the lens is not in its plan or contract.
-  ["listDataQualityItems", "F-031 data quality lists (stewarded records, issues and positions among them)"],
 ]);
 
 const SERVED = SERVED_CONTRACTS.map((contract) => contract.path);
@@ -57,7 +55,7 @@ describe("TS-14 every served read door carries the lens marker (FR-005)", () => 
   });
 
   it("fr_005 the pending list is the whole of what is not yet covered: every entry names the feature that owns the door", () => {
-    expect(LENS_PENDING_DOORS.size).toBe(14);
+    expect(LENS_PENDING_DOORS.size).toBe(13);
     for (const [id, owner] of LENS_PENDING_DOORS) expect(owner, id).toMatch(/^F-0\d\d /);
   });
 

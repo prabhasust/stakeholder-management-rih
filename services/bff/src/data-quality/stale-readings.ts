@@ -52,9 +52,9 @@ export async function readStaleReadings(reader: RegisterReader, entries: readonl
   const staleDays = await readStaleDays(reader);
   if (!staleDays.ok) return staleDays.failure ? { ok: false, failure: staleDays.failure } : { ok: true, value: readingsOf(new Map(), "unavailable") };
 
-  const rolledUp = await rollUpsOf(reader, organisations.map((entry) => entry.row.id));
+  const rolledUp = await rollUpsOf(reader, organisations.map((entry) => entry.row.id), { unitsInOneRead: true });
   if (!rolledUp.ok) return rolledUp;
-  const contact = await contactOf(reader, [...people.map((entry) => entry.row.id), ...[...rolledUp.value.values()].flat()]);
+  const contact = await contactOf(reader, [...people.map((entry) => entry.row.id), ...[...rolledUp.value.values()].flat()], { datesOnly: true });
   if (!contact.ok) return contact;
   const lastContactOfPerson = lastContactByPerson(contact.value);
 
