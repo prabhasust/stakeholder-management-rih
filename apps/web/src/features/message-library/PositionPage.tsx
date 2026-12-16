@@ -57,7 +57,7 @@ function OpenVersion({ position }: { position: PositionView }) {
 function PositionContent({ position, onChanged }: { position: PositionView; onChanged: (position: PositionView) => void }) {
   const retired = position.viewerStatus === "retired";
   return (
-    <article data-testid="position-page" className="register-record">
+    <article data-testid="position-page" className="register-record record-titled">
       <TitleRow listName="Message library" listPath={POSITIONS_PATH} name={position.title} typeLabel="Position" />
       <PositionActions position={position} onChanged={onChanged} />
       <div className="register-header-facts">

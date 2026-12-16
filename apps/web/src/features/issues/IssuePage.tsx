@@ -88,7 +88,7 @@ function IssueContent({ issue, onSaved }: { issue: IssueView; onSaved: (issue: I
   ];
   const problem = write.problem && libraryProblemMessage(write.problem);
   return (
-    <article data-testid="issue-page" className="register-record">
+    <article data-testid="issue-page" className="register-record record-titled">
       <TitleRow listName="Issues" listPath={ISSUES_PATH} name={issue.title} typeLabel="Issue" />
       <div className="register-header-facts">
         <span className="chip" data-testid="issue-type-chip">{issueTypeWords(issue.issueType)}</span>

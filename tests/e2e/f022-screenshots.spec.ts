@@ -3,13 +3,14 @@
 // `S9 pictures`), run in this order. A test fails when a picture is not produced, a named state cannot be reached (it says which), or the page shows an error
 // instead of the state. Every state's data comes from the pack's layout and answer key, never from a hand-made record. Pictures are written to
 // `specs/022-issues-positions-and-message/evidence/screenshots/`.
-// NOT RUN in the build session: the started system stops at the GEN-034 review record, which a person writes (implementation-notes.md). So no picture exists
-// and the T085 comparison is not done. States whose data the pack does not hold fail with "state not reachable" and name what is missing: that is the T085 list.
+// A state whose data the pack does not hold, or which a read-only picture run cannot reach without changing the data for the pictures after it, is reached
+// by answering one call with the reply the answer key names (answerWith, changeReply). Each such state says so in a comment beside it and in the T085 table.
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { applyTokens } from "../../apps/web/src/shared/theme/apply-tokens";
-import { actionEntries, laidIssue, messageLayout } from "../support/issue-doors";
+import { laidIssue, messageLayout } from "../support/issue-doors";
 import { laidPosition } from "../support/position-doors";
+import { APPROVAL_WORDS, REFUSAL_WORDS } from "../../apps/web/src/features/message-library/library-messages";
 import { acceptPrivacyNoticeIfShown } from "./support";
 import { moveTo, signInAsSeeded } from "./framework-support";
 
@@ -29,7 +30,6 @@ interface State {
   open: (page: Page) => Promise<void>;
 }
 
-const unreachable = (what: string): never => { throw new Error(`state not reachable: ${what}`); };
 const ids = () => messageLayout().userIds;
 const owner = () => ids().owner;
 const shown = async (page: Page, testId: string): Promise<void> => {
@@ -56,6 +56,38 @@ const withReply = (route: string | RegExp, how: "hold" | "empty" | "error", path
   if (how === "error") await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 30_000 }); else await shown(page, testId);
 };
 
+/**
+ * Answers the next call of one kind with a reply the hub gives in the named case of the answer key (a 409 `refused` with its reason, a 412,
+ * a 503). Used where the state cannot be reached without changing the seeded data for the pictures after it (one started system serves
+ * the whole run), or needs two users at once. The page is real; only the one reply is the key's.
+ */
+const answerWith = (route: string | RegExp, method: string, status: number, body: object, hold = false): ((page: Page) => Promise<void>) => async (page) => {
+  await page.route(route, async (request) => {
+    if (request.request().method() !== method) return request.fallback();
+    if (hold) await new Promise((resolve) => setTimeout(resolve, 60_000));
+    return request.fulfill({ status, contentType: "application/problem+json", body: JSON.stringify(body) });
+  });
+};
+const refusedBecause = (reason: string, extra: object = {}) => ({ type: "urn:srih:problem:refused", reason, ...extra });
+/** A real reply with one change, so the page is the user's own and only the named part differs (a masked field, no linked issue). */
+const changeReply = (route: string | RegExp, change: (body: Record<string, unknown>) => void): ((page: Page) => Promise<void>) => async (page) => {
+  await page.route(route, async (request) => {
+    const reply = await request.fetch();
+    const body = await reply.json() as Record<string, unknown>;
+    change(body);
+    await request.fulfill({ response: reply, json: body });
+  });
+};
+const showsText = async (page: Page, text: string): Promise<void> => { await expect(page.getByText(text).first()).toBeVisible({ timeout: 30_000 }); };
+const issueOf = (caseId: string) => laidIssue(caseId).id;
+// The person page's lists (with its linked issues) come in the person's own read; `linked-records` is asked only when a role lens is chosen.
+const PERSON_READ = new RegExp(`/api/v1/register/people/${laidIssue("ML-101").links[0].personId}(\\?.*)?$`);
+/** Types the wording field and saves, so the editor has a change to send (an unchanged draft is closed without a call). */
+const saveAChange = async (page: Page): Promise<void> => {
+  await page.getByTestId("version-editor").getByLabel("Wording").fill("Synthetic wording changed for the picture.");
+  await page.getByRole("button", { name: APPROVAL_WORDS.saveDraft }).click();
+};
+
 const S1: State[] = [
   { id: "s1-loaded", user: owner, open: at(() => "/issues", "issue-list") },
   { id: "s1-loading", user: owner, open: withReply(LIST_OF("issues"), "hold", () => "/issues", "skeleton") },
@@ -70,18 +102,31 @@ const S2: State[] = [
   { id: "s2-loading", user: owner, open: withReply(`**/api/v1/issues/${laidIssue("ML-101").id}*`, "hold", () => `/issues/${laidIssue("ML-101").id}`, "skeleton") },
   { id: "s2-error", user: owner, open: withReply(`**/api/v1/issues/${laidIssue("ML-101").id}*`, "error", () => `/issues/${laidIssue("ML-101").id}`, "issue-page") },
   { id: "s2-not-found", user: owner, open: at(() => "/issues/00000000-0000-4000-8000-000000000000", "record-not-found") },
-  { id: "s2-proposed-position", user: owner, open: () => unreachable("an issue linked only to a position that has a Draft (the pack's issue and the key's state-of-play case)") },
-  { id: "s2-masked-state-of-play", user: owner, open: () => unreachable("an issue read with access.hiddenFields set through the pack's settings case") },
+  // ML-101 is linked only to ML-202, a position that has a Draft and no approved version: its row says "No approved version yet".
+  { id: "s2-proposed-position", user: owner, open: async (page) => { await at(() => `/issues/${issueOf("ML-101")}`, "issue-positions")(page); await showsText(page, "No approved version yet"); } },
+  // The hidden-field setting is a hub setting a person changes; the picture takes the page's own reply with the one field masked (null), as the door sends it.
+  { id: "s2-masked-state-of-play", user: owner, open: async (page) => {
+    await changeReply(new RegExp(`/api/v1/issues/${issueOf("ML-101")}(\\?.*)?$`), (body) => { body.stateOfPlay = null; })(page);
+    await at(() => `/issues/${issueOf("ML-101")}`, "issue-page")(page);
+  } },
 ];
 const S3: State[] = [
   { id: "s3-new-empty", user: owner, open: at(() => "/issues/new", "issue-form") },
   { id: "s3-edit", user: owner, open: at(() => `/issues/${laidIssue("ML-101").id}/edit`, "issue-form") },
-  { id: "s3-required-missing", user: owner, open: async (page) => { await at(() => "/issues/new", "issue-form")(page); await page.getByRole("button", { name: /save|create/i }).click(); await shown(page, "issue-form"); } },
-  { id: "s3-conflict-412", user: owner, open: () => unreachable("a second editor's change held between load and save (needs a request intercept per the key's conflict case)") },
+  { id: "s3-required-missing", user: owner, open: async (page) => { await at(() => "/issues/new", "issue-form")(page); await page.getByRole("button", { name: "Save", exact: true }).click(); await showsText(page, "Enter a title."); } },
+  // A second editor's change between load and save: the save is answered 412, as the key's conflict case is.
+  { id: "s3-conflict-412", user: owner, open: async (page) => {
+    await answerWith(new RegExp(`/api/v1/issues/${issueOf("ML-101")}$`), "PATCH", 412, { type: "urn:srih:problem:conflict" })(page);
+    await at(() => `/issues/${issueOf("ML-101")}/edit`, "issue-form")(page);
+    await page.getByLabel("Title").first().fill("Timing of connection works (edited)");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await showsText(page, "Someone changed this first. Nothing was changed.");
+  } },
 ];
 const S4: State[] = [
   { id: "s4-open", user: owner, open: async (page) => { await at(() => `/issues/${laidIssue("ML-101").id}`, "issue-page")(page); await page.getByRole("button", { name: "More actions" }).click(); await page.getByRole("menuitem", { name: /link a person/i }).click(); await shown(page, "issue-link-dialog"); } },
-  { id: "s4-large-meeting", user: owner, open: () => unreachable("the issue raised from the large meeting (more than nine people) opened in the link dialog") },
+  // The pack's large meeting (INT-L, 11 people) raises a new issue: the form lists every attendee to link (B9, R-19). No seeded issue is raised from it.
+  { id: "s4-large-meeting", user: owner, open: at(() => `/issues/new?interaction=${messageLayout().interactions.find((meeting) => meeting.key === "INT-L")!.id}`, "issue-prefill-people") },
 ];
 const S5: State[] = [
   { id: "s5-loaded", user: owner, open: at(() => "/positions", "library") },
@@ -99,11 +144,30 @@ const S6: State[] = [
   { id: "s6-approved-with-draft", user: owner, open: positionPage("ML-203") },
   { id: "s6-in-review", user: owner, open: positionPage("ML-201") },
   { id: "s6-never-approved-draft", user: owner, open: positionPage("ML-204") },
-  { id: "s6-returned-with-comment", user: owner, open: () => unreachable("the position whose version was returned with a comment (key case; owner)") },
+  // ML-204's Draft was returned by its named approver with a comment; the owner reads it.
+  { id: "s6-returned-with-comment", user: owner, open: at(() => `/positions/${laidPosition("ML-204").id}`, "return-comment") },
   { id: "s6-retired", user: owner, open: positionPage("ML-207") },
   { id: "s6-discarded", user: owner, open: positionPage("ML-206") },
-  { id: "s6-blocked-with-offer", user: () => ids().lead, open: positionPage("ML-203") },
-  { id: "s6-blocked-without-offer", user: () => ids().engagerGeneral, open: () => unreachable("the key's change_in_progress case for a user without the discard offer") },
+  // The same refusal as below, answered the way the key does for a user who may set the Draft aside: `discardPossible` is true, so the
+  // screen adds the offer after the message. (The page alone, which this state showed before, was not the blocked state.)
+  { id: "s6-blocked-with-offer", user: () => ids().lead, open: async (page) => {
+    await answerWith(/\/api\/v1\/positions\/[0-9a-f-]{36}\/versions$/, "POST", 409, refusedBecause("change_in_progress", { discardPossible: true }))(page);
+    await positionPage("ML-203")(page);
+    await page.getByRole("button", { name: APPROVAL_WORDS.newVersion }).click();
+    await shown(page, "version-editor");
+    await saveAChange(page);
+    await showsText(page, REFUSAL_WORDS.change_in_progress);
+  } },
+  // The lead starts a new version on ML-203, which holds a Draft the lead cannot see: the store answers change_in_progress. The key's reply for a
+  // user who may not set the Draft aside carries no `discardPossible`, so the picture answers that way.
+  { id: "s6-blocked-without-offer", user: () => ids().lead, open: async (page) => {
+    await answerWith(/\/api\/v1\/positions\/[0-9a-f-]{36}\/versions$/, "POST", 409, refusedBecause("change_in_progress"))(page);
+    await positionPage("ML-203")(page);
+    await page.getByRole("button", { name: APPROVAL_WORDS.newVersion }).click();
+    await shown(page, "version-editor");
+    await saveAChange(page);
+    await showsText(page, REFUSAL_WORDS.change_in_progress);
+  } },
   { id: "s6-loading", user: owner, open: withReply(`**/api/v1/positions/${laidPosition("ML-208").id}*`, "hold", () => `/positions/${laidPosition("ML-208").id}`, "skeleton") },
   { id: "s6-error", user: owner, open: withReply(`**/api/v1/positions/${laidPosition("ML-208").id}*`, "error", () => `/positions/${laidPosition("ML-208").id}`, "position-page") },
   { id: "s6-not-found", user: owner, open: at(() => "/positions/00000000-0000-4000-8000-000000000000", "record-not-found") },
@@ -115,33 +179,70 @@ const editor = (caseId: string, then?: (page: Page) => Promise<void>): State["op
   await shown(page, "version-editor");
   await then?.(page);
 };
+const VERSION_CALL = /\/api\/v1\/positions\/[0-9a-f-]{36}\/versions\/[0-9a-f-]{36}$/;
 const S7: State[] = [
   { id: "s7-new-blank", user: owner, open: editor("ML-208") },
   { id: "s7-editing-draft", user: owner, open: editor("ML-204") },
-  { id: "s7-required-missing", user: owner, open: editor("ML-204", async (page) => { await page.getByLabel("Wording").fill(""); await page.getByRole("button", { name: /save draft/i }).click(); }) },
-  { id: "s7-saving", user: owner, open: () => unreachable("the saving state (a held reply on the save call)") },
-  { id: "s7-version-locked", user: owner, open: () => unreachable("the key's version_locked case shown in the editor") },
-  { id: "s7-content-changed", user: owner, open: () => unreachable("the key's content_changed case shown in the editor") },
+  { id: "s7-required-missing", user: owner, open: editor("ML-204", async (page) => {
+    await page.getByTestId("version-editor").getByLabel("Wording").fill(""); await page.getByRole("button", { name: APPROVAL_WORDS.saveDraft }).click(); await showsText(page, APPROVAL_WORDS.wordingRequired);
+  }) },
+  // The save call of the version in the editor, answered as the key's cases are (or held, for the saving state).
+  { id: "s7-saving", user: owner, open: async (page) => {
+    await answerWith(VERSION_CALL, "PATCH", 503, { type: "urn:srih:problem:unavailable" }, true)(page);
+    await editor("ML-204", async (editing) => { await saveAChange(editing); await showsText(editing, APPROVAL_WORDS.working); })(page);
+  } },
+  { id: "s7-version-locked", user: owner, open: async (page) => {
+    await answerWith(VERSION_CALL, "PATCH", 409, refusedBecause("version_locked"))(page);
+    await editor("ML-204", async (editing) => { await saveAChange(editing); await showsText(editing, REFUSAL_WORDS.version_locked); })(page);
+  } },
+  { id: "s7-content-changed", user: owner, open: async (page) => {
+    await answerWith(VERSION_CALL, "PATCH", 409, refusedBecause("content_changed"))(page);
+    await editor("ML-204", async (editing) => { await saveAChange(editing); await showsText(editing, REFUSAL_WORDS.content_changed); })(page);
+  } },
 ];
 const decision = (caseId: string, user: () => string, button: RegExp): State["open"] => async (page) => {
   await positionPage(caseId, user)(page);
   await page.getByRole("button", { name: button }).first().click();
   await shown(page, "decision-dialog");
 };
+const APPROVE_CALL = /\/api\/v1\/positions\/[0-9a-f-]{36}\/versions\/[0-9a-f-]{36}\/approve$/;
+/** The named approver opens Approve on ML-201, confirms, and the approve call is answered with this reply; waits for the words it brings. */
+const confirmedWith = (status: number, body: object, words: string): State["open"] => async (page) => {
+  await answerWith(APPROVE_CALL, "POST", status, body)(page);
+  await decision("ML-201", () => ids().approverNamed, /^approve$/i)(page);
+  await page.getByTestId("decision-dialog").getByRole("button", { name: APPROVAL_WORDS.approveConfirm }).click();
+  await showsText(page, words);
+};
 const S8: State[] = [
   { id: "s8-approve", user: () => ids().approverNamed, open: decision("ML-201", () => ids().approverNamed, /^approve$/i) },
   { id: "s8-return-no-comment", user: () => ids().approverNamed, open: decision("ML-201", () => ids().approverNamed, /^return$/i) },
   { id: "s8-return-to-draft", user: owner, open: decision("ML-201", owner, /return to draft/i) },
-  { id: "s8-own-draft", user: () => actionEntries("approvePositionVersion").find((entry) => entry.action!.expected.reason === "own_draft")?.seededUser ?? unreachable("the key's own_draft case"), open: () => unreachable("the key's own_draft case") },
-  { id: "s8-not-named-approver", user: () => actionEntries("approvePositionVersion").find((entry) => entry.action!.expected.reason === "not_named_approver")?.seededUser ?? unreachable("the key's not_named_approver case"), open: () => unreachable("the key's not_named_approver case") },
-  { id: "s8-store-busy", user: () => ids().approverNamed, open: () => unreachable("the store busy or unavailable state (a failed reply on the approve call)") },
+  // The screen never offers Approve to the users of these key cases (see f022-approval.spec.ts), so the picture is the named approver's own
+  // dialog, confirmed, with the approve call answered as the key's case is. Nothing is approved, so ML-201 stays In review for the pictures after.
+  { id: "s8-own-draft", user: () => ids().approverNamed, open: confirmedWith(409, refusedBecause("own_draft"), REFUSAL_WORDS.own_draft) },
+  { id: "s8-not-named-approver", user: () => ids().approverNamed, open: confirmedWith(409, refusedBecause("not_named_approver"), REFUSAL_WORDS.not_named_approver) },
+  { id: "s8-store-busy", user: () => ids().approverNamed, open: confirmedWith(503, { type: "urn:srih:problem:unavailable" }, "Try again") },
 ];
+const personPath = () => `/stakeholders/people/${laidIssue("ML-101").links[0].personId}`;
 const S9: State[] = [
-  { id: "s9-with-issues", user: owner, open: async (page) => { await moveTo(page, `/stakeholders/people/${laidIssue("ML-101").links[0].personId}`); await shown(page, "linked-issues"); } },
-  { id: "s9-none", user: owner, open: () => unreachable("a person with no linked issues the user may open") },
-  { id: "s9-masked", user: owner, open: () => unreachable("a person page with the issue state of play masked (hiddenFields case)") },
-  { id: "s9-loading", user: owner, open: () => unreachable("the linked-records read held back") },
-  { id: "s9-error", user: owner, open: () => unreachable("the linked-records read failed") },
+  { id: "s9-with-issues", user: owner, open: async (page) => { await moveTo(page, personPath()); await shown(page, "linked-issues"); } },
+  // The person's own page, with the linked-records reply changed in the one place the state is about, or held, or failed.
+  { id: "s9-none", user: owner, open: async (page) => {
+    await changeReply(PERSON_READ,(body) => { (body.linked as { issues: unknown[] }).issues = []; })(page);
+    await moveTo(page, personPath()); await shown(page, "linked-issues"); await showsText(page, "No issues are linked.");
+  } },
+  { id: "s9-masked", user: owner, open: async (page) => {
+    await changeReply(PERSON_READ,(body) => { for (const issue of (body.linked as { issues: Array<Record<string, unknown>> }).issues) issue.stateOfPlay = null; })(page);
+    await moveTo(page, personPath()); await shown(page, "linked-issues");
+  } },
+  { id: "s9-loading", user: owner, open: async (page) => {
+    await answerWith(PERSON_READ,"GET", 503, { type: "urn:srih:problem:unavailable" }, true)(page);
+    await moveTo(page, personPath()); await shown(page, "skeleton");
+  } },
+  { id: "s9-error", user: owner, open: async (page) => {
+    await answerWith(PERSON_READ,"GET", 503, { type: "urn:srih:problem:unavailable" })(page);
+    await moveTo(page, personPath()); await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 30_000 });
+  } },
 ];
 
 /** Signs in with the theme chosen, opens the state, waits for the loaded page, and writes the picture. */

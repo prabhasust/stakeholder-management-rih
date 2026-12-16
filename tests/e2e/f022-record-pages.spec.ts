@@ -13,15 +13,15 @@ test.use({ viewport: { width: 1280, height: 900 } });
 const cases = () => keyEntries("record-page-state-of-play")
   .filter((entry) => (entry.expectedPage as { stateOfPlayIssueIds: string[] }).stateOfPlayIssueIds.length > 0 && mayOpenPerson(entry.seededUser, entry.recordId!));
 
-test("fs_reg_09 a person's Issues tab shows each issue's type chip and state of play", async ({ page }) => {
+test("fs_reg_09 a person's Issues section shows each issue's type chip and state of play", async ({ page }) => {
   const entry = cases()[0];
   expect(cases().length, "the key has a case to run").toBeGreaterThan(0);
   await signInAsSeeded(page, entry.seededUser);
-  await moveTo(page, `/stakeholders/${entry.recordId}`);
-  await page.getByRole("tab", { name: "Issues" }).click();
+  // The person page lists its issues in a section headed "Issues" (UI-06; FR-006), not in a tab of their own.
+  await moveTo(page, `/stakeholders/people/${entry.recordId}`);
   for (const id of (entry.expectedPage as { stateOfPlayIssueIds: string[] }).stateOfPlayIssueIds) {
     const issue = messageLayout().issues.find((candidate) => candidate.id === id)!;
-    const row = page.getByRole("tabpanel").locator(`[data-linked-id="${id}"]`);
+    const row = page.getByTestId("linked-issues").locator(`[data-linked-id="${id}"]`);
     await expect(row).toBeVisible();
     await expect(row.getByTestId("issue-type-chip")).toHaveText(issueTypeWords(issue.issueType)!);
     await expect(row.getByTestId("issue-state-of-play")).toHaveText(issue.stateOfPlay);
@@ -34,10 +34,10 @@ test("fs_reg_09 an issue the viewer may not open is not listed on the person's p
     && (entry.expectedPage as { stateOfPlayIssueIds: string[] }).stateOfPlayIssueIds.length < messageLayout().issues.filter((issue) => issue.links.some((link) => link.personId === entry.recordId)).length);
   test.skip(hiding === undefined, "the key holds no person with an issue hidden from a viewer");
   await signInAsSeeded(page, hiding!.seededUser);
-  await moveTo(page, `/stakeholders/${hiding!.recordId}`);
-  await page.getByRole("tab", { name: "Issues" }).click();
+  await moveTo(page, `/stakeholders/people/${hiding!.recordId}`);
+  await expect(page.getByTestId("linked-issues")).toBeVisible();
   const shown = new Set((hiding!.expectedPage as { stateOfPlayIssueIds: string[] }).stateOfPlayIssueIds);
   for (const issue of messageLayout().issues.filter((candidate) => candidate.links.some((link) => link.personId === hiding!.recordId) && !shown.has(candidate.id))) {
-    await expect(page.getByRole("tabpanel").locator(`[data-linked-id="${issue.id}"]`)).toHaveCount(0);
+    await expect(page.getByTestId("linked-issues").locator(`[data-linked-id="${issue.id}"]`)).toHaveCount(0);
   }
 });

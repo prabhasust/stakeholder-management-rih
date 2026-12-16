@@ -8,3 +8,15 @@
   gap: var(--space-2);
   margin: 0;
 }
+
+/* Issue and position pages have no header card, so the name in the title row is the only place the record's name is drawn.
+   The shared register rule (register.css) hides that name on every `.register-record` page, because a person's header card
+   already shows it. This modifier puts it back for these two pages (T085 picture review: the name was missing). */
+.register-record.record-titled .title-row-name:not(:focus-within) {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+}
