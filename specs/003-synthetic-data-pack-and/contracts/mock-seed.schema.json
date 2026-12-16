@@ -124,6 +124,7 @@
         "permittedViewers": {"type": "array", "minItems": 1, "items": {"type": "string", "maxLength": 64}},
         "dataClass": {"enum": ["general", "general-personal", "sensitive", "restricted"]},
         "status": {"type": "string", "maxLength": 50},
+        "audience": {"type": "array", "items": {"type": "string", "maxLength": 64}, "description": "F-022 CR-F022-04 (additive, optional): the hub users who may see a Draft, an In review or a Discarded position version or a never-approved position."},
         "state": {"enum": ["active", "archived"]},
         "dateOffset": {"type": "integer"}
       }

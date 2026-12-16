@@ -40,7 +40,15 @@ describe("T-ACC-04 mock decision for every seed item", () => {
     // F-015 (RS-20, RS-31): a role suggestion follows its draft, a rule this model does not hold. F-015 tests check who sees each
     // one (rs21-suggestion-access, role-suggestions-read), so they are left out here by id; every other row is checked as before.
     const roleSuggestions = roleLensSuggestionItemIds();
-    const records = loadRecordsSeed().records.filter((candidate) => !candidate.itemId.startsWith("FAULT-") && !roleSuggestions.has(candidate.itemId));
+    // F-022 (RS-20): a position and its versions follow the audience rule, a rule `canSeeRecord` does not hold. They are checked against the key by
+    // tests/integration/f022-mock-parity.test.ts, so they are left out here by table; every other row is checked as before.
+    const audienceRuled = new Set(["srih_positions", "srih_positionversions"]);
+    const allRecords = loadRecordsSeed().records;
+    const positionIds = new Set(allRecords.filter((candidate) => candidate.mockSeedForm["@srih.entitySet"] === "srih_positions").map((candidate) => String(rowIdOf(candidate.mockSeedForm)).toLowerCase()));
+    // A link to a position follows the position's audience too.
+    const linksToPosition = (form: Record<string, unknown>) => form["@srih.entitySet"] === "srih_links" && positionIds.has(String(form._srih_artefact_value ?? "").toLowerCase());
+    const records = allRecords.filter((candidate) => !candidate.itemId.startsWith("FAULT-") && !roleSuggestions.has(candidate.itemId)
+      && !audienceRuled.has(String(candidate.mockSeedForm["@srih.entitySet"])) && !linksToPosition(candidate.mockSeedForm));
     const interactionsById = new Map(records
       .filter((candidate) => candidate.mockSeedForm["@srih.entitySet"] === "srih_interactions")
       .map((candidate) => [String(rowIdOf(candidate.mockSeedForm)).toLowerCase(), candidate.mockSeedForm]));

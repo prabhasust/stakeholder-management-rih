@@ -111,6 +111,8 @@ export interface AssistantSource {
   permittedViewers: string[];
   dataClass: SourceDataClass;
   status?: string;
+  /** F-022: the hub users who may see a Draft, an In review or a Discarded version, or a never-approved position. Absent for any other row. */
+  audience?: string[];
   state: "active" | "archived";
   dateOffset: number;
 }
@@ -392,10 +394,22 @@ function recordCandidate(item: MockSeedItem, hiddenFields: ReadonlySet<string>, 
       permittedViewers: viewers,
       dataClass: sourceDataClassOf(item),
       ...(typeof form.srih_status === "string" ? { status: form.srih_status } : {}),
+      ...audienceOf(table, form),
       state: form.statecode === 0 || form.statecode === undefined ? "active" : "archived",
       dateOffset: item.dateOffset ?? 0,
     },
   };
+}
+
+/**
+ * F-022 (CR-F022-04): who may see a row that is not approved wording, as the hub users its `srih_audience` names. Only an open version (Draft or
+ * In review), a Discarded version (no audience at all) and a never-approved position have one; an approved row is seen by anyone who may open it.
+ */
+function audienceOf(table: string, form: Record<string, unknown>): { audience?: string[] } {
+  const status = form.srih_status;
+  const openOrDiscarded = table === "position-version" && (status === "draft" || status === "in-review" || status === "discarded");
+  if (!openOrDiscarded && !(table === "position" && status === "never-approved")) return {};
+  return { audience: Array.isArray(form.srih_audience) ? form.srih_audience.map((id) => String(id).toLowerCase()) : [] };
 }
 
 function documentCandidate(item: MockSeedItem, users: readonly QuestionSetUser[]): Candidate | undefined {
@@ -959,9 +973,13 @@ export function assistantSeedProblems(questionSet: readonly AssistantQuestion[],
  * the hub's source check (F-019 SCK-04 to SCK-06) plus the unverified contact, applied to the seed so the assistant
  * never relies on that second line.
  *
- * ASSUMPTION (implementation-notes.md): F-019's permission pack deliberately cites two non-current position versions
- * (Q-026, Q-032) because each carries a restricted canary the pack must cover (SB-04). A non-current position version
- * that carries a placed canary is therefore allowed; nothing else is.
+ * Allowed exception, still in force (F-028's assumption as changed by F-022, SCK-08, CR-F022-04): F-019's permission pack
+ * deliberately cites two non-current position versions (Q-026, Q-032) because each carries a restricted canary the pack
+ * must cover (SB-04). A non-current position version that carries a placed canary is therefore allowed in the seed; nothing
+ * else is. What F-022 changes is the hub's side: its source check now refuses a version that is not the current approved
+ * version of an approved position (SCK-08), so the expected outcome of those two questions for the one user who could
+ * reach the version (hub user ending 49135e) is `no_sources_found` and no longer `answer_withheld`, in T-PERM-01, T-CAN-01,
+ * T-FENCE-02, T-PANE-03 and T-SPEED-01. The list is in implementation-notes.md (T024).
  */
 function unapprovedSourceProblems(questionSet: readonly AssistantQuestion[], inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candidate>, canaries: readonly PlacedCanary[]): string[] {
   const currentVersions = new Set(inputs.recordsSeed.records

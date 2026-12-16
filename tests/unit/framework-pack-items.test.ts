@@ -46,7 +46,9 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   // 2.8.0 (CR-F019-06), F-050 to 2.9.0 and F-028 to the next minor version, 2.10.0 (DEC-F028-01); F-013's items are still in it.
   it("fr_041 is the current pack version (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14, CR-F019-06, F-050 and DEC-F028-01)", () => {
     expect(builtLocalPack().pack.packVersion).toBe(PACK_VERSION);
-  });
+    // This test builds the pack first (the helper keeps it for the rest of the file). F-022's items made that build take
+    // about 5.7 s under load, over the 5 s default, so the test has its own limit; nothing it checks changed.
+  }, 30_000);
 
   it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {
     expect(Math.max(...activeIssuesSeenPerUser())).toBeGreaterThan(MORE_THAN_ONE_LARGEST_PAGE);

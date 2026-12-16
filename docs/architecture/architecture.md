@@ -7538,10 +7538,18 @@ values) and reads of the suggestion table with its `suggestedPerson` column. Res
 nothing partial and no lost change (`role-lens-door-faults.test.ts`); a change set that fails leaves no link and every suggestion pending; a reply lost after
 the store applied gives `outcome_unknown`.
 
-## 31. F-022 issues, positions and message library (proposal, plan stage)
+## 31. F-022 issues, positions and message library (built in simulated mode; awaiting G5)
 
 **Source**: `specs/022-issues-positions-and-message/plan.md`, ADR-F022-01 to ADR-F022-06, CR-F022-01 to CR-F022-11.
-**Status**: Proposal for G3; nothing here is built yet. Simulated mode only.
+**Status**: Built in simulated mode (T072); awaiting the code gate (G5). The design below is as planned; where the build differs, this note says so.
+
+**As built (T072; differences from the plan, none changes a trust boundary):**
+
+- The 25 doors are in `services/bff/src/api/` (`issue-doors.ts`, `position-doors.ts`, `position-write-doors.ts`, `position-version-doors.ts` and their registries) and are served (`scripts/local-system/served-contracts.ts`).
+- The store's three actions are called through `PositionStorePort` of CON-08; the mock's rules are in `mocks/record-store/position-*.ts`. Outside simulated mode the backend builds no access services, so every door answers 503 (fail closed), which is stricter than the plan's "issues and person links still work".
+- Access log, as built (`data-model.md` section 1.7): a Draft's content change is logged against the version; a new version is a `create` naming the version; a 409 the backend gives before any write is logged as a `refused` entry (T060).
+- Open items for a person: three conflicts between the answer key and the rights (`implementation-notes.md`, G02); six doors over their proposed store-request budget (T067); the real-store steps are in `sandbox-handoff.md`.
+- The ten sequences and their failure paths below are unchanged. The browser runs that would confirm the screens did not happen (seed GEN-034).
 
 ### 31.1 Context (delta)
 

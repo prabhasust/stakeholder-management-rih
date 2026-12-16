@@ -89,14 +89,15 @@ describe("TS-36 feature pages (CR-F014-03)", () => {
   });
 
   it("fr_001 an item that is not built still shows the not-ready-yet page", () => {
-    expect(decide("/issues", ["engager"]).kind).toBe("not_ready_yet");
+    // F-022 (CR-F022-06) builds Issues, so the example is Briefings.
+    expect(decide("/briefings", ["engager"]).kind).toBe("not_ready_yet");
   });
 
   it("fr_004 a sub-path of an item whose registration does not own sub-paths, or that has none, is still not found", () => {
     registerStakeholdersPage();
     unregisterAll.push(registerFeaturePage("organisations", { ownsSubPaths: false, render: () => ({ title: "Organisations", content: null }) }));
     expect(decide("/organisations/O-1", ["engager"]).kind).toBe("not_found");
-    expect(decide("/issues/X", ["engager"]).kind).toBe("not_found");
+    expect(decide("/briefings/X", ["engager"]).kind).toBe("not_found");
   });
 
   it("T-16 a role that may not use Stakeholders never reaches a page under it, and gets one answer whatever the id", () => {
@@ -171,6 +172,6 @@ describe("TS-05 the Interactions item and its routes (CR-F016-04 A)", () => {
   it("fr_025 an address under an unrelated item is still not found", () => {
     registerInteractionsPage();
     expect(decide("/interactions-archive/1", ["engager"]).kind).toBe("not_found");
-    expect(decide("/issues/1", ["engager"]).kind).toBe("not_found");
+    expect(decide("/briefings/1", ["engager"]).kind).toBe("not_found");
   });
 });

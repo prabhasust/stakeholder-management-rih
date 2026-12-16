@@ -1,6 +1,6 @@
 # ADR-F022-04 — Approval and every other state change as one store action, against a submission fingerprint
 
-**Status**: Proposed (G3). **Owner**: architect; security lead (reviews the real-store rule). **Source**: FR-013 to FR-017, FR-020 to FR-022, FR-024, FR-038; Story 3 sc. 3, 10, 15; NFR-003; IT-121; research R-04, R-06; plan gate feedback 1 (B4).
+**Status**: Proposed (G3); built in simulated mode (T072), awaiting G5, where a person decides it. **Owner**: architect; security lead (reviews the real-store rule). **Source**: FR-013 to FR-017, FR-020 to FR-022, FR-024, FR-038; Story 3 sc. 3, 10, 15; NFR-003; IT-121; research R-04, R-06; plan gate feedback 1 (B4).
 
 (The file name keeps "change-set" from the first draft; approval is no longer a change set.)
 

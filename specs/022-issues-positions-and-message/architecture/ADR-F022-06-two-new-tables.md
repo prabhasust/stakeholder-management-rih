@@ -1,6 +1,6 @@
 # ADR-F022-06 — Two new tables: the issue–interaction relation and the return reason record
 
-**Status**: Proposed (G3). **Owner**: architect; compliance owner (return reasons, DEC-F022-12). **Source**: FR-002, FR-004, FR-007, FR-008, FR-017, FR-024, FR-038; plan gate feedback 1 (B1 and the `returnComment` item).
+**Status**: Proposed (G3); built in simulated mode (T072), awaiting G5, where a person decides it. **Owner**: architect; compliance owner (return reasons, DEC-F022-12). **Source**: FR-002, FR-004, FR-007, FR-008, FR-017, FR-024, FR-038; plan gate feedback 1 (B1 and the `returnComment` item).
 
 ## Context
 `srih_link` joins a **person** to an artefact and requires a person and a role (**Observed**, `link.schema.json`; mock

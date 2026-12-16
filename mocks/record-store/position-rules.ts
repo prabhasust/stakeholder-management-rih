@@ -156,8 +156,10 @@ function afterVersionCreate(context: OperationContext, position: StoredRow, vers
   if (restarting) {
     context.store.change(position, {
       srih_title: version.columns.srih_proposedtitle, srih_positiontype: version.columns.srih_proposedtype,
-      _srih_issue_value: version.columns._srih_proposedissue_value ?? null,
+      ...(version.columns._srih_proposedissue_value ? { _srih_issue_value: version.columns._srih_proposedissue_value } : {}),
     }, context.userId);
+    // No issue is cleared by leaving the column out: the contract's lookup column is a uuid with no null.
+    if (!version.columns._srih_proposedissue_value) delete position.columns._srih_issue_value;
   }
   refreshAudience(context.store, position, context.userId);
 }

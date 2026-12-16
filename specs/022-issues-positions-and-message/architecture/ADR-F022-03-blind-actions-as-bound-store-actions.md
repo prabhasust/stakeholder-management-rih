@@ -1,6 +1,6 @@
 # ADR-F022-03 — "Change in progress" and the S&E Lead's blind discard as store actions called as the user
 
-**Status**: Proposed (G3). **Owner**: architect; security lead consulted. **Source**: FR-033, FR-034; Story 4 sc. 5 to 7; constitution P6; research R-03.
+**Status**: Proposed (G3); built in simulated mode (T072), awaiting G5, where a person decides it. **Owner**: architect; security lead consulted. **Source**: FR-033, FR-034; Story 4 sc. 5 to 7; constitution P6; research R-03.
 
 ## Context
 A user with the update right who cannot see an open version must be told only "This position has a change in progress.

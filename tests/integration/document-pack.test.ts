@@ -15,6 +15,7 @@ import { loadPhraseBanks } from "../../data/synthetic/local-interactions";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { PUBLIC_SOURCE_KINDS } from "../helpers/public-sources-data";
+import { withoutF022Changes } from "../support/f022-earlier-rows";
 import { withoutF033HiddenField } from "../support/f033-earlier-rows";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, type Row, type SeedRecord } from "../support/register-pack";
 
@@ -94,7 +95,7 @@ function withLastPhraseTakenBack(item: SourceItem): SourceItem {
 const F033_REPLACED_PLANTS = ["PLANT-ACCESS-011", "PLANT-ACCESS-012"];
 const F033_MIGRATED_SOURCE = "aria-extract";
 const EARLIER_SOURCE = "synthetic pack";
-const EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_AND_F033 = "32e127fafd9a6f9be2ab00b19a77de42a505e0bb73d631e032840af63e98549e";
+// (Its digest before F-022, 32e127fa…, held the 13 rows below as F-015 left them; F-022's digest replaces it.)
 
 /** The item with F-033's two value changes taken back: the earlier source of an unverified row, the setting's own list. */
 function withF033ChangesTakenBack(item: SourceItem): SourceItem {
@@ -104,6 +105,21 @@ function withF033ChangesTakenBack(item: SourceItem): SourceItem {
     if (form?.srih_verified === false && form.srih_source === F033_MIGRATED_SOURCE) form.srih_source = EARLIER_SOURCE;
     copy[key] = form;
   }
+  return copy;
+}
+
+/**
+ * F-022, merged with the base after F-015, changes 13 earlier items by design and nothing else among them: the placeholder
+ * positions PACK-POS-001 to 006 and versions PACK-PVR-001 to 007 gain the columns of `withoutF022Changes`. Checked
+ * (Observed, T086) by comparing the records seed at the F-015 base commit with the seed now: exactly those 13 rows differ.
+ * The digest below is the one the earlier items give with those columns taken back.
+ */
+const EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_F033_AND_F022 = "c0b7283310ea74366d075f51b274429624ba5f275859da0261a7f2205b5329a7";
+
+/** The item with F-022's changed columns taken back from both forms. */
+function withF022ChangesTakenBack(item: SourceItem): SourceItem {
+  const copy = JSON.parse(JSON.stringify(item)) as SourceItem;
+  for (const key of ["realInterfaceForm", "mockSeedForm"] as const) copy[key] = withoutF022Changes(copy[key]);
   return copy;
 }
 
@@ -376,8 +392,11 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
     // compared as they are, against the base digest with their phrase taken back.
     const withoutF020 = withoutF027.map((item) => (F020_GAINED_PHRASE.includes(item.itemId) ? withLastPhraseTakenBack(item) : item));
     const withoutF033 = withoutF020.filter((item) => !F033_REPLACED_PLANTS.includes(item.itemId)).map(withF033ChangesTakenBack);
-    const lines = withoutF033.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
-    expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_AND_F033);
+    // F-022 (pack 2.31.0, T086): the seven version columns and four position columns it changes on F-014's placeholder
+    // rows are taken back (tests/support/f022-earlier-rows.ts); every other column of those rows is still hashed.
+    const withoutF022 = withoutF033.map(withF022ChangesTakenBack);
+    const lines = withoutF022.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
+    expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_F033_AND_F022);
   });
 
   it("syn_chk_11 the pack stays within the schema item limit and the Local pack counts reconcile (npm run reconcile)", () => {

@@ -95,6 +95,7 @@
         "permittedViewers": { "type": "array", "minItems": 1, "items": { "type": "string", "maxLength": 64 }, "x-data-class": "general-personal" },
         "dataClass": { "enum": ["general", "general-personal", "sensitive", "restricted"], "x-data-class": "general" },
         "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+        "audience": { "type": "array", "items": { "type": "string", "maxLength": 64 }, "description": "F-022 CR-F022-04 (additive, optional): the hub users who may see a Draft, an In review or a Discarded position version or a never-approved position. Absent for any other row. The assistant mock tells nothing of such a source to anyone outside it.", "x-data-class": "general-personal" },
         "state": { "enum": ["active", "archived"], "x-data-class": "general" },
         "dateOffset": { "type": "integer", "description": "Days from T (rebaseSeedDate)", "x-data-class": "general" }
       },

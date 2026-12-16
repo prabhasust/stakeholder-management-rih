@@ -10,6 +10,7 @@ import { createActivityItems, isActivityRow } from "../../data/synthetic/activit
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { activityId, followId, mentionRowId, notedMarkId } from "../../services/bff/src/activity/activity-ids";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -191,12 +192,26 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
 
   it("fr_032 every earlier row of the records seed is unchanged", () => {
     const now = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
-    for (const record of earlierSeed().records) expect(now.get(record.itemId), record.itemId).toEqual(record);
+    // F-022 (pack 2.31.0, T086): seven named columns of the placeholder positions and versions are left out of both sides
+    // (tests/support/f022-earlier-rows.ts); every other column of every earlier row is still compared.
+    const comparable = (row: SeedRow | undefined): unknown => (row === undefined ? undefined : {
+      ...row,
+      mockSeedForm: withoutF022Changes(row.mockSeedForm),
+      ...(row.realInterfaceForm === undefined ? {} : { realInterfaceForm: withoutF022Changes(row.realInterfaceForm) }),
+    });
+    type SeedRow = ReturnType<typeof recordsSeed>["records"][number];
+    for (const record of earlierSeed().records) expect(comparable(now.get(record.itemId)), record.itemId).toEqual(comparable(record));
   });
 
   it("fr_032 the earlier features' answer keys are unchanged but for the pack version and the hashes of the seed files", () => {
     // Drops the fields a version bump or a new seed row must change; everything else has to be equal.
-    const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (name, inner) => (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name) ? undefined : inner)));
+    // F-022 (pack 2.31.0, T086) adds its own issues (rows 60001 and up), which the register key lists where they link to a
+    // person or organisation. They are dropped from both sides, so every earlier entry still has to be equal.
+    const isF022Row = (inner: unknown): boolean => F022_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
+    const plain = (value: unknown): unknown => withoutF022InteractionEffects(JSON.parse(JSON.stringify(value, (name, inner) => {
+      if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
+      return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item)) : inner;
+    })));
     for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key", "commitment-answer-key", "relationship-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
       const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;

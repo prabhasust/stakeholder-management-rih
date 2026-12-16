@@ -10,6 +10,8 @@ import { NAVIGATION_CATALOGUE } from "../../packages/navigation-catalogue";
 import { FIXED_VIEWERS } from "../../data/synthetic/reports-answer-key";
 import { pageIds, userWithMostRecords } from "../helpers/framework-key";
 import { keyPersonTimelines, keyTimelines } from "../support/interaction-doors";
+import { laidIssue, messageLayout } from "../support/issue-doors";
+import { laidPosition } from "../support/position-doors";
 import { keyRemovalCases, openedSourceCase } from "../support/interaction-writes";
 import {
   archiveDialog, confirmDialog, duplicateWarningDialog, moveDialog, openAccessRefused, openCommandPalette,
@@ -41,7 +43,7 @@ export interface DesignScreen {
   /** The states of that row this entry shows (a record page shows several sections at once). */
   states: readonly string[];
   /** Which merged feature owns the screen, for the evidence list. */
-  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-018" | "F-023" | "F-027" | "F-028" | "F-034" | "F-050";
+  feature: "F-004" | "F-010" | "F-013" | "F-014" | "F-016" | "F-018" | "F-022" | "F-023" | "F-027" | "F-028" | "F-034" | "F-050";
   /** A seeded user id (register answer key) who signs in, or null for a screen that shows before sign-in. */
   user: string | null;
   /** Gets the page to the screen, after sign-in. Returns when the screen is showing. */
@@ -382,12 +384,27 @@ const ADMIN_STATE_ENTRIES: readonly DesignScreen[] = ADMIN_STATES
   }));
 
 /** Rows of the table whose screens are not on this base (A-11); T028 checks again after the rebase. */
+/** F-022's issue and message library screens (T065, T066), in the table's "any other screen" row. The seeded user is the plan's owner profile. */
+const f022Screen = (id: string, state: string, path: () => string, shown: string): DesignScreen => ({
+  id, row: 27, states: [state], feature: "F-022", user: messageLayout().userIds.owner,
+  open: async (page) => { await moveTo(page, path()); await expect(page.getByTestId(shown)).toBeVisible(); },
+});
+
+const F022_ENTRIES: readonly DesignScreen[] = [
+  f022Screen("f022-issue-list", "issue list", () => "/issues", "issue-list"),
+  f022Screen("f022-issue-page", "issue page", () => `/issues/${laidIssue("ML-101").id}`, "issue-page"),
+  f022Screen("f022-issue-form", "issue form", () => "/issues/new", "issue-form"),
+  f022Screen("f022-library", "library", () => "/positions", "library"),
+  f022Screen("f022-position-page", "position page", () => `/positions/${laidPosition("ML-208").id}`, "position-page"),
+];
+
 export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [];
 
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,
   ...INTERACTION_ENTRIES, ...REGISTER_STATE_ENTRIES, ...INTERACTION_STATE_ENTRIES, ...RISK_ENTRIES,
   ...RISK_DIALOG_ENTRIES, ...CAPTURE_ENTRIES, DASHBOARD_ENTRY, ...ADMIN_ENTRIES, ...ADMIN_STATE_ENTRIES,
+  ...F022_ENTRIES,
 ];
 
 /**

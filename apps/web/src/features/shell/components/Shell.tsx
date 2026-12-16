@@ -20,6 +20,8 @@ import { registerCommitmentPages } from "../../commitments/commitment-registrati
 import { registerMigrationPages } from "../../migration/migration-registrations";
 // Loaded for what it registers: the `feed` page and the Follow, Mention and Activity-tab parts of the record pages (F-035).
 import "../../activity/activity-registrations";
+import { registerIssuePages } from "../../issues/issue-registrations";
+import { registerLibraryPages } from "../../message-library/library-registrations";
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
 import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
@@ -134,6 +136,12 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-023 (CR-F023-04): the risk pages, registered the same way.
   useState(registerRiskPages);
   useEffect(() => registerRiskPages(), []);
+  // F-022 (CR-F022-06): the issue pages and "Issue" in the quick create, registered the same way.
+  useState(registerIssuePages);
+  useEffect(() => registerIssuePages(), []);
+  // F-022 (CR-F022-06): the message library's pages, registered the same way.
+  useState(registerLibraryPages);
+  useEffect(() => registerLibraryPages(), []);
   // F-025 (CR-F025-03, CR-F025-05): the Priority map pages and the relationship parts of a person's and an organisation's page.
   useState(registerRelationshipPages);
   useEffect(() => registerRelationshipPages(), []);

@@ -1,6 +1,6 @@
 # ADR-F022-02 — Draft privacy enforced by the record store as the user, and checked again by F-006
 
-**Status**: Proposed (G3). **Owner**: architect; security lead consulted. **Source**: BRU-03; FR-019, FR-035; constitution P6, P7; research R-01.
+**Status**: Proposed (G3); built in simulated mode (T072), awaiting G5, where a person decides it. **Owner**: architect; security lead consulted. **Source**: BRU-03; FR-019, FR-035; constitution P6, P7; research R-01.
 
 ## Context
 Draft and in-review wording must reach only the owner, the authors and (when In review) the named approver, on every

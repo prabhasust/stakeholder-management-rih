@@ -48,6 +48,8 @@ const APPROVAL_FIELDS: Partial<Record<TableName, readonly string[]>> = {
   "migration-row": ["verified"],
   person: ["verified"],
   "position-version": ["position"],
+  // SCK-08 (F-022): a position is a source only while it is approved.
+  position: ["status"],
 };
 
 /**
@@ -60,15 +62,20 @@ function isApprovedRecord(table: TableName, record: Record<string, unknown>): bo
   if (table === "interaction" || table === "capture-item") return record.status === "confirmed";
   if (table === "migration-row") return record.verified === true;
   if (table === "person") return record.verified !== false;
+  // SCK-08: a never-approved or retired position is not a source, whoever may open it.
+  if (table === "position") return record.status === "approved";
   return true;
 }
 
-/** SCK-06: a position version is a source only while it is its position's current approved version, read as the user. */
+/**
+ * SCK-06 and SCK-08: a position version is a source only while it is the current approved version of a position that is approved,
+ * read as the user. A draft, in-review, discarded or earlier version, and any version of a retired position, is not.
+ */
 async function isCurrentPositionVersion(request: AccessRequest, versionId: string, positionId: unknown): Promise<boolean | "denied"> {
   if (typeof positionId !== "string" || positionId === "") return false;
-  const position = await readOne(request, "position", positionId, ["currentApprovedVersion"]);
+  const position = await readOne(request, "position", positionId, ["currentApprovedVersion", "status"]);
   if (position.status === "failure") return "denied";
-  return position.value.currentApprovedVersion === versionId;
+  return position.value.status === "approved" && position.value.currentApprovedVersion === versionId;
 }
 
 /** SCK-02, SCK-04 to SCK-06: one hub record read as the user. */

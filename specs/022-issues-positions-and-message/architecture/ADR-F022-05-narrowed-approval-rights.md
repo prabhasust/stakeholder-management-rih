@@ -1,6 +1,6 @@
 # ADR-F022-05 — Narrowed approval and creation rights in the access model
 
-**Status**: Proposed (G3). **Owner**: architect; security lead (separation of duties). **Source**: FR-010, FR-016, FR-033, FR-038; A-04; BRU-05; NFR-SEC-A03; spec "Changes to earlier features" items 1 to 4; research R-07, R-08.
+**Status**: Proposed (G3); built in simulated mode (T072), awaiting G5, where a person decides it. **Owner**: architect; security lead (separation of duties). **Source**: FR-010, FR-016, FR-033, FR-038; A-04; BRU-05; NFR-SEC-A03; spec "Changes to earlier features" items 1 to 4; research R-07, R-08.
 
 ## Context
 F-006 today: the own-draft refusal bars only `submittedBy`; SRIH Approver holds `edit` on any position or version

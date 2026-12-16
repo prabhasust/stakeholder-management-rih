@@ -151,6 +151,8 @@ function submit(call: Call, position: StoredRow, version: StoredRow, named: Name
       srih_status: "in-review", srih_submissionnumber: Number(version.columns.srih_submissionnumber ?? 0) + 1,
       _srih_submittedby_value: callerOf(call), srih_submittedon: new Date().toISOString(), srih_submittedfingerprint: fingerprintOf(version),
     }, context.userId);
+    // A resubmit clears the comment of the last return (FR-017); the return record keeps it.
+    delete version.columns.srih_returncomment;
     refreshAudience(context.store, position, context.userId);
   });
 }
@@ -178,9 +180,11 @@ function approve(call: Call, position: StoredRow, version: StoredRow, named: Nam
     context.store.change(position, {
       srih_status: "approved", srih_title: version.columns.srih_proposedtitle ?? position.columns.srih_title,
       srih_positiontype: version.columns.srih_proposedtype ?? position.columns.srih_positiontype,
-      _srih_issue_value: version.columns._srih_proposedissue_value ?? position.columns._srih_issue_value ?? null,
       _srih_currentapprovedversion_value: version.id, srih_audience: [],
     }, context.userId);
+    // The version's issue becomes the position's; none clears it by leaving the column out (a lookup is a uuid with no null in the contract).
+    const issue = version.columns._srih_proposedissue_value ?? position.columns._srih_issue_value;
+    if (issue) position.columns._srih_issue_value = issue; else delete position.columns._srih_issue_value;
   });
 }
 
@@ -240,8 +244,10 @@ function retire(call: Call, position: StoredRow): Reply {
   return finishPositionChange(call, position, () => {
     context.store.change(position, {
       srih_status: "retired", _srih_retiredby_value: callerOf(call), srih_retiredon: new Date().toISOString(),
-      _srih_currentapprovedversion_value: null, srih_audience: [],
+      srih_audience: [],
     }, context.userId);
+    // The column is cleared by leaving it out: the contract's lookup column is a uuid with no null (a read of a null would fail its check).
+    delete position.columns._srih_currentapprovedversion_value;
   });
 }
 

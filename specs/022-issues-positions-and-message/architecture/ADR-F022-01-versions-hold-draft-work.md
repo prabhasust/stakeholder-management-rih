@@ -1,6 +1,6 @@
 # ADR-F022-01 — Draft work lives on version rows; the position row holds only approved facts
 
-**Status**: Proposed (G3). **Owner**: architect. **Source**: FR-014, FR-018, FR-020, FR-035; Story 3 sc. 18; research R-02, R-05.
+**Status**: Proposed (G3); built in simulated mode (T072), awaiting G5, where a person decides it. **Owner**: architect. **Source**: FR-014, FR-018, FR-020, FR-035; Story 3 sc. 18; research R-02, R-05.
 
 ## Context
 A user who may not see an open version must observe no change to the position, including its details and change

@@ -165,7 +165,7 @@ export function isStale(call: Call, row: StoredRow): boolean {
 export const rolesOf = (call: Call): string[] => rolesOfGroups(call.context.user.groupIds);
 export const callerOf = (call: Call): string => hubUserOf(call.context.user);
 export const mayUpdate = (call: Call, position: StoredRow): boolean => mayUpdatePosition(rolesOf(call), ownerOf(position) === callerOf(call));
-export const isOwner = (call: Call, position: StoredRow): boolean => ownerOf(position) === callerOf(call);
+export const isOwner =(call: Call, position: StoredRow): boolean => ownerOf(position) === callerOf(call);
 
 /** Whether a user holds the SRIH Approver role and may open the position (its scope and level), so the user can be named to approve it. */
 export function isEligibleApprover(hubUserId: string, position: StoredRow): boolean {

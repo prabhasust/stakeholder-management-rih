@@ -535,6 +535,13 @@ export interface components {
             documentType?: string | null;
             /** Format: date */
             documentDate?: string | null;
+            /**
+             * @description Issues only (F-022 CR-F022-05); null when F-006 masks it.
+             * @enum {string|null}
+             */
+            issueType?: "issue" | "opportunity" | "sensitivity" | "emerging-topic" | null;
+            /** @description Issues only (F-022 CR-F022-05): free text read as the user; null when `issue.stateOfPlay` is in `access.hiddenFields`. */
+            stateOfPlay?: string | null;
             /** @description Documents only (F-024 CR-F024-06): with driveItemId, the address of the document page /documents/{driveId}/{driveItemId}. */
             driveId?: string | null;
             /** @description Documents only (F-024 CR-F024-06). */
