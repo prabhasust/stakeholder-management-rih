@@ -62,5 +62,6 @@ test("fr_031 a user with no commitment due this week sees no hero part and the e
   await expect(card(page)).toContainText("Commitments due in the next 7 days will appear here.");
   // The sentence says "7 days"; nothing else in the card is a number, and no row is drawn.
   await expect(card(page).getByRole("listitem")).toHaveCount(0);
-  await expect(card(page)).toHaveText("Due soonCommitments due in the next 7 days will appear here.");
+  // The band reads its area, "Commitments", over its title (owner, 15 Dec 2026).
+  await expect(card(page)).toHaveText("CommitmentsDue soonCommitments due in the next 7 days will appear here.");
 });
