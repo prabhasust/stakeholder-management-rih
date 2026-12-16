@@ -9,9 +9,10 @@
   min-width: 0;
 }
 
+/* Body text, not muted: it sits on the page ground, and muted text is under 4.5:1 on Home's darker grey. */
 .page-description {
   margin: calc(var(--space-1) * -1) 0 0;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font-size: var(--component-type-meta-size);
   line-height: var(--line-box-sub-heading);
 }
