@@ -48,11 +48,14 @@ test("fr_005 the reminder M-01 is the first thing in the form", async ({ page })
 
 test("fr_001 status and sentiment are choices with icon and word, scores are 1 to 5, and no score or date is asked", async ({ page }) => {
   await openForm(page);
-  for (const word of ["Strong", "Steady", "Cooling", "At risk"]) {
+  // F-034 FR-005: only the active values of the status-rating list; the pack retires Cooling (DEC-F034-10).
+  for (const word of ["Strong", "Steady", "At risk"]) {
     const choice = form(page).getByTestId("field-relationshipStatus").locator("label", { hasText: word });
     await expect(choice).toBeVisible();
     await expect(choice.locator("svg")).toHaveCount(1);
   }
+  await expect(form(page).getByTestId("field-relationshipStatus").getByRole("radio")).toHaveCount(3);
+  await expect(form(page).getByTestId("field-relationshipStatus")).not.toContainText("Cooling");
   for (const word of ["Positive", "Neutral", "Negative", "Not recorded"]) await expect(form(page).getByTestId("field-sentiment").locator("label", { hasText: word })).toBeVisible();
   await expect(form(page).getByTestId("field-power").getByRole("radio")).toHaveCount(5);
   await expect(form(page)).not.toContainText(/priority score|assessed by|assessed on/i);

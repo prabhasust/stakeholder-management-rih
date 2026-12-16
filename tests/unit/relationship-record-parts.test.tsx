@@ -5,6 +5,8 @@
 // a saved assessment is read again. The browser checks against the answer key are tests/e2e/relationship-page.spec.ts.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RegisterClient } from "../../apps/web/src/features/register/register-client";
+import { RegisterSessionProvider } from "../../apps/web/src/features/register/register-session";
 import { clearAssessmentReads } from "../../apps/web/src/features/relationships/assessments-store";
 import { RelationshipHeaderMark, RelationshipSummarySections } from "../../apps/web/src/features/relationships/RelationshipPageParts";
 import { registerRelationshipPages } from "../../apps/web/src/features/relationships/relationship-registrations";
@@ -39,13 +41,23 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); clearAssessmentReads(); });
 
+/** The register client the assessment form reads its status choices from (F-034 FR-005): the active status-rating values. */
+const register = {
+  listReferenceValues: vi.fn(async () => ({
+    values: [{ id: "5eed0000-0000-4000-8000-000000000002", list: "status-rating", code: "steady", name: "Steady", order: 2, active: true, version: "1" }],
+    pageSize: 100,
+  })),
+} as unknown as RegisterClient;
+
 function show(first: StakeholderAssessmentsView) {
   reads = [first];
   return render(
-    <RelationshipSessionProvider signIn={{ getToken: async () => "token", fetchImpl: fetchImpl as unknown as typeof fetch }}>
-      <p data-testid="mark"><RelationshipHeaderMark kind="people" id={ID} /></p>
-      <RelationshipSummarySections kind="people" id={ID} />
-    </RelationshipSessionProvider>,
+    <RegisterSessionProvider client={register} user={{ id: ID, displayName: "Test Person" }}>
+      <RelationshipSessionProvider signIn={{ getToken: async () => "token", fetchImpl: fetchImpl as unknown as typeof fetch }}>
+        <p data-testid="mark"><RelationshipHeaderMark kind="people" id={ID} /></p>
+        <RelationshipSummarySections kind="people" id={ID} />
+      </RelationshipSessionProvider>
+    </RegisterSessionProvider>,
   );
 }
 const gets = () => fetchImpl.mock.calls.filter(([, init]) => (init as RequestInit).method === "GET");
@@ -96,7 +108,7 @@ describe("TS-17 the pill and the sections", () => {
     show(assessed);
     fireEvent.click(await screen.findByRole("button", { name: "Record an assessment" }));
     const form = await screen.findByTestId("assessment-form");
-    fireEvent.click(within(form).getByRole("radio", { name: "Steady" }));
+    fireEvent.click(await within(form).findByRole("radio", { name: "Steady" }));
     for (const field of ["power", "proximity", "interest", "urgency"]) fireEvent.click(within(screen.getByTestId(`field-${field}`)).getByRole("radio", { name: "3" }));
     reads = [view({ relationshipStatus: "steady", latest: entry("steady"), history: [entry("steady")], trend: [], canRecord: true })];
     await act(async () => { fireEvent.click(within(form).getByRole("button", { name: "Save assessment" })); });

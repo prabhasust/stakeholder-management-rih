@@ -1,16 +1,18 @@
 // F-025 T046 (FR-001, FR-005, FR-022, BRU-14, NFR-UX-10; contracts/relationship-screens-ui.md UI-02, UI-06): the dialog that
-// records one assessment. M-01 sits at the top. Relationship status is four choices (required), sentiment three choices and
+// records one assessment. M-01 sits at the top. Relationship status offers the active values of the status-rating pick list
+// (required; F-034 FR-005, so a retired value such as Cooling is never offered, DEC-F034-10), sentiment three choices and
 // "Not recorded", power, proximity, interest and urgency each 1 to 5 (required), and a comment with its count out of 4,000.
 // There is no score, assessed-by or date to type: the hub sets them. Save sends one Idempotency-Key for the change; the same
 // change sent again (after a failure) reuses it, so nothing is saved twice. Every entry is kept on every failure.
 // One column under 768 px: the choices wrap and nothing sits side by side.
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Icon } from "../../shared/components/Icon";
 import type { IconName } from "../../shared/components/icon-name";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { RELATIONSHIP_STATUS_TONES } from "../../shared/components/status-tones";
 import { RecordsProblem, type ProblemKind } from "../../shared/records/records-client";
 import { ModalCard } from "../../shared/theme-components/ModalCard";
+import { useRegisterClient } from "../register/register-session";
 import type { AssessedStatus, AssessmentInput, StakeholderAssessmentsView, StakeholderKind } from "./relationship-client";
 import { RELATIONSHIP_WORDS, relationshipSaveMessage } from "./relationship-messages";
 import { useRelationshipClient } from "./relationship-session";
@@ -19,7 +21,9 @@ import "../register/register.css";
 import "./relationships.css";
 
 export const COMMENT_LIMIT = 4000;
-const STATUSES: readonly AssessedStatus[] = ["strong", "steady", "cooling", "at-risk"];
+/** Every status an assessment can hold. The form offers only those the pick list holds as active, in the list's order. */
+const ASSESSED_STATUSES: readonly AssessedStatus[] = ["strong", "steady", "cooling", "at-risk"];
+const isAssessedStatus = (code: string | undefined): code is AssessedStatus => ASSESSED_STATUSES.some((status) => status === code);
 /** ASSUMPTION: the shared icons have no sentiment drawings, so the three words take the shared status icons that read the same way. */
 const SENTIMENTS: ReadonlyArray<{ value: "positive" | "neutral" | "negative" | "none"; word: string; icon?: IconName }> = [
   { value: "positive", word: "Positive", icon: "good" },
@@ -76,6 +80,7 @@ export interface AssessmentFormProps {
 
 export function AssessmentForm({ kind, id, name, onSaved, onClose }: AssessmentFormProps) {
   const client = useRelationshipClient();
+  const statuses = useActiveStatuses();
   const headingId = useId();
   const commentId = useId();
   const [entries, setEntries] = useState<Entries>({ sentiment: "none", levels: {}, comment: "" });
@@ -118,7 +123,7 @@ export function AssessmentForm({ kind, id, name, onSaved, onClose }: AssessmentF
 
         <fieldset className="assessment-choices" data-testid="field-relationshipStatus">
           <legend>Relationship status (required)</legend>
-          {STATUSES.map((status) => (
+          {statuses.map((status) => (
             <label key={status} className="assessment-choice">
               <input type="radio" name="relationshipStatus" checked={entries.status === status} onChange={() => setEntries({ ...entries, status })} />
               <Icon name={RELATIONSHIP_STATUS_TONES[status].icon} />
@@ -178,4 +183,25 @@ export function AssessmentForm({ kind, id, name, onSaved, onClose }: AssessmentF
       </form>
     </ModalCard>
   );
+}
+
+/**
+ * The active values of the status-rating pick list (F-034 FR-005), in the list's set order, as the codes an assessment holds.
+ * The register door already leaves retired values out; the `active` check keeps that true here too. Until the list is read,
+ * or if the read fails, there is nothing to choose and Save asks for a relationship status, so a retired value is never sent.
+ */
+function useActiveStatuses(): AssessedStatus[] {
+  const register = useRegisterClient();
+  const [statuses, setStatuses] = useState<AssessedStatus[]>([]);
+  useEffect(() => {
+    let current = true;
+    register.listReferenceValues("status-rating", { pageSize: 100 })
+      .then((page) => {
+        const codes = page.values.filter((value) => value.active).map((value) => value.code);
+        if (current) setStatuses(codes.filter(isAssessedStatus));
+      })
+      .catch(() => undefined);
+    return () => { current = false; };
+  }, [register]);
+  return statuses;
 }
