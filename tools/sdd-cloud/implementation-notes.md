@@ -34,7 +34,7 @@ The owner's go-ahead on 11 Dec 2026, after T105, covered part E, T053, T054, T05
 - **One test held a repository value:** `test_stage_classes.py` read the driver at `tools/sdd.py`. It now reads `CONFIG.driver`.
 - **Fixed values, not settings:**
   - Stop notes stay at `governance/stops/`, because the driver reads that folder itself (`cmd_expect`).
-  - **Known limit:** `delegated.py` keeps its own copies of the approvals folder and the constitution draft path, which `sdd_governed.py` also defines (`APPROVALS`, `DRAFT`). A repository with other values needs `delegated.py` to read them from the driver, as T103 does for DLG-001. Not done: it is outside the round trip. It is listed in `docs/sdd-cloud-yaml.md`.
+  - **Known limit, closed on 16 Dec 2026:** `delegated.py` kept its own copies of the approvals folder and the constitution draft path, which `sdd_governed.py` also defines (`APPROVALS`, `DRAFT`). It now reads them from the driver; see T107 below.
 
 ### T054: what is not yet known about Azure
 
@@ -81,6 +81,19 @@ The owner's go-ahead on 11 Dec 2026, after T105, covered part E, T053, T054, T05
 - **T057 stays unticked.** Its check is the owner following the runbook once on the probe clone.
 - **Found while testing (Observed, 16 Dec 2026):** `terraform test` in this worktree's Terraform folder stopped. The provider cached in its working folder "does not match any" checksum in `.terraform.lock.hcl`, and the lock file has not changed since 11 Dec. I did not read or change that folder: it may hold the owner's backend settings. The tests ran instead in a scratch copy of the `.tf` files and tests, with its own provider.
   - **Owner:** before the next `terraform plan` from that folder, run `terraform init` there. It reinstalls the provider from the lock file and keeps the saved backend.
+
+### T107: delegated mode reads the driver's paths (16 Dec 2026; follows T053)
+
+- **What changed:** before approving a gate in the cloud, `gate_refusal` in `sdd_cloud/delegated.py` checks two paths:
+  - the approval records folder, which is not a human-owned change because the driver writes it;
+  - the constitution draft, which the cloud never approves.
+  It now takes both from the driver's `sdd_governed.py` (`APPROVALS`, `DRAFT`), loaded as T103 loads it for DLG-001. Before, it kept its own copies.
+- **The same values for this repository:** the driver defines `governance/approvals` and `governance/packs/constitution/constitution.draft.md`, as the copies did, so nothing changes here.
+  - Both values have been in the driver since 30 Nov 2026, so every driver a run can check out has them.
+- **One detail:** the driver names the folder without a closing slash. `gate_refusal` adds one, so a folder such as `governance/approvals-archive/` does not count as approval records.
+- **Tests first:** three new tests in `tests/test_delegated.py` use a driver with other values (`records/gates`, `records/constitution.draft.md`), plus the folder-name case. The eight earlier `gate_refusal` tests now pass this repository's driver. All failed before the change, with the old signature.
+- **The wiring is tested:** a deliberate break (loading a driver that does not exist) failed the end-to-end approval test. It was undone straight after.
+- **Image:** `delegated.py` is copied into the image, so the coordinator job uses this from the next image build. Until then the old copies apply, with the same values.
 
 ### Owner steps for phase 5 (none is needed to keep running as today)
 
