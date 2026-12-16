@@ -65,6 +65,23 @@ The owner's go-ahead on 11 Dec 2026, after T105, covered part E, T053, T054, T05
   - Claude Code runs with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, so it should need only `api.anthropic.com` (Inferred, not yet seen in a run).
 - **Google APIs** go to the `private.googleapis.com` addresses through a private DNS zone. So the dispatcher's Cloud Run calls, the bucket, and Vertex AI in vertex mode keep working. The secret, the image pull and the logs are the platform's own, outside the job's network.
 
+### T057: the runbook (16 Dec 2026)
+
+- `docs/runbook.md` now has eight procedures: set up; add or rotate the credential's value; build and deploy the image; break a lease; recover a failed run; restore an object from an earlier version; tear down; and the earlier credential mode switch.
+- Every command was checked against the code it drives:
+  - the CLI's subcommands and refusals (`cli.py`, `lease_commands.py`);
+  - the next commands `status` and `watch` print (`monitoring.py`);
+  - the bucket's layout and lifecycle (`layout.py`, `terraform/storage.tf`);
+  - the Dockerfile's `COPY` lines, and the jobs' secret version (`latest`).
+- **Corrected while checking:** an outcome does not record the image digest, so the image check reads the job with `gcloud run jobs describe` instead.
+- **One Terraform change:** `protect_jobs` (default true) now holds the six jobs' deletion protection, which was written as `true` five times. Tearing down then takes one setting, not five hand edits.
+  - Tests first: two runs in `tests/phase5.tftest.hcl`. The new one failed, then passed.
+  - With the default, nothing changes: every earlier test that asserts protection still passes.
+- **A real secret in quarantine:** the runbook says to delete `quarantine/<run ID>/` with every version. Breaking the lease alone would leave the secret in the bucket for `run_retention_days` plus `noncurrent_days`.
+- **T057 stays unticked.** Its check is the owner following the runbook once on the probe clone.
+- **Found while testing (Observed, 16 Dec 2026):** `terraform test` in this worktree's Terraform folder stopped. The provider cached in its working folder "does not match any" checksum in `.terraform.lock.hcl`, and the lock file has not changed since 11 Dec. I did not read or change that folder: it may hold the owner's backend settings. The tests ran instead in a scratch copy of the `.tf` files and tests, with its own provider.
+  - **Owner:** before the next `terraform plan` from that folder, run `terraform init` there. It reinstalls the provider from the lock file and keeps the saved backend.
+
 ### Owner steps for phase 5 (none is needed to keep running as today)
 
 To merge this work into the base (from the main checkout):

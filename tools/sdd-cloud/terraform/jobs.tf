@@ -37,7 +37,8 @@ resource "google_cloud_run_v2_job" "step" {
   # Stated rather than left to the provider's default, so a provider change cannot turn it off.
   # Terraform therefore never deletes the job: create_jobs = false works only before the job exists,
   # and switching auth_mode follows docs/runbook.md instead (tasks T070).
-  deletion_protection = true
+  # protect_jobs = false is only for tearing everything down (docs/runbook.md, tasks T057).
+  deletion_protection = var.protect_jobs
 
   template {
     task_count = 1
@@ -133,7 +134,7 @@ resource "google_cloud_run_v2_job" "dispatch" {
   location = var.region
   labels   = var.labels
 
-  deletion_protection = true # as for the step jobs (tasks T070)
+  deletion_protection = var.protect_jobs # as for the step jobs (tasks T070)
 
   template {
     task_count = 1
@@ -198,7 +199,7 @@ resource "google_cloud_run_v2_job" "nightly" {
   location = var.region
   labels   = var.labels
 
-  deletion_protection = true
+  deletion_protection = var.protect_jobs
 
   template {
     task_count = 1
@@ -264,7 +265,7 @@ resource "google_cloud_run_v2_job" "coordinate" {
   location = var.region
   labels   = var.labels
 
-  deletion_protection = true
+  deletion_protection = var.protect_jobs
 
   template {
     task_count = 1
@@ -353,7 +354,7 @@ resource "google_cloud_run_v2_job" "gate_suite" {
   location = var.region
   labels   = var.labels
 
-  deletion_protection = true
+  deletion_protection = var.protect_jobs
 
   template {
     task_count  = var.gate_suite_shards + 1
