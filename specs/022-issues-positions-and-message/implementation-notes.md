@@ -841,3 +841,37 @@ Next human action: the tech lead rules on the F-022 store-request budgets (add t
 
 **Known, not F-022's (listed, not fixed):** relationship-budgets, role-lens-call-budget, document-store-calls, assistant-outside-send, activity-no-literals,
 relationship-no-literals, design-banned-patterns, web-direct-call-boundary, record-store-f014-faults, the local-start, start-command, scenario and port tests, the offline wrappers, timeouts under load.
+
+## Round pr feedback 6 (2026-12-17)
+
+**record-cursor fr_009 (ruling 1): a page-boundary shift, not a leak. Left red; no code, seed, test or key changed.**
+Observed, from a throw-away run (deleted after) that printed the test's user (SEED-USER-004, scopes network + retail-facing, kept: network):
+
+| id (last 5) | scope | sensitivity | title | in reach of kept scope? |
+|---|---|---|---|---|
+| 06103 | network | general | Offer a joint briefing on network planning | yes |
+| 06105 | network | general | One stakeholder holds two roles on this issue | yes |
+| 60008 | network | restricted | Planning for a new connection zone | yes |
+| 60002 | network | sensitive | Shared depot trial | yes |
+
+All four are in the kept scope `network`, so 200 is the right answer and this is not an access leak. Cause: the list is sorted by title (then id) with an offset cursor.
+Page 1 holds 6 retail-facing rows: 3 earlier ones (05004, 05005, 05006) and F-022's ML-105 "Billing queries after a meter change" (60005), ML-106 "Community battery offer"
+(60006) and ML-110 "Early talk about retail packaging" (60009). When the user loses retail-facing, all 6 leave page 1, offset 25 skips 6 rows, and the network rows
+6103, 6105, 60008 and 60002 (with retail 60007 and 06104) fall in the skipped gap. The test reads "absent from page 2" as "moved out of reach", so it expects 404.
+Before F-022 only 3 rows shifted and the skipped ones were all retail-facing.
+
+**Placement cannot fix it.** The order is title, then id, and the plan fixes the titles, so created dates and ids cannot move ML-105, -106 or -110 off page 1. Options for the owner:
+1. Change the test to expect 404 only for ids outside the kept scope (a test edit; the cursor behaves correctly).
+2. Change the titles of ML-105, -106 and -110 in the plan so they sort after position 25 (a plan change; it also moves the key).
+
+**Tests run (Observed):** `record-cursor` alone: 4 passed, 1 failed (fr_009, as above). The 14 files of the last round (messaging-seed, messaging-seed-answer-key,
+f022-access-rights, role-lens-coverage, f022-role-lens, access-mock-parity, relationship-pack, relationship-attention-count, relationship-answer-key,
+record-store-f022-rules, generator-access-cases, f022-draft-audience, f022-blocked-and-discard, f022-role-matrix): 14 files, 228 tests, all passed.
+The whole `npm test` was not run, as ruled.
+
+**Waiting for the owner, unchanged:** f009-roles ROLE-02 (CR-F022-01 B/H) and the six budgets (namePositionApprover 6, updatePositionVersion 10, updatePosition 11,
+createPositionVersion 12, retirePosition 6, updateIssue 17). No budget raised; those tests stay red.
+
+**Recorded by the coordinator (Observed by the coordinator, not the builder):** first-load bundle-size passes on the merged branch; `check_residency.py` and
+`check_graph_scopes.py` passed (0 problems); gitleaks 0 findings in the cloud run. **Known, load not F-022:** interaction-every-surface, accountability-list,
+role-lens-faults. `test-results/` is unchanged.
