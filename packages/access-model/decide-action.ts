@@ -153,6 +153,9 @@ export function isOutsideAudience(user: UserAccess, record: RecordFacts): boolea
   if (record.table === POSITION_VERSION_TABLE) {
     if (record.status === "discarded") return true;
     if (record.status !== "draft" && record.status !== "in-review") return false;
+    // A version with neither an audience nor authors was written by an earlier feature's path or seed and is seen as before
+    // (pr feedback 5, ruling 1). An F-022 version always has both, so one with authors and no audience still fails closed.
+    if (record.audience === undefined && record.authors === undefined) return false;
   } else if (record.table === POSITION_TABLE) {
     if (record.status !== "never-approved") return false;
   } else {

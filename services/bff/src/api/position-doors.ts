@@ -8,6 +8,7 @@ import type { StoredRecord } from "../../../../connectors/record-store/port";
 import {
   cardOf, matchingPositions, positionViewOf, POSITION_FIELDS, readLibrary, VERSION_FIELDS, visibleIssuesOf, type LibraryEntry, type PositionFilters,
 } from "../positions/position-views";
+import { checkLens, lensBinding, lensSentOf, lensSentOfBody, rowsMatchingLens } from "../role-lens/lens-for-lists";
 import { issueCursor, readCursor, type BoundQuery, type CursorKey } from "./record-cursor";
 import {
   checkedQuery, notFound, ok, problemOfRead, readerOf, refused, unavailable, UUID,
@@ -68,7 +69,8 @@ export const positionOperationTakesLongBody = (operation: PositionOperation): bo
 
 // ----- the query of a list and the page it gives -----
 
-const LIST_PARAMETERS = ["issue", "positionType", "status", "reviewOverdue", "mine", "stakeholderRole", "clientRole", "pageSize", "cursor"];
+// `internalRole` and `externalRole` are F-015's role lens (pr feedback 5, ruling 3); `stakeholderRole` and `clientRole` are F-022's own filters.
+const LIST_PARAMETERS = ["issue", "positionType", "status", "reviewOverdue", "mine", "stakeholderRole", "clientRole", "internalRole", "externalRole", "pageSize", "cursor"];
 const POSITION_TYPES = ["position-statement", "key-message", "template", "question-handling-note"];
 const VIEWER_STATUSES = ["draft", "in-review", "approved", "retired", "discarded"];
 const isBoolean = (value: string) => value === "true" || value === "false";
@@ -82,11 +84,13 @@ const WITHIN_LIMITS: Record<string, (value: string) => boolean> = {
   mine: isBoolean,
   stakeholderRole: (value) => UUID.test(value),
   clientRole: (value) => UUID.test(value),
+  internalRole: (value) => UUID.test(value),
+  externalRole: (value) => UUID.test(value),
   pageSize: (value) => /^\d{1,3}$/.test(value) && Number(value) >= 1 && Number(value) <= 100,
   cursor: (value) => value.length >= 1 && value.length <= 2048,
 };
 
-interface PageAsked { cursorKey: CursorKey; cursor: string | undefined; pageSize: number | undefined; bound: BoundQuery; now: Date }
+interface PageAsked { cursorKey: CursorKey; cursor: string | undefined; pageSize: number | undefined; bound: BoundQuery; now: Date; lensComplete?: boolean }
 
 /** One page of cards, in order. A cursor is bound to its query, so it holds no keyword or filter value and cannot be used with another. */
 async function cardPage(reader: RegisterReader, asked: PageAsked, ordered: readonly LibraryEntry[]): Promise<PositionDoorOutcome> {
@@ -99,7 +103,11 @@ async function cardPage(reader: RegisterReader, asked: PageAsked, ordered: reado
   if (!issues.ok) return problemOfRead(reader, issues.failure, "many");
   const next = Number(start) + pageSize;
   const nextCursor = next < ordered.length ? issueCursor(asked.cursorKey, String(next), bound) : undefined;
-  return ok({ items: rows.map((entry) => cardOf(entry, issues.value, asked.now)), ...(nextCursor === undefined ? {} : { nextCursor }) });
+  // `lensComplete` is named only when it is false: the lens read stopped before every link, so the list may be short (F-015 W-15).
+  return ok({
+    items: rows.map((entry) => cardOf(entry, issues.value, asked.now)), ...(nextCursor === undefined ? {} : { nextCursor }),
+    ...(asked.lensComplete === false ? { lensComplete: false } : {}),
+  });
 }
 
 const nowOf = (services: PositionDoorServices): Date => (services.now ?? (() => new Date()))();
@@ -112,6 +120,9 @@ export async function listPositionsDoor(services: PositionDoorServices, call: Po
   if (bad) return refused(bad[0]);
   const reader = readerOf(services, call);
   if (!reader || !services.cursorKey) return unavailable;
+  // F-015's role lens, checked against the role list before any position is read.
+  const lens = await checkLens(reader.request, lensSentOf(values));
+  if (!lens.ok) return "field" in lens ? refused(lens.field) : problemOfRead(reader, lens.failure, "many");
   const library = await readLibrary(reader);
   if (!library.ok) return problemOfRead(reader, library.failure, "many");
   const filters: PositionFilters = {
@@ -123,8 +134,13 @@ export async function listPositionsDoor(services: PositionDoorServices, call: Po
   const now = nowOf(services);
   const matched = await matchingPositions(reader, library.value.entries, filters, await reader.user(), now);
   if (!matched.ok) return problemOfRead(reader, matched.failure, "many");
+  const lensed = await rowsMatchingLens(reader.request, lens.lens, matched.value, (entry) => entry.position.id);
+  if (!lensed.ok) return problemOfRead(reader, lensed.failure, "many");
   const pageSize = values.pageSize === undefined ? undefined : Number(values.pageSize);
-  return cardPage(reader, { cursorKey: services.cursorKey, cursor: values.cursor, pageSize, bound: { door: "positions", ...filters }, now }, matched.value);
+  return cardPage(
+    reader, { cursorKey: services.cursorKey, cursor: values.cursor, pageSize, bound: { door: "positions", ...filters, ...lensBinding(lens.lens) }, now, lensComplete: lensed.complete },
+    lensed.rows,
+  );
 }
 
 /** POST /api/v1/positions/search: a keyword (2 to 200 characters) over the title and the wording the caller is shown. */
@@ -132,18 +148,27 @@ export async function searchPositionsDoor(services: PositionDoorServices, call: 
   for (const parameter of call.query.keys()) return refused(parameter.slice(0, 60));
   const body = call.body;
   if (typeof body !== "object" || body === null || Array.isArray(body)) return refused("body");
-  const { keyword, cursor, ...others } = body as Record<string, unknown>;
+  const { keyword, cursor, lens: lensSent, ...others } = body as Record<string, unknown>;
   for (const name of Object.keys(others)) return refused(name.slice(0, 60));
   if (typeof keyword !== "string" || keyword.trim().length < 2 || keyword.length > 200) return refused("keyword");
   if (cursor !== undefined && (typeof cursor !== "string" || !WITHIN_LIMITS.cursor(cursor))) return refused("cursor");
+  const sent = lensSentOfBody(lensSent);
+  if ("field" in sent) return refused(sent.field);
   const reader = readerOf(services, call);
   if (!reader || !services.cursorKey) return unavailable;
+  const lens = await checkLens(reader.request, sent.sent, "lens.");
+  if (!lens.ok) return "field" in lens ? refused(lens.field) : problemOfRead(reader, lens.failure, "many");
   const library = await readLibrary(reader);
   if (!library.ok) return problemOfRead(reader, library.failure, "many");
   const now = nowOf(services);
   const matched = await matchingPositions(reader, library.value.entries, { keyword: keyword.trim() }, await reader.user(), now);
   if (!matched.ok) return problemOfRead(reader, matched.failure, "many");
-  return cardPage(reader, { cursorKey: services.cursorKey, cursor, pageSize: undefined, bound: { door: "positions-search", keyword: keyword.trim() }, now }, matched.value);
+  const lensed = await rowsMatchingLens(reader.request, lens.lens, matched.value, (entry) => entry.position.id);
+  if (!lensed.ok) return problemOfRead(reader, lensed.failure, "many");
+  return cardPage(
+    reader, { cursorKey: services.cursorKey, cursor, pageSize: undefined, bound: { door: "positions-search", keyword: keyword.trim(), ...lensBinding(lens.lens) }, now, lensComplete: lensed.complete },
+    lensed.rows,
+  );
 }
 
 /** One position the caller may open, with the versions of it they may open; undefined when the position is missing or hidden. */

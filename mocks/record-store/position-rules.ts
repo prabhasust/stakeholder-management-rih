@@ -13,7 +13,7 @@ import { logicalNameOfEntitySet } from "./columns";
 import { hubUserOf } from "./draft-rule";
 import { findVisibleRow, headerText, type OperationContext } from "./operation-context";
 import {
-  isInOpenAudience, openVersionOf, ownerOf, POSITION_VERSIONS, POSITIONS, refreshAudience, versionsOf, withoutRepeats,
+  isF022Row, isInOpenAudience, openVersionOf, ownerOf, POSITION_VERSIONS, POSITIONS, refreshAudience, versionsOf, withoutRepeats,
 } from "./position-audience";
 import { conflictReply, ERROR_CODES, errorReply, forbiddenReply, type Reply } from "./reply";
 import { mayCreatePosition, mayUpdatePosition, rolesOfGroups } from "./role-rights-copy";
@@ -107,6 +107,8 @@ const VERSION_STORE_SET = [
 const sentColumn = (body: ColumnValues, columns: readonly string[]): string | undefined => columns.find((column) => column in body);
 
 function judgePositionCreate(context: OperationContext, body: ColumnValues): Judged {
+  // Only F-022's own door names a type. A position written through an earlier feature's path is stored as sent (pr feedback 5, ruling 1).
+  if (body.srih_positiontype === undefined) return { body };
   if (!mayCreatePosition(rolesOf(context))) return { refusal: notAllowed("RS-39", "The caller may not create a position."), body };
   const refused = sentColumn(body, POSITION_STORE_SET);
   if (refused) return { refusal: badColumn("RS-39", refused, "The store sets this column; it cannot be written."), body };
@@ -127,8 +129,8 @@ function isRestart(context: OperationContext, position: StoredRow): boolean {
 function judgeVersionCreate(context: OperationContext, body: ColumnValues): Judged {
   const parentId = idOfBind(body["srih_position@odata.bind"]);
   const position = parentId ? findVisibleRow(context, POSITIONS, parentId) : undefined;
-  // A position the caller cannot open is judged by the parent rule (RS-02), which says it does not exist.
-  if (!position) return { body };
+  // A position the caller cannot open is judged by the parent rule (RS-02), which says it does not exist. A position that is not F-022's keeps its earlier rules.
+  if (!position || !isF022Row(position)) return { body };
   const refuse = (refusal: Reply): Judged => ({ refusal, body });
   if (!mayUpdate(context, position)) return refuse(notAllowed("RS-39", "The caller may not change this position."));
   const refusedColumn = sentColumn(body, VERSION_STORE_SET);
@@ -167,7 +169,7 @@ function afterVersionCreate(context: OperationContext, position: StoredRow, vers
 function judgeLinkCreate(context: OperationContext, body: ColumnValues): Judged {
   const artefactId = idOfBind(body["srih_artefact@odata.bind"]);
   const position = artefactId ? findVisibleRow(context, POSITIONS, artefactId) : undefined;
-  if (!position) return { body };
+  if (!position || !isF022Row(position)) return { body };
   const refusal = mayUpdate(context, position) ? refuseByPositionState(context, position) : notAllowed("RS-39", "The caller may not change this position.");
   return { refusal, body };
 }
@@ -200,6 +202,7 @@ const UPDATABLE_VERSION_COLUMNS = ["srih_body", "srih_proposedtitle", "srih_prop
 const columnOutside = (body: ColumnValues, allowed: readonly string[]): string | undefined => Object.keys(body).find((column) => !allowed.includes(column));
 
 function judgePositionUpdate(context: OperationContext, position: StoredRow, body: ColumnValues): Judged {
+  if (!isF022Row(position)) return { body };
   const refuse = (refusal: Reply): Judged => ({ refusal, body });
   if (!mayUpdate(context, position)) return refuse(notAllowed("RS-39", "The caller may not change this position."));
   const refusedColumn = columnOutside(body, UPDATABLE_POSITION_COLUMNS);
@@ -217,7 +220,7 @@ function judgePositionUpdate(context: OperationContext, position: StoredRow, bod
 function judgeVersionUpdate(context: OperationContext, version: StoredRow, body: ColumnValues): Judged {
   const refuse = (refusal: Reply): Judged => ({ refusal, body });
   const position = context.store.find(POSITIONS, String(version.columns._srih_position_value));
-  if (!position) return { body };
+  if (!position || !isF022Row(position)) return { body };
   if (!mayUpdate(context, position)) return refuse(notAllowed("RS-39", "The caller may not change this position."));
   const refusedColumn = columnOutside(body, UPDATABLE_VERSION_COLUMNS);
   if (refusedColumn) return refuse(badColumn("RS-39", refusedColumn, "This column is set by the store or changes only through its actions."));

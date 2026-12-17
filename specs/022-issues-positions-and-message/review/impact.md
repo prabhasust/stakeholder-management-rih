@@ -108,3 +108,20 @@ the waiver record `governance/decisions/WVR-PERF-01-speed-tests-end-to-end.md` n
 - **Not changed**: `spec.md`, `data-model.md`, the other contracts. The answer-key schema may need three optional fields
   (OI-F022-TASKS-02); T021 adds them at implement.
 - **Open for the owner**: 85 tasks against the limit of 40 (OI-F022-TASKS-01).
+
+# Impact of pr gate feedback #5 — F-022
+
+- **Public contract changed** (`contracts/issues-positions-bff.openapi.yaml`): `internalRole` and `externalRole` query parameters on `listIssues` and
+  `listPositions`; a `lens` object in the `searchIssues` and `searchPositions` bodies; `lensComplete: false` on the card pages; marker
+  `x-srih-role-lens: required` on the four doors. F-015's lens exactly; F-022's `stakeholderRole` and `clientRole` stay. The G3 contract record needs re-approval.
+- **Synthetic pack regenerated** (`npm run generate`, still 2.31.0): `message-library-plan.json` INT-L attendees changed, so sys-006, sys-008, the
+  answer keys (framework, interaction, register, reports, role-lens, writing-audit), the generation logs, `pack.json`, `canonical-hashes.json` and
+  `pre-migration-sys-006.json` moved. Only F-022's own rows differ. `tests/fixtures/messaging-seed/seeds-before.json` re-records sys-006, sys-008 and sys-009.
+- **Mock and hub rules narrowed to F-022's rows** (`isF022Row`): `mocks/record-store/position-audience.ts`, `position-rules.ts`, `record-rules.ts`,
+  `packages/access-model/decide-action.ts` and `data/synthetic/access-answer-key.ts`. Earlier-path positions and placeholders keep earlier behaviour.
+- **Plan documents** (`plan.md`, `data-model.md`, `tasks.md`) keep RS-20 to RS-26; the key to RS-38 to RS-44 is in `implementation-notes.md` (T003).
+  `nfr-verification-plan.md` restates six budgets (DEC-F022-BUDGETS). `tasks.md`: T003 and T068 ticked, nothing else.
+- **Left red, for the owner** (see the notes, "Round pr feedback 5"): `record-cursor` (page boundary moved by F-022's 10 title-sorted issues; id 6103 is in
+  reach and 200 is right), `f009-roles` (conflicts with approved CR-F022-01 B/H: approve is the named approver's), the first-load size, and the
+  store-call budgets the ruling did not list (namePositionApprover 6, updatePositionVersion 10, updatePosition 11, createPositionVersion 12,
+  retirePosition 6, updateIssue 17).

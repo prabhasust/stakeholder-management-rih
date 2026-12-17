@@ -9,6 +9,7 @@ import {
 } from "./columns";
 import { etagOf, findVisibleRow, headerText, type OperationContext } from "./operation-context";
 import { owningTeamOf } from "./owning-team";
+import { isF022Row } from "./position-audience";
 import { loadMergedOpenApiContract, type OpenApiContract } from "../../connectors/shared/openapi-contract";
 import { badRequestReply, forbiddenReply, preconditionFailedReply, type Reply } from "./reply";
 import { accessOf, ARCHIVED_STATE, type ColumnValues, type StoredRow } from "./store";
@@ -485,6 +486,18 @@ function checkCanConfirm(context: OperationContext, id: string, interactionType:
   return hasInternal && hasExternal ? undefined : ruleRefusal("RS-05", "srih_status", "Confirming needs an internal person link and, unless internal only, an external person link.");
 }
 
+/**
+ * F-022 makes `srih_authors` required on a position version, and the store sets it (position-rules.ts). A version written through
+ * an earlier feature's path, under a position that is not F-022's, names no authors and keeps its earlier behaviour: it is not
+ * refused for the missing column (pr feedback 5, ruling 1).
+ */
+function isStoreSetOnF022Only(context: OperationContext, entitySet: string, column: string, body: ColumnValues): boolean {
+  if (entitySet !== "srih_positionversions" || column !== "srih_authors") return false;
+  const target = targetOf(body[PARENT_COLUMN.srih_positionversions]);
+  const position = target ? context.store.find(target.entitySet, target.id) : undefined;
+  return position !== undefined && !isF022Row(position);
+}
+
 // ----- the entry points -----
 
 /** Judges a create and returns the body to save, with scope, sensitivity and owning team filled in. */
@@ -510,7 +523,7 @@ export function prepareCreate(context: OperationContext, entitySet: string, id: 
   const broken = rules.find((refusal) => refusal !== undefined);
   if (broken) return { refusal: broken, body };
 
-  const missing = requiredOnCreate(entitySet).find((column) => filled[column] === undefined || filled[column] === null);
+  const missing = requiredOnCreate(entitySet).find((column) => (filled[column] === undefined || filled[column] === null) && !isStoreSetOnF022Only(context, entitySet, column, filled));
   if (missing) return { refusal: ruleRefusal("RS-06", missing, "A value is required when the record is created."), body };
 
   if (entitySet === "srih_interactions" && filled.srih_status === "confirmed") {

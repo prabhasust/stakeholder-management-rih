@@ -80,17 +80,14 @@ function partiesOf(record: { entitySet: string; mockSeedForm: Record<string, unk
 }
 
 /**
- * F-022 (RS-38, CR-F022-01 D): the status and audience of a position or version row, which the audience step reads. A row
- * with no audience column (the earlier features' placeholder rows) is not judged by the key, so the user is given as in it.
- * Without these facts the hub would show every open or discarded version to everyone, which the key does not say.
+ * F-022 (RS-38, CR-F022-01 D): the status, authors and audience of a position or version row, which the audience step reads,
+ * given as the row holds them. A version with neither (an earlier feature's placeholder) is not judged. A missing audience is
+ * never turned into "the user is in it": a never-approved position with none is seen by nobody (pr feedback 5, ruling 6).
  */
-function audienceFactsOf(record: { entitySet: string; mockSeedForm: Record<string, unknown> }, hubUserId: string): Partial<RecordFacts> {
+function audienceFactsOf(record: { entitySet: string; mockSeedForm: Record<string, unknown> }): Partial<RecordFacts> {
   if (record.entitySet !== "srih_positions" && record.entitySet !== "srih_positionversions") return {};
-  const audience = record.mockSeedForm.srih_audience;
-  return {
-    status: String(record.mockSeedForm.srih_status),
-    audience: Array.isArray(audience) ? audience.map((id) => String(id).toLowerCase()) : [hubUserId],
-  };
+  const idsOf = (value: unknown): string[] | undefined => (Array.isArray(value) ? value.map((id) => String(id).toLowerCase()) : undefined);
+  return { status: String(record.mockSeedForm.srih_status), audience: idsOf(record.mockSeedForm.srih_audience), authors: idsOf(record.mockSeedForm.srih_authors) };
 }
 
 /** A seed record as the mock's rows hold it; the audience rule reads only the columns and looks other rows up by id. */
@@ -106,7 +103,7 @@ const seedStore = {
 } as unknown as RecordStore;
 
 /** The facts of one seed record, as the BFF gives them to the decision. */
-function factsOf(record: { entitySet: string; scope: Scope; sensitivity: Sensitivity; mockSeedForm: Record<string, unknown> }, hubUserId: string): RecordFacts {
+function factsOf(record: { entitySet: string; scope: Scope; sensitivity: Sensitivity; mockSeedForm: Record<string, unknown> }): RecordFacts {
   const table = storeTableOf(tableOfEntitySet(record.entitySet));
   const draft = draftOf(record);
   // A role suggestion is judged by the hub as a link to its draft is: another user's draft hides it.
@@ -119,7 +116,7 @@ function factsOf(record: { entitySet: string; scope: Scope; sensitivity: Sensiti
     ...(record.mockSeedForm._srih_user_value ? { owner: String(record.mockSeedForm._srih_user_value) } : {}),
     // F-035 CR-F035-02 A: the users a party-only row names.
     ...(partyColumnsOfEntitySet(record.entitySet).length > 0 ? { parties: partiesOf(record) } : {}),
-    ...audienceFactsOf(record, hubUserId),
+    ...audienceFactsOf(record),
   };
 }
 
@@ -139,8 +136,8 @@ describe("T-PAR-01 the hub decision and the mock's copy on every recordVisibilit
       const mock = mockUserOf(row.hubUserId);
       // F-022 RS-38: a link to a position is seen only by a user who may see the position (the hub reads the parent first).
       const linkedPosition = record.entitySet === "srih_links" ? recordsById.get(String(record.mockSeedForm._srih_artefact_value ?? "").toLowerCase()) : undefined;
-      const parentVisible = linkedPosition?.entitySet !== "srih_positions" || decideAction(hub, "view", factsOf(linkedPosition, row.hubUserId)).allowed;
-      const hubVisible = parentVisible && decideAction(hub, "view", factsOf(record, row.hubUserId)).allowed;
+      const parentVisible = linkedPosition?.entitySet !== "srih_positions" || decideAction(hub, "view", factsOf(linkedPosition)).allowed;
+      const hubVisible = parentVisible && decideAction(hub, "view", factsOf(record)).allowed;
       const draft = draftOf(record);
       const mockVisible = canSeeRecord(mock, record.entitySet, record.scope, record.sensitivity)
         // F-022 RS-38: the mock's copy of the audience rule (an open version, a never-approved position, a link to one).
@@ -211,5 +208,19 @@ describe("T-PAR-01 the hub decision and the mock's copy on actionOutcomes (R-16)
     // The mock has no copy of the other actions or of the kinds no store table holds: counted, so a change is seen.
     expect(viewRows.length).toBeGreaterThan(0);
     expect(rows.length - viewRows.length).toBeGreaterThan(0);
+  });
+});
+
+describe("T-PAR-02 an F-022 position row with no audience is refused (pr feedback 5, ruling 6)", () => {
+  // A never-approved position is F-022's own status. The store sets its audience, so a row with none is not everyone's.
+  const noAudience = { entitySet: "srih_positions", scope: "network" as Scope, sensitivity: "general" as Sensitivity, mockSeedForm: { srih_status: "never-approved" } };
+
+  it("the hub and the mock's copy both refuse every seeded user; neither reads the missing audience as 'in it'", () => {
+    const facts = factsOf(noAudience);
+    expect(facts.audience).toBeUndefined();
+    for (const user of key.seededHubUsers) {
+      expect(decideAction(hubUserOf(user.hubUserId), "view", facts).allowed, `hub ${user.hubUserId}`).toBe(false);
+      expect(isHiddenByAudience(seedStore, mockUserOf(user.hubUserId), storedRowOf(noAudience)), `mock ${user.hubUserId}`).toBe(true);
+    }
   });
 });

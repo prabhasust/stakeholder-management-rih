@@ -158,6 +158,8 @@ describe("t_seed_07 nothing else changes", () => {
   // the base seed (DEC-F015-COORD-05). Every other fingerprint and volume is unchanged.
   // F-022 (pack 2.31.0) re-records the same way after diffing: sys-006 adds its issue, position and interaction rows and changes
   // the placeholder positions (tests/support/f022-earlier-rows.ts), sys-008 follows sys-006, sys-009 adds AQ-F022-01 to -08,
+  // Pr feedback 5 ruling 5: the sys-006, sys-008 and sys-009 fingerprints were re-recorded again, because F-022 gave its own
+  // INT-L interactions different attendees (message-library-plan.json) so no earlier person's priority moves; only F-022's rows moved.
   // and sys-001 and sys-001-changes differ in the pack version and the generation and review ids (GEN-034 and GEN-009-R24).
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 

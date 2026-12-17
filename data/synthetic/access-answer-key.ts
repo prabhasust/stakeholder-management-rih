@@ -241,7 +241,7 @@ function isOthersDraft(user: SeededHubUserEntry, record: MockSeedItem, draftOwne
  * F-022 RS-38 (FR-019, FR-033): the audience rule. An open (draft or in review) position version and a never-approved
  * position are seen only by the users in their `srih_audience`; a discarded version is seen by nobody; a person link to a
  * never-approved position follows the position; an issue-interaction row follows its interaction when that is a draft.
- * A row with no `srih_audience` column is not judged (a row of an older seed). The scope, clearance and role rules are
+ * A version with neither `srih_audience` nor `srih_authors` is not judged (a row of an older seed). The scope, clearance and role rules are
  * judged beside this (`sees`), not here. This is the key's copy of the mock's rule (mocks/record-store/position-audience.ts).
  */
 function isOutsideAudience(user: SeededHubUserEntry, record: MockSeedItem, positions: ReadonlyMap<string, MockSeedItem>, draftOwners: ReadonlyMap<string, string>): boolean {
@@ -250,13 +250,15 @@ function isOutsideAudience(user: SeededHubUserEntry, record: MockSeedItem, posit
   const audienceOf = (row: Record<string, unknown>): string[] | undefined => (Array.isArray(row.srih_audience) ? row.srih_audience.map((id) => String(id).toLowerCase()) : undefined);
   const outsideNeverApproved = (position: Record<string, unknown>): boolean => {
     const audience = audienceOf(position);
-    return position.srih_status === "never-approved" && audience !== undefined && !audience.includes(me);
+    // A never-approved position with no audience is seen by nobody (fail closed, pr feedback 5, ruling 6).
+    return position.srih_status === "never-approved" && !(audience ?? []).includes(me);
   };
   const kind = entitySetOfSeed(record);
   if (kind === "srih_positionversions") {
     if (form.srih_status === "discarded") return true;
     const audience = audienceOf(form);
-    return (form.srih_status === "draft" || form.srih_status === "in-review") && audience !== undefined && !audience.includes(me);
+    const isF022Version = audience !== undefined || Array.isArray(form.srih_authors);
+    return (form.srih_status === "draft" || form.srih_status === "in-review") && isF022Version && !(audience ?? []).includes(me);
   }
   if (kind === "srih_positions") return outsideNeverApproved(form);
   if (kind === "srih_links") {

@@ -9,6 +9,7 @@ import { issueViewOf, linkedPeopleOf } from "../issues/issue-page";
 import { ISSUE_PAGE_FIELDS, ISSUE_TYPES, issueCardOf } from "../issues/issue-views";
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import type { RegisterReader } from "../register/register-reads";
+import { checkLens, lensBinding, lensSentOf, lensSentOfBody, rowsMatchingLens } from "../role-lens/lens-for-lists";
 import { issueCursor, readCursor, type BoundQuery, type CursorKey } from "./record-cursor";
 import {
   checkedQuery, notFound, ok, problemOfRead, readerOf, refused, unavailable, UUID,
@@ -50,7 +51,8 @@ export const issueOperationTakesLongBody = (operation: IssueOperation): boolean 
 
 // ----- the query of a list and the page it gives -----
 
-const LIST_PARAMETERS = ["issueType", "status", "stakeholderRole", "clientRole", "pageSize", "cursor"];
+// `internalRole` and `externalRole` are F-015's role lens (pr feedback 5, ruling 3); `stakeholderRole` and `clientRole` are F-022's own filters.
+const LIST_PARAMETERS = ["issueType", "status", "stakeholderRole", "clientRole", "internalRole", "externalRole", "pageSize", "cursor"];
 
 /** The contract's limit on each parameter. `true` when the value is inside it. */
 const WITHIN_LIMITS: Record<string, (value: string) => boolean> = {
@@ -58,11 +60,13 @@ const WITHIN_LIMITS: Record<string, (value: string) => boolean> = {
   status: (value) => value === "open" || value === "closed",
   stakeholderRole: (value) => UUID.test(value),
   clientRole: (value) => UUID.test(value),
+  internalRole: (value) => UUID.test(value),
+  externalRole: (value) => UUID.test(value),
   pageSize: (value) => /^\d{1,3}$/.test(value) && Number(value) >= 1 && Number(value) <= 100,
   cursor: (value) => value.length >= 1 && value.length <= 2048,
 };
 
-interface PageAsked { cursorKey: CursorKey; cursor: string | undefined; pageSize: number | undefined; bound: BoundQuery }
+interface PageAsked { cursorKey: CursorKey; cursor: string | undefined; pageSize: number | undefined; bound: BoundQuery; lensComplete?: boolean }
 
 /** One page of cards, in order. A cursor is bound to its query, so it holds no keyword or filter value and cannot be used with another. */
 async function cardPage(reader: RegisterReader, asked: PageAsked, ordered: readonly StoredRecord[]): Promise<IssueDoorOutcome> {
@@ -75,7 +79,11 @@ async function cardPage(reader: RegisterReader, asked: PageAsked, ordered: reado
   if (!owners.ok) return problemOfRead(reader, owners.failure, "many");
   const next = Number(start) + pageSize;
   const nextCursor = next < ordered.length ? issueCursor(asked.cursorKey, String(next), bound) : undefined;
-  return ok({ items: rows.map((row) => issueCardOf(row, owners.value)), ...(nextCursor === undefined ? {} : { nextCursor }) });
+  // `lensComplete` is named only when it is false: the lens read stopped before every link, so the list may be short (F-015 W-15).
+  return ok({
+    items: rows.map((row) => issueCardOf(row, owners.value)), ...(nextCursor === undefined ? {} : { nextCursor }),
+    ...(asked.lensComplete === false ? { lensComplete: false } : {}),
+  });
 }
 
 /** GET /api/v1/issues: one page of the issues the user may open, newest change first. */
@@ -89,10 +97,17 @@ export async function listIssuesDoor(services: IssueDoorServices, call: IssueDoo
   const filters: IssueFilters = {
     issueType: values.issueType, status: values.status, stakeholderRole: values.stakeholderRole?.toLowerCase(), clientRole: values.clientRole?.toLowerCase(),
   };
+  // F-015's role lens, checked against the role list before any issue is read.
+  const lens = await checkLens(reader.request, lensSentOf(values));
+  if (!lens.ok) return "field" in lens ? refused(lens.field) : problemOfRead(reader, lens.failure, "many");
   const matched = await matchingIssues(reader, filters);
   if (!matched.ok) return problemOfRead(reader, matched.failure, "many");
+  const lensed = await rowsMatchingLens(reader.request, lens.lens, matched.value.rows, (row) => row.id);
+  if (!lensed.ok) return problemOfRead(reader, lensed.failure, "many");
   const pageSize = values.pageSize === undefined ? undefined : Number(values.pageSize);
-  return cardPage(reader, { cursorKey: services.cursorKey, cursor: values.cursor, pageSize, bound: { door: "issues", ...filters } }, matched.value.rows);
+  return cardPage(
+    reader, { cursorKey: services.cursorKey, cursor: values.cursor, pageSize, bound: { door: "issues", ...filters, ...lensBinding(lens.lens) }, lensComplete: lensed.complete }, lensed.rows,
+  );
 }
 
 /** POST /api/v1/issues/search: a keyword (2 to 200 characters) over the title and the state of play. */
@@ -100,15 +115,24 @@ export async function searchIssuesDoor(services: IssueDoorServices, call: IssueD
   for (const parameter of call.query.keys()) return refused(parameter.slice(0, 60));
   const body = call.body;
   if (typeof body !== "object" || body === null || Array.isArray(body)) return refused("body");
-  const { keyword, cursor, ...others } = body as Record<string, unknown>;
+  const { keyword, cursor, lens: lensSent, ...others } = body as Record<string, unknown>;
   for (const name of Object.keys(others)) return refused(name.slice(0, 60));
   if (typeof keyword !== "string" || keyword.trim().length < 2 || keyword.length > 200) return refused("keyword");
   if (cursor !== undefined && (typeof cursor !== "string" || !WITHIN_LIMITS.cursor(cursor))) return refused("cursor");
+  const sent = lensSentOfBody(lensSent);
+  if ("field" in sent) return refused(sent.field);
   const reader = readerOf(services, call);
   if (!reader || !services.cursorKey) return unavailable;
+  const lens = await checkLens(reader.request, sent.sent, "lens.");
+  if (!lens.ok) return "field" in lens ? refused(lens.field) : problemOfRead(reader, lens.failure, "many");
   const matched = await matchingIssues(reader, { keyword: keyword.trim() });
   if (!matched.ok) return problemOfRead(reader, matched.failure, "many");
-  return cardPage(reader, { cursorKey: services.cursorKey, cursor, pageSize: undefined, bound: { door: "issues-search", keyword: keyword.trim() } }, matched.value.rows);
+  const lensed = await rowsMatchingLens(reader.request, lens.lens, matched.value.rows, (row) => row.id);
+  if (!lensed.ok) return problemOfRead(reader, lensed.failure, "many");
+  return cardPage(
+    reader, { cursorKey: services.cursorKey, cursor, pageSize: undefined, bound: { door: "issues-search", keyword: keyword.trim(), ...lensBinding(lens.lens) }, lensComplete: lensed.complete },
+    lensed.rows,
+  );
 }
 
 /** GET /api/v1/issues/prefill?interaction={id}: the people an issue made from this interaction starts with, as far as the user may open them. */

@@ -55,9 +55,9 @@
       "key": "INT-L", "subject": "Industry round table on connection works", "scope": "network", "sensitivity": "general", "owner": "owner", "daysBeforeT": 58,
       "attendees": [
         { "person": 3005, "role": "Policy setter" }, { "person": 3011, "role": "Regulator" }, { "person": 3007, "role": "Policy setter" },
-        { "person": 3008, "role": "Regulator" }, { "person": 3009, "role": "Customer / developer" }, { "person": 3010, "role": "Distributor" },
+        { "person": 3012, "role": "Regulator" }, { "person": 3009, "role": "Customer / developer" }, { "person": 3010, "role": "Policy setter" },
         { "person": 3017, "role": "Policy setter" }, { "person": 3018, "role": "Regulator" }, { "person": 3019, "role": "Owner" },
-        { "person": 3020, "role": "Customer / developer" }, { "person": 3002, "role": "Distributor" }
+        { "person": 3020, "role": "Customer / developer" }, { "person": 3002, "role": "Regulator" }
       ]
     }
   ],

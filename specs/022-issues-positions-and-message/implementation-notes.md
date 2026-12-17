@@ -41,13 +41,30 @@ manual G5 review item.
 
 ## How to read this change
 
-**Status: partial, as of pr feedback 3 (2026-12-16).** Built and tested in simulated mode: the foundation, the issue and position doors and
-screens, the approval screens, review dates, draft privacy, the Ask pane, the audit log, the ring-fence surfaces, the served contract, and the
-pictures (408 of 408 picture tests pass). **Open:** T003 (owner, DEC-F022-10), T068 (tech lead, OI-F022-BUDGETS), T085 (pictures exist for every state;
-the design-system comparison is written for a sample only, see "Round pr feedback 3"). Read in this order: the numbered items below (what each part is and
-where its tests are), then "Round 2026-12-16 (pr feedback 3)" at the end for the current evidence, the known failures and the owner items.
-**What a reviewer should check first:** the two earlier-record pack tests (kept red on purpose, listed below) and the browser specs I changed
-(`tests/e2e/f022-*.spec.ts`: spec faults, no screen code changed this round).
+**Current as of pr feedback 5 (2026-12-17). This section replaces the earlier status paragraphs; later sections are history.**
+Built and tested in simulated mode: the foundation, the issue and position doors and screens, approval screens, review dates, draft privacy, the Ask pane,
+the audit log, the ring-fence surfaces and the served contract. What feedback 5 changed, in the order to read it:
+1. **Audience rule only for F-022's own rows** (ruling 1). `isF022Row` in `mocks/record-store/position-audience.ts` says whose a row is: a position is F-022's
+   if it has an audience or is `never-approved`; a version is F-022's if it has an audience or authors. `position-rules.ts` and `record-rules.ts` skip every
+   F-022 rule for any other row, so earlier-path positions and the seeded placeholders keep earlier behaviour. The hub's copy is the same test in
+   `packages/access-model/decide-action.ts`, and the answer key's copy is in `data/synthetic/access-answer-key.ts`. A position row with no audience is still
+   refused (new test in `tests/security/access-mock-parity.test.ts`, ruling 6). This **supersedes the FR-028 and A-07 wording** that said the placeholder
+   positions and versions move to F-022's shape: feedback 4 ruling 1 already limited the change to the six positions' type and status, and this round leaves the
+   placeholders' rows as the earlier seeds had them for access.
+2. **Relationship tests** (ruling 2). F-022's `INT-L` interactions in `data/synthetic/config/message-library-plan.json` now use external people the earlier
+   priority and needs-attention results already count (3012, 3009, 3010, 3017, 3018, 3019, 3020, 3002; 3005, 3011, 3007 unchanged). The pack was regenerated
+   (`npm run generate`); only F-022's own rows moved. No earlier test or key was edited.
+3. **Role lens on the four list doors** (ruling 3). `services/bff/src/role-lens/lens-for-lists.ts` is F-015's lens (`internalRole`, `externalRole`, or `lens` in a
+   search body) used as F-015 defines it; `issue-doors.ts` and `position-doors.ts` apply it before the page is cut and keep `stakeholderRole` and `clientRole`.
+   The contract carries the parameters and `x-srih-role-lens: required` on those four doors. No door needed the "cannot take it" marker. Tests:
+   `tests/system/f022-role-lens.test.ts`.
+4. **Messaging seed** (ruling 5). Only F-022's own rows moved the sys-006, sys-008 and sys-009 fingerprints (the INT-L change above, and F-022's rows already
+   there), so only those three are re-recorded in `tests/fixtures/messaging-seed/seeds-before.json`, with a comment naming F-022 in `messaging-seed.test.ts`.
+   No earlier seed was changed to fit.
+5. **Budgets** (owner ruling B, DEC-F022-BUDGETS). Six budgets restated in `nfr-verification-plan.md` and `tests/system/f022-store-budgets.test.ts`; T068 ticked.
+6. **RS numbers** (owner ruling A): see the table in "T003" below; the code uses RS-38 to RS-44, the approved plan files keep RS-20 to RS-26.
+7. **First load** (ruling 4): not met; see "Round pr feedback 5" at the end.
+Then read the numbered items below (what each part is and where its tests are). Earlier "Open" lines in this file are history.
 
 7. **Issue doors** (T026 to T030): read `services/bff/src/issues/issue-status.ts` and `issue-views.ts` first (the one definition of
    "open" and the card and page shapes), then `services/bff/src/links/roles-of-links.ts` (the role filter), then the doors
@@ -332,6 +349,22 @@ Not run: the full `npm test`, the browser specs and smoke set, `npm run probe`, 
   and `tasks.md` and `spec.md` may not be edited, so the old numbers stay there. When it is done, this table is the key:
   RS-20→38, RS-21→39, RS-22→40, RS-23→41, RS-24→42, RS-25→43, RS-26→44. The `pattern` in `RefusedError`
   (`record-store-f022.openapi.yaml`) must follow. T003 is therefore left unticked.
+
+**Closed at pr feedback 5 (owner ruling A): rule numbers are as built.** The code, the mock's `SPEC.md` and the contract files use RS-38 to RS-44.
+`plan.md`, `data-model.md` and `tasks.md` keep the old numbers on purpose; this table is the key. Each row was checked against the rule's text in
+`mocks/record-store/SPEC.md` and the plan's use of the old number (Observed, by reading both).
+
+| Planned | Built | What the rule does | Plan's use matches |
+|---|---|---|---|
+| RS-20 | RS-38 | audience of an open version and of a never-approved position | yes (plan P7, FR-019, FR-035) |
+| RS-21 | RS-39 | only the plain writes and the named columns; store sets `never-approved` and the audience | yes (FR-020, NFR-003) |
+| RS-22 | RS-40 | the three bound actions on a position | yes (FR-016, FR-034) |
+| RS-23 | RS-41 | while a version is open, only its audience may change the position | yes (FR-033) |
+| RS-24 | RS-42 | at most one Draft or In review version; version number is approved count plus one | yes (FR-014) |
+| RS-25 | RS-43 | one `srih_issueinteractions` row per issue and interaction pair | yes (B1) |
+| RS-26 | RS-44 | `srih_positionreturns` created only inside the state action; no user reads or writes | yes (return records) |
+
+T003 closes with this table (ticking it is a box tick in `tasks.md`).
 
 ## Tasks feedback 2 — what changed
 
@@ -648,14 +681,9 @@ Rulings of `review/pr-feedback-3.md`, one by one. Everything below is **Observed
 - Added `tests/support/f022-added-rows.ts`: the item ids F-022 adds, taken from the generator's own items (`messageLibraryItemsOf`), no earlier record on it.
   `accountability-pack.test.ts` uses it for the row count (148 issues became 138 + 10 F-022 ones left out) and for the "only the new rows are new" check.
   `commitment-pack.test.ts` has no added-rows check, so it needs no list.
-- **Earlier records F-022 changes (kept red, for the owner).** Both files still fail on the same 13 base records and nothing else: `PACK-POS-001` to `006`
-  (`srih_positiontype` policy to position-statement, `srih_status` draft to never-approved or approved, `srih_audience`, and for 002 `currentApprovedVersion`) and
-  `PACK-PVR-001` to `007` (`srih_audience`, `srih_authors`, `srih_proposedtitle`, `srih_proposedtype`, `srih_submissionnumber`, and for 002 `srih_status` and `srih_locked`).
-  The change that touched them is the pack's seed of the placeholder positions (data-model.md section 8, CR-F022-08, FR-028, SYN-SEED-01). It cannot be undone
-  without breaking FR-028: the earlier types and statuses (`policy`, two open versions on one position) are refused by RS-21 and RS-24, and
-  `tests/unit/f022-pack-seed.test.ts` asserts the move. `relationship-pack` and `document-pack` already leave exactly these columns out through `withoutF022Changes`;
-  the owner decides whether the two files do the same.
-  Results (each file alone): accountability-pack 12 of 13 tests pass, commitment-pack 14 of 15 pass; the failing one in each is the earlier-records check above.
+- (Folded at pr feedback 5: the text "Earlier records F-022 changes" described 13 placeholder records and is **superseded by feedback 4 ruling 1**; see
+  "Ruling 1: the 13 placeholder records" below. Only the six positions' type and status differ now. The FR-028 and A-07 wording about moving the
+  placeholders is superseded in the same way.)
 - The 17 "commitments" in the feedback are these 13 plus the 3 stored "overdue" words and the reminder setting (F-021), which that test allows.
 
 ### Ruling 2: browser specs (11 failing before)
@@ -793,3 +821,23 @@ Observed: `.sdd-verify/verify.log` ends with "Killed" (out of memory) after a fu
 Observed, run alone: `npx vitest run tests/system/f022-store-budgets.test.ts` gives 6 failed, 6 passed. These are real, not load: searchPositions makes 6 store requests (budget 4), createPosition 12 (budget 4), createIssue 12 (budget 6); listIssues with a role filter, prefillIssueFromInteraction, getIssue and the other position changes are also over. The budgets are the approved ones in `nfr-verification-plan.md` ("Store-call budgets per door") and the test says a budget is lowered only by a measurement and never raised. So the fix is either fewer store requests in the issue and position services (a design change touching the access-log and audience reads) or a budget ruling by the tech lead (OI-F022-BUDGETS). Neither is a safe minimal change, so no test or budget was touched.
 Still open from the round above: record-scope-no-change, record-store-search-changes, f009-roles, access-log-entries, record-cursor fr_009, role-lens-coverage (4 list doors), and the relationship budget files.
 Next human action: the tech lead rules on the F-022 store-request budgets (add them to OI-F022-BUDGETS) and the owner on DEC-F022-10.
+
+## Round pr feedback 5 (2026-12-17)
+
+**Fixed (Observed, each run alone):** `access-mock-parity` (new T-PAR-02 test for ruling 6), the access suites through `isF022Row`, the relationship tests (INT-L attendees),
+`role-lens-coverage` and `f022-role-lens` (5 tests), `messaging-seed` (14 of 14), and the six restated budgets.
+
+**Left red, for the owner (a true conflict with an approved F-022 rule, or not F-022's to decide):**
+- `tests/system/record-cursor.test.ts` fr_009: not an access fault. The list is title-sorted with offset cursors, and F-022's 10 issues (6 sort before "Offer", 3 are
+  retail-facing) shift the page boundary. Id 6103 is in reach and 200 is correct. Needs the owner: change the test's expectation, or place F-022's issue titles after the earlier ones.
+- `tests/integration/f009-roles.test.ts`: expects an approve by a role holder who is not the named approver; approved CR-F022-01 B/H says the approve right is the named
+  approver's and a version's owner, approver and status come from its parent position. Rule: CR-F022-01 B/H. The test was not edited.
+- **First load (ruling 4), not met:** 182,149 gzip bytes against 180,000. F-022's screens were already lazy (`issue-registrations.tsx`, `library-registrations.tsx`).
+  Observed: putting the three first-load files F-022 touched (`App.tsx`, `Shell.tsx`, `LinkedRecordsSection.tsx`) back to the plan-time version still gives 181,582, so F-022's share of the
+  first load is about 570 bytes and the rest is not in F-022's files (possibly the earlier base moving; I could not build the base to compare). The limit was not raised.
+- **Budgets the ruling does not list** (still over, never raised): namePositionApprover 6 (budget 5), updatePositionVersion 10 (5), updatePosition 11 (6),
+  createPositionVersion 12 (5), retirePosition 6 (4), updateIssue 17 (5). The same page read-back after a write is the cause (Inferred). T068 is ticked as the owner ordered.
+- Not run: security scan (gitleaks), residency and graph-scopes checks (the permission system asked for approval and none was given).
+
+**Known, not F-022's (listed, not fixed):** relationship-budgets, role-lens-call-budget, document-store-calls, assistant-outside-send, activity-no-literals,
+relationship-no-literals, design-banned-patterns, web-direct-call-boundary, record-store-f014-faults, the local-start, start-command, scenario and port tests, the offline wrappers, timeouts under load.

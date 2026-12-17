@@ -40,12 +40,17 @@ paths:
   /api/v1/issues:
     get:
       operationId: listIssues
+      x-srih-role-lens: required
       summary: One page of the issues the user may open, with type chip, status and owner (FR-005, FR-007)
       description: >
         Every filter and card is worked out only over issues, and links, the user may open. An issue "has role X" when
         any of its links the user may open has role X. Default order: modifiedOn descending, id as tie-breaker. The role
         filters are applied while reading store pages until the reply page is full or no rows are left, so a page is
-        short only when it is the last.
+        short only when it is the last. The role lens (F-015 CR-F015-02 A, pr feedback 5 ruling 3) is `internalRole` and
+        `externalRole`, exactly as F-015 defines them: it keeps the issues a link the user may open gives the chosen
+        role(s) to, before the page is cut, beside the F-022 filters above (which are separate and keep their names). A
+        role of the wrong side is 400 role_side_mismatch and an id that is no role is 400 not_on_list, each naming the
+        parameter. A cursor made with one lens is refused with another.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -54,6 +59,8 @@ paths:
         - {name: status, in: query, required: false, schema: {$ref: '#/components/schemas/IssueStatus'}}
         - $ref: '#/components/parameters/StakeholderRole'
         - $ref: '#/components/parameters/ClientRole'
+        - $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/InternalRole'
+        - $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/ExternalRole'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -111,8 +118,12 @@ paths:
   /api/v1/issues/search:
     post:
       operationId: searchIssues
+      x-srih-role-lens: required
       summary: Keyword search over title and state of play (FR-005)
-      description: POST keeps the keyword out of the address and logs; changes nothing; takes no Idempotency-Key.
+      description: >
+        POST keeps the keyword out of the address and logs; changes nothing; takes no Idempotency-Key. The body's `lens`
+        is F-015's role lens (F-015 CR-F015-02 A), applied before the page is cut; a bad `lens` is 400 naming `lens` or
+        `lens.internalRole` or `lens.externalRole`.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -261,6 +272,7 @@ paths:
   /api/v1/positions:
     get:
       operationId: listPositions
+      x-srih-role-lens: required
       summary: One page of the message library (FR-011, FR-014, FR-023)
       description: >
         Only positions the caller may open (never-approved ones only for their audience, FR-019). status filters the
@@ -269,7 +281,10 @@ paths:
         an approved one shows the approved values, and for its audience the type and issue filters also match the open
         version's (data-model §3). Default order: stored title ascending, id as tie-breaker. Filters that depend on the
         viewer are applied while reading store pages until the reply page is full or no rows are left, so a page is
-        short only when it is the last.
+        short only when it is the last. The role lens (F-015 CR-F015-02 A, pr feedback 5 ruling 3) is `internalRole`
+        and `externalRole`, exactly as F-015 defines them: it keeps the positions a link the user may open gives the
+        chosen role(s) to, before the page is cut, beside the F-022 filters (which keep their names). A role of the
+        wrong side is 400 role_side_mismatch and an id that is no role is 400 not_on_list, each naming the parameter.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -281,6 +296,8 @@ paths:
         - {name: mine, in: query, required: false, schema: {type: boolean, x-data-class: general}}
         - $ref: '#/components/parameters/StakeholderRole'
         - $ref: '#/components/parameters/ClientRole'
+        - $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/InternalRole'
+        - $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/ExternalRole'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -324,11 +341,13 @@ paths:
   /api/v1/positions/search:
     post:
       operationId: searchPositions
+      x-srih-role-lens: required
       summary: Keyword search over title and the wording the caller is shown (FR-011)
       description: >
         Searches the approved title and current approved wording; for the audience of an open version, also its proposed
         title and wording (a never-approved position by those only). Earlier approved and discarded wording is not
-        searched (P-05). Changes nothing.
+        searched (P-05). Changes nothing. The body's `lens` is F-015's role lens (F-015 CR-F015-02 A), applied before the
+        page is cut; a bad `lens` is 400 naming `lens`, `lens.internalRole` or `lens.externalRole`.
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
       parameters:
@@ -857,6 +876,9 @@ components:
       properties:
         keyword: {type: string, minLength: 2, maxLength: 200, x-data-class: general}
         cursor: {$ref: '#/components/schemas/Cursor'}
+        lens:
+          description: F-015 CR-F015-02 A. The role lens; applied before paging.
+          $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/schemas/RoleLensChoice'
     IssuePrefill:
       type: object
       additionalProperties: false
@@ -892,6 +914,10 @@ components:
       properties:
         items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/IssueCard'}}
         nextCursor: {$ref: '#/components/schemas/Cursor'}
+        lensComplete:
+          type: boolean
+          description: Present and false only when a chosen lens role holds more links than the lens reads (F-015 W-15); the page may then be short.
+          x-data-class: general
     LinkedPerson:
       type: object
       additionalProperties: false
@@ -983,6 +1009,10 @@ components:
       properties:
         items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/PositionCard'}}
         nextCursor: {$ref: '#/components/schemas/Cursor'}
+        lensComplete:
+          type: boolean
+          description: Present and false only when a chosen lens role holds more links than the lens reads (F-015 W-15); the page may then be short.
+          x-data-class: general
     ApprovedVersionView:
       type: object
       additionalProperties: false
@@ -1107,6 +1137,9 @@ components:
       properties:
         keyword: {type: string, minLength: 2, maxLength: 200, x-data-class: general}
         cursor: {$ref: '#/components/schemas/Cursor'}
+        lens:
+          description: F-015 CR-F015-02 A. The role lens; applied before paging.
+          $ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/schemas/RoleLensChoice'
   responses:
     BadRequest:
       $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/BadRequest'

@@ -2,6 +2,9 @@
 // (the access-log write included, each of the three actions as one request), stay within the upper bounds of nfr-verification-plan.md "Store-call budgets per door".
 // Run in this process over the real records mock and the real access services (a started system cannot start until a person writes the GEN-034 review
 // record). The count can fail: a budget one lower than a door's own count is shown exceeded. A budget is lowered only by a measurement and never raised here.
+// DEC-F022-BUDGETS (product owner; pr feedback 5, owner ruling B) restates six budgets to what the built doors make: listIssues with a
+// role filter 19, getIssue 13, createPosition 12, createIssue 12, searchPositions 6, prefillIssueFromInteraction 7. Every other door's
+// budget, the page-time budgets and earlier features' budgets are unchanged.
 // NOT covered, not run: F-014's person page <= 8, organisation page <= 16 and list <= 24 (they are asked through the register doors of a started system).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -32,12 +35,12 @@ describe("T-SPEED-02 the read doors' store requests (worst case, as the key's ow
   const position = () => laidPosition("ML-208");
   const cases: Array<[string, () => (requestId: string) => Promise<IssueReply>, number]> = [
     ["listIssues, unfiltered", () => issueCall(ids().owner, "GET", "/api/v1/issues", { query: { pageSize: "25" } }), 9],
-    ["listIssues, with a role filter", () => issueCall(ids().owner, "GET", "/api/v1/issues", { query: { pageSize: "2", stakeholderRole: laidIssue("ML-101").links[0].roleId } }), 9],
+    ["listIssues, with a role filter", () => issueCall(ids().owner, "GET", "/api/v1/issues", { query: { pageSize: "2", stakeholderRole: laidIssue("ML-101").links[0].roleId } }), 19],
     ["searchIssues", () => issueCall(ids().owner, "POST", "/api/v1/issues/search", { body: { keyword: "connection" }, key: null }), 4],
-    ["prefillIssueFromInteraction", () => issueCall(ids().owner, "GET", "/api/v1/issues/prefill", { query: { interaction: messageLayout().interactions[0].id } }), 5],
-    ["getIssue", () => issueCall(ids().owner, "GET", `/api/v1/issues/${issue().id}`), 9],
+    ["prefillIssueFromInteraction", () => issueCall(ids().owner, "GET", "/api/v1/issues/prefill", { query: { interaction: messageLayout().interactions[0].id } }), 7],
+    ["getIssue", () => issueCall(ids().owner, "GET", `/api/v1/issues/${issue().id}`), 13],
     ["listPositions", () => positionCall(ids().owner, "GET", "/api/v1/positions", { query: { pageSize: "25" } }), 9],
-    ["searchPositions", () => positionCall(ids().owner, "POST", "/api/v1/positions/search", { body: { keyword: "message" }, key: null }), 4],
+    ["searchPositions", () => positionCall(ids().owner, "POST", "/api/v1/positions/search", { body: { keyword: "message" }, key: null }), 6],
     ["getPosition", () => positionCall(ids().owner, "GET", `/api/v1/positions/${position().id}`), 6],
     ["listEligibleApprovers", () => positionCall(ids().owner, "GET", `/api/v1/positions/${position().id}/eligible-approvers`), 4],
   ];
@@ -96,9 +99,10 @@ describe("T-SPEED-02 the write doors' store requests", () => {
     measured.retirePosition = await counted((requestId) => callPosition(system, owner, "POST", `/api/v1/positions/${id}/retire`, { requestId, version: current.version }));
 
     const budgets: Record<string, number> = {
-      createPosition: 4, namePositionApprover: 5, updatePositionVersion: 5, submitPositionVersion: 6, returnPositionVersion: 6, approvePositionVersion: 6,
+      createPosition: 12, namePositionApprover: 5, updatePositionVersion: 5, submitPositionVersion: 6, returnPositionVersion: 6, approvePositionVersion: 6,
       updatePosition: 6, createPositionVersion: 5, discardPositionVersion: 6, retirePosition: 4,
     };
+    console.log("MEASURED", JSON.stringify(measured));
     for (const [operation, budget] of Object.entries(budgets)) {
       expect(measured[operation], `${operation} counted`).toBeGreaterThan(0);
       expect(measured[operation], `${operation} made ${measured[operation]}`).toBeLessThanOrEqual(budget);
@@ -112,7 +116,7 @@ describe("T-SPEED-02 the write doors' store requests", () => {
     const owner = ids().owner;
     const issue = laidIssue("ML-101");
     const made = await counted(issueCall(owner, "POST", "/api/v1/issues", { body: { title: "Synthetic budget issue", issueType: "issue", stateOfPlay: "Synthetic.", sensitivity: "general", scope: "network" } }), 201);
-    expect(made, "createIssue").toBeLessThanOrEqual(6);
+    expect(made, "createIssue").toBeLessThanOrEqual(12);
     const current = (await callIssue(system, owner, "GET", `/api/v1/issues/${issue.id}`)).body;
     const updated = await counted(issueCall(owner, "PATCH", `/api/v1/issues/${issue.id}`, { body: { stateOfPlay: "Synthetic changed." }, version: current.version }));
     expect(updated, "updateIssue").toBeLessThanOrEqual(5);

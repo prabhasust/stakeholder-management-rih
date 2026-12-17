@@ -30,17 +30,17 @@ the tech lead's decision. T-SPEED-02 counts them in the records mock's request l
 
 | Door (operation) | Store requests, worst case | What they are |
 |---|---|---|
-| `listIssues` | 3 unfiltered; **9** with a viewer-dependent filter | issue page 1 + links 1 (role filter) + log 1; at year-3 volume (400 issues) the filter reads at most 4 store pages: 4 + 4 + 1 |
+| `listIssues` | 3 unfiltered; **19** with a viewer-dependent filter (DEC-F022-BUDGETS; was 9) | issue page 1 + links 1 (role filter) + log 1; at year-3 volume (400 issues) the filter reads at most 4 store pages: 4 + 4 + 1 |
 | `searchIssues` | 4 | search 1 + links 1 + people 1 + log 1 |
-| `prefillIssueFromInteraction` | 5 | interaction 1, links 1, people 1, organisations 1, log 1 |
-| `getIssue` | 9 | issue, links, people, organisations, relation rows, interactions, positions, approved versions, log |
+| `prefillIssueFromInteraction` | **7** (DEC-F022-BUDGETS; was 5) | interaction 1, links 1, people 1, organisations 1, log 1 |
+| `getIssue` | **13** (DEC-F022-BUDGETS; was 9) | issue, links, people, organisations, relation rows, interactions, positions, approved versions, log |
 | `listPositions` | 3 unfiltered; **9** with a viewer-dependent filter | positions page 1 + open versions 1 + log 1; filtered: 4 pages × 2 + 1 |
-| `searchPositions` | 4 | position search 1 + version search 1 + open versions 1 + log 1 |
+| `searchPositions` | **6** (DEC-F022-BUDGETS; was 4) | position search 1 + version search 1 + open versions 1 + log 1 |
 | `getPosition` | 6 | position, versions, links, people, issue (5, as the plan) + log |
 | `listEligibleApprovers` | 4 | position 1, hub users 1, confirmed membership 1, log 1 |
-| `createIssue` | 6 (at most 8 links, one change set); **16** at the 100-link limit | link targets by `whereIn` ≤ 3 + change sets (1; at most 11) + log 2 |
+| `createIssue` | **12** (DEC-F022-BUDGETS; was 6) (at most 8 links, one change set); **16** at the 100-link limit | link targets by `whereIn` ≤ 3 + change sets (1; at most 11) + log 2 |
 | `updateIssue`, `linkToIssue` | 5; 7 when the target is a position with an open version | issue, target, write, log 2 (+ position, versions) |
-| `createPosition` | 4 | issue 1, change set 1, log 2 |
+| `createPosition` | **12** (DEC-F022-BUDGETS; was 4) | issue 1, change set 1, log 2 |
 | `updatePosition`, `linkPersonToPosition`, `changePositionOwner` | 6 | position, versions or the state check, write, log 2 |
 | `createPositionVersion`, `updatePositionVersion` | 5 | position, versions, write, log 2 |
 | `namePositionApprover` | 5 | position, versions, eligibility 2, the action |

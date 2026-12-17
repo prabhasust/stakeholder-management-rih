@@ -2,7 +2,8 @@
 // The plan calls this rule RS-20; the number is RS-38 in the mock and the contract files (T003).
 // The store, not the caller, sets each row's `srih_audience`: the owner and the authors, and the named approver while the
 // version is In review (data-model sections 1.3 and 1.4). This file reads it and works it out again after a change.
-// A row with no `srih_audience` at all (a row of an older seed) is seen as before, so the earlier suites run unchanged.
+// A row that is not F-022's (see isF022Row: an older seed, or a write through an earlier feature's path) is seen as before, so the
+// earlier suites run unchanged. An F-022 row with no audience is seen by nobody (fail closed).
 // A copy of the store's rule: early warning only, the real store is the evidence (NFR-INT-11).
 import type { SeededHubUser } from "../shared/persona";
 import { hubUserOf } from "./draft-rule";
@@ -76,9 +77,19 @@ export function refreshAudience(store: RecordStore, position: StoredRow, userId:
 
 const holdsAudience = (row: StoredRow): boolean => Array.isArray(row.columns.srih_audience);
 
-/** Whether this hub user is in the audience of an open version. A version with no audience column is not judged. */
+/**
+ * Whether a row is F-022's: a position holding an audience or never approved (a status only F-022 gives), or a version holding
+ * an audience or authors (the store always sets both). Any other row was written by an earlier feature's path or seed and keeps
+ * its earlier behaviour: neither the audience rule nor the write rules of position-rules.ts apply to it (pr feedback 5, ruling 1).
+ */
+export function isF022Row(row: StoredRow): boolean {
+  if (row.entitySet === POSITIONS) return holdsAudience(row) || row.columns.srih_status === "never-approved";
+  return holdsAudience(row) || Array.isArray(row.columns.srih_authors);
+}
+
+/** Whether this hub user is in the audience of an open version. A version that is not F-022's is not judged; an F-022 one with no audience fails closed. */
 export function isInOpenAudience(version: StoredRow, hubUserId: string): boolean {
-  return !holdsAudience(version) || lowerCaseIds(version.columns.srih_audience).includes(hubUserId);
+  return !isF022Row(version) || lowerCaseIds(version.columns.srih_audience).includes(hubUserId);
 }
 
 function mayOpenVersion(version: StoredRow, hubUserId: string): boolean {
@@ -88,7 +99,8 @@ function mayOpenVersion(version: StoredRow, hubUserId: string): boolean {
 }
 
 function mayOpenPosition(position: StoredRow, hubUserId: string): boolean {
-  if (position.columns.srih_status !== "never-approved" || !holdsAudience(position)) return true;
+  // A never-approved position is F-022's own status, so one with no audience fails closed: it is as missing to everyone (ruling 6).
+  if (position.columns.srih_status !== "never-approved") return true;
   return lowerCaseIds(position.columns.srih_audience).includes(hubUserId);
 }
 
