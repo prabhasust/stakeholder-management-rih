@@ -1,7 +1,7 @@
 /* The commitment screens' own styles (F-021). Tokens only; the shared list, board and group styles are in records.css. */
 .commitment-heading { margin: var(--space-2) 0 var(--space-1); font-size: var(--component-type-heading-size); line-height: var(--line-box-heading); }
 .commitment-saved-views:empty { display: none; }
-.commitment-toolbar { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: flex-end; margin: var(--space-2) 0; }
+.commitment-toolbar { margin: var(--space-2) 0; }
 .commitment-dates { display: flex; gap: var(--space-1); flex-wrap: wrap; align-items: flex-end; }
 .commitment-field { display: flex; flex-direction: column; gap: var(--space-1); margin: var(--space-2) 0; }
 .commitment-field textarea { width: 100%; }
@@ -40,10 +40,11 @@
 /* ----- The controls panel: a header band with the view switch, then the filters ----- */
 .theme-card.commitment-controls {
   padding: 0;
-  overflow: hidden;
 }
 
+/* The band rounds its own top corners, so the card need not clip: the More filters panel can open over the list. */
 .commitment-band {
+  border-radius: var(--component-card-radius) var(--component-card-radius) 0 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -146,57 +147,11 @@
   z-index: 1;
 }
 
-/* Every filter in one row: the labels on one line, the controls on the next, all the same height. */
+/* The filter bar sits in the panel under its band, in line with the band's padding (the bar itself is the shared
+   `filter-bar` pattern). */
 .commitment-controls .commitment-toolbar {
   margin: 0;
-  padding: var(--space-2) var(--density-pad);
-}
-
-.commitment-controls .toolbar {
-  align-items: flex-end;
-  gap: var(--space-1) var(--space-sm);
-  margin: 0;
-}
-
-.commitment-controls .filter-select label,
-.commitment-controls .form-label {
-  display: block;
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--component-type-label-size);
-  font-weight: var(--component-type-label-weight);
-  line-height: var(--line-box-chip);
-}
-
-.commitment-controls .form-field {
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-  margin: 0;
-}
-
-.commitment-controls .search-field input,
-.commitment-controls .filter-select select,
-.commitment-controls .form-field .form-control,
-.commitment-controls .toolbar .button-secondary {
-  min-height: var(--size-select-natural);
-  height: var(--size-select-natural);
-  font-size: var(--component-type-meta-size);
-}
-
-.commitment-controls .filter-select select {
-  min-width: calc(var(--space-unit) * 11);
-  max-width: calc(var(--space-unit) * 20);
-}
-
-/* The title search has the first line to itself, so the choices under it fit on one line instead of leaving one field
-   alone on a second. */
-.commitment-controls .toolbar > .search-field {
-  flex: 0 0 100%;
-}
-
-.commitment-controls .toolbar > .search-field input {
-  width: min(100%, calc(var(--space-unit) * 45));
+  padding: var(--space-1) var(--density-pad);
 }
 
 /* The page's own buttons are no taller than the controls under them. */
@@ -207,25 +162,8 @@
   font-weight: var(--font-weight-medium);
 }
 
-.commitment-controls .form-field .form-control {
-  width: calc(var(--space-unit) * 17);
-  padding-block: 0;
-}
-
-.commitment-controls .toolbar .button-secondary {
-  padding: 0 var(--space-2);
-  font-weight: var(--font-weight-medium);
-}
-
-/* A wrong date range says so under the field; the message keeps to the field's width. */
-.commitment-controls .form-error {
-  max-width: calc(var(--space-unit) * 17);
-  margin: var(--space-xs) 0 0;
-  font-size: var(--component-type-meta-size);
-}
-
 .commitment-controls .filter-chips {
-  padding: 0 var(--density-pad) var(--space-2);
+  padding: 0 var(--density-pad) var(--space-1);
 }
 
 /* ----- The count over the list ----- */
@@ -514,28 +452,7 @@
 @media (max-width: 767px) {
   .commitments-page .commitment-move-button,
   .commitments-page .commitment-move .panel-list button,
-  .commitment-band .filter-pill,
-  .commitment-controls .toolbar .button-secondary {
+  .commitment-band .filter-pill {
     min-height: var(--size-touch);
   }
-
-  /* Two filters to a row, each as wide as the other, so the rows line up instead of wrapping at random widths. */
-  .commitment-controls .toolbar > :not(.search-field) {
-    flex: 1 1 calc(50% - var(--space-sm));
-    min-width: 0;
-  }
-
-  .commitment-controls .filter-select select,
-  .commitment-controls .form-field .form-control {
-    width: 100%;
-    max-width: none;
-  }
-
-  .commitment-controls .search-field input,
-  .commitment-controls .filter-select select,
-  .commitment-controls .form-field .form-control,
-  .commitment-controls .toolbar .button-secondary {
-    height: var(--size-touch);
-  }
-
 }

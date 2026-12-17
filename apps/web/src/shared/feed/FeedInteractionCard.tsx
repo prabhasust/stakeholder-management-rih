@@ -89,9 +89,9 @@ export function FeedInteractionCard({ item, actor, sentence, now, actions, noted
       {/* The item holds the time of the change only, so that is the date shown; the interaction's own date needs CR-F035-07. */}
       <p className="feed-interaction-facts" data-testid="feed-interaction-facts">{`${typeName} · ${formatDate(item.occurredOn)}`}</p>
       <RecordItIsOn item={item} />
-      <p className="feed-meta"><SensitivityBadge level={item.sensitivity as SensitivityLevel} /></p>
-      <CompactTrustLine sensitivity={item.sensitivity} trust={item.trust} />
-      {actions !== undefined && <div className="feed-actions" data-testid="feed-actions">{actions}</div>}
+      <p className="feed-meta chips-in-gap"><SensitivityBadge level={item.sensitivity as SensitivityLevel} /></p>
+      <div className="feed-trust"><CompactTrustLine sensitivity={item.sensitivity} trust={item.trust} /></div>
+      {actions !== undefined && <div className="feed-actions toggle-actions" data-testid="feed-actions">{actions}</div>}
       {notedBy}
     </article>
   );

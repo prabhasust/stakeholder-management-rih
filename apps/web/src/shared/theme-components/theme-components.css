@@ -9,9 +9,10 @@
   min-width: 0;
 }
 
+/* Body text, not muted: it sits on the page ground, and muted text is under 4.5:1 on Home's darker grey. */
 .page-description {
   margin: calc(var(--space-1) * -1) 0 0;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font-size: var(--component-type-meta-size);
   line-height: var(--line-box-sub-heading);
 }
@@ -733,10 +734,634 @@ aside.detail-panel .detail-panel-close-words {
   height: var(--size-icon);
 }
 
-/* A phone keeps the full touch size. */
+/* A phone keeps the full touch size, and the band's title keeps the line beside its tile: its switches and buttons go
+   to the next line instead of squeezing the title to a word a line. */
 @media (max-width: 767px) {
   .panel-band .filter-pill,
   .panel-band .view-toggle button {
     min-height: var(--size-touch);
+  }
+
+  .panel-band-tile + .panel-band-heading {
+    flex-basis: calc(100% - var(--size-icon-large) - var(--space-2) * 2);
+  }
+}
+
+/* ===== Cards with their title in a band (owner, 15 Dec 2026): put `band-cards` on a page or an area of one ===== */
+/* Each shared `Card` there gets the look of Home's blocks: its title in a tinted band, its content padded under it. */
+.band-cards section.theme-card:has(> .section-title-row) {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.band-cards section.theme-card > .section-title-row {
+  min-height: calc(var(--size-target-min) + var(--space-1) * 2);
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-1) var(--density-pad);
+  background: var(--component-canvas-background);
+  border-bottom: 1px solid var(--component-card-border);
+}
+
+.band-cards section.theme-card > .section-title-row .section-title {
+  color: var(--component-title-text);
+  font-size: var(--component-type-label-size);
+}
+
+/* What sits under the band keeps the card's padding. */
+.band-cards section.theme-card:has(> .section-title-row) > :not(.section-title-row, .kind-label, [role="dialog"], dialog) {
+  margin: var(--space-2) var(--density-pad);
+}
+
+/* A bar that is a button fills its row less the card's padding, so its count is not cut off at the card's edge; the bars
+   of a list keep their own spacing rather than the card's gap. */
+.band-cards section.theme-card > .status-row-button {
+  width: calc(100% - var(--density-pad) * 2);
+}
+
+.band-cards section.theme-card > .status-row + .status-row {
+  margin-top: 0;
+}
+
+.band-cards section.theme-card > .status-row:has(+ .status-row) {
+  margin-bottom: 0;
+}
+
+/* A card's type tile sits in the band, left of its title; the title already names the type in words. */
+.band-cards section.theme-card > .kind-label {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--density-pad);
+  margin: 0;
+}
+
+.band-cards section.theme-card > .kind-label .kind-chip {
+  display: none;
+}
+
+.band-cards section.theme-card > .kind-label .icon-tile {
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+}
+
+.band-cards section.theme-card > .kind-label .icon-tile .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.band-cards section.theme-card:has(> .kind-label) > .section-title-row {
+  padding-left: calc(var(--density-pad) + var(--size-target-min) + var(--space-1));
+}
+
+/* Buttons in a card's band or body are no taller than the band needs. `compact-buttons` asks for the same size anywhere. */
+.band-cards section.theme-card .button-secondary,
+.band-cards section.theme-card .button-ghost,
+.compact-buttons .button-secondary {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+@media (max-width: 767px) {
+  .band-cards section.theme-card .button-secondary,
+  .band-cards section.theme-card .button-ghost,
+  .compact-buttons .button-secondary {
+    min-height: var(--size-touch);
+  }
+}
+
+/* A card title's own icon (owner, 15 Dec 2026): the icon in a small tinted tile beside the title, as on Home's blocks. */
+.section-title-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.section-title-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+  color: var(--component-tile-icon);
+  background: var(--component-tile-background);
+  border-radius: var(--component-tile-radius);
+}
+
+.section-title-icon .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin: 0;
+}
+
+/* ===== Opt-in parts of the Home look (owner, 15 Dec 2026) =====
+   A screen asks for one of these by class name and so restyles no shared part in its own stylesheet (F-025 FR-024, UI-01).
+   The priority screens were the first to use them. */
+
+/* A page in the Home look: the body on Home's darker grey so the white panels stand out, the panels close together and the
+   page's own buttons compact. Put `page-home-look` on the page's first panel; the menu and header keep their colours. */
+.shell-page-area:has(.page-home-look),
+.shell:has(.page-home-look) > .shell-footer {
+  background: var(--color-surface-alt);
+}
+
+.theme-page:has(> .page-home-look) {
+  gap: var(--space-2);
+}
+
+.theme-page:has(> .page-home-look) .page-actions button {
+  min-height: var(--size-select-natural);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* Filters of one compact height: each label in small muted type over its select, and the search, selects and buttons as
+   tall as a select. */
+.compact-controls .filter-select label {
+  display: block;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-label-weight);
+  line-height: var(--line-box-chip);
+}
+
+.compact-controls .filter-select select {
+  min-width: calc(var(--space-unit) * 18);
+}
+
+.compact-controls .search-field input,
+.compact-controls .filter-select select,
+.compact-controls .button-secondary {
+  box-sizing: border-box;
+  min-height: var(--size-select-natural);
+  height: var(--size-select-natural);
+  font-size: var(--component-type-meta-size);
+}
+
+.compact-controls .button-secondary {
+  padding: 0 var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+/* In a compact toolbar the search has the first line to itself, so the choices and buttons under it share the next. */
+.compact-controls .toolbar {
+  align-items: flex-end;
+  gap: var(--space-1) var(--space-sm);
+  margin: 0;
+}
+
+.compact-controls .toolbar > .search-field {
+  flex: 0 0 100%;
+}
+
+.compact-controls .toolbar > .search-field input {
+  width: min(100%, calc(var(--space-unit) * 45));
+}
+
+/* The applied filters sit at the foot of the panel, in line with its padding. */
+.compact-controls .filter-chips {
+  margin: 0;
+  padding: 0 var(--density-pad) var(--space-2);
+}
+
+/* A button that shows a filter's value reads like the selects beside it: its value on the left, as wide as one of them. */
+.compact-controls .filter-value-button > .button-secondary:first-child {
+  min-width: calc(var(--space-unit) * 18);
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* A box that holds only an icon: no word follows it, so the icon has no gap after it. */
+.icon-alone .icon {
+  margin: 0;
+}
+
+/* An icon in a small round neutral chip, before a panel's name. Use it with icon-alone. */
+.icon-chip {
+  display: inline-flex;
+  flex: none;
+  padding: var(--space-xs);
+  color: var(--component-chip-ink-neutral);
+  background: var(--component-chip-tint-neutral);
+  border-radius: var(--radius-pill);
+}
+
+/* A panel whose next part draws the line under the band itself. */
+.band-open-below > .panel-band {
+  border-bottom: 0;
+}
+
+/* Icon tiles in a table's cells are as small as a row needs. */
+.compact-tiles :is(th, td) .icon-tile {
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+}
+
+.compact-tiles :is(th, td) .icon-tile .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+/* A table flush in its card: the card draws the border. On the card itself, so it comes before a list's own table frame. */
+.theme-card.flush-table .list-table-wrap {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* A phone: two filters to a row, and every control keeps the full touch size. */
+@media (max-width: 767px) {
+  .compact-controls .filter-select {
+    flex: 1 1 calc(50% - var(--space-sm));
+    min-width: 0;
+  }
+
+  .compact-controls .toolbar > :not(.search-field) {
+    flex: 1 1 calc(50% - var(--space-sm));
+    min-width: 0;
+  }
+
+  .compact-controls .filter-select select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .compact-controls .search-field input,
+  .compact-controls .filter-select select,
+  .compact-controls .button-secondary,
+  .theme-page:has(> .page-home-look) .page-actions button {
+    min-height: var(--size-touch);
+    height: var(--size-touch);
+  }
+}
+
+/* A large icon, as in a band's tile. */
+.icon-large .icon {
+  width: var(--size-icon-large);
+  height: var(--size-icon-large);
+}
+
+/* Chips in a row that sets its own gap: no margin after each. */
+.chips-in-gap .chip {
+  margin: 0;
+}
+
+/* Small outlined actions sized to their words, with a gap between each so they never touch. One that is on is tinted and
+   says so in words and by `aria-pressed`. A phone keeps the full touch size. The activity feed's card was the first. */
+@media (min-width: 768px) {
+  .toggle-actions .button-secondary {
+    min-height: var(--size-target-min);
+    padding: 0 var(--space-1);
+    color: var(--component-title-text);
+    border-radius: var(--component-chip-radius);
+    font-size: var(--component-type-meta-size);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-box-small);
+  }
+}
+
+.toggle-actions .button-secondary:hover:not(:disabled) {
+  background: var(--component-table-header);
+}
+
+.toggle-actions .button-secondary[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-background);
+}
+
+.toggle-actions .button-secondary .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin: 0;
+}
+
+/* A side panel's filter pills: one joined group of small buttons on a narrow screen, and beside a list on a wide screen
+   a short menu, each on its own line, the chosen one marked by a bar. The panel's title names them, so the label is
+   hidden. The activity feed's choices were the first. */
+.pills-menu .filter-pills {
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: var(--space-2) var(--density-pad) var(--space-1);
+}
+
+.pills-menu .filter-pills-label {
+  display: none;
+}
+
+.pills-menu .filter-pill {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-1);
+  color: var(--component-title-text);
+  border-color: var(--component-button-secondary-border);
+  border-radius: 0;
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.pills-menu .filter-pill + .filter-pill {
+  border-left-width: 0;
+}
+
+.pills-menu .filter-pill:first-of-type {
+  border-start-start-radius: var(--radius-small);
+  border-end-start-radius: var(--radius-small);
+}
+
+.pills-menu .filter-pill:last-of-type {
+  border-start-end-radius: var(--radius-small);
+  border-end-end-radius: var(--radius-small);
+}
+
+.pills-menu .filter-pill:hover {
+  background: var(--component-table-header);
+}
+
+/* The chosen filter looks chosen; a line near the group says it in words, so colour is not the only signal. */
+.pills-menu .filter-pill[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+}
+
+/* The ring of a focused pill is drawn over its neighbours. */
+.pills-menu .filter-pill:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+@media (min-width: 1200px) {
+  .pills-menu .filter-pills {
+    flex-direction: column;
+    align-items: stretch;
+    margin: var(--space-1) 0;
+  }
+
+  .pills-menu .filter-pill,
+  .pills-menu .filter-pill + .filter-pill {
+    min-height: var(--size-target-min);
+    padding: 0 var(--density-pad);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-left: var(--size-accent-line) solid transparent;
+    border-radius: 0;
+    font-size: inherit;
+  }
+
+  .pills-menu .filter-pill[aria-pressed="true"] {
+    background: var(--component-selected-background);
+    border-left-color: var(--component-selected-bar);
+  }
+}
+
+/* ===== A thin filter bar (owner, 16 Dec 2026): put `filter-bar` on a list's toolbar =====
+   One line: the search, then each choice as a small pill with its label inside, an owner or person button, "More filters"
+   for the rarer choices in a panel, and the sort at the end. A pill that holds a value is tinted, so a set filter shows at a
+   glance; the chips under the bar still say it in words. The commitments list was the first. */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.filter-bar > .search-field {
+  flex: 1 1 calc(var(--space-unit) * 30);
+  max-width: calc(var(--space-unit) * 42);
+}
+
+.filter-bar > .search-field input {
+  width: 100%;
+  min-width: 0;
+  height: var(--size-select-natural);
+  min-height: var(--size-select-natural);
+  border-radius: var(--radius-pill);
+  font-size: var(--component-type-meta-size);
+}
+
+/* A choice in the row: its label and its value in one pill. */
+.filter-bar > .filter-select,
+.filter-bar-end > .filter-select {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  height: var(--size-select-natural);
+  padding-left: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--component-input-border);
+  border-radius: var(--radius-pill);
+}
+
+.filter-bar > .filter-select label,
+.filter-bar-end > .filter-select label {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-regular);
+  white-space: nowrap;
+}
+
+.filter-bar > .filter-select select,
+.filter-bar-end > .filter-select select {
+  width: auto;
+  min-width: 0;
+  max-width: calc(var(--space-unit) * 22);
+  height: 100%;
+  min-height: 0;
+  padding: 0 var(--space-sm) 0 0;
+  color: var(--component-title-text);
+  background-color: transparent;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The ring goes round the whole pill, not the select inside it. */
+.filter-bar > .filter-select:focus-within,
+.filter-bar-end > .filter-select:focus-within {
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
+  outline-offset: var(--component-focus-offset);
+}
+
+.filter-bar > .filter-select select:focus-visible,
+.filter-bar-end > .filter-select select:focus-visible {
+  outline: none;
+}
+
+/* A pill or button that holds a value is tinted. */
+.filter-bar > .filter-select:has(option:checked:not([value=""])),
+.filter-bar-button[data-active="true"] {
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-background);
+}
+
+.filter-bar > .filter-select:has(option:checked:not([value=""])) :is(label, select),
+.filter-bar-button[data-active="true"] {
+  color: var(--component-toggle-selected-text);
+}
+
+.filter-bar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  height: var(--size-select-natural);
+  padding: 0 var(--space-2);
+  color: var(--component-title-text);
+  background: var(--color-surface);
+  border: 1px solid var(--component-input-border);
+  border-radius: var(--radius-pill);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.filter-bar-button:hover {
+  background: var(--component-table-header);
+}
+
+.filter-bar-button .icon {
+  margin: 0;
+}
+
+/* How many of the panel's filters are set. */
+.filter-bar-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-icon);
+  padding: 0 var(--space-xs);
+  color: var(--color-brand-onPrimary);
+  background: var(--color-brand-primary);
+  border-radius: var(--radius-pill);
+  font-size: var(--component-type-chip-size);
+  line-height: var(--line-box-small);
+}
+
+.filter-bar-more {
+  position: relative;
+}
+
+/* The panel of rarer filters, under its button: two to a row, then "Done". */
+.filter-bar-panel {
+  position: absolute;
+  top: calc(100% + var(--space-xs));
+  right: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  box-sizing: border-box;
+  width: min(calc(var(--space-unit) * 60), calc(100vw - var(--space-3) * 2));
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+  box-shadow: var(--component-preview-elevation);
+}
+
+.filter-bar-panel .filter-select select,
+.filter-bar-panel .form-control {
+  width: 100%;
+  max-width: none;
+  height: var(--size-select-natural);
+  min-height: var(--size-select-natural);
+  font-size: var(--component-type-meta-size);
+}
+
+.filter-bar-panel .filter-select label,
+.filter-bar-panel .form-label {
+  font-size: var(--component-type-label-size);
+}
+
+.filter-bar-panel .form-error {
+  font-size: var(--component-type-meta-size);
+}
+
+.filter-bar-panel-foot {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+}
+
+/* The sort keeps to the far end of the bar. */
+.filter-bar-end {
+  margin-left: auto;
+}
+
+/* A phone: the search has its own line, the pills wrap under it, and every control keeps the full touch size. */
+@media (max-width: 767px) {
+  .filter-bar > .search-field {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .filter-bar > .search-field input,
+  .filter-bar > .filter-select,
+  .filter-bar-end > .filter-select,
+  .filter-bar-button,
+  .filter-bar-panel .filter-select select,
+  .filter-bar-panel .form-control {
+    height: var(--size-touch);
+    min-height: var(--size-touch);
+  }
+
+  .filter-bar-end {
+    margin-left: 0;
+  }
+
+  /* Two choice pills share a line; each select fills its pill, so the longest option no longer sets the width. */
+  .filter-bar > .filter-select {
+    flex: 1 1 calc(50% - var(--space-sm));
+    min-width: 0;
+  }
+
+  .filter-bar > .filter-select select {
+    flex: 1 1 auto;
+    max-width: none;
+  }
+
+  /* The buttons and the sort stretch to fill their line, so no line ends with a ragged gap. */
+  .filter-bar > .filter-bar-button,
+  .filter-bar-more,
+  .filter-bar-end {
+    flex: 1 1 auto;
+  }
+
+  .filter-bar-button,
+  .filter-bar-end > .filter-select {
+    justify-content: center;
+  }
+
+  .filter-bar-more > .filter-bar-button,
+  .filter-bar-end > .filter-select {
+    width: 100%;
+  }
+
+  /* On a phone the panel spans the whole bar, under whichever line the button wrapped to. */
+  .filter-bar {
+    position: relative;
+  }
+
+  .filter-bar-more {
+    position: static;
+  }
+
+  .filter-bar-panel {
+    left: 0;
+    width: auto;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

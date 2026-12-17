@@ -37,7 +37,7 @@ export function RelationshipTabs({ current }: { current: RelationshipPage }) {
 /** The panel at the top of a priority screen: the band with the views, then the view's filters when it has any. */
 export function RelationshipControls({ current, children }: { current: RelationshipPage; children?: ReactNode }) {
   return (
-    <div className="theme-card band-card relationship-controls">
+    <div className="theme-card band-card relationship-controls page-home-look">
       <div className="panel-band">
         <span className="panel-band-tile" aria-hidden="true"><Icon name="map" /></span>
         <div className="panel-band-heading">

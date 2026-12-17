@@ -80,16 +80,16 @@ export function FeedCard({ item, now, actions, notedBy }: FeedCardProps) {
   return (
     <article className="feed-card" data-system={isSystem ? "true" : undefined} data-testid="feed-card" aria-label={`${actor}: ${feedSentence(sentenceFactsOf(item))}`}>
       <header className="feed-card-actor" data-testid="feed-actor">
-        {isSystem ? <span className="feed-system-mark"><Icon name="hub" /></span> : item.actor.kind === "you" ? null : <Avatar name={actor} besideName />}
+        {isSystem ? <span className="feed-system-mark icon-alone icon-large"><Icon name="hub" /></span> : item.actor.kind === "you" ? null : <Avatar name={actor} besideName />}
         <span className="feed-actor-name">{actor}</span>
       </header>
       <p className="feed-sentence" data-testid="feed-sentence"><SentenceWithLink item={item} /></p>
-      <p className="feed-meta">
+      <p className="feed-meta chips-in-gap">
         <SensitivityBadge level={item.sensitivity as SensitivityLevel} />
         <RelativeTime instant={item.occurredOn} now={now} />
       </p>
-      <CompactTrustLine sensitivity={item.sensitivity} trust={item.trust} />
-      {actions !== undefined && <div className="feed-actions" data-testid="feed-actions">{actions}</div>}
+      <div className="feed-trust"><CompactTrustLine sensitivity={item.sensitivity} trust={item.trust} /></div>
+      {actions !== undefined && <div className="feed-actions toggle-actions" data-testid="feed-actions">{actions}</div>}
       {notedBy}
     </article>
   );

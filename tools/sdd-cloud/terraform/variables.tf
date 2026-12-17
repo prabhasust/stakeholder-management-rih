@@ -292,3 +292,9 @@ variable "egress_subnet_range" {
   type        = string
   default     = "10.80.0.0/24"
 }
+
+variable "protect_jobs" {
+  description = "Terraform's deletion protection on every job (tasks T070). Set false only to tear everything down, as docs/runbook.md says (T057)."
+  type        = bool
+  default     = true
+}

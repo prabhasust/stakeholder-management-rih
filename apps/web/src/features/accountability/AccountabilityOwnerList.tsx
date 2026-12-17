@@ -3,6 +3,7 @@
 // (Q3, P-02). Inside a group, F-021's pinned groups "Overdue" then "Due soon", without numbers (CR-F026-01), then the
 // other rows. The rows come in the backend's order (data-model section 6), so groups are taken as they come.
 import { Avatar } from "../../shared/components/Avatar";
+import { Icon } from "../../shared/components/Icon";
 import { PinnedGroups } from "../../shared/records/PinnedGroups";
 import { DUE_SOON_WORD, OVERDUE_WORD } from "../../shared/design-messages";
 import type { AccountabilityRowData } from "./accountability-client";
@@ -34,18 +35,25 @@ function OwnerGroupCard({ group, continued }: { group: OwnerGroup; continued: bo
   const rest = group.rows.filter((row) => row.dueState === "none");
   const heading = continued ? `${group.name} ${ACCOUNTABILITY_WORDS.continued}` : group.name;
   return (
-    <section className="theme-card" data-testid="owner-group" aria-label={heading}>
-      <div className="section-title-row">
-        <h2 className="section-title register-name">
-          {group.key !== "no-owner" && <Avatar name={group.name} besideName />}
-          <span>{heading}</span>
-        </h2>
+    <section className="theme-card band-card accountability-owner" data-testid="owner-group" aria-label={heading}>
+      {/* The owner's name in the panel's band, beside their initials (or a person icon for "No owner"). */}
+      <div className="panel-band">
+        {group.key === "no-owner"
+          ? <span className="panel-band-tile" aria-hidden="true"><Icon name="people" /></span>
+          : <Avatar name={group.name} besideName />}
+        <h2 className="panel-band-title">{heading}</h2>
       </div>
       <PinnedGroups showCount={false} groups={[
         { id: "overdue", title: OVERDUE_WORD, count: overdue.length, children: <AccountabilityTable rows={overdue} label={`${group.name}: ${OVERDUE_WORD}`} /> },
         { id: "due-soon", title: DUE_SOON_WORD, count: dueSoon.length, children: <AccountabilityTable rows={dueSoon} label={`${group.name}: ${DUE_SOON_WORD}`} /> },
       ]} />
-      {rest.length > 0 && <AccountabilityTable rows={rest} label={group.name} />}
+      {rest.length > 0 && (
+        <section className="pinned-group accountability-other">
+          {/* Named only when a pinned group sits above it, so a lone table is not given a heading it does not need. */}
+          {rest.length < group.rows.length && <h3 className="pinned-group-heading"><Icon name="list" />{ACCOUNTABILITY_WORDS.otherItems}</h3>}
+          <AccountabilityTable rows={rest} label={group.name} />
+        </section>
+      )}
     </section>
   );
 }
@@ -58,7 +66,7 @@ export function AccountabilityOwnerList({ rows, continuedOwnerKey }: { rows: rea
   return (
     <>
       {/* The saved-views place of the list pattern is kept empty: no menu is drawn until F-027 (FR-004). */}
-      <div data-testid="saved-views-place" />
+      <div data-testid="saved-views-place" className="accountability-saved-views" />
       {groupsOf(rows).map((group, index) => (
         <OwnerGroupCard key={group.key} group={group} continued={index === 0 && group.key === continuedOwnerKey} />
       ))}

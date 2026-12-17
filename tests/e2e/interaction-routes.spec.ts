@@ -12,14 +12,16 @@ const SUB_PATHS = [`/interactions/${INTERACTION_ID}`, `/interactions/${INTERACTI
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
-// The approved screen contract (interaction-screens-ui.md UI-05): the Interactions page holds only the restore-list
-// links the user's rights allow, and shows F-010's "not ready yet" words to anyone else. Each check waits for the settled
-// page, never the loading one.
-test("an Engager, who may restore nothing, sees the not-ready-yet words on the Interactions page (UI-05)", async ({ page }) => {
+// Owner, 16 Dec 2026 (DEC-F016-12, which UI-05 left open): the Interactions page is the list of the interactions the
+// user may open, and beside it the restore-list links the user's rights allow. Nobody sees F-010's "not ready yet" words
+// there any more. Each check waits for the settled page, never the loading one.
+test("an Engager, who may restore nothing, sees the list of interactions, not the not-ready-yet words", async ({ page }) => {
   await signInToShell(page, singleRoleUser("engager"));
   await openSignedIn(page, "/interactions");
   await expect(page.getByTestId("page-title")).toHaveText("Interactions");
-  await expect(page.getByTestId("page-message")).toHaveText(NOT_READY);
+  await expect(page.getByTestId("interaction-list")).toBeVisible();
+  await expect(page.getByTestId("page-area")).not.toContainText(NOT_READY);
+  await expect(page.getByRole("link", { name: /Soft-deleted interactions|Archived interactions/ })).toHaveCount(0);
 });
 
 test("an S&E Lead sees the link to the soft-deleted list on the Interactions page, not the not-ready-yet words (UI-05)", async ({ page }) => {
@@ -35,9 +37,8 @@ test("an Engager opening each interaction address reaches the interactions page,
     await openSignedIn(page, path);
     await expect(page.getByTestId("page-area"), path).not.toContainText("Loading");
     await expect(page.getByTestId("page-title"), path).not.toHaveText("Page not found");
-    // The restore-list address without a kind is the Interactions page itself, so UI-05's words are right there.
-    if (path === "/interactions/removed") await expect(page.getByTestId("page-message"), path).toHaveText(NOT_READY);
-    else await expect(page.getByTestId("page-area"), path).not.toContainText(NOT_READY);
+    // The restore-list address without a kind is the Interactions page itself, which is now the list.
+    await expect(page.getByTestId("page-area"), path).not.toContainText(NOT_READY);
   }
 });
 

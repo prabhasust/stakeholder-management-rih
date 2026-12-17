@@ -33,16 +33,18 @@ interface CardProps {
   /** A link or control on the right of the title, for example "View all interactions". */
   aside?: ReactNode;
   kind?: RecordKind;
+  /** An icon before the title, for a card that is not of a record kind (a dashboard area, for example). */
+  icon?: IconName;
   testId?: string;
   children: ReactNode;
 }
 
-export function Card({ title, aside, kind, testId, children }: CardProps) {
+export function Card({ title, aside, kind, icon, testId, children }: CardProps) {
   const headingId = useId();
   return (
     <section className="theme-card" data-testid={testId} aria-labelledby={title === undefined ? undefined : headingId}>
       {kind !== undefined && <KindLabel kind={kind} />}
-      {title !== undefined && <SectionTitle id={headingId} title={title} aside={aside} />}
+      {title !== undefined && <SectionTitle id={headingId} title={title} aside={aside} icon={icon} />}
       {children}
     </section>
   );

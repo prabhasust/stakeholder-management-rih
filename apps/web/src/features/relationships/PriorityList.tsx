@@ -30,7 +30,7 @@ export function StakeholderName({ stakeholder }: { stakeholder: PriorityRow["sta
   const person = stakeholder.kind === "person";
   return (
     <span className="relationship-name">
-      <span className="relationship-name-tile" aria-hidden="true"><Icon name={person ? "people" : "organisations"} /></span>
+      <span className="relationship-name-tile icon-alone" aria-hidden="true"><Icon name={person ? "people" : "organisations"} /></span>
       <span className="relationship-name-words">
         <InAppLink path={recordPathOf(stakeholder.kind, stakeholder.id)}>{stakeholder.name}</InAppLink>
         <span className="relationship-kind">{person ? "Person" : "Organisation"}</span>
@@ -43,8 +43,8 @@ export function PriorityList({ view, onShowMore }: { view: PriorityListView; onS
   if (!view.assessmentAccess) return <RelationshipMasked />;
   if (!view.settingsReady) return <RelationshipSettingsMissing />;
   return (
-    <section aria-labelledby="priority-list-heading" data-testid="priority-list" className="theme-card band-card relationship-list">
-      <h2 id="priority-list-heading" className="relationship-list-head"><Icon name="list" />Priority list ({view.total ?? view.rows.length})</h2>
+    <section aria-labelledby="priority-list-heading" data-testid="priority-list" className="theme-card band-card relationship-list flush-table">
+      <h2 id="priority-list-heading" className="relationship-list-head"><span className="icon-chip icon-alone" aria-hidden="true"><Icon name="list" /></span>Priority list ({view.total ?? view.rows.length})</h2>
       {view.complete === false && <p role="status" className="relationship-list-note">{RELATIONSHIP_WORDS.M10}</p>}
       {view.rows.length === 0 ? (
         <p className="relationship-list-note">{RELATIONSHIP_WORDS.M09}</p>
@@ -71,7 +71,7 @@ export function PriorityList({ view, onShowMore }: { view: PriorityListView; onS
           </tbody>
         </table>
       )}
-      {view.hasMore && onShowMore !== undefined && <p className="relationship-more"><SecondaryButton label="Show more" onClick={onShowMore} /></p>}
+      {view.hasMore && onShowMore !== undefined && <p className="relationship-more compact-buttons"><SecondaryButton label="Show more" onClick={onShowMore} /></p>}
     </section>
   );
 }

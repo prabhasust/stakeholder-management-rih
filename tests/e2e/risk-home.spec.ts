@@ -28,7 +28,8 @@ for (const profile of ["lead", "retailEngager"]) {
       const words = `Likelihood ${cell.likelihood}, consequence ${cell.consequence}: ${risks}, ${cell.band?.name ?? "No band set"}`;
       await expect(card(page).getByText(words, { exact: true })).toHaveCount(1);
     }
-    await expect(card(page).locator(".kind-chip")).toHaveText("Risk");
+    // The panel leads with the total of open risks (owner, 15 Dec 2026: the band chips replaced the "Risk" kind chip).
+    await expect(card(page).locator(".risk-total")).toHaveText(`${matrix.total} open ${matrix.total === 1 ? "risk" : "risks"}`);
   });
 }
 

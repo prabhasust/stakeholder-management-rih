@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // F-016 with F-051 FR-040: building the Interactions pages switches on Home's "Log an interaction" tile and button.
-// - They open the log form: `/interactions` holds only restore links, and shows most roles "not ready yet" (UI-05).
+// - They open the log form, not the Interactions page (which lists the interactions, owner 16 Dec 2026).
 // - They are shown only to a user who may create: for anyone else the action behind them does not exist.
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

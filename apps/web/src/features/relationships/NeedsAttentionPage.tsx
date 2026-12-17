@@ -32,7 +32,7 @@ export interface NeedsAttentionView {
 export function NeedsAttentionList({ view, onShowMore }: { view: NeedsAttentionView; onShowMore?: () => void }) {
   if (!view.settingsReady) return <RelationshipSettingsMissing />;
   return (
-    <section aria-labelledby="needs-attention-heading" data-testid="needs-attention">
+    <section aria-labelledby="needs-attention-heading" data-testid="needs-attention" className="compact-buttons">
       <h2 id="needs-attention-heading">Needs attention ({view.total ?? view.items.length})</h2>
       {view.items.length === 0 ? <p>{RELATIONSHIP_WORDS.M11}</p> : (
         <ul className="relationship-rows">

@@ -3,9 +3,12 @@
 // `navigate`, so the app is not reloaded. The page that opens asks the backend, which decides whether the user may
 // see it (FR-017, FR-020): the link is never the access control.
 // A link to a person or an organisation can also open the hover preview card (F-050 FR-016): give it `previewOf`.
-import type { CSSProperties, ReactNode } from "react";
+// The preview code loads with the first page that shows such a name, not with the app (owner, 16 Dec 2026: "trim the
+// first load"). Until it arrives the name is the same plain link, so the page looks the same and a click still works.
+import { lazy, Suspense, type CSSProperties, type ReactNode } from "react";
 import { PlainLink } from "./PlainLink";
-import { PreviewLink } from "./PreviewLink";
+
+const PreviewLink = lazy(() => import("./PreviewLink").then((module) => ({ default: module.PreviewLink })));
 
 interface InAppLinkProps {
   /** The hub address to open, for example a record page's path. Never holds view state (FR-015). */
@@ -24,5 +27,10 @@ interface InAppLinkProps {
 
 /** A link inside the hub that moves the page without reloading the app. */
 export function InAppLink({ previewOf, ...link }: InAppLinkProps) {
-  return previewOf === undefined ? <PlainLink {...link} /> : <PreviewLink {...link} previewOf={previewOf} />;
+  if (previewOf === undefined) return <PlainLink {...link} />;
+  return (
+    <Suspense fallback={<PlainLink {...link} />}>
+      <PreviewLink {...link} previewOf={previewOf} />
+    </Suspense>
+  );
 }
