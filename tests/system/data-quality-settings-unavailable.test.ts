@@ -80,8 +80,9 @@ describe("TS-21 an unreadable stale threshold (A-10)", () => {
     const original = (await storedSettingRows(world, admin))[STALE_KEY].value;
     await writeSettingRow(world, admin, STALE_KEY, text);
     try {
-      const token = await system.tokenFor(keyUser("networkSteward"));
-      const record = keyCase("DQ-STALE-BOUNDARY-60");
+      // The 60-day person is an earlier row and holds no steward (earlier rows are unchanged), so the flag is read for a person who has one.
+      const { alias, record } = stewardWithReviewDue("person");
+      const token = await system.tokenFor(keyUser(alias));
       const listLines = await linesWritten(async () => {
         const list = await callBackend(system, token, "GET", "/api/v1/data-quality/lists/stale?view=all");
         expect(list.status, list.text).toBe(200);

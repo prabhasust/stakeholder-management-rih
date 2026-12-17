@@ -28,15 +28,25 @@ describe("TS-04 the Data quality list takes the role lens (FR-010)", () => {
 
   it("fr_010 a lens keeps issues and positions that hold the role, and leaves every person and organisation as the list gave them", async () => {
     const owner = lensOfChoice({ externalRole: "Owner" });
-    const plain = await list("leadA", "?pageSize=100");
-    const lensed = await list("leadA", `?pageSize=100&externalRole=${owner.externalRole}`);
-    expect(plain.status).toBe(200);
-    expect(lensed.status, lensed.text).toBe(200);
-    const typeOf = (item: Record<string, unknown>) => String(item.recordType);
-    const kept = (reply: DoorReply, type: string) => (reply.body.items as Array<Record<string, unknown>>).filter((item) => typeOf(item) === type).length;
+    // The list is longer than one page now (F-031 adds its own rows), and a lens drops issues and positions before the page is cut, so a
+    // single page of each would not hold the same people. Every page is read, and the counts are over the whole list.
+    const everyItem = async (query: string): Promise<Array<Record<string, unknown>>> => {
+      const items: Array<Record<string, unknown>> = [];
+      let cursor: string | undefined;
+      do {
+        const reply = await list("leadA", `?pageSize=100${query}${cursor === undefined ? "" : `&cursor=${encodeURIComponent(cursor)}`}`);
+        expect(reply.status, reply.text).toBe(200);
+        items.push(...(reply.body.items as Array<Record<string, unknown>>));
+        cursor = reply.body.nextCursor as string | undefined;
+      } while (cursor !== undefined);
+      return items;
+    };
+    const plain = await everyItem("");
+    const lensed = await everyItem(`&externalRole=${owner.externalRole}`);
+    const kept = (items: Array<Record<string, unknown>>, type: string) => items.filter((item) => String(item.recordType) === type).length;
     for (const type of ["person", "organisation"]) expect(kept(lensed, type), type).toBe(kept(plain, type));
     for (const type of ["issue", "position"]) expect(kept(lensed, type), type).toBeLessThanOrEqual(kept(plain, type));
-  });
+  }, 60_000);
 
   it("fr_010 a cursor of one lens is 400 with another", async () => {
     const owner = lensOfChoice({ externalRole: "Owner" });

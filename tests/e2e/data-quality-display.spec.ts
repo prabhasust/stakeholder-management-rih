@@ -41,6 +41,8 @@ async function expectNoAiAndNoScope(page: Page): Promise<void> {
 test("us10_s7 the Data quality page: every flag and status has words, and nothing is labelled AI or says scope", async ({ page }) => {
   await signInToShell(page, singleRoleUser("data_steward", 0));
   await openSignedIn(page, "/data-quality");
+  // The unverified records are earlier rows with no steward (earlier rows are unchanged), so the steward's own records hold none: read all they may open.
+  await page.getByRole("button", { name: "All I may open" }).click();
   for (const list of ["reviews-due", "stale", "unverified", "no-steward"]) {
     await page.getByTestId(`dq-tab-${list}`).click();
     const flags = page.getByTestId("dq-flag");

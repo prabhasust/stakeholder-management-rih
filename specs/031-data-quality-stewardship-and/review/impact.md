@@ -15,3 +15,13 @@ owner's record at the next spec change; spec.md was not touched.
 - `test-strategy.md`: TS-33 (digest choice) should assert last-write-wins, with no `If-Match`; TS-43 also covers T-23 (page cap 400, 429 burst). Not edited in this revise.
 - `docs/architecture/architecture.md` §31: label "awaiting G3"; relabel when G3 is decided.
 - G3 pack: hashes refreshed; the YAML parse is `not run`.
+
+# Impact of pr feedback #4
+
+`spec.md` and every human-owned file not edited. Downstream artefacts that depend on this round:
+
+- `data/synthetic/**` (pack 2.31.0) is rebuilt: earlier rows unchanged, 146 `PACK-DQ-*` rows. Anything that fingerprints the pack must be re-recorded; `tests/fixtures/messaging-seed/seeds-before.json` was.
+- G5 pack must state OI-F031-PACK-01 (the red counts and the rows they need), OI-F031-S3 (T-DM-08 against CR-F031-02), OI-F031-DEC01, the RS-39 renumbering note (F-022 uses RS-38 to RS-44), the T139 lens reading (R5) and the CR-F031-03 diff.
+- `records-mock-rules` (T-MCK-03), `canonical-model`, `record-validation-reference` and `admin-migration` carry F-031 edits; the owners of those features should see them at merge.
+- `docs/architecture` and `docs/release-notes/f-031.md`: any line that says F-031 changes earlier rows is out of date; not checked line by line (**not run**).
+- `tasks.md`: T115 stays open. T139 and T143 are the per-task commits named in `implementation-notes.md`.

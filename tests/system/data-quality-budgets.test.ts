@@ -49,3 +49,25 @@ describe("TS-43 store calls per read door stay within the budgets (NFR-PERF-02)"
     expect(over).toHaveLength(1);
   });
 });
+
+// pr feedback 4, ruling 3 (T115): the lead's summary over every record, `view=all`, is the heaviest read door. One COLD call (the first
+// the system answers, on a system started for this call alone) stays within the planned 40 store calls and under the 3000 ms budget.
+const COLD_LIMIT_MILLISECONDS = 3000;
+
+describe("TS-43 the lead's summary over every record, one cold call (T115, NFR-002)", () => {
+  let cold: StartedSystem;
+  beforeAll(async () => { cold = await startSystem({ profilePath: sweepProfilePath(), write: () => undefined }); }, 180_000);
+  afterAll(async () => { await cold?.stop(); }, 60_000);
+
+  it("nfr_002 getDataQualitySummary?view=all for the lead makes at most 40 store calls and answers in under 3000 ms", async () => {
+    const token = await cold.tokenFor(keyUser("leadA"));
+    const started = performance.now();
+    const reply = await callBackend(cold, token, "GET", "/api/v1/data-quality?view=all");
+    const elapsed = performance.now() - started;
+    expect(reply.status, reply.text.slice(0, 120)).toBe(200);
+    const all = cold.records.requestLog().filter((entry) => entry.requestIdentifier === reply.requestId).length;
+    const accessLog = cold.records.readRows("srih_accesslogentries").filter((row) => row.srih_requestid === reply.requestId).length;
+    expect(all - accessLog, "store calls").toBeLessThanOrEqual(BUDGETS.summary);
+    expect(elapsed, `milliseconds (${all - accessLog} store calls)`).toBeLessThan(COLD_LIMIT_MILLISECONDS);
+  });
+});

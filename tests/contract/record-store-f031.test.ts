@@ -53,7 +53,7 @@ describe("TS-02 steward round-trips on an issue and a position", () => {
   });
 });
 
-describe("TS-02 lastRecertifiedOn is set by the recertify write only", () => {
+describe("TS-02 RS-39 lastRecertifiedOn is set by the recertify write only", () => {
   const cases = [
     { table: "person" as const, fields: () => sample.person() },
     { table: "organisation" as const, fields: () => sample.organisation() },
@@ -75,7 +75,7 @@ describe("TS-02 lastRecertifiedOn is set by the recertify write only", () => {
   });
 });
 
-describe("TS-02 confirmedOn is set in the write that confirms an interaction, once", () => {
+describe("TS-02 RS-39 confirmedOn is set in the write that confirms an interaction, once", () => {
   it("fr_017 a draft takes confirmedOn in the write that sets status confirmed", async () => {
     const created = await make("interaction", sample.interaction({ status: "draft" }));
     const attempt = await harness.connector.updateRecord(harness.as(LEAD), "interaction", created.id, created.version, { confirmedOn: MOMENT });

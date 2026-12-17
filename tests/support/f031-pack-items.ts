@@ -12,3 +12,8 @@ const NAMED = new Set(F031_ITEM_IDS);
 
 /** True for an id F-031 adds. */
 export const isF031Item = (itemId: string): boolean => NAMED.has(itemId);
+
+/** A list of seed records with F-031's own rows left out, by item id; every other record is still compared in full. */
+export function withoutF031<T extends { itemId: string }>(records: readonly T[]): T[] {
+  return records.filter((record) => !isF031Item(record.itemId));
+}

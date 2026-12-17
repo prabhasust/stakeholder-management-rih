@@ -97,13 +97,16 @@ test("us1_s2 Assign steward names a steward, who then shows by name on the recor
   const section = page.getByTestId("record-data-quality");
   for (const path of [`/stakeholders/people/${recordId}`, `/stakeholders/organisations/${recordId}`]) {
     await page.goto(path);
-    if (await section.isVisible().catch(() => false)) break;
+    // Wait for the section: a page that has not drawn yet is not a page without one (the machine can be slow).
+    if (await section.waitFor({ state: "visible", timeout: 15_000 }).then(() => true, () => false)) break;
   }
   await expect(section).toContainText(stewardName);
 });
 
 test("us4_s5 Confirm takes an unverified record off the Unverified list", async ({ page }) => {
   await openPage(page, NETWORK_STEWARD);
+  // The unverified records are earlier rows, which hold no steward (earlier rows are unchanged), so none is "my record": read all the steward may open.
+  await page.getByRole("button", { name: "All I may open" }).click();
   await tab(page, "unverified").click();
   const withConfirm = page.getByTestId(/^dq-row-/).filter({ has: page.getByRole("button", { name: "Confirm" }) }).first();
   await expect(withConfirm).toBeVisible();

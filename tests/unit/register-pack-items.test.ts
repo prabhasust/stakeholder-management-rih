@@ -16,6 +16,7 @@ import {
 } from "../support/register-pack";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { isF031Item } from "../support/f031-pack-items";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
 
 /** The FR-030 cases, by item, as the spec lists them. The plan must name each one, and the seed must hold it. */
@@ -193,7 +194,8 @@ describe("TS-37 the register's people and organisations come from the reference 
     const f005Ids = ["PACK-PER-001", "PACK-PER-002", "PACK-PER-003", "PACK-PER-004", "PACK-PER-005", "PACK-PER-006"];
     const cases = itemIdsOf(recordsOf("contacts").filter((record) => isRegisterItem(record.itemId) && record.mockSeedForm.srih_source === "case" && record.mockSeedForm.srih_persontype === "external"));
     expect(itemIdsOf(external)).toEqual(new Set(f014Ids));
-    const everyExternal = itemIdsOf(recordsOf("contacts").filter((record) => record.mockSeedForm.srih_persontype !== "internal"));
+    // F-031's own people (PACK-DQ-nnnn, a named list in tests/support/f031-pack-items.ts) are set aside; every other person is still counted.
+    const everyExternal = itemIdsOf(recordsOf("contacts").filter((record) => record.mockSeedForm.srih_persontype !== "internal" && !isF031Item(record.itemId)));
     // F-050 (FR-050) adds a fourth named set: the name cases and the unverified person of the design-system pack.
     const f050Ids = Array.from({ length: 5 }, (_, index) => `PACK-PER-${5001 + index}`);
     expect(everyExternal).toEqual(new Set([...f014Ids, ...f005Ids, ...cases, ...f050Ids]));

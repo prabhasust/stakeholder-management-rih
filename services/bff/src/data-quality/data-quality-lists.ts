@@ -8,7 +8,7 @@ import { factsOf } from "../access/record-facts";
 import type { GroupsOf } from "../activity/colleagues";
 import type { HubUserRef } from "../register/register-views";
 import { actionsOf, isInternalPerson, RECERTIFIABLE_TYPES, STEWARDED_TABLES, type DataQualityActions, type StewardedType } from "./record-flags";
-import type { LeaverPart } from "./leaver-handover";
+import type { LeaverPart } from "./leaver-part";
 import type { StaleReadings } from "./stale-readings";
 import { stewardStateOf, type StewardState } from "./steward-eligibility";
 import { nameOfRecord, type StewardedRow } from "./stewarded-records";

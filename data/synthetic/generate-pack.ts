@@ -63,7 +63,7 @@ import { ACTIVITY_PLAN_PATH, layoutActivity, type SeedRow as ActivitySeedRow } f
 import { activityItemsOf } from "./activity-items";
 import { createActivityAnswerKey, type ActivityAnswerKey } from "./activity-answer-key";
 import { DATA_QUALITY_PLAN_PATH, layoutDataQuality, type DataQualityLayout, type WorldRow as DataQualityRow } from "./data-quality-layout";
-import { dataQualityItemsOf, withDataQualityPatches } from "./data-quality-items";
+import { dataQualityItemsOf } from "./data-quality-items";
 import { createDataQualityAnswerKey, type DataQualityAnswerKey } from "./data-quality-answer-key";
 import { COMMITMENT_PLAN_PATH, interactionFactsOf, layoutCommitments } from "./commitment-layout";
 import { commitmentItemsOf } from "./commitment-items";
@@ -619,16 +619,12 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     ],
   };
   // F-031 (FR-025, FR-027): the data quality step goes last of all, after F-015's role lens items. Its layout reads the records seed
-  // of every item before it; the steward, review dates and marks it writes on earlier rows are applied when the seed is derived (an
-  // overlay), so no earlier item, and no answer key made from earlier rows, moves. Its new rows are items of the pack.
+  // of every item before it, only to number its own rows after theirs and to count what they already hold. It writes nothing on an earlier
+  // row, so no earlier item, and no answer key made from earlier rows, moves. Its new rows are items of the pack (pr feedback 4, ruling 1).
   const itemsBeforeDataQuality: PackItem[] = [...itemsBeforeRoleLensInPack, ...roleLensItems];
   const disabledAccountIds = directory.items.filter((item) => item.directory?.accountKind === "disabled_leaver").map((item) => String(item.realInterfaceForm.id)).sort();
-  // The assistant's question set is made from the final records seed too; its seed builder refuses an unverified contact as a source (SB-06).
-  const questionsBeforeDataQuality = buildAssistantQuestionSet(questionInputsWithout(itemsBeforeDataQuality));
-  const citedByAssistant = new Set(questionsBeforeDataQuality.flatMap((question) => question.answerParts.flatMap((part) => part.sources.map((source) => source.itemId))));
-  const dataQualityLayout = layoutDataQuality(access.seededHubUsers, recordsSeedRowsOf(itemsBeforeDataQuality) as DataQualityRow[], disabledAccountIds, citedByAssistant);
+  const dataQualityLayout = layoutDataQuality(access.seededHubUsers, recordsSeedRowsOf(itemsBeforeDataQuality) as DataQualityRow[], disabledAccountIds);
   const dataQualityItems = dataQualityItemsOf(dataQualityLayout, access.seededHubUsers).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
-  const patchedItems = withDataQualityPatches(itemsBeforeDataQuality, dataQualityLayout);
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -643,7 +639,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
     // F-034's administration items go after F-035's activity items (F-020, F-033 and F-035 merged first), and F-015's role
     // lens items go last of all (F-034 merged first).
-    items: [...patchedItems, ...dataQualityItems],
+    items: [...itemsBeforeDataQuality, ...dataQualityItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,

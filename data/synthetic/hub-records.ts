@@ -590,8 +590,6 @@ function rowForPackItem(item: PackItem, people: readonly RecordPerson[]): Row | 
       [ID_COLUMNS.issue]: rowId("issue", PACK_ROW_OFFSET + numberOf(item.plant.plantId)),
       ...placementColumns(item),
       srih_title: form.title, srih_issuetype: "issue", srih_status: "open", srih_description: form.body,
-      // F-031 (T028): the data quality step names the plant's steward on the pack item's own form (a plant issue is no hub record).
-      ...(form._srih_steward_value === undefined ? {} : { _srih_steward_value: form._srih_steward_value }),
       ...owner,
     };
   }

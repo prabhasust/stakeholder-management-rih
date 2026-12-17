@@ -9,9 +9,9 @@ import { currentAssignments } from "../register/owners";
 import type { RegisterReader } from "../register/register-reads";
 import type { ReadResult } from "../register/visible-organisation";
 import type { ListMatch } from "./data-quality-lists";
+import type { LeaverPart } from "./leaver-part";
 import type { StewardedRow } from "./stewarded-records";
 
-export type LeaverPart = "steward" | "primary-owner" | "secondary-owner";
 interface Held { leaver: string; part: LeaverPart }
 
 const text = (value: unknown): string | undefined => (typeof value === "string" && value !== "" ? value : undefined);

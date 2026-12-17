@@ -18,10 +18,13 @@ import { describeRecordStoreMock } from "../../mocks/record-store/description";
 // merge, and its plan named RS-20 to RS-23). The list is in sorted order, as the test compares it with the sorted rule ids.
 // F-015 adds RS-31 (a role suggestion takes the stricter access of its record and its person, CR-F015-03); it was RS-21,
 // which F-023 already holds, and F-033 and F-035 took RS-29 and RS-30 at the time.
+// F-031 adds RS-39 (the two moments a write stamps: confirmedOn and lastRecertifiedOn, CR-F031-02); its tests are the two "RS-39"
+// groups of tests/contract/record-store-f031.test.ts. RS-38 is held for F-031's no-user read, which is not built. F-022 uses RS-38 to
+// RS-44 and is not yet on the base, so the merge step may renumber RS-39 at merge.
 const RULE_IDS = [
   ...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`),
   "RS-20", "RS-21", "RS-22", "RS-23", "RS-24", "RS-25", "RS-26", "RS-27", "RS-28", "RS-29", "RS-31",
-  "RS-32", "RS-33", "RS-34", "RS-35", "RS-36", "RS-37",
+  "RS-32", "RS-33", "RS-34", "RS-35", "RS-36", "RS-37", "RS-39",
 ];
 
 function testFiles(directory: string): string[] {

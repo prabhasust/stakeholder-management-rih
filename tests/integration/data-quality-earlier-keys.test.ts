@@ -17,6 +17,7 @@ const KEY_FILE = "data/synthetic/answer-key/data-quality-answer-key.json";
  * The columns the data quality step may write on an earlier row: steward and review dates (FR-001, FR-004), the verified and status
  * marks (FR-025), the dates the digest reads (FR-017), and nothing else. Any other changed column on an earlier row is a failure.
  */
+// (pr feedback 4, ruling 1: since then the step writes none; the set stays so a failure still names the column.)
 const WRITTEN_BY_THE_STEP = new Set(["_srih_steward_value", "srih_nextreviewdate", "srih_lastrecertifiedon", "srih_verified", "srih_personstatus", "modifiedon", "srih_confirmedon", "srih_source"]);
 
 /**
@@ -31,6 +32,8 @@ const REGENERATED_KEYS = new Set([
   "access-answer-key.json", "framework-answer-key.json", "register-answer-key.json", "reports-answer-key.json", "interaction-answer-key.json",
   "answer-key.json", "relationship-answer-key.json", "role-lens-answer-key.json", "activity-answer-key.json", "assistant-answer-key.json",
   "identity-answer-key.json", "question-set.json", "admin-answer-key.json", "access-change-answer-key.json",
+  // The accountability list gains F-031's own issues (PACK-DQ rows); its key is made from the final seed.
+  "accountability-answer-key.json",
 ]);
 
 const atBase = (path: string): string => execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 });
@@ -62,7 +65,8 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
       const foreign = different.filter((column) => !WRITTEN_BY_THE_STEP.has(column));
       if (foreign.length > 0) badChange.push({ itemId: record.itemId, columns: foreign });
     }
-    expect(changed, "the step changes earlier rows").toBeGreaterThan(40);
+    // pr feedback 4, ruling 1: the step adds rows and changes no earlier row at all.
+    expect(changed, "the step changes no earlier row").toBe(0);
     expect(badChange.slice(0, 5)).toEqual([]);
   });
 
