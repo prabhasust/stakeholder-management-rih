@@ -25,3 +25,12 @@ owner's record at the next spec change; spec.md was not touched.
 - `records-mock-rules` (T-MCK-03), `canonical-model`, `record-validation-reference` and `admin-migration` carry F-031 edits; the owners of those features should see them at merge.
 - `docs/architecture` and `docs/release-notes/f-031.md`: any line that says F-031 changes earlier rows is out of date; not checked line by line (**not run**).
 - `tasks.md`: T115 stays open. T139 and T143 are the per-task commits named in `implementation-notes.md`.
+
+# Impact of pr feedback #5
+
+`spec.md` and every human-owned file not edited. Downstream artefacts that depend on this round:
+
+- `tests/integration/record-model-behaviour.test.ts` T-DM-08 is an earlier feature's test (F-005/F-006 record model, shared-code owner); one assertion changed under CR-F031-02, named in the PR reading note.
+- G5 pack must state, for each FR-025 count, the spec number and the built number (the table in `implementation-notes.md`), OI-F031-PACK-01, OI-F031-DEC01, the earlier-feature files still red because F-031's people are visible to earlier lists (the export "15 against 11" is `leftOutRowCount`, not a column count), the RS-39 renumbering note, the T139 lens reading and the CR-F031-03 diff.
+- `docs/release-notes/f-031.md`: not checked this round (**not run**); it must not say F-031 changes earlier rows or that T115 is met.
+- `tasks.md`: T115 stays open (cold `view=all` 3.07 s on this machine against 3000 ms; 24 store calls against 40). Per-task commits are listed in `implementation-notes.md`.

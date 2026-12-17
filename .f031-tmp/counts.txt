@@ -1,0 +1,1 @@
+{"stewardedTotal":307,"noSteward":243,"datedNonIssue":122,"undatedNonIssue":50,"datedAfterT":107,"peopleAndOrgs":158,"unverified":3}
