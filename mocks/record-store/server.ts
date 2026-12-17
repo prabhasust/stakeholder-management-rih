@@ -17,6 +17,8 @@ import { applyChangeSet } from "./change-set";
 import { upsertInternalPerson } from "./directory-sync";
 import { callerRequestIdentifier } from "../shared/request-log";
 import type { MockRunManager } from "../shared/run-manager";
+import type { MockSeed } from "../shared/seed-loader";
+import { withoutBriefingRows } from "./briefing-rows";
 import { withSettingsAccess } from "./access-rules";
 import { columnClass, isKnownEntitySet } from "./columns";
 import { describeRecordStoreMock, type RecordStoreMockDescription } from "./description";
@@ -82,7 +84,15 @@ export interface RecordStoreMockOptions {
   slowDelayMilliseconds?: number;
   /** The `Retry-After` of the `throttled` fault, in seconds. Defaults to the F-002 value, 30; a test may shorten it. */
   retryAfterSeconds?: number;
+  /**
+   * F-030: whether the run holds the briefing rows (`PACK-<TABLE>-3nnnn`, the volume person's 800 rows among them). Off by default:
+   * an earlier feature's test counts and lists the records of the pack it was written against (PR feedback 3, ruling 1: an earlier
+   * feature's list, feed, total and answer key do not move). The local system and the standalone start turn it on, and the test
+   * helper turns it on for F-030's own tests.
+   */
+  briefingRows?: boolean;
 }
+
 
 type Level = SeededHubUser["hubWideClearance"];
 
@@ -320,7 +330,7 @@ function bearerToken(request: IncomingMessage): string | undefined {
 export function createRecordStoreMock(options: RecordStoreMockOptions): RecordStoreMock {
   const { manager } = options;
   const mode = options.mode ?? "simulated";
-  manager.registerStateFactory(SEED_NAME, (seed, simulationNow) => new RecordStore(seed, simulationNow));
+  manager.registerStateFactory(SEED_NAME, (seed, simulationNow) => new RecordStore(options.briefingRows === true ? seed : withoutBriefingRows(seed), simulationNow));
   const userChanges = new Map<string, UserAccessChanges>();
   const storeOf = (runId: string): RecordStore | undefined => manager.getBackendState<RecordStore>(runId);
 

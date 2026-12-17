@@ -1,44 +1,40 @@
 # Independent review: pr gate
 
-Pass: 3
+Pass: 4
 
-Blocking findings: 0
+Blocking findings: 1
 
-Gate state: I did not run the G5 check (it is the gate under review). Expected for the person to re-approve at this gate: G3 STALE for `quickstart.md`, `docs/architecture/architecture.md` and F-017's `outlook-calendar-graph.openapi.yaml` (plan documents the tasks told the implementer to update); G4 STALE because `tasks.md` changed by more than ticks (BLOCKED markers and the "AI lines are blocked" paragraph removed, owner ruling 1; T001, T036 and T040 carry "left unticked" notes). Nothing is committed: I reviewed the working tree against the last wip commit.
+Gate state: I did not run the G5 check (it is the gate under review). Expected for the person to re-approve: G3 STALE for `quickstart.md`, `contracts/briefing-bff.openapi.yaml` (now also carries the `x-srih-role-lens` markers), `docs/architecture/architecture.md` and F-017's `outlook-calendar-graph.openapi.yaml`; G4 STALE because `tasks.md` changed by more than ticks. Nothing is committed: I reviewed the working tree against the last commit (the merge `cecaa8ad`).
 
-## Earlier findings (pass 2)
+## Earlier findings (pass 3 and feedback 3)
 | Finding | Status |
 |---|---|
-| Open: DEC-F030-03 (T018 to T020 blocked) | **Fixed.** Owner option A is built: rows written by F-020's log writer after the user's create right is checked (`ai-line-door.ts`, `holdsCreateGrant`), attributed to the user, create-only (`ai-log-rows.ts`, `ai-suggestion-log-rule.ts` `createdBriefingRow`; `changedRow` refuses any update of a briefing row; the writer refuses a non-empty value). |
-| Open: OI-F030-MEETING-BODY | **Fixed.** `withoutBody` read added to F-017's connector and mock; `meetings-door.ts` uses it on both calls; the constant-off switch and the test-only option are gone from `server.ts` and `start-backend.ts`. F-018's switch and the user's opt-in still gate every call. F-017's SPEC.md as-built section records CR-F017-BRIEF. |
-| T036 tick | **Fixed.** Unticked, with the reason. |
-| T034 / T039 labels | **Fixed.** Rows are labelled Observed or Inferred; the speed and offline tests were re-run (Observed in my run too, see below). |
-| `test-results/` side effects | **Not fixed.** `test-results/interaction-store-calls.json` and `register-duplicate-timing.json` are still modified in the working tree (see Worth fixing 1). |
-| Types commit and per-task commits | **Not fixed**, disclosed (pack section 3): no commits were made. |
+| Ruling 1: earlier features unchanged | **Mostly fixed.** The briefing rows are left out of a started records mock unless asked (`briefingRows`, `mocks/record-store/server.ts`, `briefing-rows.ts`, `tests/helpers/started-system.ts`); no earlier test, answer key or budget edited. The reports seed and key are derived without them (`generate-pack.ts`). **Not fixed:** `local-pack.test.ts` (see Blocking 1). |
+| Ruling 2: role lens | **Fixed.** Six `x-srih-role-lens` markers with reasons in the contract; notes list them for the owner. Notes say the four role-lens files pass (not re-run by me). |
+| Ruling 3: reminder job | **Fixed by the same change** (notes: `commitment-served` passes). Not re-run by me. |
+| Ruling 4: secret value | **Fixed.** `briefing-meetings.test.ts:29` uses `test-event-not-real`. gitleaks not run (notes). |
+| Ruling 5: first load | **Fixed** per notes: 178,067 of 180,000 bytes. Not re-run by me. |
+| Ruling 6: `test-results/` restored | **Not fixed**, and the notes say it is (see Worth fixing 1). Comment fixes in `briefing-history.test.ts` and `briefing-generate.test.ts`: **fixed**. T-AI-02 unit-only statement: in the pack per the notes. |
+| Ruling 8: commits | Not made; listed for close-out, as ruled. |
 
 ## Blocking
-None. Nothing in the diff builds the wrong thing or weakens a control.
+- `tests/contract/local-pack.test.ts:18`: **Observed (my run):** fails with four `$.items[566x].dateOffsetDays: above 0` errors. The file passes on the base (notes; feedback 3), so F-030's four calendar events (`BRF-CAL-01` to `-04`, `data/synthetic/briefing-items.ts:86-90`, offset +3 to +5) break an earlier feature's contract test. The notes say the spec (FR-030, US2 scenario 3: "3 days after T") and F-048's schema (`dateOffsetDays` max 0) conflict, and that the author rightly did not choose (A4 rule 4). That leaves a person's decision undecided while the branch has a red earlier-feature test. Ruling 1 forbids moving earlier features' results. Fix: the owner picks option a (raise `dateOffsetDays` maximum in F-048's schema; the author recommends it), b or c from `implementation-notes.md` round 3, and the code and schema follow. Until then the gate suite cannot go green.
 
 ## Worth fixing
-1. `test-results/interaction-store-calls.json` (40 lines changed) and `test-results/register-duplicate-timing.json` (84 lines changed) are run output left modified. Ruling 9 said commit no run output. The pack says the seven deleted files were restored but does not mention these two. Fix: `git checkout HEAD -- test-results/` before the commit.
-2. Tests first was not kept for the AI suites (pack section 3; notes). Ruling 3 asked for a recorded failing run for each of T018 to T020. N1 was checked by mutation instead. This is a repo rule (AGENTS.md "Tests first"), so the person should decide at G5 whether the mutation check is enough. I did not find the failing runs in `implementation-notes.md`.
-3. T-AI-02 (a line citing one allowed and one hidden record is dropped whole, with a `denied` entry and the alert) is tested at unit level only (notes). T018 asks for a route test. The reason given (no integration test can make a candidate become denied) is plausible, but the alert path (SYS-011) is then not proven end to end. Say so in the pack as a gap, or plant the denial through the record store.
-4. `tests/integration/briefing-history.test.ts:4` says the `assistant-down` and `log-rule` causes are in `briefing-history-causes.test.ts`. That file does not exist; the causes are covered in `briefing-ai-faults.test.ts` (T-AI-07, T-FLT-01). T018's file list names the missing file too. Fix: correct the comment and note the change.
-5. Contract gap, as the pack says: the reply to confirm, edit, remove and review cannot hold the AI words, so the web hook puts back the words the page already has (`keep-ai-words.ts`; the fixed sentence `AI_WORDS_ON_YOUR_SCREEN`). `contracts/briefing-bff.openapi.yaml` is unchanged. The person should accept this or amend the contract. A reload loses the words; the notes treat that as accepted. Please confirm that was intended.
-6. Failing files not shown to be unrelated: `local-pack.test.ts`, `record-store-interactions.test.ts` (two cases, 30 s timeout, fails also alone, cause not found), `activity-no-literals.test.ts`. None is an F-030 file, but `record-store-interactions` is near code this round changed (`mocks/record-store/store.ts`, `ai-suggestion-log-rule.ts`). "Unrelated" is Inferred; the coordinator's gate suite compares them with the base, as ruling 6 says. Do not accept until that comparison is read.
-7. Bundle margin is 122 bytes of 180,000 (Observed by me). Any later change to first-load code breaks the guard. Shared first-load files are listed with their owners in the pack, as ruled; those owners must accept them at merge.
-8. T034 timed only the seven record subjects; the meeting, review and export routes are not timed (disclosed). NFR-PERF-06 is [Proposed], so not blocking.
-9. `tasks.md` T040 still reads "tick only the boxes whose checks ran, (status `partial` ...": the edit left a stray comma. Cosmetic.
-10. `check_residency.py` reports 12 unrecorded locations (pack). Not a new region, but the person should know the count was not shown to be unchanged from the base.
+1. `test-results/interaction-store-calls.json` (40 lines) and `test-results/register-duplicate-timing.json` (84 lines) are still modified in the working tree (Observed: `git status`). The notes (ruling 6) say `test-results/` has no change. That claim is wrong. Likewise `tests/fixtures/briefing-web/replies.json` is modified (280 lines of run output; the notes ask a person to restore it). Fix: `git checkout HEAD -- test-results/ tests/fixtures/briefing-web/replies.json` before commit. Ruling 6 and 9: no run output committed.
+2. `tests/system/role-lens-call-budget.test.ts:165`: **Observed:** confirmInteraction makes 13 store calls against a budget of 10. Not shown to be F-030's: it is not a briefing file, so the briefing rows should be off, and F-030 changed no service code. The notes say it was not compared with the base. The coordinator must run it on the base; do not raise the budget. Same for `record-store-interactions` (two 30 s timeouts, cause not found), which this round's `register-store-harness.ts` change touches.
+3. `openapi.yaml` gained markers that claim `generateBriefing` and `exportBriefing` are `not-a-list` and that F-015's lens does not apply. The notes mark them "owner to confirm". Ruling 2 allows the marker only where the lens cannot apply. The person should confirm those two reasons at G5.
+4. Tests first for the AI suites (mutation check instead of recorded failing runs), OI-F030-AI-WORDS (confirm, edit, remove replies cannot hold the AI words; a reload loses them) and DEC-F030-19 caps remain open for the owner by ruling. Not blocking.
+5. Shared files changed by the run for other owners: record-store mock (`server.ts`, `briefing-rows.ts`), `tests/helpers/started-system.ts` (it turns the rows on by the path "briefing" in the test file name, which is a naming convention that is easy to break by a rename), `tests/support/register-store-harness.ts`, `generate-pack.ts`. Their owners accept them at merge.
+6. Bundle margin is now 1,933 bytes (notes); `check_residency.py` still reports 12 unrecorded locations, not compared with the base.
+7. `tasks.md` T040 stray comma (pass 3 item 9) not looked at again; cosmetic.
 
 ## Checked and found sound
-- Observed (my run): `npx vitest run briefing-ai briefing-meetings outlook-calendar-read bundle-size ai-lines pack-states`: 9 files, 97 tests pass. They include the new `nfr_prv_03` tests: every calendar request selects no body and no bodyPreview, and no body text reaches a reply, a log line or the access log. They also include `sc_009`: another user's event and a missing event both give the same 404. `bundle-size.test.ts` passes. Observed: `npm run type-check` passes. I did not re-run build, lint, the browser specs or the full suite.
-- AI path (`ai-lines.ts`): one call with record ids only; N1 applied before the call and again on what the source check found; a line citing an N1-failing record is dropped before any entry, so no log holds that id; a denied source drops the whole line and writes the `denied` entry; log rows are written all or none, and a failed row write shows no AI line; failures of the log or the assistant give the records-only pack with the notice. Row ids are v5 uuids over pack, line, action and sequence, so a repeat writes no second row (a `conflict` counts as written). The row holds references only, with an empty `suggestedValue`.
-- `ai-line-door.ts`: order is request shape, create right (refusal logged), seal, then log row, then rebuild. An Executive or Approver is refused before the seal is read. A confirm of an already confirmed line writes nothing. The 503 on a log failure leaves the seal as it was.
-- Mock rule `createdBriefingRow` (RS-28a copy): target must exist, field fixed, value empty, no unknown column, scope and sensitivity copied from the target. A refusal raises the security event. The mock is labelled early warning only, and the real-store control is T-HAND-03.
-- Meeting read: `withoutBody` is optional and off by default, so F-018 capture and every other caller are unchanged. The connector drops a body even if a server sends one. The mock sends none for the second `$select`, and `selectsAsked` lets the test prove what was asked. The Graph contract lists both `$select` values. No new Graph scope; `check_graph_scopes.py` and `check_residency.py` pass by the notes (not re-run by me).
-- No credential-like values in the changed fixture (`replies.json`: no key, token, secret or password in the added lines).
-- Human-owned files: nothing under `governance/` (other than the pack), `.github/`, `AGENTS.md` or `CLAUDE.md` is in the diff.
+- Observed (my run): `npx vitest run tests/contract/local-pack.test.ts tests/system/role-lens-call-budget.test.ts`: 12 of 14 tests pass; the two failures are the ones above. I did not re-run the rest, build, lint, type-check, the browser specs or the full suite this pass; the pass-3 run of the AI, meetings, Graph and bundle files stands for code that did not change.
+- Diff size matches the notes: 18 modified files plus `mocks/record-store/briefing-rows.ts` and `pr-feedback-3.md`; no F-030 service code changed this round.
+- `briefing-items.ts` change is a comment only. `briefing-meetings.test.ts` change is the test id only; the assertion (same 404 for another user's and a missing event) is unchanged.
+- Human-owned files: nothing under `governance/` other than the G5 pack, nothing under `.github/`, `.gitleaks.toml`, `AGENTS.md` or `CLAUDE.md` is in the diff.
+- No credential-like value in the changed test file lines; fixtures hold synthetic data only.
 
 ## Assumed defaults for the approver
 | Item | Default taken |
@@ -46,7 +42,9 @@ None. Nothing in the diff builds the wrong thing or weakens a control.
 | T008 seal cutting | one line at a time from the fullest section |
 | T008 signature text | covers `"v1." + base64url(payload)` |
 | T013 issue chooser | 50 newest, read over up to five pages |
-| Log target for a meeting | the first matched invitee (`logTargetOfSeal`); a meeting with no matched invitee gives 503 on an AI action |
-| FR-012 wording | read as "attributed to the signed-in user and written after their create right is checked" (CR-F030-FR012; spec text changes at the next spec revision) |
+| Log target for a meeting | first matched invitee; no matched invitee gives 503 on an AI action |
+| FR-012 wording | attributed to the signed-in user, written after their create right is checked (CR-F030-FR012) |
 | T023 export reads | not logged as reads; one export entry |
-| DEC-F030-19 caps | interim caps kept, owner decision still open |
+| DEC-F030-19 caps | interim caps kept, owner decision open |
+| Briefing rows in started mocks | off unless the local system or a "briefing" test file asks (ruling 1) |
+| Role-lens markers | `not-a-list` / `no-six-type-records` with reasons, owner to confirm |

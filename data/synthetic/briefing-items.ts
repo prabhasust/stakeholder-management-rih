@@ -86,6 +86,7 @@ function meetingItems(layout: BriefingLayout): PackItem[] {
     return {
       itemId: meeting.itemId, kind: "meeting", scope: "network", sensitivity: "general", dataClass: "general", realInterfaceForm: form, mockSeedForm: form, simulatedMarking: true, sentiment: null,
       // `daysBeforeT` is negative for a meeting after T; the seed's day offset runs the other way (as `placementOf` does for records).
+      // OPEN (PR feedback 3 pack note): the F-048 pack schema allows no offset above 0, but spec FR-030 / US2-s3 fixes "3 days after T"; the owner decides which gives way.
       rebasingRuleId: "rebasing-t", dateOffsetDays: -meeting.daysBeforeT, seedTargets: [CALENDAR_TARGET], permittedViewers: ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"],
     } satisfies PackItem;
   });

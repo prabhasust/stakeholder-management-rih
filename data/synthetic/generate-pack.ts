@@ -693,7 +693,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   // F-027 (SYN-SEED-01): the reports seed is built from the records seed just derived, not from routed pack items. The
   // seed build rules SB-RPT-01 to SB-RPT-07 stop the build on any violation.
-  const recordsSeedForReports = derivedSeeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed;
+  // F-030 (PR feedback 3, ruling 1): the reports seed and key are those of the pack before the briefing rows, so F-027's figures do not move.
+  const withoutBriefingRows = (seed: MockSeed): MockSeed => ({ ...seed, records: (seed.records ?? []).filter((record) => !/^PACK-[A-Z]+-3\d{4}$/.test((record as { itemId: string }).itemId)) });
+  const recordsSeedForReports = withoutBriefingRows(derivedSeeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed);
   const reportsSeed = deriveReportsSeed({
     packId: pack.packId, packVersion: pack.packVersion, anchorT: config.calendarAnchorT,
     recordsSeed: recordsSeedForReports, users: access.seededHubUsers, canaries: placed.plants.canaries,
@@ -723,7 +725,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
   // F-027 (FR-045): the reports answer key, counted from the records seed with F-006's rule applied for each fixed viewer.
   const reportsKey = createReportsAnswerKey({
-    packVersion: pack.packVersion, anchorT: config.calendarAnchorT, users: access.seededHubUsers, recordsSeed, reportsSeed, plants,
+    packVersion: pack.packVersion, anchorT: config.calendarAnchorT, users: access.seededHubUsers, recordsSeed: withoutBriefingRows(recordsSeed), reportsSeed, plants,
   });
   const frameworkInputs: FrameworkAnswerKeyInputs = {
     packId: pack.packId,

@@ -1,7 +1,7 @@
 // T012 (T-HIST-01 part; FR-008, FR-037, BRU-004): when no AI line is shown, Relationship history is built from records: the first and
 // the latest contact and a count by type, each counted after access filtering. "None recorded" only when no interaction is visible.
 // Here the cause is `ai-off` (the switch is off) for a user who is offered AI lines and `executive` for one who is not; the causes
-// `assistant-down` and `log-rule` are in briefing-history-causes.test.ts.
+// `assistant-down` and `log-rule` are in briefing-ai-faults.test.ts (the file briefing-history-causes.test.ts was never written).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setAiSwitch } from "../helpers/ai-capture-door";
 import { counted } from "../support/briefing-pack";

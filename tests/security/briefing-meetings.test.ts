@@ -26,7 +26,7 @@ describe("briefing meetings: the caller's own calendar only", () => {
     const otherToken = await system.tokenFor(ownerId("evo-006-network-engager"));
     const body = { subject: { kind: "meeting", id: event.id }, timeFrame: entry.timeFrame, roleIds: entry.roleIds };
     const theirs = await callWithKey(system, otherToken, "POST", "/api/v1/briefings", body);
-    const missing = await callWithKey(system, otherToken, "POST", "/api/v1/briefings", { ...body, subject: { kind: "meeting", id: "AAMkAGnotAnEvent" } });
+    const missing = await callWithKey(system, otherToken, "POST", "/api/v1/briefings", { ...body, subject: { kind: "meeting", id: "test-event-not-real" } });
     expect(theirs.status).toBe(404);
     expect(missing.status).toBe(404);
     // Same problem type and title: nothing tells the caller the event exists for someone else.

@@ -26,6 +26,8 @@ paths:
   /api/v1/briefings:
     post:
       operationId: generateBriefing
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one pack for one subject, not a list of records; the pack has its own roles filter (roleIds) chosen on the form, so the lens does not apply (owner to confirm, F-030 pr feedback 3 ruling 2)"
       summary: Make a briefing pack for one subject, as the signed-in user (FR-001 to FR-010, FR-014 to FR-016, FR-023, FR-024, FR-037)
       description: >
         Reads the subject and its directly linked records as the user (data-model section 3), builds the "From records"
@@ -66,6 +68,8 @@ paths:
   /api/v1/briefings/ai-line-actions:
     post:
       operationId: actOnAiLine
+      x-srih-role-lens: no-six-type-records
+      x-srih-role-lens-reason: "acts on one AI line of one sealed pack and returns no record of the six types"
       summary: Confirm, edit or remove one AI line (FR-010, FR-012, A-06)
       description: >
         Only for a user whose role holds a create grant (FR-033); an Executive or Approver is refused 403 and the refusal
@@ -105,6 +109,8 @@ paths:
   /api/v1/briefings/reviews:
     post:
       operationId: markBriefingReviewed
+      x-srih-role-lens: no-six-type-records
+      x-srih-role-lens-reason: "marks one sealed pack Reviewed and returns no record of the six types"
       summary: Mark a pack Reviewed (FR-011, FR-018, FR-034)
       description: >
         The service decides (FR-018): the caller holds a create grant; no AI line in the seal is ai-draft or ai-edited;
@@ -140,6 +146,8 @@ paths:
   /api/v1/briefings/exports:
     post:
       operationId: exportBriefing
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one file of one Reviewed pack, rebuilt from its seal with the roles filter the pack was made with; not a list of records (owner to confirm, F-030 pr feedback 3 ruling 2)"
       summary: Download a Reviewed pack as Word or PDF (FR-020, FR-021, FR-025, FR-033, FR-035)
       description: >
         Refused 409 not_reviewed unless the seal says reviewed, whatever the body says (FR-018, FR-020; Story 5 scenario
@@ -186,6 +194,8 @@ paths:
   /api/v1/briefings/meetings:
     get:
       operationId: listBriefingMeetings
+      x-srih-role-lens: no-six-type-records
+      x-srih-role-lens-reason: "the caller own calendar events, which are not one of the six record types"
       summary: The caller's own upcoming meetings to brief from (FR-002; behind F-018's calendar switch, research R-12)
       description: >
         With F-018's calendar switch off (the shipped default) the reply is state switched-off with no meeting and no
@@ -212,6 +222,8 @@ paths:
   /api/v1/briefings/issues:
     get:
       operationId: listBriefingIssues
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "a pick list inside the form that chooses one issue to brief on (P-07 form pick lists); titles and ids only"
       summary: Issues the caller may open, to choose one to brief on until F-022 builds the issue page (FR-001, B7)
       description: >
         Lists srih_issue rows visible to the caller (F-006), title containing `text` when given, newest first, at most 50.

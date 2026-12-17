@@ -21,7 +21,7 @@ const keyOf = (entry: KeyEntry) => `${entry.subjectKey}/${entry.userKey}/${entry
 beforeAll(async () => {
   system = await startSystem({ write: () => undefined });
   // This file compares the "From records" pack with the key, so the AI switch is off here. The AI lines have their own files
-  // (briefing-ai-lines, briefing-ai-faults, briefing-history-causes).
+  // (briefing-ai-lines, briefing-ai-faults).
   expect((await setAiSwitch(system, false)).status).toBe(200);
   for (const entry of readableRecordEntries()) {
     if (!tokens.has(entry.userKey)) tokens.set(entry.userKey, await tokenOf(system, entry.userKey));

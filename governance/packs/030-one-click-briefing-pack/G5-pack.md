@@ -1,6 +1,25 @@
 Needs input
 
-# G5 pack — F-030 One-click Briefing Pack — PR feedback round 2
+# G5 pack — F-030 One-click Briefing Pack — PR feedback round 3
+
+Updated after `specs/030-one-click-briefing-pack/review/pr-feedback-3.md`. Nothing is committed. The round-2 text below is kept; this block is current.
+
+## Round 3: what changed (details and results in `implementation-notes.md`, "PR feedback round 3")
+
+- **Earlier features no longer see F-030's rows.** The records mock leaves out the briefing rows (`PACK-<TABLE>-3nnnn`) unless told to keep them (`briefingRows`; on for the local system, the standalone start and F-030's own test files). The reports seed and key are derived without them (`generate-pack.ts`). Observed: of the 31 files named in the feedback, 30 pass one at a time (`local-pack` is the exception, below); with the seven slow files together, the only other failures were a load-only flake in `relationship-access-log` (passes alone) and `reports-figures`, which this change fixed; the seven slow files then pass (26 files, 208 tests). No earlier test, answer key or store-call budget was edited.
+- **Role lens.** The six briefing read doors carry `x-srih-role-lens` with a reason. **For the owner to confirm:** `generateBriefing`, `exportBriefing` and `listBriefingIssues` are `not-a-list`; `actOnAiLine`, `markBriefingReviewed` and `listBriefingMeetings` are `no-six-type-records`. F-015's lens is not applied to a pack (it has its own roles filter).
+- **Reminder job.** `commitment-served` passes; its run was active only because the system held F-030's rows. No F-030 job changed.
+- **Secret scan.** The made-up event id in `briefing-meetings.test.ts` is `test-event-not-real`. gitleaks not run here.
+- **First load:** 178,067 bytes gzip against 180,000 (1,933 left; limit not raised).
+- **`local-pack.test.ts` still fails: Needs input.** The four calendar events are 3 to 5 days after T (spec FR-030 / US2-s3) but the F-048 pack schema allows no `dateOffsetDays` above 0; the workaround (offset 0 plus start minutes) breaks F-017's calendar seed schema (maximum 1439), so it was reverted. Owner to choose: (a) raise the pack schema maximum (recommended), (b) change the spec to T or earlier, (c) widen F-017's `startOffsetMinutes`. See `implementation-notes.md` ruling 1.
+- **`record-store-interactions.test.ts`:** its seed reader no longer lists the briefing rows; two `applyChangeSet` fault cases still time out at 30 s (as in round 2, cause not found, not compared with the base).
+- **T-AI-02 gap:** the alert path (SYS-011) for a line citing a hidden record is tested at **unit level only**; no route test proves it end to end.
+- **Housekeeping:** `test-results/` is at its committed state; the `briefing-history-causes.test.ts` comments are corrected; `tests/fixtures/briefing-web/replies.json` restored after the run.
+- **Other features' files changed this round (owners to accept at merge):** `mocks/record-store/server.ts` (F-005/F-020), `tests/helpers/started-system.ts` (shared helper), `scripts/local-system/system-definition.ts`, `scripts/start-local.ts`.
+- **Not run:** full `npm test`, `npm run test:e2e`, browser smoke set (coordinator gate suite); gitleaks, Spectral.
+- **Carried (unchanged):** DEC-F030-19 caps; OI-F030-AI-WORDS (reload loses AI words in confirm, edit, remove and review replies; contract unchanged); AI suites written without recorded failing runs (mutation check instead).
+
+# Round 2 (kept for history)
 
 Updated after `specs/030-one-click-briefing-pack/review/pr-feedback-2.md`. **Still partial**: not ready to approve as finished. Nothing is committed.
 
