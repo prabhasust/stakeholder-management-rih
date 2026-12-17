@@ -108,6 +108,17 @@ New files for a person to install: `pipeline/proposed/f022-checks.yml`, `f022-ha
 - `tasks.md` changed by ticks only: **Observed** (diff).
 - Checks: build, lint and type check pass; the test run is not green (section 3), so this is **partial**.
 
+## 7. Pictures for the owner (pr feedback 9)
+
+**Ready for review.** The T085 pictures table is ready for the owner to look at. `npm run test:e2e:shots-issues` now makes F-022's pictures: 408 tests passed and 399 pictures were written to `specs/022-issues-positions-and-message/evidence/screenshots/` (Observed in this job).
+
+Known picture-check failures that are not F-022's (each fails on the base too, Observed by the coordinator):
+- capture CAP-02 and CAP-12
+- families: "light at 1440: loading, empty, no match and error"
+- relationships: "priority map, heat map: loaded, opened, table twin (light)"
+
+The admin and migration picture failures were flakes (pass alone on the base and the branch).
+
 ## Sources used
 
 | Path | Version | Hash (first 12) |

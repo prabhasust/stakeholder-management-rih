@@ -904,3 +904,11 @@ Before this round the test stopped at `updateIssue` and never reached that line.
 - With the 14 files of the last round (messaging-seed, messaging-seed-answer-key, f022-access-rights, role-lens-coverage, f022-role-lens, access-mock-parity, relationship-pack,
   relationship-attention-count, relationship-answer-key, record-store-f022-rules, generator-access-cases, f022-draft-audience, f022-blocked-and-discard, f022-role-matrix):
   18 files, 255 tests, 254 passed, 1 failed (the `discardOpenDraftUnseen` line). The whole `npm test` was not run, as ruled. `test-results/` not committed.
+
+## Round pr feedback 9 (2026-12-18)
+
+- **Script added.** `package.json` has one new line, `test:e2e:shots-issues`, in the same form as the other shots scripts: `playwright test --config tests/e2e/playwright.config.ts f022-screenshots.spec.ts`. Nothing else in `package.json` changed. The spec and the pictures were not edited by hand.
+- **Run once (Observed):** `npm run test:e2e:shots-issues` exited 0: **408 tests passed** (11.7 minutes). **399 pictures** were written to `specs/022-issues-positions-and-message/evidence/screenshots/` (399 files there, all rewritten by this run).
+- **Not run:** the whole `npm test`; build, lint, type check and scan were not re-run (only `package.json` changed apart from the regenerated pictures).
+- **test-results/:** the Playwright run deleted seven files under `test-results/` (a side effect of the run, not an F-022 change). They must not be committed. Restore with `git restore test-results`; I could not run that in this job (it needed approval).
+- **Picture-check failures that are not F-022's** (each fails on the base too, Observed by the coordinator): capture CAP-02 and CAP-12; families "light at 1440: loading, empty, no match and error"; relationships "priority map, heat map: loaded, opened, table twin (light)". The admin and migration picture failures were flakes (pass alone on the base and the branch).
