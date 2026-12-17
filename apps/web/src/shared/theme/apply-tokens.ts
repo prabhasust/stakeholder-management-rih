@@ -4,8 +4,8 @@
 // `isSafeTokenValue`; a value that fails is left out and the package value stays, so a profile can never inject CSS.
 // Three kinds of property are written: every semantic token, then every component token (the value of the semantic
 // token it refers to, override included). A base token is never written: no screen may read one.
-// Imported from the two files that hold these names, not the package's index: the index also exports the contrast checker and its
-// token pairs, which only the contrast report uses and which would otherwise sit in the app's first load.
+// The two files this needs, not the package index: the index also brings the contrast pairs, which are built by
+// function calls the bundler keeps, into the first load (owner, 16 Dec 2026: "trim the first load").
 import { COMPONENT_TOKENS } from "../../../../../packages/design-tokens/component-tokens";
 import {
   resolveColour,

@@ -6,7 +6,7 @@
 // - Confirming sends one removal of that kind on the version the page read, then goes to the Interactions page.
 // - A refusal says "Only a ... can do this." and the page stays.
 // - The restore list shows the removed interactions of one kind with "Restore" on each, and "Nothing to restore." when empty;
-//   restoring takes the row away. `/interactions` links only to the lists the user's rights allow.
+//   restoring takes the row away. `/interactions` links only to the lists the user's rights allow (beside its list).
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InteractionRecordPage } from "../../apps/web/src/features/interactions/InteractionRecordPage";
@@ -169,8 +169,10 @@ describe("retry keys and an incomplete restore list (PR review pass 1)", () => {
 // list to find out, so a user without the right leaves no refusal in the access log.
 function showHome(roles: string[]) {
   const listRemovedInteractions = vi.fn(async () => ({ items: [], pageSize: 1, complete: true }));
-  const records = { client: { getMyAccess: async () => ({ roles, actions: {} }) } as unknown as RecordsClient, userId: "me" };
-  withClient(clientOf({ listRemovedInteractions }), <RecordsSessionProvider session={records}><InteractionsHomePage /></RecordsSessionProvider>);
+  const listRecords = async () => ({ page: { records: [], pageSize: 25 }, startedAgain: false });
+  const records = { client: { getMyAccess: async () => ({ roles, actions: {} }), listRecords } as unknown as RecordsClient, userId: "me" };
+  const listInteractionTypes = async () => ({ types: [], creationChoices: [], hiddenFields: [] });
+  withClient(clientOf({ listRemovedInteractions, listInteractionTypes } as Partial<InteractionClient>), <RecordsSessionProvider session={records}><InteractionsHomePage /></RecordsSessionProvider>);
   return { listRemovedInteractions };
 }
 
@@ -189,10 +191,13 @@ describe("the Interactions page (UI-05)", () => {
     expect(screen.queryByRole("link", { name: "Soft-deleted interactions" })).toBeNull();
   });
 
-  it("fr_035 shows the shell's not-ready words to a user who holds neither right, and asks for no restore list", async () => {
+  // Owner, 16 Dec 2026 (DEC-F016-12): the page is now the list of interactions, so this user sees the list, not the
+  // shell's not-ready words, and still no link to a restore list.
+  it("fr_035 shows a user who holds neither right the list and no restore link, and asks for no restore list", async () => {
     const { listRemovedInteractions } = showHome(["engager", "relationship_owner"]);
-    expect(await screen.findByText("This part of the hub is not ready yet. Go to Home.")).toBeTruthy();
-    expect(screen.queryByRole("link", { name: /interactions$/ })).toBeNull();
+    expect(await screen.findByTestId("interaction-list")).toBeTruthy();
+    expect(screen.queryByText("This part of the hub is not ready yet. Go to Home.")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Soft-deleted interactions|Archived interactions/ })).toBeNull();
     expect(listRemovedInteractions).not.toHaveBeenCalled();
   });
 });

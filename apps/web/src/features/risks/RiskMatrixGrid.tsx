@@ -39,6 +39,7 @@ export function RiskMatrixGrid({ cells, onChoose }: { cells: readonly GridCell[]
             return (
               <button
                 key={likelihood} type="button" className={`risk-matrix-cell risk-tone-${cell.tone}`} data-tone={cell.tone}
+                data-empty={cell.count === 0 ? "true" : undefined}
                 aria-label={`Likelihood ${likelihood}, consequence ${consequence}: ${words}, ${cell.bandWord}`}
                 ref={(element) => { buttons.current.set(`${likelihood}-${consequence}`, element); }}
                 onClick={() => onChoose(likelihood, consequence)}

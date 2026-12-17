@@ -365,6 +365,9 @@
 
 .select-list-item.capture-item:hover {
   background: var(--component-table-header);
+  /* Muted words in a hovered row read as body text: muted text is under 4.5:1 on the row's tint. */
+  --color-text-muted: var(--color-text);
+  --component-text-muted: var(--color-text);
 }
 
 .select-list-item.capture-item[aria-selected="true"] {

@@ -11,7 +11,7 @@ import "../../shared/theme-components/theme-components.css";
 export function AccountabilityBoardTable({ page, column }: { page: AccountabilityListPage; column?: BoardColumnName }) {
   const heading = column === undefined ? ACCOUNTABILITY_WORDS.showAsTable : columnHeading(column, page.total);
   return (
-    <section className="theme-card" data-testid="board-table" aria-label={heading}>
+    <section className="theme-card accountability-board-table" data-testid="board-table" aria-label={heading}>
       {column !== undefined && (
         <div className="section-title-row"><h2 className="section-title">{heading}</h2></div>
       )}

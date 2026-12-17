@@ -45,6 +45,7 @@ export function RiskFilterBar({ state, settings }: { state: RegisterViewState; s
 
   return (
     <>
+      {/* In the register's controls panel: the title search has the first line, the choices and the owner the next. */}
       <div className="risk-toolbar">
         <Toolbar>
           <TitleSearch key={searchReset} keyword={view.keyword} onSearch={setKeyword} />

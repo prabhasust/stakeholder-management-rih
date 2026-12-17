@@ -74,8 +74,7 @@ These are fixed. Each is a convention of the driver, or of sdd-cloud itself, not
 - **The driver's commands:** sdd-cloud drives a repository through `sdd status --json`, `start`, `approve`, `reject`, `advance`, `retry` and the others, and it runs whatever driver `driver` names. The driver keeps its state in `.sdd/` and Spec Kit's in `.specify/`.
 - **DLG-001's path:** read from the driver's governance library (`sdd_governed.DELEGATION`, and `delegation_on_base` where the driver has it; T103).
 - **Stop notes:** `governance/stops/`. The driver reads the same folder itself (`tools/sdd.py`, `cmd_expect`). A driver that keeps them elsewhere needs the same change in `sdd_cloud/outcome.py` (`STOPS_FOLDER`).
-- **The approval records and the constitution draft, for the delegated coordinator:** `sdd_cloud/delegated.py` holds its own copies of `governance/approvals/` and `governance/packs/constitution/constitution.draft.md`. The driver's governance library has the same values (`APPROVALS`, `DRAFT`).
-  - **Known limit:** for a repository with other values, `delegated.py` should read them from the driver, as T103 does for DLG-001. That is not done yet.
+- **The approval records and the constitution draft, for the delegated coordinator:** read from the driver's governance library (`sdd_governed.APPROVALS` and `DRAFT`), as DLG-001's path is. Since 16 Dec 2026, a repository whose driver keeps them elsewhere needs no change to sdd-cloud.
 - **sdd-cloud's own folders:** the image and the Terraform are under `tools/sdd-cloud/`.
 
 ## Using sdd-cloud in another repository

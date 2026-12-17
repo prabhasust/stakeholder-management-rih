@@ -4,12 +4,6 @@
 
 /* ===== The look of Home on the activity feed (owner, 15 Dec 2026) ===== */
 
-/* The body sits on the same darker grey as Home and the capture inbox; the menu and header keep theirs. */
-.shell-page-area:has(.feed-layout),
-.shell:has(.feed-layout) > .shell-footer {
-  background: var(--color-surface-alt);
-}
-
 /* The list, and on a wide screen the choices beside it on the right. The choices come first in the page's order. */
 .feed-layout {
   display: grid;
@@ -39,139 +33,10 @@
   }
 }
 
-/* ----- The choices panel ----- */
-.theme-card.feed-side {
+/* ----- The choices panel: a band card with its pills as a menu, both shared parts ----- */
+.feed-side {
   display: flex;
   flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-}
-
-/* A header band, as on Home's blocks: a solid tile, a small area line over the title. */
-.feed-band {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm) var(--space-2);
-  padding: var(--space-1) var(--density-pad);
-  background: var(--component-canvas-background);
-  border-bottom: 1px solid var(--component-card-border);
-}
-
-.feed-band-tile {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: calc(var(--size-icon-large) + var(--space-2));
-  height: calc(var(--size-icon-large) + var(--space-2));
-  color: var(--color-brand-onPrimary);
-  background: var(--color-brand-primary);
-  border-radius: var(--component-tile-radius);
-}
-
-.feed-band-tile .icon {
-  width: var(--size-icon-large);
-  height: var(--size-icon-large);
-  margin: 0;
-}
-
-.feed-band-heading {
-  min-width: 0;
-}
-
-.feed-band-area {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--component-type-meta-size);
-  line-height: var(--line-box-small);
-}
-
-.feed-band-title {
-  margin: 0;
-  color: var(--component-title-text);
-  font-size: var(--component-type-heading-size);
-  font-weight: var(--component-type-heading-weight);
-  line-height: var(--line-box-heading);
-}
-
-/* The four filters: one joined group of small buttons on a narrow screen. The label is already the band's title. */
-.feed-side .filter-pills {
-  flex-wrap: nowrap;
-  gap: 0;
-  margin: var(--space-2) var(--density-pad) var(--space-1);
-}
-
-.feed-side .filter-pills-label {
-  display: none;
-}
-
-.feed-side .filter-pill {
-  flex: 1 1 0;
-  min-width: 0;
-  min-height: var(--size-target-min);
-  padding: 0 var(--space-1);
-  color: var(--component-title-text);
-  border-color: var(--component-button-secondary-border);
-  border-radius: 0;
-  font-size: var(--component-type-meta-size);
-  font-weight: var(--font-weight-medium);
-  white-space: nowrap;
-}
-
-.feed-side .filter-pill + .filter-pill {
-  border-left-width: 0;
-}
-
-.feed-side .filter-pill:first-of-type {
-  border-start-start-radius: var(--radius-small);
-  border-end-start-radius: var(--radius-small);
-}
-
-.feed-side .filter-pill:last-of-type {
-  border-start-end-radius: var(--radius-small);
-  border-end-end-radius: var(--radius-small);
-}
-
-.feed-side .filter-pill:hover {
-  background: var(--component-table-header);
-}
-
-/* The chosen filter looks chosen; the line under the group says it in words, so colour is not the only signal. */
-.feed-side .filter-pill[aria-pressed="true"] {
-  color: var(--component-toggle-selected-text);
-  background: var(--component-toggle-selected-background);
-}
-
-/* The ring of a focused filter is drawn over its neighbours. */
-.feed-side .filter-pill:focus-visible {
-  position: relative;
-  z-index: 1;
-}
-
-/* Beside the list the filters stand as a short menu, each on its own line, the chosen one marked by a bar. */
-@media (min-width: 1200px) {
-  .feed-side .filter-pills {
-    flex-direction: column;
-    align-items: stretch;
-    margin: var(--space-1) 0;
-  }
-
-  .feed-side .filter-pill,
-  .feed-side .filter-pill + .filter-pill {
-    min-height: var(--size-target-min);
-    padding: 0 var(--density-pad);
-    text-align: left;
-    background: transparent;
-    border: 0;
-    border-left: var(--size-accent-line) solid transparent;
-    border-radius: 0;
-    font-size: inherit;
-  }
-
-  .feed-side .filter-pill[aria-pressed="true"] {
-    background: var(--component-selected-background);
-    border-left-color: var(--component-selected-bar);
-  }
 }
 
 .feed-side .feed-filter-words {
@@ -189,25 +54,14 @@
   font-size: var(--component-type-meta-size);
 }
 
-.feed-following-link .icon {
-  width: var(--size-icon);
-  height: var(--size-icon);
-  margin: 0;
+.feed-following-icon {
+  display: inline-flex;
   color: var(--color-text-muted);
 }
 
-/* "Show more" sits under the list, sized to its words. */
+/* "Show more" sits under the list, sized to its words (compact-buttons). */
 .feed-more {
   display: flex;
   justify-content: center;
   margin: 0;
-}
-
-@media (min-width: 768px) {
-  .feed-more .button-secondary {
-    min-height: var(--size-target-min);
-    padding: 0 var(--space-3);
-    font-size: var(--component-type-meta-size);
-    font-weight: var(--font-weight-medium);
-  }
 }

@@ -1,6 +1,10 @@
 // The risk register (F-023 FR-017, FR-020, FR-022, FR-030; UI-02): the risks the user may open as a table, escalated
 // first, or as the 5 x 5 matrix, under the same filters. There is no column sorting: the order is the register's.
+// Owner, 15 Dec 2026: the look of Home and the capture inbox. The view switch, the way to the escalated risks and every
+// filter sit in one panel under a header band; the table and the matrix are panels of their own. The page takes the
+// stakeholder list's look (`register-list-page`, register.css), as it is the same kind of list with the same side panel.
 import { useSyncExternalStore } from "react";
+import { Icon } from "../../shared/components/Icon";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
@@ -76,7 +80,7 @@ function Register() {
   const mode = modeOf(state.view);
   const mayCreate = useMayCreate();
   return (
-    <section data-testid="risk-register" aria-label="Risk register">
+    <section data-testid="risk-register" className="register-list-page risk-register-page compact-tiles" aria-label="Risk register">
       <Page
         description="Risks you can open. Escalated risks come first."
         actions={(
@@ -85,10 +89,19 @@ function Register() {
             <ListExport listId="risks" />
           </>
         )}
-        filters={<FilterPills label="View" value={mode} options={MODES} onChange={(value) => state.setFilters({ view: value === "table" ? undefined : value })} />}
       >
-        <InAppLink path={ESCALATED_PATH}>See escalated risks</InAppLink>
-        <RiskFilterBar state={state} settings={settings} />
+        <div className="theme-card band-card risk-controls band-open-below compact-controls">
+          <div className="panel-band">
+            <span className="panel-band-tile" aria-hidden="true"><Icon name="risks" /></span>
+            <div className="panel-band-heading">
+              <p className="panel-band-area">Risks</p>
+              <h2 className="panel-band-title">Find risks</h2>
+            </div>
+            <InAppLink path={ESCALATED_PATH} className="risk-escalated-link">See escalated risks</InAppLink>
+            <FilterPills label="View" value={mode} options={MODES} onChange={(value) => state.setFilters({ view: value === "table" ? undefined : value })} />
+          </div>
+          <RiskFilterBar state={state} settings={settings} />
+        </div>
         {settings?.matrix === null && <Callout tone="info">{RISK_WORDS.matrixNotSetUp}</Callout>}
         {mode === "table"
           ? <RegisterTable state={state} />

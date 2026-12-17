@@ -72,7 +72,8 @@ test("TS-40 the list, the review and a dismiss work with the keyboard only", asy
   await expect(review.getByRole("region", { name: "Review record" })).toBeVisible();
 
   // Dates read "27 Nov 2026" in the list and the headline, and a status is a word as well as a colour.
-  await expect(options.first()).toContainText(/\d{1,2} (Oct|Nov|Dec) 2026/);
+  // The list says how long ago with the full date on hover, as on Home (owner, 15 Dec 2026).
+  await expect(options.first().locator("[title]").first()).toHaveAttribute("title", /^\d{1,2} (Oct|Nov|Dec) 2026$/);
   await expect(review.getByText("Not saved", { exact: true })).toBeVisible();
   await expect(review.locator("[aria-current='step']")).toHaveText(/Review/);
   await expectNoScopeWord(page);

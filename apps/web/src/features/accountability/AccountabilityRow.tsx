@@ -45,10 +45,13 @@ export function ItemDue({ row }: { row: AccountabilityRowData }) {
 export function ItemName({ row }: { row: AccountabilityRowData }) {
   const path = itemPathOf(row.type, row.id);
   return (
-    <span className="register-name">
+    <span className="accountability-name">
       <IconTile icon={KINDS[row.type].icon} />
-      <span className="kind-chip">{KINDS[row.type].word}</span>
-      {path === undefined ? <span>{row.title}</span> : <InAppLink path={path}>{row.title}</InAppLink>}
+      {/* The type word and the title wrap together, so a long title never pushes the word out of line with the tile. */}
+      <span className="accountability-title">
+        <span className="kind-chip">{KINDS[row.type].word}</span>
+        {path === undefined ? <span>{row.title}</span> : <InAppLink path={path}>{row.title}</InAppLink>}
+      </span>
     </span>
   );
 }
@@ -57,7 +60,7 @@ export function ItemName({ row }: { row: AccountabilityRowData }) {
 export function ItemOwner({ row }: { row: AccountabilityRowData }) {
   if (row.owner === null) return <span>{ACCOUNTABILITY_WORDS.noOwner}</span>;
   return (
-    <span className="register-name">
+    <span className="accountability-owner-name">
       <Avatar name={row.owner.displayName} besideName />
       <span>{row.owner.displayName}</span>
     </span>
@@ -79,7 +82,14 @@ export function AccountabilityRow({ row }: { row: AccountabilityRowData }) {
 export function AccountabilityTable({ rows, label }: { rows: readonly AccountabilityRowData[]; label: string }) {
   return (
     <div className="list-table-wrap">
-      <table className="list-table register-table" aria-label={label}>
+      <table className="list-table accountability-table" aria-label={label}>
+        {/* Fixed shares, so the columns of every table on the page line up under each other. */}
+        <colgroup>
+          <col className="accountability-col-item" />
+          <col className="accountability-col-owner" />
+          <col className="accountability-col-due" />
+          <col className="accountability-col-status" />
+        </colgroup>
         <thead>
           <tr>{["Item", "Owner", "Due", "Status"].map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr>
         </thead>

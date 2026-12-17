@@ -220,3 +220,32 @@ run "a_wildcard_site_is_refused" {
   }
   expect_failures = [var.egress_allowed_domains]
 }
+
+# --- T057: tear down (docs/runbook.md) ---------------------------------------------------------
+
+run "every_job_keeps_deletion_protection_by_default" {
+  command = plan
+  assert {
+    condition = alltrue([
+      for job in [google_cloud_run_v2_job.step["heavy"], google_cloud_run_v2_job.step["light"], google_cloud_run_v2_job.dispatch[0],
+      google_cloud_run_v2_job.nightly[0], google_cloud_run_v2_job.coordinate[0], google_cloud_run_v2_job.gate_suite[0]] :
+      job.deletion_protection == true
+    ])
+    error_message = "Every job keeps deletion protection unless the owner sets protect_jobs = false to tear down (tasks T070, T057)."
+  }
+}
+
+run "protect_jobs_false_lets_a_tear_down_delete_every_job" {
+  command = plan
+  variables {
+    protect_jobs = false
+  }
+  assert {
+    condition = alltrue([
+      for job in [google_cloud_run_v2_job.step["heavy"], google_cloud_run_v2_job.step["light"], google_cloud_run_v2_job.dispatch[0],
+      google_cloud_run_v2_job.nightly[0], google_cloud_run_v2_job.coordinate[0], google_cloud_run_v2_job.gate_suite[0]] :
+      job.deletion_protection == false
+    ])
+    error_message = "protect_jobs = false turns deletion protection off on all six jobs, so Terraform can delete them at tear down."
+  }
+}

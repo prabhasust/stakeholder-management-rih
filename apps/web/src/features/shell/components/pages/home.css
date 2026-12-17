@@ -271,6 +271,9 @@
 
 .home-entry:hover {
   background: var(--component-table-header);
+  /* Muted words in a hovered row read as body text: muted text is under 4.5:1 on the row's tint. */
+  --color-text-muted: var(--color-text);
+  --component-text-muted: var(--color-text);
 }
 
 .home-entry-main {
@@ -327,6 +330,9 @@
 
 .home-row-action:hover {
   background: var(--component-table-header);
+  /* Muted words in a hovered row read as body text: muted text is under 4.5:1 on the row's tint. */
+  --color-text-muted: var(--color-text);
+  --component-text-muted: var(--color-text);
 }
 
 .home-row-action-strong {
@@ -543,9 +549,10 @@ a.risk-band:hover {
 }
 
 .home-caption,
+/* Body text, not muted: it sits on the page ground, and muted text is under 4.5:1 on Home's darker grey. */
 .home-help {
   margin: var(--space-1) 0 0;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font-size: var(--component-type-meta-size);
   line-height: var(--line-box-small);
 }
@@ -675,6 +682,11 @@ a.risk-band:hover {
   color: var(--color-text-muted);
   font-size: var(--component-type-meta-size);
   line-height: var(--line-box-small);
+}
+
+/* The words in the ring's hole have the card behind them, so a checker reads them against the card, not the ring. */
+.home-ring-total > * {
+  background: var(--component-card-background);
 }
 
 .home-ring-total strong {

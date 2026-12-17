@@ -12,7 +12,7 @@ const ESCALATOR_WORDS = { "risk-owner": "Risk owner", "se-lead": "Strategy and E
 
 export function EscalatedRisksArea(props: AreaEmptyProps & { risks: readonly EscalatedRiskRow[] }) {
   return (
-    <Card title="Escalated risks">
+    <Card title="Escalated risks" icon="risk">
       {props.risks.length === 0 ? <AreaEmpty filtered={props.filtered} onClearFilters={props.onClearFilters} /> : (
         <ul className="dashboard-rows">
           {props.risks.map((risk) => (
