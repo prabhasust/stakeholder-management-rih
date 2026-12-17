@@ -39,12 +39,12 @@ the tech lead's decision. T-SPEED-02 counts them in the records mock's request l
 | `getPosition` | 6 | position, versions, links, people, issue (5, as the plan) + log |
 | `listEligibleApprovers` | 4 | position 1, hub users 1, confirmed membership 1, log 1 |
 | `createIssue` | **12** (DEC-F022-BUDGETS; was 6) (at most 8 links, one change set); **16** at the 100-link limit | link targets by `whereIn` ≤ 3 + change sets (1; at most 11) + log 2 |
-| `updateIssue`, `linkToIssue` | 5; 7 when the target is a position with an open version | issue, target, write, log 2 (+ position, versions) |
+| `updateIssue`, `linkToIssue` | `updateIssue` **17** (DEC-F022-BUDGETS-2; was 5), `linkToIssue` 5; 7 when the target is a position with an open version | issue, target, write, log 2 (+ position, versions) |
 | `createPosition` | **12** (DEC-F022-BUDGETS; was 4) | issue 1, change set 1, log 2 |
-| `updatePosition`, `linkPersonToPosition`, `changePositionOwner` | 6 | position, versions or the state check, write, log 2 |
-| `createPositionVersion`, `updatePositionVersion` | 5 | position, versions, write, log 2 |
-| `namePositionApprover` | 5 | position, versions, eligibility 2, the action |
-| `retirePosition` | 4 | position, versions, the action, log on a failure |
+| `updatePosition`, `linkPersonToPosition`, `changePositionOwner` | `updatePosition` **11** (DEC-F022-BUDGETS-2; was 6), the others 6 | position, versions or the state check, write, log 2 |
+| `createPositionVersion`, `updatePositionVersion` | `createPositionVersion` **12**, `updatePositionVersion` **10** (DEC-F022-BUDGETS-2; both were 5) | position, versions, write, log 2 |
+| `namePositionApprover` | **6** (DEC-F022-BUDGETS-2; was 5) | position, versions, eligibility 2, the action |
+| `retirePosition` | **6** (DEC-F022-BUDGETS-2; was 4) | position, versions, the action, log on a failure |
 | `submitPositionVersion`, `approvePositionVersion`, `returnPositionVersion`, `returnPositionVersionToDraft`, `discardPositionVersion` | **6 each** (the decision doors) | position, version, eligibility 1 to 2, the action, backend log on a failure |
 | `discardOpenDraftUnseen` | 4 | position, the state check, the action, log on a failure |
 

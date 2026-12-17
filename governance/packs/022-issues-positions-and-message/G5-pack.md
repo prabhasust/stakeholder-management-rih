@@ -82,6 +82,13 @@ Fixed in the later round (2026-12-16, **Observed** passing after): `tests/contra
 8. **RS-20 to RS-26 numbering** clashes with an earlier use; held by the coordinator's ruling. **T003** held. The GEN-034 review record is not written by me (ruling).
 9. A sweep of mine asked `listIssues` with `status=all`, which is invalid (400); fixed in the sweep and the probe door, and the sweep still passes.
 
+10. **Pr feedback 7 (18 Dec 2026), owner rulings applied** (tests and the plan table; no access code changed): DEC-F022-15 (`record-cursor` fr_009 now picks its 404 ids by scope),
+    DEC-F022-16 (`tests/integration/f009-roles.test.ts` ROLE-02, **an F-009 test, for the shared-code owner**: only the named approver approves), DEC-F022-BUDGETS-2 (six budgets raised).
+    **Observed**: `record-cursor` 5/5, `f009-roles` 3/3; with the 14 files of the last round, 254 of 255 passed.
+11. **Open item OI-F022-CURSOR**: the offset cursor shifts when records are added; a keyset cursor is considered in a later feature.
+12. **Needs an owner ruling**: `f022-store-budgets` "createIssue, updateIssue and the blind discard" still fails, now on `discardOpenDraftUnseen` (11 against 4). It is not one of the six
+    budgets ruled on, so it is not raised.
+
 ## 5. Stale approvals to expect, and files for re-approval
 
 G3 and G4 will read STALE because `tasks.md` has ticks and these plan documents were updated by tasks: `docs/architecture/architecture.md` section 31, `ADR-F022-01` to `-06` status lines,

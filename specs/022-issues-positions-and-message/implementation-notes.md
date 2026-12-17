@@ -64,6 +64,12 @@ the audit log, the ring-fence surfaces and the served contract. What feedback 5 
 5. **Budgets** (owner ruling B, DEC-F022-BUDGETS). Six budgets restated in `nfr-verification-plan.md` and `tests/system/f022-store-budgets.test.ts`; T068 ticked.
 6. **RS numbers** (owner ruling A): see the table in "T003" below; the code uses RS-38 to RS-44, the approved plan files keep RS-20 to RS-26.
 7. **First load** (ruling 4): not met; see "Round pr feedback 5" at the end.
+8. **Pr feedback 7: three owner rulings, tests and the plan table only; no access code changed** (see "Round pr feedback 7" at the end).
+   - **DEC-F022-15**: `tests/system/record-cursor.test.ts` fr_009 now expects 404 for ids outside the user's kept scope, chosen by the answer key's scope rule, not by page position.
+     Open item **OI-F022-CURSOR**: the offset cursor shifts when records are added; a keyset cursor is for a later feature.
+   - **DEC-F022-16** (CR-F022-01 B/H): `tests/integration/f009-roles.test.ts` ROLE-02 is **an F-009 test changed by F-022, for the shared-code owner to note**:
+     it now expects that a role holder who is not the named approver cannot approve, and that the named approver can.
+   - **DEC-F022-BUDGETS-2**: six more budgets in `nfr-verification-plan.md` and `tests/system/f022-store-budgets.test.ts`.
 Then read the numbered items below (what each part is and where its tests are). Earlier "Open" lines in this file are history.
 
 7. **Issue doors** (T026 to T030): read `services/bff/src/issues/issue-status.ts` and `issue-views.ts` first (the one definition of
@@ -875,3 +881,26 @@ createPositionVersion 12, retirePosition 6, updateIssue 17). No budget raised; t
 **Recorded by the coordinator (Observed by the coordinator, not the builder):** first-load bundle-size passes on the merged branch; `check_residency.py` and
 `check_graph_scopes.py` passed (0 problems); gitleaks 0 findings in the cloud run. **Known, load not F-022:** interaction-every-surface, accountability-list,
 role-lens-faults. `test-results/` is unchanged.
+
+## Round pr feedback 7 (2026-12-18)
+
+Applied the three owner rulings. No access code, key, seed or other test case changed. `tasks.md` unchanged (every task was already ticked).
+
+- **A. DEC-F022-15, fr_009.** The ids expected to answer 404 are now the ones in the user's list that the answer key's `userSeesRecord` rule no longer reaches with only the kept scope.
+  A plain "scope not in kept" test was tried first and was wrong: `hub-wide` (5010) is a scope the kept `network` still reaches and answered 200 correctly; the rule
+  must be the key's own. Ten of those ids are opened (the door's request limit answered 429 on a full sweep). Every id expected to be 404 answers 404; nothing outside the kept scope answers 200.
+- **B. DEC-F022-16, ROLE-02.** The helper `approve` now builds a position naming the approver and a version under it. Before the start: refused. After: the named approver (the user holding the role) is
+  allowed, and a role holder who is not the named approver is `not_allowed`. After the end: refused. The test file is F-009's; the change is named in the PR reading note.
+- **C. DEC-F022-BUDGETS-2.** namePositionApprover 6, updatePositionVersion 10, updatePosition 11, createPositionVersion 12, retirePosition 6, updateIssue 17, in the plan table and the test.
+
+**Open item OI-F022-CURSOR (owner):** the offset cursor shifts the page boundary when records are added (F-022's ML-105, -106 and -110 sort into page 1). A keyset cursor is considered in a later feature.
+
+**NEW, not fixed, needs an owner ruling:** `tests/system/f022-store-budgets.test.ts` "nfr_001 createIssue, updateIssue and the blind discard" now gets past `updateIssue` (17) and fails on
+`discardOpenDraftUnseen: expected 11 to be less than or equal to 4`. That budget is not one of the six the rulings name, and the instruction was to raise no other budget, so it is left red.
+Before this round the test stopped at `updateIssue` and never reached that line. Ask: raise `discardOpenDraftUnseen` to 11, or change what the door does.
+
+**Tests run (Observed):**
+- Alone: `record-cursor` 5 of 5 passed; `f009-roles` 3 of 3 passed; `f022-store-budgets` the position-door test passed, the issue-door test failed on `discardOpenDraftUnseen` only (above).
+- With the 14 files of the last round (messaging-seed, messaging-seed-answer-key, f022-access-rights, role-lens-coverage, f022-role-lens, access-mock-parity, relationship-pack,
+  relationship-attention-count, relationship-answer-key, record-store-f022-rules, generator-access-cases, f022-draft-audience, f022-blocked-and-discard, f022-role-matrix):
+  18 files, 255 tests, 254 passed, 1 failed (the `discardOpenDraftUnseen` line). The whole `npm test` was not run, as ruled. `test-results/` not committed.
