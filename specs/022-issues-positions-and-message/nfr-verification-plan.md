@@ -46,7 +46,7 @@ the tech lead's decision. T-SPEED-02 counts them in the records mock's request l
 | `namePositionApprover` | **6** (DEC-F022-BUDGETS-2; was 5) | position, versions, eligibility 2, the action |
 | `retirePosition` | **6** (DEC-F022-BUDGETS-2; was 4) | position, versions, the action, log on a failure |
 | `submitPositionVersion`, `approvePositionVersion`, `returnPositionVersion`, `returnPositionVersionToDraft`, `discardPositionVersion` | **6 each** (the decision doors) | position, version, eligibility 1 to 2, the action, backend log on a failure |
-| `discardOpenDraftUnseen` | 4 | position, the state check, the action, log on a failure |
+| `discardOpenDraftUnseen` | **11** (DEC-F022-BUDGETS-3; was 4; the ceiling, any later rise fails) | position, the state check, the action, log on a failure |
 
 **F-014's budgets still hold** (CR-F022-05): person page ≤ 8, organisation page ≤ 16, list ≤ 24. The two new fields
 are columns of the issue rows the page's linked-record read already fetches, so the change adds no request, and the

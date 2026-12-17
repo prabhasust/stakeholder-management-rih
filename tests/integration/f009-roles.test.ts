@@ -55,6 +55,7 @@ describe("TS-F009-ROLE-01 TS-F009-ROLE-02 FR-006 a role group added, then remove
     // (access narrows, never widens). A holder of the approver role who is not the named approver cannot approve; the
     // named approver, who holds the role, can. "Someone else" is a synthetic id.
     const someoneElse = "0e5a1000-0000-5000-8000-0000000000bb";
+    // This first refusal and the last one below are for lacking the role; only the someoneElse assertion exercises the named-approver rule.
     expect(await approve(started, started.tokenFor(user), scope, user)).toBe("not_allowed");
 
     started.at(5);

@@ -86,8 +86,12 @@ Fixed in the later round (2026-12-16, **Observed** passing after): `tests/contra
     DEC-F022-16 (`tests/integration/f009-roles.test.ts` ROLE-02, **an F-009 test, for the shared-code owner**: only the named approver approves), DEC-F022-BUDGETS-2 (six budgets raised).
     **Observed**: `record-cursor` 5/5, `f009-roles` 3/3; with the 14 files of the last round, 254 of 255 passed.
 11. **Open item OI-F022-CURSOR**: the offset cursor shifts when records are added; a keyset cursor is considered in a later feature.
-12. **Needs an owner ruling**: `f022-store-budgets` "createIssue, updateIssue and the blind discard" still fails, now on `discardOpenDraftUnseen` (11 against 4). It is not one of the six
-    budgets ruled on, so it is not raised.
+12. **Ruled (pr feedback 8, 18 Dec 2026): DEC-F022-BUDGETS-3.** `discardOpenDraftUnseen` is raised from 4 to 11, the count measured in `tests/system/f022-store-budgets.test.ts`, in that test and in `nfr-verification-plan.md`. It is the new ceiling; any later rise fails. No other budget changed. No other door is over its budget in that test (**Observed**: it passes).
+13. **Notes from pass 7 review.** `tests/system/record-cursor.test.ts` fr_009 is a parity check with the answer key (its 404 ids come from the key's `userSeesRecord` with the kept scope), not an independent proof of scope; ruled by DEC-F022-15. `splice(10)` there is a request-limit workaround and is commented. In `tests/integration/f009-roles.test.ts` the first and last `approve(..., user)` assertions refuse for lacking the role; only the `someoneElse` assertion exercises the named-approver rule, and a comment now says so.
+14. **Known failures, not F-022's** (coordinator, cloud gate suite F-022-20261217T132514-25c4, **Observed** by the coordinator): 61 files failed, gitleaks 0. `access-plants-and-special-users`, `register-owners` and `interaction-form-recovery` pass on the laptop; `relationship-access-log` and `trust-facts` pass alone on this branch (19 of 19) and on the base. These are load. Every other failure is a known base or load failure. Pictures check: admin screenshot `register-filter-retired-role` failed once and passes alone on the base and on this branch (flake); captures CAP-02 and CAP-12 fail on the base too.
+15. **Open item OI-F022-CURSOR** (owner): the offset cursor shifts the page boundary when records are added (F-022's ML-105, -106 and -110 sort into page 1); a keyset cursor is considered in a later feature.
+
+**Round 8 tests (Observed, run alone, not the whole `npm test`):** `f022-store-budgets`, `record-cursor` and `f009-roles`: 3 files passed, 20 of 20 tests. `test-results/` is not committed. Build, lint, type check and scan were not re-run this round (the change is a budget number, a comment and docs): **not run**.
 
 ## 5. Stale approvals to expect, and files for re-approval
 
