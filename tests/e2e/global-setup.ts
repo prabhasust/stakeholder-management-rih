@@ -49,7 +49,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // F-033: a session is planned with a hub user as its participant, found by name, so the migration specs need the sync too.
   const migrationSpecs = process.argv.some((argument) => /migration-/.test(argument)) || process.env.MIGRATION_E2E === "on";
   // F-035: the activity feed names the colleague who made each change, so its specs sync first (`npm run test:e2e:activity`).
-  const activitySpecs = process.env.SRIH_E2E_INTERNAL_PEOPLE === "on";
+  // Naming an activity spec on the command line syncs too, as naming a migration spec does: without it a mention's
+  // colleague has no internal person yet and the feed says "Hub user" where the answer key gives their name.
+  const activitySpecs = process.env.SRIH_E2E_INTERNAL_PEOPLE === "on" || process.argv.some((argument) => /activity-/.test(argument));
   // F-031: a steward is chosen from the hub users the sync has named, so the data quality page specs sync first too.
   const dataQualitySpecs = process.argv.some((argument) => /data-quality-/.test(argument));
   const peopleSynced = process.env.RISK_SHOTS === "take" || Boolean(process.env.CAPTURE_SHOTS) || migrationSpecs || activitySpecs || dataQualitySpecs;

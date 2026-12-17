@@ -71,7 +71,7 @@ export function HeatMapBody({ view, loadPeople }: { view: HeatMapView; loadPeopl
   if (!view.assessmentAccess) return <RelationshipMasked />;
   const showTable = table ?? narrow;
   return (
-    <section aria-labelledby="heat-map-heading" data-testid="heat-map">
+    <section aria-labelledby="heat-map-heading" data-testid="heat-map" className="compact-buttons">
       <h2 id="heat-map-heading">Heat map</h2>
       {view.complete === false && <p role="status">{RELATIONSHIP_WORDS.M10}</p>}
       {view.rows.length === 0 ? <p>{RELATIONSHIP_WORDS.M09}</p> : (

@@ -2,9 +2,12 @@
 // It reads the view and the filters from the address, asks the backend-for-frontend for one page, and shows it grouped by
 // owner, with the total in words and the filters stated in words. Every number shown is the backend's, over the items
 // this user may open. The states are F-013's: loading, F-013's error words with "Try again", and one empty sentence that
-// is the same whether nothing exists or nothing is visible (FR-015). The folder holds no CSS: shared parts only.
-import { useState, useSyncExternalStore } from "react";
+// is the same whether nothing exists or nothing is visible (FR-015).
+// Owner, 15 Dec 2026: the look of Home and the capture inbox. The view switch and every filter sit in one panel under a
+// header band, and each owner's items are a panel of their own; accountability.css holds the page's own look.
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
+import { Icon } from "../../shared/components/Icon";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { ListPager, showingWords } from "../../shared/records/ListPager";
@@ -24,6 +27,7 @@ import { AccountabilityBoardTable } from "./AccountabilityBoardTable";
 import { AccountabilityBoardView } from "./AccountabilityBoardView";
 import { AccountabilityOwnerList } from "./AccountabilityOwnerList";
 import "../register/register.css";
+import "./accountability.css";
 
 /** Where the filter bar gets its choices: the owner choices come from the client, the others from F-014. */
 export interface FilterSources {
@@ -33,6 +37,32 @@ export interface FilterSources {
 
 const NO_SOURCES: FilterSources = { roles: [], searchStakeholders: async () => [] };
 
+/** The hub view switch: its table choice is the list, its cards choice the board. A view change keeps the filters. */
+function ViewSwitch({ address }: { address: AccountabilityAddress }) {
+  return (
+    <ViewToggle view={address.view === "board" ? "cards" : "table"}
+      onChange={(view) => navigate(pathOf({ ...address, view: view === "cards" ? "board" : "list", column: undefined }))} />
+  );
+}
+
+/** The panel over the list or board: a header band with the view switch, then the filters. */
+function ControlsPanel({ address, extra, children }: { address: AccountabilityAddress; extra?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="theme-card band-card accountability-controls">
+      <div className="panel-band">
+        <span className="panel-band-tile" aria-hidden="true"><Icon name="accountability" /></span>
+        <div className="panel-band-heading">
+          <p className="panel-band-area">Accountability</p>
+          <h2 className="panel-band-title">Find items by owner</h2>
+        </div>
+        {extra}
+        <ViewSwitch address={address} />
+      </div>
+      {children}
+    </div>
+  );
+}
+
 /** One page of the list, with the notes the reply calls for and the pager. */
 function ListPageView({ page, address, pageNumber, continuedOwnerKey, onPage, owners, sources }: {
   page: AccountabilityListPage; address: AccountabilityAddress; pageNumber: number; continuedOwnerKey?: string;
@@ -40,9 +70,11 @@ function ListPageView({ page, address, pageNumber, continuedOwnerKey, onPage, ow
 }) {
   return (
     <>
-      <p className="register-count" data-testid="accountability-total">{totalWords(page.total)}</p>
-      <AccountabilityFilterBar address={address} applied={page.appliedFilters} droppedFilters={page.droppedFilters} owners={owners}
-        roles={sources.roles} searchStakeholders={sources.searchStakeholders} onChange={(next) => navigate(pathOf(next))} />
+      <ControlsPanel address={address}>
+        <AccountabilityFilterBar address={address} applied={page.appliedFilters} droppedFilters={page.droppedFilters} owners={owners}
+          roles={sources.roles} searchStakeholders={sources.searchStakeholders} onChange={(next) => navigate(pathOf(next))} />
+      </ControlsPanel>
+      <p className="accountability-count" data-testid="accountability-total">{totalWords(page.total)}</p>
       {!page.complete && <Callout tone="amber">{ACCOUNTABILITY_WORDS.cutShort}</Callout>}
       {page.rows.length === 0 ? (
         <div data-testid="accountability-empty">
@@ -84,10 +116,12 @@ function BoardArea({ client, address, owners, sources }: {
   const board = read.state.value;
   return (
     <>
-      <AccountabilityFilterBar address={address} applied={board.appliedFilters} droppedFilters={board.droppedFilters} owners={owners}
-        roles={sources.roles} searchStakeholders={sources.searchStakeholders} onChange={(next) => navigate(pathOf(next))} />
+      <ControlsPanel address={address}
+        extra={<SecondaryButton label={ACCOUNTABILITY_WORDS.showAsTable} onClick={() => navigate(pathOf({ ...address, view: "table" }))} />}>
+        <AccountabilityFilterBar address={address} applied={board.appliedFilters} droppedFilters={board.droppedFilters} owners={owners}
+          roles={sources.roles} searchStakeholders={sources.searchStakeholders} onChange={(next) => navigate(pathOf(next))} />
+      </ControlsPanel>
       {!board.complete && <Callout tone="amber">{ACCOUNTABILITY_WORDS.cutShort}</Callout>}
-      <SecondaryButton label={ACCOUNTABILITY_WORDS.showAsTable} onClick={() => navigate(pathOf({ ...address, view: "table" }))} />
       <AccountabilityBoardView board={board} status={address.status ?? "all-open"}
         onShowAll={(column) => navigate(pathOf({ ...address, view: "table", column }))}
         onIncludeClosed={() => navigate(pathOf({ ...address, status: "all" }))} />
@@ -128,14 +162,9 @@ export function AccountabilityPage({ client, title = "Accountability", sources =
   // The owner choices are read once. If they cannot be read the owner picker is empty; the list still works.
   const ownerRead = useRegisterRead("accountability-owners", () => client.listOwners());
   const owners = ownerRead.state.status === "ready" ? ownerRead.state.value.owners : [];
-  // The hub view switch: its table choice is the list, its cards choice the board. A view change keeps the filters.
-  const toggle = (
-    <ViewToggle view={address.view === "board" ? "cards" : "table"}
-      onChange={(view) => navigate(pathOf({ ...address, view: view === "cards" ? "board" : "list", column: undefined }))} />
-  );
   return (
-    <section data-testid="accountability-page" aria-label={title}>
-      <Page description={ACCOUNTABILITY_WORDS.description} actions={toggle}>
+    <section data-testid="accountability-page" className="accountability-page" aria-label={title}>
+      <Page description={ACCOUNTABILITY_WORDS.description}>
         {address.view === "board"
           ? <BoardArea client={client} address={address} owners={owners} sources={sources} />
           : <ListArea client={client} address={address} owners={owners} sources={sources} />}

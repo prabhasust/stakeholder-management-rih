@@ -54,16 +54,16 @@ from sdd_cloud.state_archive import FeatureState
 CLOUD_GATES = ("spec", "plan", "tasks", "convergence")
 # DLG-001's dates are the owner's. The job's clock is UTC, up to 11 hours behind Sydney.
 OWNER_TIMEZONE = "Australia/Sydney"
-# The driver writes each approval's record here itself, so they are not a human-owned change.
-APPROVAL_RECORDS = "governance/approvals/"
-CONSTITUTION_DRAFT = "governance/packs/constitution/constitution.draft.md"
 # The driver's review pack says this when nothing blocks (tools/sdd.py build_pack).
 NO_BLOCKING_CHECKS = "## Blocking checks: none"
 
 
-def gate_refusal(gate: str, decision: str | None, review_pack: str, changed: list, protected_by) -> str | None:
+def gate_refusal(gate: str, decision: str | None, review_pack: str, changed: list, protected_by,
+                 governed) -> str | None:
     """Why the cloud may not approve this gate, or None. `protected_by(path)` names the rule that
-    makes a path human-owned, or returns None."""
+    makes a path human-owned, or returns None. `governed` is the driver's governance library
+    (sdd_governed.py): it names the folder of approval records and the constitution draft's path,
+    so another repository's driver is followed as DLG-001's path is (T103)."""
     if decision != "approve":
         return f"the draft says {decision}"
     if gate not in CLOUD_GATES:
@@ -74,9 +74,13 @@ def gate_refusal(gate: str, decision: str | None, review_pack: str, changed: lis
     headings = [line.strip() for line in review_pack.splitlines() if line.startswith("## Blocking checks")]
     if not headings or headings[-1] != NO_BLOCKING_CHECKS:
         return "the review pack lists blocking checks"
-    if CONSTITUTION_DRAFT in changed:
+    if governed.DRAFT in changed:
         return "the change amends the constitution"
-    owned = [path for path in changed if not path.startswith(APPROVAL_RECORDS) and protected_by(path)]
+    # The driver writes each approval's record itself, so those are not a human-owned change. The
+    # driver names the folder with no closing slash; the slash keeps out a folder that only starts
+    # with the same name.
+    approval_records = governed.APPROVALS.rstrip("/") + "/"
+    owned = [path for path in changed if not path.startswith(approval_records) and protected_by(path)]
     if owned:
         return f"the change touches human-owned files: {', '.join(owned)}"
     return None
@@ -133,7 +137,8 @@ def refusal(store, repo: Path, inputs: dict, config, driver: Path, feature_id: s
         return f"the owner put {feature_id} on hold, so no next stage starts by itself"
     return (delegation_refusal(repo, driver, feature_id, gate, COORDINATOR)
             or gate_refusal(gate, decision, review_pack(repo, feature_id, gate),
-                            changed_files(repo, inputs, feature_id), protected_rule(repo)))
+                            changed_files(repo, inputs, feature_id), protected_rule(repo),
+                            load_sdd_governed(driver)))
 
 
 def review_pack(repo: Path, feature_id: str, gate: str) -> str:

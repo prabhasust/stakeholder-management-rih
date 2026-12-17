@@ -16,7 +16,7 @@ export function EngagementActivityArea(props: AreaEmptyProps & { figures: readon
     period: figure.label, count: figure.count, shortPeriod: shortMonthOf(figure), selectName: selectName(figure, "interaction"),
   }));
   return (
-    <ChartCard {...props} title="Engagement activity" columns={["Month", "Interactions"]} noun="interaction">
+    <ChartCard {...props} title="Engagement activity" icon="interactions" columns={["Month", "Interactions"]} noun="interaction">
       <TrendChart label="Confirmed interactions by month" points={points} onSelect={(index) => onOpen(figures[index])} />
     </ChartCard>
   );

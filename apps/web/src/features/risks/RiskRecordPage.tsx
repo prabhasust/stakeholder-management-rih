@@ -77,7 +77,7 @@ function RiskContent({ risk, outcome, onSaved, onReload }: RiskContentProps) {
   };
   const shared = { risk, onClose: close, onReload: reload };
   return (
-    <article data-testid="risk-page" className="register-record">
+    <article data-testid="risk-page" className="register-record risk-record band-cards page-home-look">
       <TitleRow listName="Risks" listPath={RISKS_PATH} name={risk.title} typeLabel="Risk" />
       {outcome !== undefined && <p role="status" data-testid="risk-outcome">{outcome}</p>}
       {dialog === "escalate" && <EscalateDialog {...shared} onDone={done} />}

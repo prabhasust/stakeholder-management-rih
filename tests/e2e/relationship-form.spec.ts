@@ -10,6 +10,11 @@ import { openAs, pageOfCase, recorderOf } from "./relationship-support";
 test.use({ viewport: { width: 1280, height: 900 } });
 
 const CASE = "ASM-OWN-PRIMARY";
+/**
+ * The status the form saves. Not "Cooling": F-034 retired it in the pack (DEC-F034-10), so the store refuses it on a new
+ * assessment (RS-07). "At risk" is active and differs from the case's current status (Steady), so the saved pill shows the change.
+ */
+const STATUS_WORD = "At risk";
 const form = (page: Page) => page.getByTestId("assessment-form");
 const POST = "**/api/v1/relationships/people/*/assessments";
 
@@ -20,13 +25,13 @@ async function openForm(page: Page): Promise<void> {
 }
 
 async function fillRequired(page: Page): Promise<void> {
-  await form(page).getByTestId("field-relationshipStatus").getByLabel("Cooling").check();
+  await form(page).getByTestId("field-relationshipStatus").getByLabel(STATUS_WORD).check();
   for (const field of ["power", "proximity", "interest", "urgency"]) await form(page).getByTestId(`field-${field}`).getByLabel("3", { exact: true }).check();
   await form(page).getByRole("textbox", { name: "Comment" }).fill("Spoke at the working group.");
 }
 
 async function expectEntriesKept(page: Page): Promise<void> {
-  await expect(form(page).getByTestId("field-relationshipStatus").getByLabel("Cooling")).toBeChecked();
+  await expect(form(page).getByTestId("field-relationshipStatus").getByLabel(STATUS_WORD)).toBeChecked();
   await expect(form(page).getByTestId("field-power").getByLabel("3", { exact: true })).toBeChecked();
   await expect(form(page).getByRole("textbox", { name: "Comment" })).toHaveValue("Spoke at the working group.");
 }
@@ -43,11 +48,14 @@ test("fr_005 the reminder M-01 is the first thing in the form", async ({ page })
 
 test("fr_001 status and sentiment are choices with icon and word, scores are 1 to 5, and no score or date is asked", async ({ page }) => {
   await openForm(page);
-  for (const word of ["Strong", "Steady", "Cooling", "At risk"]) {
+  // F-034 FR-005: only the active values of the status-rating list; the pack retires Cooling (DEC-F034-10).
+  for (const word of ["Strong", "Steady", "At risk"]) {
     const choice = form(page).getByTestId("field-relationshipStatus").locator("label", { hasText: word });
     await expect(choice).toBeVisible();
     await expect(choice.locator("svg")).toHaveCount(1);
   }
+  await expect(form(page).getByTestId("field-relationshipStatus").getByRole("radio")).toHaveCount(3);
+  await expect(form(page).getByTestId("field-relationshipStatus")).not.toContainText("Cooling");
   for (const word of ["Positive", "Neutral", "Negative", "Not recorded"]) await expect(form(page).getByTestId("field-sentiment").locator("label", { hasText: word })).toBeVisible();
   await expect(form(page).getByTestId("field-power").getByRole("radio")).toHaveCount(5);
   await expect(form(page)).not.toContainText(/priority score|assessed by|assessed on/i);
@@ -109,7 +117,7 @@ test("fr_001 a good save closes the form and the page says Assessment saved.", a
   await form(page).getByRole("button", { name: "Save assessment" }).click();
   await expect(form(page)).toHaveCount(0);
   await expect(page.getByText(RELATIONSHIP_WORDS.saved)).toBeVisible();
-  await expect(page.getByTestId("relationship-status-pill").first()).toContainText("Cooling");
+  await expect(page.getByTestId("relationship-status-pill").first()).toContainText(STATUS_WORD);
 });
 
 test.describe("on a phone", () => {

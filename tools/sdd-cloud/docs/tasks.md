@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 106 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106). T059 to T074 were added after the first draft; they sit in their
+**Size:** 107 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106), then a follow-up to T053 (T107). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -216,6 +216,12 @@ The owner's go-ahead on 11 Dec 2026 (after T105) started part E, with T053 to T0
 
 - [x] T106 [NFR-16] Report the 20 slowest test files from two real gate suites' per-file times, with proposed cuts that weaken no test. Proposals only: the files belong to features. — `docs/phase5-slow-tests.md` — verified by: every number is from the suites' Vitest reports (Observed) or labelled Inferred; a person reads it
 
+## Follow-up to T053 (T107)
+
+T053 left one known limit; the owner asked on 16 Dec 2026 for it to be fixed.
+
+- [x] T107 [FR-50, FR-53] Delegated mode reads the approval records folder and the constitution draft path from the driver's governance library (`sdd_governed.APPROVALS`, `DRAFT`), as T103 does for DLG-001, instead of keeping its own copies. — `sdd_cloud/delegated.py` — verified by: tests (a driver with other values; the end-to-end approval test reaches the new line)
+
 | Requirement | Tasks |
 |---|---|
 | FR-01 to FR-05 (image) | T004, T019, T067, T068, T073, T074 |
@@ -226,8 +232,8 @@ The owner's go-ahead on 11 Dec 2026 (after T105) started part E, with T053 to T0
 | FR-57, FR-58 (run environment and browser, laptop-only scripts) | T004, T009, T010, T020, T021, T022, T061, T062, T071, T072 |
 | FR-36 to FR-45 (scheduling, monitoring) | T037, T038, T041 to T047 |
 | FR-56 (`run --ready`) | T059, T060 |
-| FR-46 to FR-52 (coordination) | T031 to T034, T048 to T052 |
-| FR-53 to FR-55 (portability) | T001, T002, T011, T012, T013, T014, T053, T054 |
+| FR-46 to FR-52 (coordination) | T031 to T034, T048 to T052, T107 |
+| FR-53 to FR-55 (portability) | T001, T002, T011, T012, T013, T014, T053, T054, T107 |
 | NFR-01 to NFR-05 (security, residency) | T004, T008, T013, T027, T028, T035, T056, T058, T063, T064 |
 | FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080, T096 to T101, T106 |
 | FR-61 (parallel code gates, part B) | T081 to T085 |

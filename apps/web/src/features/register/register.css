@@ -71,7 +71,12 @@ h4.register-panel-title { font-size: var(--component-type-heading-size); }
 .register-name a { color: var(--component-title-text); font-weight: var(--font-weight-medium); }
 .register-table tbody th, .register-table tbody td { height: var(--density-list); }
 .register-table tbody tr { cursor: pointer; }
-.register-table tbody tr:hover { background: var(--component-table-header); }
+.register-table tbody tr:hover {
+  background: var(--component-table-header);
+  /* Muted words in a hovered row read as body text: muted text is under 4.5:1 on the row's tint. */
+  --color-text-muted: var(--color-text);
+  --component-text-muted: var(--color-text);
+}
 .register-table tbody tr:focus-visible, .people-grid-card:focus-visible { outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--component-focus-offset); }
 /* The table's card scrolls and so clips; this leaves room for a row's ring outside the row. */
 .list-table-wrap:has(.register-table) { padding: var(--space-xs); }

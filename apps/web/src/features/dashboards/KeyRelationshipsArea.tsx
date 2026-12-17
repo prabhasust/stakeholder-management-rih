@@ -27,7 +27,7 @@ function organisationsOf(figures: readonly Figure[]) {
 export function KeyRelationshipsArea(props: AreaEmptyProps & { figures: readonly Figure[]; onOpen: OpenFigure }) {
   const organisations = organisationsOf(props.figures);
   return (
-    <Card title="Key relationships">
+    <Card title="Key relationships" icon="organisations">
       {organisations.length === 0 ? <AreaEmpty filtered={props.filtered} onClearFilters={props.onClearFilters} /> : (
         // A long list scrolls inside the card, so it takes focus to be scrolled by keyboard.
         <div className="list-table-wrap dashboard-scroll" tabIndex={0} role="group" aria-label="Organisations">

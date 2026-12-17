@@ -341,7 +341,8 @@
   align-items: center;
   gap: var(--space-xs) var(--space-3);
   padding: var(--space-sm) var(--size-gutter);
-  color: var(--color-text-muted);
+  /* Body text, not muted: muted text is under 4.5:1 on Home's darker grey, which most screens now use. */
+  color: var(--color-text);
   font-size: var(--component-type-meta-size);
   line-height: var(--line-box-chip);
   border-top: 1px solid var(--component-card-border);

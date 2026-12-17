@@ -35,7 +35,7 @@ export type ReferenceValue = Schemas["ReferenceValue"];
 export type OrganisationTypeCounts = Schemas["OrganisationTypeCounts"];
 
 /** The register's reference lists, as the contract names them in the address. */
-export type ReferenceList = "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic";
+export type ReferenceList = "stakeholder-group" | "role" | "category" | "organisation-type" | "organisation-status" | "topic" | "status-rating";
 
 /** The list door's filters and paging (listStakeholders). Only the ones given are sent. */
 export interface StakeholderQuery {

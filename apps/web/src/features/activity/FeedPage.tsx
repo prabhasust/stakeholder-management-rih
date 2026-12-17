@@ -118,7 +118,7 @@ function FeedList({ filter }: { filter: FeedFilter }) {
             )}
             {moreProblem !== undefined && <ErrorState message={problemMessage(moreProblem, "read").lines.join(" ")} />}
             {last.nextCursor !== null && (
-              <p className="feed-more"><SecondaryButton label="Show more" onClick={() => { void showMore(last.nextCursor as string); }} /></p>
+              <p className="feed-more compact-buttons"><SecondaryButton label="Show more" onClick={() => { void showMore(last.nextCursor as string); }} /></p>
             )}
           </>
         );
@@ -134,18 +134,18 @@ function FeedList({ filter }: { filter: FeedFilter }) {
  */
 function FeedChoices({ filter, onChange }: { filter: FeedFilter; onChange: (filter: FeedFilter) => void }) {
   return (
-    <div className="theme-card feed-side">
-      <div className="feed-band">
-        <span className="feed-band-tile" aria-hidden="true"><Icon name="list" /></span>
-        <div className="feed-band-heading">
-          <p className="feed-band-area">Activity</p>
-          <h2 className="feed-band-title">What to show</h2>
+    <div className="theme-card band-card pills-menu feed-side">
+      <div className="panel-band">
+        <span className="panel-band-tile" aria-hidden="true"><Icon name="list" /></span>
+        <div className="panel-band-heading">
+          <p className="panel-band-area">Activity</p>
+          <h2 className="panel-band-title">What to show</h2>
         </div>
       </div>
       <FilterPills label="Show" value={filter} options={FILTER_OPTIONS} onChange={(value) => onChange(value as FeedFilter)} />
       <p className="feed-filter-words" data-testid="feed-filter-words">{FILTER_WORDS[filter]}</p>
       <p className="feed-following-link">
-        <Icon name="follow" />
+        <span className="feed-following-icon icon-alone"><Icon name="follow" /></span>
         <InAppLink path={FOLLOWING_PATH}>Records you follow</InAppLink>
       </p>
     </div>
@@ -156,7 +156,7 @@ export function FeedPage() {
   const [filter, setFilter] = useState<FeedFilter>("all");
   return (
     <Page description="Changes to the records you follow or own, and mentions of you, from the last 30 days.">
-      <div className="feed-layout">
+      <div className="feed-layout page-home-look">
         <FeedChoices filter={filter} onChange={setFilter} />
         <div className="feed-main">
           <FeedList key={filter} filter={filter} />

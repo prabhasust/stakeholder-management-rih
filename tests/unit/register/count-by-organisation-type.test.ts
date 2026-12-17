@@ -150,6 +150,8 @@ describe("the access log (T-51-07)", () => {
     .filter((row) => row.srih_requestid === requestId)
     .map((row) => `${row.srih_action} ${row.srih_outcome} ${row.srih_recordtable} ${row.srih_fieldnames}`);
 
+  // The same time limit as the next test: a 100-card list page reads the store about 86 times (about 5 s here), and the
+  // count asked with the log down waits out the connector's retries (about 2 s), so 5 s is too short for this test.
   it("writes the list door's one summary entry for a holder of the column profile, with no value, and fails closed without the log", async () => {
     const token = await system.tokenFor(userOf(plan.accessLogProfile));
     const listed = await registerDoors.listStakeholders(system, token, { pageSize: 100 });
@@ -166,7 +168,7 @@ describe("the access log (T-51-07)", () => {
     } finally {
       system.records.setAccessLogWritable(true);
     }
-  });
+  }, 60_000);
 
   it("follows the list door's rule for a reply of general records only", async () => {
     const token = await system.tokenFor(userOf("engager-retail"));

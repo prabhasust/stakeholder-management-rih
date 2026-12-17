@@ -14,6 +14,7 @@ export const ACCOUNTABILITY_WORDS = {
   noDueDate: "No due date",
   noOwner: "No owner",
   continued: "(continued)",
+  otherItems: "Other items",
   showAsTable: "Show as table",
 } as const;
 

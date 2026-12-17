@@ -32,7 +32,7 @@ compensating_controls:
     feature at once. A change to this record or to sdd-cloud.yaml reaches a feature only when it is
     next sent from the laptop, because a feature in the cloud keeps the base branch it was sent with.
 approved_on: "2026-12-05"
-expires: "2026-12-18"
+expires: "2026-12-31"
 sdd_cloud: >-
   For the features named, the delegate may run the sdd-cloud run, run --ready, status, watch, draft,
   decide, pull, peek, logs, hold, release and cancel commands. The T036 helper's stage, approve and
