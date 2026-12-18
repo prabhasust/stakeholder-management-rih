@@ -36,6 +36,11 @@ Both act as a fixed service identity (never a user), only read, and are tested a
 refused because none exists. Run book: `docs/runbook-f037.md`; what a person proves before live:
 `specs/037-public-feeds-and-consultation/sandbox-handoff.md`.
 
+**Used by F-045 (policy and consultation watch).** The watch read job reads CON-15 as the feeds service identity, with no user present, and writes only
+its own watch items and read position through CON-08 (`PolicyWatchStorePort`, as the watch persona). The BFF reads one receipt at a time through CON-16, for a
+signed-in user who has opened the consultation, with the receipt id only. Neither connector changed; the watch's start refuses `live` and `sandbox` with
+F-037's own check. Run book: `docs/runbook-f045.md`.
+
 ## Connectors (F-040)
 
 | Connector | Target | Specification | State |

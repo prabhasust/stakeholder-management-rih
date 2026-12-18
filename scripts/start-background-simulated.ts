@@ -10,13 +10,18 @@ import { createLocalStoreCredentialSource } from "../connectors/power-automate";
 import type { TargetLimits } from "../connectors/shared/types";
 import { createAccessDecisionSource } from "../services/background/src/adapters/access-decision-source";
 import { SupportAlertOutbox } from "../services/background/src/adapters/support-alert-outbox";
-import type { Job } from "../services/background/src/domain/job";
+import type { ActsAsLookup, Job } from "../services/background/src/domain/job";
 import type { SupportAlert, SupportAlertSink } from "../services/background/src/domain/ports/support-alert-sink";
 import { createCommitmentReminderReader, type CommitmentReminderReaderDependencies } from "../services/background/src/adapters/commitment-reminder-reader";
 import { createCommitmentRemindersCheckJob } from "../services/background/src/jobs/commitment-reminders-check";
 import { createSaasSendJob } from "../services/background/src/jobs/saas-send";
 import { createSaasReadbackJob } from "../services/background/src/jobs/saas-webhook-readback";
+import { POLICY_WATCH_JOB_ID, policyWatchReadJob, policyWatchSchedule } from "../services/background/src/jobs/policy-watch-read";
 import { startBackgroundService, type BackgroundService } from "../services/background/src/main";
+import type { JobTriggerRegistry } from "../mocks/scenario-engine/target-map";
+import { registerPolicyWatchTrigger, type HubJobs } from "./hub-job-triggers";
+import type { LocalHubClock } from "./local-hub-clock";
+import type { SimulatedPolicyWatch } from "./simulated-policy-watch";
 import type { SimulatedSaasServices } from "./simulated-saas-services";
 import { seededGroupsOfRole, seededSettingsStore } from "../tests/support/seeded-access-settings";
 import { createAuditLogDouble, createCon13Double } from "../tests/stand-ins/con-13-and-audit-log-double";
@@ -45,10 +50,24 @@ export interface SimulatedBackgroundOptions {
   saas?: SimulatedSaasServices;
   /** F-021 (CR-F021-06): what the commitment reminder check reads through. Without it the job is not registered. */
   reminders?: Omit<CommitmentReminderReaderDependencies, "settingsStore">;
+  /**
+   * F-045 (FR-001, FR-016): what the policy watch read reads and writes through, and where its `tick` trigger is registered. Without it
+   * the job is not registered. The job is registered only while the Catalogue lists "the policy watch read" (F-012's identity check).
+   */
+  policyWatch?: { services: SimulatedPolicyWatch; triggers: JobTriggerRegistry; clock: Pick<LocalHubClock, "moveTo"> };
+  /** Test only: which Catalogue the identity check reads (the T094 negative case uses one without the watch read's listing). Default: the repository's. */
+  actsAs?: ActsAsLookup;
 }
+
+/** Whether the policy watch read ended up registered; `not-registered` is the Catalogue refusing the job (named in the start output). */
+export type PolicyWatchRegistration = "not-configured" | "registered" | "not-registered";
 
 export interface SimulatedBackground {
   service: BackgroundService;
+  /** F-045: the job's registration, read from the runner and not from what was handed in. */
+  policyWatch: PolicyWatchRegistration;
+  /** F-045: waits for the runs a `tick` started; undefined when the job's trigger was not registered. */
+  policyWatchRuns?: HubJobs;
   /** A mock bearer for one caller kind, accepted only by this process (for tests and for trying the interface by hand). */
   issueBearer: MockTokenCallerVerifier["issueToken"];
   /** The alerts the CON-13 stand-in has accepted, as it holds them now. */
@@ -74,6 +93,17 @@ function reminderJobs(reminders: SimulatedBackgroundOptions["reminders"], alerts
   const sources = createCommitmentReminderReader({ ...reminders, settingsStore: seededSettingsStore() });
   const oncePerDay = { anchor: new Date().toISOString(), everyMinutes: 24 * 60 };
   return [createCommitmentRemindersCheckJob({ sources, alerts, now: () => new Date() }, oncePerDay)];
+}
+
+/**
+ * F-045's job, on the schedule the settings give (every `readIntervalDays` days, once a day with the settings not set). The settings are
+ * read once here, so a changed interval takes effect at the next start (ASSUMPTION: F-012's scheduler has no way to move a registered
+ * job's schedule).
+ */
+async function policyWatchJobs(policyWatch: SimulatedBackgroundOptions["policyWatch"], alerts: SupportAlertSink): Promise<Job[]> {
+  if (!policyWatch) return [];
+  const schedule = policyWatchSchedule(await policyWatch.services.settings(), new Date().toISOString());
+  return [policyWatchReadJob({ ...policyWatch.services, alerts, schedule })];
 }
 
 /** Starts the background service in simulated mode and prints nothing. */
@@ -102,13 +132,20 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
       CON09_BASE_URL: options.flowsUrl ?? env.CON09_BASE_URL,
     },
     port: options.port,
-    jobs: [...saasJobs(options.saas, alerts), ...reminderJobs(options.reminders, alerts)],
+    actsAs: options.actsAs,
+    jobs: [...saasJobs(options.saas, alerts), ...reminderJobs(options.reminders, alerts), ...await policyWatchJobs(options.policyWatch, alerts)],
     stores: { alerts },
     jobCircuits: options.saas && { "CON-23": options.saas.connector.circuitState },
     con09: { limits, credentialSource: createLocalStoreCredentialSource(CON09_KEY_NAME, (name) => keyStore[name]) },
   });
+  // The job is given its `tick` trigger only if the runner accepted it. One the Catalogue does not list is refused by F-012's identity check.
+  const watchJob = service.runner.getJob(POLICY_WATCH_JOB_ID);
+  const policyWatch: PolicyWatchRegistration = options.policyWatch === undefined ? "not-configured" : watchJob === undefined ? "not-registered" : "registered";
+  const policyWatchRuns = options.policyWatch && watchJob
+    ? registerPolicyWatchTrigger(options.policyWatch.triggers, { clock: options.policyWatch.clock, runner: service.runner, job: watchJob })
+    : undefined;
   return {
-    service,
+    service, policyWatch, policyWatchRuns,
     issueBearer: (callerKind, userId, groups) => verifier.issueToken(callerKind, userId, groups),
     supportAlerts: alertDelivery.received,
   };

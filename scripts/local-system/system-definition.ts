@@ -55,6 +55,7 @@ import { createLocalHubClock } from "../local-hub-clock";
 import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
+import { createSimulatedPolicyWatch, createSimulatedReceiptPortal } from "../simulated-policy-watch";
 import { createSimulatedReminderReads } from "../simulated-reminder-reads";
 import { createSimulatedAccessServices, type StartedLabelsRun, type StartedNotesWorkbooksMocks, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
 import {
@@ -690,6 +691,8 @@ const backend: SystemPart = {
       securityEvents,
       clock,
       jobControl: jobControlServices(jobVerifier),
+      // F-045 (T095): CON-16 for the receipt reads, as the signed-in user's opening of an item; the started system's portal run is the one credential tried.
+      receiptPortal: receiptPortalOf(context, () => clock.now()),
       // F-009 (T055): the elevation store `elevation-reconcile` fills is the one the active-elevation check reads.
       elevationStore,
       ...context.backendExtras,
@@ -731,6 +734,24 @@ const flowsMock: SystemPart = {
   },
 };
 
+/** The receipt reads of the BFF in a simulated start; nothing otherwise, so a receipt's status shows as not checked and no call is made. */
+function receiptPortalOf(context: SystemContext, now: () => Date): ReturnType<typeof createSimulatedReceiptPortal> | undefined {
+  const portal = context.publicSources?.["consultation-portal-mock"];
+  if (context.profile.mode !== "simulated" || !portal) return undefined;
+  return createSimulatedReceiptPortal({ portal: { url: portal.url, credential: portal.credential }, now });
+}
+
+/** What the background service needs to run the policy watch read; nothing outside a simulated start or when a mock it reads was not started. */
+function policyWatchOf(context: SystemContext): NonNullable<Parameters<typeof startSimulatedBackground>[0]>["policyWatch"] {
+  const feeds = context.publicSources?.["public-feeds-mock"];
+  if (context.profile.mode !== "simulated" || !context.recordsMock || !feeds || !context.hub) return undefined;
+  const { clock } = context.hub;
+  return {
+    services: createSimulatedPolicyWatch({ records: context.recordsMock, feeds: { url: feeds.url, credential: feeds.credential }, now: () => clock.now() }),
+    triggers: sharedJobTriggers, clock,
+  };
+}
+
 /** F-012's background service, given a flows-mock run credential as its CON-09 key (R-02) and the relay's verifier (F-009). */
 const backgroundService: SystemPart = {
   name: "background-service",
@@ -743,6 +764,8 @@ const backgroundService: SystemPart = {
       saas: context.saas,
       // F-021 (CR-F021-06): the reminder check reads the records mock as its own identity, in a simulated start only.
       reminders: context.profile.mode === "simulated" && context.recordsMock ? createSimulatedReminderReads(context.recordsMock) : undefined,
+      // F-045 (T095, CR-F045-12): the policy watch read, with its `tick` trigger. It reads the started feeds mock as CON-15 and writes the records mock as its own identity.
+      policyWatch: policyWatchOf(context),
     });
     context.background = background;
     const url = `http://127.0.0.1:${background.service.port}`;

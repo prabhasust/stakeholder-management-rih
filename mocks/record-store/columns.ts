@@ -118,7 +118,11 @@ function schemaOf(entitySet: string): SchemaNode & Record<string, unknown> {
 
 /** How the table gets its scope and sensitivity: `no-parent`, `reference`, `link-stricter` or `child-of:...`. */
 export function scopeRuleOf(entitySet: string): string {
-  return schemaOf(entitySet)["x-scope-rule"] as string;
+  const written = schemaOf(entitySet)["x-scope-rule"] as string;
+  // F-045 (record-store-f045-delta.md section 1) writes `own` for a table whose scope is set at create and `parent:<table>`
+  // for a child. They mean what `no-parent` and `child-of:<table>` mean, so the rules below read them as those.
+  if (written === "own") return "no-parent";
+  return written.startsWith("parent:") ? `child-of:${written.slice("parent:".length)}` : written;
 }
 
 /** The columns a create must carry, as the contract lists them. */

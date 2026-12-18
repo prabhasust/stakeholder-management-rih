@@ -7,13 +7,14 @@
 // new stored text before the store call (CR-05). A row that cannot be read is shown as such and reported once, with its key and
 // reason only (spec edge case). Nothing caches a setting, so a change is used from the next read.
 import { decideAction, refusal, ACCESS_SETTING_KEYS } from "../../../../packages/access-model";
-import { checkedSettingValue, definitionOf, type SettingDefinition } from "../../../../packages/settings-catalogue";
+import { checkedSettingValue, definitionOf, holdsItemOutsideAllowed, type SettingDefinition } from "../../../../packages/settings-catalogue";
 import { factsOf } from "../access/record-facts";
 import { createRegisterReader, type RegisterReader } from "../register/register-reads";
 import { checkedQuery, problemOfRead } from "../api/risk-door-call";
 import { changeSetting } from "../api/setting-change";
 import { problem, refused, refusedAndLogged, unavailable } from "../api/register-write-doors";
 import type { AdminDoor, AdminDoorCall, AdminDoorOutcome, AdminDoorServices } from "./admin-door-call";
+import { logSourceNotApproved } from "./source-refusal";
 import { settingUnreadableLine, settingViewOf, settingViewsOf, type StoredSettingRow, type UnreadableSetting } from "./settings-view";
 
 const SETTING_KEY = /^[a-z][a-zA-Z0-9.]{0,99}$/;
@@ -122,6 +123,11 @@ export const changeAdminSettingDoor: AdminDoor = async (services, call) => {
       reader = readerOfCall;
       if (definition === undefined) return problem("not_found");
       if (definition.change === "read-only") return refusedAndLogged(readerOfCall, "changeAdminSetting", "edit", "setting", refusal("action_not_allowed"), row?.id);
+      // A source that is not on the allowed list is refused and logged (CR-F045-05); any other bad value is only refused, as before.
+      if (holdsItemOutsideAllowed(definition, sent.value)) {
+        if (!(await logSourceNotApproved(readerOfCall.request, key, row?.id))) return problem("log_unavailable");
+        return refused("value");
+      }
       const checked = checkedSettingValue(definition, sent.value, typeof row?.value === "string" ? row.value : undefined);
       if (!checked.ok) return refused("value");
       change.fields = { value: checked.text };

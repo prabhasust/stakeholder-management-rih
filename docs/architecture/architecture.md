@@ -7848,9 +7848,9 @@ the reverse) is not supported: the parity test ties them.
 | `specs/022-issues-positions-and-message/plan.md` | plan stage | see G3 pack |
 | `specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 
-## 32. F-045 policy and consultation watch (Proposal, plan stage)
+## 32. F-045 policy and consultation watch (built in simulated mode; awaiting G5)
 
-**Source:** F-045 spec (G2 approved 2026-12-18, `1daa23bb656d`) and plan (`specs/045-policy-and-consultation-watch/plan.md`), ADR-F045-01 to ADR-F045-05, CR-F045-01 to CR-F045-12. **Status:** Proposal for G3. Labels as in the plan. The no-user watch read is **not yet listed** in the Catalogue (OI-F045-SVC); until it is, the background service refuses to register the job (fail closed).
+**Source:** F-045 spec (G2 approved 2026-12-18, `1daa23bb656d`) and plan (`specs/045-policy-and-consultation-watch/plan.md`), ADR-F045-01 to ADR-F045-05, CR-F045-01 to CR-F045-12. **Status:** built in simulated mode, with the open items in `specs/045-policy-and-consultation-watch/implementation-notes.md`. Labels as in the plan. The no-user watch read is listed in the Catalogue (OI-F045-SVC closed); the background service registers the job only while the Catalogue lists it (fail closed), and `tests/integration/policy-watch/start-registration.test.ts` proves both cases. Section 32.7 lists where the build differs from the plan.
 
 ### 32.1 Context (delta)
 
@@ -8048,7 +8048,19 @@ Not an administrator -> 403, logged ; stale If-Match -> 412
 
 Revert the F-045 merge. This removes the doors, screens, job, watch persona and rules, five tables, settings definitions, navigation item, probe doors, generator extension and scenario, and the additive CR changes, and restores the previous pack version and seeds in the same revert. No tenant, store or cloud resource is changed. A partial rollback is not supported: seeds and code move together.
 
-### 32.7 Sources
+### 32.7 Where the build differs from the plan (T107)
+
+| Plan said | The build | Where |
+|---|---|---|
+| The BFF's receipt reads need no new wiring | `BackendOptions.receiptPortal` (CON-16 ports, one for each credential) is built by `createSimulatedReceiptPortal`; only the started system's portal run is wired. The engine runs' grants (a showcase) are not yet passed to the BFF | `scripts/simulated-policy-watch.ts`, `scripts/local-system/system-definition.ts`, `services/bff/src/server.ts` |
+| Navigation holds 19 rows | 20 rows: F-010's profile and answer-key schemas, the two loaders and their pinned counts move to 20 (as F-033, F-034 and F-035 did) | `specs/010-web-app-shell/contracts/*.schema.json`, `services/bff/src/config/environment-profile.ts`, `apps/web/src/shared/config/web-settings.ts` |
+| F-012's residency check applies to every connector the job lists | A Catalogue residency of "n/a (public data is read; nothing is sent)" (CON-15, CON-16) names no place, so it is not refused; without this the watch read could not be registered against the repository's own Catalogue | `services/background/src/domain/job-runner.ts` |
+| The operational log carries identifiers and categories | It also carries `serviceIdentity`, `at`, `target`, `operation` and `reason` (identifiers or a time, never text), for the refusal of an unlisted source (DEC-F045-21) | `services/background/src/domain/safe-log.ts` |
+| A list setting limits its items by count and length | A list with `limits.allowed` refuses an item outside it (400 on `value`) and the door writes one `refused` access-log entry with `door=sourceNotApproved` | `packages/settings-catalogue/kinds.ts`, `services/bff/src/admin/source-refusal.ts` |
+| The list makes at most 10 store requests | 14 for a lead (one is the read position for the list's health line); the budget cases fail and are the T058 CONFLICT, which needs a person's ruling | `implementation-notes.md` |
+| One diagnostic category set for the BFF | A failed receipt check writes `{diagnostic: receipt_check_failed, requestId, failureKind}` through the doors' own sink, because the access diagnostics have a closed list of five categories | `services/bff/src/policy-watch/receipt-reader.ts` |
+
+### 32.8 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|

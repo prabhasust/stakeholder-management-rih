@@ -11,6 +11,11 @@ const OPEN_CONSULTATION = "PACK-ITEM-730001";
 const CLOSED_CONSULTATION = "PACK-ITEM-730002";
 const POLICY_ITEM_AT_MINUS_60 = "PACK-ITEM-720001";
 const POLICY_ITEM_AT_MINUS_20 = "PACK-ITEM-720002";
+// F-045 (pack 2.32.0, T035) adds three items to the policy read: the consultation 730004 (published -30, closes +7) and the policy
+// items 720003 (-10) and 720004 (-6). F-037's answer key does not list them; F-045's own key does (policy-watch-answer-key.json).
+const F045_CONSULTATION_AT_MINUS_30 = "PACK-ITEM-730004";
+const F045_POLICY_ITEM_AT_MINUS_10 = "PACK-ITEM-720003";
+const F045_POLICY_ITEM_AT_MINUS_6 = "PACK-ITEM-720004";
 
 let harness: PublicSourcesHarness;
 beforeAll(async () => { harness = await startPublicSources(); });
@@ -41,7 +46,7 @@ describe("T-POL-01 a policy read returns the items published after the position 
     const page = await readPolicyFrom(port, -40);
 
     expect(answerKeyPolicyIds(-40)).toEqual([POLICY_ITEM_AT_MINUS_20]);
-    expect(page.items.map((item) => item.itemId)).toEqual([POLICY_ITEM_AT_MINUS_20]);
+    expect(page.items.map((item) => item.itemId)).toEqual([F045_CONSULTATION_AT_MINUS_30, POLICY_ITEM_AT_MINUS_20, F045_POLICY_ITEM_AT_MINUS_10, F045_POLICY_ITEM_AT_MINUS_6]);
     expect(page.items.map((item) => item.itemId)).not.toContain(POLICY_ITEM_AT_MINUS_60);
     expect(page.hasMore).toBe(false);
   });
@@ -51,8 +56,12 @@ describe("T-POL-01 a policy read returns the items published after the position 
 
     const page = await readPolicyFrom(port, -70);
 
-    expect(page.items.map((item) => item.itemId)).toEqual(answerKeyPolicyIds(-70));
-    expect(page.items).toEqual([policyItemOf(feedsRecord(POLICY_ITEM_AT_MINUS_60)), policyItemOf(feedsRecord(POLICY_ITEM_AT_MINUS_20))]);
+    expect(answerKeyPolicyIds(-70)).toEqual([POLICY_ITEM_AT_MINUS_60, POLICY_ITEM_AT_MINUS_20]);
+    expect(page.items.map((item) => item.itemId)).toEqual([POLICY_ITEM_AT_MINUS_60, F045_CONSULTATION_AT_MINUS_30, POLICY_ITEM_AT_MINUS_20, F045_POLICY_ITEM_AT_MINUS_10, F045_POLICY_ITEM_AT_MINUS_6]);
+    expect(page.items).toEqual([
+      policyItemOf(feedsRecord(POLICY_ITEM_AT_MINUS_60)), consultationAsPolicyItemOf(feedsRecord(F045_CONSULTATION_AT_MINUS_30)), policyItemOf(feedsRecord(POLICY_ITEM_AT_MINUS_20)),
+      policyItemOf(feedsRecord(F045_POLICY_ITEM_AT_MINUS_10)), policyItemOf(feedsRecord(F045_POLICY_ITEM_AT_MINUS_6)),
+    ]);
   });
 
   it("fr_002 the position is inclusive: from exactly -60 days the -60 day item is returned", async () => {
@@ -60,14 +69,15 @@ describe("T-POL-01 a policy read returns the items published after the position 
 
     const page = await readPolicyFrom(port, -60);
 
-    expect(page.items.map((item) => item.itemId)).toEqual([POLICY_ITEM_AT_MINUS_60, POLICY_ITEM_AT_MINUS_20]);
+    expect(page.items.map((item) => item.itemId)).toEqual([POLICY_ITEM_AT_MINUS_60, F045_CONSULTATION_AT_MINUS_30, POLICY_ITEM_AT_MINUS_20, F045_POLICY_ITEM_AT_MINUS_10, F045_POLICY_ITEM_AT_MINUS_6]);
   });
 
   it("fr_002 the next position is the time and id of the last item, for the policy feed with no organisation, and reading from it returns nothing new", async () => {
     const { port } = connectFeeds(harness, harness.newRun("feeds"));
     const first = await readPolicyFrom(port, -40);
 
-    expect(first.nextPosition).toEqual({ feed: "policy_items", since: daysFromT(-20).toISOString(), seenAtSince: [POLICY_ITEM_AT_MINUS_20] });
+    // The last item read is now F-045's 720004 at -6 days (it was 720002 at -20 before F-045).
+    expect(first.nextPosition).toEqual({ feed: "policy_items", since: daysFromT(-6).toISOString(), seenAtSince: [F045_POLICY_ITEM_AT_MINUS_6] });
     expect(first.nextPosition.organisationName).toBeUndefined();
 
     const again = await port.readPolicyItems({ sourceId: FEEDS_SOURCE_ID }, first.nextPosition);
@@ -91,7 +101,8 @@ describe("T-CNS-01 an open read returns only the consultations open now (FR-003,
   it("fr_003 at T only the consultation closing 21 days later is returned, and the one that closed 30 days ago is not", async () => {
     const open = await readOpen();
 
-    expect(open.items.map((consultation) => consultation.itemId)).toEqual([OPEN_CONSULTATION]);
+    // F-045's 730004 opens at -30 and closes at +7, so it is also open at T, after 730001 (opened at -243).
+    expect(open.items.map((consultation) => consultation.itemId)).toEqual([OPEN_CONSULTATION, F045_CONSULTATION_AT_MINUS_30]);
     expect(answerKeyEntry(OPEN_CONSULTATION)?.expectedConnectorResults).toContainEqual(
       expect.objectContaining({ test: "T-CNS-01", expected: expect.stringContaining("open read at T: yes") }));
     expect(answerKeyEntry(CLOSED_CONSULTATION)?.expectedConnectorResults).toContainEqual(

@@ -63,6 +63,8 @@ export interface StartBackendOptions {
   saas?: BackendOptions["saas"];
   /** F-027: CON-10 and the viewer's reporting token, built by the caller. Absent, the dashboard routes answer 503. */
   reports?: BackendOptions["reports"];
+  /** F-045: CON-16 for the receipt reads, built by the caller. Absent, a receipt's status is shown as not checked. */
+  receiptPortal?: BackendOptions["receiptPortal"];
   /** Test only (F-018): `createBackendServer` refuses it outside a simulated test harness. */
   calendarMatchingTestSwitch?: boolean;
   /** Test only (F-025): `createBackendServer` refuses it outside a simulated test harness. */
@@ -140,6 +142,7 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     securityEvents: options.securityEvents,
     saas: options.saas,
     reports: options.reports,
+    receiptPortal: options.receiptPortal,
     calendarMatchingTestSwitch: options.calendarMatchingTestSwitch,
     relationshipClock: options.relationshipClock,
     membership:{ record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },

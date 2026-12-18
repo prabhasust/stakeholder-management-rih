@@ -8,6 +8,11 @@ import type { ChangeHistoryEntry } from "./mapping";
 import { AUDIT_MARK } from "./audit-call-mark";
 
 export type { AuditedChangeHistoryEntry, ChangedValue, ChangeHistoryEntry } from "./mapping";
+// F-045 CR-F045-02: the policy watch read's call context and its three-operation port.
+export {
+  createPolicyWatchCallContext, isPolicyWatchCallContext, POLICY_WATCH_OPERATIONS, type PolicyWatchCallContext, type PolicyWatchStorePort,
+  type StoredReadPosition, type StoredWatchItemKey, type WatchItemWrite,
+} from "./policy-watch-store";
 
 /** Who is calling and with what, for every operation. */
 export interface CallContext {

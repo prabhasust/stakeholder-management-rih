@@ -87,7 +87,8 @@ export function limitWords(setting: SettingShape): string {
     case "day-and-time": return "Choose a day and a time from 00:00 to 23:59, Canberra time.";
     case "fixed-text": return `Enter text of 1 to ${maxLength} characters.`;
     case "on-off": return "Choose On or Off.";
-    case "list": return setting.limits.itemKind === "days"
+    // A list with a fixed set of allowed items (the watch's approved sources) says which ones, in the words of UI-F045-09.
+    case "list": return setting.limits.allowed !== undefined ? SETTING_WORDS.sourceNotApproved : setting.limits.itemKind === "days"
       ? `Enter ${minItems} to ${maxItems} different whole numbers of days, each from ${itemMin} to ${itemMax}.`
       : `Enter ${minItems} to ${maxItems} items, each of ${itemMin} to ${itemMax} characters.`;
   }

@@ -6,8 +6,11 @@
 // A trigger cannot be awaited by the engine (F-043's registry calls it and returns), so each one is tracked here and
 // `settled()` waits for all of them; a failed job is logged by the job itself and never stops the engine.
 import type { IdentityRunState } from "../mocks/identity/identity-run-state";
+import type { ConnectorGrant } from "../mocks/scenario-engine/run-controller";
 import type { JobTriggerRegistry } from "../mocks/scenario-engine/target-map";
 import type { ElevationRecordStore, SecurityEventOutbox } from "../packages/security-domain/src/ports";
+import type { Job } from "../services/background/src/domain/job";
+import type { JobRunner } from "../services/background/src/domain/job-runner";
 import type { InternalPeopleSync } from "../services/bff/src/directory-access/internal-people-sync";
 import type { StartedBackend } from "../services/bff/src/start-backend";
 import type { LocalHubClock } from "./local-hub-clock";
@@ -34,7 +37,37 @@ export interface LocalHub {
 }
 
 /** A job the local landscape adds besides the pick-up's two (F-008's dispatch and reconcile jobs, T047). */
-export type ExtraHubJob = () => Promise<unknown>;
+export type ExtraHubJob = (trigger: HubJobTrigger) => Promise<unknown>;
+
+/** What a tick hands a job: the step's simulated time and the engine run's grants (F-045 CR-F045-06). A job never logs a grant. */
+export interface HubJobTrigger {
+  simulatedTime?: Date;
+  grants?: readonly ConnectorGrant[];
+}
+
+/**
+ * F-045 (FR-017, CR-F045-06): `tick {job: policy-watch-read}` starts the registered watch read job as a run, at the step's simulated time,
+ * with the engine run's grants in its run context. Only a job the runner accepted (the Catalogue lists it) is given a trigger, so a tick for a
+ * job that was refused is "job-not-registered", as for any job nobody registered. The returned handle waits for the runs a tick started.
+ */
+export function registerPolicyWatchTrigger(
+  jobs: JobTriggerRegistry,
+  hub: { clock: Pick<LocalHubClock, "moveTo">; runner: Pick<JobRunner, "start">; job: Job },
+): HubJobs {
+  const running = new Set<Promise<unknown>>();
+  jobs.register(hub.job.jobId, (simulatedTime, grants) => {
+    if (simulatedTime) hub.clock.moveTo(simulatedTime);
+    const started = hub.runner.start(hub.job, {
+      startedBy: "manual", triggeringEventTime: simulatedTime?.toISOString(), simulatedTime: simulatedTime?.toISOString(), grants,
+    }).then((run) => run.done).catch(() => undefined).finally(() => { running.delete(started); });
+    running.add(started);
+  });
+  return {
+    async settled() {
+      while (running.size > 0) await Promise.all([...running]);
+    },
+  };
+}
 
 export function registerHubJobs(
   jobs: JobTriggerRegistry,
@@ -47,10 +80,10 @@ export function registerHubJobs(
 ): HubJobs {
   const running = new Set<Promise<unknown>>();
 
-  const register = (job: string, run: () => Promise<unknown>) => {
-    jobs.register(job, (simulatedTime) => {
+  const register = (job: string, run: ExtraHubJob) => {
+    jobs.register(job, (simulatedTime, grants) => {
       if (simulatedTime) hub.clock.moveTo(simulatedTime);
-      const started = run().catch(() => undefined).finally(() => { running.delete(started); });
+      const started = run({ simulatedTime, grants }).catch(() => undefined).finally(() => { running.delete(started); });
       running.add(started);
     });
   };

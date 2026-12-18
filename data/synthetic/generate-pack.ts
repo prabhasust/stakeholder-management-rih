@@ -84,6 +84,7 @@ import {
   type InteractionInputs, type InteractionPlan, type SeededSourceRecord,
 } from "./interaction-items";
 import { createInteractionAnswerKey, type InteractionAnswerKey } from "./interaction-answer-key";
+import { buildPolicyWatch, type PolicyWatchBuild } from "./policy-watch-build";
 import { PUBLIC_SOURCES_TEMPLATES_PATH, buildPublicSources, type PublicSourcesBuild } from "./public-sources-build";
 import { buildDesignSystem } from "./design-system-items";
 import { createDesignSystemAnswerKey, type DesignSystemAnswerKey } from "./design-system-answer-key";
@@ -193,6 +194,8 @@ export interface BuiltPack {
   families: FamiliesBuild;
   /** F-037 (FR-026): the public feeds and consultation portal answer key, made before the items, and the log of that order. */
   publicSources: Pick<PublicSourcesBuild, "answerKey" | "generationLog">;
+  /** F-045 (FR-018): the policy watch answer key, made before the items, and the log of that order. */
+  policyWatch: Pick<PolicyWatchBuild, "answerKey" | "generationLog">;
 }
 
 /** data/synthetic/generated/design-system-generation-log.json: the answer key is step 1, the items step 2, the sample step 3 (SYN-GEN-03). */
@@ -646,6 +649,16 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       { step: "role-lens-items", order: 2, sha256: hashCanonicalJson(roleLensItems) },
     ],
   };
+  // F-045 (FR-018, FR-019, FR-022): the policy watch cases. The answer key is made first (SYN-KEY-01), from the plan, then the
+  // items. They go last of all, after F-015's role lens items, so no earlier item moves. The plan reads every earlier record
+  // (the register's organisations and people, F-022's issues) and F-037's feed items.
+  const policyWatch = buildPolicyWatch({
+    packVersion: config.packVersion,
+    items: [...itemsBeforeRoleLensInPack, ...roleLensItems],
+    organisations,
+    users: access.seededHubUsers,
+    routeTo: (item) => routeItem(item, routing),
+  });
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -660,7 +673,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
     // F-034's administration items go after F-035's activity items (F-020, F-033 and F-035 merged first), and F-015's role
     // lens items go last of all (F-034 merged first).
-    items: [...itemsBeforeRoleLensInPack, ...roleLensItems],
+    // F-045's policy watch items go after F-015's role lens items, last of all (F-037, F-022 and F-015 merged first).
+    items: [...itemsBeforeRoleLensInPack, ...roleLensItems, ...policyWatch.items],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
@@ -915,7 +929,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey), JSON.stringify(documentKey), JSON.stringify(publicSources.answerKey), JSON.stringify(aiKey), JSON.stringify(capturePrompts), JSON.stringify(migrationKey), ...migrationFiles.map((migrationFile) => migrationFile.text), JSON.stringify(activityKey), JSON.stringify(roleLensKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey), JSON.stringify(documentKey), JSON.stringify(publicSources.answerKey), JSON.stringify(policyWatch.answerKey), JSON.stringify(aiKey), JSON.stringify(capturePrompts), JSON.stringify(migrationKey), ...migrationFiles.map((migrationFile) => migrationFile.text), JSON.stringify(activityKey), JSON.stringify(roleLensKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -960,6 +974,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...documentRecords.map((item) => item.itemId),
       // F-037: the coding agent wrote the fixed templates every public-source title, question and submission text comes from.
       ...publicSources.items.map((item) => item.itemId),
+      // F-045: the coding agent wrote the fixed templates every policy watch title and question comes from.
+      ...policyWatch.items.map((item) => item.itemId),
       // F-033: the coding agent wrote every notes page, workbook and migration file under WVR-002.
       ...migrationItems.map((item) => item.itemId),
       // F-034: the coding agent wrote every reference name, the case titles and the case texts under WVR-002.
@@ -968,6 +984,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...roleLensInventedTextItemIds(roleLensLayout),
     ])), report, simulation, additions,
     publicSources: { answerKey: publicSources.answerKey, generationLog: publicSources.generationLog },
+    policyWatch: { answerKey: policyWatch.answerKey, generationLog: policyWatch.generationLog },
     admin: { answerKey: adminKey, generationLog: adminGenerationLog, preMigrationRecordsSeed: preMigrationSeedOf(recordsSeed, adminItems) },
     capture: { answerKey: captureKey, generationLog: captureGenerationLog },
     aiCapture: { answerKey: aiKey, generationLog: aiGenerationLog, prompts: capturePrompts },
@@ -1268,6 +1285,9 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // F-037 (FR-026, SYN-KEY-01): the public-sources answer key, before the items it describes, and its log.
   file(join(places.answerKeyPath, "public-sources-answer-key.json"), built.publicSources.answerKey);
   file(join(places.outputPath, "public-sources-generation-log.json"), built.publicSources.generationLog);
+  // F-045 (FR-018, SYN-KEY-01): the policy watch answer key, before the items it describes, and its log. Tests read the key; the hub and the mocks never do.
+  file(join(places.answerKeyPath, "policy-watch-answer-key.json"), built.policyWatch.answerKey);
+  file(join(places.outputPath, "policy-watch-generation-log.json"), built.policyWatch.generationLog);
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
   writeFileSync(join(places.outputPath, "name-screen-report.md"), built.report, "utf8");

@@ -132,6 +132,7 @@
       { "itemKey": "risks", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "accountability", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "knowledge-sessions", "roles": ["se_lead", "data_steward"] },
+      { "itemKey": "policy-watch", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "dashboards", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "briefings", "roles": ["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"] },
       { "itemKey": "data-quality", "roles": ["se_lead", "data_steward"] },

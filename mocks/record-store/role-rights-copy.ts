@@ -24,6 +24,9 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_positionversions: "business",
   // F-022 CR-F022-11: the issue-interaction relation. srih_positionreturns is left out on purpose: no signed-in read.
   srih_issueinteractions: "business",
+  // F-045 CR-F045-02: the five watch tables.
+  srih_watchitems: "business", srih_watchitemissues: "business", srih_watchdecisions: "business",
+  srih_watchreceipts: "business", srih_watchreadpositions: "business",
   srih_commitments: "business",
   srih_risks: "business",
   // F-023: without these the role step would be skipped on a risk's history, events and relations.

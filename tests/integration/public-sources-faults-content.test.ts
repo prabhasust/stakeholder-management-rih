@@ -47,14 +47,16 @@ const READS: ReadUnderTest[] = [
   {
     name: "readPolicyItems",
     read: (_run, port) => port.readPolicyItems(ONE_READ, positionOf(port, "policy_items", -250)),
-    // The policy read lists the two policy items and the two consultations that opened by T, oldest first.
-    goodIds: ["PACK-ITEM-730001", "PACK-ITEM-730002", ...answerKeyPolicyIds(-250)],
+    // The policy read lists the two policy items and the two consultations that opened by T, oldest first. F-045 (T035) adds the
+    // consultation 730004 and the policy items 720003 and 720004, which F-037's answer key does not list.
+    goodIds: ["PACK-ITEM-730001", "PACK-ITEM-730002", ...answerKeyPolicyIds(-250), "PACK-ITEM-730004", "PACK-ITEM-720003", "PACK-ITEM-720004"],
     duplicatedId: DUPLICATED_CONSULTATION,
   },
   {
     name: "readOpenConsultations",
     read: (_run, port) => port.readOpenConsultations(ONE_READ),
-    goodIds: ["PACK-ITEM-730001"],
+    // F-045's 730004 opens at -30 and closes at +7, so it is open at T with 730001.
+    goodIds: ["PACK-ITEM-730001", "PACK-ITEM-730004"],
     duplicatedId: DUPLICATED_CONSULTATION,
   },
 ];

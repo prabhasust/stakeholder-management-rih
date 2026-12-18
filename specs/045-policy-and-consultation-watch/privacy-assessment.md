@@ -51,9 +51,10 @@ Treat the Q2 rule as not an automated decision about a person (a person decides 
 
 | Point | Decision | Date |
 |---|---|---|
-| REG-004 / DC-09 applies to the Q2 rule? | | |
-| Data classes of new fields (DEC-F045-18) accepted? | | |
-| P-01 rejection effect acceptable for privacy? | | |
+| REG-004 / DC-09 applies to the Q2 rule? | Considered, not applicable: a person accepts or rejects every link and nothing is scored, ranked, profiled or decided automatically (`DEC-F045-P03-CON16`, point 1) | 2026-12-18 |
+| Data classes of new fields (DEC-F045-18) accepted? | Accepted as proposed (`DEC-F045-P03-CON16`, point 2) | 2026-12-18 |
+| P-01 rejection effect acceptable for privacy? | Accepted: a rejected suggestion hides that person and item pair for every user; the person record is unchanged and can be linked by hand. Reviewed again at G5 (`DEC-F045-P03-CON16`, point 3) | 2026-12-18 |
+| DEC-F045-03 (CON-16 call) confirmed? | Confirmed: CON-16 is called with its own listed identity only after the hub decides the viewer may see the receipt, never with no user present (`DEC-F045-P03-CON16`, point 4) | 2026-12-18 |
 
 ## Sources used
 

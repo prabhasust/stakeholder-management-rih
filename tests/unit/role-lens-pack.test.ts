@@ -10,6 +10,7 @@ import { layoutRoleLens, loadRoleLensInputs, createRoleLensItems, type RoleLensP
 import { loadVolumeParameters, makeVolumePeople, makeVolumeRecords, volumePersonKey, volumeRecordKey } from "../../data/synthetic/role-lens-volume";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { countEntryRun, entriesFor, expectEntriesRun, resetEntryCount, roleLensKey } from "../helpers/role-lens-key";
+import { roleLensItemsAtEnd } from "../support/f015-role-lens-rows";
 import { hubUsers, recordsSeed, rowsOf } from "../support/register-pack";
 
 const PLAN_PATH = "data/synthetic/config/role-lens-plan.json";
@@ -27,7 +28,8 @@ const stepItems = (): PackRow[] => {
     const items = (JSON.parse(readFileSync(PACK_PATH, "utf8")) as { items: PackRow[] }).items;
     const first = items.findIndex((item) => item.itemId === `PACK-ROL-${plan.firstNumber}`);
     expect(first, "the step's placeholder role is in the pack").toBeGreaterThanOrEqual(0);
-    cachedStep = items.slice(first);
+    // F-045 (T035) appends its items after the step's, so the step ends at the first item that is not of its four kinds.
+    cachedStep = roleLensItemsAtEnd(items);
   }
   return cachedStep;
 };

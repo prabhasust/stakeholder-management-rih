@@ -87,6 +87,12 @@ export interface ProblemOptions {
   reason?: string;
   /** F-022: only ever true, and only with the reason `change_in_progress`. */
   discardPossible?: true;
+  /** F-045 (CR-F045-03), `already_decided`: the role of whoever decided, as a role name. Never a person's name. */
+  decidedByRole?: string;
+  /** F-045 (CR-F045-03), `already_decided`: what was decided. */
+  decidedOutcome?: "accepted" | "rejected";
+  /** F-045 (CR-F045-03), `receipt_other_consultation`: the public title of the consultation the receipt belongs to. Never the receipt id. */
+  receiptConsultationTitle?: string;
 }
 
 /**
@@ -109,5 +115,9 @@ export function sendProblem(response: ServerResponse, kind: ProblemKind, request
   // F-022 CR-F022-01 G: a refusal names its reason, and an S&E Lead who may set a hidden Draft aside is told so. Nothing else.
   if (kind === "refused" && options.reason !== undefined) body.reason = options.reason;
   if (kind === "refused" && options.discardPossible === true) body.discardPossible = true;
+  // F-045 CR-F045-03: three optional facts, only with `refused`, as the contract says.
+  if (kind === "refused" && options.decidedByRole !== undefined) body.decidedByRole = options.decidedByRole;
+  if (kind === "refused" && options.decidedOutcome !== undefined) body.decidedOutcome = options.decidedOutcome;
+  if (kind === "refused" && options.receiptConsultationTitle !== undefined) body.receiptConsultationTitle = options.receiptConsultationTitle;
   response.end(JSON.stringify(body));
 }

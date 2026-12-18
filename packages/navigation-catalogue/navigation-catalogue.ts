@@ -51,6 +51,7 @@ export type NavigationItemKey =
   | "admin"
   | "migration"
   | "knowledge-sessions"
+  | "policy-watch"
   | "access-report";
 
 export interface NavigationGroup {
@@ -93,6 +94,8 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "engagement", itemKey: "accountability", title: "Accountability", path: "/accountability", built: true },
   // F-033 (CR-F033-04 part A): the sessions list. A participant reaches their own session from a link, not from here.
   { groupKey: "engagement", itemKey: "knowledge-sessions", title: "Knowledge sessions", path: "/knowledge-sessions", built: true },
+  // F-045 (CR-F045-09, DEC-F045-19): the policy watch list. Not built until T051 builds its screens.
+  { groupKey: "engagement", itemKey: "policy-watch", title: "Policy watch", path: "/policy-watch", built: true },
   { groupKey: "insight", itemKey: "dashboards", title: "Dashboards", path: "/dashboards", built: true },
   { groupKey: "insight", itemKey: "briefings", title: "Briefings", path: "/briefings", built: false },
   { groupKey: "care", itemKey: "data-quality", title: "Data quality", path: "/data-quality", built: false },

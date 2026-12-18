@@ -59,7 +59,8 @@ describe("T-LDG-02 a seeded user lodges by hand and CON-16 reads the receipt (FR
     expect(again.receiptId).toBe(first.receiptId);
     expect(read.status === "success" && read.value.receiptId).toBe(first.receiptId);
     const status = await harness.call(run, "GET", "/status", run.token(TEST_PERSONA_ID));
-    expect((status.body as { counts: { submissions: number } }).counts.submissions).toBe(3);
+    // Three submissions are seeded since F-045 (T035) added 740004; the one lodging makes the fourth.
+    expect((status.body as { counts: { submissions: number } }).counts.submissions).toBe(4);
   });
 
   it("fr_005 another run does not hold the receipt: it is not_found there", async () => {

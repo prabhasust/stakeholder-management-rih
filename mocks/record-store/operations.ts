@@ -19,6 +19,7 @@ import {
 import { judgeCreate, judgeUpdate, refuseClosedTable, refuseReturnReasonRead, withRefusalEntry } from "./position-rules";
 import { checkAccessLogCreate, prepareCreate, prepareReferenceCreate, refuseAccessLogWriter, refuseChange, withRiskRating } from "./record-rules";
 import { refuseDeleteByPrivilege, refuseUpdateByPrivilege, refuseUpdateOfAppendOnly } from "./table-privileges";
+import { judgeWatchWrite, refuseWatchDelete } from "./watch-rules";
 import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, type RecordStore, type StoredRow } from "./store";
 
@@ -291,12 +292,15 @@ function judgeWrite(context: OperationContext, entitySet: string, id: string, bo
   // RS-28a: a user token never writes the AI Suggestion log, whatever the role or the record.
   const logRefusal = refuseUserWriteOfLog(context.store, entitySet, id);
   if (logRefusal) return logRefusal;
-  if (isCreate) return createRecord(context, entitySet, id, body);
+  // RS-46, RS-48, RS-49 (F-045): a user's write to a watch table, and the columns the store sets from the caller.
+  const existing = isCreate ? undefined : findVisibleRow(context, entitySet, id);
+  const watch = judgeWatchWrite(context, entitySet, existing, body, isCreate);
+  if (watch.refusal) return watch.refusal;
+  if (isCreate) return createRecord(context, entitySet, id, watch.body);
   // RS-21 before the row is looked for: no user changes these rows, whether or not they can see one.
   const appendOnly = refuseUpdateOfAppendOnly(entitySet);
   if (appendOnly) return appendOnly;
-  const row = findVisibleRow(context, entitySet, id);
-  return row ? changeRecord(context, row, body) : notFoundReply();
+  return existing ? changeRecord(context, existing, watch.body) : notFoundReply();
 }
 
 /** deleteRecord: kept because the real interface has it; CON-08 never calls it. Audited (FR-028). */
@@ -305,7 +309,7 @@ export function deleteRecord(context: OperationContext, entitySet: string, id: s
   if (closed) return withRefusalEntry(context, entitySet, id, false, closed);
   const logRefusal = refuseUserWriteOfLog(context.store, entitySet, id);
   if (logRefusal) return logRefusal;
-  const unprivileged = refuseDeleteByPrivilege(entitySet);
+  const unprivileged = refuseDeleteByPrivilege(entitySet) ?? refuseWatchDelete(entitySet);
   if (unprivileged) return unprivileged;
   const row = findVisibleRow(context, entitySet, id);
   if (!row) return notFoundReply();

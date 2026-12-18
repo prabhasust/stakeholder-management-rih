@@ -18,6 +18,7 @@ import { registerRegisterPages } from "../../register/register-registrations";
 import { registerRelationshipPages } from "../../relationships/relationship-registrations";
 import { registerCommitmentPages } from "../../commitments/commitment-registrations";
 import { registerMigrationPages } from "../../migration/migration-registrations";
+import { registerPolicyWatchPages, registerPolicyWatchSlots } from "../../policy-watch/policy-watch-registrations";
 // Loaded for what it registers: the `feed` page and the Follow, Mention and Activity-tab parts of the record pages (F-035).
 import "../../activity/activity-registrations";
 import { registerIssuePages } from "../../issues/issue-registrations";
@@ -163,6 +164,11 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-033 (CR-F033-04 part A): the Migration review and Knowledge sessions pages, registered the same way.
   useState(registerMigrationPages);
   useEffect(() => registerMigrationPages(), []);
+  // F-045: the Policy watch list and item pages, registered the same way.
+  useState(registerPolicyWatchPages);
+  useEffect(() => registerPolicyWatchPages(), []);
+  useState(registerPolicyWatchSlots);
+  useEffect(() => registerPolicyWatchSlots(), []);
   // F-034 (CR-07): the admin area and the access-report page, registered the same way.
   useState(registerAdminPages);
   useEffect(() => registerAdminPages(), []);

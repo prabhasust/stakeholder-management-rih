@@ -17,6 +17,10 @@ export interface DoorProblem {
   reason?: string;
   /** F-022, for `refused` with the reason `change_in_progress` only: an S&E Lead may set the hidden draft aside. */
   discardPossible?: true;
+  /** F-045 (CR-F045-03), for `refused` only: who decided (a role name), what was decided, and the title of another consultation. */
+  decidedByRole?: string;
+  decidedOutcome?: "accepted" | "rejected";
+  receiptConsultationTitle?: string;
 }
 
 /** A door that returns one record, or one that returns many (list and search). */

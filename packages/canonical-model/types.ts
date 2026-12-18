@@ -168,6 +168,70 @@ export interface IssueInteraction extends RecordBase {
   interaction?: string;
 }
 
+/** F-045 data-model 1.1: one policy item or consultation found by the policy watch read. Plain text only (FR-015). */
+export interface WatchItem extends RecordBase, Responsible {
+  kind?: "policy_item" | "consultation";
+  sourceId?: string;
+  sourceItemId?: string;
+  title?: string;
+  organisationName?: string;
+  publishedAt?: string;
+  link?: string;
+  opensAt?: string;
+  closesAt?: string;
+  questions?: string[];
+  paperLink?: string;
+  paperTitle?: string;
+  paperPublishedAt?: string;
+  lastSeenAt?: string;
+}
+
+/** F-045 data-model 1.2: a watch link to an issue. Removal archives the row (US2-6). */
+export interface WatchItemIssue extends RecordBase {
+  watchItem?: string;
+  issue?: string;
+  linkSource?: "suggestion" | "by_hand";
+  linkedBy?: string;
+  linkedOn?: string;
+  removedBy?: string;
+  removedOn?: string;
+}
+
+/** F-045 data-model 1.4: the outcome of one link suggestion. One row per watch item and target; never changed. */
+export interface WatchDecision extends RecordBase {
+  watchItem?: string;
+  targetKind?: "person" | "issue";
+  target?: string;
+  outcome?: "accepted" | "rejected";
+  decidedBy?: string;
+  decidedOn?: string;
+  link?: string;
+}
+
+/** F-045 data-model 1.5: a submission receipt as shown on a consultation watch item. */
+export interface WatchReceipt extends RecordBase {
+  watchItem?: string;
+  receiptId?: string;
+  lodgedAt?: string;
+  status?: "received" | "under_review" | "closed";
+  lastCheckedAt?: string;
+  recordedBy?: string;
+  recordedOn?: string;
+  statusStoredBy?: string;
+}
+
+/** F-045 data-model 1.6: where the policy watch read stopped, and how the last read went. */
+export interface WatchReadPosition extends RecordBase {
+  sourceId?: string;
+  feed?: "policy_items";
+  since?: string;
+  seenAtSince?: string[];
+  lastSuccessAt?: string;
+  lastAttemptAt?: string;
+  lastOutcome?: "succeeded" | "failed";
+  lastFailureCategory?: string;
+}
+
 /** F-022 CR-F022-11: the audited record of one return; no signed-in user reads it. */
 export interface PositionReturn extends RecordBase {
   position?: string;
@@ -751,6 +815,11 @@ export interface TableTypes {
   position: Position;
   "position-version": PositionVersion;
   "issue-interaction": IssueInteraction;
+  "watch-item": WatchItem;
+  "watch-item-issue": WatchItemIssue;
+  "watch-decision": WatchDecision;
+  "watch-receipt": WatchReceipt;
+  "watch-read-position": WatchReadPosition;
   "position-return": PositionReturn;
   commitment: Commitment;
   "commitment-history": CommitmentHistory;
@@ -819,6 +888,8 @@ export const TABLE_NAMES = [
   "activity", "follow", "mention", "noted-mark",
   // F-022 CR-F022-11: the many-to-many relation between an issue and an interaction.
   "issue-interaction",
+  // F-045 CR-F045-02: the five tables of the policy and consultation watch.
+  "watch-item", "watch-item-issue", "watch-decision", "watch-receipt", "watch-read-position",
 ] as const satisfies readonly TableName[];
 
 /**
@@ -873,6 +944,11 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate", "audience", "retiredBy", "retiredOn"]),
   "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "proposedTitle", "proposedType", "proposedIssue", "status", "locked", "authors", "audience", "submittedBy", "submittedOn", "submittedFingerprint", "submissionNumber", "approvedBy", "approvedOn", "returnComment", "returnedBy", "returnedOn", "returnKind", "discardedBy", "discardedOn"]),
   "issue-interaction": fieldsOf<IssueInteraction>()([...BASE_FIELDS, "issue", "interaction"]),
+  "watch-item": fieldsOf<WatchItem>()([...BASE_FIELDS, "responsiblePerson", "kind", "sourceId", "sourceItemId", "title", "organisationName", "publishedAt", "link", "opensAt", "closesAt", "questions", "paperLink", "paperTitle", "paperPublishedAt", "lastSeenAt"]),
+  "watch-item-issue": fieldsOf<WatchItemIssue>()([...BASE_FIELDS, "watchItem", "issue", "linkSource", "linkedBy", "linkedOn", "removedBy", "removedOn"]),
+  "watch-decision": fieldsOf<WatchDecision>()([...BASE_FIELDS, "watchItem", "targetKind", "target", "outcome", "decidedBy", "decidedOn", "link"]),
+  "watch-receipt": fieldsOf<WatchReceipt>()([...BASE_FIELDS, "watchItem", "receiptId", "lodgedAt", "status", "lastCheckedAt", "recordedBy", "recordedOn", "statusStoredBy"]),
+  "watch-read-position": fieldsOf<WatchReadPosition>()([...BASE_FIELDS, "sourceId", "feed", "since", "seenAtSince", "lastSuccessAt", "lastAttemptAt", "lastOutcome", "lastFailureCategory"]),
   "position-return": fieldsOf<PositionReturn>()([...BASE_FIELDS, "position", "positionVersion", "submissionNumber", "returnKind", "comment", "returnedBy", "returnedOn"]),
   commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction", "removal", "dueDateSetOn", "closedBy", "closedOn"]),
   "commitment-history": fieldsOf<CommitmentHistory>()([...BASE_FIELDS, "commitment", "field", "fromValue", "toValue", "closureNote", "actedBy", "actedOn"]),

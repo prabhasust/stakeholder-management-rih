@@ -1,0 +1,20 @@
+{
+  "$id": "srih:canonical/watch-read-position",
+  "title": "Watch read position (where the policy watch read stopped, and how the last read went; F-045 data-model 1.6)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_watchreadposition",
+  "x-scope-rule": "own",
+  "x-includes": ["common"],
+  "x-required-on-create": ["sourceId", "feed", "lastAttemptAt", "lastOutcome", "scope", "sensitivity"],
+  "properties": {
+    "sourceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9-]+$", "x-data-class": "general" },
+    "feed": { "type": "string", "enum": ["policy_items"], "x-data-class": "general" },
+    "since": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "seenAtSince": { "type": "array", "maxItems": 201, "items": { "type": "string", "minLength": 1, "maxLength": 100 }, "x-data-class": "general" },
+    "lastSuccessAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "lastAttemptAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "lastOutcome": { "type": "string", "enum": ["succeeded", "failed"], "x-data-class": "general" },
+    "lastFailureCategory": { "type": "string", "maxLength": 64, "x-data-class": "general" }
+  }
+}

@@ -24,7 +24,21 @@ interface Templates {
   submissionTexts: string[];
 }
 
-const templates = (): Templates => JSON.parse(readFileSync(TEMPLATES_PATH, "utf8")) as Templates;
+// F-045 (T035): items 720003, 720004, 730004 and 740004 take their texts from F-045's own fixed template file, so a text is
+// from the templates when it matches this feature's file or F-045's. Each text must still match one template, as before.
+const POLICY_WATCH_TEMPLATES_PATH = "data/synthetic/content/policy-watch-templates.json";
+
+const templates = (): Templates => {
+  const own = JSON.parse(readFileSync(TEMPLATES_PATH, "utf8")) as Templates;
+  const policyWatch = JSON.parse(readFileSync(POLICY_WATCH_TEMPLATES_PATH, "utf8")) as Templates;
+  return {
+    policyItemTitles: [...own.policyItemTitles, ...policyWatch.policyItemTitles],
+    consultationTitles: [...own.consultationTitles, ...policyWatch.consultationTitles],
+    questions: [...own.questions, ...policyWatch.questions],
+    paperTitles: [...own.paperTitles, ...policyWatch.paperTitles],
+    submissionTexts: [...own.submissionTexts, ...policyWatch.submissionTexts],
+  };
+};
 
 /** A template with each `{placeholder}` turned into "anything", so a filled-in text can be matched back to it. */
 function matcherOf(template: string): RegExp {

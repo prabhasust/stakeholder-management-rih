@@ -472,7 +472,8 @@ export class ScenarioRun {
     const testOnly = this.targetProfile === "test-only-target";
     const jobs = testOnly ? this.environment.testOnlyTarget.jobs : this.environment.localJobs;
     // An unregistered job is only found out now, at play time (CHK029).
-    if (!jobs.trigger(prepared.step.job ?? "", new Date(prepared.simulatedMs))) return { outcome: "target-not-present", reason: "job-not-registered" };
+    // The run's grants go to the job in process only (F-045 CR-F045-06); nothing here writes them to the log.
+    if (!jobs.trigger(prepared.step.job ?? "", new Date(prepared.simulatedMs), this.connectorAccess())) return { outcome: "target-not-present", reason: "job-not-registered" };
     if (testOnly) this.environment.testOnlyTarget.record(event);
     return { outcome: "played" };
   }

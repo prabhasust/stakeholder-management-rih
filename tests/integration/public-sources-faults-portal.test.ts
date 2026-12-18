@@ -122,8 +122,8 @@ describe("T-FLT-06 the receipt read meets each fault mode as the feeds reads do 
     const status = await harness.call(run, "GET", "/status", run.token(TEST_PERSONA_ID));
 
     expect(lodged.status).toBe(201);
-    // Two submissions are seeded (740001 and 740002); the lodging makes the third, not a third and a fourth.
-    expect((status.body as { counts: { submissions: number } }).counts.submissions).toBe(3);
+    // Three submissions are seeded (740001, 740002 and F-045's 740004); the lodging makes the fourth, not a fourth and a fifth.
+    expect((status.body as { counts: { submissions: number } }).counts.submissions).toBe(4);
     harness.setFault(run, "none");
     const { port } = await connectPortal(harness, run);
     const receiptId = (lodged.body as { receiptId: string }).receiptId;

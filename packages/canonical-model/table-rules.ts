@@ -46,6 +46,13 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "position-version": { kind: "child-of", parentField: "position", parentTables: ["position"] },
   "issue-interaction": { kind: "pair-stricter", firstField: "issue", secondField: "interaction" },
   "position-return": { kind: "child-of", parentField: "position", parentTables: ["position"] },
+  // F-045 CR-F045-02: a watch item and the read position take scope and sensitivity from settings at create (FR-005); the
+  // two pair tables take the stricter of their two ends, and a receipt follows its watch item.
+  "watch-item": { kind: "no-parent" },
+  "watch-read-position": { kind: "no-parent" },
+  "watch-item-issue": { kind: "pair-stricter", firstField: "watchItem", secondField: "issue" },
+  "watch-decision": { kind: "pair-stricter", firstField: "watchItem", secondField: "target" },
+  "watch-receipt": { kind: "child-of", parentField: "watchItem", parentTables: ["watch-item"] },
   commitment: { kind: "no-parent" },
   "commitment-history": { kind: "child-of", parentField: "commitment", parentTables: ["commitment"] },
   // F-035: each row names its record by a table and an id, so the parent is one of four tables (the mock reads both columns).

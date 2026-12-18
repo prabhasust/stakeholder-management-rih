@@ -8,6 +8,7 @@ import { MaskedValue } from "../../shared/components/MaskedValue";
 import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { NotFoundRecord } from "../../shared/records/NotFoundRecord";
 import { RecordActions, TitleRow } from "../../shared/records/RecordHeader";
+import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
 import { formatDate } from "../../shared/format/date-time";
 import { Card } from "../../shared/theme-components/Card";
 import { ApprovedMark } from "../message-library/ApprovedMark";
@@ -69,7 +70,8 @@ function NotLinked({ issue, onSaved }: { issue: IssueView; onSaved: (issue: Issu
   );
 }
 
-function IssueContent({ issue, onSaved }: { issue: IssueView; onSaved: (issue: IssueView) => void }) {
+/** Exported so the page's slots can be tested without a read of the issue. */
+export function IssueContent({ issue, onSaved }: { issue: IssueView; onSaved: (issue: IssueView) => void }) {
   const client = useIssuesClient();
   const write = useLibraryWrite();
   const [linking, setLinking] = useState(false);
@@ -135,6 +137,8 @@ function IssueContent({ issue, onSaved }: { issue: IssueView; onSaved: (issue: I
               </ul>
             )}
           </Card>
+          {/* Sections other features register for issue pages (F-045 CR-F045-04), after the fixed cards; none registered, none drawn. */}
+          {recordPageSlotsOf("srih_issue").summarySections?.({ id: issue.id })}
         </div>
       </div>
       {linking && <LinkDialog issue={issue} onClose={() => setLinking(false)} onSaved={(saved) => { setLinking(false); onSaved(saved); }} />}

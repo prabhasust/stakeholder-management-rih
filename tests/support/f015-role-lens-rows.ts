@@ -27,14 +27,17 @@ export function firstRoleLensIndex(items: readonly Item[]): number {
   return items.findIndex((item) => item.itemId === `PACK-ROL-${firstNumber}`);
 }
 
-/** F-015's items at the end of `items`, checked to be of its four kinds. Throws when there are none or a stranger follows them. */
+/**
+ * F-015's items in `items`: the run from its placeholder role to the first item that is not of its four kinds. Throws when there
+ * are none. F-045 (T035) appends its own items after F-015's, starting with PACK-ITEM-720003, and its four links PACK-LNK-80001 to
+ * 80004 match the id pattern, so the run stops at the first stranger and what follows it is F-045's, not F-015's.
+ */
 export function roleLensItemsAtEnd<T extends Item>(items: readonly T[]): T[] {
   const start = firstRoleLensIndex(items);
   if (start < 0) throw new Error("f015-role-lens-rows: the list holds no role lens items");
-  const added = items.slice(start);
-  const stranger = added.find((item) => !ROLE_LENS_ITEM_ID.test(item.itemId));
-  if (stranger !== undefined) throw new Error(`f015-role-lens-rows: ${stranger.itemId} follows the role lens items`);
-  return added;
+  const fromStart = items.slice(start);
+  const firstStranger = fromStart.findIndex((item) => !ROLE_LENS_ITEM_ID.test(item.itemId));
+  return firstStranger < 0 ? fromStart : fromStart.slice(0, firstStranger);
 }
 
 let itemIds: ReadonlySet<string> | undefined;

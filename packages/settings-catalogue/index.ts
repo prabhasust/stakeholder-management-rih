@@ -7,6 +7,7 @@ import type { SettingDefinition } from "./kinds";
 import { LISTS_AND_AI_DEFINITIONS } from "./definitions/lists-and-ai";
 import { MEASURE_TARGET_DEFINITIONS } from "./definitions/measure-targets";
 import { NOTIFICATION_DEFINITIONS } from "./definitions/notifications";
+import { POLICY_WATCH_DEFINITIONS } from "./definitions/policy-watch";
 import { REVIEW_DEFINITIONS } from "./definitions/review";
 
 export * from "./kinds";
@@ -16,6 +17,7 @@ const isAccessKey = (key: string): boolean => (ACCESS_SETTING_KEYS as readonly s
 /** Every definition, in the order the admin area lists them. A later definition is added to the end. */
 export const SETTING_DEFINITIONS: SettingDefinition[] = [
   ...REVIEW_DEFINITIONS, ...NOTIFICATION_DEFINITIONS, ...MEASURE_TARGET_DEFINITIONS, ...LISTS_AND_AI_DEFINITIONS,
+  ...POLICY_WATCH_DEFINITIONS,
 ];
 
 export const definitionOf = (key: string): SettingDefinition | undefined => SETTING_DEFINITIONS.find((definition) => definition.key === key);

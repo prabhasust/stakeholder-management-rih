@@ -9,7 +9,7 @@
   "x-required-on-create": ["person", "artefact", "role", "roleSource"],
   "properties": {
     "person": { "type": "string", "format": "uuid", "x-data-class": "general" },
-    "artefact": { "type": "string", "format": "uuid", "x-data-class": "general", "x-artefact-tables": ["srih_interaction", "srih_issue", "srih_position", "srih_commitment", "srih_risk", "srih_document"] },
+    "artefact": { "type": "string", "format": "uuid", "x-data-class": "general", "x-artefact-tables": ["srih_interaction", "srih_issue", "srih_position", "srih_commitment", "srih_risk", "srih_document", "srih_watchitem"] },
     "linkType": { "type": "string", "maxLength": 100, "x-data-class": "general" },
     "role": { "type": "string", "format": "uuid", "x-data-class": "general" },
     "roleSource": { "type": "string", "enum": ["user", "ai-confirmed"], "x-data-class": "general" },

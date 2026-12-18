@@ -2,6 +2,7 @@
 // the profile is chosen when the run starts.
 import { resolveAction, targetFor } from "./event-catalogue";
 import { findUserAction } from "./user-actions";
+import type { ConnectorGrant } from "./run-controller";
 import type { ScenarioStep, TargetProfile } from "./types";
 
 export type Route =
@@ -31,15 +32,19 @@ export function seedForSystem(systemId: string): string {
   return systemId === "test-only-target" ? "sim-test-only-target" : systemId.toLowerCase();
 }
 
+/** What runs when a `tick` names a job. The grants are credentials: a trigger never logs or returns them. */
+export type JobTrigger = (simulatedTime?: Date, grants?: readonly ConnectorGrant[]) => void;
+
 /** Scheduled jobs a `tick` can trigger. A feature that owns a job registers it; an unregistered job is "target not present". */
 export class JobTriggerRegistry {
-  private readonly jobs = new Map<string, (simulatedTime?: Date) => void>();
+  private readonly jobs = new Map<string, JobTrigger>();
 
   /**
    * F-009 (R-08): a trigger may take the tick step's simulated time, so a job that runs on the hub clock (the
-   * directory pick-up) runs at the scenario's time. Triggers that ignore it are unchanged.
+   * directory pick-up) runs at the scenario's time. F-045 (CR-F045-06): it may also take the run's connector grants, so a job
+   * reads the mocks this run made. Triggers that ignore either are unchanged.
    */
-  public register(job: string, trigger: (simulatedTime?: Date) => void = () => undefined): void {
+  public register(job: string, trigger: JobTrigger = () => undefined): void {
     this.jobs.set(job, trigger);
   }
 
@@ -48,10 +53,10 @@ export class JobTriggerRegistry {
   }
 
   /** Runs the job; false when nothing registered it. */
-  public trigger(job: string, simulatedTime?: Date): boolean {
+  public trigger(job: string, simulatedTime?: Date, grants?: readonly ConnectorGrant[]): boolean {
     const trigger = this.jobs.get(job);
     if (!trigger) return false;
-    trigger(simulatedTime);
+    trigger(simulatedTime, grants);
     return true;
   }
 }

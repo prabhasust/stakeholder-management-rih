@@ -46,6 +46,8 @@ const USER_LOOKUPS = [
   "startedBy", "signedOffBy", "stewardActionBy", "spotCheckBy", "decidedBy",
   // F-022 CR-F022-02, CR-F022-11: who retired a position, returned a version, or discarded one.
   "retiredBy", "returnedBy", "discardedBy",
+  // F-045 CR-F045-02: who made or removed a watch link, decided a suggestion, recorded a receipt or stored its status.
+  "linkedBy", "removedBy", "recordedBy", "statusStoredBy",
 ];
 const LOOKUP_TARGETS: Record<string, string> = {
   group: "srih_stakeholdergroups", parentGroup: "srih_stakeholdergroups", parentOrganisation: "accounts",
@@ -58,6 +60,9 @@ const LOOKUP_TARGETS: Record<string, string> = {
   proposedIssue: "srih_issues", positionVersion: "srih_positionversions",
   // F-015 CR-F015-03 A: the person a role suggestion is about.
   suggestedPerson: "contacts",
+  // F-045: the watch item a link, decision or receipt is about. (`target` and `link` of a decision are plain ids: they name
+  // a person or issue, and a person link or watch link, by `targetKind`.)
+  watchItem: "srih_watchitems",
 };
 // A polymorphic lookup says which table it points at, as `<table>:<id>`.
 const POLYMORPHIC_LOOKUPS = ["artefact", "stakeholder"];
@@ -252,7 +257,11 @@ export const POSITION_ACTIONS = {
  * The tables whose rules (RS-38 to RS-44 in the mock; the plan's RS-20 to RS-26) exist in the records mock only. Outside simulated
  * mode every port operation on one of them is `unavailable` with no store call (record-store-delta.md section 4, P18, IA-19).
  */
-const SIMULATED_ONLY_TABLES: readonly TableName[] = ["position", "position-version", "position-return", "issue-interaction"];
+const SIMULATED_ONLY_TABLES: readonly TableName[] = [
+  "position", "position-version", "position-return", "issue-interaction",
+  // F-045 CR-F045-02 (DEC-F005-02): the five watch tables exist in the records mock only until the real solution holds them.
+  "watch-item", "watch-item-issue", "watch-decision", "watch-receipt", "watch-read-position",
+];
 
 export function isSimulatedOnlyTable(table: unknown): boolean {
   return SIMULATED_ONLY_TABLES.includes(table as TableName);

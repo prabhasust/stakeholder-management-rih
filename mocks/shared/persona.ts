@@ -87,6 +87,14 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
+  // F-045 (RS-W1 to RS-W6, CR-F045-02, ADR-F045-01): the policy watch read, a listed least-permission service identity. It
+  // reads and writes watch items and its own read position, and nothing else.
+  {
+    personaId: "MOCK-RECORDS-POLICY-WATCH-PERSONA",
+    scope: ["watch-items:write", "watch-read-position:write"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
   // F-020 (RS-28, DEC-F020-02): the AI Suggestion log writer. It creates log rows and sets each row's outcome once, and does
   // nothing else; a user token never writes the log. Its connector side is built at T035 and T047.
   {
@@ -114,6 +122,9 @@ export const RECORDS_AUDIT_PERSONA_ID = "MOCK-RECORDS-AUDIT-PERSONA";
 
 /** The persona id of the commitment reminder check against the records mock (F-021, `records-reminder-check`, RS-23). */
 export const RECORDS_REMINDER_CHECK_PERSONA_ID = "MOCK-RECORDS-REMINDER-CHECK-PERSONA";
+
+/** The persona id of the policy watch read against the records mock (F-045, `policy-watch-read`, RS-W1). */
+export const RECORDS_POLICY_WATCH_PERSONA_ID = "MOCK-RECORDS-POLICY-WATCH-PERSONA";
 
 /** The persona id of the AI Suggestion log writer against the records mock (F-020, `ai-suggestion-log-writer`, RS-28). */
 export const RECORDS_AI_LOG_WRITER_PERSONA_ID = "MOCK-RECORDS-AI-LOG-WRITER-PERSONA";
