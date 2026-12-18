@@ -50,7 +50,7 @@ export interface components {
     schemas: {
         Problem: {
             /** @enum {string} */
-            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type" | "urn:srih:problem:privacy_sign_off_required" | "urn:srih:problem:refused";
+            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type";
             title: string;
             status: number;
             detail?: string;
@@ -58,10 +58,6 @@ export interface components {
             requestId: string;
             /** @description The name (never the value) of the parameter, body property or record field at fault (400 and 422 only). */
             field?: string;
-            /** @enum {string} */
-            reason?: "own_draft" | "not_named_approver" | "approver_not_eligible" | "approver_is_self" | "approver_still_eligible" | "content_changed" | "stale_submission" | "version_open" | "version_in_review" | "version_locked" | "change_in_progress" | "not_retirable" | "retired" | "role_side_mismatch" | "new_version_needed";
-            /** @constant */
-            discardPossible?: true;
         };
         /** Format: date */
         Date: string;
@@ -175,7 +171,7 @@ export interface components {
             sentiment?: ("positive" | "neutral" | "negative") | null;
             commitments?: components["schemas"]["AcceptedCommitment"][];
         };
-        /** @description Added to F-019's AiFieldModeChange as the optional property privacySignOff (CR-F020-02; data-model section 8, SM-02). Accepted only for capture-item sentiment, and only in a simulation environment, where it is recorded and not checked against any register (SM-02). Outside simulation Suggest is refused with 422 privacy_sign_off_required whatever this holds. In simulation the sign-off is optional; when sent, every part must be present and non-empty (at most 200 characters, date a real calendar date) or the answer is 400 with field privacySignOff. A sign-off on any other field, or with mode off, is also 400. The three parts are kept on the field-mode row and are not returned in the AiFieldMode reply. The settings-change entry carries the reference in its detail as action=sign_off_ref:<reference> (any character outside letters, digits and the underscore, full stop, colon and hyphen becomes an underscore, and the reference is cut to 51 characters) because F-006's detail keys are fixed (T057). */
+        /** @description Added to F-019's AiFieldModeChange as the optional property privacySignOff (CR-F020-02; data-model section 8, SM-02). Accepted only for capture-item sentiment, and only in a simulation environment, where it is recorded and not checked against any register (SM-02). Outside simulation Suggest is refused with 422 privacy_sign_off_required whatever this holds. */
         PrivacySignOff: {
             signer: string;
             date: components["schemas"]["Date"];
