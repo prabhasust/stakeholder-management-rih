@@ -692,7 +692,13 @@ for the owner to sign before phase 1 (spec Q9).
 
 ## 19. Phase 6: from an intent file to pull requests ready for review (for G3)
 
-**Ready for review (G3).** The owner approved phase 6's spec on 18 Dec 2026 (G2): "Approve it". The requirements are spec SC-11 to SC-14, US-13 and FR-64 to FR-77. Open questions Q15 to Q21 are marked where the plan waits on them. Nothing is built.
+**Approved (G3).** The owner approved phase 6's spec on 18 Dec 2026 (G2): "Approve it". The owner approved this plan on 18 Dec 2026 (G3): "Approve the plan".
+
+- **The requirements** are spec SC-11 to SC-14, US-13 and FR-64 to FR-77.
+- **The decisions:** D17 to D19 stand as proposed. ADR-SDDC-17 is accepted with this plan, and Q15 is answered: option B, `sdd-cloud land` (D18).
+- **Not covered by the approval:** DR1, the driver change, waits for the owner's own OK, which is the rule for any edit to `tools/sdd.py`.
+- **Still open:** Q16 to Q21, marked where the tasks wait on them.
+- **The tasks** are T112 to T134 in `tasks.md`. Nothing is built.
 
 ### 19.1 The flow
 

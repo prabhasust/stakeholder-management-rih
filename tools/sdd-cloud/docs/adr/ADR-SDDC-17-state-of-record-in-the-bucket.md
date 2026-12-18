@@ -1,6 +1,6 @@
 # ADR-SDDC-17 — The bucket keeps the driver's state of record for phase 6
 
-- **Status:** Proposed, 18 Dec 2026, for the owner's signature with the phase 6 plan (G3).
+- **Status:** Accepted, 18 Dec 2026, with the phase 6 plan (G3), by the product owner: "Approve the plan".
 - **Plan decision:** D17
 - **Requirements driving it:** FR-70, FR-71, FR-72, FR-73; SC-11, SC-05
 - **Context:**
@@ -17,7 +17,7 @@
     - **Cons:** every driver command on the laptop would depend on the bucket. That is a large change to the driver, which is human-owned (`tools/sdd.py`).
   - **C. Commit the state to a git branch** that both sides push and fetch.
     - **Cons:** the cloud would need push rights. Pushing is not delegated (DLG-001).
-- **Decision (PROPOSAL):** A.
+- **Decision:** A.
 - **Consequences:**
   - **Snapshot and base agree or nothing starts:** the cloud refuses to start anything when the snapshot's commit is not the commit `base/latest.json` names. `status` says to run `sdd-cloud sync-base`.
   - **A feature the cloud starts gets a lease before anything else.** Every sdd-cloud command on the laptop copies new leases into `.sdd/cloud/leases/`, so the driver shows the feature as `cloud` (adapter A3, A4) and refuses to start it locally.

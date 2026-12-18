@@ -1,6 +1,6 @@
 # Phase 6: from an intent file to pull requests ready for review, in the cloud
 
-**Ready for review (G3).** The owner approved this spec in this session's chat on 18 Dec 2026 (G2): "Approve it". Its requirements are now in `spec.md` (SC-11 to SC-14, FR-64 to FR-77, Q15 to Q21), and the plan is `plan.md` section 19, for the owner's G3. Nothing is built. Tasks go into `tasks.md` only after the plan's OK.
+**Approved (G2 and G3).** The owner approved this spec in this session's chat on 18 Dec 2026 (G2): "Approve it". The owner approved the plan (`plan.md` section 19) the same day (G3): "Approve the plan". The tasks are T112 to T134 in `tasks.md`. Its requirements are now in `spec.md` (SC-11 to SC-14, FR-64 to FR-77, Q15 to Q21), and the plan is `plan.md` section 19, for the owner's G3. Nothing is built. Tasks go into `tasks.md` only after the plan's OK.
 
 - **Renumbered on 18 Dec 2026, after the owner's G2:** the open questions were Q14 to Q20 in the draft (commit `e6cc15efb7`). `spec.md` already had a Q14 (the browser for end-to-end tests), so they are Q15 to Q21. Nothing else changed.
 - **The open questions stay open.** The approval covers the requirements and the PROPOSAL in Q15 (option B), which the plan follows until the owner says otherwise. The plan marks each place that waits on an answer.
