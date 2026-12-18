@@ -1,0 +1,12 @@
+gate: G4
+feature: 045-policy-and-consultation-watch
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-18"
+conditions: []
+artifacts:
+  - path: specs/045-policy-and-consultation-watch/tasks.md
+    sha256: "82f2c66d022a5cb1c5b04d0e312a1da14631f66e5479c13e71b4bdfd8f11e662"
+notes: "<your comment>"
