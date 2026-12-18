@@ -39,7 +39,7 @@ from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_reposito
 from sdd_cloud.config import DEFAULT_SLOTS                                         # noqa: E402
 from sdd_cloud.coordinate import write_draft                                       # noqa: E402
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
-from sdd_cloud.delegated import decide_in_cloud                                   # noqa: E402
+from sdd_cloud.delegated import decide_in_cloud, use_owner_calendar               # noqa: E402
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
 from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gate_suite import run_task                                         # noqa: E402
@@ -57,6 +57,7 @@ from sdd_cloud.progress import StageWatch, intervals_from, withdraw_progress    
 from sdd_cloud.redact import (Finding, ScanError, credential_values, redact_fields, redact_file,  # noqa: E402
                               redact_text, scan_archive, scan_commits, scan_config)
 from sdd_cloud.repositories import open_job_store, registered_repositories, repository_store  # noqa: E402
+from sdd_cloud.starter import start_pass                                          # noqa: E402
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 from sdd_cloud.stop_watch import PersonNeeded, StopWatch                          # noqa: E402
 
@@ -94,7 +95,8 @@ class AnotherExecution(Exception):
 def main() -> int:
     """The job kind comes from SDD_JOB_KIND: `step` (the default) runs one stage, `dispatch` starts
     queued runs, `nightly` runs the nightly suite on the newest base (plan section 12), `coordinate`
-    drafts a gate decision, and `gate-suite` runs one task's part of a feature's gate suite (FR-59)."""
+    drafts a gate decision, `gate-suite` runs one task's part of a feature's gate suite (FR-59), and
+    `start` starts what is ready while `auto_start` is on (phase 6, FR-71)."""
     # Each line reaches Cloud Logging when it is printed. Python otherwise holds a job's output back
     # until the process ends, because it is not a terminal (T036: F-021's implement showed nothing).
     sys.stdout.reconfigure(line_buffering=True)
@@ -108,7 +110,20 @@ def main() -> int:
         return coordinate_job()
     if kind == "gate-suite":
         return gate_suite_job()
+    if kind == "start":
+        return start_job()
     return step_job()
+
+
+def start_job() -> int:
+    """The starter (starter.py), which the dispatcher starts while `auto_start` is on (phase 6,
+    FR-71). A refusal is a result and exits 0; only a fault of the job itself exits 1, for Cloud
+    Run's one retry, which takes over this execution's lock."""
+    work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    use_owner_calendar()   # DLG-001 expires on a day in the owner's calendar, as for a delegated decision
+    report = start_pass(open_job_store(), work, os.environ.get("CLOUD_RUN_EXECUTION", "local"))
+    print(f"sdd-cloud start:\n{report.text()}")
+    return 0
 
 
 def gate_suite_job() -> int:
@@ -173,7 +188,8 @@ def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
     except NotFound:
         settings = {}
     report = dispatch(store, runner, settings.get("slots") or DEFAULT_SLOTS, now=now,
-                      coordinate_features=settings.get("coordinate") or []).text()
+                      coordinate_features=settings.get("coordinate") or [],
+                      auto_start=settings.get("auto_start")).text()
     print("sdd-cloud dispatch:")
     print(report)
     return report

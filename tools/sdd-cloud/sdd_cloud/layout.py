@@ -58,6 +58,9 @@ def dispatch_settings_key() -> str:
 BASE_LATEST_KEY = "base/latest.json"
 # Phase 6, FR-70 (ADR-SDDC-17): the laptop's driver state, and which snapshot is the newest.
 STATE_LATEST_KEY = "state/latest.json"
+# Phase 6, SC-14: one starter at a time; FR-72: what its newest pass started, and why not the rest.
+STARTER_LOCK_KEY = "starter/lock.json"
+STARTER_REPORT_KEY = "starter/latest.json"
 
 
 def base_bundle_key(commit: str) -> str:
