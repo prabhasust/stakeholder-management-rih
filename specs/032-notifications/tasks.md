@@ -1,0 +1,369 @@
+# Tasks: Notifications (F-032)
+
+**Input**: `specs/032-notifications/` — `plan.md` (G3 approved), `spec.md` (G2 approved `38f05b030ac2`), `data-model.md`, `contracts/`, `test-strategy.md`, `change-requests.md`, `research.md`, `quickstart.md`.
+**Feature number for scripts**: `032` (`check_traceability.py --feature 032`). Backlog id F-032, branch `sdd/F-032`.
+**Commit rule**: one task per commit, message `T### [FR-###] short summary`. Tick a box only when its commit exists. The implementer changes this file only to tick boxes; anything else goes in `specs/032-notifications/implementation-notes.md`.
+
+## Format
+
+`- [ ] T### [P] [US#] [IDs] Description — file path (test id)`
+
+- `[P]` = can run in parallel with other `[P]` tasks of the same block (different files, no unfinished dependency).
+- `[US#]` = user story of `spec.md` (US1 reminders, US2 position approval, US3 risk escalation, US4 owner change and capture summary, US5 access and content, US6 list and choices, US7 connector and job, US8 Teams mock and seed, US9 answer key, US10 modes and safety). Setup, Foundational and Polish tasks carry no story label.
+- Test ids (`T-REM-01` and so on) are those of `test-strategy.md`. **Every test task comes before the task that implements it.** A test task writes the test, runs it, and records the failing run (command and the failure seen) in `implementation-notes.md` as **Observed** evidence. Only then does the build task follow. Each test asserts what a caller observes: a response, a refusal, a count or a value, never "the function exists".
+- Test data comes from the pack (2.32.0) and its answer key. A seeded-data test takes expected results from the answer key, counts the cases it ran, and fails when the count is 0.
+- Commands (existing, none added): `npm run build`, `npm run lint`, `npm run type-check`, `npm test`, `npm run test:e2e`, `npm run generate`, `npm run validate`, `npm run start:local`, `npm run probe`, `python3 governance/scripts/check_residency.py`, `python3 governance/scripts/check_graph_scopes.py`.
+- No task writes a human-owned file (`governance/`, `.github/`, `prompts/`, `AGENTS.md`, `CLAUDE.md`, `.dependency-cruiser.cjs`, `.claude/`). Catalogue and register changes are for a person (see "Hand-offs to a person").
+
+## Story order and why
+
+Priority order of `spec.md` is kept inside each phase, but the build order follows what depends on what: the Teams mock and its seed (US8) before the connector (US7) before any story that sends (US2, US3, US4, US1); the list door (US6) before the stories whose tests read the in-hub entry; the cross-cutting access pack (US5) last, because it needs every surface to exist.
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 [FR-023] Write test T-CTR-00 (first task of the feature): both OpenAPI files load with F-002's `loadOpenApiContract`; `teams-seed.schema.json`, `teams-answer-key.schema.json` and `notification-settings.schema.json` compile; every `$ref` resolves; every object schema sets `additionalProperties: false`; every BFF operation lists 401, 429 and 503. Run it; record the result — `tests/contract/notifications-contracts.test.ts`
+- [ ] T002 [FR-038] Re-read the pack version on the base branch (`data/synthetic/config/pack.json`, 2.31.0 at plan time). If another feature merged first, take the next minor and note the new target in `implementation-notes.md` (DEC-F032-13) — `data/synthetic/config/pack.json` (read only)
+- [ ] T003 [NFR-003] Run `npm run build`, `npm run lint`, `npm run type-check` and `npm test` on the untouched branch; record the green start as **Observed** in `implementation-notes.md`; write the "How to read this change" section header there — `specs/032-notifications/implementation-notes.md`
+- [ ] T004 [P] [FR-032] Create empty module folders with an `index.ts` each, following the layout of `packages/commitment-rules` and `connectors/outlook-mail`: `packages/notification-rules/`, `connectors/teams/`, `mocks/teams/`, `services/bff/src/notifications/`, `apps/web/src/features/notifications/`. Connector and mock stay in separate folders — `connectors/teams/index.ts`, `mocks/teams/server.ts` (stub)
+
+## Phase 2: Foundational (blocks every story)
+
+**Rule package (tests first)**
+
+- [ ] T005 [P] [FR-011] Write T-RULE-01: the 6 kinds and their 6 kind words (`Commitment reminder`, `Position waiting for approval`, `Position approved`, `Position returned`, `Risk escalation`, `Relationship owner changed`) come back in contract order — `tests/unit/notifications-rules-kinds.test.ts`
+- [ ] T006 [P] [FR-010] Write T-RULE-02: `teamsAllowedFor` returns `no` for a restricted record, `no` for a ring-fenced scope, `no` when the setting is unreadable, `yes` otherwise — `tests/unit/notifications-rules-teams-allowed.test.ts`
+- [ ] T007 [P] [FR-008, FR-043] Write T-RULE-03: event keys per data-model §4; row id = UUID v5(`eventKey:recipient`); same inputs give the same id; a person named twice gives one id — `tests/unit/notifications-rules-event-keys.test.ts`
+- [ ] T008 [P] [FR-015, FR-016] Write T-RULE-04: F-034 values `teams` and `teams-and-email` read as Teams on, every other value as off; `risk-escalated` is always on whatever the choice — `tests/unit/notifications-rules-channel-defaults.test.ts`
+- [ ] T009 [P] [FR-013] Write T-RULE-05: wording of approved placeholders only is accepted; free text is refused with the error naming `value`; the change is audited with who, when, old and new value — `tests/unit/notifications-rules-wording.test.ts`
+- [ ] T010 [FR-011] Implement `kinds.ts` and `words.ts` so T005 passes — `packages/notification-rules/kinds.ts`, `packages/notification-rules/words.ts`
+- [ ] T011 [P] [FR-010] Implement `teamsAllowedFor` so T006 passes — `packages/notification-rules/teams-allowed.ts`
+- [ ] T012 [P] [FR-008, FR-043] Implement event keys and the UUID v5 row id (`NOTIFICATION_NAMESPACE`) so T007 passes — `packages/notification-rules/event-keys.ts`
+- [ ] T013 [P] [FR-015, FR-016] Implement channel defaults and the fixed risk-escalation rule so T008 passes — `packages/notification-rules/channel-defaults.ts`
+- [ ] T014 [P] [FR-013] Implement the wording validator so T009 passes — `packages/notification-rules/wording.ts`
+
+**Settings (CR-F032-07)**
+
+- [ ] T015 [FR-013, FR-016, NFR-MNT-01] Write a test that the five new settings (`notification.reminderTimes`, `notification.ringFencedScopes`, `notification.wording.<kind>`, `notification.listRetentionDays`, `notification.countReadLimit`) exist with the data-model §6 defaults, validate against `notification-settings.schema.json`, refuse bad values, and fail closed when unreadable (no reminder, every scope ring-fenced, built-in wording, retention 1, count limit 1); a change through `changeSetting` takes effect on the next read with no release — `tests/unit/notifications-settings.test.ts`
+- [ ] T016 [FR-013, FR-016, NFR-MNT-01] Add the five settings and their validators (`ownedBy: "F-032"`) so T015 passes — `packages/settings-catalogue/definitions/notifications.ts`, `packages/access-model/setting-validators.ts`
+
+**Record store, access model, change path (CR-F032-01, 02)**
+
+- [ ] T017 [FR-008, FR-009, FR-010, FR-042, FR-043, NFR-RF-01, NFR-RF-03] Write T-RULE-06 to T-RULE-09: a signed-in user cannot create a row for a record they may not open, for a recipient the record does not name, for a non-hub user, with `raisedBy` of someone else, or with a supplied `teamsAllowed` (each refused, store holds 0 new rows); a valid row on a general record stores `yes`, on a restricted or ring-fenced record stores `no`; delete is refused for a user, an administrator and the job identity; a row older than 30 days is hidden from the list but stays in the store; a second create of the same event and recipient is refused; the job identity reads only the columns RS-46 lists — `tests/security/notifications-store-rules.test.ts`
+- [ ] T018 [FR-008, FR-043] Add `notification` and `notification-choice` canonical schemas (`additionalProperties: false`, data-model §2, §3) — `packages/canonical-model/` (new schema files beside the existing ones)
+- [ ] T019 [FR-008, FR-042, FR-043] Add the two tables, the `If-Match` conditional claim and the reads for the job identity to CON-08 — `connectors/record-store/`
+- [ ] T020 [FR-008, FR-010, FR-042, FR-043] Add rules RS-45 to RS-49 to the records mock so T017 passes — `mocks/record-store/` (rules file and table definitions)
+- [ ] T021 [P] [FR-043] Add the `records-notification-job` persona beside `RECORDS_REMINDER_CHECK_PERSONA_ID` — `mocks/shared/persona` (existing persona file)
+- [ ] T022 [FR-010, NFR-RF-01, NFR-RF-03] Class both tables `general-personal`, add them to the ring-fencing registries, reuse `party-is-caller` for choices and a recipient-is-caller read for notifications; no administrator right on either — `packages/access-model/`
+- [ ] T023 [FR-046, FR-010] Write T-HOOK-01 through the started backend's `AccessControlledRecords.changeScopeAndSensitivity`: every pending, held-aside and outcome-unknown row of the record and of its children becomes `teamsAllowed` `no` with the new scope and sensitivity; sent rows are unchanged; a `no` never returns to `yes` (`conflict`) — `tests/system/notifications-scope-change.test.ts`
+- [ ] T024 [FR-046, FR-010] Implement RS-48 inside the scope-change store action (same transaction) and name the step in the doc comment of `changeScopeAndSensitivity` so T023 passes — `mocks/record-store/` (scope-change action), `services/bff/src/access/access-scope-change.ts` (comment only)
+
+**Background service (CR-F032-08)**
+
+- [ ] T025 [FR-042, FR-045] Write a test that `outcome_unknown` is a valid failure category and job-control value, and that the simulated start gives the recipient guard the seeded hub users (today `[]`) — `tests/unit/notifications-job-enum.test.ts`
+- [ ] T026 [FR-042, FR-045] Add `outcome_unknown` to `FailureCategory` and the job-control enum; pass the seeded hub users to `createTestHubUserList` so T025 passes — `services/background/src/domain/job.ts`, `scripts/start-background-simulated.ts`
+
+**Raise builder (ADR-F032-04)**
+
+- [ ] T027 [FR-003, FR-005, FR-009, FR-010, FR-043] Write tests for `notificationRowsFor`: a non-hub recipient is left out and only counted (`notNotifiedCount`), never named; a recipient who may not open the record is left out and counted; a person named twice gets one row; a restricted or ring-fenced record gives `teamsAllowed` `no`; an unreadable hub-user list refuses every recipient; the rows hold references only (no title, name, date or comment) — `tests/unit/notifications-raise.test.ts`
+- [ ] T028 [FR-003, FR-005, FR-009, FR-010, FR-043] Implement `notificationRowsFor` so T027 passes — `services/bff/src/notifications/raise.ts`
+
+**Checkpoint**: rule package, settings, two tables with RS-45 to RS-49, the RS-48 hook, the enum and the raise builder pass their tests.
+
+---
+
+## Phase 3: User Story 8 — Teams mock seeded from the pack (Priority: P1)
+
+**Goal**: A developer with no tenant and no internet starts a Teams mock that copies the Graph interface for the one operation used, applies "seen only by its recipient", has five fault modes, and holds a pack-derived seed.
+**Independent test**: `npm run start:local` with no network; read the mock's description, status view and request log; run the access plant; switch each fault on; play the sample scenario; reset.
+
+### Tests first (US8)
+
+- [ ] T029 [P] [US8] [FR-033, FR-035, FR-036, FR-037, SYN-SEED-01, SYN-SEED-02, SYN-SEED-03, SYN-SEED-04, SYN-SEED-05, SIM-DAT-01, SIM-DAT-02, SIM-DAT-03, SIM-DAT-04, SIM-DAT-09, SIM-DAT-10, SIM-MCK-10, SYN-SAF-01, SYN-SAF-06, SYN-SAF-09, NFR-SEC-D07] Write T-MCK-04 to T-MCK-07 and T-MCK-10 to T-MCK-12: the seed records pack version 2.32.0 and carries scope, sensitivity, responsible person, who may see it and recipient on every item; a seed from another version is refused at start; every item is a type 5, 6 or 28 pack item except the two fault fixtures; dates are offsets re-based at start; every item is at or below `general` (fails on any exception); real-interface and seed forms match; building twice from the same configuration and fixed seed gives identical files; the safety scan finds only simulation domains, no identifier, no person's name, the `SIMULATED DATA` marker — `tests/contract/teams-seed.test.ts`
+- [ ] T030 [P] [US8] [FR-034, SYN-SEED-05, SYN-TIM-01] Write T-MCK-08: the seed holds at least the Story 8 scenario 8 counts (4 reminder steps; FS-NOT-02, 03 approved, 03 returned, 04, 07; 1 capture-waiting; each matching a pack record; all CON-04 plants the pack holds — 1 today; 2 fault fixtures); the test names the plant count and fails if any is short — `tests/contract/teams-seed-counts.test.ts`
+- [ ] T031 [P] [US8] [FR-038, SYN-SEED-04, SIM-MCK-14] Write T-MCK-18: pack version is the minor step above the base, all 25 seed files in `data/synthetic/seeds/` record it, and every existing mock's start-up test passes against its re-derived seed — `tests/contract/pack-version-seeds.test.ts`
+- [ ] T032 [P] [US8] [FR-030, FR-031, SIM-MCK-05, SIM-MCK-06, SIM-MCK-07, SIM-MCK-15, SIM-MCK-16, SIM-MCK-17, SIM-M365-01, SIM-M365-02, SIM-M365-04, SIM-M365-05] Write T-MCK-02, 03, 13 to 15, 17, 20: Graph addresses, field names and error format; 429 carries a retry time (own request limit setting, P-03: 30 requests per 1,000 ms, Retry-After 1); reset returns to seed state; the description states mock version, copied interface version, every rule and every left-out item with its carrier; a real-identity token is refused; the status view shows counts only (no text, no recipient); in duplicate mode the mock answers twice or keeps two copies and removes no repeat — `tests/contract/teams-mock.test.ts`
+- [ ] T033 [P] [US8] [FR-032, SIM-MCK-13, SIM-MCK-14, SIM-MCK-18, SIM-CON-10, NFR-INT-09, NFR-INT-10] Write T-MCK-01, T-MCK-16, T-SEC-01: all mocks including Teams start with one command, offline, ready in 5 minutes; the Teams mock is absent from the deployment inventory; `mocks/teams/` and `connectors/teams/` are separate; no product code imports `mocks/` — `tests/system/teams-mock-start.test.ts`, `tests/security/teams-separation.test.ts`
+- [ ] T034 [P] [US8] [FR-044] Write T-MCK-19: the scenario engine plays the sample `teams.meeting` step; the mock then holds a meeting with its transcript, hosted by the side the step says; transcript content is at or below `general` and passes the same item check; the hub's connector reads none of it — `tests/system/teams-meeting-intake.test.ts`
+- [ ] T035 [P] [US8] [FR-034, FR-041, SIM-MCK-16] Write the plant test T-MCK-09: after a full run that sends to the plant's seeded recipient and to another seeded user, the mock's request log holds no message to any recipient containing a plant value or any record fact at all; the plant's record gives an in-hub entry only to its permitted viewer. Expected to stay red until US5 wiring exists (marked in notes) — `tests/security/teams-plants.test.ts`
+
+### Build (US8)
+
+- [ ] T036 [US8] [FR-033, FR-034, FR-036, SYN-SEED-01] Write the generator extension that builds Teams items from content types 5, 6 and 28 (types 5 and 6 above `general` are not seeded and are counted, P-09), with offsets, markers and the notification wording produced from the same wording settings — `data/synthetic/teams-items.ts`
+- [ ] T037 [US8] [FR-035, SYN-SEED-04] Replace `PLANT-ACCESS-007` and `FAULT-SYS-003-DUPLICATE` with `general` versions, keep `FAULT-SYS-003-MALFORMED`, and name seeded hub users (not mock personas) in the plant — `data/synthetic/test-plants.ts`
+- [ ] T038 [US8] [FR-038, SYN-SEED-01] Merge the Teams items in `generate-pack.ts`, raise `packVersion` to 2.32.0 (or the version T002 decided), run `npm run generate` so all 25 seed files are re-derived, and run `npm run validate` — `data/synthetic/generate-pack.ts`, `data/synthetic/config/pack.json`, `data/synthetic/seeds/*.json`
+- [ ] T039 [P] [US8] [FR-030, FR-031, SIM-M365-01, SIM-MCK-01] Implement the Graph slice endpoint, mock-token check, TLS-only listener on 127.0.0.1:3455, the notification store with TM-01 to TM-07 and the "seen only by its recipient" rule — `mocks/teams/server.ts`, `mocks/teams/notification-store.ts`, `mocks/teams/access-rules.ts`
+- [ ] T040 [P] [US8] [FR-030, SIM-MCK-05] Implement the five fault modes (down; slow 10,000 ms; throttled 429 with retry time; bad data; duplicate with no de-duplication) and the self-throttle — `mocks/teams/faults.ts`, `mocks/teams/self-throttle.ts`
+- [ ] T041 [P] [US8] [FR-044] Register the `teams.meeting` intake with the scenario engine and ship the sample scenario — `mocks/teams/engine-intake.ts`, `mocks/teams/scenarios/sample-teams-meeting.json`
+- [ ] T042 [US8] [FR-030, FR-031, SIM-MCK-17] Implement the description (versions, rules, left-out list with carriers incl. OI-F032-R2CARRIERS), the status view, the request log and reset; align it with `mock-specifications/teams-mock.md` and write `mocks/teams/SPEC.md` — `mocks/teams/description.ts`, `mocks/teams/SPEC.md`
+- [ ] T043 [US8] [FR-032, SIM-MCK-14] Replace the generic `mock-SYS-003` part with the `teams-mock` part on 3455 and list the Graph slice as consumed and the notifications contract as served — `scripts/local-system/system-definition.ts`, `scripts/local-system/served-contracts.ts`
+- [ ] T044 [P] [US8] [FR-041] Add the three probe door ids (`notifications-list`, `notifications-count`, `notification-choices`) — `mocks/ring-fence-probe/door-registry.ts`
+- [ ] T045 [US8] [FR-030, FR-033] Run T029 to T034 and `npm run start:local`; record the passing run and the scenario play in `implementation-notes.md` — `specs/032-notifications/implementation-notes.md`
+
+**Checkpoint**: the Teams mock starts with the other mocks, holds the 2.32.0 seed and passes its tests (T035 may stay red until US5).
+
+---
+
+## Phase 4: User Story 9 — Answer key for every Teams connector test (Priority: P2)
+
+**Goal**: every Teams seed item has an answer-key entry naming backend, recipient and expected result of each connector test that uses it.
+
+- [ ] T046 [US9] [SYN-KEY-04, SYN-KEY-06, FR-039] Write T-KEY-01 to T-KEY-04: each seed item has an entry naming backend `SYS-003`, the recipient and each connector test with its expected result; each plant names the seeded user who may see it, one who may not, and the outcome for each; each fixture names the fault and expected error; no mock or hub code loads the key; the test counts entries and fails at 0 — `tests/contract/teams-answer-key.test.ts`
+- [ ] T047 [US9] [SYN-KEY-06, FR-039] Implement the Teams answer-key entries to the `teams-answer-key.schema.json` shape and merge them beside `addOutlookAnswerKey` — `data/synthetic/teams-answer-key.ts`, `data/synthetic/generate-pack.ts`
+- [ ] T048 [US9] [SYN-KEY-04, FR-039] Run `npm run generate`, then T046 and T030; record the result — `specs/032-notifications/implementation-notes.md`
+
+---
+
+## Phase 5: User Story 7 — Teams connector and the send job (Priority: P1)
+
+**Goal**: CON-04 sends one content-free notification to one hub user as the notification service identity, reports every failure plainly, and the job keeps the once-only record, holds failures aside and never reads a business record.
+**Independent test**: call the connector against the mock in each fault mode; run the job twice for one event; read the mock's request log and the rows' `teamsState`.
+
+### Tests first (US7)
+
+- [ ] T049 [P] [US7] [FR-018, FR-019, FR-043] Write T-CON-01 to T-CON-03: the mock's request log shows one message to that user sent as the notification service identity holding only the kind words and the list link; the connector offers exactly send, health and capabilities (no read of chats, channels, meetings or transcripts, no channel post, no guest message); a recipient not on the hub-user list gets `not_allowed` and the mock receives nothing — `tests/contract/teams-connector-send.test.ts`
+- [ ] T050 [P] [US7] [FR-020, FR-029, SIM-CON-04, SIM-CON-05, SIM-MCK-05] Write T-CON-04 to T-CON-07 and T-CON-09: throttled waits at least the retry time, then logs one message or returns `throttled` and is never reported sent; slow (10 s) with the 8,000 ms attempt limit returns `timeout`; down opens the breaker for 30,000 ms and returns `unavailable`; malformed reply returns `bad_data`; health reports the mock's state in each mode and every failure is one of the shared errors — `tests/contract/teams-connector-faults.test.ts`
+- [ ] T051 [P] [US7] [FR-008, FR-042, SIM-CON-05, NFR-INT-03] Write T-CON-08 and the duplicate-mode part of T-MCK-20: the same notification passed twice, and the mock in duplicate mode, give two copies at the mock and no de-duplication in connector or mock; the same event raised twice gives one job send and one entry in the job's sent record — `tests/integration/teams-send-once.test.ts`
+- [ ] T052 [P] [US7] [FR-021, FR-042, NFR-INT-13] Write T-CON-10 and T-LOG-01: connector logs, telemetry, run history and diagnostics hold operation, outcome, duration and retry count and no notification text and no recipient id — `tests/security/notifications-logs.test.ts`
+- [ ] T053 [P] [US7] [FR-007, FR-042, FR-045, NFR-AVL-11] Write T-CON-06, T-CON-11, T-CON-12: when the mock is down the row is held aside with its reason, no automatic retry, and the in-hub entry exists; a timeout after Teams may have accepted gives `outcome-unknown`, held aside, never resent; a claimed row found at start-up becomes `outcome-unknown`; on send-back by an administrator the checks run again: an event row uses the stored decision and the hub-user list (job reads no record; a stored `no` stays `no`), a reminder uses the SYS-006 step 1 sensitivity and scope and the commitment's status, a stale reminder is discarded with the logged reason `source-record-withdrawn` — `tests/integration/notification-job-hold-aside.test.ts`
+- [ ] T054 [P] [US7] [FR-043, FR-010] Write T-RACE-01: a scope change before the claim gives 0 calls and `not-sent` with reason `teams-not-allowed`; a change after the claim gives exactly 1 content-free message, row `sent`, and `teamsAllowed` `no` — `tests/integration/notification-race.test.ts`
+- [ ] T055 [P] [US7] [FR-043, FR-018, NFR-SEC-A11] Write T-START-01: `startSystem()` serves the Teams mock on 3455 and the notification operations and registers `notification-send`; F-012's catalogue check passes only with the catalogue wording and the job is refused at start when the listing is missing (OI-F032-SVC-OUTBOX); the job reads no business record — `tests/system/notifications-start.test.ts`
+- [ ] T056 [P] [US7] [FR-007, NFR-001, NFR-PERF-08] Write T-PERF-01: one delivery of each of the 6 kinds, the in-hub row and the Teams message are each within 5 minutes of the event, read from run history and row times (`raisedOn`, `teamsSentOn`) — `tests/system/notifications-perf.test.ts`
+
+### Build (US7)
+
+- [ ] T057 [US7] [FR-022, SIM-CON-02, SIM-CON-06] Write the connector specification from `connector-specifications/CON-04.md`: operations, permission (service identity, least permission, approved in the register before use outside simulated mode), data classes, limits, error handling, modes, what simulation cannot prove — `connectors/teams/SPEC.md`
+- [ ] T058 [P] [US7] [FR-019, FR-023, SIM-CON-01, SIM-CON-03, SIM-CON-07] Implement the port (`sendNotification`, `health`, `capabilities`) and the single field mapping (kind to preview text and template parameter, recipient to user id, fixed topic from settings) — `connectors/teams/port.ts`, `connectors/teams/mapping.ts`
+- [ ] T059 [P] [US7] [FR-020, FR-021] Implement the Graph client on `node:https` with TLS minimum 1.2, `client-request-id`, 8,000 ms attempt limit, 2 retries with 500 ms back-off, `Retry-After`, breaker (5 failures / 30,000 ms) and vendor-error mapping to the shared errors plus `not_allowed` — `connectors/teams/graph-client.ts`, `connectors/teams/vendor-errors.ts`
+- [ ] T060 [US7] [FR-018, FR-019, FR-021, FR-025] Implement `teams-connector.ts`: hub-user check, service identity only, stateless, no content or recipient in logs — `connectors/teams/teams-connector.ts`
+- [ ] T061 [US7] [FR-043, FR-018] Implement the job's adapters: rows through CON-08 under RS-46 and RS-47, and the CON-04 sender behind the job's port — `services/background/src/adapters/dataverse-notification-rows.ts`, `services/background/src/adapters/teams-sender.ts`
+- [ ] T062 [US7] [FR-007, FR-008, FR-042, FR-043, FR-045, NFR-ARC-12, NFR-INT-03] Implement the `notification-send` job (every 60 s): claim a `pending` row by conditional update (the single decision point), apply Teams choices, send, record `sent` / `held-aside` / `outcome-unknown` / `not-sent`, check the sent record before every send, write run-history event and delivery times — `services/background/src/jobs/notification-send.ts`
+- [ ] T063 [US7] [FR-045] Implement send-back and discard re-checks for held-aside and outcome-unknown items — `services/background/src/jobs/notification-send.ts`
+- [ ] T064 [US7] [FR-018, FR-019, FR-020, FR-043] Run T049 to T056; record the failing-then-passing runs in `implementation-notes.md` — `specs/032-notifications/implementation-notes.md`
+
+**Checkpoint**: a row created by hand reaches the mock exactly once, or is held aside with a reason.
+
+---
+
+## Phase 6: User Story 10 — Mode by setting, refuse live, send only approved data (Priority: P3)
+
+**Goal**: sandbox is one setting; live and a target outside Australia are refused; only `general` data is sent.
+
+- [ ] T065 [P] [US10] [FR-024, FR-026, FR-027, FR-025, NFR-INT-05, NFR-INT-08, SIM-MCK-03, SIM-MCK-04, SIM-MCK-08, SIM-MCK-09, SIM-MCK-10, SIM-MCK-11, SIM-MCK-12] Write T-MODE-01 to T-MODE-06: sandbox by one setting with no package change and no credential in code or settings; live refused in a simulation environment; location outside Australia or not recorded refuses enabling; the same contract tests run in simulated mode (ready for a person in sandbox); one request id appears in every log through the mock's request log; a send holding one field of each of the seven data classes delivers only `general` plus the recipient id and logs the drop — `tests/integration/teams-modes.test.ts`
+- [ ] T066 [P] [US10] [FR-023, FR-028, NFR-005, NFR-PERF-10] Write T-MODE-07 to T-MODE-09: the specification states the required items (checked at review E12); one contract file is used by tests and the mock and the mapping test passes with no Teams type reaching the caller; the connector's test-only limit holds back extra calls and loses none — `tests/integration/teams-contract-limits.test.ts`
+- [ ] T067 [P] [US10] [NFR-002, NFR-SEC-D01, FR-026, NFR-ARC-01, NFR-ARC-02, NFR-004] Write T-MODE-10, T-MODE-11, T-TLS-01: TLS below 1.2 or plain HTTP is refused by connector and mock; the connector is enabled outside simulated mode only when the recorded location is Australia (`Australia` required; the catalogue placeholder counts as not Australia) — `tests/integration/teams-tls-residency.test.ts`
+- [ ] T068 [US10] [FR-024, FR-026, NFR-INT-05] Implement mode selection (simulated default, sandbox by one setting, live refused) in the only place the mode is read, the location check and the stand-in secret store use — `connectors/teams/settings.ts`, `connectors/teams/index.ts`
+- [ ] T069 [US10] [FR-025, FR-027, FR-028] Implement the data-class filter with the logged drop, the request-id pass-through and the request limiter — `connectors/teams/teams-connector.ts`, `connectors/teams/graph-client.ts`
+- [ ] T070 [US10] [FR-029, SIM-CON-08, SIM-M365-06] Write the note of what a person must run in sandbox mode (contract tests unchanged, parity, real access rules and Teams limits, OI-01, OI-03) — `connectors/teams/SANDBOX-HANDOFF.md`
+- [ ] T071 [US10] [FR-024, FR-026] Run T065 to T067 and `python3 governance/scripts/check_graph_scopes.py` (no scope string in code, DEC-F032-14); record the results — `specs/032-notifications/implementation-notes.md`
+
+---
+
+## Phase 7: User Story 6 — In-hub list and channel choices (Priority: P2)
+
+**Goal**: each user sees only their own notifications, newest first, with the access decision made as the viewer at every read, and chooses Teams on or off per kind (risk escalation fixed on).
+**Independent test**: sign in as seeded users, open the header control and the profile section, change choices, raise events and read the result.
+
+### Tests first (US6)
+
+- [ ] T072 [P] [US6] [FR-014, FR-010, FR-047, NFR-SEC-L01, FS-ACC-03, FS-ACC-04] Write T-LIST-01 to T-LIST-03: the list is newest first with read marks and an unread count; mark one and mark all as read lower the count; an entry for a record the user can no longer open is neither shown nor counted; a request for another user's list is refused with one body and written to the security log with no notification content; the page is at most 100 items and the count reads at most 200 rows; a store outage gives 503, never a partial page — `tests/system/notifications-list.test.ts`
+- [ ] T073 [P] [US6] [FR-015, FR-016, FS-DQ-05, FS-ADM-01] Write T-LIST-04 to T-LIST-07: a user turns Teams off per kind and the next notification respects it; turning off risk escalation is refused with the reason (400 `risk_escalation_fixed`); a muted commitment reminder still appears in the list; an administrator default applies to users with no choice of their own — `tests/system/notifications-choices.test.ts`
+- [ ] T074 [P] [US6] [FR-017, NFR-UX-01, NFR-UX-02, NFR-UX-03, NFR-UX-04, NFR-UX-05] Write T-LIST-08 to T-LIST-10 and T-PIC-01 (browser): axe finds no WCAG 2.1 AA failure at 1440×900 and 390×844; contrast 4.5:1 (3:1 large text and interface parts); unread and sensitivity never by colour alone; works in current Edge, Chrome, Teams desktop and mobile; the keyboard walk-through (open, read, open an entry, mark all read, change and save a choice) works with visible focus; pictures of empty, unread, all read, loading, error and risk-escalation-fixed states are compared with `design/design-system.md`, each difference fixed or recorded — `tests/e2e/notifications.spec.ts`
+- [ ] T075 [P] [US6] [FR-047, NFR-PRV-05, NFR-PRV-06] Write T-LIST-11: the find, correct and export procedure includes both tables and the notice says notifications and choices are kept — `tests/system/notifications-dsar.test.ts`
+- [ ] T076 [P] [US6] [FR-006, FS-NOT-06, FS-CAP-06] Write T-CAP-02 to T-CAP-04: a user with 3 capture items waiting they may open sees one summary entry with the number 3 and a link to the capture inbox and nothing of their content; 0 waiting gives no entry; nothing is stored, scheduled or sent to Teams for it, with no user signed in — `tests/system/notifications-capture-summary.test.ts`
+
+### Build (US6)
+
+- [ ] T077 [US6] [FR-014, FR-010, FR-047] Implement list and count as the viewer: read the record as the viewer at every read, hide an entry for a record the viewer may not open or after the retention setting (hiding, never deleting), 100-item page, 200-row count limit, security-logged refusals — `services/bff/src/notifications/list.ts`, `services/bff/src/notifications/count.ts`, `services/bff/src/notifications/item-words.ts`
+- [ ] T078 [US6] [FR-015, FR-016] Implement the choice doors and rule RS-49 use, with `risk_escalation_fixed` — `services/bff/src/notifications/choices.ts`
+- [ ] T079 [US6] [FR-006, FS-NOT-06] Implement the capture summary using F-018 `countNewItems` as the calling user; never stored, never pushed — `services/bff/src/notifications/capture-summary.ts`
+- [ ] T080 [US6] [FR-014, FR-015, FR-047] Implement the six operations on five paths with the route table, 401, 429, 503 responses, undeclared properties refused, and the probe adapters for the three door ids — `services/bff/src/api/notification-doors.ts`
+- [ ] T081 [P] [US6] [FR-017] Add `"notifications"` to `HeaderPlace` and draw the registered control in the existing empty place — `apps/web/src/shared/shell/header-controls.ts`, `apps/web/src/shared/shell/Header.tsx`
+- [ ] T082 [P] [US6] [FR-014, FR-017] Build the header notifications control and list with F-035's shared feed parts, states loading / empty / unread / all read / error — `apps/web/src/features/notifications/NotificationsControl.tsx`, `apps/web/src/features/notifications/NotificationList.tsx`
+- [ ] T083 [P] [US6] [FR-015, FR-017] Build the profile notification section (Teams toggle per kind, risk escalation fixed on with the reason) — `apps/web/src/features/notifications/ProfileNotificationSection.tsx`
+- [ ] T084 [US6] [FR-047, NFR-PRV-05, NFR-PRV-06] Add both tables to the find, correct and export procedure and update the notice text — the existing find, correct and export procedure and the notice (locate them first with a search for "find, correct" under `docs/` and `apps/web/`; record the exact paths in `implementation-notes.md`)
+- [ ] T085 [US6] [FR-014, FR-015, FR-017, FR-047] Run T072 to T076 and `npm run test:e2e`; record the runs and the picture comparison — `specs/032-notifications/implementation-notes.md`
+
+---
+
+## Phase 8: User Story 2 — Position approval notifications (Priority: P1)
+
+**Goal**: the approver hears of a submitted position; the author and owner hear of approval or return; no return comment travels.
+**Independent test**: submit, approve and return pack positions as seeded users.
+
+- [ ] T086 [P] [US2] [FR-003, FR-001, FR-043, FS-NOT-02, FS-NOT-03, FS-POS-04] Write T-POS-01 to T-POS-03: submit gives the named approver one entry and one Teams message "Position waiting for approval" within 5 minutes; approve and return give the author and the owner one entry and one message each ("Position approved" or "Position returned"); author = owner gets one; the return comment is in neither entry nor message; door reply carries `notNotifiedCount` — `tests/system/notifications-positions.test.ts`
+- [ ] T087 [US2] [FR-003, FR-043] Add the optional notification rows to `changePositionState` in the same transaction for submit, approve and return — `mocks/record-store/position-action-call.ts`
+- [ ] T088 [US2] [FR-003, FR-043] Build the rows with `notificationRowsFor` in the three doors and add optional `notNotifiedCount` (0 to 50) to their replies — `services/bff/src/api/position-write-doors.ts`
+- [ ] T089 [US2] [FR-003, FS-NOT-02, FS-NOT-03] Run T086; record the failing-then-passing runs — `specs/032-notifications/implementation-notes.md`
+
+---
+
+## Phase 9: User Story 3 — Risk escalation, always (Priority: P1)
+
+**Goal**: named escalation contacts hear within 5 minutes and cannot mute it; a restricted risk reaches them in the hub only.
+**Independent test**: escalate seeded risks with every channel muted.
+
+- [ ] T090 [P] [US3] [FR-004, FR-001, FS-NOT-04, FS-RSK-02, FS-RSK-03, NFR-PERF-08] Write T-ESC-01 to T-ESC-06: each of two contacts gets one entry and one "Risk escalation" message within 5 minutes; a contact with every choice off still gets both; the same level again notifies nobody, ELT to Board notifies the Board's contacts once; a contact who may not open the risk gets nothing and the person who set the flag is told 1 could not be notified; a restricted or ring-fenced risk gives an entry only (no Teams message); changing the contact list changes the next escalation with no release; an empty list is recorded as 0 contacts notified — `tests/system/notifications-escalation.test.ts`
+- [ ] T091 [US3] [FR-004, FR-043] Add one notification row per event recipient to the escalation change set (flag, history, event and rows in one change) and replace the "What F-032 must do" section of F-023's event contract with the pointer to ADR-F032-04 — `services/bff/src/risks/escalation.ts`, `specs/023-risk-and-escalation-register/contracts/escalation-event.md`
+- [ ] T092 [US3] [FR-004, FS-NOT-04] Run T090; record the failing-then-passing runs — `specs/032-notifications/implementation-notes.md`
+
+---
+
+## Phase 10: User Story 4 — Owner change and capture summary (Priority: P2)
+
+**Goal**: the old and new primary owner hear of a change; a secondary change sends nothing. (The capture summary is built and tested in Phase 7, T076 and T079.)
+
+- [ ] T093 [P] [US4] [FR-005, FR-046, FS-NOT-07, FS-REG-06, BRU-008] Write T-OWN-01: a primary owner change gives the old and the new owner one entry and one "Relationship owner changed" message each; a secondary change gives nothing; reply carries `notNotifiedCount` — `tests/system/notifications-owner-change.test.ts`
+- [ ] T094 [US4] [FR-005, FR-046] Add rows for the old and new primary owner to `changePrimaryOwnerDoor`'s change set beside the F-035 activity entries; add optional `notNotifiedCount` to the reply — `services/bff/src/api/register-owner-doors.ts`
+- [ ] T095 [US4] [FR-005, BRU-008] Run T093; record the failing-then-passing runs — `specs/032-notifications/implementation-notes.md`
+
+---
+
+## Phase 11: User Story 1 — Commitment reminders (Priority: P1)
+
+**Goal**: owners are reminded 7 days before, 1 day before and on the day; owner, consulted and informed users weekly while overdue; nothing after Done or Cancelled; once each.
+**Independent test**: advance `SimulatedClock` across each step for answer-key commitments.
+
+- [ ] T096 [P] [US1] [FR-002, FR-007, FR-008, FR-016, FS-NOT-01, FS-COM-03] Write T-REM-01 to T-REM-08: per answer-key commitment and step, the owner gets one entry and one "Commitment reminder" message at the step time (09:00 Canberra default); overdue goes to owner and informed users on due+1, +8, +15; Done or Cancelled gets none; a rerun or a restart gives each recipient one; delivery within 5 minutes with both times in run history; a commitment created inside 7 days or already overdue gets only the steps ahead; a due-date change re-plans without re-sending; above `general` no title is read and the entry shows no title — `tests/system/notifications-reminders.test.ts`
+- [ ] T097 [P] [US1] [FR-002, FS-COM-02] Write T-REM-09 and T-REM-10 (consulted user treated as informed; a consulted user who may not open gets nothing). Mark both **expected-blocked** until OI-F032-CONSULTED is closed: write and run them, record "blocked", do not count them as pass — `tests/system/notifications-reminders-consulted.test.ts`
+- [ ] T098 [P] [US1] [FR-002, FR-001] Write a test that the job's commitment read uses only the listed two-step read: step 1 reads exactly the listed fields, step 2 reads `title` only for a `general` commitment, no description, closure note, link or history is read, nothing is written to SYS-006 beyond the job's own notification rows and sent record; a title never appears in a Teams message — `tests/security/notifications-reminder-read.test.ts`
+- [ ] T099 [US1] [FR-002] Amend F-021's rule R-4 and types for consulted users and scope: `ReminderCommitment` gains `consulted` and `scope`, `Reminder` gains `sensitivity` and `scope`; change both callers in the same task; amend `contracts/commitment-reminders.md` — `packages/commitment-rules/due-reminders.ts`, `specs/021-commitments-and-obligations/contracts/commitment-reminders.md`
+- [ ] T100 [US1] [FR-002] Add the consulted read to the reminder reader adapter behind a switch that stays off until OI-F032-CONSULTED closes, and allow the consulted relationship in the records mock rule RS-23 — `services/background/src/adapters/commitment-reminder-reader.ts`, `mocks/record-store/` (rule RS-23)
+- [ ] T101 [US1] [FR-002, FR-016] Implement reminder raising in the job: `dueRemindersOn` through the listed read, `teamsAllowed` from the step 1 sensitivity and scope, step times from `notification.reminderTimes`, create rows as the job identity under RS-45 — `services/background/src/jobs/notification-send.ts`
+- [ ] T102 [US1] [FR-002, FS-NOT-01] Run T096 to T098; record the failing-then-passing runs and the blocked ones — `specs/032-notifications/implementation-notes.md`
+
+---
+
+## Phase 12: User Story 5 — Only entitled hub users are notified; nothing about a record leaves in a message (Priority: P1)
+
+**Goal**: a notification never reaches a non-hub user or a user who may not open the record, and never carries a record fact into Teams.
+**Independent test**: raise each event with a recipient list mixing entitled hub users, non-entitled hub users and an outside address; read both mocks and each user's list.
+
+- [ ] T103 [P] [US5] [FR-009, FR-010, FR-011, FR-012, FR-041, BRU-012, FS-AIG-05, FS-ACC-01, FS-ACC-05, FS-SOC-05, NFR-INT-13, NFR-RF-01, NFR-RF-04] Write T-RF-01 to T-RF-06 and T-RF-09: a non-hub address is refused and counted by reason, never named; a user in another scope gets nothing on any channel; each Teams message holds only kind words and the list link (no title, name, date, badge, record link, field); each in-hub entry holds only the permitted items; following the link re-checks access and shows the usual no-access answer after access is lost; the Teams mock's request log holds no recipient outside the hub; a restricted or ring-fenced record gives an entry only — `tests/security/notifications-access.test.ts`
+- [ ] T104 [P] [US5] [FR-010, FR-041, FR-046, NFR-RF-01, NFR-RF-04] Write T-RF-07, T-RF-08, T-RF-12, T-RF-13: the ring-fencing pack for seeded users in each placeholder scope includes both surfaces and fails when any user is notified about a record they may not open; removing access removes the entry from list and count; reclassifying to restricted before the send gives no Teams message and the entry stays; moving into a ring-fenced scope after the event gives no Teams message and the entry stays — `tests/security/ring-fencing-surfaces.ts`, `tests/security/notifications-ring-fence.test.ts`
+- [ ] T105 [P] [US5] [NFR-RF-03] Write T-RF-10 and T-RF-11: a hub administrator and a UST support administrator with no access to a ring-fenced record see no notification content and no other user's list in settings or run history; a wording change accepts only placeholders and is audited — `tests/security/notifications-admin.test.ts`
+- [ ] T106 [US5] [FR-010, FR-011, FR-041] Add the notification surfaces (Teams mock log and in-hub list) to the ring-fencing surfaces and the three probe doors to `npm run probe`; fix what T103 to T105 find — `tests/security/ring-fencing-surfaces.ts`, `mocks/ring-fence-probe/door-registry.ts`
+- [ ] T107 [US5] [FR-034, FR-041] Take T035 (plants) off expected-red; run it with the whole set; record the plant count — `tests/security/teams-plants.test.ts`
+- [ ] T108 [US5] [FR-009, FR-010, FR-011] Run T103 to T107 and `npm run probe`; record the failing-then-passing runs — `specs/032-notifications/implementation-notes.md`
+
+---
+
+## Phase 13: Polish and closing
+
+- [ ] T109 [P] [NFR-INT-09, NFR-003] Write and run T-OFF-01: the whole suite passes with the network blocked — `tests/system/offline-suite.test.ts`
+- [ ] T110 [P] [FR-017, NFR-UX-01] Observability: confirm one request id in every log from the doors to the mock's request log, payload-free diagnostics per call, run-history counts per run, and the mock status view; add any missing metric or alert note to the run book — `docs/runbook-f032.md`
+- [ ] T111 [P] [FR-009, NFR-SEC-A11] Security: run the threat-model checks of `threat-model.md` (T-02, I-01, I-02, I-05, S-03, C-01) as listed tests, run the secret scan (gitleaks with `.gitleaks.toml`) and the dependency scan; list residual items RR-01 to RR-03 for the security lead — `specs/032-notifications/implementation-notes.md`
+- [ ] T112 [P] [NFR-004, NFR-ARC-01, NFR-ARC-02] Residency: run `python3 governance/scripts/check_residency.py` and `python3 governance/scripts/check_graph_scopes.py`; record that SYS-003 residency is still unrecorded (OI-03) and that CON-04 refuses to be enabled outside simulated mode — `specs/032-notifications/implementation-notes.md`
+- [ ] T113 [P] [NFR-001, NFR-PERF-08, NFR-PERF-10] NFR verification per D05: record single-delivery times per kind from T056, the 60 s job interval and 30,000 ms call bound; state that load runs go to the end-to-end pass under WVR-PERF-01 and the 50% headroom to F-036 — `specs/032-notifications/nfr-verification-plan.md` (fill the results column only)
+- [ ] T114 [P] [FR-040, FS-NOT-01, FS-NOT-04, FS-RSK-03] Confirm no email was built: CON-02 has no send operation, the mail mock is unchanged, F-017's "sends nothing" tests pass unchanged — `tests/contract/` (run F-017's existing tests; record the result)
+- [ ] T115 [P] [NFR-004] Infrastructure code: not applicable. Plan adds no cloud resource, pipeline or deployment unit (`plan.md` "Cost, run and support impact"); a CI workflow, if a person wants one, goes under `pipeline/proposed/` with a hand-off note — no file
+- [ ] T116 [FR-022, FR-023] Documents and diagrams: confirm `docs/architecture/architecture.md` section 32 matches what was built (components, trust boundaries, the eight sequences with failure paths), add any changed ADR status note, and keep `connector-specifications/CON-04.md` and `mock-specifications/teams-mock.md` in step with the code — `docs/architecture/architecture.md`, `specs/032-notifications/architecture/`
+- [ ] T117 [FR-040, FS-NOT-05, FS-SOC-03, FS-CAP-08, FS-R2-08, SIM-CON-09, SIM-MCK-02, SIM-M365-03, SIM-DAT-06, SIM-DAT-07, SYN-SEED-06, NFR-INT-11, NFR-INT-12] Record the out-of-scope and not-applicable baseline ids in `implementation-notes.md` with the carrying feature from the spec's coverage table (F-031 weekly digest; F-035 mentions; F-018 tab support; Release 2 transcripts; client certification; F-011 shared mock host; no change notification used; no canary or trap in content-free messages; F-019 assistant seed; mock results are early warning, not proof) — `specs/032-notifications/implementation-notes.md`
+- [ ] T118 [FR-045, NFR-AVL-11] Run book, monitoring and rollback steps: write the run book (start, health, hold-aside and send-back by an administrator, what the status view shows) and the rollback of the plan's "Cost, run and support impact" (revert the merge commit; restore pack 2.31.0 and its 25 seeds; a person drops the two tables in a real store) — `docs/runbook-f032.md`
+- [ ] T119 [FR-011, FR-040] Docs and release notes draft: user-facing summary of the header control and the profile section, the settings added, and the known limits (no email, Teams message carries the kind only, restricted or ring-fenced records are in-hub only) — `docs/release-notes/F-032.md`
+- [ ] T120 [FR-032] Write the "How to read this change" note for the pull request (code readability standard, RD-29): the reading order (rules package, store rules, raise builder, mock, connector, job, doors, screens), what each CR touched, where the single decision point is, and the plan documents updated by tasks — `specs/032-notifications/implementation-notes.md`
+- [ ] T121 [NFR-003] Run all five checks in one session — build, test, lint, type check, security scan — plus `check_residency.py`, `check_graph_scopes.py` and `python3 governance/scripts/check_traceability.py --feature 032 --stage implement`; record each result as **Observed** — `specs/032-notifications/implementation-notes.md`
+
+---
+
+## Hand-offs to a person (not tasks; nothing here is written by the implementer)
+
+- Catalogue listings in `governance/semantics/integration-catalogue.yaml`: OI-F032-SVC-OUTBOX (the job's SYS-006 use; the job is refused at start until listed) and OI-F032-CONSULTED (the consulted relationship in the reminder read; T097 stays expected-blocked until then).
+- Graph permission in the register (OI-01), SYS-003 residency (OI-03), request limit and recipient identifier class (OI-02) before any sandbox run.
+- Spectral lint of both OpenAPI files (not installed, P5 "not run"): a person, kept in the G4 pack.
+- Sandbox parity run, real access-rule evidence and the [Confirm] vendor facts (DEC-F032-15): a person.
+- Open items for the product owner or compliance owner: OI-F032-EMAIL, OI-F032-RESTRICTED, OI-F032-SVC-CAPTURE, OI-F032-SECALERT, OI-F032-R2CARRIERS, OI-F032-RETENTION, OI-F032-RACE.
+- Stale approvals at the code gate: plan documents the tasks above update (F-023 event contract, F-021 reminder contract, `nfr-verification-plan.md`) and `tasks.md` ticks.
+
+## Dependencies and order
+
+- Phase 1 → Phase 2 → Phase 3 (US8) → Phase 4 (US9) → Phase 5 (US7) → Phase 6 (US10) → Phase 7 (US6) → Phases 8 to 11 (US2, US3, US4, US1; independent of each other once Phases 5 and 7 are done) → Phase 12 (US5) → Phase 13.
+- Inside a phase, a test task precedes the task that implements it. T010 precedes T011 to T014. T018 to T022 precede T024. T036 and T037 precede T038. T039 to T042 precede T043. T057 precedes T058 to T060. T060 precedes T061 and T062.
+- T004 ahead of everything that adds files to its folders. T038 ahead of T047 (same file, `generate-pack.ts`).
+
+## Parallel examples
+
+- Phase 2 tests: T005, T006, T007, T008, T009 together; then T011, T012, T013, T014 together after T010.
+- Phase 3 tests: T029, T030, T031, T032, T033, T034, T035 together; builds T039, T040, T041 together after T036 to T038.
+- Phase 5 tests: T049 to T056 together; T058 and T059 together after T057.
+- Phase 7: T072 to T076 together; T081, T082, T083 together after T080.
+- Phases 8, 9, 10 and 11 by different developers once Phase 7 is ticked: T086, T090, T093, T096 to T098 together.
+- Phase 13: T109 to T115 together.
+
+## Implementation strategy
+
+- **MVP**: Phases 1 to 5 plus Phase 7 and Phase 8: a Teams mock and connector that send one content-free message once, an in-hub list read as the viewer, and position approval notifications. This proves the single decision point, the content rule and the access rule end to end.
+- Then US3 (risk escalation), US1 (reminders, with consulted users blocked), US4 (owner change), then the cross-cutting US5 pack and the polish phase.
+- Stop at each checkpoint: run the phase's tests and `npm run build`, `npm run lint`, `npm run type-check`, `npm test`; do not start the next phase with a red test that is not marked expected-blocked.
+
+## Coverage
+
+| FR / NFR ID | Tasks | Test tasks |
+|---|---|---|
+| FR-001 | T086, T090, T096, T098 | T086, T090, T096 |
+| FR-002 | T096 to T102 | T096, T097, T098 |
+| FR-003 | T027, T028, T086 to T089 | T027, T086 |
+| FR-004 | T090 to T092 | T090 |
+| FR-005 | T027, T028, T093 to T095 | T027, T093 |
+| FR-006 | T076, T079 | T076 |
+| FR-007 | T053, T056, T062, T096 | T053, T056, T096 |
+| FR-008 | T007, T012, T017, T020, T051, T062, T096 | T007, T017, T051 |
+| FR-009 | T017, T027, T028, T103 | T017, T027, T103 |
+| FR-010 | T006, T011, T017, T023, T024, T054, T072, T077, T103, T104 | T006, T017, T023, T054, T072, T103, T104 |
+| FR-011 | T005, T010, T103, T106 | T005, T103 |
+| FR-012 | T103 | T103 |
+| FR-013 | T009, T014, T015, T016, T105 | T009, T015, T105 |
+| FR-014 | T072, T077, T080, T082 | T072 |
+| FR-015 | T008, T013, T073, T078, T083 | T008, T073 |
+| FR-016 | T008, T015, T016, T073, T096, T101 | T015, T073, T096 |
+| FR-017 | T074, T081 to T083 | T074 |
+| FR-018 | T049, T055, T060, T061 | T049, T055 |
+| FR-019 | T049, T058, T060 | T049 |
+| FR-020 | T050, T059 | T050 |
+| FR-021 | T052, T059, T060 | T052 |
+| FR-022 | T057 | review E12 |
+| FR-023 | T001, T058, T066 | T001, T066 |
+| FR-024 | T065, T068 | T065 |
+| FR-025 | T065, T069 | T065 |
+| FR-026 | T065, T067, T068 | T065, T067 |
+| FR-027 | T065, T069 | T065 |
+| FR-028 | T066, T069 | T066 |
+| FR-029 | T050, T070 | T050, T065 |
+| FR-030 | T032, T039, T040, T042, T045 | T032 |
+| FR-031 | T032, T039, T042 | T032 |
+| FR-032 | T004, T033, T043 | T033 |
+| FR-033 | T029, T036, T045 | T029 |
+| FR-034 | T030, T035, T107 | T030, T035 |
+| FR-035 | T029, T037 | T029 |
+| FR-036 | T029, T036 | T029 |
+| FR-037 | T029 | T029 |
+| FR-038 | T002, T031, T038 | T031 |
+| FR-039 | T046, T047, T048 | T046 |
+| FR-040 | T114, T117 | T114 |
+| FR-041 | T044, T103, T104, T106 | T104 |
+| FR-042 | T017, T051, T052, T053, T062 | T017, T051, T053 |
+| FR-043 | T017, T054, T055, T061, T062 | T054, T055 |
+| FR-044 | T034, T041 | T034 |
+| FR-045 | T053, T063 | T053 |
+| FR-046 | T023, T024, T093, T094, T104 | T023, T093 |
+| FR-047 | T072, T075, T077, T084 | T072, T075 |
+| NFR-001 | T056, T113 | T056 |
+| NFR-002 | T067 | T067 |
+| NFR-003 | T003, T109 | T109 |
+| NFR-004 | T067, T112 | T067 |
+| NFR-005 | T066 | T066 |
+
+The remaining baseline ids the spec lists (FS-, SIM-, SYN-, BRU-, NFR-INT, NFR-RF, NFR-UX, NFR-SEC, NFR-PRV and similar) appear on the tasks that cover them above; out-of-scope and not-applicable ones are recorded by T117.
+
+## Sources used
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/032-notifications/spec.md` | G2-approved | `38f05b030ac2` |
+| `specs/032-notifications/plan.md` | G3-approved | `b673427f9ea6` |
+| `specs/032-notifications/data-model.md` | plan stage | `427307cda278` |
+| `specs/032-notifications/test-strategy.md` | plan stage | `566ec43f751c` |
+| `specs/032-notifications/change-requests.md` | plan stage | `4c2102697ab0` |
+| `.specify/presets/governed-sdd/templates/tasks-template-governance.md` | preset | not hashed |
+| `prompts/author-self-check.md` | Unversioned | `1bc0523273b1` |
