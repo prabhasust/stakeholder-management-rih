@@ -75,11 +75,15 @@ function nextPositionOf(
   return undefined;
 }
 
-/** The store's filter for the query: the record's table and id, or the period. */
+/**
+ * The store's filter for the query: the record's id, or the period. The table is not part of the filter: one read
+ * request has one entry, which names several tables as one mark (F-016 FR-011), and a record id is a uuid that belongs
+ * to one record only.
+ */
 export function storeQueryOf(query: AccessLogQuery): AccessLogListQuery {
   if ("from" in query) return { from: query.from, to: query.to };
-  const [recordTable, recordId] = query.record.split(":");
-  return { recordTable, recordId };
+  const [, recordId] = query.record.split(":");
+  return { recordId };
 }
 
 /** Entries and gaps in time order; on the same time a stored entry comes first. */

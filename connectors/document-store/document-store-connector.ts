@@ -27,7 +27,7 @@ import { fromGraphItem, graphNameOf } from "./mapping";
 import {
   DOCUMENT_STORE_OPERATIONS, type AudienceGroup, type DocumentCallContext, type DocumentContent, type DocumentPage,
   type DocumentPointer, type DocumentRef, type DocumentStoreError, type DocumentStoreOperation, type DocumentStorePort,
-  type FolderRef, type FolderSetUpReport, type LabelCheck, type MoveJournalEntry, type MoveOutcome, type MoveRequest, type SensitivityLevel,
+  type FolderRef, type FolderSetUpReport, type LabelCheck, type MoveJournalEntry, type MoveOutcome, type MoveRequest, type RelabelOutcome, type SensitivityLevel,
   type ServiceCallContext, type StoreOutcome, type StoreRequest,
 } from "./port";
 import type { DocumentStoreSettings } from "./settings";
@@ -44,7 +44,9 @@ const FILE_NAME = /^[^/\\:*?"<>|]{1,120}$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** The refusal of folder set-up outside simulated mode while its application scope is not approved (OI-02). */
 const SET_UP_NOT_APPROVED_MESSAGE = "OI-02: folder set-up waits for its application scope to be approved in the permission register";
-/** The seven document types of the seeded content types (data-model §3). */
+/** A document type code as the hub's setting writes it (CR-F024-03 C). The connector checks the shape, not the list. */
+const TYPE_CODE = /^[a-z][a-z0-9-]{0,99}$/;
+/** The seven document types of the seeded content types (data-model §3). Kept for the seed generator only. */
 export const DOCUMENT_TYPES = [
   "formal-letter", "ministerial-correspondence", "briefing-note", "talking-points", "submission", "technical-document", "board-paper-extract",
 ] as const;
@@ -270,10 +272,10 @@ export class DocumentStoreConnector implements DocumentStorePort {
     }
   }
 
-  /** CON-12 `applyLabels` as the user. Returns the failure category, or undefined when the label was applied. */
-  public async applyLabel(context: DocumentCallContext, ref: DocumentRef, level: SensitivityLevel): Promise<SharedErrorCategory | undefined> {
+  /** CON-12 `applyLabels` as the user, in one call. Returns the failure category, or undefined when the label was applied. */
+  public async applyLabel(context: DocumentCallContext, ref: DocumentRef, level: SensitivityLevel, retentionLabelName?: string): Promise<SharedErrorCategory | undefined> {
     try {
-      await this.parts.labels.applyLabels(ref, { sensitivityLabelId: this.labelFor(level) }, { userToken: context.userToken }, { requestIdentifier: context.requestContext.requestIdentifier });
+      await this.parts.labels.applyLabels(ref, { sensitivityLabelId: this.labelFor(level), ...(retentionLabelName ? { retentionLabelName } : {}) }, { userToken: context.userToken }, { requestIdentifier: context.requestContext.requestIdentifier });
       return undefined;
     } catch (error) {
       return asFailure(error).category;
@@ -378,7 +380,7 @@ export class DocumentStoreConnector implements DocumentStorePort {
       const fieldsFailure = await this.setListItemFields(context, notes, ref, keptFields);
       // 5. The label, through CON-12 as the user, even when step 4a failed: a stored file never stays unlabelled
       // because of its fields (FR-035, T097). A failure is reported, never hidden.
-      const labelFailure = await this.applyLabel(context, ref, folder.sensitivity);
+      const labelFailure = await this.applyLabel(context, ref, folder.sensitivity, request.retentionLabelName);
       // The file is stored and labelled but its fields are not: the fields failure is the answer, never "stored", so
       // the caller repeats the store, which finds the same file and sets the fields (FR-010).
       if (fieldsFailure) throw fieldsFailure;
@@ -392,6 +394,20 @@ export class DocumentStoreConnector implements DocumentStorePort {
       };
       return labelFailure ? { outcome: "stored_label_not_applied" as const, pointer, labelFailure } : { outcome: "stored" as const, pointer };
     }, omittedFieldNames);
+  }
+
+  /**
+   * F-024 CR-F024-03 B: the labels again on a stored file, as the user. The folder is found as for any read, so a file the
+   * user may not open is `not_found`; the sensitivity label is the folder level's, as at the store. A refusal by CON-12
+   * is the outcome `label_not_applied` with its category, never an error that hides it (FR-035).
+   */
+  public relabelDocument(context: DocumentCallContext, ref: DocumentRef, change: { retentionLabelName: string }): Promise<ConnectorResult<RelabelOutcome>> {
+    return this.run("relabelDocument", context, "signed-in", async (notes) => {
+      if (!isLabelName(change?.retentionLabelName)) throw makeFailure("bad_data", { fieldName: "retentionLabelName" });
+      const { item, folder } = await this.visibleFile(this.graphFor(context, "read", notes), ref);
+      const labelFailure = await this.applyLabel(context, fromGraphItem(item).ref, folder.sensitivity, change.retentionLabelName);
+      return labelFailure ? { outcome: "label_not_applied" as const, labelFailure } : { outcome: "labelled" as const };
+    });
   }
 
   /** Sets a stored file's list item fields as the user, when there are any; returns the failure instead of throwing it. */
@@ -598,6 +614,10 @@ function checkMoveRequest(request: MoveRequest, levels: readonly string[]): void
   }
 }
 
+function isLabelName(value: unknown): value is string {
+  return typeof value === "string" && value.length >= 1 && value.length <= 200;
+}
+
 /** Checks a store request's limits before any call and returns its one parent (port contract, storeDocument). */
 function checkStoreRequest(request: StoreRequest, levels: readonly string[]): { scope: string; sensitivity: string } {
   const refuse = (fieldName: string): never => { throw makeFailure("bad_data", { fieldName }); };
@@ -608,7 +628,8 @@ function checkStoreRequest(request: StoreRequest, levels: readonly string[]): { 
   if (!levels.includes(request.target.sensitivity)) refuse("target.sensitivity");
   if (typeof request.fileName !== "string" || !FILE_NAME.test(request.fileName)) refuse("fileName");
   if (typeof request.title !== "string" || request.title.length < 1 || request.title.length > 200) refuse("title");
-  if (!(DOCUMENT_TYPES as readonly string[]).includes(request.documentType)) refuse("documentType");
+  if (typeof request.documentType !== "string" || !TYPE_CODE.test(request.documentType)) refuse("documentType");
+  if (request.retentionLabelName !== undefined && !isLabelName(request.retentionLabelName)) refuse("retentionLabelName");
   if (typeof request.documentDate !== "string" || !ISO_DATE.test(request.documentDate) || Number.isNaN(Date.parse(request.documentDate))) refuse("documentDate");
   if (!Buffer.isBuffer(request.content) || request.content.length < 1 || request.content.length > MAX_FILE_BYTES) refuse("content");
   return parent;

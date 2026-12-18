@@ -1,0 +1,10 @@
+# T056 (FR-021, US2-4): a consultation opens on Monday and is set to close on Wednesday at 17:00.
+scenario: A consultation opens and closes within the week
+mode: step
+steps:
+  - id: publish
+    at: Mon 09:00
+    event: policy.publish
+    item: PACK-ITEM-730003
+    closes_at: Wed 17:00
+trace: [FR-021, US2-4]

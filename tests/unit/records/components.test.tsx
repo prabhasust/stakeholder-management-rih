@@ -29,10 +29,10 @@ const MARKUP_TITLE = "<img src=x onerror=alert(1)>";
 const SOURCE_RECORD_PATH = "/framework/records/interaction/00000000-0000-4000-8000-000000000001";
 
 describe("PrimaryButton and SecondaryButton (FR-035, Story 7 scenario 1)", () => {
-  it("fr_035 shows the primary button's label in capitals and runs its action", () => {
+  it("fr_035 shows the primary button's label in sentence case and runs its action", () => {
     const onClick = vi.fn();
     render(<PrimaryButton label="Save changes" onClick={onClick} />);
-    fireEvent.click(screen.getByRole("button", { name: "SAVE CHANGES" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 

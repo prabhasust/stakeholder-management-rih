@@ -1,0 +1,19 @@
+{
+  "$id": "srih:canonical/position-return",
+  "title": "Position return record (the audited reason of one return; written only by the store's change action)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_positionreturn",
+  "x-scope-rule": "child-of:srih_position",
+  "x-includes": ["common"],
+  "x-required-on-create": ["position", "positionVersion", "submissionNumber", "returnKind", "comment", "returnedBy", "returnedOn"],
+  "properties": {
+    "position": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "positionVersion": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "submissionNumber": { "type": "integer", "minimum": 1, "maximum": 1000, "x-data-class": "general" },
+    "returnKind": { "type": "string", "enum": ["approver-return", "owner-return"], "x-data-class": "general" },
+    "comment": { "type": "string", "minLength": 1, "maxLength": 2000, "x-data-class": "sensitive" },
+    "returnedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "returnedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

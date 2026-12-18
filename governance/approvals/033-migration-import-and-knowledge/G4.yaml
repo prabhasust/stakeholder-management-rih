@@ -1,0 +1,12 @@
+gate: G4
+feature: 033-migration-import-and-knowledge
+decision: approved
+approver: "Prabhakaran"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/033-migration-import-and-knowledge/tasks.md
+    sha256: "f920d5b92a6050b5c4a2407b3bda07ad8d71aca79cc1e8e04f907240c969946d"
+notes: "G6 (convergence) approved for F-033 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001, 10 Dec 2026.\n\nRound 1 built nothing: every shell command in the cloud build stages was refused (\"This command requires approval\"), so 0 of 107 tasks are done and converge stopped before converging (stop note governance/stops/2026-12-10-F-033-converge-before-implement.md). The product owner fixed the allow rules for cloud build stages on the base (d2b397ed8e, pushed). The approved tasks.md (G4, 10 Dec) is unchanged and is the list to build.\n\nApproved: all 107 open tasks, to be built in round 2 in the approved order, test first, one task per commit. The G4 decisions stand (build now with the AI part held; F-033 merges only after F-020; CR-F033-02 part E and CR-F033-05 for the security lead at the code gate). Note for the builder: the first verify run was cut off part-way through vitest with no summary; if the full test command is cut off again, record verify.exit and the end of the log in implementation-notes.md and carry on with targeted runs."

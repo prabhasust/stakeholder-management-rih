@@ -17,11 +17,13 @@ import { randomUUID } from "node:crypto";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import { refusal } from "../../../../packages/access-model";
 import { withChangeLogged } from "../access/access-logging-steps";
+import { entriesFor, type DoorChange } from "../activity/door-entries";
+import type { StoredRecord } from "../../../../connectors/record-store/port";
 import { factsOf, storeTableOf } from "../access/record-facts";
 import { assignmentsOf } from "../register/register-facts";
 import type { RegisterReader } from "../register/register-reads";
 import { ownerRequestOf } from "../register/register-write-input";
-import { assignmentFieldsOf, currentAssignments, dayOf, mayChangePrimaryOwner, primaryChangeOf } from "../register/owners";
+import { assignmentFieldsOf, currentAssignments, dayOf, mayChangePrimaryOwner, newAssignment, primaryChangeOf } from "../register/owners";
 import type { RegisterDoor, RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import { problemOfRefusal } from "./register-problems";
 import {
@@ -89,9 +91,18 @@ export async function changePrimaryOwnerDoor(services: RegisterDoorServices, cal
     if (ownerRefusal) return ownerRefusal;
     const assignments = await assignmentsOf(reader, [id]);
     if (!assignments.ok) return problemOfWrite(reader, assignments.failure);
-    const writes = primaryChangeOf({
-      table, stakeholderId: id, version, assignments: assignments.value.get(id) ?? [], newOwner: input.value.user, newAssignmentId: randomUUID(), now: clock(services),
-    });
+    const now = clock(services);
+    const earlierPrimaries = currentAssignments(assignments.value.get(id) ?? [], "primary-owner", now);
+    const writes = [
+      ...primaryChangeOf({
+        table, stakeholderId: id, version, assignments: assignments.value.get(id) ?? [], newOwner: input.value.user, newAssignmentId: randomUUID(), now,
+      }),
+      // F-035 (CR-F035-03 B): one `owner-removed` for each primary that ends and one `owner-added`, in the same change set.
+      ...await entriesFor(reader, [
+        ...earlierPrimaries.map((row): DoorChange => ({ recordTable: table, record: id, change: "owner-removed", revision: version, person: String(row.internalUser), ownerRole: "primary" })),
+        { recordTable: table, record: id, change: "owner-added", revision: version, person: input.value.user, ownerRole: "primary" },
+      ], now),
+    ];
     const failed = await writeOwners(reader, "changePrimaryOwner", table, id, () => reader.applyChangeSet(writes));
     return failed ?? ownersAfterChange(services, call, page, id);
   });
@@ -120,8 +131,15 @@ export async function addSecondaryOwnerDoor(services: RegisterDoorServices, call
     const current = [...currentAssignments(assignments.value.get(id) ?? [], "primary-owner", now), ...currentAssignments(assignments.value.get(id) ?? [], "secondary", now)];
     // ASSUMPTION (T021): the primary owner is not also added as a secondary one; both are 400 naming user.
     if (current.some((row) => row.internalUser === input.value.user)) return refused("user");
-    const fields = assignmentFieldsOf(table, id, input.value.user, "secondary", now);
-    const failed = await writeOwners(reader, "addSecondaryOwner", table, id, () => reader.request.store.createRecord("relationship-assignment", fields));
+    const assignmentId = randomUUID();
+    // F-035 (CR-F035-03 B): the assignment and its `owner-added` entry are one change set of two writes.
+    const writes = [
+      newAssignment(table, id, input.value.user, "secondary", assignmentId, now),
+      ...await entriesFor(reader, [{ recordTable: table, record: id, change: "owner-added", revision: assignmentId, person: input.value.user, ownerRole: "secondary" }], now),
+    ];
+    const failed = await writeOwners(reader, "addSecondaryOwner", table, id, () => writes.length === 1
+      ? reader.request.store.createRecord("relationship-assignment", assignmentFieldsOf(table, id, input.value.user, "secondary", now))
+      : reader.applyChangeSet(writes));
     return failed ?? ownersAfterChange(services, call, page, id);
   });
 }
@@ -154,7 +172,12 @@ export async function endSecondaryOwnerDoor(services: RegisterDoorServices, call
     // Only a current secondary owner of this stakeholder is ended; any other id is the same 404 as a missing one.
     if (!currentAssignments(stakeholderAssignments, "secondary", now).some((row) => row.id === assignmentId)) return problem("not_found");
     // An end is the update a change set's `end-assignment` sends: the end date on the assignment's version.
-    const end = () => reader.request.store.updateRecord("relationship-assignment", assignmentId, version, { end: dayOf(now) });
+    // F-035 (CR-F035-03 B): the end and its `owner-removed` entry are one change set of two writes.
+    const ended = (stakeholderAssignments.find((row) => row.id === assignmentId) as StoredRecord).internalUser;
+    const [entry] = await entriesFor(reader, [{ recordTable: table, record: id, change: "owner-removed", revision: assignmentId, person: String(ended), ownerRole: "secondary" }], now);
+    const end = () => entry === undefined
+      ? reader.request.store.updateRecord("relationship-assignment", assignmentId, version, { end: dayOf(now) })
+      : reader.applyChangeSet([{ action: "end-assignment", id: assignmentId, version, end: dayOf(now) }, entry]);
     const failed = await writeOwners(reader, "endSecondaryOwner", table, id, end);
     return failed ?? ownersAfterChange(services, call, page, id);
   });

@@ -5,7 +5,7 @@ steps:
   - id: open-consultation
     at: Mon 09:00
     event: policy.publish
-    item: PACK-ITEM-023
+    item: PACK-ITEM-730003
     closes_at: Fri 17:00 +3w
 expect:
   - target_received: { step: open-consultation, event: policy.publish }

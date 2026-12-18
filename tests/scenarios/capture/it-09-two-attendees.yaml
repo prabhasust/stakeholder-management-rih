@@ -1,0 +1,17 @@
+# IT-09 (F-018 FR-020): two engagers attend one meeting. Each keeps their own capture item; the first has confirmed it
+# in the pack, and a tick of either adds nothing more. The second then opens their item, which closes as "Already
+# recorded" (their own action on the screen, which the test that plays this file does after the steps).
+scenario: IT-09 two attendees of one meeting
+mode: step
+steps:
+  - id: tick-first
+    at: Mon 10:10
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager01@evo-sim.example
+  - id: tick-second
+    at: Mon 10:11
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager02@evo-sim.example
+trace: [FR-020, SYN-MSY-05, NFR-INT-03]

@@ -1,0 +1,34 @@
+gate: G3
+feature: 020-ai-capture-inbound
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/020-ai-capture-inbound/cost-model.md
+    sha256: "c10872c01523b52fef44e51a412a39d193d3370acd7f7af57bd037ca502c409b"
+  - path: specs/020-ai-capture-inbound/data-model.md
+    sha256: "c897e16b208415bd99f18ffb76b92b8f3fd7bb4734719f9509ca4b8c1221c7bf"
+  - path: specs/020-ai-capture-inbound/plan.md
+    sha256: "52dc3b520f062f2b64fe6165edac6f59e7bc8f7b00880cbc22b044e78c46dd70"
+  - path: specs/020-ai-capture-inbound/quickstart.md
+    sha256: "4fe8d2101664b3223de8344295e7255f0d4f53b76178e9ef1d5388a4580c1a94"
+  - path: specs/020-ai-capture-inbound/research.md
+    sha256: "8c208cd8fa9796e7bfa7a6a9e330801561f7559f5a5b496382f9763b4a9a761b"
+  - path: specs/020-ai-capture-inbound/threat-model.md
+    sha256: "8fd6aac977c852a43a25d05189e0f5ed1dbf7912dc896b6f5182bc1b6e48612c"
+  - path: specs/020-ai-capture-inbound/contracts/ai-capture-answer-key.schema.json
+    sha256: "19ec5014c2e49e48a6ae34be7696d86fd96f25270e8dcdf705366f4a44248724"
+  - path: specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml
+    sha256: "c23809f2ec7c4c76ff6d7a5024b73e9058f889db29c1bad607761c8d0c1c6025"
+  - path: specs/020-ai-capture-inbound/contracts/ai-capture-screens-ui.md
+    sha256: "637fc191dcd1f5f321d012c1fced1203e621a22539433a5d625f4744d2da9a82"
+  - path: specs/020-ai-capture-inbound/contracts/ai-capture-seed.schema.json
+    sha256: "6176691517b1e596a63e334ca3fd1bbca5e79154e684a0e80e9a27fb57def590"
+  - path: specs/020-ai-capture-inbound/contracts/assistant-capture-proposal-port.md
+    sha256: "69f763748a0a111435ef3b20afebe3e3e022c28db39a428fbdf7bc0ed836e975"
+  - path: specs/020-ai-capture-inbound/contracts/assistant-capture-proposal.schema.json
+    sha256: "42d52ee548b29e3e4ad433e2d1b7ae3f1d8bb3d89bcff58af518c99ee1f1f94a"
+notes: "Updated during implementation; re-approved at the code gate."

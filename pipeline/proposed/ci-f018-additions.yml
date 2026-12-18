@@ -1,0 +1,60 @@
+# Proposed F-018 additions to the delivery workflow (T080; NFR-001, NFR-003, NFR-PERF-07, NFR-INT-11).
+# Install by a person, as jobs in .github/workflows/ci.yml. This build agent does not write under .github/ (AGENTS.md);
+# see F-018-handoff.md. Every job runs in simulated mode against the mocks, with no tenant. Sandbox runs are a person's.
+name: F-018 additional checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  capture-offline:
+    name: capture-offline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The capture suites with every connection to another host refused (TS-43).
+      - run: npm test -- --config vitest.capture-offline.config.ts --maxWorkers=3
+
+  capture-matching-browser:
+    name: capture-matching-browser
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The capture browser tests with calendar matching switched on by the test harness. The ordinary browser job runs
+      # them with it off, as shipped (TS-11, TS-47, NFR-PERF-07).
+      - run: npm run test:e2e:capture-matching
+
+  capture-performance:
+    name: capture-performance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The quick speed check only (WVR-PERF-01): 20 inbox loads, 95th percentile under 3 s, and the review still usable
+      # while mail is slow (TS-45).
+      - run: npm run test:perf:capture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capture-performance
+          path: test-results/capture-performance.json

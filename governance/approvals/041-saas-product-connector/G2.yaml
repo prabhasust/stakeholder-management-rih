@@ -1,0 +1,12 @@
+gate: G2
+feature: 041-saas-product-connector
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/041-saas-product-connector/spec.md
+    sha256: "4a54f5d4722f88ed3f48b12121951666d3e90c216e50e1fcb798a329c131d148"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

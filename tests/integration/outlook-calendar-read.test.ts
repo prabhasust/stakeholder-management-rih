@@ -81,7 +81,7 @@ describe("T-EVT-01 an ended meeting with government attendees", () => {
     const page = await wholeWindow(() => harness.asOnCalendar(ended.ownerUserId), { start: iso(ANCHOR.getTime() - HOUR), end: iso(ANCHOR.getTime()) });
     const event = page.events.find((candidate) => candidate.eventRef === graphIdOf(ended));
     expect(event).toBeDefined();
-    expect(Object.keys(event ?? {}).sort()).toEqual(["attendees", "body", "end", "eventRef", "isCancelled", "isOnlineMeeting", "location", "organiser", "seriesRef", "start", "subject"]);
+    expect(Object.keys(event ?? {}).sort()).toEqual(["attendees", "body", "end", "eventRef", "isCancelled", "isOnlineMeeting", "location", "organiser", "seriesRef", "sharedIdentity", "start", "subject"]);
     expect(event?.attendees.length).toBeGreaterThan(0);
     for (const attendee of event?.attendees ?? []) {
       expect(Object.keys(attendee).sort()).toEqual(["name", "response", "workEmail"]);

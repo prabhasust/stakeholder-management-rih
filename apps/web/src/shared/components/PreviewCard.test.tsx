@@ -4,11 +4,13 @@
 // stays open while the pointer is over it, closes on Escape with focus kept on the link, sits below the link else above, is a
 // dialog named by the record, does nothing on a touch screen, and says only the not-found words for a 404.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { samplePerson, styleGuideSample } from "../../../../../tests/support/style-guide-sample";
 import { RECORD_NOT_FOUND } from "../design-messages";
 import { RecordsProblem, type TrustFacts } from "../records/records-client";
 import { InAppLink } from "./InAppLink";
+// The card is its own chunk in the app (F-018). Loading it here lets it arrive at once under fake timers.
+import "./PreviewPopover";
 import { PreviewLoaderProvider, type PreviewData, type PreviewLoader } from "./preview-context";
 
 const REST = 400;
@@ -23,6 +25,13 @@ const organisationData: PreviewData = {
   status: { tone: "good", word: "Active" }, sensitivity: "general", trust, maskedFields: [],
 };
 
+// The link that opens a preview is its own chunk too (the first-load budget), so one link is drawn and its chunk awaited
+// before the tests; after that every link draws at once.
+beforeAll(async () => {
+  render(<InAppLink path="/stakeholders/person/x" previewOf={{ kind: "person", id: "x" }}>Warm-up</InAppLink>);
+  await act(async () => { await import("./PreviewLink"); });
+  cleanup();
+});
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();

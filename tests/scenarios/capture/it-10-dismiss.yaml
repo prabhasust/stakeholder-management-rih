@@ -1,0 +1,19 @@
+# IT-10 (F-018 FR-017): a meeting the user dismissed is not offered to them again. The first tick offers it; the user
+# then dismisses it (their own action on the screen, not a scenario action; CR-F018-06 adds only the save and the tick,
+# so the test that plays this file dismisses between the two steps); the second tick offers it no more.
+scenario: IT-10 a dismissed meeting is not offered again
+mode: step
+steps:
+  - id: tick-offers
+    at: Mon 10:10
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager01@evo-sim.example
+  - id: tick-after-dismiss
+    at: Mon 10:20
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager01@evo-sim.example
+expect:
+  - capture_item_for: sim.engager01@evo-sim.example
+trace: [FR-017]

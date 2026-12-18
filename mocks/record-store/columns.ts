@@ -131,6 +131,27 @@ export function alternateKeyOf(entitySet: string): string[] {
   return (schemaOf(entitySet)["x-alternate-key"] as string[] | undefined) ?? [];
 }
 
+/** F-018 (RS-21): the column naming the only user who may see a row of this table; nothing for any other table. */
+export function ownerColumnOf(entitySet: string): string | undefined {
+  const name = schemaNameOfEntitySet(entitySet);
+  return name ? (schemas()[name] as { "x-owner-column"?: string })["x-owner-column"] : undefined;
+}
+
+/** F-035 (RS-37): the columns naming every user a row belongs to, first the one who wrote it; none for any other table. */
+export function partyColumnsOfEntitySet(entitySet: string): string[] {
+  const name = schemaNameOfEntitySet(entitySet);
+  return name ? ((schemas()[name] as { "x-party-columns"?: string[] })["x-party-columns"] ?? []) : [];
+}
+
+/**
+ * The interaction types the contract names as the defaults (`x-default-types` on `srih_interactiontype`): the list in
+ * force while the setting `interaction.types` does not exist (F-016 CR-F016-01 part A).
+ */
+export function defaultInteractionTypes(): string[] {
+  const column = columnsOf("srih_interactions").srih_interactiontype as { "x-default-types"?: string[] } | undefined;
+  return column?.["x-default-types"] ?? [];
+}
+
 /** True for a column the store sets (the contract marks it read only); a writer may not send it. */
 export function isReadOnlyColumn(entitySet: string, column: string): boolean {
   return (columnsOf(entitySet)[column] as { readOnly?: boolean } | undefined)?.readOnly === true;
@@ -155,13 +176,19 @@ export function tableNameOfEntitySet(entitySet: string): string | undefined {
   return schemaName?.replace(/(?<!^)([A-Z])/g, "-$1").toLowerCase();
 }
 
+/** The store's own table name of an entity set (`srih_positions` is `srih_position`), as an access log entry names the table. */
+export function logicalNameOfEntitySet(entitySet: string): string {
+  return entitySet.endsWith("ies") ? `${entitySet.slice(0, -3)}y` : entitySet.slice(0, -1);
+}
+
 /**
  * The canonical field name of a column with its table, as `access.hiddenFields` names fields (`srih_notes` of
  * `srih_interactions` is `interaction.notes`), or nothing for a column the contract gives no canonical name.
  */
 export function canonicalFieldOf(entitySet: string, column: string): string | undefined {
   const canonical = columnsOf(entitySet)[column]?.["x-canonical"];
-  const table = tableNameOfEntitySet(entitySet);
+  // The setting writes the table in camel case (`captureItem.noteText`), not as `capture-item`.
+  const table = tableNameOfEntitySet(entitySet)?.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
   return canonical && table ? `${table}.${canonical}` : undefined;
 }
 

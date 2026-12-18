@@ -1,0 +1,28 @@
+gate: G3
+feature: 051-design-system-families-for
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-07"
+conditions: []
+artifacts:
+  - path: specs/051-design-system-families-for/cost-model.md
+    sha256: "ac1efd39bebfc28363367b9544d2ad140e017cbe5ba9528e3efd0f33d71e492a"
+  - path: specs/051-design-system-families-for/data-model.md
+    sha256: "d1a58a7cd9883fbf1c56151e2d21d976b5c6806df8a83055d4bf4b61a48e36cd"
+  - path: specs/051-design-system-families-for/plan.md
+    sha256: "e9fecf067cea494642d5203bdf228b7aeb75869f84194c632d220cb1e87e82f7"
+  - path: specs/051-design-system-families-for/quickstart.md
+    sha256: "bfdd2d05e03ba0c93a5f68ee32c4b67083ab5aa65ed29b71fce2897e5406a77f"
+  - path: specs/051-design-system-families-for/research.md
+    sha256: "5dda9f6eb6ebc41103bbf8eb011434ff336c3ae9c2af1c54a597966cc3dbfcb8"
+  - path: specs/051-design-system-families-for/threat-model.md
+    sha256: "67be9afa2c8a4acfc30e43e2cce2eff419c55b87300fbfda97d95c5b8d069e19"
+  - path: specs/051-design-system-families-for/contracts/families-answer-key.schema.json
+    sha256: "e6b4f655d6db872f89a501823e72a4498b1eceb0917d71bb1c32db8ce12ce9d1"
+  - path: specs/051-design-system-families-for/contracts/families-sample.schema.json
+    sha256: "2376c7fcb20662558d5696b404a9d66c02b998ffb4a957b0aecf14e676f21c42"
+  - path: specs/051-design-system-families-for/contracts/families-ui.md
+    sha256: "3ec2773e63e480d219b7685ad4537cb1f34a825c0e991437e75be17440f87b0c"
+notes: "Amendment B: theme version 2 (owner reference, 7 Dec 2026)."

@@ -3,8 +3,9 @@
 //   - It opens a confirm step with the words of UI-06. Cancel changes nothing. "Archive this record" is one POST on the
 //     version the page read (If-Match), as one user action through F-013's `useSave`; on success the page is read again
 //     and says "Archived" in words. Links, owners and history are kept by the door.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { ModalCard } from "../../shared/theme-components/ModalCard";
 import { useSave } from "../../shared/records/useSave";
 import { registerSaveMessage, REGISTER_WORDS } from "./register-messages";
 import { useRegisterClient } from "./register-session";
@@ -28,13 +29,6 @@ function ConfirmStep({ kind, id, version, internalPerson, onChanged, onClose }: 
   const headingId = useId();
   const [refusal, setRefusal] = useState<readonly string[] | undefined>(undefined);
 
-  // Escape closes the step wherever focus is (UI-08), as the move dialog does.
-  useEffect(() => {
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
-
   async function archive() {
     if (state.saving) return;
     const write = { method: "POST" as const, path: `/${kind === "person" ? "people" : "organisations"}/${id}/archive`, body: undefined, ifMatch: version };
@@ -52,7 +46,7 @@ function ConfirmStep({ kind, id, version, internalPerson, onChanged, onClose }: 
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby={headingId} data-testid="archive-confirm" className="register-panel">
+    <ModalCard labelledBy={headingId} testId="archive-confirm" onClose={onClose}>
       <p id={headingId} className="register-panel-title">{REGISTER_WORDS.archiveConfirm}</p>
       {refusal && (
         <div role="alert" data-testid="archive-problem">
@@ -63,14 +57,18 @@ function ConfirmStep({ kind, id, version, internalPerson, onChanged, onClose }: 
         <button type="button" className="button-primary" onClick={() => { void archive(); }} disabled={state.saving}>{state.saving ? "Saving" : "Archive this record"}</button>
         <SecondaryButton label="Cancel" onClick={onClose} disabled={state.saving} />
       </div>
-    </div>
+    </ModalCard>
   );
 }
 
 /** The "Archive" button of a record's page and, once pressed, its confirm step. */
 export function ArchiveStakeholder(props: ArchiveStakeholderProps) {
   const [open, setOpen] = useState(false);
-  return open
-    ? <ConfirmStep {...props} onClose={() => setOpen(false)} />
-    : <SecondaryButton label="Archive" onClick={() => setOpen(true)} />;
+  // The button stays on the page behind the dialog, so focus has somewhere to go back to.
+  return (
+    <>
+      <SecondaryButton label="Archive" onClick={() => setOpen(true)} />
+      {open && <ConfirmStep {...props} onClose={() => setOpen(false)} />}
+    </>
+  );
 }

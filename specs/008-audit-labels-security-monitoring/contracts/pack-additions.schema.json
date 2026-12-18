@@ -97,6 +97,7 @@
           "approverPersonId": { "type": "string", "maxLength": 64 },
           "approvalOffsetMinutes": { "type": "integer", "minimum": 0, "description": "Minutes after submission; absent when no approval arrives" },
           "endEarlyOffsetMinutes": { "type": "integer", "minimum": 0 },
+          "submittedOffsetMinutes": { "type": "integer", "maximum": -2880, "description": "F-034 CR-08: minutes from 00:00 UTC on the run week's Monday; always at least two days in the past" },
           "pamFault": { "enum": ["none", "approval_never_arrives", "removal_fails", "approval_check_off"] },
           "siemFault": { "enum": ["none", "down", "slow", "throttled", "bad_data", "duplicate"] },
           "expectedOutcome": { "enum": ["refused_at_submission", "awaiting_approval", "approved", "refused", "approval_refused_by_hub", "lapsed"] },
@@ -111,13 +112,13 @@
       }
     },
     "faultFixtures": {
-      "type": "array", "minItems": 6, "maxItems": 6,
+      "type": "array", "minItems": 8, "maxItems": 8,
       "items": {
         "type": "object", "additionalProperties": false,
         "required": ["fixtureId", "mock", "kind", "payload"],
         "properties": {
-          "fixtureId": { "type": "string", "pattern": "^(FAULT-SYS-010-(DUPLICATE|MALFORMED)|FAULT-SYS-01[12]-(DUP|BAD))$", "description": "SYS-010's two sit in its routed seed with every seeded system's (R9); SYS-011 and SYS-012 have no seed" },
-          "mock": { "enum": ["sys-010", "sys-011", "sys-012"] },
+          "fixtureId": { "type": "string", "pattern": "^(FAULT-SYS-(010|020)-(DUPLICATE|MALFORMED)|FAULT-SYS-01[12]-(DUP|BAD))$", "description": "SYS-010's and SYS-020's sit in their routed seeds with every seeded system's (R9); SYS-011 and SYS-012 have no seed. SYS-020 added by F-040 (CR-F040-02)" },
+          "mock": { "enum": ["sys-010", "sys-011", "sys-012", "sys-020"] },
           "kind": { "enum": ["duplicate", "malformed"] },
           "payload": {}
         }

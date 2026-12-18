@@ -21,9 +21,10 @@ describe("T-DM-11 RS-06 a missing required field and a value outside its list", 
     expect(refusalOf(await harness.connector.createRecord(context(), "interaction", withoutSubject))).toEqual({ category: "bad_data", ruleId: "RS-06", fieldName: "subject" });
   });
 
+  // F-034 (FR-026): interaction types are reference rows, so a value off the list is refused by RS-33, not RS-06.
   it("refuses a value outside its list, naming the field", async () => {
     const result = await harness.connector.createRecord(context(), "interaction", sample.interaction({ interactionType: "carrier-pigeon" }));
-    expect(refusalOf(result)).toEqual({ category: "bad_data", ruleId: "RS-06", fieldName: "interactionType" });
+    expect(refusalOf(result)).toEqual({ category: "bad_data", ruleId: "RS-33", fieldName: "interactionType" });
   });
 
   it("saves nothing when it refuses", async () => {
@@ -73,7 +74,17 @@ describe("T-DM-13 a fresh run holds the nine FS section 5.4 defaults and no clie
     // F-019 adds `ai.enabled`, seeded true so the simulated suite can ask (F-019 data-model section 4).
     expect(allSettings.filter((setting) => setting.key === "ai.enabled").map((setting) => setting.value)).toEqual(["true"]);
     // F-028 adds `assistant.suggestedQuestions` (the pane's suggested questions, FR-026); T-PANE tests check it.
-    const otherFeatureKeys: readonly string[] = [...accessKeys, "records.listPageSize", "ai.enabled", "assistant.suggestedQuestions"];
+    // F-016 (FR-005) adds `interaction.types`, which holds the interaction types; F-016's own tests check it.
+    // F-023 adds the risk matrix and the two escalation contact lists; its own pack tests check them.
+    const riskKeys = ["risks.matrix", "risks.escalationContacts.elt", "risks.escalationContacts.board"];
+    // F-025 adds the priority weights and the needs-attention statuses; its own tests check them.
+    const relationshipKeys = ["relationships.priorityWeights", "relationships.attentionStatuses"];
+    // F-024 adds the document types, the allowed file types and the retention mapping; its own tests check them
+    // (document-pack.test.ts, document-settings*.test.ts).
+    const documentKeys = ["documents.types", "documents.allowedFileTypes", "documents.retentionMapping"];
+    // F-034 adds the success-measure targets and the notification defaults (data-model sections 3 and 4); admin-pack.test.ts checks them.
+    const adminKeys = allSettings.map((setting) => String(setting.key)).filter((key) => key.startsWith("measure.target.") || key.startsWith("notification."));
+    const otherFeatureKeys: readonly string[] = [...adminKeys, ...accessKeys, "records.listPageSize", "interaction.types", "ai.enabled", "assistant.suggestedQuestions", ...riskKeys, ...relationshipKeys, ...documentKeys];
     const settings = allSettings.filter((setting) => !otherFeatureKeys.includes(String(setting.key)));
     expect(Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))).toEqual({
       "statusRating.scale": "Strong, Steady, Cooling, At risk",

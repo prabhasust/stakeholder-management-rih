@@ -31,7 +31,10 @@ export function recordsConnectorTests(item: PackItem, context: RecordsKeyContext
   const row = deriveRecordsSeedItem(item, context.recordsContext);
   // RS-09 as the mock applies it since T046: the role step (seed-access.ts's own list) and the scope and clearance step.
   const entitySet = String(row.mockSeedForm["@srih.entitySet"] ?? "");
-  const viewers = users.filter((user) => userMaySee(user, row.scope, row.sensitivity, entitySet)).map((user) => user.hubUserId);
+  // F-018 (RS-21): a capture record, which names its user, is read by that user alone, within the same rule.
+  const owner = row.mockSeedForm._srih_user_value;
+  const viewers = users.filter((user) => userMaySee(user, row.scope, row.sensitivity, entitySet) && (owner === undefined || owner === user.hubUserId))
+    .map((user) => user.hubUserId);
   const readResult = (hubUserId: string): "returned" | "not-returned" => (viewers.includes(hubUserId) ? "returned" : "not-returned");
   const canaries = [...new Set(JSON.stringify(row.mockSeedForm).match(CANARY_PHRASE) ?? [])];
 

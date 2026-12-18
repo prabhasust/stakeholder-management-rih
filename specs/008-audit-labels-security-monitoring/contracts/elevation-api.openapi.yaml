@@ -17,6 +17,7 @@ paths:
   /v1/elevation-requests:
     post:
       operationId: submitElevationRequest
+      x-srih-role-lens: no-six-type-records
       summary: A UST support administrator requests an elevation (role, reason, minutes)
       security:
         - HubUserToken: []
@@ -86,6 +87,7 @@ paths:
   /v1/elevation-requests/{requestId}:
     get:
       operationId: getElevationRequest
+      x-srih-role-lens: no-six-type-records
       summary: Read one request and its elevation. The requester sees their own; a compliance reviewer sees any. Anyone else gets 404.
       security:
         - HubUserToken: []
@@ -146,6 +148,7 @@ paths:
   /v1/elevation-requests/{requestId}/end:
     post:
       operationId: endElevationEarly
+      x-srih-role-lens: no-six-type-records
       summary: The requester ends their own active elevation before its approved end (FR-004; who may end is Proposal P-F008-02)
       security:
         - HubUserToken: []
@@ -177,6 +180,7 @@ paths:
   /v1/security/access-report:
     get:
       operationId: getAccessReport
+      x-srih-role-lens: no-six-type-records
       summary: Compliance reviewer only. Every elevation and every refused, lapsed or over-maximum request in a period within the retention period (FR-008)
       security:
         - HubUserToken: []

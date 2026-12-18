@@ -50,6 +50,11 @@ export interface AccessEventFacts {
   target: EventTarget;
   adminRole?: "hub_administrator" | "support_admin";
   repairAction?: "repair_restore" | "repair_map_group";
+  /**
+   * F-034 CR-02: set for an allowed create or edit of a configuration or totals row. It makes the entry an `admin.action`
+   * event whose detail names the action; no other allowed create or edit sends an event.
+   */
+  adminAction?: "create" | "edit";
 }
 
 export interface BuiltAccessEvent {
@@ -102,6 +107,7 @@ export function buildAccessEvents(facts: AccessEventFacts, time: string): BuiltA
 function typeOf(facts: AccessEventFacts): SecurityEvent["type"] | undefined {
   if (facts.outcome === "refused") return "access.denied";
   if (facts.outcome === "gap") return undefined;
+  if (facts.adminAction !== undefined) return "admin.action";
   return TYPE_OF_ACTION[facts.action];
 }
 
@@ -153,7 +159,7 @@ function detailOf(facts: AccessEventFacts, type: SecurityEvent["type"], malforme
     ["rows", String(facts.recordCount)],
   ];
   if (facts.adminRole) pairs.push(["adminRole", facts.adminRole]);
-  if (type === "admin.action" && facts.repairAction) pairs.push(["action", facts.repairAction]);
+  if (type === "admin.action" && (facts.repairAction ?? facts.adminAction)) pairs.push(["action", (facts.repairAction ?? facts.adminAction) as string]);
   if (type === "access.denied") {
     const refusal = malformedTarget ? "invalid_target" : facts.receipt;
     if (refusal) pairs.push(["refusal", refusal]);

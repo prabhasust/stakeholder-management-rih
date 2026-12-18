@@ -1,0 +1,21 @@
+{
+  "$id": "srih:canonical/noted-mark",
+  "title": "Noted mark (one user's 'Noted' on one feed item; read by the one who noted and by the item's author)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_notedmark",
+  "x-scope-rule": "child-of:<record>",
+  "x-party-columns": ["notedBy", "itemAuthor"],
+  "x-includes": ["common"],
+  "x-required-on-create": ["notedBy", "itemKind", "itemId", "recordTable", "record", "noted", "notedOn"],
+  "properties": {
+    "notedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "itemAuthor": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general-personal" },
+    "itemKind": { "type": "string", "enum": ["change", "commitment-change", "overdue", "mention"], "x-data-class": "general" },
+    "itemId": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "recordTable": { "type": "string", "enum": ["person", "organisation", "issue", "commitment"], "x-data-class": "general" },
+    "record": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "noted": { "type": "boolean", "x-data-class": "general" },
+    "notedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

@@ -1,0 +1,35 @@
+# Proposed F-016 additions to the delivery workflow (T039; SC-010, NFR-001, NFR-PERF-02, NFR-PERF-03, NFR-INT-11).
+# Install by a person, as jobs in .github/workflows/ci.yml. This build agent does not write under .github/ (AGENTS.md);
+# see F-016-handoff.md. Every job runs in simulated mode against the mocks, with no tenant. Sandbox runs are a person's.
+name: F-016 additional checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  interaction-performance:
+    name: interaction-performance
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # Starts the system in simulated mode on the Local pack, signs in a seeded user and measures a person page and an
+      # organisation page with the first timeline page, and the timeline's keyword filter. It fails the build when SC-010
+      # is missed: 95% of page loads within 3 s (NFR-PERF-02) or 95% of keyword filters within 5 s (NFR-PERF-03). It also
+      # fails when a timeline page makes more store calls than its budget (NFR-PERF-10). The run waits out the identity
+      # mock's token limit between parts.
+      - run: npm run test:perf:interactions
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: interaction-timeline-performance
+          path: test-results/interaction-timeline-performance.json

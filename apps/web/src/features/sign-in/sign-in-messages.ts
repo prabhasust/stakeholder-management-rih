@@ -42,5 +42,7 @@ export function messageFor(situation: Situation, options: { retryAfterSeconds?: 
       return "We could not sign you in in time. Please try again.";
     case "session_timeout":
       return "Your session has ended. Please sign in again.";
+    case "teams_failed":
+      return "We couldn't sign you in through Teams. Sign in to continue.";
   }
 }

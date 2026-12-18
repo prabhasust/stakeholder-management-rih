@@ -10,7 +10,7 @@
 // hub clock, security event outbox and elevation store with the simulation's jobs, and relays job control to the
 // background service with a mock token from the one verifier both share. An elevation's support-group change in the
 // privileged access mock reaches the identity mock, mock to mock.
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { request as httpsRequest } from "node:https";
 import type { Server as SecureServer } from "node:https";
@@ -21,14 +21,23 @@ import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { LocalVaultStandIn, type SecretStore } from "../../connectors/shared/secret-store";
 import { DEFAULT_ASSISTANT_MOCK_PORT } from "../../mocks/assistant/server";
+import { DEFAULT_REPORTS_MOCK_PORT } from "../../mocks/reports/server";
+import { DEFAULT_MESSAGING_MOCK_PORT } from "../../mocks/azure-integration/server";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
 import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
 import { createOutlookMailMock, DEFAULT_OUTLOOK_MAIL_MOCK_PORT } from "../../mocks/outlook-mail/server";
+import { createExcelWorkbooksMock, DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT } from "../../mocks/excel-workbooks/server";
+import { createOnenoteNotesMock, DEFAULT_ONENOTE_NOTES_MOCK_PORT } from "../../mocks/onenote-notes/server";
 import { startProxy } from "../../mocks/direct-call-proxy/proxy-server";
 import { createFlowsMock, type FlowsMock } from "../../mocks/flows/server";
 import { createIdentityMockServer, type IdentityMockServer } from "../../mocks/identity/identity-mock-server";
 import { createRecordStoreMock, type RecordStoreMock } from "../../mocks/record-store/server";
 import { probeReady } from "../../mocks/ring-fence-probe/probe";
+import { mountSaasMockControls } from "../../mocks/saas-product/control-routes";
+import { createSaasProductMock, DEFAULT_SAAS_MOCK_PORT, type SaasProductMock } from "../../mocks/saas-product/server";
+import { FEEDS_SERVICE_PERSONA_ID, PORTAL_SERVICE_PERSONA_ID } from "../../mocks/shared/persona";
+import { DEFAULT_CONSULTATION_PORTAL_MOCK_PORT } from "../../mocks/sys-023-consultation-portal/server";
+import { DEFAULT_PUBLIC_FEEDS_MOCK_PORT } from "../../mocks/sys-013-public-feeds/server";
 import type { SimulationSettings } from "../../mocks/scenario-engine/environment-guard";
 import { startEngineServer } from "../../mocks/scenario-engine/engine-server";
 import { startSimulationEnvironment, type SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
@@ -46,11 +55,17 @@ import { createLocalHubClock } from "../local-hub-clock";
 import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
-import { createSimulatedAccessServices, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
+import { createSimulatedReminderReads } from "../simulated-reminder-reads";
+import { createSimulatedAccessServices, type StartedLabelsRun, type StartedNotesWorkbooksMocks, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
 import {
   createSimulatedAssistantServices, startSimulatedAssistantMock, type AssistantHarness, type StartedAssistantMock, type StartedDocumentsMock,
 } from "../simulated-assistant-services";
+import { createSimulatedReportsServices, startSimulatedReportsMock, type ReportsHarness, type StartedReportsMock } from "../simulated-reports-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
+import { MESSAGING_IDENTITY_CLIENT, startSimulatedMessagingMock, type StartedMessagingMock } from "../simulated-messaging-services";
+import { webhookSettingsFromVariables } from "../../services/bff/src/saas/settings";
+import { createSimulatedSaasServices,type SaasHarnessOptions, type SimulatedSaasServices } from "../simulated-saas-services";
+import type { AccessEventFacts } from "../../services/bff/src/access/security-events";
 import { startLocalInternalPeopleSync } from "../simulated-internal-people-sync";
 import { createPickupDirectory } from "../simulated-pickup-directory";
 
@@ -68,9 +83,28 @@ export interface PortPlan {
   documents: number;
   /** F-019: the assistant mock (DEC-F019-08: 3447, because F-017's Outlook mocks hold 3445 and 3446). */
   assistant: number;
-  /** F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
+  /** F-027: the reports mock (DEC-F027-14: 3449, because 3443 to 3448 are taken). */
+  reports: number;
+  /** F-040: the messaging mock (SYS-020). DEC-F040-08 chose 3448; it moved to 3451 at the base merge, as F-041 holds 3448. */
+  messaging: number;
+  /**F-017: the mail mock (SYS-002) and the calendar mock (SYS-021). */
   outlookMail: number;
   outlookCalendar: number;
+  /**
+   * F-037: the public feeds mock (SYS-013, 3452; DEC-F037-MERGE-02 moved it off 3448, which the F-041 SaaS mock holds)
+   * and the consultation portal mock (SYS-023, 3450; DEC-F037-MERGE-01 moved it off 3449, which the F-027 reports mock
+   * holds).
+   */
+  publicFeeds: number;
+  consultationPortal: number;
+  /**
+   * F-033: the notes mock (SYS-005, 3453) and the workbooks mock (SYS-022, 3454), after the calendar mock. DEC-F033-MERGE-01
+   * moved them off 3449 and 3450, which the F-027 reports mock and the F-037 portal mock hold.
+   */
+  onenoteNotes: number;
+  excelWorkbooks: number;
+  /** F-041: the SaaS product mock (SYS-017, DEC-F041-14). */
+  saas: number;
   proxy: number;
   engine: number;
   backend: number;
@@ -98,6 +132,13 @@ export interface SystemContext {
   backendExtras?: Record<string, unknown>;
   /** F-019 T030: the assistant part's fault-test seams a test harness adds; never set by the command. */
   assistantHarness?: AssistantHarness;
+  /** F-027 T058: the reports part's fault-test seams a test harness adds; never set by the command. */
+  reportsHarness?: ReportsHarness;
+  /**
+   * F-020: the one simulated "now" of this start. The mail, calendar and assistant mocks make their runs from it, so a
+   * seeded time is moved by the same amount in each and the assistant mock can find the source a request is about.
+   */
+  simulationNow?: Date;
   // Filled in by the parts, in order.
   flows?: FlowsMock;
   manager?: MockRunManager;
@@ -114,10 +155,30 @@ export interface SystemContext {
   recordStore?: { mock: RecordStoreMock; runId: string };
   /** F-019: the assistant mock, its run, and the identity that signs the users' tokens for it. */
   assistantMock?: StartedAssistantMock;
+  /** F-027: the reports mock, its run, and the identity that signs the viewers' tokens for it. */
+  reportsMock?: StartedReportsMock;
+  /** F-040: the messaging mock, its run and CON-22's token address. */
+  messagingMock?: StartedMessagingMock;
   /** F-019 (T022): the documents mock's address and run, for the backend's reads of a document source as the user. */
   documentsMock?: StartedDocumentsMock;
+  /** F-018: the labels mock run that knows each file the documents mock stores, so CON-05 can label it. */
+  labelsRun?: StartedLabelsRun;
   /** F-017: the mail and calendar mocks, their runs and per-user tokens, for the token map and the test helper. */
   outlook?: Partial<StartedOutlookMocks>;
+  /** F-037: for each public-source mock part, its service persona's run, address and credential, for the connectors. */
+  publicSources?: Record<string, { runId: string; url: string; credential: string }>;
+  /** F-033: the notes and workbooks mocks, their runs and per-user tokens. */
+  notesWorkbooks?: Partial<StartedNotesWorkbooksMocks>;
+  /** F-041: the SaaS mock, its run and address. */
+  saasMock?: { mock: SaasProductMock; runId: string; url: string; certificatePem: string };
+  /** F-041: the connector and stores the backend and the background service share. */
+  saas?: SimulatedSaasServices;
+  /** The environment variables the start was given; F-041 reads its settings from them. */
+  env: Record<string, string | undefined>;
+  /** F-041 T030 of the tests: what a harness adds to the SaaS services; never set by the command. */
+  saasHarness?: SaasHarnessOptions;
+  /** Every access decision the backend sent a security event for, for tests to read. */
+  accessEventFacts?: AccessEventFacts[];
   engineUrl?: string;
   background?: SimulatedBackground;
   addresses: Record<string, string>;
@@ -167,8 +228,15 @@ function seedNames(): string[] {
   return mockSeedFileNames(SEEDS_FOLDER).map((name) => name.replace(".json", "")).filter((name) => !SEEDS_WITH_THEIR_OWN_PART.has(name));
 }
 
-/** F-019: the assistant seed is served by its own part, `assistant-mock`, not by a readiness-only `mock-SYS-009`. */
-const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-009"]);
+/**
+ * F-019: the assistant seed is served by its own part, `assistant-mock`, not by a readiness-only `mock-SYS-009`.
+ * F-041: the SaaS seed likewise, by `saas-product-mock`. F-027: the reports seed, by `reports-mock`.
+ * F-037 (CR-F037-04): the feeds and portal seeds likewise, by `public-feeds-mock` and `consultation-portal-mock`.
+ * F-040: the messaging seed, by `messaging-mock`.
+ * F-033 (ADR-F033-07): the notes seed by `onenote-notes` and the workbooks seed by `excel-workbooks`, so no generic
+ * `mock-SYS-005` or `mock-SYS-022` part is made.
+ */
+const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-005", "sys-008", "sys-009", "sys-013", "sys-017", "sys-020", "sys-022", "sys-023"]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
 function getStatus(url: string, certificate: Buffer): Promise<number> {
@@ -220,7 +288,14 @@ const identityMock: SystemPart = {
   async start(context) {
     const { profile } = context;
     // The CON-01 credential is made here, each start, and lives only in memory (F-004 FR-013, NFR-SEC-A06).
-    const secrets = new LocalVaultStandIn({ [profile.directoryConnector.credentialName]: randomUUID() });
+    // CON-22 has its own client and credential, made the same way (F-040 ADR-F040-04).
+    const secrets = new LocalVaultStandIn({
+      [profile.directoryConnector.credentialName]: randomUUID(),
+      [MESSAGING_IDENTITY_CLIENT.credentialName]: randomUUID(),
+      // F-041 (FR-002): the SaaS service key and webhook secret, 32 random bytes each, made at this start only.
+      "saas-service-key": randomBytes(32).toString("base64url"),
+      "saas-webhook-secret": randomBytes(32).toString("base64url"),
+    });
     const identity = createIdentityMockServer({
       manager: needed(context.manager, "Mock control"), tls: context.tls, secrets,
       seedPath: context.identitySeedPath ?? join(SEEDS_FOLDER, "sys-001.json"),
@@ -232,6 +307,7 @@ const identityMock: SystemPart = {
       sessionTimeoutMinutes: profile.session.timeoutMinutes,
       connectorClientId: profile.directoryConnector.clientId,
       connectorCredentialName: profile.directoryConnector.credentialName,
+      messagingClient: MESSAGING_IDENTITY_CLIENT,
     });
     await listenOnLoopback(identity.server, context.ports.identity);
     const url = `https://127.0.0.1:${portOf(identity.server)}`;
@@ -261,17 +337,34 @@ const recordStore: SystemPart = {
 const documentStore: SystemPart = {
   name: "document-store",
   async start(context) {
-    const mock = createDocumentsMock({ manager: needed(context.manager, "Mock control") });
-    // F-019 (T022): the run also holds a token per seeded hub user, so the backend reads a document as the user.
-    const run = mock.createRun("SEED-USER-004", { tokensForHubUsers: true });
+    const manager = needed(context.manager, "Mock control");
+    const mock = createDocumentsMock({ manager });
+    // F-018: the audit and labels mock (CON-12) is already mounted on mock control. It gets its own run, which the
+    // documents mock tells about each file it stores.
+    const labels = manager.create("MOCK-TEST-PERSONA", "sys-010");
+    const { mockControlUrl } = needed(context.environment, "Mock control");
+    context.labelsRun = {
+      runId: labels.runId, address: `${mockControlUrl}/v1/mock-runs/${labels.runId}/m365`, bearer: labels.credential.credential,
+    };
+    // F-019 (T022), F-016: the run also holds a token per seeded hub user, so the backend reads a document as the user.
+    const run = mock.createRun("SEED-USER-004", { tokensForHubUsers: true, auditRunId: labels.runId });
     const listening = await mock.listen(context.ports.documents);
-    context.documentsMock = { url: listening.url, certificatePem: listening.certificatePem, run };
+    context.documentsMock = { url: listening.url, certificatePem: listening.certificatePem, run, mock };
     return {
       name: "document-store", url: listening.url, stop: listening.close,
       ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The documents mock has no seed loaded."); },
     };
   },
 };
+
+/**
+ * The start's one simulated "now": taken the first time a part asks, and the same for every part after. It is a whole
+ * second, because the calendar mock writes times to the second: a moved time then loses nothing and can be moved back.
+ */
+function simulationNowOf(context: SystemContext): Date {
+  context.simulationNow ??= new Date(Math.floor(Date.now() / 1000) * 1000);
+  return context.simulationNow;
+}
 
 /**
  * F-019's assistant mock (SYS-009), on the same run manager. It trusts the identity mock's run keys, so it starts after
@@ -286,11 +379,57 @@ const assistantMock: SystemPart = {
       identityUrl: `https://127.0.0.1:${portOf(needed(context.identity, "The identity mock").server)}`,
       port: context.ports.assistant,
       harness: context.assistantHarness,
+      simulationNow: simulationNowOf(context),
     });
     context.assistantMock = started;
     return {
       name: "assistant-mock", url: started.url, stop: started.close,
       ready: async () => { if (!started.mock.seedSummary(started.runId)) throw new Error("The assistant mock has no seed loaded."); },
+    };
+  },
+};
+
+/**
+ * F-027's reports mock (SYS-008), on the same run manager. It trusts the identity mock's run keys, so it starts after
+ * the identity mock. Making its run loads and checks the seed, so a bad seed stops the start (RPT-12).
+ */
+const reportsMock: SystemPart = {
+  name: "reports-mock",
+  async start(context) {
+    const identity = needed(context.identity, "The identity mock");
+    const started = await startSimulatedReportsMock({
+      manager: needed(context.manager, "Mock control"),
+      identity,
+      identityUrl: `https://127.0.0.1:${portOf(identity.server)}`,
+      port: context.ports.reports,
+      harness: context.reportsHarness,
+    });
+    context.reportsMock = started;
+    return {
+      name: "reports-mock", url: started.url, stop: started.close,
+      ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The reports mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-040's messaging mock (SYS-020). It trusts the identity mock's run keys, so it starts after the identity mock. */
+const messagingMock: SystemPart = {
+  name: "messaging-mock",
+  async start(context) {
+    const identity = needed(context.identity, "The identity mock");
+    const started = await startSimulatedMessagingMock({
+      manager: needed(context.manager, "Mock control"),
+      identity,
+      identityUrl: `https://127.0.0.1:${portOf(identity.server)}`,
+      port: context.ports.messaging,
+    });
+    context.messagingMock = started;
+    return {
+      name: "messaging-mock", url: started.url, stop: started.close,
+      ready: async () => {
+        const status = await getStatus(`${started.url}/_srih/health`, context.tls.cert);
+        if (status !== 200) throw new Error(`The messaging mock's health check answered ${status}.`);
+      },
     };
   },
 };
@@ -303,7 +442,7 @@ const outlookMail: SystemPart = {
   name: "outlook-mail",
   async start(context) {
     const mock = createOutlookMailMock({ manager: needed(context.manager, "Mock control") });
-    const run = mock.createRun();
+    const run = mock.createRun({ simulationNow: simulationNowOf(context) });
     const listening = await mock.listen(context.ports.outlookMail);
     context.outlook = { ...context.outlook, mail: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
     return {
@@ -318,12 +457,99 @@ const outlookCalendar: SystemPart = {
   name: "outlook-calendar",
   async start(context) {
     const mock = createOutlookCalendarMock({ manager: needed(context.manager, "Mock control") });
-    const run = mock.createRun();
+    const run = mock.createRun({ simulationNow: simulationNowOf(context) });
     const listening = await mock.listen(context.ports.outlookCalendar);
     context.outlook = { ...context.outlook, calendar: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
     return {
       name: "outlook-calendar", url: listening.url, stop: listening.close,
       ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The calendar mock has no seed loaded."); },
+    };
+  },
+};
+
+/**
+ * F-037's two public-source mocks (SYS-013, SYS-023). Each was made with the simulation environment on the shared run
+ * manager; this part only listens and makes the run of its service persona, which loads and checks the seed, so a bad
+ * seed stops the start. A credential is issued on the run for that persona and kept in the context for the connectors.
+ */
+function publicSourceMock(
+  name: string, seedName: string, personaId: string, port: (context: SystemContext) => number,
+  mockOf: (environment: SimulationEnvironment) => { listen: (port: number) => Promise<{ url: string; close: () => Promise<void> }> },
+): SystemPart {
+  return {
+    name,
+    async start(context) {
+      const environment = needed(context.environment, "Mock control");
+      const manager = needed(context.manager, "Mock control");
+      const run = manager.create(personaId, seedName);
+      const credential = manager.issueFixedPersonaCredential(run.runId, personaId);
+      if (!credential) throw new Error(`No credential could be issued for ${personaId}.`);
+      const listening = await mockOf(environment).listen(port(context));
+      context.publicSources = { ...context.publicSources, [name]: { runId: run.runId, url: listening.url, credential: credential.credential } };
+      return {
+        name, url: listening.url, stop: listening.close,
+        ready: async () => { if (manager.getRun(run.runId)?.state !== "ready") throw new Error(`The ${name} run is not ready.`); },
+      };
+    },
+  };
+}
+
+const publicFeedsMock = publicSourceMock(
+  "public-feeds-mock", "sys-013", FEEDS_SERVICE_PERSONA_ID, (context) => context.ports.publicFeeds, (environment) => environment.publicFeedsMock,
+);
+const consultationPortalMock = publicSourceMock(
+  "consultation-portal-mock", "sys-023", PORTAL_SERVICE_PERSONA_ID, (context) => context.ports.consultationPortal, (environment) => environment.consultationPortalMock,
+);
+/** F-033's notes mock (SYS-005), on the same run manager. Making its run loads and checks the seed. */
+const onenoteNotes: SystemPart = {
+  name: "onenote-notes",
+  async start(context) {
+    const mock = createOnenoteNotesMock({ manager: needed(context.manager, "Mock control") });
+    const run = mock.createRun();
+    const listening = await mock.listen(context.ports.onenoteNotes);
+    context.notesWorkbooks = { ...context.notesWorkbooks, notes: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
+    return {
+      name: "onenote-notes", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The notes mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-033's workbooks mock (SYS-022), on the same run manager. */
+const excelWorkbooks: SystemPart = {
+  name: "excel-workbooks",
+  async start(context) {
+    const mock = createExcelWorkbooksMock({ manager: needed(context.manager, "Mock control") });
+    const run = mock.createRun();
+    const listening = await mock.listen(context.ports.excelWorkbooks);
+    context.notesWorkbooks = { ...context.notesWorkbooks, workbooks: { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem } };
+    return {
+      name: "excel-workbooks", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The workbooks mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-041's SaaS product mock (SYS-017), on the same run manager. It sends its webhooks to the backend once that listens. */
+const saasProductMock: SystemPart = {
+  name: "saas-product-mock",
+  async start(context) {
+    const secrets = needed(context.secrets, "The identity mock");
+    const mock = createSaasProductMock({
+      manager: needed(context.manager, "Mock control"),
+      serviceKey: secrets.getSecret("saas-service-key"),
+      webhookSecret: secrets.getSecret("saas-webhook-secret"),
+      webhookTarget: () => context.addresses.backend === undefined
+        ? undefined
+        : { url: `${context.addresses.backend}/webhooks/saas`, certificatePem: context.tls.cert.toString("utf8") },
+    });
+    const { runId } = mock.createRun();
+    mountSaasMockControls(needed(context.environment, "Mock control").backendRouter, mock);
+    const listening = await mock.listen(context.ports.saas);
+    context.saasMock = { mock, runId, url: listening.url, certificatePem: listening.certificatePem };
+    return {
+      name: "saas-product-mock", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.hasRun(runId)) throw new Error("The SaaS mock has no seed loaded."); },
     };
   },
 };
@@ -418,18 +644,46 @@ const backend: SystemPart = {
     const jobVerifier = createMockTokenCallerVerifier();
     // CON-08's diagnostics go to standard output beside the backend's own log lines, so one request id can be
     // followed from the request to the store (F-013 FR-033). Names and numbers only, never a value.
+    // F-016: with the mail and documents mocks, the access services also hold the gateways "View source" reads through.
+    const sourceMocks = context.outlook?.mail && context.documentsMock
+      ? { outlook: { mail: context.outlook.mail, calendar: context.outlook.calendar }, documents: context.documentsMock, labels: context.labelsRun }
+      : undefined;
     const access = createSimulatedAccessServices(context.profile.mode, needed(context.recordsMock, "The records mock"), (diagnostic) => {
       process.stdout.write(`${JSON.stringify({ source: "record-store-connector", ...diagnostic })}\n`);
+    }, sourceMocks, context.notesWorkbooks?.workbooks, context.notesWorkbooks?.notes, (source, diagnostic) => {
+      // The notes and workbooks connectors write the same kind of line: names and numbers only, with the request id (F-033 FR-041).
+      process.stdout.write(`${JSON.stringify({ source, ...diagnostic })}\n`);
     });
+    // A note of each access event beside its sending, so a test can see that a refusal was sent.
+    const accessEventFacts: AccessEventFacts[] = [];
+    const notedAccess = access && {
+      ...access,
+      sendEvents: (facts: AccessEventFacts) => { accessEventFacts.push(facts); return access.sendEvents(facts); },
+    };
+    // F-041: one connector and one set of stores for the backend and, below, the background service.
+    const saas = createSimulatedSaasServices(context.profile.mode, {
+      mock: needed(context.saasMock, "The SaaS mock"),
+      secrets: needed(context.secrets, "The identity mock"),
+      hubSettings: access && { gateway: access.gateway, tokens: needed(context.recordsMock, "The records mock").run.tokens },
+      variables: context.env,
+      harness: context.saasHarness,
+    });
+    Object.assign(context, { saas, accessEventFacts });
     const backendOptions = {
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
-      access,
+      access: notedAccess,
+      saas: saas && {
+        gate: saas.connector.gate, product: saas.connector, sources: saas.sources, requests: saas.requests,
+        webhook: { inbox: saas.inbox, secrets: needed(context.secrets, "The identity mock"), ...webhookSettingsFromVariables(context.env) },
+      },
       // F-019 (T022): CON-11 to the assistant mock and the documents gateway, as the signed-in user.
       assistant: createSimulatedAssistantServices(
         context.profile.mode, needed(context.assistantMock, "The assistant mock"), needed(context.documentsMock, "The documents mock"), access,
         context.assistantHarness,
       ),
-      elevation: createSimulatedElevationServices(context.profile.mode),
+      elevation: createSimulatedElevationServices(context.profile.mode, securityEvents),
+      // F-027: CON-10 to the reports mock, with the viewer's own token.
+      reports: createSimulatedReportsServices(context.profile.mode, needed(context.reportsMock, "The reports mock"), context.reportsHarness),
       // F-009 (T031): the pick-up reads the identity mock through CON-01, built here because the backend never
       // imports the connector. Its events are queued in this process, like F-006's.
       pickupDirectory: createPickupDirectory(context.profile, needed(context.secrets, "The identity mock"), context.tls.cert),
@@ -486,6 +740,9 @@ const backgroundService: SystemPart = {
       port: context.ports.background, con09Key: flows.createRun().credential, flowsUrl: context.addresses["flows-mock"],
       // F-009 (T047): the verifier the backend's job-control relay mints its tokens with.
       verifier: needed(context.jobVerifier, "The backend"),
+      saas: context.saas,
+      // F-021 (CR-F021-06): the reminder check reads the records mock as its own identity, in a simulated start only.
+      reminders: context.profile.mode === "simulated" && context.recordsMock ? createSimulatedReminderReads(context.recordsMock) : undefined,
     });
     context.background = background;
     const url = `http://127.0.0.1:${background.service.port}`;
@@ -514,7 +771,7 @@ const webApp: SystemPart = {
       logLevel: "silent",
       clearScreen: false,
       define: { __SRIH_WEB_SETTINGS__: JSON.stringify(settings) },
-      server: { port: Number(new URL(context.webOrigin).port), strictPort: true, proxy: { "/api": { target: context.addresses.backend } } },
+      server: { port: Number(new URL(context.webOrigin).port), strictPort: true, proxy: { "/api": { target: context.addresses.backend }, "/bff": { target: context.addresses.backend } } },
     });
     await server.listen();
     return {
@@ -535,8 +792,15 @@ export function systemDefinition(): SystemStep[] {
     recordStore,
     documentStore,
     assistantMock,
+    reportsMock,
+    messagingMock,
     outlookMail,
     outlookCalendar,
+    publicFeedsMock,
+    consultationPortalMock,
+    onenoteNotes,
+    excelWorkbooks,
+    saasProductMock,
     {
       together: [
         directCallProxy, scenarioEngine, ringFenceProbe,
@@ -579,8 +843,15 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     records: Number(env.RECORDS_MOCK_PORT ?? 3443),
     documents: Number(env.DOCUMENTS_MOCK_PORT ?? DEFAULT_DOCUMENTS_MOCK_PORT),
     assistant: Number(env.ASSISTANT_MOCK_PORT ?? DEFAULT_ASSISTANT_MOCK_PORT),
+    reports: Number(env.REPORTS_MOCK_PORT ?? DEFAULT_REPORTS_MOCK_PORT),
+    messaging: Number(env.MESSAGING_MOCK_PORT ?? DEFAULT_MESSAGING_MOCK_PORT),
     outlookMail: Number(env.OUTLOOK_MAIL_MOCK_PORT ?? DEFAULT_OUTLOOK_MAIL_MOCK_PORT),
     outlookCalendar: Number(env.OUTLOOK_CALENDAR_MOCK_PORT ?? DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT),
+    publicFeeds: Number(env.PUBLIC_FEEDS_MOCK_PORT ?? DEFAULT_PUBLIC_FEEDS_MOCK_PORT),
+    consultationPortal: Number(env.CONSULTATION_PORTAL_MOCK_PORT ?? DEFAULT_CONSULTATION_PORTAL_MOCK_PORT),
+    onenoteNotes: Number(env.ONENOTE_NOTES_MOCK_PORT ?? DEFAULT_ONENOTE_NOTES_MOCK_PORT),
+    excelWorkbooks: Number(env.EXCEL_WORKBOOKS_MOCK_PORT ?? DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT),
+    saas: Number(env.SAAS_MOCK_PORT ?? DEFAULT_SAAS_MOCK_PORT),
     proxy: settings.proxyPort,
     engine: settings.scenarioEnginePort,
     backend: 4443,

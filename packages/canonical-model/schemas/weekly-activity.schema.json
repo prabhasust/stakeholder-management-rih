@@ -1,0 +1,16 @@
+{
+  "$id": "srih:canonical/weekly-activity",
+  "title": "Weekly activity",
+  "description": "F-034 CR-04 (data-model 5.2): one row per week, user and mark kind. Created only by the backend service identity; no user token reads or writes it (RS-23).",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_weeklyactivity",
+  "x-scope-rule": "reference",
+  "x-includes": ["common"],
+  "x-required-on-create": ["weekStart", "user", "mark"],
+  "properties": {
+    "weekStart": { "type": "string", "format": "date", "x-data-class": "general" },
+    "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "mark": { "type": "string", "enum": ["held-business-role", "opened"], "x-data-class": "general-personal" }
+  }
+}

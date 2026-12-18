@@ -28,7 +28,8 @@ export interface CreateRecord {
   closeWarning: () => void;
 }
 
-export function useCreateRecord(kind: "person" | "organisation"): CreateRecord {
+/** @param onCreated what to do with the new record's id; without it the record's page opens */
+export function useCreateRecord(kind: "person" | "organisation", onCreated?: (id: string) => void): CreateRecord {
   const client = useRegisterClient();
   const { state, save } = useSave();
   const [checking, setChecking] = useState(false);
@@ -50,7 +51,9 @@ export function useCreateRecord(kind: "person" | "organisation"): CreateRecord {
         createdId = (created as { id?: string }).id;
       },
     }]);
-    if (createdId !== undefined) navigate(recordPathOf(kind, createdId));
+    if (createdId === undefined) return;
+    if (onCreated) onCreated(createdId);
+    else navigate(recordPathOf(kind, createdId));
   }
 
   async function submit(body: object, check: DuplicateCheckRequest): Promise<void> {
