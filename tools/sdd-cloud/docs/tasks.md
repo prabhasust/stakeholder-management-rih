@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 110 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106), then a follow-up to T053 (T107), then two test fixes after the base moved (T108, T109), then the phase 6 draft (T110). T059 to T074 were added after the first draft; they sit in their
+**Size:** 111 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106), then a follow-up to T053 (T107), then two test fixes after the base moved (T108, T109), then the phase 6 spec and plan (T110, T111). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -227,11 +227,12 @@ T053 left one known limit; the owner asked on 16 Dec 2026 for it to be fixed.
 - [x] T108 [FR-13] The fake bucket accepts the upload timeout that commit `5743f84540` gave `put_file` (600 s), as the real library does; a new test checks that a file upload gets 600 s. Found by the owner's T019 run on 18 Dec 2026. — `tests/fake_gcs.py`, `tests/test_gcp_contract.py` — verified by: tests
 - [x] T109 [FR-50] The DLG-001 proposal test asks whether the base already has the proposal (the record has `cloud_job_approvals` and `sdd_cloud`), as T104's proposal tests do. The owner applied it on 10 Dec 2026 and extended the expiry on 16 Dec, so the patch text matches neither forward nor in reverse. — `tests/test_dlg001_proposal.py` — verified by: tests
 
-## Phase 6 draft (T110)
+## Phase 6 spec and plan (T110, T111)
 
 The owner asked on 18 Dec 2026 for a next phase that takes an intent file to pull requests ready for review, in the cloud. Phase 6's own tasks are added here only after the owner approves its spec (G2) and plan (G3).
 
-- [x] T110 [SC-11] Draft the phase 6 spec addendum: success criteria, requirements, the human acts that stay, entry criteria, open questions and traceability. Proposals only. — `docs/phase6-intent-to-pr.md` — verified by: the owner's review (G2)
+- [x] T110 [SC-11] Draft the phase 6 spec addendum: success criteria, requirements, the human acts that stay, entry criteria, open questions and traceability. Proposals only. — `docs/phase6-intent-to-pr.md` — verified by: the owner's review (G2): "Approve it", 18 Dec 2026
+- [x] T111 [SC-11] After the owner's G2, move phase 6 into `spec.md` (SC-11 to SC-14, US-13, FR-64 to FR-77, Q15 to Q21; section 7 changed for C-0 and R-*), write the plan (`plan.md` section 19, work packages P0 to P10, driver change DR1) and ADR-SDDC-17. Proposals only. — `docs/spec.md`, `docs/plan.md`, `docs/adr/` — verified by: the owner's review (G3)
 
 | Requirement | Tasks |
 |---|---|

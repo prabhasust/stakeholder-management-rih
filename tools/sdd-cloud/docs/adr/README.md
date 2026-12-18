@@ -50,6 +50,7 @@ carried over to new text.
 | [ADR-SDDC-14](ADR-SDDC-14-per-worktree-commit-guard.md) | A per-worktree hooks path refuses commits on a feature the cloud holds | D14 | | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-15](ADR-SDDC-15-google-cloud-run-in-australia.md) | Stage jobs run on Google Cloud Run in Australia; Claude through the Anthropic API | D15 | Q4, Q5 | Accepted 8 Dec 2026 (`1715b684`) |
 | [ADR-SDDC-16](ADR-SDDC-16-playwright-chromium-in-the-image.md) | The browser tests in the image run in Playwright's bundled Chromium | D16 | Q14 | Accepted 8 Dec 2026 (`127d935d`) |
+| [ADR-SDDC-17](ADR-SDDC-17-state-of-record-in-the-bucket.md) | The bucket keeps the driver's state of record for phase 6: the laptop's snapshot at each land, and the cloud's own features over it | D17 | Q15 (related) | Proposed 18 Dec 2026, for the owner's G3 |
 
 ## Sources used
 

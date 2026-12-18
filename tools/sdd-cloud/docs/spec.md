@@ -7,7 +7,7 @@ phase 1, from the screenshot comparison.
 | | |
 |---|---|
 | Module | `tools/sdd-cloud/`: run the SDD driver's feature stages as Google Cloud Run jobs |
-| Status | Draft 2, 8 December 2026: the owner's answers recorded (section 9). Draft 1.1 brought draft 1 up to date with the new base |
+| Status | Draft 2, 8 December 2026: the owner's answers recorded (section 9). Draft 1.1 brought draft 1 up to date with the new base. Phase 6 added on 18 December 2026, after the owner's G2 (SC-11 to SC-14, US-13, FR-64 to FR-77, Q15 to Q21) |
 | Base | branch `chore/sdd-cloud`, cut from `chore/sdd-factory-setup` at `7203d19`: constitution 1.5.0 (adds P21) and DEC-F016-CR10. Draft 1 was written at `16097cf`; "Sources used" lists what changed since |
 | Owner | Product owner. Drafted by a coding agent |
 | Companion documents | [`plan.md`](plan.md) (how), [`tasks.md`](tasks.md) (build order) |
@@ -61,6 +61,10 @@ and merged into the local checkout, which stays the single source of truth.
 | SC-08 | Every resource and every stored object is in an Australian region. The only exception is where Claude processes prompts: the Anthropic API, outside Australia, as today (owner decision Q5). |
 | SC-09 | Another repository that uses the same SDD driver can use the module by editing only its `sdd-cloud.yaml` and the Terraform variables. |
 | SC-10 | One command shows, for every feature in the cloud, its stage, progress, last outcome and the next action, at most one refresh interval old. |
+| SC-11 | **Phase 6, end to end:** on a sample repository with a synthetic intent file and no constitution yet, one `sdd-cloud intake` leads to every first-wave feature at its pr gate. The only human acts are the five in FR-64's list of human acts (section 5, phase 6), counted from the audit trail; no laptop process runs a stage (as SC-02). |
+| SC-12 | **Phase 6:** the cloud never records any of the five human acts; a test asserts it for each. |
+| SC-13 | **Phase 6:** every stop the cloud cannot clear itself appears in `status` and `watch` with its next command (US-03, FR-43, NFR-15). |
+| SC-14 | **Phase 6:** automatic starts never exceed the free slots or the `auto_start` cap, and automatic retries never exceed their limits (G04: three failed attempts on the same check stop). |
 
 ## 4. User stories and acceptance scenarios
 
@@ -182,6 +186,20 @@ the result back, as if it had run on the laptop.
 1. **Given** another repository with the same driver, **when** its owner copies `tools/sdd-cloud/`,
    writes `sdd-cloud.yaml` and sets the Terraform variables, **then** a stage round-trip works
    with no code change.
+
+### US-13 From an intent file to pull requests ready for review (P1; phase 6)
+
+1. **Given** a repository with an approved baseline process and no features yet, **when** the
+   owner runs `sdd-cloud intake intent.md`, **then** the cloud drafts the baseline, `features.yml`
+   and the DLG-001 change, and the owner gets them with one `pull`.
+2. **Given** the owner has approved G0 and committed the drafts, **when** automatic starts are on,
+   **then** the cloud runs the constitution to its gate, and after the owner's decision, every
+   ready feature of the named waves from its spec stage to its pr gate, with no laptop process.
+3. **When** a step fails or a usage limit is reached, **then** the cloud sends it again within
+   its limits, and stops with the next command once a limit is reached.
+4. **When** features reach their pr gates, **then** one `pull --at-pr-gate` brings them all back.
+   After the owner's review (G5), one `land` merges, pushes and gives the cloud the new base,
+   and replanning runs in the cloud.
 
 ## 5. Functional requirements
 
@@ -308,6 +326,25 @@ the result back, as if it had run on the laptop.
 |---|---|
 | FR-63 | `sdd-cloud train F-A F-B [F-C]` runs several features' code-gate suites at once, on the laptop. It builds one throwaway branch per feature, in order (a car, `sdd-train/<train>/<n>-F-NNN`, in a folder under `.sdd/trains/`): car 1 is F-A's head with the base merged in, and each later car is its feature's head with the car before it merged in, each by the merge step (FR-61, FR-62), so a later feature's numbers come after the earlier features'. Seed records in a car are written by the driver, `sdd seed-record F-NNN --worktree <the car's folder>`, a driver change the owner applies (`docs/proposals/seed-record-worktree.patch`). The features' own branches and worktrees never change. The train stops building at the first car the merge step cannot prepare; the cars before it still run. It starts one gate suite per prepared car (FR-59), all at once, and keeps a train record. A train holds at most `train.max_cars` cars. `sdd-cloud train --report [TRAIN]` gives each car's verdict and whether it counts for its feature's code gate: only when its suite passed, the feature's head is still the head the train tested, and every earlier car's feature is merged into the base or unchanged, and none is rejected. Otherwise that feature runs again on its own. Each feature still gets its own gate decision. |
 
+### Phase 6: from an intent file to pull requests ready for review (the owner's G2, 18 Dec 2026: "Approve it"; detail in [`phase6-intent-to-pr.md`](phase6-intent-to-pr.md))
+
+| ID | Requirement |
+|---|---|
+| FR-64 | `sdd-cloud intake <intent.md>` uploads one intent file; the dispatcher queues an intake run in the cloud. **The human acts that stay** (each with its rule): (1) G0, the baseline; (2) the constitution gate (DLG-001 `not_delegated`); (3) naming features in DLG-001 (human-owned); (4) the pr review, G5, after the pictures check (AGENTS.md, NFR-14); (5) merge and push (DLG-001 `not_delegated`). |
+| FR-65 | The intake job drafts the baseline documents and their manifest entries, `features.yml`, the DLG-001 change and a G0 pack, under `drafts/intake/<id>/` on branch `sdd/I-<id>`, with sdd-cloud's own prompt. It never writes a human-owned path. |
+| FR-66 | The intake refuses an intent file that fails the secret scan or the real-data check (Q16), and says why. |
+| FR-67 | `pull` brings the intake drafts to the laptop; the owner moves them into place, approves G0 and commits. |
+| FR-68 | The constitution run (C-0) runs in the cloud to its gate. After the owner's decision it finishes in the cloud; it merges into the base at the owner's `land` (FR-74). |
+| FR-69 | Replanning (R-*) runs in the cloud after each `land`, the same way. |
+| FR-70 | The bucket keeps the driver's state of record: the laptop's state at each `land` or `sync-base`, and the cloud's own state for the features it holds, so the cloud works out `sdd status` without the laptop. `pull` stays the one way to bring a feature back. (ADR-SDDC-17.) |
+| FR-71 | `auto_start: {enabled: false, waves: [], max_running: N}` in `sdd-cloud.yaml`. When enabled, the cloud starts the constitution once G0 is approved, and every ready feature of the listed waves that DLG-001 names, within the free slots and `max_running`. Off by default. |
+| FR-72 | A feature that DLG-001 does not name is never started automatically; `status` says why. The laptop shows every feature the cloud started as `cloud`, as it does for a feature it sent. |
+| FR-73 | `retry: {failed: 1, usage_limit: true}` in `sdd-cloud.yaml`. A failed step is sent again at most once; a usage-limit run after a wait (Q19); three failed attempts on the same check stop (G04). `secret-found`, `stopped` and `merge-conflict` are never retried. |
+| FR-74 | After the owner's merge and push, the cloud gets the new base without a separate step: `sdd-cloud land F-NNN` merges, pushes and uploads the base and the laptop's state together (Q15: the PROPOSAL, option B). |
+| FR-75 | `sdd-cloud pull --at-pr-gate` brings back every feature at its pr gate in one command, with the pictures check reminder (NFR-14). |
+| FR-76 | The intake's DLG-001 draft lists exactly the new features, so naming them takes one review and one commit. |
+| FR-77 | A `secret-found` result caused only by synthetic identifiers does not stop a run, once the owner decides how (Q17; `.gitleaks.toml` is human-owned). Until then, the release stays the owner's (runbook section 5). |
+
 ## 6. Non-functional requirements
 
 | ID | Area | Requirement |
@@ -331,8 +368,9 @@ the result back, as if it had run on the laptop.
 
 ## 7. Out of scope
 
-- Running the constitution (`C-0`), replanning (`R-*`), wave replanning or wave entry checks in
-  the cloud. They are short and they merge into the base, which stays local.
+- Wave replanning and wave entry checks in the cloud. **Changed by phase 6 (18 Dec 2026):** the
+  constitution (`C-0`) and replanning (`R-*`) run in the cloud (FR-68, FR-69); they still merge
+  into the base only at the owner's `land` (FR-74).
 - Merging a feature into the base, pushing to GitHub, opening pull requests, releases (G7).
 - Deploying or testing the product in Azure, any live connector, any client tenant.
 - Building the Azure Container Apps adapter (only the interface is designed).
@@ -388,6 +426,13 @@ for the owner to sign before phase 1 (Q9).
 | Q12 | Nightly time | **01:00 Australia/Sydney** | plan section 3 |
 | Q13 | May P21 screen pictures come from a cloud job (Linux)? | **Answered, 8 Dec 2026: yes, with a laptop check at each pr gate.** Owner: "can we accept cloud pictures and may be run an end test on laptop only to make sure all aligned?", then, asked when the laptop check runs, "At each pr gate (Recommended)". The evidence was the phase 1 comparison (T020 part B): the fonts differ in every picture and change line wrapping on 9 screens, and no difference only the browser explains. So `laptop_only` is empty and cloud jobs may run the owner screenshot scripts. Before the owner decides the pr gate of a feature that changes a screen, the same scripts run once on the laptop on the same commit, and the two sets are compared side by side with each difference listed (T071, T072). **Before that decision:** the owner named the design reference's theme version 3 (`design/design-system.md` version 3 on the base branch, applied by F-052) as what pictures are compared with. Version 3 still uses the system font stack and loads no font file, so the Linux font difference (R15) remains. Until the owner confirms cloud pictures, the default is: the owner screenshot scripts (`test:e2e:shots-*`) run on the laptop only (FR-58, R18); the image still carries Roboto as its default sans-serif; and the phase 1 probe runs one screenshot script in a job and compares it with the laptop's run, so the owner decides with evidence. The phase 2 feature then repeats the comparison on a real screen | FR-01, FR-58, NFR-14; T004, T020, T036, T061, T062 |
 | Q14 | Which browser do the end-to-end tests use in a cloud job? | **Playwright's bundled Chromium**, pinned with Playwright 1.65.1 ("accept Chromium for the browser", relayed from the owner by the review session). The image installs no Google Chrome and the job does not set `SRIH_BROWSER_CHANNEL`. Every pack from a cloud run states `browser: Playwright Chromium` next to the tests it lists. Rejected: Google Chrome stable in the image, because it is not pinned, so runs would not be reproducible (FR-09) | FR-01, FR-57, NFR-14; plan D16, ADR-SDDC-16; T004, T009, T010, T020 |
+| Q15 | Phase 6: how does the cloud get the base after a merge? | **Open.** PROPOSAL, followed by the plan: B, `sdd-cloud land` on the laptop. A, reading GitHub, needs an ADR, a G3 change request and a residency decision | FR-74 |
+| Q16 | Phase 6: how is "no real data" in an intent file checked? | **Open:** an attestation line, an agent check, or both | FR-66 |
+| Q17 | Phase 6: synthetic identifiers that gitleaks' generic rule flags | **Open:** `.gitleaks.toml` passes exact UUIDs; the tests print less; or a release by hand each time | FR-77 |
+| Q18 | Phase 6: does DLG-001 name features one by one or by wave? | **Open** | FR-71, FR-76 |
+| Q19 | Phase 6: how long does a usage-limit retry wait? | **Open:** a fixed wait, or the reset time if the CLI reports it | FR-73 |
+| Q20 | Phase 6: the driver changes the plan needs (`tools/sdd.py` is protected) | **Open:** the owner's own OK, per change (plan section 19) | FR-68, FR-69 |
+| Q21 | Phase 6: a cost cap beyond `max_running` | **Open** | FR-71 |
 
 ## 10. Findings that refine the agreed design
 
