@@ -13,6 +13,7 @@ class FakeBucket:
     def __init__(self):
         self.objects = {}            # name -> (bytes, generation)
         self.last_generation = 0
+        self.upload_timeouts = {}    # name -> the timeout its last file upload was given
 
     def blob(self, name):
         return FakeBlob(self, name)
@@ -46,7 +47,9 @@ class FakeBlob:
         self.bucket.check(self.name, if_generation_match)
         self.generation = self.bucket.write(self.name, data)
 
-    def upload_from_filename(self, filename, if_generation_match=None):
+    def upload_from_filename(self, filename, if_generation_match=None, timeout=None):
+        # The real library takes a timeout in seconds too; recorded so a test can check it.
+        self.bucket.upload_timeouts[self.name] = timeout
         self.upload_from_string(Path(filename).read_bytes(), if_generation_match)
 
     def download_as_bytes(self, if_generation_match=None):

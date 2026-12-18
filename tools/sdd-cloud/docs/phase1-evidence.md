@@ -294,6 +294,12 @@ execution metrics) and how long each step took.
 - Secret scans by the builder, 8 Dec 2026: `gitleaks git --no-banner --log-opts="main..HEAD" .` at
   `f39c88d2`, 179 commits, no leaks; then each later commit up to this file's latest, and
   `gitleaks dir --no-banner tools/sdd-cloud`, no leaks (Observed).
+- Part C, step 7 (T019), owner, 18 Dec 2026. The owner pasted the output into the builder's session:
+  - **All 9 contract tests against the real bucket passed.** The run reported 26 passed and none
+    skipped; without the bucket, the same file skips 9.
+  - **One fake-bucket test failed, from a test fault:** commit `5743f84540` gave file uploads
+    `timeout=600`, and the fake bucket (`tests/fake_gcs.py`) did not accept a timeout. Fixed in
+    T108; the real library accepted it, since the same test passed against the real bucket.
 - Secret scans run by the owner, 8 Dec 2026 (owner's words: "gitleaks clean on both"):
   `gitleaks git --no-banner --log-opts="98b284cc..HEAD" .` and
   `gitleaks dir --no-banner tools/sdd-cloud`, covering commits `60bd2abf`, `fc7ffe6e` and

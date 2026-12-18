@@ -39,6 +39,17 @@ class TestGcsObjectStoreOnTheOwnersBucket(ObjectStoreContract):
             store.bucket.blob(store.full_key(key)).delete()
 
 
+def test_fr13_a_file_upload_may_take_600_seconds(tmp_path):
+    # The run bundle can be large; the owner's commit 5743f84540 gives its upload 600 s.
+    bucket = FakeBucket()
+    source = tmp_path / "repo.bundle"
+    source.write_bytes(b"bundle bytes")
+
+    GcsObjectStore(bucket).put_file("features/F-900/runs/r1/input/repo.bundle", source)
+
+    assert bucket.upload_timeouts["features/F-900/runs/r1/input/repo.bundle"] == 600
+
+
 def test_fr54_keys_can_live_under_a_prefix_without_the_caller_seeing_it():
     bucket = FakeBucket()
     store = GcsObjectStore(bucket, prefix="contract-tests/abc/")
