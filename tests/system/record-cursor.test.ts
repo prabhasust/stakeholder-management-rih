@@ -83,6 +83,7 @@ describe("TS-10 edge case: records that change between pages", () => {
       // page position. F-022's issues sort into page 1 and move the offset cursor's page boundary (OI-F022-CURSOR), so
       // "was on page 2" no longer means "moved out of reach". No access code changed.
       // A scope such as "hub-wide" is not a plain scope name, so the answer key's own rule decides what the kept scope still reaches.
+      // `simulated: true` because the answer key's rule takes a seeded hub user entry, which marks every seeded user as simulated.
       const keptUser = { ...user, scopes: kept, simulated: true as const };
       const movedAway = entry.visible.map((row) => row.id).filter((id) => {
         const row = seedRow(id);

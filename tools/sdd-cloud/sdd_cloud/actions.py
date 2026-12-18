@@ -13,6 +13,10 @@ from sdd_cloud.config import CloudConfig
 
 ACTION_FOR_STATUS = {"ready": "start", "approved": "advance", "rejected": "advance", "failed": "retry"}
 
+# Phase 6, FR-68: the driver's id for the constitution run (CONST_ID in tools/sdd.py), and its stage.
+CONSTITUTION_ID = "C-0"
+CONSTITUTION_STAGE = "constitution"
+
 # The stage the driver runs after a person approves each gate, in the order of the steps in
 # workflows/sdd-feature-governed.yml, sdd-constitution.yml and sdd-replan.yml. After the
 # convergence gate comes the second build round, which sdd-cloud.yaml names `convergence`.
@@ -84,6 +88,13 @@ def choose_action(row: dict, config: CloudConfig, local_process: str | None = No
                             "Look at it on the laptop with sdd status first.")
     stage = stage_after(status, detail)
     return Choice(action=ACTION_FOR_STATUS[status], stage=stage, stage_class=class_of(stage, config))
+
+
+def constitution_choice(config: CloudConfig) -> Choice:
+    """The constitution run, which the starter queues once G0 is approved (starter.py). The driver
+    starts it with `sdd constitution`, and it stops at the owner's constitution gate."""
+    return Choice(action="constitution", stage=CONSTITUTION_STAGE,
+                  stage_class=class_of(CONSTITUTION_STAGE, config))
 
 
 def stage_after(status: str, detail: str) -> str:
