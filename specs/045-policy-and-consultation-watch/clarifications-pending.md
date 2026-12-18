@@ -8,6 +8,8 @@ Written at specify on 2026-12-18 with no person available (`prompts/clarify-head
 
 New open items from the same feedback (in `spec.md`, Assumptions and proposals): **OI-F045-SVC** (list the watch read as a third no-user service use of SYS-006; Catalogue owner and security lead; before the plan gate, which will not pass while it is open) and **OI-F045-SRC** (approval of real sources; the client, SIM Q7). The privacy-impact run (P-03) is a named item for the plan gate.
 
+**Spec feedback 2 (coordinator under DLG-001, most restrictive option): no new question; `assumed=5 open=0` is unchanged.** Q1 now reads: the receipt's status is read through CON-16 on behalf of the user who opens the watched consultation (or its watch list row), with that user's own access, never by the no-user watch read; it is shown with the time last checked, and a failed read keeps the last known status and says so in words. The no-user watch read has one exact set: it reads CON-15, its own stored watch items and its own read position; it writes only watch items and its read position; it touches no receipt, person, issue, link or other hub record and does not call CON-16. OI-F045-SVC carries that exact set (Catalogue owner and security lead; before the plan gate). Added to the **Proposal** list for the approver (P-01): the effect of a rejection across both items of a pair, and two users deciding one suggestion at once (US2-11).
+
 Related open item, not a question here: **OI-02** (carried from F-037). Catalogue v2.7.0 SYS-023 `purpose`, SIM v1.5 §3.2 row CON-16 and this feature's roadmap brief say CON-16 reads consultations. F-037 Decision Q1 (spec feedback 1, 2026-12-04) says CON-15 reads them, and F-037 built it that way. The spec applies the recorded decision. Its owners are due to update the texts by change request **before this feature's plan**.
 
 ---
@@ -20,7 +22,7 @@ Related open item, not a question here: **OI-02** (carried from F-037). Catalogu
 
 | Option | Answer | Implications |
 |---|---|---|
-| A (default) | A person who lodged a submission by hand records its receipt identifier on the watched consultation; the hub reads and shows the receipt's lodgement time and status through CON-16 | Meets the brief and SIM 5.5 ("the hub's connector reads" the receipt) and gives showcase step 14 "a submission is tracked" in part. Adds one person-entered field. No due date, owner or tracker |
+| A (default) | A person who lodged a submission by hand records its receipt identifier on the watched consultation; the hub reads and shows the receipt's lodgement time and status through CON-16, on behalf of the user who opens the consultation, with the time last checked; never with no user present | Meets the brief and SIM 5.5 ("the hub's connector reads" the receipt) and gives showcase step 14 "a submission is tracked" in part. Adds one person-entered field. No due date, owner or tracker |
 | B | CON-16 is not used; the brief is changed by change request | Smallest feature; contradicts the brief as written; step 14's submission part has no carrier |
 | C | Reverse F-037 Q1 so CON-16 lists consultations | Needs a portal consultations interface SIM 5.5 does not have, plus F-037 rework |
 | D | Build the FS-R2-05 tracker (due date, owner, status) | Adds scope that the brief and BASELINE-MANIFEST decision 2 do not bring forward |

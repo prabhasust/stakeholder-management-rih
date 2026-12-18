@@ -11,3 +11,15 @@ For the plan stage (carry forward, not decided here):
 - Pack generator and answer key: the new FR-022 cases (rejection hides for everyone, later-added person or issue, wrong-form identifiers, administrator adding a real source).
 - OI-02 stays open with its owners.
 - `checklists/requirements.md`: still holds; no new `[NEEDS CLARIFICATION]` marker.
+
+## Impact of spec feedback 2
+
+Still only the spec stage exists; nothing to invalidate. For the plan stage:
+
+- Receipt status is read through CON-16 only for a viewing user, at open time (FR-010, US3-4, US3-7). The plan must give no job, schedule or `tick` path a CON-16 call, and must keep receipt identifiers out of the no-user job's store access.
+- The no-user watch read's exact set (reads CON-15, own watch items, own read position; writes watch items and read position) goes into the OI-F045-SVC request to the Catalogue owner and into the service identity's permissions.
+- Receipt "last checked" time and failure message are new fields and states for the data model and contract.
+- Concurrent accept/reject (US2-11) needs a one-decision-wins rule in the contract (error body for "already decided").
+- Audit records (FR-014): refusal log, accepted link, rejected suggestion, receipt record need queryable shapes in the data model.
+- Answer key and pack generator: new FR-022 cases (status change between openings, concurrent decision, portal fault modes on open).
+- P-01 now lists the rejection-across-the-pair effect and US2-11 for the approver.
