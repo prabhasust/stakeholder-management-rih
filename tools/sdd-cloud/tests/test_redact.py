@@ -6,12 +6,14 @@ the outcome. It cannot remove anything from the commits or the state archive, so
 with gitleaks, and also looks there for the credential itself, which gitleaks may have no rule for.
 A finding sends every output to `quarantine/<run-id>/` and the result is `secret-found`.
 
-Every credential and secret here is random and made at run time, so no secret-looking text is
-committed (as in test_image_gitleaks_config.py).
+Every credential and secret here is made at run time, so no secret-looking text is committed (as in
+test_image_gitleaks_config.py).
 """
 import json
+import random
 import secrets
 import shutil
+import string
 
 import pytest
 from driver import DRIVER, FEATURE_ID
@@ -41,8 +43,11 @@ def synthetic_credential():
 
 
 def fake_secret_line():
-    """A line gitleaks' default generic-api-key rule finds: a key name and a random value."""
-    return f'api_key = "{secrets.token_urlsafe(24)}"\n'
+    """A line gitleaks' default generic-api-key rule finds: a key name and a value made when the test
+    runs. The value is the same each run: a random one is missed about 1 time in 50, when it happens
+    to contain one of the rule's stopwords (Observed, 18 Dec 2026, gitleaks 8.30.1; T137)."""
+    value = "".join(random.Random(125).choices(string.ascii_letters + string.digits, k=32))
+    return f'api_key = "{value}"\n'
 
 
 def stage_writes(tmp_path, files):

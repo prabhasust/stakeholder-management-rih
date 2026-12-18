@@ -8,5 +8,5 @@ snapshot_exclude: [test-results/]
 worktree_ignored_keep: [.specify/feature.json, .specify/workflows/runs/, .sdd-verify/]
 stage_classes:
   heavy: [implement, convergence, "revise:pr", "retry:implement", "retry:verify", "retry:fix", "retry:converge"]
-  light: [specify, plan, tasks, "revise:spec", "revise:plan", "revise:tasks", finish]
+  light: [constitution, replan, intake, specify, plan, tasks, "revise:spec", "revise:plan", "revise:tasks", finish]
 laptop_only: ["test:e2e:shots-*"]
