@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain — 2 remain on purpose (Q1 in FR-040, Q2 in FR-002), under `prompts/clarify-headless.md` step 3 (no safe default; Q2 is a source conflict)
+- [x] No [NEEDS CLARIFICATION] markers remain — 0 in `spec.md`. Q1 and Q2 were ruled by the coordinator under DLG-001 (2026-12-18); what a person still has to decide is held as open items (OI-F032-EMAIL, OI-F032-RESTRICTED, OI-F032-SVC-CAPTURE, OI-F032-SVC-TEAMS, OI-F032-SECALERT, OI-F032-R2CARRIERS)
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -38,5 +38,8 @@
   - Coverage rows D12, MS-30, D18, CF-07, NFR-SEC-A11, SYS-003, FS-DQ-05, NFR-MNT-01 and the SIM §3.2 service-identity row named no acceptance scenario. Each now names one.
   - FR-005, FR-006 and FR-015 were labelled wholly Assumption although their core is a baseline rule. They are now Source, with the assumed part named.
 - Words such as "Teams", "email" and "HTTP 429" are the baseline's own terms (FS 6.17, SIM-M365-02), not technology choices.
-- Counts as left: 10 user stories, 75 acceptance scenarios, 41 FRs, 5 NFRs, 12 SCs, 2 clarification markers, 4 assumed defaults (Q3 to Q6).
-- `/speckit.clarify` is recommended for Q1 and Q2 before `/speckit.plan`, or the approver decides them at G2.
+- **Iteration 2** (2026-12-18, spec feedback 1): the nine blocking findings and the worth-fixing list were applied as the coordinator ruled (`review/spec-feedback-1.md`). The specify list in `prompts/author-self-check.md` was then run again:
+  - every baseline ID cited has a coverage row (BRU-08, FS-CAP-06, FS-POS-04, FS-RSK-02, MS-02, NFR-RF-03, NFR-SEC-L01, DC-10, DC-11, NFR-UX-02, NFR-UX-05, SYS-006 and SIM §5.2 were added; the D12 row was corrected);
+  - the numbers are restated where used: 5 minutes, 9:00 am (Proposal), 7 days, 10 seconds, HTTP 429, 50%, and the 1 CON-04 access plant (Observed);
+  - catalogue ids are named (SYS-001, SYS-003, SYS-006, CON-04; CON-02 as not built); the AI flag stays No (Ruling 5).
+- Counts as left: 10 user stories, 90 acceptance scenarios, 47 FRs, 5 NFRs, 12 SCs, 0 clarification markers, 3 assumed defaults (Q3 to Q5), 3 rulings (Q1, Q2, Q6), 3 further proposals (P-07 to P-09), 6 new open items.

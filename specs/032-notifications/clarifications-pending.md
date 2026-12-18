@@ -1,64 +1,55 @@
 # Clarifications — F-032 Notifications
 
-**Needs input.** Six questions had no answer in an approved source when the spec was written on 2026-12-08, with no person available.
+**Needs input.** Six questions had no answer in an approved source when the spec was written on 2026-12-08. On 2026-12-18 the coordinator, under DLG-001 (most restrictive option at every crossroads; security and data-handling choices recorded as open items for the product owner), ruled on Q1, Q2, Q3 (narrowed) and Q6 and on the review's other findings (`review/spec-feedback-1.md`). Rulings are a delegate's decisions, not the product owner's; a person confirms them at G2.
 
-- Q3 to Q6 are applied in `spec.md` with their recommended default, each marked "(assumed - pending review)". None of these is a person's decision; the approver confirms or changes each at G2.
-- Q1 and Q2 are left open, each with one marker in `spec.md` (FR-040 and FR-002). They fall under the cases in `prompts/clarify-headless.md` step 3 where no default is safe. Q1: one option weakens a control another feature set and needs a new application permission, and the other drops part of the baseline. Q2: two approved sources conflict (A4 rule 4).
-
-Each question below has a recommended option for the approver.
+- **Ruled (by delegation, confirm at G2)**: Q1 option B (no email), Q2 (the listed SYS-006 read for reminders; capture summary in-hub only; event-driven entries raised in the causing user's request), Q6 (mock seed per SYN §8.4, the hub reads none of it). Q3 is narrowed by Ruling 2.
+- **Assumed defaults, pending review**: Q3 (narrowed), Q4, Q5.
+- **Open items for a person** (in `spec.md` under Assumptions and proposals): OI-F032-EMAIL, OI-F032-RESTRICTED, OI-F032-SVC-CAPTURE, OI-F032-SVC-TEAMS (the plan gate will not pass while it is open), OI-F032-SECALERT, OI-F032-R2CARRIERS, and OI-01, OI-02, OI-03, OI-05 from the first pass. No `[NEEDS CLARIFICATION]` marker is left in the spec.
+- **Proposals for assumed defaults** (reviewer's "worth fixing" list): P-07 reminder timing, P-08 escalation contacts, P-09 seed content above `general`, and A-03 (consulted users get nothing; a Proposal against FS-COM-02).
 
 ## Q1: Does F-032 send notification email, and how?
 
-**Why it matters**: FS 6.17 sends FS-NOT-01 (commitments) and FS-NOT-04 (risk escalation) by "Teams and email", and FS-RSK-03 says "Notification sent in Teams and email within 5 minutes". The F-032 brief names only the Teams connector CON-04.
-
-SIM v1.5 §3.2 says CON-02 "sends notification mail to hub users", acting as "the service for notifications". F-017 built CON-02 read-only: its FR-002 says "MUST NOT offer any way to … send". F-017 Decision Q4 moved notification mail to F-032, and its OI-05 asks for that to be added to F-032's brief at replanning. `docs/roadmap.md` still says "decide OI-05" (**Observed**).
-
-There is no send permission in `graph-permission-register.yaml` (**Observed**). The register says application permissions need "ADR + security lead + client approval". SYS-002 says `acts_as: "signed-in user (delegated, own mailbox only)"`, which is lower in authority than SIM §3.2 and would need correcting.
+**Why it matters**: FS 6.17 sends FS-NOT-01 (commitments) and FS-NOT-04 (risk escalation) by "Teams and email", and FS-RSK-03 says "Notification sent in Teams and email within 5 minutes". The F-032 brief names only the Teams connector CON-04. SIM v1.5 §3.2 says CON-02 "sends notification mail to hub users". F-017 built CON-02 read-only and F-017 Decision Q4 moved notification mail to F-032. There is no send permission in `graph-permission-register.yaml` (**Observed**), and an application mail-send permission normally reaches every mailbox, which `AGENTS.md` forbids.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | Build email in F-032, in simulated mode only. Add one "send notification mail to a hub user" operation to CON-02 and the mail mock, acting as the service from one hub notification sender, with the same rules as Teams (hub users only, access check, once, `general` content, mute). The register entry, its ADR and the SYS-002 correction are due before any sandbox use | FS 6.17 is covered in full. F-017's read-only promise is widened by one send operation, and a new application send permission needs approval |
-| B | No email in F-032. FS-NOT-01 and FS-NOT-04 go by Teams and the in-hub list only; email is added later by change request | Most restrictive; no new permission. FS-NOT-01, FS-NOT-04, FS-RSK-03, IT-12 and IT-14 stay Partial for email |
-| C | Email sent as the signed-in user who caused the event | Works only for event-driven notifications with a user present. Reminders have no user present, and it would send in a user's name. Not recommended |
+| A | Build email in F-032, in simulated mode only, with a send permission limited to one sender mailbox | FS 6.17 in full. Widens F-017's read-only promise; needs a register entry, an ADR, a SYS-002 correction, and requirements for the mail contract, mock, fault tests, class filter, limit, seed and answer key |
+| B | No email in F-032. FS-NOT-01 and FS-NOT-04 go by Teams and the in-hub list only | Most restrictive; no new permission. FS-NOT-01, FS-NOT-04, FS-RSK-03, IT-12 and IT-14 are "covered in part (no email)" |
+| C | Email sent as the signed-in user who caused the event | Works only with a user present; sends in a user's name. Not recommended |
 
-**Recommended**: A, because it is closest to the baseline (FS 6.17, SIM §3.2) and to F-017 Decision Q4. All approvals stay gated before sandbox use.
-**Not applied in the spec** (open; marker in FR-040). If B is chosen, FR-040 becomes "not built", and Story 1 scenario 6 and Story 3 scenario 3 are removed. **Affects**: FR-001, FR-040; Story 1 scenario 6; Story 3 scenario 3; coverage rows FS-NOT-01, FS-NOT-04, FS-RSK-03, CON-02, IT-12, IT-14.
+**Ruled (Ruling 1, by delegation)**: **B**. FR-040 is "not built". Story 1 scenario 6 and Story 3 scenario 3 of the first draft are removed. CON-02 stays read-only and F-017's "sends nothing" tests stay as they are. This reverses F-017 Decision Q4 (made by delegation), so **OI-F032-EMAIL** records it: "Notification email to hub users (CON-02 as the service) needs a send permission limited to one sender mailbox, an ADR and security lead approval; decide whether and where to build it. Owner: product owner and security lead."
+**If a person chooses A later**: the CON-02 requirements, scenarios, mail seed and answer-key entries are added by a change request, and the permission is limited to the one sender mailbox.
 
-## Q2: Under which identity does a scheduled notification read the record facts it needs, with no user present?
+## Q2: Under which identity does a scheduled notification read what it needs, with no user present?
 
-**Why it matters**: commitment reminders (FS 5.4, FS-COM-03) and the daily capture summary (FS-NOT-06) run on a schedule in the background service (D18), with no user present. To know who to remind and when, they must read commitment due dates, status, owner and informed users, and the capture items waiting. Approved sources disagree:
+**Why it matters**: commitment reminders (FS 5.4, FS-COM-03) and the daily capture summary (FS-NOT-06) need commitment facts and capture items. D19 and NFR-SEC-A11 allow a listed service identity for "scheduled notifications to hub users"; SIM §3.2, MS-18 and F-012 FR-003 forbid a system-identity read of records unless the catalogue lists it. The first draft's option B (a schedule record) could not know the record's current scope, sensitivity or status, and stored record facts outside Dataverse.
 
-- **Allow a service identity**:
-  - D19 @ FS v1.5: "Work with no user present (directory sync, folder set-up, scheduled notifications to hub users, loads, feeds, audit and security events) uses a service identity with the least permission, listed with its reason in the connector inventory".
-  - NFR-SEC-A11 @ NFR v1.5: the same rule.
-  - D12 @ FS v1.5: "work with no user present uses a listed service identity (D19)".
-- **Do not allow it for records**:
-  - SIM v1.5 §3.2: CON-08 Dataverse "Acts as: The signed-in user", and CON-08 is not in the service-identity table.
-  - MS-18 @ M365 guardrails v2.7.0: "A custom frontend or service that reads Dataverse does so as the signed-in user … It never reads with a system identity and filters afterwards".
-  - F-012 FR-003 (approved): "a job MUST NOT call with a service identity a connector whose row allows only the signed-in user".
-
-F-012 raised the same conflict for calendar matching as SC-01.
+**What changed in the base since the first draft**: the catalogue now lists, for SYS-006, "the commitment reminder read (F-021 FR-016, for F-032), read only, as a two-step read". Step 1 reads only commitment id, responsiblePerson, dueDate, dueDateSetOn, status, state, removal, scope and sensitivity, the informed relationship, the setting `commitment.reminders`, and the memberships of the users it names. Step 2 reads title, only for a commitment whose sensitivity is general.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | A baseline change lists a service-identity read on CON-08, for the notification job only, limited to the fields that decide recipients and timing (no notes, no hidden fields) | Reminders work as FS 5.4 says. It needs a SIM §3.2 change request, a register or role entry and the security lead's approval |
-| B | When a person creates or changes a commitment (or a capture item is made), the owning feature records the reminder schedule and recipients at that moment, as that person. The job then reads only that schedule, never the records | No service read of records. A schedule record must be classified and kept in step with the commitment; an access change after scheduling is caught by the send-time access check (FR-010) |
-| C | Reminders are shown only when the user next signs in (in-hub list); no scheduled push | No identity question, but FS 5.4 and NFR-PERF-08 are not met for reminders. Not recommended |
+| A | A listed service read for reminders | Now available for commitments only |
+| B | A schedule record written by the owning feature | Dropped (Ruling 3) |
+| C | Shown only in the in-hub list when the user opens the hub | No identity question; no scheduled push |
 
-**Recommended**: B as the interim for this build, because it is the most restrictive option that still meets FS 5.4, with A to be decided by the product owner and the security lead together with SC-01. A4 rule 4 means the agent does not choose.
-**Not applied in the spec** (open; marker in FR-002). **Affects**: FR-002, FR-006; Story 1; Story 4 scenarios 2 and 3; coverage rows FS-NOT-01, FS-NOT-06, D18, D19, NFR-SEC-A11, MS-18.
+**Ruled (Ruling 3, by delegation)**:
+- **Commitment reminders**: use exactly the listed read, its fields and nothing more. Step 2's title is used only inside the in-hub list, never in a Teams message. (FR-002, Actors table.)
+- **Daily capture summary (FS-NOT-06)**: no read is listed, so option C: it is shown in the in-hub list when the user opens the hub, worked out as that user, with no scheduled push. Covered in part. **OI-F032-SVC-CAPTURE**: "List a no-user read for the daily capture summary, or confirm it stays in-hub. Owners: Catalogue owner and security lead."
+- **Event-driven notifications** (position, risk, owner change): raised inside the request of the user who caused the event, with that user's access. The hub stores a notification entry (record reference, recipient, kind, time, who caused it). The job that sends them reads only those entries, never the records. (FR-043.)
+- **Sending to Teams with no user present** is a service use of SYS-003, whose `acts_as` lists only "signed-in user". **OI-F032-SVC-TEAMS**: "List the notification job's Teams send as a no-user service use of SYS-003, content per Ruling 2 only. Owners: Catalogue owner and security lead. Due before the plan gate." The plan gate will not pass while it is open.
 
 ## Q3: What may a notification say?
 
-**Why it matters**: once a notification is in Teams or a mailbox, the hub's access rules no longer apply to it. SYS-003 is approved for `general` data only, and FS-SOC-05 and DC-08 forbid hidden and opinion fields in notifications. A record title or a person's name can carry `general-personal` or `sensitive` content.
+**Why it matters**: once a message is in Teams, the hub's access rules no longer apply to it. SYS-003 is approved for `general` data only; FS-SOC-05 and DC-08 forbid hidden and opinion fields; and the handling table in the classification standard does not send `restricted` records, or records in a ring-fenced scope, to a connector target.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | `general` only: what happened, the kind of record, the date that matters, the sensitivity badge and a link. No title, names, comments or field text | Fits SYS-003 as it stands. The user opens the hub to see detail |
-| B | Also the record title | More useful at a glance; needs SYS-003 (and SYS-002 under Q1) to carry higher classes, a catalogue change |
-| C | The title only for records of General sensitivity | Mixed rule; a title can still name a person |
+| A | A Teams message carries no record facts: the kind of notification in words, and a link to the recipient's in-hub notification list. The in-hub list shows the rest and re-decides access at every read | Fits SYS-003 and the handling table. Records that are restricted or ring-fenced get an in-hub entry only |
+| B | Also the record title, date, badge and record link in Teams | Needs SYS-003 widened; reveals records to people who lost access |
+| C | As A for ordinary records, with facts for others | Mixed rule; not safe |
 
-**Recommended and applied (assumed - pending review)**: A. **If B or C is chosen**: FR-011 and SC-005 change, SYS-003's classes must be widened first, and the privacy assessment covers titles.
+**Applied (assumed - pending review; Ruling 2)**: A. No title, name, date, sensitivity badge or record link leaves the hub. The in-hub list and the unread count apply the access decision as the viewing user every time they are read (DC-05); an entry for a record the user can no longer open is neither shown nor counted. The access-removed scenario joins the ring-fencing test pack (FR-041). Records that are restricted or ring-fenced get an in-hub entry only, never a Teams message, even one without facts. FS-RSK-03 for a restricted risk is met through the in-hub list. **OI-F032-RESTRICTED**: "May a content-free Teams prompt be sent for restricted or ring-fenced records? Owner: compliance owner."
+**If B or C is chosen**: FR-010 to FR-012 and FR-014, Story 3 scenario 4, Story 6, SC-004, SC-005 and the Data table change, and SYS-003 must be widened first.
 
 ## Q4: What does "Users may mute any channel except risk escalation" mean?
 
@@ -66,36 +57,41 @@ F-012 raised the same conflict for calendar matching as SC-01.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | Each push channel (Teams, email, daily Teams summary) on or off for each kind of notification. Risk escalation is fixed on for every channel it uses. The in-hub list always receives everything | Fine control; nothing is ever lost from the hub |
+| A | Each push channel on or off for each kind of notification. Risk escalation is fixed on. The in-hub list always receives everything | Fine control; nothing is ever lost from the hub |
 | B | Each channel on or off for all kinds at once, except risk escalation | Simpler; less control |
 | C | As A, and the in-hub list can be muted too | A user could miss a notification entirely |
 
-**Recommended and applied (assumed - pending review)**: A. **If B**: FR-015 and Story 6 scenario 4 change to one switch per channel. **If C**: SC-006 and Story 6 scenario 6 are dropped.
+**Applied (assumed - pending review)**: A. With no email (Q1) and no scheduled capture push (Q2), Teams is the only push channel, so a user chooses Teams on or off for each kind. **If B**: FR-015 and Story 6 scenario 4 change to one switch. **If C**: SC-006 and Story 6 scenario 6 are dropped.
 
 ## Q5: Recipient and timing details
 
-**Why it matters**: the FS names recipients and channels but not these details:
-
-- what happens to a named recipient who may not open the record (only FS-SOC-03 says, for mentions: "otherwise the author is told");
-- whether FS-NOT-07 covers secondary owners;
-- when the "daily Teams summary" is sent.
+**Why it matters**: the FS names recipients and channels but not what happens to a named recipient who may not open the record (only FS-SOC-03 says, for mentions: "otherwise the author is told"), or whether FS-NOT-07 covers secondary owners.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | A recipient who may not open the record gets nothing on any channel. The person who caused the event, if any, is told in the hub the number not notified; otherwise the count goes to the run history. FS-NOT-07 goes to the old and new primary owner only. The daily summary goes at 7:00 am local time (a setting), only when at least one item is waiting | Follows FS-SOC-03 and DC-05. 7:00 am matches the digest default in FS-DQ-05 |
+| A | A recipient who may not open the record gets nothing on any channel. The person who caused the event, if any, is told in the hub the number not notified; otherwise the count goes to the run history. FS-NOT-07 goes to the old and new primary owner only | Follows FS-SOC-03 and DC-05 |
 | B | As A, but the recipient gets a notification with no link | Reveals that a record exists to someone who may not see it. Not recommended |
 | C | As A, but FS-NOT-07 also covers secondary owners | More notices; not named by FS-NOT-07 |
 
-**Recommended and applied (assumed - pending review)**: A. **If another option is chosen**: FR-005, FR-006 and FR-010 and Story 3 scenario 4, Story 4 scenarios 1 to 4 change.
+**Applied (assumed - pending review)**: A. The 7:00 am daily summary time of the first draft is dropped, because the summary is in-hub only (Q2). **If another option is chosen**: FR-005 and FR-010 and Story 3 scenario 4 and Story 4 scenario 1 change.
 
-## Q6: What does the Teams seed hold?
+## Q6: What does the Teams seed hold, and does the Teams mock take scenario-engine steps?
 
-**Why it matters**: SYN §8.4 seeds the Teams mock from content types 5 (Teams chat), 6 (meeting transcript, Release 2) and 28 (Teams notifications). No operation in this feature reads chats or transcripts. Transcripts are Release 2 (FS-R2-08) and not brought forward by manifest decision 2. SYS-003 is approved for `general` only, while chats and transcripts carry personal content. **Observed**: `sys-003.json` (pack 2.10.0) holds one `sensitive` access plant naming a mock persona, and two fault fixtures.
+**Why it matters**: SYN §8.4 seeds the Teams mock from content types 5 (Teams chat), 6 (meeting transcript, Release 2) and 28 (Teams notifications). F-043 Q2 (product owner, 2026-12-01) says each mock's own feature adds its scenario-engine intake; F-043 A-02 names F-032 for Teams; F-043 Story 3 scenario 4 expects a `teams.meeting` step to leave a meeting with its transcript in the Teams mock. **Observed**: `sys-003.json` (pack 2.31.0) holds one `sensitive` access plant naming a mock persona, one `sensitive` duplicate fault fixture, and one `general` malformed fault fixture.
 
 | Option | Answer | Implications |
 |---|---|---|
-| A | Content type 28 only, at least: one notification per FS-NOT-01 step (7 days, 1 day, on the day, overdue); one each for FS-NOT-02, FS-NOT-03 approved, FS-NOT-03 returned, FS-NOT-04, FS-NOT-06 and FS-NOT-07; the pack's CON-04 access plants (at `general`, naming seeded hub users); and 2 fault fixtures | Seeds what the tests need, at the class SYS-003 allows. Types 5 and 6 come with the feature that reads them (OI-04) |
-| B | Types 5, 6 and 28, as SYN §8.4 lists | Matches §8.4 in full. It needs SYS-003 widened and build-time writing of chats and transcripts that nothing reads yet |
-| C | Type 28 at the pilot volume (derived from the events played, SYN §9.2) | Larger seed; the Local pack keeps the minimum (F-048) |
+| A | Type 28 only | Contradicts SYN §8.4 and F-043; no `teams.meeting` intake |
+| B | Types 5, 6 and 28 as SYN §8.4 lists, plus the `teams.meeting` intake and a sample scenario; the hub reads none of it | Follows the approved sources; the AI flag stays No; SYS-003's classes are not widened |
 
-**Recommended and applied (assumed - pending review)**: A. **If B**: FR-033 to FR-035 change, the catalogue must be widened first, and the AI flag becomes Yes (WVR-002 writing).
+**Ruled (Ruling 5, by delegation)**: B. "Mock seed per SYN §8.4; the hub reads none of it." The connector offers send, health check and list of operations only. Pack items of types 5 and 6 above `general` are not seeded and are counted until F-043 open item S1 is settled (**Proposal** P-09). FR-033, FR-034, FR-044; Story 8 scenarios 6, 8, 19.
+
+## Other rulings applied in `spec.md`
+
+| Ruling | Applied as |
+|---|---|
+| 4 (F-008 security alert message) | Not delivered by F-032: class `security`, SYS-003 allows `general` only, and the handling table sends `security` only to the monitoring tool. Coverage row for SIM §5.2. OI-F032-SECALERT: "Name the carrier for the F-008 security alert message, or change its class and target. Owner: security lead." FR-019 and Story 7 scenario 2 stand |
+| 6 (once only) | The job keeps a sent record per event, recipient and channel (FR-042). An unknown outcome is held aside as "outcome unknown", with no automatic resend. The mock removes no repeat |
+| 7 (access-plant test) | Checked through the mock's request log (SIM-MCK-06): no message to any recipient holds a plant value or any record fact. The number of CON-04 plants is stated (1 today, **Observed**); the test fails if short. No read route is added to the connector |
+| 8 (held aside) | F-012 FR-005 stated as it is: waits for a hub administrator, no automatic retry. On send-back the checks run again and a stale reminder is discarded with a logged reason. A risk escalation still reaches the user through the in-hub list |
+| 9 (worth fixing) | P-07 timing, P-08 escalation contacts, wording check and audit, SC-001, SC-002, FR-007 for Teams down, seed facts (both `sensitive` items; FS-NOT-06 matches capture items; plant count), coverage rows (BRU-08, FS-CAP-06, FS-POS-04, FS-RSK-02, MS-02, NFR-RF-03, D12 fixed), carriers for SIM §5.16 (OI-F032-R2CARRIERS), NFR-UX-02 and NFR-UX-05 scenarios, DC-10, DC-11 and security-log refusals (FR-047), the hand-over (FR-046, F-014 wired now), A-03 as a Proposal, A-06 citing WVR-PERF-01 |
