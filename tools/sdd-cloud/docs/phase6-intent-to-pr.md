@@ -132,7 +132,7 @@ Five rules keep the goal from shrinking as the phase is planned and built:
 | T047 overnight run, then Q7 | automatic starts are turned on | Not run. |
 | T057 runbook on the probe clone | the phase starts | Written; not yet followed. |
 | T036 and T072 pictures check | the end-to-end acceptance (SC-11) | One check at a pr gate not yet recorded. |
-| T062 deny rules in the image | the phase starts | Run it, or the owner waives it (the `laptop_only` list is empty). |
+| T062 deny rules in the image | the phase starts | **Waived by the owner, 18 Dec 2026.** |
 
 ## 7. Open questions for the owner
 
