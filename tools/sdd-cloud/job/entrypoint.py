@@ -57,6 +57,7 @@ from sdd_cloud.progress import StageWatch, intervals_from, withdraw_progress    
 from sdd_cloud.redact import (Finding, ScanError, credential_values, redact_fields, redact_file,  # noqa: E402
                               redact_text, scan_archive, scan_commits, scan_config)
 from sdd_cloud.repositories import open_job_store, registered_repositories, repository_store  # noqa: E402
+from sdd_cloud.retries import requeue                                            # noqa: E402
 from sdd_cloud.starter import start_pass                                          # noqa: E402
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 from sdd_cloud.stop_watch import PersonNeeded, StopWatch                          # noqa: E402
@@ -130,11 +131,13 @@ def start_job() -> int:
 
 
 def requeue_job() -> int:
-    """A retry check, which the dispatcher starts while `retry` is on (phase 6, FR-73). It decides
-    nothing until T120 builds it, rather than run as a step job, which would find the lease held
-    and fail as an infrastructure error."""
-    feature_id, run_id = os.environ.get("SDD_FEATURE", ""), os.environ.get("SDD_RUN_ID", "")
-    print(f"sdd-cloud requeue: {feature_id} run {run_id}: no retry is decided until T120; the lease stays held.")
+    """The retry check (retries.py), which the dispatcher starts while `retry` is on (phase 6,
+    FR-73). A run not retried is a result and exits 0; only a fault of the job itself exits 1, for
+    Cloud Run's one retry, which finds the lease already moved if this attempt queued the retry."""
+    run_id, feature_id = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"]
+    work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
+    print(f"sdd-cloud requeue: {requeue(open_job_store(), feature_id, run_id, work, execution, driver_path)}")
     return 0
 
 
@@ -645,6 +648,7 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
             "action": inputs["action"], "stage": inputs["stage"],
             "result": outcome.result, "detail": outcome.detail, "result_text": outcome.text(),
             "stop_note": outcome.stop_note, "conflicting_files": list(outcome.conflicting_files),
+            "resets_at": outcome.resets_at,   # a usage limit's reset time, which the dispatcher waits for (Q19)
             "findings": [finding.as_dict() for finding in findings],
             "laptop_steps_pending": laptop_steps(inputs["settings"]["laptop_only"], feature.worktree),
             "stage_retry_used": retry_used, "feature_head": run_git(feature.worktree, "rev-parse", "HEAD"),

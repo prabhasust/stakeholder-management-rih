@@ -48,6 +48,12 @@ def requeue_request_key(feature_id: str, run_id: str) -> str:
     return f"{run_folder(feature_id, run_id)}/requeue.requested.json"
 
 
+def retry_record_key(feature_id: str, run_id: str) -> str:
+    """Written once by the coordinator when `run_id` is a retry: the run it retries and the step,
+    so failed attempts at a step can be counted back along the retries (phase 6, FR-73, G04)."""
+    return f"{run_folder(feature_id, run_id)}/retry-of.json"
+
+
 def queue_key(priority: int, queued_at: str, run_id: str) -> str:
     """A run waiting for a slot (written by `run`, removed by the dispatcher when it starts it).
     `queued_at` is compact UTC, for example 20261210T104200."""

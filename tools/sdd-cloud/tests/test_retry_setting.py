@@ -28,7 +28,7 @@ from sdd_cloud.backends.localfs import FolderObjectStore
 from sdd_cloud.cli import run
 from sdd_cloud.config import ConfigError
 from sdd_cloud.dispatch import COORDINATE_JOB, dispatch, queue_entries
-from sdd_cloud.layout import attempt_folder, result_key
+from sdd_cloud.layout import attempt_folder, hold_key, result_key
 
 SLOTS = {"total": 3, "heavy": 2}
 ON = {"failed": 1, "usage_limit": True}
@@ -246,9 +246,11 @@ def test_fr73_the_dispatch_job_uses_the_retry_run_recorded(tmp_path):
     assert len(requeues(runner)) == 1
 
 
-def test_fr73_a_requeue_execution_exits_0_and_leaves_the_lease_held(tmp_path):
+def test_fr73_a_requeue_execution_for_a_feature_on_hold_exits_0_and_leaves_the_lease_held(tmp_path):
+    # The retry check itself is T120's (test_retries.py); a feature on hold is never retried.
     store = FolderObjectStore(tmp_path / "bucket")
     run_id = held_run(store, "F-103", "failed", "failed at implement", detail="implement")
+    put_json(store, hold_key("F-103"), {"by": "owner", "at": "2026-12-18T04:00:00+00:00"})
     lease_before = store.read("features/F-103/lease.json")
     env = {"PATH": "/usr/bin:/bin", "SDD_JOB_KIND": "requeue", "SDD_RUN_ID": run_id, "SDD_FEATURE": "F-103",
            "SDD_CLOUD_FOLDER": str(tmp_path / "bucket"), "HOME": str(tmp_path)}

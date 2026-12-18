@@ -7,6 +7,7 @@
 
 When SDD_STUB_FAILURES names a file holding a number, each resume while that number is above 0
 takes one off and fails at the step before the next gate, as an agent error would (tasks T023).
+SDD_STUB_FAILURE_TEXT, if set, is what the failure prints, such as a usage-limit line (tasks T120).
 
 Two more settings stand in for what an agent might leave behind (tasks T027). On a resume,
 SDD_STUB_ECHO_CREDENTIAL=1 prints the API key and puts it in an audit event, as a tool that echoes
@@ -126,7 +127,7 @@ def resume():
         artifact, next_step = state["redo"]
     if take_one_failure():
         write_run_state(next_step[len("gate-"):], redo=[artifact, next_step])   # e.g. failed at "plan"
-        sys.exit("stub specify: the step failed (SDD_STUB_FAILURES)")
+        sys.exit(os.environ.get("SDD_STUB_FAILURE_TEXT") or "stub specify: the step failed (SDD_STUB_FAILURES)")
     Path(FEATURE_DIR, artifact).write_text(f"# Probe feature {artifact}\n\nSynthetic content.\n")
     echo_credential()
     copy_extra_files()
