@@ -5,7 +5,8 @@
 - **Ruled (by delegation, confirm at G2)**: Q1 option B (no email), Q2 (the listed SYS-006 read for reminders; capture summary in-hub only; event-driven entries raised in the causing user's request), Q6 (mock seed per SYN §8.4, the hub reads none of it). Q3 is narrowed by Ruling 2.
 - **Assumed defaults, pending review**: Q3 (narrowed), Q4, Q5.
 - **Open items for a person** (in `spec.md` under Assumptions and proposals): OI-F032-EMAIL, OI-F032-RESTRICTED, OI-F032-SVC-CAPTURE, OI-F032-SVC-TEAMS (the plan gate will not pass while it is open), OI-F032-SECALERT, OI-F032-R2CARRIERS, and OI-01, OI-02, OI-03, OI-05 from the first pass. No `[NEEDS CLARIFICATION]` marker is left in the spec.
-- **Proposals for assumed defaults** (reviewer's "worth fixing" list): P-07 reminder timing, P-08 escalation contacts, P-09 seed content above `general`, and A-03 (consulted users get nothing; a Proposal against FS-COM-02).
+- **Proposals for assumed defaults** (reviewer's "worth fixing" list): P-07 reminder timing, P-08 escalation contacts, P-09 seed content above `general`, and A-03 (consulted users get nothing; a Proposal against FS-COM-02, listed in the G2 pack for the approver).
+- **Spec feedback 2 (2026-12-18)**: B10 "Teams allowed" ruled by the coordinator under DLG-001 (see Q2, event-driven notifications). Needs the approver's confirmation at G2.
 
 ## Q1: Does F-032 send notification email, and how?
 
@@ -35,7 +36,7 @@
 **Ruled (Ruling 3, by delegation)**:
 - **Commitment reminders**: use exactly the listed read, its fields and nothing more. Step 2's title is used only inside the in-hub list, never in a Teams message. (FR-002, Actors table.)
 - **Daily capture summary (FS-NOT-06)**: no read is listed, so option C: it is shown in the in-hub list when the user opens the hub, worked out as that user, with no scheduled push. Covered in part. **OI-F032-SVC-CAPTURE**: "List a no-user read for the daily capture summary, or confirm it stays in-hub. Owners: Catalogue owner and security lead."
-- **Event-driven notifications** (position, risk, owner change): raised inside the request of the user who caused the event, with that user's access. The hub stores a notification entry (record reference, recipient, kind, time, who caused it). The job that sends them reads only those entries, never the records. (FR-043.)
+- **Event-driven notifications** (position, risk, owner change): raised inside the request of the user who caused the event, with that user's access. The hub stores a notification entry (record reference, recipient, kind, time, who caused it). The job that sends them reads only those entries, never the records. (FR-043.) **Spec feedback 2 (B10, ruled by the coordinator)**: the entry also holds "Teams allowed: yes or no", set by the raising request as the causing user under FR-010 (a restricted or ring-fenced record gets "no"). The request that later reclassifies the record or moves it into a ring-fenced scope sets every pending entry for it to "no", so a stored "yes" never outlives a change to the record. The job is record-blind and sends to Teams only an entry still at "yes"; the send-back check (FR-045, Story 7 scenario 12) uses the stored decision plus the hub-user list for event-driven items, and SYS-006 step 1 sensitivity and scope for reminders. Acceptance scenario: Story 5 scenario 12.
 - **Sending to Teams with no user present** is a service use of SYS-003, whose `acts_as` lists only "signed-in user". **OI-F032-SVC-TEAMS**: "List the notification job's Teams send as a no-user service use of SYS-003, content per Ruling 2 only. Owners: Catalogue owner and security lead. Due before the plan gate." The plan gate will not pass while it is open.
 
 ## Q3: What may a notification say?

@@ -1,6 +1,6 @@
 Needs input
 
-# G2 pack — F-032 Notifications — prepared by agent for human review (revision 2, after spec feedback 1)
+# G2 pack — F-032 Notifications — prepared by agent for human review (revision 3, after spec feedback 2)
 
 This pack is for the product owner. The security lead is needed for OI-F032-EMAIL, OI-F032-SVC-CAPTURE, OI-F032-SVC-TEAMS, OI-F032-SECALERT and OI-01. The compliance owner is needed for OI-F032-RESTRICTED. The catalogue owner is needed for OI-02, OI-03 and the two SVC items. Under waiver WVR-001, one person may hold all of these roles.
 
@@ -10,9 +10,9 @@ This pack is for the product owner. The security lead is needed for OI-F032-EMAI
 
 | File | SHA-256 |
 |---|---|
-| `specs/032-notifications/spec.md` | `9b5bc5b580f9033788ab08069bd84113c963680743bb457cd8e5de6bf87ea115` |
-| `specs/032-notifications/checklists/requirements.md` | `222337ae4ddfe17fc157f3f7c73ca38cbe05ec70eb17c3cb36c1f9b45ba5cf32` |
-| `specs/032-notifications/clarifications-pending.md` | `8991a5c3cdcfb12933b9a7a97d346a377b2030840777aeb92d7dd71ee23153c1` |
+| `specs/032-notifications/spec.md` | `2c716c87676510404e7f84e6beb53242cb0b6111837ed1e445bf9db0d75b1c84` |
+| `specs/032-notifications/checklists/requirements.md` | `b0bc63f3f891d7a11f7a1de91afcbd5a8bc1f33f1fffcf3a717076e4a559c900` |
+| `specs/032-notifications/clarifications-pending.md` | `7c282996322eb6f432bb46f007fcc016a3644bf33321a1717cdf67a07ad2c78d` |
 | `.specify/feature.json` | `34020a005e3089babac5aba6d8c97436425320b715be936bd66f5fbde9deb79f` |
 
 The hashes were taken with `sha256sum` after the last edit to each file. They are to be re-checked with `check_gate.py --hash` by the reviewer.
@@ -23,7 +23,7 @@ The hashes were taken with `sha256sum` after the last edit to each file. They ar
 - A Teams message says only the kind in words ("Commitment reminder") and links to the user's in-hub list. No title, name, date, badge or record link leaves the hub. The in-hub list and unread count re-decide access at every read. Restricted or ring-fenced records get an in-hub entry only (Rulings 2, 3).
 - Reminders use exactly the SYS-006 "commitment reminder read" now in the catalogue. Event-driven sends are raised in the causing user's request and stored as entries the job reads. The job keeps a sent record per event, recipient and channel and never relies on the mock; an unknown outcome is held aside, not resent (Rulings 3, 6).
 - The Teams connector (CON-04) offers send, health check and list of operations. The mock seeds content types 5, 6 and 28, gains the `teams.meeting` intake with a sample scenario, and removes no repeat. The access-plant test reads the mock's request log (Ruling 5, 7).
-- The spec has 10 stories, 90 acceptance scenarios, 47 FRs, 5 NFRs and 12 SCs. It holds 0 clarification markers, 3 assumed defaults (Q3 to Q5), 3 rulings (Q1, Q2, Q6) and 6 new open items.
+- The spec has 10 stories, 91 acceptance scenarios, 47 FRs, 5 NFRs and 12 SCs. It holds 0 clarification markers, 3 assumed defaults (Q3 to Q5), 3 rulings (Q1, Q2, Q6) and 6 new open items.
 
 ## 3. Trace coverage
 
@@ -64,6 +64,7 @@ The hashes were taken with `sha256sum` after the last edit to each file. They ar
 | P-07 Reminder timing | 9:00 am per step as a setting; first overdue notice the day after the due date, then every 7 days; a changed due date re-plans; a late-created commitment gets only the steps ahead | The review asked for exact values | Story 1 scenarios 1, 2, 6, 7 and FR-016 change |
 | P-08 Escalation contacts | A setting per level; no repeat on the same level; ELT to Board notifies the Board once | The review asked for it | FR-004, FR-016, Story 3 scenarios 3, 6 change |
 | A-03 Consulted users | They get nothing (a Proposal against FS-COM-02, to confirm knowingly) | Most restrictive reading | Story 1 scenario 2 changes |
+| B10 Teams allowed (ruled by the coordinator, spec feedback 2) | Each notification entry stores "Teams allowed: yes or no", set when raised under FR-010; reclassifying a record or moving it into a ring-fenced scope sets its pending entries to "no"; the job is record-blind and sends only entries still at "yes" (FR-010, FR-043, FR-045; Story 5 scenario 12) | Most restrictive; keeps MS-18 and the handling table | FR-010, FR-043, FR-045 and the record-change requests of other features change |
 
 ### Open items for a person
 
@@ -87,7 +88,7 @@ Assessments the governance flags trigger before G3: ring-fencing and residency (
 
 ## 6. Changes since last approval
 
-None approved yet. Since the first pack: Rulings 1 to 9 of `review/spec-feedback-1.md` applied; the merged base re-read (SYS-006 catalogue entry, F-021 FR-016, F-022, F-031, WVR-PERF-01; pack now 2.31.0). Downstream effects are in `specs/032-notifications/review/impact.md`.
+None approved yet. Since revision 2: spec feedback 2 applied (B10 "Teams allowed", SC-007, Story 8 scenarios 9 and 19, SC-010, FR-002, FR-007, FR-044; A-03 listed above). Not run: `check_gate.py`, a new independent review, the traceability script. Since the first pack: Rulings 1 to 9 of `review/spec-feedback-1.md` applied; the merged base re-read (SYS-006 catalogue entry, F-021 FR-016, F-022, F-031, WVR-PERF-01; pack now 2.31.0). Downstream effects are in `specs/032-notifications/review/impact.md`.
 
 ## 7. Agent self-check
 
