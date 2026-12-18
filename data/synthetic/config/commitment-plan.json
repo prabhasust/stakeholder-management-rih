@@ -1,0 +1,92 @@
+{
+  "marker": "STATIC CONTENT - written by the build-time coding agent for F-021 under WVR-002, pending review (writing audit). Synthetic test data only.",
+  "testUserProfiles": {
+    "lead": { "holds": ["se_lead"], "clearance": { "network": "restricted", "retail-facing": "restricted" } },
+    "leadSensitive": { "holds": ["se_lead"], "clearance": { "network": "sensitive", "retail-facing": "sensitive" } },
+    "engagerOwner": { "holds": ["engager"], "clearance": { "network": "restricted" } },
+    "relOwner": { "holds": ["engager", "relationship_owner"], "clearance": { "network": "restricted" } },
+    "engagerGeneral": { "holds": ["engager"], "clearance": { "network": "general" } },
+    "retailEngager": { "holds": ["engager"], "clearance": { "retail-facing": "general" } },
+    "retailOwner": { "holds": ["engager"], "clearance": { "retail-facing": "restricted" } },
+    "steward": { "holds": ["data_steward"], "clearance": { "network": "restricted" } },
+    "execFull": { "holds": ["executive"], "clearance": { "network": "restricted", "retail-facing": "restricted" } },
+    "approver": { "holds": ["approver"], "clearance": { "network": "sensitive" } },
+    "relOwnerOnly": { "holds": ["relationship_owner"], "clearance": {} },
+    "admin": { "holds": ["hub_administrator"], "clearance": {} }
+  },
+  "canaryPhrase": "plum lighthouse register 0141",
+  "setOnDaysBeforeT": 30,
+  "schedules": {
+    "default": { "offsetsDays": [-7, -1, 0], "overdueEveryDays": 7 },
+    "changed": { "offsetsDays": [-7, -3, 0], "overdueEveryDays": 7 },
+    "unreadableText": "remind me a week before"
+  },
+  "cases": [
+    { "caseId": "COM-DUE-P8", "frItem": "1", "title": "Send the draft meeting schedule", "description": "Send the draft schedule for the next quarter's meetings to the working group.", "madeBy": "client", "dueOffset": 8, "status": "open", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"] },
+    { "caseId": "COM-DUE-P7", "frItem": "1", "title": "Share the briefing note outline", "description": "Share the outline of the briefing note before it is written in full.", "madeBy": "client", "dueOffset": 7, "status": "open", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"] },
+    { "caseId": "COM-DUE-P1", "frItem": "1", "title": "Confirm the site visit date", "description": "Confirm the date of the site visit with the host.", "madeBy": "stakeholder", "dueOffset": 1, "status": "open", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"] },
+    { "caseId": "COM-DUE-0", "frItem": "1", "title": "Return the signed access form", "description": "Return the signed form so the visit can go ahead.", "madeBy": "client", "dueOffset": 0, "status": "open", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"] },
+    { "caseId": "COM-OVD-1", "frItem": "1", "title": "Reply on the data request", "description": "Reply to the request for the monthly summary figures.", "madeBy": "client", "dueOffset": -1, "status": "open", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"] },
+    { "caseId": "COM-OVD-7", "frItem": "1", "title": "Provide the timetable update", "description": "Provide the updated timetable after the last change.", "madeBy": "client", "dueOffset": -7, "status": "open", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"] },
+    { "caseId": "COM-OVD-14", "frItem": "1", "title": "Return comments on the discussion paper", "description": "Return written comments on the discussion paper.", "madeBy": "stakeholder", "dueOffset": -14, "status": "open", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"] },
+    { "caseId": "COM-OVD-INPROG", "frItem": "1", "title": "Finish the stakeholder summary", "description": "Finish the one-page summary of what each group asked for.", "madeBy": "client", "dueOffset": -3, "status": "in-progress", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"] },
+    { "caseId": "COM-DONE-PAST", "frItem": "1", "title": "Post the workshop notes", "description": "Post the notes from the planning workshop.", "madeBy": "client", "dueOffset": -5, "status": "done", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"], "closureNote": "The notes were posted on the shared page and the group was told.", "closedBy": "engagerOwner", "closedDaysBeforeT": 6, "history": [{ "field": "status", "from": "open", "to": "done", "by": "engagerOwner", "daysBeforeT": 6, "closureNote": "The notes were posted on the shared page and the group was told." }] },
+    { "caseId": "COM-CANC-PAST", "frItem": "1", "title": "Book a second workshop", "description": "Book a second workshop if the first runs over.", "madeBy": "client", "dueOffset": -5, "status": "cancelled", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"], "closureNote": "The first workshop finished on time, so a second one is not needed.", "closedBy": "engagerOwner", "closedDaysBeforeT": 7, "history": [{ "field": "status", "from": "open", "to": "cancelled", "by": "engagerOwner", "daysBeforeT": 7, "closureNote": "The first workshop finished on time, so a second one is not needed." }] },
+
+    { "caseId": "COM-WEEK-1", "frItem": "2", "title": "Update the contact list for the week", "description": "Update the contact list before the weekly check.", "madeBy": "client", "dueOffset": -1, "status": "open", "owner": "lead" },
+    { "caseId": "COM-WEEK-2", "frItem": "2", "title": "Send the agenda for the review", "description": "Send the agenda to everyone invited to the review.", "madeBy": "client", "dueOffset": -1, "status": "open", "owner": "lead" },
+    { "caseId": "COM-WEEK-3", "frItem": "2", "title": "Check the room booking", "description": "Check that the room is booked for the review.", "madeBy": "client", "dueOffset": 0, "status": "open", "owner": "lead" },
+    { "caseId": "COM-WEEK-4", "frItem": "2", "title": "Collect the action list", "description": "Collect the action list from the last meeting.", "madeBy": "stakeholder", "dueOffset": 1, "status": "open", "owner": "lead" },
+    { "caseId": "COM-WEEK-5", "frItem": "2", "title": "Draft the thank-you message", "description": "Draft a short thank-you message for the host.", "madeBy": "client", "dueOffset": 3, "status": "open", "owner": "lead" },
+    { "caseId": "COM-WEEK-6", "frItem": "2", "title": "File the meeting summary", "description": "File the summary of the review meeting.", "madeBy": "client", "dueOffset": 5, "status": "open", "owner": "lead" },
+
+    { "caseId": "COM-C6-1", "frItem": "3", "title": "Provide the grid connection overview", "description": "Provide a plain overview of how a connection request moves through the process.", "madeBy": "client", "dueOffset": 7, "status": "open", "owner": "engagerOwner", "source": "storyline-c-meeting", "links": [{ "person": 2, "role": "Policy setter" }, { "person": 7, "role": "Distributor" }] },
+    { "caseId": "COM-C6-2", "frItem": "3", "title": "Confirm the consultation dates", "description": "Confirm the dates for the public consultation.", "madeBy": "stakeholder", "dueOffset": 14, "status": "open", "owner": "engagerOwner", "source": "storyline-c-meeting", "links": [{ "person": 2, "role": "Policy setter" }, { "person": 7, "role": "Distributor" }] },
+    { "caseId": "COM-C6-3", "frItem": "3", "title": "Share the draft reporting template", "description": "Share the draft of the new reporting template for comment.", "madeBy": "client", "dueOffset": 10, "status": "open", "owner": "engagerOwner", "source": "storyline-c-meeting", "links": [{ "person": 2, "role": "Policy setter" }, { "person": 7, "role": "Distributor" }] },
+
+    { "caseId": "COM-SLIPPED", "frItem": "4", "title": "Deliver the revised planning note", "description": "Deliver the revised planning note after the agreed changes.", "madeBy": "stakeholder", "dueOffset": -4, "dueSetOnDaysBeforeT": 12, "status": "open", "owner": "engagerOwner", "history": [{ "field": "due-date", "fromOffset": -10, "toOffset": -4, "by": "engagerOwner", "daysBeforeT": 12 }] },
+    { "caseId": "COM-INPROG", "frItem": "5", "title": "Prepare the quarterly overview", "description": "Prepare the overview of the quarter's work for the group.", "madeBy": "client", "dueOffset": 12, "status": "in-progress", "owner": "relOwner", "history": [{ "field": "status", "from": "open", "to": "in-progress", "by": "relOwner", "daysBeforeT": 5 }] },
+
+    { "caseId": "COM-RACI", "frItem": "6", "title": "Agree the shared glossary", "description": "Agree the shared glossary with the groups who will use it.", "madeBy": "client", "dueOffset": 20, "status": "open", "owner": "engagerOwner", "consulted": ["internalRetail"], "informed": ["internalNetwork"] },
+    { "caseId": "COM-OWN-ENGAGER", "frItem": "6", "title": "Prepare the meeting pack", "description": "Prepare the pack for the next meeting.", "madeBy": "client", "dueOffset": 25, "status": "open", "owner": "engagerOwner" },
+    { "caseId": "COM-OWN-RELOWNER", "frItem": "6", "title": "Introduce the new contact", "description": "Introduce the new contact to the team.", "madeBy": "stakeholder", "dueOffset": 26, "status": "open", "owner": "relOwner" },
+    { "caseId": "COM-OWN-SELEAD", "frItem": "6", "title": "Review the engagement plan", "description": "Review the engagement plan for the half year.", "madeBy": "client", "dueOffset": 30, "status": "open", "owner": "lead" },
+    { "caseId": "COM-OWN-STEWARD", "frItem": "6", "title": "Check the contact records", "description": "Check that the contact records are complete.", "madeBy": "client", "dueOffset": 28, "status": "open", "owner": "steward" },
+    { "caseId": "COM-OWNER-CHANGED", "frItem": "6", "title": "Hand over the working group notes", "description": "Hand over the working group notes to the new lead.", "madeBy": "client", "dueOffset": 22, "status": "open", "owner": "relOwner", "history": [{ "field": "owner", "from": "engagerOwner", "to": "relOwner", "by": "lead", "daysBeforeT": 9 }] },
+
+    { "caseId": "COM-CANARY", "frItem": "7", "title": "Send the regional update", "description": "Send the regional update to the retail-facing group.", "madeBy": "client", "dueOffset": 15, "status": "open", "owner": "retailOwner", "scope": "retail-facing", "canary": true },
+    { "caseId": "COM-RESTRICTED", "frItem": "7", "title": "Prepare the restricted briefing", "description": "Prepare the briefing that only cleared people may read.", "madeBy": "client", "dueOffset": 16, "status": "open", "owner": "engagerOwner", "sensitivity": "restricted" },
+    { "caseId": "COM-HIDDEN-PERSON", "frItem": "7", "title": "Follow up with the senior contact", "description": "Follow up with the senior contact after the meeting.", "madeBy": "stakeholder", "dueOffset": 17, "status": "open", "owner": "engagerOwner", "links": [{ "person": 3, "role": "Regulator" }] },
+    { "caseId": "COM-HIDDEN-SOURCE", "frItem": "7", "title": "Respond to the closed meeting request", "description": "Respond to the request made in a closed meeting.", "madeBy": "stakeholder", "dueOffset": 18, "status": "open", "owner": "engagerOwner", "source": "restricted-interaction" },
+    { "caseId": "COM-RETAIL-OVD", "frItem": "7", "title": "Return the retail survey results", "description": "Return the results of the retail survey.", "madeBy": "client", "dueOffset": -6, "status": "open", "owner": "retailOwner", "scope": "retail-facing" },
+
+    { "caseId": "COM-ROLES", "frItem": "8", "title": "Pass on the joint statement", "description": "Pass on the joint statement to both sides.", "madeBy": "client", "dueOffset": 21, "status": "open", "owner": "engagerOwner", "links": [{ "person": 2, "role": "Regulator" }, { "person": 2, "role": "Policy setter" }, { "person": 7, "role": "Distributor" }] },
+    { "caseId": "COM-RETIRED-ROLE", "frItem": "8", "title": "Update the older contact entry", "description": "Update the contact entry that still uses an old role.", "madeBy": "client", "dueOffset": 23, "status": "open", "owner": "engagerOwner", "links": [{ "person": 1, "role": "retired" }] },
+
+    { "caseId": "COM-SOFTDEL", "frItem": "9", "title": "Cancel the duplicate request", "description": "Cancel the request that was made twice.", "madeBy": "client", "dueOffset": 19, "status": "open", "owner": "engagerOwner", "removal": "soft-deleted", "links": [{ "person": 2, "role": "Regulator" }], "history": [{ "field": "status", "from": "open", "to": "in-progress", "by": "engagerOwner", "daysBeforeT": 8 }] },
+    { "caseId": "COM-ARCHIVED", "frItem": "9", "title": "Close out the earlier trial", "description": "Close out the commitments from the earlier trial.", "madeBy": "client", "dueOffset": 24, "status": "open", "owner": "engagerOwner", "removal": "archived", "links": [{ "person": 2, "role": "Regulator" }], "history": [{ "field": "status", "from": "open", "to": "in-progress", "by": "engagerOwner", "daysBeforeT": 10 }] },
+
+    { "caseId": "COM-REM-SENSITIVE", "frItem": "10a", "title": "Prepare the sensitive briefing note", "description": "Prepare the note for the sensitive briefing.", "madeBy": "client", "dueOffset": 1, "status": "open", "owner": "engagerOwner", "sensitivity": "sensitive", "informed": ["internalNetwork"] },
+    { "caseId": "COM-REM-RESTRICTED", "frItem": "10a", "title": "Prepare the restricted briefing note", "description": "Prepare the note for the restricted briefing.", "madeBy": "client", "dueOffset": 0, "status": "open", "owner": "engagerOwner", "sensitivity": "restricted", "informed": ["internalNetwork"] }
+  ],
+  "paging": {
+    "owner": "engagerOwner",
+    "firstDueOffset": 9,
+    "titles": [
+      "Send the first quarter update", "Send the second quarter update", "Prepare the first workshop pack", "Prepare the second workshop pack",
+      "Review the first draft report", "Review the second draft report", "Book the first site visit", "Book the second site visit",
+      "Collect the first set of questions", "Collect the second set of questions", "Write the first short summary", "Write the second short summary",
+      "Update the first contact sheet", "Update the second contact sheet", "Check the first reading list", "Check the second reading list",
+      "Plan the first catch-up call", "Plan the second catch-up call", "File the first meeting record", "File the second meeting record",
+      "Share the first set of slides", "Share the second set of slides", "Confirm the first set of dates", "Confirm the second set of dates",
+      "Thank the first host", "Thank the second host"
+    ]
+  },
+  "refusalInputs": {
+    "longTitleLength": 201,
+    "notADate": "next Friday",
+    "offListMadeBy": "partner",
+    "storedOverdueWord": "overdue",
+    "unknownHubUserId": "5eed0000-0000-4000-8000-000000009999"
+  }
+}

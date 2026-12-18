@@ -84,7 +84,7 @@ describe("FR-019 the age of a supplied list", () => {
   it("does not warn with a larger maximum age, or for yesterday's list", () => {
     expect(build(standInList(), isoDate(-400), ["--max-list-age-days", "500"]).stderr).not.toContain("supplied-list-old");
     expect(build(standInList(), isoDate(-1)).stderr).not.toContain("supplied-list-old");
-  });
+  }, 30_000); // two full pack builds; F-035's rows made each build slower than the 5-second default
 
   it("keeps the warning out of every output file", () => {
     const listDate = isoDate(-400);
@@ -97,5 +97,5 @@ describe("FR-019 the age of a supplied list", () => {
     const first = build(list, isoDate(-1));
     const second = build(list, isoDate(-1));
     expect(readFileSync(join(first.output, "pack.json"), "utf8")).toBe(readFileSync(join(second.output, "pack.json"), "utf8"));
-  });
+  }, 30_000); // two full pack builds, as above
 });

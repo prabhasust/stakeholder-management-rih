@@ -1,0 +1,25 @@
+{
+  "$id": "srih:canonical/document-history",
+  "title": "Document history (one change of a document; created and read, never changed)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_documenthistory",
+  "x-scope-rule": "child-of:srih_document",
+  "x-includes": ["common"],
+  "x-required-on-create": ["document", "action", "actedBy", "actedOn"],
+  "properties": {
+    "document": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "action": {
+      "type": "string",
+      "enum": ["uploaded", "changed", "linked", "unlinked", "person-linked", "person-unlinked", "responsible-changed", "soft-deleted", "archived", "label-retried"],
+      "x-data-class": "general"
+    },
+    "field": { "type": ["string", "null"], "enum": ["title", "documentType", "documentDate", "topics", "responsiblePerson", null], "x-data-class": "general" },
+    "fromValue": { "type": ["string", "null"], "maxLength": 400, "x-data-class": "general" },
+    "toValue": { "type": ["string", "null"], "maxLength": 400, "x-data-class": "general" },
+    "linkedTable": { "type": ["string", "null"], "enum": ["contact", "account", "srih_interaction", "srih_commitment", "srih_risk", "srih_issue", "srih_position", null], "x-data-class": "general" },
+    "linkedRecord": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general" },
+    "actedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "actedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

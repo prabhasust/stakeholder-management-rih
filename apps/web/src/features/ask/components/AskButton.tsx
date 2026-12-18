@@ -11,7 +11,7 @@ export function AskButton({ testId }: { testId: "header-ask" | "teams-bar-ask" |
   const { isOpen, openPane, closePane } = pane;
   return (
     <button
-      type="button" data-testid={testId} aria-expanded={isOpen} aria-controls="ask-pane"
+      type="button" className="button-secondary" data-testid={testId} aria-expanded={isOpen} aria-controls="ask-pane"
       // The button names itself as the opener: a click does not always move focus to a button (Safari), so
       // `document.activeElement` could not be trusted to bring focus back on close.
       onClick={(event) => (isOpen ? closePane() : openPane(event.currentTarget))}

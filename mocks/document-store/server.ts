@@ -62,8 +62,8 @@ export interface DocumentsRunSettings {
   simulationNow?: Date;
   /**
    * F-019 (CR-F019-05): also issue a user token for each seeded hub user, keyed by hub user id, so the started
-   * backend can read a document as the signed-in user (the assistant's document sources). Off by default: the six
-   * alias tokens and the two fixed personas are unchanged.
+   * backend can read a document as the signed-in user (the assistant's document sources and F-016's "View source").
+   * Off by default: the six alias tokens and the two fixed personas are unchanged.
    */
   tokensForHubUsers?: boolean;
 }

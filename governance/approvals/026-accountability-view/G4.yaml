@@ -1,0 +1,12 @@
+gate: G4
+feature: 026-accountability-view
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/026-accountability-view/tasks.md
+    sha256: "129c459613be63fc1fc1eb37d0fd53b2d34059e07bd533dc1257d00e0ac68c4d"
+notes: "Updated during implementation; re-approved at the code gate."

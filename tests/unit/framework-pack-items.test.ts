@@ -3,6 +3,7 @@
 // simulation-domain only.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { isActivityRow } from "../../data/synthetic/activity-items";
 import { AI_ENABLED_SETTING, SUGGESTED_QUESTIONS_SETTING_KEY } from "../../data/synthetic/assistant-question-set";
 import { FRAMEWORK_ITEM_IDS } from "../../data/synthetic/framework-items";
 import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/name-screening";
@@ -11,6 +12,15 @@ import type { MockSeedItem } from "../../data/synthetic/seed-access";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms";
+import { createInteractionItems } from "../../data/synthetic/interaction-items";
+import { createRiskItems } from "../../data/synthetic/risk-items";
+import { createCaptureItems } from "../../data/synthetic/capture-items";
+import { createRelationshipItems } from "../../data/synthetic/relationship-items";
+import { createCommitmentItems } from "../../data/synthetic/commitment-items";
+import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
+import { hubUsers } from "../support/register-pack";
+import { publicSourcePackItems } from "../helpers/public-sources-data";
+import { roleLensItemIds, roleLensItemsAtEnd } from "../support/f015-role-lens-rows";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -36,7 +46,9 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   // 2.8.0 (CR-F019-06), F-050 to 2.9.0 and F-028 to the next minor version, 2.10.0 (DEC-F028-01); F-013's items are still in it.
   it("fr_041 is the current pack version (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14, CR-F019-06, F-050 and DEC-F028-01)", () => {
     expect(builtLocalPack().pack.packVersion).toBe(PACK_VERSION);
-  });
+    // This test builds the pack first (the helper keeps it for the rest of the file). F-022's items made that build take
+    // about 5.7 s under load, over the 5 s default, so the test has its own limit; nothing it checks changed.
+  }, 30_000);
 
   it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {
     expect(Math.max(...activeIssuesSeenPerUser())).toBeGreaterThan(MORE_THAN_ONE_LARGEST_PAGE);
@@ -84,8 +96,72 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   it("syn_seed_01 adds the new items last, routed to the records seed, so no earlier answer-key position changes", () => {
     // F-017 appends its mail and calendar items after these, and F-019 one item after those, its `ai.enabled` setting
     // row (SYN-SEED-01: added last again); F-028 then adds a record with a trap in its summary and the
-    // `assistant.suggestedQuestions` setting row, again last. The framework items come right before the Outlook block.
-    const allItems = builtLocalPack().pack.items;
+    // `assistant.suggestedQuestions` setting row, F-016 its interaction items and F-023 its risk register rows, each
+    // time last (SYN-SEED-01). F-041 then appends its SaaS webhook events, last again. The framework items come right
+    // before the Outlook block. F-018 then appends its capture cases, last again, and F-021 its commitment items after
+    // those (FR-032; F-018 merged first, so F-021's items follow its capture cases). F-025 then appends its assessments,
+    // owner assignments and the interactions its stale cases need, last again (F-021 merged first). F-026 then adds its
+    // 22 accountability cases, last again (FR-018, SYN-SEED-01; F-025 merged first). F-037 then adds its public-feed and
+    // consultation items, last again (SYN-SEED-01; F-024 and F-027 merged first); they are the items of the four new kinds.
+    // F-040 adds its 24 messaging items after all of those (F-037 merged first), again last.
+    // F-020 then appends the capture items of the pack's own sources (hard cases, traps, the canary: ids PACK-CAI-<n> after
+    // F-018's plan items), last again (F-040 merged first); they are taken off the end before F-040's items are checked.
+    // F-033 (merged after F-020) appends its notes pages and workbooks after F-020's items, last again (CR-F033-06), and
+    // F-035 (merged after F-033) its activity, follow, mention and noted-mark items (ids PACK-ACT, PACK-FOL, PACK-MEN and
+    // PACK-NTD) after those. F-035's are taken off the end first, then F-033's; every item before them keeps its position.
+    // F-034 (merged after F-035) then adds its administration items (PACK-ADM-nnnn, FR-033), last of all, so they are
+    // set aside before that.
+    // F-015 (merged after F-034) appends its role lens items after F-034's, last of all (FR-018, SYN-SEED-01); they are taken
+    // off the end first, by id (tests/support/f015-role-lens-rows.ts), and every item before them is unchanged.
+    const withRoleLens = builtLocalPack().pack.items;
+    const roleLensItems = roleLensItemsAtEnd(withRoleLens);
+    expect(roleLensItems.map((item) => item.itemId)).toEqual([...roleLensItemIds()]);
+    const allBuiltItems = withRoleLens.slice(0, withRoleLens.length - roleLensItems.length).filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId))
+      // F-022 (merged after F-015's base) puts its issue, position and interaction items (PACK-xxx-60001 and up) after F-035's and
+      // before the role lens items, which stay last (tests/support/f015-role-lens-rows.ts); they are set aside the same way.
+      .filter((item) => !/^PACK-[A-Z]{3}-6\d{4}$/.test(item.itemId));
+    let f035Count = 0;
+    while (isActivityRow(allBuiltItems[allBuiltItems.length - 1 - f035Count])) f035Count += 1;
+    expect(f035Count, "F-035's activity items are the last items").toBeGreaterThan(0);
+    const everyBuiltItem = allBuiltItems.slice(0, allBuiltItems.length - f035Count);
+    // (The two access plants of CON-06 and CON-07 are the same kinds but sit with the other plants, earlier in the list.)
+    const isMigrationItem = (item: { kind: string }) => item.kind === "notes-page" || item.kind === "workbook";
+    let withoutMigration = everyBuiltItem.length;
+    while (withoutMigration > 0 && isMigrationItem(everyBuiltItem[withoutMigration - 1])) withoutMigration -= 1;
+    expect(withoutMigration).toBeLessThan(everyBuiltItem.length);
+    const builtItems = everyBuiltItem.slice(0, withoutMigration);
+    let f020Count = 0;
+    while (/^PACK-CAI-\d+$/.test(builtItems[builtItems.length - 1 - f020Count].itemId)) f020Count += 1;
+    expect(f020Count, "F-020's capture items are the last items").toBeGreaterThan(0);
+    const everyPackItem = builtItems.slice(0, builtItems.length - f020Count);
+    expect(everyPackItem.slice(-24).map((item) => item.kind)).toEqual([
+      ...Array<string>(6).fill("hub-event-record"), ...Array<string>(18).fill("hub-event-message"),
+    ]);
+    const publicSourceIds = publicSourcePackItems().map((item) => item.itemId);
+    expect(everyPackItem.slice(-24 - publicSourceIds.length, -24).map((item) => item.itemId)).toEqual(publicSourceIds);
+    const accountabilityIds = createAccountabilityItems(hubUsers() as never).map((item) => item.itemId);
+    // F-024 then appends its document items (files, their labels and audit events, and the hub records), last again; they
+    // all follow F-026's accountability items (F-025 and F-026 merged first).
+    const lastAccountabilityAt = everyPackItem.findIndex((item) => item.itemId === accountabilityIds[accountabilityIds.length - 1]);
+    expect(everyPackItem.length - (lastAccountabilityAt + 1)).toBeGreaterThan(500);
+    const allPackItems = everyPackItem.slice(0, lastAccountabilityAt + 1);
+    expect(allPackItems.slice(-accountabilityIds.length).map((item) => item.itemId)).toEqual(accountabilityIds);
+    const withRelationships = allPackItems.slice(0, -accountabilityIds.length);
+    const relationshipIds = createRelationshipItems().map((item) => item.itemId);
+    expect(withRelationships.slice(-relationshipIds.length).map((item) => item.itemId)).toEqual(relationshipIds);
+    const packItems = withRelationships.slice(0, -relationshipIds.length);
+    const commitmentIds = createCommitmentItems().map((item) => item.itemId);
+    expect(packItems.slice(-commitmentIds.length).map((item) => item.itemId)).toEqual(commitmentIds);
+    const withCapture = packItems.slice(0, -commitmentIds.length);
+    const captureIds = createCaptureItems().map((item) => item.itemId);
+    expect(withCapture.slice(-captureIds.length).map((item) => item.itemId)).toEqual(captureIds);
+    const withEvents = withCapture.slice(0, -captureIds.length);
+    const events = withEvents.filter((item) => item.itemId.startsWith("SAAS-EVT-"));
+    expect(withEvents.slice(-events.length)).toEqual(events);
+    const everyItem = withEvents.slice(0, -events.length);
+    const addedLast = [...createInteractionItems(), ...createRiskItems()].map((item) => item.itemId);
+    const allItems = everyItem.slice(0, everyItem.length - addedLast.length);
+    expect(everyItem.slice(allItems.length).map((item) => item.itemId)).toEqual(addedLast);
     const [aiSwitch, recordTrap, suggestedQuestions] = allItems.slice(-3);
     expect(aiSwitch.realInterfaceForm.srih_key).toBe(AI_ENABLED_SETTING.key);
     expect(recordTrap.hubRecord?.table).toBe("interaction");

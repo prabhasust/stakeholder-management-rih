@@ -39,7 +39,7 @@
 | Audience preview | read | `listPermissions` | sync | Yes |
 | Set up a scope's folders | write (service) | `listDrives`, `createLibrary`, `listChildren`, `createFolder`, `listPermissions`, `grantFolderPermission` | sync | Yes; drift reported, never repaired (FR-008) |
 
-No caller delete and no label operation (FR-002). Change notifications: none used (DEC-F007-09).
+No caller delete (FR-002). Labels are asked of CON-12; since port 1.1.0 (F-024 CR-F024-03) `storeDocument` may carry a retention label name and `relabelDocument` applies the labels again, as the signed-in user. Change notifications: none used (DEC-F007-09).
 
 ## 4. Authentication and permissions
 

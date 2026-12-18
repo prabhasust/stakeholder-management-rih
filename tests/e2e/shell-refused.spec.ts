@@ -5,7 +5,7 @@
 // and T044.
 import { expect, test, type Page } from "@playwright/test";
 import { boardReader, disabledLeaver, noHubGroupUser, singleRoleUser } from "../helpers/shell-users";
-import { openSignedIn, signInAs, signInButtonName, signInToShell } from "./support";
+import { HOME_GREETING, openSignedIn, signInAs, signInButtonName, signInToShell } from "./support";
 
 const START = "You can't open this page with your current access.";
 const END = "Ask your hub administrator.";
@@ -35,7 +35,7 @@ test.describe("a seeded Engager", () => {
     await openSignedIn(page, "/admin");
     await expectOnlyTheRefusedMessage(page, REFUSED_TEXT.admin);
     await page.getByTestId("page-area").getByRole("link", { name: "Go to Home" }).click();
-    await expect(page.getByTestId("page-title")).toHaveText("Home");
+    await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
   });
 
   test("opening /data-quality sees the FR-030 text naming both roles", async ({ page }) => {
@@ -64,10 +64,11 @@ test("a Compliance Reviewer opening /stakeholders/ABC sees the FR-030 text and n
   await expect(page.getByTestId("page-area")).not.toContainText("ABC");
 });
 
-test("a hub administrator opening /admin sees the not-ready-yet page", async ({ page }) => {
-  await signInToShell(page, singleRoleUser("hub_administrator"));
-  await openSignedIn(page, "/admin");
-  await expect(page.getByTestId("page-title")).toHaveText("Admin");
+// F-034 (CR-07) builds Admin, so the not-ready-yet page is shown for an item that is still not built (Data quality).
+test("a data steward opening /data-quality sees the not-ready-yet page", async ({ page }) => {
+  await signInToShell(page, singleRoleUser("data_steward"));
+  await openSignedIn(page, "/data-quality");
+  await expect(page.getByTestId("page-title")).toHaveText("Data quality");
   await expect(page.getByTestId("page-message")).toHaveText("This part of the hub is not ready yet. Go to Home.");
 });
 

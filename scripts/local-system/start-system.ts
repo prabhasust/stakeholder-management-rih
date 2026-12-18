@@ -14,6 +14,8 @@ import { loadSimulationSettings } from "../../mocks/scenario-engine/environment-
 import { loadEnvironmentProfile } from "../../services/bff/src/config/environment-profile";
 import { createLocalCertificate } from "../create-local-certificate";
 import type { AssistantHarness } from "../simulated-assistant-services";
+import type { ReportsHarness } from "../simulated-reports-services";
+import type { SaasHarnessOptions } from "../simulated-saas-services";
 import {
   settingsPorts, startFolder, systemDefinition, type PortPlan, type StartedPart, type SystemContext, type SystemPart,
   type SystemStep,
@@ -49,6 +51,10 @@ export interface StartOptions {
   backendExtras?: Record<string, unknown>;
   /** Test harness only (F-019 T030): the assistant part's fault-test seams. */
   assistantHarness?: AssistantHarness;
+  /** Test harness only (F-027 T058): the reports part's fault-test seams. */
+  reportsHarness?: ReportsHarness;
+  /** Test harness only (F-041 data-model §7.1): a test-only approved list, location and source reader. */
+  saas?: SaasHarnessOptions;
   env?: Record<string, string | undefined>;
 }
 
@@ -99,7 +105,8 @@ function assertHarnessOptionsAllowed(options: StartOptions, env: Record<string, 
   if (options.identitySeedPath !== undefined && env.SRIH_TEST_HARNESS !== "1") {
     throw new LocalStartRefused("The --identity-seed option is only for tests. Nothing was started.");
   }
-  const hasTestOnlyOption = options.backendExtras !== undefined || options.portOverrides !== undefined || options.assistantHarness !== undefined;
+  const hasTestOnlyOption = options.backendExtras !== undefined || options.portOverrides !== undefined || options.assistantHarness !== undefined
+    || options.saas !== undefined || options.reportsHarness !== undefined;
   if (hasTestOnlyOption && env.SRIH_TEST_HARNESS !== "1") {
     throw new LocalStartRefused("Test-only start options are only for tests. Nothing was started.");
   }
@@ -145,8 +152,8 @@ async function createContext(options: StartOptions, env: Record<string, string |
   let profilePath = chosenProfile;
   if (options.ports === "free") {
     ports = {
-      mockControl: 0, identity: await freePort(), records: 0, documents: 0, assistant: 0, outlookMail: 0, outlookCalendar: 0,
-      proxy: 0, engine: 0, backend: 0, flows: 0, background: await freePort(), web: await freePort(),
+      mockControl: 0, identity: await freePort(), records: 0, documents: 0, assistant: 0, reports: 0, messaging: 0, outlookMail: 0, outlookCalendar: 0,
+      onenoteNotes: 0, excelWorkbooks: 0, publicFeeds: 0, consultationPortal: 0, saas: 0, proxy: 0, engine: 0, backend: 0, flows: 0, background: await freePort(), web: await freePort(),
     };
     profilePath = profileForFreePorts(chosenProfile, ports);
   }
@@ -164,6 +171,9 @@ async function createContext(options: StartOptions, env: Record<string, string |
     webOrigin: `https://127.0.0.1:${ports.web}`,
     backendExtras: options.backendExtras,
     assistantHarness: options.assistantHarness,
+    reportsHarness: options.reportsHarness,
+    env,
+    saasHarness: options.saas,
     addresses: {},
   };
 }

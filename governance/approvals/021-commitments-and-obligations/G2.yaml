@@ -1,0 +1,12 @@
+gate: G2
+feature: 021-commitments-and-obligations
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-09"
+conditions: []
+artifacts:
+  - path: specs/021-commitments-and-obligations/spec.md
+    sha256: "d393e45d836a4e4321da81f4a2758af60cb8178c1f3dc4592fa9177f1a8c561f"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

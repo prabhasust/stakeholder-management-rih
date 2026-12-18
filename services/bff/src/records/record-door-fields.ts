@@ -47,6 +47,9 @@ export const RECORD_DOOR_FIELDS: Partial<Record<TableName, RecordDoorFields>> = 
     // F-014 CR-F014-05 part B: the four work fields the store now searches as well (mocks/record-store/search.ts).
     searchable: ["givenName", "familyName", "fullName", "positionTitle", "branch", "workEmail", "workPhone"],
   },
+  // `interactionType` is filtered by its code, and the code comes from the `interaction.types` setting, so no list of
+  // codes is assumed here (F-016 CR-F016-04 B). `removal` is in neither list: a removed interaction leaves a list by
+  // its state, and F-016's own door lists the removed ones (CR-F016-04 C).
   interaction: {
     nameField: "subject", statusField: "status",
     filterable: ["status", "interactionType", "sentiment"], sortable: ["subject", "occurredAt", "sentiment"],

@@ -1,0 +1,12 @@
+gate: G4
+feature: 041-saas-product-connector
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/041-saas-product-connector/tasks.md
+    sha256: "0d284d2220d9ee1f7c4a1457fa209f469791f235a782d6a044281a279d087fac"
+notes: "Updated during implementation; re-approved at the code gate."

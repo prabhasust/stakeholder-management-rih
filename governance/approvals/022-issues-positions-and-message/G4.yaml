@@ -1,0 +1,12 @@
+gate: G4
+feature: 022-issues-positions-and-message
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-18"
+conditions: []
+artifacts:
+  - path: specs/022-issues-positions-and-message/tasks.md
+    sha256: "234b250a96e9705fdf80ce7b3a89fc099ac75a2cbd7b53ebe5e5752831b133aa"
+notes: "Updated during implementation; re-approved at the code gate."

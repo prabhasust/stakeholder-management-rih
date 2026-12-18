@@ -11,7 +11,7 @@ const MAX_BODY_BYTES = 8192;
 
 export type OAuthErrorName =
   | "invalid_request" | "invalid_client" | "invalid_grant" | "unauthorized_client"
-  | "unsupported_grant_type" | "access_denied" | "temporarily_unavailable" | "server_error";
+  | "unsupported_grant_type" | "invalid_scope" | "access_denied" | "temporarily_unavailable" | "server_error";
 export type GraphErrorCode =
   | "InvalidAuthenticationToken" | "Authorization_RequestDenied" | "Request_ResourceNotFound"
   | "BadRequest" | "TooManyRequests" | "ServiceUnavailable";

@@ -119,7 +119,7 @@ been removed, or the address may be wrong." and nothing else.
 
 | Id | Part | Contract |
 |---|---|---|
-| UI-70 | Header and navigation (FR-019) | Slim header; groups as FS §9.3 with a collapse button per group (`aria-expanded`, state announced); current item marked by the bar and bold (more than colour); SIMULATED DATA tag in view in every set, density, width and at 200 % zoom when mode is not live. F-010 rules on what is shown to whom unchanged |
+| UI-70 | Header and navigation (FR-019) | Slim header; groups as FS §9.3 with a collapse button per group (`aria-expanded`, state announced); current item marked by `aria-current`, the bar and a heavier weight (more than colour); SIMULATED DATA tag in view in every set, density, width and at 200 % zoom when mode is not live. F-010 rules on what is shown to whom unchanged |
 | UI-71 | Command bar (FR-020) | Ctrl-K (and Cmd-K) opens it from anywhere, including a text field; combobox with groups "Pages", "This record", "Create"; only allowed entries; Enter runs the same function as the button; Escape closes and returns focus (to the field, text unchanged); announced as a dialog "Search and create" |
 | UI-72 | Density switch (FR-008) | User menu: "Comfortable" and "Compact" as `menuitemradio`; applies at once to every screen; kept for the session |
 

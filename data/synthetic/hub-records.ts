@@ -85,6 +85,40 @@ const KIND_CODES = {
   // F-014 (T014): the register's owner assignments and its classification values.
   "relationship-assignment": { prefix: "ASG", guid: "000f" },
   category: { prefix: "CAT", guid: "0010" },
+  // F-016 (T012): the interaction topics.
+  topic: { prefix: "TOP", guid: "0011" },
+  // F-023 (T017): a risk's escalation history, its escalation events and its related records.
+  "risk-escalation": { prefix: "RES", guid: "0012" },
+  "escalation-event": { prefix: "REV", guid: "0013" },
+  "risk-relation": { prefix: "RRL", guid: "0014" },
+  // F-018 (T020): the capture records.
+  "capture-item": { prefix: "CAI", guid: "0015" },
+  "calendar-opt-in": { prefix: "COI", guid: "0016" },
+  "calendar-read-point": { prefix: "CRP", guid: "0017" },
+  "capture-rate": { prefix: "CRT", guid: "0018" },
+  // F-021 (T024): a commitment's history of due date, owner and status changes. 0019, as F-018 merged first with 0015 to 0018.
+  "commitment-history": { prefix: "CHI", guid: "0019" },
+  // F-024 (T019): a document's links to further records, and its change history.
+  "document-link": { prefix: "DLK", guid: "001a" },
+  "document-history": { prefix: "DHI", guid: "001b" },
+  // F-035 (T009): the feed entries, follows, mentions and noted marks. 0025 to 0028 are the next free codes: F-024 holds
+  // 001a and 001b on the base, F-015 stages 001c and F-034 0020 to 0024 (the F-035 codes were 001a to 001d, then 001c to 001f).
+  activity: { prefix: "ACT", guid: "0025" },
+  follow: { prefix: "FOL", guid: "0026" },
+  mention: { prefix: "MEN", guid: "0027" },
+  "noted-mark": { prefix: "NTD", guid: "0028" },
+  // F-034 (T015): the reference tables and usage tables of CR-03 and CR-04. Item ids of these rows are `PACK-ADM-nnnn`
+  // (admin-items.ts), so the prefix is not used for them; it is kept so every kind has the same shape. 0020 to 0024: F-024
+  // holds 001a and 001b on the base, and F-035 and F-015 stage 001c to 001f (001a to 001e before the base merge).
+  "interaction-type": { prefix: "ITY", guid: "0020" },
+  "rating-value": { prefix: "RTV", guid: "0021" },
+  "weekly-activity": { prefix: "WKA", guid: "0022" },
+  // F-015 (T011): its role suggestions (PACK-AIS-1nnnn) are rows of the same table, so they share this code (001c before
+  // the F-034 base merge) and its pack kind.
+  "ai-suggestion": { prefix: "AIS", guid: "0023" },
+  "measure-result": { prefix: "MSR", guid: "0024" },
+  // F-022 (T022): the relation of an issue to an interaction (CR-F022-11). 0030 is clear of every code above and of those staged elsewhere.
+  "issue-interaction": { prefix: "IIN", guid: "0030" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -94,7 +128,15 @@ const ENTITY_SETS: Record<HubKind, string> = {
   commitment: "srih_commitments", issue: "srih_issues", position: "srih_positions",
   "position-version": "srih_positionversions", risk: "srih_risks", assessment: "srih_assessments",
   role: "srih_roles", setting: "srih_settings", "stakeholder-group": "srih_stakeholdergroups", document: "srih_documents",
-  "relationship-assignment": "srih_relationshipassignments", category: "srih_categories",
+  "relationship-assignment": "srih_relationshipassignments", category: "srih_categories", topic: "srih_topics",
+  "risk-escalation": "srih_riskescalations", "escalation-event": "srih_escalationevents", "risk-relation": "srih_riskrelations",
+  "capture-item": "srih_captureitems", "calendar-opt-in": "srih_calendaroptins", "calendar-read-point": "srih_calendarreadpoints",
+  "capture-rate": "srih_capturerates",
+  "commitment-history": "srih_commitmenthistories",
+  "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
+  activity: "srih_activities", follow: "srih_follows", mention: "srih_mentions", "noted-mark": "srih_notedmarks",
+  "interaction-type": "srih_interactiontypes", "rating-value": "srih_ratingvalues", "weekly-activity": "srih_weeklyactivities",
+  "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults", "issue-interaction": "srih_issueinteractions",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -102,7 +144,15 @@ const ID_COLUMNS: Record<HubKind, string> = {
   commitment: "srih_commitmentid", issue: "srih_issueid", position: "srih_positionid",
   "position-version": "srih_positionversionid", risk: "srih_riskid", assessment: "srih_assessmentid",
   role: "srih_roleid", setting: "srih_settingid", "stakeholder-group": "srih_stakeholdergroupid", document: "srih_documentid",
-  "relationship-assignment": "srih_relationshipassignmentid", category: "srih_categoryid",
+  "relationship-assignment": "srih_relationshipassignmentid", category: "srih_categoryid", topic: "srih_topicid",
+  "risk-escalation": "srih_riskescalationid", "escalation-event": "srih_escalationeventid", "risk-relation": "srih_riskrelationid",
+  "capture-item": "srih_captureitemid", "calendar-opt-in": "srih_calendaroptinid", "calendar-read-point": "srih_calendarreadpointid",
+  "capture-rate": "srih_capturerateid",
+  "commitment-history": "srih_commitmenthistoryid",
+  "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
+  activity: "srih_activityid", follow: "srih_followid", mention: "srih_mentionid", "noted-mark": "srih_notedmarkid",
+  "interaction-type": "srih_interactiontypeid", "rating-value": "srih_ratingvalueid", "weekly-activity": "srih_weeklyactivityid",
+  "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid", "issue-interaction": "srih_issueinteractionid",
 };
 
 function rowId(kind: HubKind, number: number): string {
@@ -162,7 +212,8 @@ interface Placement {
 function packKindOf(table: HubKind): PackItem["kind"] {
   if (table === "interaction") return "hub-interaction";
   if (table === "commitment") return "hub-commitment";
-  if (table === "document") return "hub-document";
+  // A document's links and history are counted with the hub's own documents, not as kinds of their own (no schema change).
+  if (table === "document" || table === "document-link" || table === "document-history") return "hub-document";
   return table;
 }
 
@@ -226,7 +277,12 @@ const SETTINGS: Array<[string, string, string]> = [
   ["review.months.personAndOrganisation", "6", "Review period in months for a person and an organisation (FS 5.4)"],
   ["review.months.position", "3", "Review period in months for a position (FS 5.4)"],
   ["stale.days", "60", "A relationship is stale with no confirmed interaction in this many days (FS 5.4)"],
-  ["commitment.reminders", "7 days before, 1 day before, on the day, then weekly while overdue", "Commitment reminders (FS 5.4)"],
+  // F-021 (FR-013, ADR-F021-07): the default schedule as JSON, which the reminder rule reads: 7 days before, 1 day before,
+  // on the day, then every 7 days while overdue (FS 5.4).
+  // F-034 (CR-12, DEC-F034-05): the schedule is 7 days before, 1 day before and on the day. F-021 merged first and its
+  // reminder rule and contract read this object form only, so the row keeps it: `[7,1,0]` days before is `[-7,-1,0]` here
+  // (ASSUMPTION A-T015-01 in implementation-notes.md; a person decides whether F-034's list form replaces it).
+  ["commitment.reminders", JSON.stringify({ offsetsDays: [-7, -1, 0], overdueEveryDays: 7 }), "Commitment reminders (FS 5.4)"],
 ];
 
 /** Fixed identifiers other rows point to. */
@@ -322,8 +378,12 @@ function createCombinationItems(combination: Combination, people: readonly Recor
     ...responsibleColumn(owner),
   }, placement, "sensitive"));
 
+  // F-022 (T023, CR-F022-08; FR-028, A-07; pr feedback 4, ruling 1): a placeholder position becomes a position statement, Approved,
+  // and nothing else about it changes. Approved is the status with no audience, so every user's access to the position and to
+  // what hangs off it (versions, links, documents) stays as the earlier answer keys say. Scope, sensitivity, audience, owner and
+  // parent are as before; the versions are not changed at all. F-022's own cases use F-022's own positions, not these.
   items.push(makeItem("position", n, {
-    srih_title: `Synthetic position ${code}`, srih_positiontype: "policy", srih_status: "draft", srih_nextreviewdate: "2027-03-01",
+    srih_title: `Synthetic position ${code}`, srih_positiontype: "position-statement", srih_status: "approved", srih_nextreviewdate: "2027-03-01",
     ...responsibleColumn(owner),
   }, placement, "general"));
 
@@ -491,6 +551,11 @@ const PACK_ROW_OFFSET = 100;
 
 function placementColumns(item: PackItem): Row {
   return { srih_scope: SCOPE_OPTION[item.scope], srih_sensitivity: SENSITIVITY_OPTION[item.sensitivity], statecode: 0 };
+}
+
+/** F-016 (T012): the row identifier a pack interaction (`INT-007`) has in the records seed, which its links point at. */
+export function packInteractionRowId(packItemId: string): string {
+  return rowId("interaction", PACK_ROW_OFFSET + numberOf(packItemId));
 }
 
 /** The table row for one of the pack's own items routed to SYS-006 (rules R1 and R5): an interaction, a commitment or the records access plant. */

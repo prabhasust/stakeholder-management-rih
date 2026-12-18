@@ -31,9 +31,10 @@ function refuseOtherColumns(update: object, allowed: readonly string[], table: s
 }
 
 /** The audit store: no update and no delete exist on it, so none can be called. */
-export function createInMemoryElevationRecordStore(): ElevationRecordStore {
-  const requests = new Map<string, ElevationRequestRecord>();
-  const steps: ElevationStepRecord[] = [];
+export function createInMemoryElevationRecordStore(initial: { requests: readonly ElevationRequestRecord[]; steps: readonly ElevationStepRecord[] } = { requests: [], steps: [] }): ElevationRecordStore {
+  // F-034 CR-08: a start in simulated mode begins with the pack's requests, so the store is filled before anyone can ask it.
+  const requests = new Map<string, ElevationRequestRecord>(initial.requests.map((row) => [row.requestId, copyOf(row)]));
+  const steps: ElevationStepRecord[] = initial.steps.map(copyOf);
 
   return {
     async appendRequest(record) {

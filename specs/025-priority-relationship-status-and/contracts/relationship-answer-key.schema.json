@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f025/relationship-answer-key",
+  "title": "F-025 relationship answer key (test only; FR-026). Written by data/synthetic/relationship-answer-key.ts before the items; never loaded by the hub or a mock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "assessmentCount", "weightConfigurations", "thresholdConfigurations", "cooling", "entries"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "assessmentCount": {
+      "description": "FR-025 item 1: assessments in the records seed (600 = 6 placeholders + 594 new).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "placeholders", "new"],
+      "properties": {
+        "total": { "const": 600 },
+        "placeholders": { "const": 6 },
+        "new": { "const": 594 }
+      }
+    },
+    "weightConfigurations": {
+      "description": "FR-025 item 4: the default weights, the order-reversing test weights, and the three refused configurations.",
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["configurationId", "weights", "accepted"],
+        "properties": {
+          "configurationId": { "type": "string", "enum": ["default", "reversing", "all-zero", "eleven", "minus-one"] },
+          "weights": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["power", "proximity", "interest", "urgency"],
+            "properties": {
+              "power": { "type": "integer" },
+              "proximity": { "type": "integer" },
+              "interest": { "type": "integer" },
+              "urgency": { "type": "integer" }
+            }
+          },
+          "accepted": { "type": "boolean", "description": "false for all-zero, eleven and minus-one (weights_invalid)." },
+          "reversedPair": {
+            "description": "For reversing only: two case ids whose order the configuration reverses.",
+            "type": "array", "minItems": 2, "maxItems": 2, "items": { "$ref": "#/$defs/CaseId" }
+          }
+        }
+      }
+    },
+    "thresholdConfigurations": {
+      "description": "FR-025 item 5.",
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["configurationId", "statuses", "days", "accepted"],
+        "properties": {
+          "configurationId": { "type": "string", "enum": ["default", "cooling-added", "thirty-days", "zero-days"] },
+          "statuses": { "type": "array", "items": { "$ref": "#/$defs/AssessedStatus" } },
+          "days": { "type": "integer" },
+          "accepted": { "type": "boolean" }
+        }
+      }
+    },
+    "cooling": {
+      "description": "FR-025 item 2, FR-026: the trend points of ASM-COOLING, oldest first.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stakeholderId", "trend"],
+      "properties": {
+        "stakeholderId": { "type": "string", "format": "uuid" },
+        "trend": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dateOffsetDays", "relationshipStatus"],
+            "properties": {
+              "dateOffsetDays": { "type": "integer", "maximum": 0, "minimum": -731 },
+              "relationshipStatus": { "$ref": "#/$defs/AssessedStatus" }
+            }
+          }
+        }
+      }
+    },
+    "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/Entry" } }
+  },
+  "$defs": {
+    "CaseId": {
+      "type": "string",
+      "pattern": "^ASM-[A-Z0-9-]{2,40}$",
+      "description": "ASM-COOLING, ASM-ATRISK, ASM-STALE-60, ASM-STALE-61, ASM-STALE-74, ASM-DRAFT-ONLY, ASM-NEVER, ASM-TIE-A/B, ASM-SHARED-A/B, ASM-OWN-PRIMARY, ASM-OWN-SECONDARY, ASM-OWN-STEWARD, ASM-OWN-NONE, ASM-OWN-NOPROFILE, ASM-OWN-LOST, ASM-RESTRICTED, ASM-CANARY, ASM-ORG-HIDDEN, ASM-ROLES, ASM-HEAT-ALL, ASM-HEAT-ONE, ASM-INPUT-*, ASM-RETRY, ASM-CONCURRENT, ASM-VOLUME."
+    },
+    "AssessedStatus": { "type": "string", "enum": ["strong", "steady", "cooling", "at-risk"] },
+    "RelationshipStatus": { "type": "string", "enum": ["strong", "steady", "cooling", "at-risk", "not-assessed"] },
+    "Refusal": {
+      "type": "string",
+      "enum": ["assessment_not_allowed", "assessments_are_kept", "out_of_range", "not_on_scale", "required", "too_long", "not_settable", "weights_invalid", "statuses_invalid", "days_invalid", "stakeholder_archived", "not_found", "not_allowed", "conflict"]
+    },
+    "Filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "owner": { "type": "string", "format": "uuid" },
+        "role": { "type": "string", "format": "uuid" },
+        "organisation": { "type": "string", "format": "uuid" },
+        "relationshipStatus": { "$ref": "#/$defs/AssessedStatus" }
+      }
+    },
+    "Entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "seededUser", "backend", "expected"],
+      "properties": {
+        "caseId": { "$ref": "#/$defs/CaseId" },
+        "seededUser": { "type": "string", "minLength": 1, "maxLength": 80, "description": "A persona or alias of seeded-hub-users.json." },
+        "backend": { "const": "SYS-006" },
+        "connectorTest": { "type": "string", "maxLength": 200, "description": "The CON-08 contract test that uses the item, and its expected result." },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "assessmentAccess": { "type": "boolean" },
+            "relationshipStatus": { "oneOf": [ { "$ref": "#/$defs/RelationshipStatus" }, { "type": "null" } ] },
+            "latestAssessmentId": { "type": ["string", "null"], "format": "uuid" },
+            "historyIds": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+            "priorityOrder": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["configurationId", "filter", "stakeholderIds"],
+                "properties": {
+                  "configurationId": { "type": "string" },
+                  "filter": { "$ref": "#/$defs/Filter" },
+                  "stakeholderIds": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+                }
+              }
+            },
+            "mapPoints": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["power", "interest", "urgencyStep", "count"],
+                "properties": {
+                  "power": { "type": "integer", "minimum": 1, "maximum": 5 },
+                  "interest": { "type": "integer", "minimum": 1, "maximum": 5 },
+                  "urgencyStep": { "type": "integer", "minimum": 1, "maximum": 5 },
+                  "count": { "type": "integer", "minimum": 1 }
+                }
+              }
+            },
+            "heatCells": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["filter", "organisationId", "column", "count", "colour"],
+                "properties": {
+                  "filter": { "$ref": "#/$defs/Filter" },
+                  "organisationId": { "type": "string", "format": "uuid" },
+                  "column": { "$ref": "#/$defs/RelationshipStatus" },
+                  "count": { "type": "integer", "minimum": 0 },
+                  "colour": { "type": "string", "enum": ["color.status.good", "color.status.steady", "color.status.cooling", "color.status.risk", "component.card.background"] }
+                }
+              }
+            },
+            "needsAttention": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["configurationId", "items"],
+                "properties": {
+                  "configurationId": { "type": "string" },
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["stakeholderId", "owned", "reasons"],
+                      "properties": {
+                        "stakeholderId": { "type": "string", "format": "uuid" },
+                        "owned": { "type": "boolean" },
+                        "reasons": { "type": "array", "items": { "type": "string", "enum": ["status", "no-contact"] } },
+                        "days": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "save": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["outcome"],
+              "properties": {
+                "outcome": { "type": "string", "enum": ["saved", "refused"] },
+                "refusal": { "$ref": "#/$defs/Refusal" },
+                "field": { "type": "string", "maxLength": 40 },
+                "assessmentsAfter": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "canaryVisible": { "type": "boolean" },
+            "surfacesEmpty": { "type": "array", "items": { "type": "string" }, "description": "Surface ids of ring-fencing-residency.md on which this user must see nothing of the case." }
+          }
+        }
+      }
+    }
+  }
+}

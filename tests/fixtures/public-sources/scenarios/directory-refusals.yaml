@@ -1,0 +1,29 @@
+# T055 (FR-021): four steps the feeds mock must refuse, each for its own reason. Nothing may be added to the feed.
+scenario: Directory steps the feeds mock refuses
+mode: step
+steps:
+  - id: person-outside-the-mapping
+    at: Mon 09:00
+    event: directory.change
+    action: role-change
+    person: official.001@gov-sim.example
+    item: PACK-ITEM-718001
+  - id: item-of-another-person
+    at: Mon 10:00
+    event: directory.change
+    action: role-change
+    person: official.004@gov-sim.example
+    item: PACK-ITEM-710043
+  - id: kind-does-not-match-the-action
+    at: Mon 11:00
+    event: directory.change
+    action: move
+    person: official.004@gov-sim.example
+    item: PACK-ITEM-718001
+  - id: item-that-is-not-a-directory-change
+    at: Mon 12:00
+    event: directory.change
+    action: role-change
+    person: official.004@gov-sim.example
+    item: PACK-ITEM-730003
+trace: [FR-021, US1-6]

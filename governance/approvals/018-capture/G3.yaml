@@ -1,0 +1,30 @@
+gate: G3
+feature: 018-capture
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-09"
+conditions: []
+artifacts:
+  - path: specs/018-capture/cost-model.md
+    sha256: "78ea5b839b779bec6bea9221194c19ea77b2717e974a4250893bab47a9bd0d65"
+  - path: specs/018-capture/data-model.md
+    sha256: "06c4d69adbb6a09b23c8e743438a4130c8fb5a8a24c89fb4de81a66188effafe"
+  - path: specs/018-capture/plan.md
+    sha256: "425959970eebd99a7d8246b61cfa3c68dde43d5b554f2a498c89d6b397616dd6"
+  - path: specs/018-capture/quickstart.md
+    sha256: "ec19b15fca44fc5733e63e79c41b914371bfe2cd1ba805f2042fb9c40e752d90"
+  - path: specs/018-capture/research.md
+    sha256: "b1b2ce0c756558cdd73c0bfd2343e3e6854a209e47af0266a87063e6f3acbb44"
+  - path: specs/018-capture/threat-model.md
+    sha256: "59cfc98b4483a39bcb247a2d6e601e42a55a508c38185b4d301d0dfad4f198d6"
+  - path: specs/018-capture/contracts/capture-answer-key.schema.json
+    sha256: "9b3abaeab374250c63b7d97b7f5327a59df1a134cbd31e6cd68bd29c53cf648a"
+  - path: specs/018-capture/contracts/capture-bff.openapi.yaml
+    sha256: "8604d58f9fbfab5a7aa0a5ad0ffcb69acc730d794544eaa9fcc51b8a63632af5"
+  - path: specs/018-capture/contracts/capture-ports.md
+    sha256: "4383573fc5c0851b3fc2c04c0072020e3bda922c3c04707e48633452ce0aaac1"
+  - path: specs/018-capture/contracts/capture-screens-ui.md
+    sha256: "568a729363e89b42b88660019572c989dcb9e9e422e424339e482958bafae696"
+notes: "Updated during implementation; re-approved at the code gate."

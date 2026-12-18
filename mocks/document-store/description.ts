@@ -48,7 +48,8 @@ const LEFT_OUT: string[] = [
   "Upload sessions (files over 4 MiB).",
   "Sharing links.",
   "Site and list column definitions: a file's list item field values are kept as sent (updateListItemFields), and no column is checked.",
-  "Retention labels and holds (F-008).",
+  // F-024 CR-F024-03 D: retention labels are no longer left out (the labels mock applies and reads them); only holds are.
+  "Holds (F-008 D-Q5).",
   "Real sensitivity-label protection: labels are names only.",
   "Search.",
   "Thumbnails.",

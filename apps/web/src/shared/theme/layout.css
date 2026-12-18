@@ -1,0 +1,73 @@
+/*
+ * The fixed measures of the layout (design-system.md 4 and 7): sidebar, top bar, gutter, panel and control sizes. They
+ * are structure, not brand, so a profile does not override them. Screens read them as custom properties.
+ */
+:root {
+  --size-sidebar: 264px;
+  --size-rail: 72px;
+  --size-header: 64px;
+  --size-accent-line: 3px;
+  --size-gutter: 32px;
+  --size-panel: 440px;
+  --size-tile: 44px;
+  --size-icon: 16px;
+  --size-icon-nav: 18px;
+  --size-icon-large: 20px;
+  --size-avatar: 36px;
+  --size-avatar-large: 96px;
+  --size-search: 220px;
+  --size-search-header: 380px;
+  --size-touch: 44px;
+  --size-current-bar: 15px;
+  --size-select-natural: 38px;
+  /* Two boxes that were as wide as their words at the old text size, so smaller text would have shrunk them. */
+  --size-privacy-notice: 617.97px;
+  --size-remove-confirm: 848.25px;
+  /* The count column of a status row: one width in every row, so the bars start and end in line. */
+  --size-status-count: 103.922px;
+
+  /*
+   * Line boxes and margins as theme version 2 drew them at 15px text (F-052 FR-004, FR-011; measured in
+   * evidence/layout/before.json). They are fixed here so that smaller text moves nothing on any screen.
+   */
+  --line-box-body: 22.05px;
+  --line-box-small: 20.58px;
+  --line-box-chip: 19.11px;
+  --line-box-row-title: 22.05px;
+  --line-box-sub-heading: 23.52px;
+  --line-box-heading: 24px;
+  --line-box-section-heading: 29.4px;
+  --line-box-number: 38.4px;
+  --line-box-page-title: 48px;
+  /* A record's name keeps this height on a phone too, except on the register's record pages. */
+  --line-box-record-name: 48px;
+  --line-box-risk-count: 29.4px;
+  --line-box-app-name: 19.2px;
+  --line-box-avatar-large: 47.04px;
+  --line-box-collapsed-menu: 11.76px;
+  --margin-text: 15px;
+  --margin-heading-2: 18.675px;
+  --margin-heading-3: 17.55px;
+  --margin-heading-4: 19.95px;
+  --margin-privacy-title: 16.6px;
+  --margin-guide-subtitle: 16px;
+}
+
+/* Card padding follows the person's spacing choice (design-system.md 7). */
+:root,
+[data-density="comfortable"] {
+  --density-pad: var(--space-3);
+  --density-list: var(--density-list-comfortable);
+}
+
+[data-density="compact"] {
+  --density-pad: var(--space-2);
+  --density-list: var(--density-list-compact);
+}
+
+@media (max-width: 767px) {
+  :root {
+    --size-gutter: 16px;
+    --line-box-page-title: 38.4px;
+  }
+}

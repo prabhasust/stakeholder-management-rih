@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "families-sample.schema.json",
+  "title": "SRIH style-guide sample, theme block (F-051 FR-031)",
+  "description": "The 'theme' block added to apps/web/src/features/style-guide/style-guide-sample.json by the pack generator (data/synthetic/theme-sample.ts), for the 'Use the theme' section (FR-058). F-050's style-guide-sample.schema.json describes the rest of the file; this block is validated on its own. Synthetic, simulated only, identical across two builds from the same configuration and seed. TS-01 compiles this schema with ajv and checks one good and one bad example.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["simulated", "theme"],
+  "properties": {
+    "simulated": {"const": true},
+    "theme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["userDisplayName", "cards", "chips", "donut"],
+      "properties": {
+        "userDisplayName": {"$ref": "#/$defs/words"},
+        "cards": {"type": "array", "minItems": 5, "maxItems": 12, "items": {
+          "type": "object", "additionalProperties": false, "required": ["title", "icon", "body"],
+          "properties": {
+            "title": {"$ref": "#/$defs/words"},
+            "icon": {"type": "string", "pattern": "^[a-z]+(-[a-z]+)*$", "maxLength": 30},
+            "kind": {"enum": ["interaction", "commitment", "issue", "risk"]},
+            "body": {"$ref": "#/$defs/words"}}}},
+        "chips": {"type": "array", "minItems": 3, "maxItems": 10, "items": {
+          "type": "object", "additionalProperties": false, "required": ["word", "tone"],
+          "properties": {"word": {"$ref": "#/$defs/words"}, "tone": {"enum": ["good", "steady", "risk", "overdue"]}}}},
+        "donut": {"type": "object", "additionalProperties": false, "required": ["title", "total", "groups"], "properties": {
+          "title": {"$ref": "#/$defs/words"},
+          "total": {"type": "integer", "minimum": 0, "maximum": 1000000},
+          "groups": {"type": "array", "minItems": 1, "maxItems": 8, "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "count"],
+            "properties": {"name": {"$ref": "#/$defs/words"}, "count": {"type": "integer", "minimum": 0, "maximum": 1000000}}}}}}
+      }
+    }
+  },
+  "$defs": {
+    "words": {"type": "string", "minLength": 1, "maxLength": 200}
+  }
+}

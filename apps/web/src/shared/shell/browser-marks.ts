@@ -11,7 +11,69 @@ export const TEAMS_THEME_KEY = "srih.teamsTheme";
 /** Kept in `sessionStorage` for the session only (F-050 FR-007): the one value is `compact`; comfortable is held as nothing. */
 export const DENSITY_KEY = "srih.density";
 
-const SESSION_MARK_KEYS = [NAVIGATION_COLLAPSED_KEY, TEAMS_HOST_KEY, TEAMS_THEME_KEY, DENSITY_KEY];
+/** Kept in `sessionStorage` for the session only (F-051 FR-016): the keys of the navigation groups the person closed. */
+export const NAVIGATION_GROUPS_KEY = "srih.navGroups";
+
+/**
+ * Kept in `sessionStorage` for the session only (F-015 FR-007, ADR-F015-02): the role lens choice, as two role ids or
+ * nothing at all for "Any". It holds ids only, never a role name, so a changed mark can name nothing.
+ */
+export const ROLE_LENS_KEY = "srih.roleLens";
+
+const SESSION_MARK_KEYS = [NAVIGATION_COLLAPSED_KEY, TEAMS_HOST_KEY, TEAMS_THEME_KEY, DENSITY_KEY, NAVIGATION_GROUPS_KEY, ROLE_LENS_KEY];
+
+/** The role lens choice: a client-side role id and a stakeholder-side role id, each `null` for "Any". Both `null` is "All contexts". */
+export interface RoleLensMark {
+  internalRole: string | null;
+  externalRole: string | null;
+}
+
+const ALL_CONTEXTS: RoleLensMark = { internalRole: null, externalRole: null };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuidOrNull = (value: unknown): value is string | null => value === null || (typeof value === "string" && UUID.test(value));
+
+/** The stored choice, or "All contexts" when there is none, storage is blocked or the value is anything but the two fields. */
+export function readRoleLensMark(): RoleLensMark {
+  try {
+    const stored: unknown = JSON.parse(window.sessionStorage.getItem(ROLE_LENS_KEY) ?? "null");
+    if (stored === null || typeof stored !== "object" || Array.isArray(stored)) return ALL_CONTEXTS;
+    const fields = stored as Record<string, unknown>;
+    const hasOnlyTheTwo = Object.keys(fields).length === 2 && "internalRole" in fields && "externalRole" in fields;
+    return hasOnlyTheTwo && isUuidOrNull(fields.internalRole) && isUuidOrNull(fields.externalRole)
+      ? { internalRole: fields.internalRole, externalRole: fields.externalRole }
+      : ALL_CONTEXTS;
+  } catch {
+    return ALL_CONTEXTS; // blocked or unreadable: the roomiest choice, which narrows nothing
+  }
+}
+
+/** Holds the choice; "All contexts" is held as nothing, as comfortable density is. */
+export function writeRoleLensMark(choice: RoleLensMark): void {
+  try {
+    if (choice.internalRole === null && choice.externalRole === null) window.sessionStorage.removeItem(ROLE_LENS_KEY);
+    else window.sessionStorage.setItem(ROLE_LENS_KEY, JSON.stringify({ internalRole: choice.internalRole, externalRole: choice.externalRole }));
+  } catch {
+    // Storage is blocked: the choice lasts until the next page load.
+  }
+}
+
+/** The closed groups. Only keys in `groupKeys` (the catalogue's) are read, so a changed mark can name nothing else. */
+export function readClosedGroups(groupKeys: readonly string[]): string[] {
+  try {
+    const stored: unknown = JSON.parse(window.sessionStorage.getItem(NAVIGATION_GROUPS_KEY) ?? "[]");
+    return Array.isArray(stored) ? groupKeys.filter((key) => stored.includes(key)) : [];
+  } catch {
+    return []; // blocked or unreadable: every group starts open
+  }
+}
+
+export function writeClosedGroups(closed: readonly string[]): void {
+  try {
+    window.sessionStorage.setItem(NAVIGATION_GROUPS_KEY, JSON.stringify(closed));
+  } catch {
+    // Storage is blocked: the choice lasts until the next page load.
+  }
+}
 
 export type Density = "comfortable" | "compact";
 

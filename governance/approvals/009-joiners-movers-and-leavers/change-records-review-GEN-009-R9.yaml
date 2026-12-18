@@ -1,0 +1,9 @@
+generationId: GEN-009-R9
+outcome: approved
+seedSha256: 7bf91592b4feb7e52e35b9c37a9cef44a55b4daa23810b6ff54c1b0caec7e862
+feature: 009-joiners-movers-and-leavers
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the synthetic directory change records (FR-019, FR-020), under WVR-001"
+date: "2026-12-08"
+checked: "Version-only regeneration for pack 2.13.0 (F-023 merged with the F-016 base). seeds/sys-001-changes.json holds the same 14 planned directory changes. The coordinator compared it, staged in the F-023 worktree, with chore/sdd-factory-setup (GEN-009-R8, pack 2.12.0) field by field: identical apart from packVersion (2.12.0 to 2.13.0) and generation.reviewRecordId (GEN-009-R8 to GEN-009-R9). No new people, ids, names or email addresses. Not cleared for a client showcase (manifest decision 5)."

@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { getAs, holders as relationshipHolders } from "../support/relationship-key";
 import {
   keyEntries, onRunDay, problemWithoutRequestId, registerContractErrors, registerDoors, seedRow, seedTable, userMayOpen, type KeyEntry,
 } from "../support/register-doors";
@@ -54,10 +55,17 @@ describe("TS-06 the person page (FR-003)", () => {
     }
   }, 120_000);
 
-  it("fr_003 the page has no timeline or assessment section", async () => {
+  // F-025 T055 (CR-F025-03 part B) changed this test. The register's page body still has no timeline or assessment section: the
+  // assessments are F-025's own door, which the page's "Latest assessment" section reads. That door gives a holder of the column
+  // profile the assessments and a caller without it `assessmentAccess: false` with nothing else.
+  it("fr_003 the page body has no timeline or assessment; the assessments come from F-025's door, for a holder only", async () => {
     const entry = personRecordEntries().find((candidate) => candidate.record!.found !== false)!;
     const page = (await openPage(entry, entry.record!.id)).body as Record<string, unknown>;
     for (const section of ["timeline", "assessment", "latestAssessment"]) expect(Object.hasOwn(page, section), section).toBe(false);
+    const assessments = await getAs(system, entry.seededUser, `/people/${entry.record!.id}/assessments`);
+    expect(assessments.status).toBe(200);
+    expect(assessments.body.assessmentAccess, "access follows the column profile").toBe(relationshipHolders().includes(entry.seededUser));
+    if (!assessments.body.assessmentAccess) expect(assessments.body.latest ?? null).toBeNull();
   });
 
   it("fr_016 Roles seen on the page equals the key for each Roles seen entry", async () => {

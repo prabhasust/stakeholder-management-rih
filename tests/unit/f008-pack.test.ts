@@ -145,7 +145,8 @@ describe("TS-PACK-01, TS-PACK-03, TS-PACK-04 the SYS-010 seed (FR-033, FR-036)",
   const plantRecords = seed.records.filter((record) => record.itemId.startsWith("PLANT-"));
   // The documents the documents store (SYS-004) holds. F-017's letter, which only a mail message carries as an
   // attachment (SYS-002), is not one of them.
-  const routedDocumentCount = pack.items.filter((item) => item.kind === "document" && item.plant === undefined && item.seedTargets.includes("SYS-004")).length;
+  // F-024: a file whose label step failed (id DOCM-nnn) is a routed document with no label and no audit event, on purpose (FR-027 item 8).
+  const routedDocumentCount = pack.items.filter((item) => item.kind === "document" && item.plant === undefined && item.seedTargets.includes("SYS-004") && !item.itemId.startsWith("DOCM-")).length;
 
   it("holds one label for each routed pack document, the audit events the R-14 rule gives, the CON-12 plants and nothing else", () => {
     expect(routedDocumentCount).toBeGreaterThan(0);
@@ -465,8 +466,10 @@ describe("TS-PACK-07 fault fixtures and counts (FR-036, SYN-CHK-19, SC-007)", ()
     expect(fixtures.map((fixture) => fixture.fixtureId).sort()).toEqual([
       "FAULT-SYS-010-DUPLICATE", "FAULT-SYS-010-MALFORMED", "FAULT-SYS-011-BAD",
       "FAULT-SYS-011-DUP", "FAULT-SYS-012-BAD", "FAULT-SYS-012-DUP",
+      // F-040 (CR-F040-02): the messaging mock's two.
+      "FAULT-SYS-020-DUPLICATE", "FAULT-SYS-020-MALFORMED",
     ]);
-    for (const mock of ["sys-010", "sys-011", "sys-012"]) {
+    for (const mock of ["sys-010", "sys-011", "sys-012", "sys-020"]) {
       const ofMock = fixtures.filter((fixture) => fixture.mock === mock);
       expect(ofMock.map((fixture) => fixture.kind).sort()).toEqual(["duplicate", "malformed"]);
     }
@@ -529,7 +532,7 @@ describe("TS-PACK-09 two builds from the same configuration and seed are byte-id
   it("builds the additions from the pack's own items, so they follow the pack (decision 7)", () => {
     const rebuilt = createPackAdditions(first.pack);
     expect(render(rebuilt)).toBe(render(first.additions));
-    const routedDocuments = first.pack.items.filter((item) => item.kind === "document" && item.plant === undefined && item.seedTargets.includes("SYS-004"));
+    const routedDocuments = first.pack.items.filter((item) => item.kind === "document" && item.plant === undefined && item.seedTargets.includes("SYS-004") && !item.itemId.startsWith("DOCM-"));
     expect(first.additions.documentLabelItems).toHaveLength(routedDocuments.length);
     const expected = expectedOperationCounts(routedDocuments.length);
     expect(first.additions.auditEventItems).toHaveLength(Object.values(expected).reduce((sum, count) => sum + count, 0));

@@ -33,7 +33,7 @@ const PAGE_KINDS: PageKind[] = signsInAgainstMocks
   ? ["sign-in", "sign-in message", "home", "not-ready-yet", "refused", "not-found"]
   : ["sign-in", "sign-in message"];
 const SIGNED_IN_PATHS: Partial<Record<PageKind, string>> = {
-  "not-ready-yet": "/priority-map", // F-014 built Stakeholders (CR-F014-03)
+  "not-ready-yet": "/issues", // F-014 built Stakeholders (CR-F014-03), F-025 Priority map (CR-F025-05)
   refused: "/admin",
   "not-found": "/no-such-page",
 };

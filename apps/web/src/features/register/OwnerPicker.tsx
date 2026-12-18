@@ -5,6 +5,7 @@
 // chosen. Save hands the choice to `onChoose`; a refusal it returns is shown here and the dialog stays open.
 import { useEffect, useId, useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { ModalCard } from "../../shared/theme-components/ModalCard";
 import type { StakeholderCard } from "./register-client";
 import { useRegisterClient } from "./register-session";
 import "../../shared/components/primitives.css";
@@ -24,7 +25,11 @@ export interface OwnerPickerProps {
   title: string;
   /** Saves the choice. Resolves with the words of a refusal to show, or nothing when it was saved. */
   onChoose: (hubUser: string) => Promise<readonly string[] | void>;
+  /** Told the chosen person's name just before `onChoose`, for a caller that shows the choice. */
+  onName?: (displayName: string) => void;
   onClose: () => void;
+  /** The words on the button, where choosing saves nothing (a filter). */
+  confirmLabel?: string;
   /** Hub users who may not be chosen here (the current owners). */
   exclude?: readonly string[];
 }
@@ -45,7 +50,7 @@ async function internalPeople(list: ReturnType<typeof useRegisterClient>["listSt
   return people;
 }
 
-export function OwnerPicker({ title, onChoose, onClose, exclude = [] }: OwnerPickerProps) {
+export function OwnerPicker({ title, onChoose, onName, onClose, confirmLabel = "Save", exclude = [] }: OwnerPickerProps) {
   const client = useRegisterClient();
   const headingId = useId();
   const [people, setPeople] = useState<InternalPerson[] | undefined>(undefined);
@@ -62,16 +67,10 @@ export function OwnerPicker({ title, onChoose, onClose, exclude = [] }: OwnerPic
     return () => { current = false; };
   }, [client]);
 
-  // Escape closes the dialog wherever focus is (UI-08): the button that opened it is gone, so focus may be on the page.
-  useEffect(() => {
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
-
   async function save() {
     if (chosen === undefined || saving) return;
     setSaving(true);
+    onName?.(people?.find((person) => person.hubUser === chosen)?.displayName ?? "");
     const refused = await onChoose(chosen);
     setSaving(false);
     setRefusal(refused === undefined || refused.length === 0 ? undefined : refused);
@@ -79,7 +78,7 @@ export function OwnerPicker({ title, onChoose, onClose, exclude = [] }: OwnerPic
 
   const offered = (people ?? []).filter((person) => person.hubUser === undefined || !exclude.includes(person.hubUser));
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby={headingId} data-testid="owner-picker" className="register-panel">
+    <ModalCard labelledBy={headingId} testId="owner-picker" onClose={onClose}>
       <h4 id={headingId} className="register-panel-title">{title}</h4>
       {people === undefined && !readFailed && <p>Loading people</p>}
       {readFailed && <p role="alert">The hub could not list people. Close this and try again.</p>}
@@ -109,9 +108,9 @@ export function OwnerPicker({ title, onChoose, onClose, exclude = [] }: OwnerPic
         </div>
       )}
       <div className="register-buttons">
-        <button type="button" className="button-primary" onClick={save} disabled={chosen === undefined || saving}>{saving ? "Saving" : "Save"}</button>
+        <button type="button" className="button-primary" onClick={save} disabled={chosen === undefined || saving}>{saving ? "Saving" : confirmLabel}</button>
         <SecondaryButton label="Cancel" onClick={onClose} disabled={saving} />
       </div>
-    </div>
+    </ModalCard>
   );
 }

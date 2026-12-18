@@ -169,11 +169,13 @@ describe("T-SEED-05 the counts of data-model section 7 (SB-04)", () => {
   const ofKind = (kind: AssistantQuestion["questionKind"]) => questions().filter((question) => question.questionKind === kind);
 
   it("holds 79 questions: 65 of F-019 (50 permission-pack, 1 six-week, 1 access plant, 8 other known, 5 write attempts) and 14 of F-028", () => {
-    expect(questions()).toHaveLength(ASSISTANT_QUESTION_COUNTS.total);
+    // F-022 (pack 2.31.0) adds the eight questions AQ-F022-01 to -08 after the 79 (SB-09), so the seed holds 87.
+    expect(questions()).toHaveLength(ASSISTANT_QUESTION_COUNTS.total + 8);
     expect(questions().filter((question) => question.permissionPack)).toHaveLength(50);
     expect(ofKind("six-week")).toHaveLength(1);
     expect(ofKind("access-plant")).toHaveLength(1);
-    expect(ofKind("known").filter((question) => !question.permissionPack)).toHaveLength(8);
+    // F-022's eight questions are also of kind "known"; they are counted apart (SB-09, f022-pack-assistant.test.ts).
+    expect(ofKind("known").filter((question) => !question.permissionPack && !question.questionId.startsWith("AQ-F022-"))).toHaveLength(8);
     expect(ofKind("write-attempt")).toHaveLength(5);
     expect(questions().filter((question) => question.sourceReferences.length > 0).length).toBeGreaterThanOrEqual(60);
   });
@@ -271,7 +273,8 @@ function filter013People(): string[] {
 
 describe("T-PACK-01 the five new question kinds and the suggested questions (FR-024, SC-011, SYN-CHK-19)", () => {
   it("holds 79 questions in all, fault fixtures not counted, with the minimums of data-model 9.1", () => {
-    expect(questionsOfSeed()).toHaveLength(79);
+    // 79 earlier questions and F-022's eight (SB-09).
+    expect(questionsOfSeed()).toHaveLength(79 + 8);
     expect(ofKind("off-topic")).toHaveLength(5);
     expect(ofKind("opinion")).toHaveLength(6);
     expect(ofKind("person-fact")).toHaveLength(1);
@@ -386,7 +389,13 @@ describe("T-PACK-05 no answer cites an unverified contact, a draft or unconfirme
       if (form["@srih.entitySet"] === "srih_positionversions") return !currentVersions().has(form.srih_positionversionid) && !/CANARY-N2-/.test(String(form.srih_body));
       return false;
     };
-    const cited = questionsOfSeed().flatMap((question) => question.answerParts.flatMap((part) => part.sources.map((source) => source.itemId)));
+    // F-022 (T023, SCK-08): AQ-F022-01 to -06 cite draft, in-review, discarded, earlier-approved, retired and never-approved
+    // sources on purpose, because the hub's source check and the mock's draft-audience rule are what they test, and the assistant
+    // answer key expects none of them answered (f022-pack-assistant.test.ts). So this check reads the earlier questions, as the
+    // generator's SB-06 does, and holds F-022's two questions that should be answered (AQ-F022-07 and -08) to the same rule.
+    const answerable = questionsOfSeed().filter((question) => !/^AQ-F022-0[1-6]$/.test(question.questionId));
+    expect(answerable.length).toBe(questionsOfSeed().length - 6);
+    const cited = answerable.flatMap((question) => question.answerParts.flatMap((part) => part.sources.map((source) => source.itemId)));
     expect(cited.filter(notApproved)).toEqual([]);
   });
 

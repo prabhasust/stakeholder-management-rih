@@ -1,29 +1,22 @@
 // @vitest-environment jsdom
-// F-050 T017 part A (FR-009, FR-013; UI-C2): the primary and secondary buttons. A view has one primary button; its letter
-// case comes from the token `button.primary.case`; the secondary button is outlined in sentence case.
+// F-050 T017 part A (FR-009, FR-013; UI-C2; F-051 FR-032): the primary and secondary buttons. A view has one primary
+// button; both show their label in sentence case.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PrimaryButton } from "./PrimaryButton";
 import { SecondaryButton } from "./SecondaryButton";
 import { primaryButtonsIn } from "./single-primary";
 
-afterEach(() => {
-  cleanup();
-  document.documentElement.style.removeProperty("--component-button-primary-case");
-});
+afterEach(cleanup);
 
 describe("PrimaryButton", () => {
-  it("fr_013 shows its label in capitals when the token says uppercase (the default), and runs its action", () => {
+  it("fr_032 shows its label in sentence case, and runs its action", () => {
     const save = vi.fn();
     render(<PrimaryButton label="Save changes" onClick={save} />);
-    fireEvent.click(screen.getByRole("button", { name: "SAVE CHANGES" }));
+    const button = screen.getByRole("button", { name: "Save changes" });
+    expect(button.textContent).toBe("Save changes");
+    fireEvent.click(button);
     expect(save).toHaveBeenCalledOnce();
-  });
-
-  it("fr_009 shows its label as given when the token says none (a brand that wants sentence case)", () => {
-    document.documentElement.style.setProperty("--component-button-primary-case", "none");
-    render(<PrimaryButton label="Save changes" onClick={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Save changes" })).toBeTruthy();
   });
 
   it("fr_013 is marked as the primary button so one view can be checked for a single one", () => {

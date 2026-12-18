@@ -10,7 +10,7 @@
   "properties": {
     "stakeholder": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
     "statusRating": { "type": ["string", "null"], "enum": ["strong", "steady", "cooling", "at-risk", null], "x-data-class": "opinion", "x-secured": true },
-    "sentiment": { "type": ["string", "null"], "enum": ["positive", "neutral", "negative", null], "x-data-class": "opinion", "x-secured": true },
+    "sentiment": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9-]{1,49}$", "x-reference": "srih_ratingvalue.srih_code (scale sentiment)", "x-data-class": "opinion", "x-secured": true },
     "power": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "x-data-class": "opinion", "x-secured": true },
     "proximity": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "x-data-class": "opinion", "x-secured": true },
     "interest": { "type": ["integer", "null"], "minimum": 1, "maximum": 5, "x-data-class": "opinion", "x-secured": true },

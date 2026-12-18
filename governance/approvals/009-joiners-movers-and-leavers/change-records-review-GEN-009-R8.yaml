@@ -1,0 +1,9 @@
+generationId: GEN-009-R8
+outcome: approved
+seedSha256: 2f7aef4590f34e191579ae8d089a8cc1c4af7c93d99c110a5647c523e7446131
+feature: 009-joiners-movers-and-leavers
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the synthetic directory change records (FR-019, FR-020), under WVR-001"
+date: "2026-12-08"
+checked: "Version-only regeneration for pack 2.12.0 (F-016 rebase onto F-051). seeds/sys-001-changes.json holds the same 14 planned directory changes (CHG-SIM-001 to CHG-SIM-014). The coordinator compared it in the F-016 worktree with sdd/F-051 (8ab2949, GEN-009-R7, pack 2.11.0) field by field: identical apart from packVersion (2.11.0 to 2.12.0) and generation.reviewRecordId (GEN-009-R7 to GEN-009-R8). No new people, ids, names or email addresses. Not cleared for a client showcase (manifest decision 5)."

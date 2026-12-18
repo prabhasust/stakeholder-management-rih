@@ -12,10 +12,15 @@ import { useRef, useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { useNarrowScreen } from "../../shared/records/RecordPage";
 import { navigate } from "../../shared/shell/routing";
+import { ActionBar } from "../../shared/theme-components/ActionBar";
+import { Card } from "../../shared/theme-components/Card";
+import { SelectField, TextInput } from "../../shared/theme-components/form-fields";
+import { FormSection } from "../../shared/theme-components/FormSection";
+import { Page } from "../../shared/theme-components/Page";
 import { DuplicateWarning } from "./DuplicateWarning";
 import type { DuplicateCheckRequest, PersonCreate } from "./register-client";
 import {
-  FieldGrid, FormProblem, ReadOnlyOwner, requiredWords, SaveButton, SelectField, SENSITIVITY_CHOICES, TEAM_CHOICES, TextField,
+  FieldGrid, FormProblem, ReadOnlyOwner, requiredWords, SaveButton, SENSITIVITY_CHOICES, TEAM_CHOICES,
 } from "./register-form-parts";
 import { REGISTER_WORDS, registerSaveMessage } from "./register-messages";
 import { recordPathOf, STAKEHOLDERS_PATH } from "./register-paths";
@@ -63,12 +68,20 @@ function duplicateCheckOf(values: Record<FieldName, string>): DuplicateCheckRequ
   };
 }
 
-export function PersonForm() {
+/** F-018 (FR-044): the same form inside another screen's dialog, started with what that screen knows. */
+export interface PersonFormInDialog {
+  initial: { givenName: string; familyName: string; workEmail: string };
+  onCreated: (person: { id: string; displayName: string }) => void;
+  onCancel: () => void;
+}
+
+export function PersonForm({ inDialog }: { inDialog?: PersonFormInDialog }) {
   const user = useRegisterUser();
   const narrow = useNarrowScreen();
   const organisations = useOrganisationChoices();
-  const create = useCreateRecord("person");
-  const [values, setValues] = useState<Record<FieldName, string>>(EMPTY);
+  const [values, setValues] = useState<Record<FieldName, string>>({ ...EMPTY, ...inDialog?.initial });
+  const fullName = [values.givenName.trim(), values.familyName.trim()].filter((part) => part !== "").join(" ");
+  const create = useCreateRecord("person", inDialog && ((id) => inDialog.onCreated({ id, displayName: fullName })));
   const [requiredErrors, setRequiredErrors] = useState<Partial<Record<FieldName, string>>>({});
   const controls = useRef<Partial<Record<FieldName, HTMLInputElement | HTMLSelectElement | null>>>({});
 
@@ -95,35 +108,42 @@ export function PersonForm() {
     controlRef: (element: HTMLInputElement | HTMLSelectElement | null) => { controls.current[name] = element; },
   });
 
-  return (
+  const cancel = inDialog?.onCancel ?? (() => navigate(STAKEHOLDERS_PATH));
+  const form = (
     <div data-testid="person-form">
       <form
         data-testid="record-form" aria-label="New person" noValidate
         onSubmit={(event) => { event.preventDefault(); void onSave(); }}
         className="register-form"
       >
-        <FieldGrid narrow={narrow}>
-          <TextField {...field("givenName")} />
-          <TextField {...field("familyName")} />
-          <SelectField
-            {...field("organisation")} placeholder={organisations.status === "loading" ? "Loading organisations" : "Choose an organisation"}
-            choices={organisations.status === "ready" ? organisations.choices : []} busy={organisations.status === "loading"}
-            hint={organisations.status === "failed" ? "The hub could not load the organisations. Try again later." : undefined}
-          />
-          <TextField {...field("positionTitle")} />
-          <TextField {...field("branch")} />
-          <TextField {...field("workEmail")} type="email" />
-          <TextField {...field("workPhone")} type="tel" />
-          <SelectField {...field("team")} choices={TEAM_CHOICES} placeholder="Choose a team" />
-          <SelectField {...field("sensitivity")} choices={SENSITIVITY_CHOICES} />
-          <ReadOnlyOwner displayName={user.displayName} />
-        </FieldGrid>
+        <FormSection title="About the person">
+          <FieldGrid narrow={narrow}>
+            <TextInput {...field("givenName")} />
+            <TextInput {...field("familyName")} />
+            <SelectField
+              {...field("organisation")} placeholder={organisations.status === "loading" ? "Loading organisations" : "Choose an organisation"}
+              choices={organisations.status === "ready" ? organisations.choices : []} busy={organisations.status === "loading"}
+              hint={organisations.status === "failed" ? "The hub could not load the organisations. Try again later." : undefined}
+            />
+            <TextInput {...field("positionTitle")} />
+            <TextInput {...field("branch")} />
+            <TextInput {...field("workEmail")} type="email" />
+            <TextInput {...field("workPhone")} type="tel" />
+          </FieldGrid>
+        </FormSection>
+        <FormSection title="Who can see it and who looks after it">
+          <FieldGrid narrow={narrow}>
+            <SelectField {...field("team")} choices={TEAM_CHOICES} placeholder="Choose a team" />
+            <SelectField {...field("sensitivity")} choices={SENSITIVITY_CHOICES} />
+            <ReadOnlyOwner displayName={user.displayName} />
+          </FieldGrid>
+        </FormSection>
         {create.checkUnavailable && <p role="status">{REGISTER_WORDS.duplicateCheckUnavailable}</p>}
         {!create.busy && failure && failedField === undefined && failureWords && <FormProblem message={failureWords} />}
-        <div className="register-form-buttons">
-          <SaveButton saving={create.busy} />
-          <SecondaryButton label="Cancel" onClick={() => navigate(STAKEHOLDERS_PATH)} disabled={create.busy} />
-        </div>
+        <ActionBar
+          secondary={<SecondaryButton label="Cancel" onClick={cancel} disabled={create.busy} />}
+          primary={<SaveButton saving={create.busy} />}
+        />
       </form>
       {create.matches !== undefined && (
         <DuplicateWarning
@@ -133,4 +153,6 @@ export function PersonForm() {
       )}
     </div>
   );
+  // A dialog is its own card; on its own page the form sits in one.
+  return inDialog ? form : <Page><Card>{form}</Card></Page>;
 }

@@ -1,5 +1,5 @@
-# A seeded user lodges a submission, acting with their own credential. The portal mock is a later feature (F-037), so in
-# the local profile this step is "target not present".
+# A seeded user lodges a submission, acting with their own credential. The portal mock (F-037) takes it in the local
+# profile; the test-only target takes it in the other.
 scenario: A seeded user lodges a consultation submission
 mode: fast
 steps:
@@ -8,7 +8,7 @@ steps:
     event: user.action
     action: lodge-submission
     user: sim.engager01@evo-sim.example
-    item: PACK-ITEM-024
+    item: PACK-ITEM-740003
 expect:
   - target_received: { step: lodge, event: user.action }
 trace: [FR-009, FR-021, FR-033, FR-035, FS-R2-05]

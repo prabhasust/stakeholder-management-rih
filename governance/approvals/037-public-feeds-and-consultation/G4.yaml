@@ -1,0 +1,12 @@
+gate: G4
+feature: 037-public-feeds-and-consultation
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: tech-lead
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/037-public-feeds-and-consultation/tasks.md
+    sha256: "a928a241b7365a49e4e66aa6ea4cb18d1bc1ca676d697f6e943f2a470a8b8ad8"
+notes: "Updated during implementation; re-approved at the code gate."

@@ -58,19 +58,19 @@ describe("F-043 government side against the test-only target", () => {
     const { report } = await play(simulation.env, "samples/policy-publish");
     expect(report.result).toBe("pass");
     expect(received()[0].details.closes_at).toBe("2027-01-01T17:00:00+11:00");
-    expect(received()[0].itemIds).toEqual(["PACK-ITEM-023"]);
+    expect(received()[0].itemIds).toEqual(["PACK-ITEM-730003"]);
   });
 
   it("FR-021 a lodge-submission step is received as the named user, with the submission item", async () => {
     const { report } = await play(simulation.env, "samples/user-action");
     expect(report.result).toBe("pass");
-    expect(received()[0]).toMatchObject({ eventType: "user.action", action: "lodge-submission", personaId: "MOCK-PERSON-002", itemIds: ["PACK-ITEM-024"] });
+    expect(received()[0]).toMatchObject({ eventType: "user.action", action: "lodge-submission", personaId: "MOCK-PERSON-002", itemIds: ["PACK-ITEM-740003"] });
   });
 
-  it("FR-021 in the local profile the lodge step gives target-not-present, because the portal mock is a later feature", async () => {
+  it("FR-021 in the local profile the lodge step is played into the portal mock", async () => {
     const { report } = await play(simulation.env, "samples/user-action", { targetProfile: "local" });
-    expect(report.events[0]).toMatchObject({ outcome: "target-not-present", target: "SYS-023" });
-    expect(report.result).toBe("incomplete");
+    expect(report.events[0]).toMatchObject({ outcome: "played", target: "SYS-023" });
+    expect(report.result).toBe("pass");
   });
 
   it("FR-022 only invented officials of gov-sim.example send: every government-side sample names them", async () => {

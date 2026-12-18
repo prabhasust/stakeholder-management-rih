@@ -1,0 +1,26 @@
+# Step 7 of the showcase (F-022 CR-F022-07; FR-027, SC-008): the pricing position's approval. The named approver returns the version
+# in review with a comment, its owner submits it again, and the approver approves it. Each step is performed as the user it names.
+# `service` names the position by its short name; the hub's test adapter maps it to the pack's position.
+scenario: Step 7 the pricing position is returned, submitted again and approved
+mode: step
+steps:
+  - id: approver-returns
+    at: Mon 09:00
+    event: user.action
+    action: return-position-version
+    user: sim.approver01@evo-sim.example
+    service: pricing-position
+    reason: Please say what the price range applies to.
+  - id: owner-submits-again
+    at: Mon 09:30
+    event: user.action
+    action: submit-position-version
+    user: sim.engager01@evo-sim.example
+    service: pricing-position
+  - id: approver-approves
+    at: Mon 10:00
+    event: user.action
+    action: approve-position-version
+    user: sim.approver01@evo-sim.example
+    service: pricing-position
+trace: [FR-027, SC-008]

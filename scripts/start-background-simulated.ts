@@ -9,7 +9,15 @@ import { readFileSync } from "node:fs";
 import { createLocalStoreCredentialSource } from "../connectors/power-automate";
 import type { TargetLimits } from "../connectors/shared/types";
 import { createAccessDecisionSource } from "../services/background/src/adapters/access-decision-source";
+import { SupportAlertOutbox } from "../services/background/src/adapters/support-alert-outbox";
+import type { Job } from "../services/background/src/domain/job";
+import type { SupportAlert, SupportAlertSink } from "../services/background/src/domain/ports/support-alert-sink";
+import { createCommitmentReminderReader, type CommitmentReminderReaderDependencies } from "../services/background/src/adapters/commitment-reminder-reader";
+import { createCommitmentRemindersCheckJob } from "../services/background/src/jobs/commitment-reminders-check";
+import { createSaasSendJob } from "../services/background/src/jobs/saas-send";
+import { createSaasReadbackJob } from "../services/background/src/jobs/saas-webhook-readback";
 import { startBackgroundService, type BackgroundService } from "../services/background/src/main";
+import type { SimulatedSaasServices } from "./simulated-saas-services";
 import { seededGroupsOfRole, seededSettingsStore } from "../tests/support/seeded-access-settings";
 import { createAuditLogDouble, createCon13Double } from "../tests/stand-ins/con-13-and-audit-log-double";
 import { createMockTokenCallerVerifier, type MockTokenCallerVerifier } from "../tests/stand-ins/mock-token-caller-verifier";
@@ -33,12 +41,39 @@ export interface SimulatedBackgroundOptions {
    * accepted here. Without it the service makes its own.
    */
   verifier?: MockTokenCallerVerifier;
+  /** F-041: CON-23 and its stores, shared with the backend. Without them the SaaS jobs are not registered. */
+  saas?: SimulatedSaasServices;
+  /** F-021 (CR-F021-06): what the commitment reminder check reads through. Without it the job is not registered. */
+  reminders?: Omit<CommitmentReminderReaderDependencies, "settingsStore">;
 }
 
 export interface SimulatedBackground {
   service: BackgroundService;
   /** A mock bearer for one caller kind, accepted only by this process (for tests and for trying the interface by hand). */
   issueBearer: MockTokenCallerVerifier["issueToken"];
+  /** The alerts the CON-13 stand-in has accepted, as it holds them now. */
+  supportAlerts: readonly SupportAlert[];
+}
+
+/** F-041's jobs, every minute in simulation (contracts/saas-ports.md). */
+function saasJobs(saas: SimulatedSaasServices | undefined, alerts: SupportAlertSink): Job[] {
+  if (!saas) return [];
+  const schedule = { anchor: new Date().toISOString(), everyMinutes: 1 };
+  const { connector, retryLimit } = saas;
+  const send = { gate: connector.gate, sender: connector, sources: saas.sources, requests: saas.requests, retryLimit, alerts };
+  const readback = { sender: connector, inbox: saas.inbox, outcomes: saas.outcomes, retryLimit, now: () => new Date() };
+  return [createSaasSendJob(send, schedule), createSaasReadbackJob(readback, schedule)];
+}
+
+/**
+ * F-021's job, once a day (CR-F021-06). Access is decided from the seeded access settings, as the job actions are. Without
+ * a reader the job is left out, so a start with no records mock has no reminder check.
+ */
+function reminderJobs(reminders: SimulatedBackgroundOptions["reminders"], alerts: SupportAlertSink): Job[] {
+  if (!reminders) return [];
+  const sources = createCommitmentReminderReader({ ...reminders, settingsStore: seededSettingsStore() });
+  const oncePerDay = { anchor: new Date().toISOString(), everyMinutes: 24 * 60 };
+  return [createCommitmentRemindersCheckJob({ sources, alerts, now: () => new Date() }, oncePerDay)];
 }
 
 /** Starts the background service in simulated mode and prints nothing. */
@@ -49,10 +84,14 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
   // The key is read through the same local-store path a real credential takes (SIM-MCK-04); here the store is this map.
   const keyStore: Record<string, string | undefined> = { [CON09_KEY_NAME]: options.con09Key ?? env[CON09_KEY_NAME] };
 
+  const alertDelivery = createCon13Double({ systemAcceptsGeneral: true });
+  // One outbox for the runner's alerts and the one a SaaS job raises itself.
+  const alerts = new SupportAlertOutbox(alertDelivery);
+
   const service = await startBackgroundService({
     verifier,
     auditLog: createAuditLogDouble(),
-    alertDelivery: createCon13Double({ systemAcceptsGeneral: true }),
+    alertDelivery,
     hubUsers: createTestHubUserList([]),
     elevation: createTestElevation(),
     // F-006 (FR-025): job actions are decided from the token's groups and the seeded access settings.
@@ -63,9 +102,16 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
       CON09_BASE_URL: options.flowsUrl ?? env.CON09_BASE_URL,
     },
     port: options.port,
+    jobs: [...saasJobs(options.saas, alerts), ...reminderJobs(options.reminders, alerts)],
+    stores: { alerts },
+    jobCircuits: options.saas && { "CON-23": options.saas.connector.circuitState },
     con09: { limits, credentialSource: createLocalStoreCredentialSource(CON09_KEY_NAME, (name) => keyStore[name]) },
   });
-  return { service, issueBearer: (callerKind, userId, groups) => verifier.issueToken(callerKind, userId, groups) };
+  return {
+    service,
+    issueBearer: (callerKind, userId, groups) => verifier.issueToken(callerKind, userId, groups),
+    supportAlerts: alertDelivery.received,
+  };
 }
 
 /**

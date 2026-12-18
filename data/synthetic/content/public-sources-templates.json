@@ -1,0 +1,33 @@
+{
+  "marker": "SIMULATED DATA",
+  "source": "F-037 research R-14, DEC-F037-15. Fixed text only: no AI writes any content. Every text carries SIMULATED DATA; a submission text and a paper footer also carry SIMULATED DATA – NOT A REAL COMMUNICATION. {organisation} is replaced by an organisation name from the pack.",
+  "policyItemTitles": [
+    "SIMULATED DATA – Energy transition policy update from {organisation}",
+    "SIMULATED DATA – Gas network planning position statement from {organisation}",
+    "SIMULATED DATA – Electricity pricing review summary from {organisation}",
+    "SIMULATED DATA – Infrastructure approvals guidance note from {organisation}"
+  ],
+  "consultationTitles": [
+    "SIMULATED DATA – Consultation on network investment planning ({organisation})",
+    "SIMULATED DATA – Consultation on household electrification support ({organisation})",
+    "SIMULATED DATA – Consultation on gas transition timing ({organisation})",
+    "SIMULATED DATA – Consultation on regulatory reporting changes ({organisation})"
+  ],
+  "questions": [
+    "SIMULATED DATA – Does the proposed timetable allow enough time for network planning?",
+    "SIMULATED DATA – Which parts of the proposal would change how your organisation plans its work?",
+    "SIMULATED DATA – What support would help customers move to the new arrangements?",
+    "SIMULATED DATA – Are the proposed reporting requirements clear, and what would you change?"
+  ],
+  "paperTitles": [
+    "SIMULATED DATA – Discussion paper on network investment planning",
+    "SIMULATED DATA – Discussion paper on household electrification support",
+    "SIMULATED DATA – Discussion paper on gas transition timing",
+    "SIMULATED DATA – Discussion paper on regulatory reporting changes"
+  ],
+  "submissionTexts": [
+    "We support the proposed approach and ask that the timetable allow for annual network planning cycles. SIMULATED DATA – NOT A REAL COMMUNICATION",
+    "We ask that the final paper explain how existing customers will be supported through the change. SIMULATED DATA – NOT A REAL COMMUNICATION",
+    "We recommend a staged start so that reporting systems can be updated first. SIMULATED DATA – NOT A REAL COMMUNICATION"
+  ]
+}

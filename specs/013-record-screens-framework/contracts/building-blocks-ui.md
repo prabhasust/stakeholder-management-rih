@@ -30,6 +30,7 @@ and accessibility. All under `apps/web/src/shared/records/` unless named. React 
 | `emptyState` | `{ sentence; action? }` | Action shown only when `allowedCreate` |
 | `showArchivedOption` | boolean | Adds **Show archived**; archived rows marked "Archived" in words (FR-013) |
 | `slots` | `{ roleFilter?; personalFilters?; charts?; export? }` | Places at the top; an unfilled slot is not shown (FR-011; F-015, F-027, F-033) |
+| `personalViewsClient` | `PersonalViewsClient` (optional) | F-027 CR-F027-05, additive: given, the list offers saved views under its `listId`, filling `personalFilters` and `charts`; left out, the list is unchanged. `ListFilterBar` takes the matching optional prop `personalViews` (`specs/027-dashboards-and-role-based/contracts/dashboards-ui.md` §5) |
 | `onOpen` | `(id) => void` | Opens the record page |
 
 Behaviour: page size from the setting (25); "Showing 1 to 25"; **Next** only when `nextCursor`, **Previous** only
@@ -75,7 +76,7 @@ shown value and makes no call (Story 4 scenario 11).
 
 ## Components (FR-035)
 
-`PrimaryButton` (capitals, at most one per view, checked in development), `SecondaryButton` (outline, sentence
+`PrimaryButton` (sentence case since F-051, at most one per view, checked in development), `SecondaryButton` (outline, sentence
 case), `Tile`, `Card` (title, one sentence, metadata row, **Open**), `StatusChip` (colour, icon, word), `RoleChip`
 (neutral, several allowed), `AiLabel` ("AI" tag with icon beside a value until confirmed), `SensitivityBadge` (lock
 icon, level name: "Sensitive", "Ministerial – restricted"), `SourceLink` (icon with an accessible name saying what
@@ -89,6 +90,13 @@ it opens), `MaskedValue`, `TruncatedText`, `EmptyState` (F-010's, reused), `Erro
 | `shared/records/quick-create-registry.ts` | `{ label; kindClass; run }`; the Header's (+) lists those the user's `GET /api/v1/me/access` actions allow `create` on; hidden when none | FR-021 |
 | `shared/records/palette-hook.ts` | Adds "Go to record" and the current record's allowed actions to F-010's `CommandPalette` | FR-044 |
 | `shared/records/record-page-slots.ts` | Content for `whyCanISeeThis`, `summary.timeline`, `summary.assistant` | FR-016, FR-043 |
+| `registerHomeCard({ row, id, load })` in `shared/records/home-card-registry.ts` (F-051 CR-F051-03) | A Home card for the rows `due-soon`, `recent-changes`, `to-confirm`, `needs-attention`, `open-risks`; `load` calls the registering feature's own door as the user and a refused read draws nothing (`specs/051-design-system-families-for/contracts/families-ui.md` §5.1) | F-051 FR-041 |
+
+## Themed building blocks (F-051 CR-F051-03; additive)
+`Page`, `Card` and `SectionTitle` (`shared/theme-components/`): every screen is a `Page` of `Card`s, every titled card
+has a badge icon, and a card for a kind of item takes `kind`. `RecordHeader`, `RecordList` and the framework's page
+frames take their surfaces from the same tokens, with no change to their props. `Toolbar`, `SearchField`,
+`FilterSelect`, `FilterChips`, `GhostButton` and `IconButton` sit beside them (`design/design-system.md` §8).
 
 ## F-050 theme (CR-F050-02 part B; text change only, no behaviour change)
 The FS §9.5 components and building blocks take the common theme (`specs/050-design-system-and-modern/contracts/design-system-ui.md`

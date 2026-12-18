@@ -25,6 +25,13 @@ export interface TableSchema {
   /** The Dataverse table name; read only by the connector mapping and the mock. */
   "x-table": string;
   "x-scope-rule": string;
+  /** F-018: the field naming the only user who may see a row of this table; absent for every other table. */
+  "x-owner-column"?: string;
+  /**
+   * F-035 CR-F035-02 A: the fields naming every user a row belongs to; only those users may see it. One column is the
+   * `x-owner-column` case widened to a list. Absent for every other table.
+   */
+  "x-party-columns"?: string[];
   "x-includes": Array<"common" | "responsible">;
   "x-required-on-create": string[];
   properties: Record<string, PropertySchema>;

@@ -8,7 +8,9 @@
 // Expected values come from the register answer key and the records seed (FR-030, FR-031).
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { RELATIONSHIP_WORDS } from "../../apps/web/src/features/relationships/relationship-messages";
 import { onRunDay } from "../support/run-day";
+import { holders as relationshipHolders } from "./relationship-support";
 import { moveTo, signInAsSeeded } from "./framework-support";
 import { backToFirstPage, findStakeholder, waitForStakeholders } from "./register-support";
 
@@ -63,7 +65,8 @@ test("UI-01 the list shows cards and a table, each with name, title, organisatio
     const person = seedRows("contacts").find((candidate) => candidate.contactid === personId)!;
     await expect(shown, view).toContainText(String(person.fullname));
     await expect(shown, view).toContainText(String(person.jobtitle));
-    await expect(shown.getByTestId("stakeholder-status"), view).toBeVisible();
+    // F-025 (CR-F025-03 part B): the relationship status chip is in the place of the record's own status chip.
+    await expect(shown.getByTestId("relationship-status-chip"), view).toBeVisible();
     await expect(shown.getByTestId("stakeholder-organisation"), view).toBeVisible();
     await expect(shown.getByTestId("stakeholder-last-contact"), view).toContainText(canberraDate(onRunDay(lastContact)!));
     await expect(shown.getByTestId("stakeholder-primary-owner"), view).toBeVisible();
@@ -77,15 +80,19 @@ test("UI-01 a stakeholder with no primary owner says so in words", async ({ page
   await expect((await findStakeholder(page, entry.owners!.stakeholder)).getByTestId("stakeholder-primary-owner")).toHaveText("No primary owner");
 });
 
-test("UI-01 the list filters by organisation, owner and status", async ({ page }) => {
-  const entry = key().find((candidate) => candidate.owners !== undefined && candidate.owners.primary !== null && isPerson(candidate.owners.stakeholder))!;
-  await openList(page, entry.seededUser);
+// F-025 (CR-F025-03 part B) changed this test: the status filter is the relationship status, offered to a holder of the column
+// profile, so the test signs in as one and checks the chips that remain are the chosen status.
+test("UI-01 the list filters by organisation, owner and relationship status", async ({ page }) => {
+  await openList(page, relationshipHolders()[0]);
   const filters = page.getByTestId("list-filters");
-  for (const label of ["Filter by organisation", "Filter by owner", "Filter by status"]) await expect(filters.getByLabel(label)).toBeVisible();
-  await filters.getByLabel("Filter by status").selectOption("active");
+  // The filters are offered once the first cards have loaded (the page learns the caller is a holder from them).
   await waitForStakeholders(page);
-  await expect(page.getByTestId("active-filters")).toContainText("status");
-  for (const status of await page.getByTestId("stakeholder-list").getByTestId("stakeholder-status").allInnerTexts()) expect(status).toContain("Active");
+  for (const label of ["Filter by organisation", "Filter by owner", "Filter by relationship status"]) await expect(filters.getByLabel(label)).toBeVisible({ timeout: 30_000 });
+  await filters.getByLabel("Filter by relationship status").selectOption("cooling");
+  await waitForStakeholders(page);
+  await expect(page.getByTestId("active-filters")).toContainText(/status/i);
+  const chips = page.getByTestId("stakeholder-list").getByTestId("relationship-status-chip");
+  for (const status of await chips.allInnerTexts()) expect(status).toContain("Cooling");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await filters.getByLabel("Filter by owner").selectOption({ index: 1 });
   await waitForStakeholders(page);
@@ -106,7 +113,9 @@ test("UI-01 an archived record shows only when Include archived is chosen, marke
   await expect((await findStakeholder(page, entry.archive!.id)).getByTestId("badge-archived")).toContainText("Archived");
 });
 
-test("UI-02 the person page shows its sections, and no timeline or assessment", async ({ page }) => {
+// F-025 T055 (CR-F025-03 part B) changed this test: it used to say the page has no assessment section. A holder of the column
+// profile now sees "Latest assessment" with a value; a caller without it sees the same heading with M-06 and no value.
+test("UI-02 the person page shows its sections, no timeline, and Latest assessment by who may see it", async ({ page }) => {
   const entry = key().find((candidate) => candidate.record?.found === true && isPerson(candidate.record.id))!;
   await signInAsSeeded(page, entry.seededUser);
   await moveTo(page, `/stakeholders/people/${entry.record!.id}`);
@@ -118,7 +127,13 @@ test("UI-02 the person page shows its sections, and no timeline or assessment", 
     await personPage.getByRole("tab", { name: tabOf[section] ?? "Summary", exact: true }).click();
     await expect(personPage.getByRole("heading", { name: section, exact: true }), section).toBeVisible();
   }
-  for (const absent of ["Timeline", "Latest assessment"]) await expect(personPage.getByRole("heading", { name: absent })).toHaveCount(0);
+  await expect(personPage.getByRole("heading", { name: "Timeline" })).toHaveCount(0);
+  await personPage.getByRole("tab", { name: "Summary", exact: true }).click();
+  const latest = personPage.getByTestId("latest-assessment");
+  await expect(latest.getByRole("heading", { name: "Latest assessment" })).toBeVisible();
+  const holds = relationshipHolders().includes(entry.seededUser);
+  if (holds) await expect(latest.getByText(RELATIONSHIP_WORDS.M06)).toHaveCount(0);
+  else await expect(latest.getByText(RELATIONSHIP_WORDS.M06)).toBeVisible();
   await expectNoScopeWord(page);
 });
 

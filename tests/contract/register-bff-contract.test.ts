@@ -17,11 +17,13 @@ const F006_FILE = /006-access-model\/contracts\/access-bff\.openapi\.yaml$/;
 const READ_OPERATIONS = [
   "listStakeholders", "searchStakeholders", "getPersonRecord", "getOrganisationRecord", "getOrganisationTree",
   "listOrganisationPeople", "checkDuplicates", "listReferenceValues",
+  // F-051 CR-F051-04: the count read for Home's charts.
+  "countsByOrganisationType",
 ];
 const WRITE_OPERATIONS = [
   "createPerson", "updatePerson", "createOrganisation", "updateOrganisation", "archiveStakeholder",
   "confirmStakeholder", "changePrimaryOwner", "addSecondaryOwner", "endSecondaryOwner", "addReferenceValue",
-  "changeReferenceValue",
+  "changeReferenceValue", "reorderReferenceValues", // F-034 CR-06 adds the reorder door
 ];
 /**
  * The writes that change a record already read, so they carry the version read in If-Match (FR-010). Creates have
@@ -116,11 +118,11 @@ describe("TS-01 the register contract parses with F-006's and F-013's references
     ]);
   });
 
-  it("fr_002 declares exactly the 19 operations of plan.md, 8 read and 11 write, and no history path", () => {
+  it("fr_002 declares exactly the 21 operations (F-051 adds one read, F-034 one write), 9 read and 12 write, and no history path", () => {
     const operations = registerOperations();
     const reads = operations.filter(({ operation }) => operation["x-srih-door-kind"] === "read").map(({ operation }) => operation.operationId);
     const writes = operations.filter(({ operation }) => operation["x-srih-door-kind"] === "write").map(({ operation }) => operation.operationId);
-    expect(operations).toHaveLength(19);
+    expect(operations).toHaveLength(21);
     expect([...reads].sort()).toEqual([...READ_OPERATIONS].sort());
     expect([...writes].sort()).toEqual([...WRITE_OPERATIONS].sort());
     expect(operations.map(({ path }) => path).filter((path) => path.includes("/history"))).toEqual([]);
@@ -192,6 +194,8 @@ describe("TS-01 the register contract parses with F-006's and F-013's references
     const valid = {
       id: "00000000-0000-4000-8000-000000000001", kind: "person", displayName: "Example Person", organisation: null,
       lastContact: null, primaryOwner: null, sensitivity: "general", archived: false, unverified: false,
+      // CR-F025-03 part A (register contract 1.2.0): every card carries relationshipStatus and maskedFields.
+      relationshipStatus: "steady", maskedFields: [],
       // CR-F050-03: every card carries trust.
       trust: { whoCanSee: "Only people with access to these records can see this.", source: "hub", sourceLink: null, checked: "entered", unverified: false, aiSuggestedFields: [] },
     };

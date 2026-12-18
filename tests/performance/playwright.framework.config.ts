@@ -17,7 +17,8 @@ export default defineConfig({
   // 600 page loads and searches, one after another.
   timeout: 1_800_000,
   use: {
-    baseURL: "https://127.0.0.1:5173",
+    // The web app's address for this run, set by global-setup.ts (free ports) before the test workers load this file.
+    baseURL: process.env.SRIH_E2E_WEB_ORIGIN ?? "https://127.0.0.1:5173",
     ignoreHTTPSErrors: true,
     channel: process.env.SRIH_BROWSER_CHANNEL ?? (existsSync("/Applications/Google Chrome.app") ? "chrome" : undefined),
     viewport: { width: 1280, height: 900 },
