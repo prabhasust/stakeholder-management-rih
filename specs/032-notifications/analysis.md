@@ -1,9 +1,9 @@
 # Specification Analysis Report — F-032 Notifications
 
-**Ready for review** after tasks feedback round 1. 0 critical findings. Open items are held for people (see Findings).
+**Ready for review** after tasks feedback round 2. 0 critical findings. Open items are held for people (see Findings).
 
 Stage: analyze (read-only for `spec.md`, `plan.md`; `tasks.md` revised in this round). Regenerated on 2026-12-18 after
-`review/tasks-feedback-1.md`.
+`review/tasks-feedback-1.md` and `review/tasks-feedback-2.md`. `check_traceability.py --feature 032 --stage tasks` printed `TRACEABILITY PASSED` after the round 2 edits (**Observed**, this session).
 Traceability: `python3 governance/scripts/check_traceability.py --feature 032 --stage tasks` printed
 `TRACEABILITY PASSED` (**Observed**, this session). The G3 gate check was not re-run here: applying feedback is not a gated step.
 
@@ -28,16 +28,18 @@ Round 1 findings and how `tasks.md` now handles each. Status is **Resolved** (fi
 | L2 | LOW | T110, T105, T120 | Mis-tags | **Resolved.** T110 is FR-027 and SIM-MCK-12; T105 has FR-013. T120 is a process task; it carries NFR-003 only because the traceability script needs one id (it failed with none). |
 | L3 | LOW | T084, T114 | File paths left to be found | **Resolved in part.** T114 names F-017's test files (`tests/integration/outlook-mail-mock.test.ts`, `tests/integration/outlook-calendar-mock.test.ts`, from F-017 tasks.md). T084 stays "to be found": `plan.md` does not name the paths and a search finds only `docs/roadmap.md`. Kept in the G4 pack disclosure. |
 | S1 | MEDIUM | T125 | E05 check 7: tests a person runs in sandbox are not marked | **Resolved in tasks.** T125 marks them in `test-strategy.md`; listed for re-approval at G5. |
-| Z1 | MEDIUM | whole list | 127 tasks (T001 to T127) is over MAX_TASKS 40 | **Held.** The list is kept whole. The size decision is held for the owner and recorded at the gate, not by the author. |
+| R2-1 | HIGH (round 2) | T128, T127, T099, T097; `data/synthetic/commitment-answer-key.ts` | T127 and T099 relied on consulted recipients in F-021's answer key (TS-15) that the file lacks and no task added | **Resolved in tasks; blocked on OI-F032-CONSULTED.** T128 (before T127) adds `consultedIds` to the overdue reminders, filtered by `sees`, derived from the generated pack (P10), runs `npm run generate` and `npm run validate`, and leaves F-021's existing expectations unchanged. T127 (a) is expected-blocked, not passing, until the SYS-006 record closes OI-F032-CONSULTED. |
+| R2-2 | MEDIUM (round 2) | hand-offs; T127 | G5 re-approval list; `[P]` on a task writing F-021 files | **Resolved.** `due-reminders.ts`, F-021's contract and tests and the answer key are on the re-approval list. Hand-offs say T127 writes F-021-owned files and stays `[P]` only while no other Phase 11 task writes them (none does). |
+| Z1 | MEDIUM | whole list | 128 tasks (T001 to T128) is over MAX_TASKS 40 | **Held.** The list is kept whole. The size decision is held for the owner and recorded at the gate, not by the author. |
 
 ## Coverage summary
 
-All 47 FRs and 5 NFRs have at least one task (**Observed**, traceability script, 127 tasks). Coverage: 52/52 = 100%.
+All 47 FRs and 5 NFRs have at least one task (**Observed**, traceability script after the round 2 edits, 128 tasks). Coverage: 52/52 = 100%.
 
 | Requirement key | Has task? | Task IDs | Notes |
 |---|---|---|---|
 | FR-001 | Yes | T086, T090, T096, T098 | Consulted part blocked (I2) |
-| FR-002 | Yes | T096 to T102, T123, T127 | T097 expected-blocked until OI-F032-CONSULTED closes |
+| FR-002 | Yes | T096 to T102, T123, T127, T128 | T097 expected-blocked until OI-F032-CONSULTED closes |
 | FR-003 to FR-005 | Yes | T027, T028, T086 to T095 | Need the SYS-006 line (U1) |
 | FR-006 | Yes | T076, T079 | Picture state added (C1) |
 | FR-007, FR-008 | Yes | T007, T012, T017, T051, T053, T056, T062, T096, T126 | Closing part of T056 in T126 |
@@ -64,12 +66,12 @@ Requirements without tasks: none. Tasks without trace IDs: none (**Observed**). 
 
 ## Plan documents the tasks change (for re-approval at G5)
 
-`plan.md` (T122, T123), `data-model.md` (T123), `test-strategy.md` (T124, T125), F-023 event contract (T091), F-021 reminder contract (T099), `nfr-verification-plan.md` (T113).
+`plan.md` (T122, T123), `data-model.md` (T123), `test-strategy.md` (T124, T125), F-023 event contract (T091), F-021 reminder contract (T099), `packages/commitment-rules/due-reminders.ts` and F-021's changed contract and tests (T099, T127), `data/synthetic/commitment-answer-key.ts` (T128), `nfr-verification-plan.md` (T113).
 
 ## Metrics
 
 - Total requirements: 52 (47 FR + 5 NFR); 12 success criteria
-- Total tasks: 127
+- Total tasks: 128
 - Coverage: 100% (requirements with at least one task)
 - Ambiguity count: 0
 - Duplication count: 0 (D1 resolved)
@@ -87,7 +89,8 @@ Requirements without tasks: none. Tasks without trace IDs: none (**Observed**). 
 |---|---|---|
 | `specs/032-notifications/spec.md` | G2-approved | `38f05b030ac2` |
 | `specs/032-notifications/plan.md` | G3-approved, unchanged | `b673427f9ea6` |
-| `specs/032-notifications/tasks.md` | tasks stage, revised round 1 | not hashed (changes on every edit) |
+| `specs/032-notifications/tasks.md` | tasks stage, revised round 2 | not hashed (changes on every edit) |
+| `specs/032-notifications/review/tasks-feedback-2.md` | round 2 | not hashed |
 | `specs/032-notifications/data-model.md` | G3-approved | `427307cda278` |
 | `specs/032-notifications/test-strategy.md` | plan stage | `566ec43f751c` |
 | `specs/032-notifications/change-requests.md` | plan stage | `4c2102697ab0` |
