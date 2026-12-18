@@ -160,7 +160,7 @@ describe("t_seed_07 nothing else changes", () => {
   // the placeholder positions (tests/support/f022-earlier-rows.ts), sys-008 follows sys-006, sys-009 adds AQ-F022-01 to -08,
   // Pr feedback 5 ruling 5: the sys-006, sys-008 and sys-009 fingerprints were re-recorded again, because F-022 gave its own
   // INT-L interactions different attendees (message-library-plan.json) so no earlier person's priority moves; only F-022's rows moved.
-  // F-030 (pack 2.32.0) re-records sys-006 and sys-008 only: they gain F-030's briefing rows (data/synthetic/briefing-items.ts).
+  // F-030 (pack 2.33.0) re-records sys-006 and sys-008 only: they gain F-030's briefing rows (data/synthetic/briefing-items.ts).
   // and sys-001 and sys-001-changes differ in the pack version and the generation and review ids (GEN-034 and GEN-009-R24).
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 

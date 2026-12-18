@@ -7852,15 +7852,15 @@ the reverse) is not supported: the parity test ties them.
 | `specs/022-issues-positions-and-message/plan.md` | plan stage | see G3 pack |
 | `specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 
-## 32. F-030 briefing pack (built in simulated mode except the AI lines, which DEC-F030-03 keeps shut; awaiting G5)
+## 33. F-030 briefing pack (built in simulated mode except the AI lines, which DEC-F030-03 keeps shut; awaiting G5)
 
 **Proposal (G3).** Source: `specs/030-one-click-briefing-pack/plan.md`, ADR-F030-01 to ADR-F030-04. Everything runs in simulated mode; nothing is deployed.
 
-### 32.1 Context (delta)
+### 33.1 Context (delta)
 
 A hub user (engager, relationship owner, S&E lead, data steward, executive or approver) asks the hub for a briefing pack about a person, an organisation, an issue or, behind F-018's calendar switch, one of their own upcoming meetings. The hub reads its own records as that user. It may ask the assistant (SYS-009, through CON-11) for summary and insight lines. It gives the pack to that user only, on screen and as their own download. No outside person or system receives anything (FR-025).
 
-### 32.2 Containers (delta)
+### 33.2 Containers (delta)
 
 | Container | Change |
 |---|---|
@@ -7871,7 +7871,7 @@ A hub user (engager, relationship owner, S&E lead, data steward, executive or ap
 | Records mock | RS-28a accepts briefing targets for AI Suggestion rows (CR-F030-04) |
 | Stores | **None added.** `srih_briefingpack` and `srih_briefingsource` are not written |
 
-### 32.3 Trust boundaries and data flows
+### 33.3 Trust boundaries and data flows
 
 | Flow | From → to | Boundary | Data | Class |
 |---|---|---|---|---|
@@ -7883,7 +7883,7 @@ A hub user (engager, relationship owner, S&E lead, data steward, executive or ap
 | D6 events | BFF → access log and outbox → SYS-011 | existing | read, export, refusal and AI query entries | security |
 | D7 meetings (switch on only) | BFF → CON-03 → calendar (as the user, own calendar) | B4 | subject, start and attendee addresses | general-personal |
 
-### 32.4 Text sequences (each with its failure path)
+### 33.4 Text sequences (each with its failure path)
 
 **S1 Generate a pack (with AI)**
 
@@ -7974,14 +7974,14 @@ BFF: drop cancelled, private and started events -> 200 {listed, meetings}
 Failure path: calendar down or throttled -> 503 unavailable for this list only; briefing from records still works
 ```
 
-### 32.5 Processing locations
+### 33.5 Processing locations
 
 As the "F-030" rows of section 3. SYS-009 is not recorded, so sandbox stays refused until it is recorded as Australia (F-019 OI-02).
 
-### 32.6 Rollback (F-030)
+### 33.6 Rollback (F-030)
 
 Revert the feature's merge commit. This removes the routes, the page, the CON-11 operation, AST-14, the RS-28a targets, the PDF writer and the generator slice, and restores the previous pack version (then run `npm run generate`). There is no store, table or tenant change, and no data migration. AI Suggestion rows written in a simulated run disappear with the run.
 
-### 32.7 Sources
+### 33.7 Sources
 
 `specs/030-one-click-briefing-pack/` (plan, data model, contracts, ADRs); the F-019, F-020, F-027 and F-018 sections above.

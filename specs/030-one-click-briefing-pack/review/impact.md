@@ -33,7 +33,7 @@ Spec and `tasks.md` are not changed (tasks do not exist yet). The plan documents
 | Artefact | Effect | Who |
 |---|---|---|
 | `plan.md`, `research.md` (R-15, R-10, R-03), `data-model.md` (§2, §3 caps table, §6, §7, §10, §12, §13), `contracts/briefing-bff.openapi.yaml` (Seal 61,000; Section 45 lines and `notShown`; 413 on three more operations; `pack-shortened`; citations 10; `confirmedTexts` 8), `contracts/assistant-briefing-lines-port.md` (citations 1..10), `contracts/briefing-page-ui.md` (`MSG-PACK-SHORTENED`), `architecture/ADR-F030-01`, `ADR-F030-04`, `architecture/change-requests.md` (CR-F030-07 limits), `test-strategy.md` (T-SEAL-03 over-size, T-SEAL-04 restart, T-SEAL-05), `threat-model.md` (S-30-13, S-30-17), `review/G02-plan-conflicts.md` | Updated | Done |
-| `docs/architecture/architecture.md` §32 | Checked for old seal figures (see the status block); a person re-reads §31 at G3 | Architect |
+| `docs/architecture/architecture.md` §33 | Checked for old seal figures (see the status block); a person re-reads §31 at G3 | Architect |
 | `tasks.md` (tasks stage) | Must include tasks for the caps and the cut (T-SEAL-03 first), the 413 limits, and the `BRF-LONG-01` fixture. DEC-F030-15 keeps the cap of 40 tasks | Tasks stage |
 | Answer key and generator slice | New subject `BRF-LONG-01`; the cut pack in the key; subjects 8 to 12 | Tasks stage |
 | `governance/packs/030-one-click-briefing-pack/G3-pack.md` | Regenerate after this revise (hashes, DEC-F030-17, open items) | Plan stage pack |

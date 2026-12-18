@@ -17,6 +17,6 @@ Rulings (coordinator, within DLG-001; access tests are not delegated to relax, s
 4. Restore test-results/ and tests/fixtures/briefing-web/replies.json to their committed state and commit no run output.
 5. Run each file named above alone, then all together, and record both. Do not run the whole npm test: the coordinator runs the gate suite at the next gate.
 
-For the person at G5: the not-a-list markers on generateBriefing and exportBriefing; tests first for the AI suites. Carried for the owner: OI-F030-AI-WORDS, DEC-F030-19 caps. At merge: the shared-file owners (record-store mock, started-system, register-store harness, generate-pack) accept the changes; pack 2.32.0 is renumbered against F-022 and F-031.
+For the person at G5: the not-a-list markers on generateBriefing and exportBriefing; tests first for the AI suites. Carried for the owner: OI-F030-AI-WORDS, DEC-F030-19 caps. At merge: the shared-file owners (record-store mock, started-system, register-store harness, generate-pack) accept the changes; pack 2.33.0 is renumbered against F-022 and F-031.
 
 Test values: no test or synthetic file may hold a value that looks like a credential (a long random string named key, token, secret or password). Use short obvious fakes such as "test-token-not-a-secret", so the secret scan has nothing to flag.
