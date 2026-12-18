@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { StartedSystem } from "../helpers/started-system";
 import { contractErrorsOf } from "../support/data-quality-contract";
 import { DATA_QUALITY_CONTRACT } from "../support/data-quality-doors";
-import { keyCase } from "../support/data-quality-key";
+import { recordIdOfKeyItem } from "../support/data-quality-key";
 import { digestOf, digestTokenOf, keyDigests, startDigestSystem } from "../support/digest-doors";
 
 let system: StartedSystem;
@@ -15,7 +15,9 @@ afterAll(async () => { await system?.stop(); }, 60_000);
 
 type Item = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- a digest body
 const leads = () => keyDigests().filter((one) => one.newInteractionsByRole !== undefined);
-const idOfCase = (caseId: string) => keyCase(caseId).recordId;
+// A planted case has its own id; an earlier feature's interaction in the key (DQ-REC-INT-nnnn, F-022's since the 18 Dec merge)
+// is named by its table and number.
+const idOfCase = (caseId: string) => recordIdOfKeyItem(caseId);
 
 describe("TS-26 each lead's new interactions by role equal the key (FR-018)", () => {
   it("fr_018 the groups, their role names, their retired marks and their interactions equal the key for every lead", async () => {

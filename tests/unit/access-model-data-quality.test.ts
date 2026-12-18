@@ -55,8 +55,10 @@ describe("TS-38 approve with the condition recertify is the data steward's alone
   });
 
   it("fr_006 a recertify right is not an approver's: a position version is still approved by the approver only", () => {
-    expect(decideAction(holding("data_steward"), "approve", record("srih_positionversion", { submittedBy: COLLEAGUE })).allowed).toBe(false);
-    expect(decideAction(holding("approver"), "approve", record("srih_positionversion", { submittedBy: COLLEAGUE })).allowed).toBe(true);
+    // F-022 CR-F022-01 B (on the base since the 18 Dec merge): only the approver the position names may approve, so the version
+    // names this user as its approver in both cases; the data steward is still refused, the approver allowed.
+    expect(decideAction(holding("data_steward"), "approve", record("srih_positionversion", { submittedBy: COLLEAGUE, namedApprover: ME })).allowed).toBe(false);
+    expect(decideAction(holding("approver"), "approve", record("srih_positionversion", { submittedBy: COLLEAGUE, namedApprover: ME })).allowed).toBe(true);
   });
 
   it("fr_006 the data steward is refused outside their scope, receipt scope (the grant is not a way round the ring-fence)", () => {

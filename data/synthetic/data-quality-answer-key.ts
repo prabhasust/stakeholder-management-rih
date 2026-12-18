@@ -126,6 +126,12 @@ export function createDataQualityAnswerKey(inputs: DataQualityKeyInputs): DataQu
   const mayOpen = (user: SeededHubUserEntry, row: WorldRow): boolean => {
     if (!userSeesRecord(user, entitySetOf(row), row.scope, row.sensitivity as Sensitivity)) return false;
     const form = row.mockSeedForm;
+    // F-022 RS-38 (on the base since the 18 Dec merge): a never-approved position is opened only by the users in its audience,
+    // and by nobody when it has none (the key's copy of mocks/record-store/position-audience.ts, as access-answer-key.ts has).
+    if (entitySetOf(row) === "srih_positions" && form.srih_status === "never-approved") {
+      const audience = Array.isArray(form.srih_audience) ? form.srih_audience.map((id) => String(id).toLowerCase()) : [];
+      if (!audience.includes(user.hubUserId.toLowerCase())) return false;
+    }
     return !(entitySetOf(row) === "srih_interactions" && form.srih_status === "draft" && String(form._srih_responsibleperson_value) !== user.hubUserId);
   };
   const live = (row: WorldRow) => row.mockSeedForm.statecode === 0 && row.mockSeedForm.srih_removal === undefined;

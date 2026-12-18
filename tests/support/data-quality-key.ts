@@ -54,7 +54,8 @@ export function keyPageOf(alias: string, view?: "mine" | "all"): KeyPage {
   return found;
 }
 
-const TABLE_PREFIX: Record<string, string> = { ORG: "5eed0001", PER: "5eed0002", ISS: "5eed0006", POS: "5eed0007" };
+// INT: since the 18 Dec base merge the digest key also holds F-022's interactions (DQ-REC-INT-6nnnn), an earlier feature's records.
+const TABLE_PREFIX: Record<string, string> = { ORG: "5eed0001", PER: "5eed0002", INT: "5eed0003", ISS: "5eed0006", POS: "5eed0007" };
 
 /**
  * The record a key item names. A planted case has an id of its own; an ordinary record the plan did not plant (a record of an earlier

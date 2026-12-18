@@ -8,8 +8,10 @@ import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { contractErrorsOf } from "../support/data-quality-contract";
 import { DATA_QUALITY_CONTRACT } from "../support/data-quality-doors";
 import { dataQualityKey, keyCase, keyListIds, keyPageOf, keyUser, recordIdOfKeyItem } from "../support/data-quality-key";
+import { f022AddedItemIds } from "../support/f022-added-rows";
 import { readQuality } from "../support/data-quality-steward";
 import { onRunDay, sweepProfilePath } from "../support/register-doors";
+import { recordsSeed } from "../support/register-pack";
 import { seedRow } from "../support/seed-rows";
 
 let system: StartedSystem;
@@ -36,7 +38,17 @@ async function allItems(token: string, view: "mine" | "all"): Promise<{ items: I
   return { items, total, defaultView: shown };
 }
 
-/** The numbers the spec restates (Story 2 scenario 5). */
+/**
+ * The record ids of the positions and issues F-022 adds (on the base since the 18 Dec merge). Two of its approved positions carry
+ * a review date in the past, so they are in "all I may open" for the S&E leads and the network steward too. The key counts them;
+ * the spec's numbers below count F-031's own cases, so the check of those numbers leaves F-022's records out.
+ */
+const F022_RECORD_IDS: ReadonlySet<string> = new Set(recordsSeed().records
+  .filter((record) => f022AddedItemIds().has(record.itemId))
+  .map((record) => String(record.mockSeedForm.srih_positionid ?? record.mockSeedForm.srih_issueid ?? ""))
+  .filter((id) => id !== ""));
+
+/** The numbers the spec restates (Story 2 scenario 5): F-031's own cases. */
 const EXPECTED: Array<{ alias: string; view: "mine" | "all"; total: number }> = [
   { alias: "networkSteward", view: "mine", total: 14 },
   { alias: "retailSteward", view: "mine", total: 1 },
@@ -48,9 +60,10 @@ describe("TS-14 the Reviews due list equals the answer key (FR-005)", () => {
   it.each(EXPECTED)("fr_005 $alias on $view gets $total items: the key's records, each with its review date and its reason", async ({ alias, view, total }) => {
     const { items, total: counted, defaultView } = await allItems(await system.tokenFor(keyUser(alias)), view);
     const expected = keyPageOf(alias, view).lists["reviews-due"];
-    expect(expected.length, `the key's ${alias} ${view} count`).toBe(total);
+    const ownCases = expected.filter((one) => !F022_RECORD_IDS.has(recordIdOfKeyItem(one.caseId)));
+    expect(ownCases.length, `the key's ${alias} ${view} count of F-031's own cases`).toBe(total);
     expect(defaultView).toBe(view);
-    expect(counted).toBe(total);
+    expect(counted).toBe(expected.length);
     expect(items.map((item) => item.id).sort()).toEqual(keyListIds(alias, "reviews-due", view).sort());
     for (const item of items) {
       const wanted = expected.find((one) => recordIdOfKeyItem(one.caseId) === item.id)!;

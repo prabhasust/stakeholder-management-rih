@@ -149,7 +149,10 @@ export function layoutDataQuality(users: readonly RecordPerson[], world: readonl
       form = { srih_title: `Synthetic data quality issue DQ-${label}`, srih_issuetype: "issue", srih_status: "open", srih_description: `A synthetic issue for a data quality case ${label}.`, ...base, ...columns };
       dataClass = "sensitive";
     } else {
-      form = { srih_title: `Synthetic data quality position DQ-${label}`, srih_positiontype: "policy", srih_status: "draft", ...base, ...columns };
+      form = { srih_title: `Synthetic data quality position DQ-${label}`, srih_positiontype: "position-statement", srih_status: "approved", ...base, ...columns };
+      // F-022 (on the base since the 18 Dec merge) makes the type and status choice lists (CR-F022-02), and RS-38 hides a
+      // never-approved position from everyone outside its audience. These positions carry a review date for the data quality
+      // cases, so they are approved positions that every user in scope sees, as before the merge.
     }
     const kind: HubKind = type;
     const row = addRow(kind, form, scope, sensitivity, daysBeforeT, dataClass);
