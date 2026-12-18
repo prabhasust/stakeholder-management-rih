@@ -70,7 +70,8 @@ describe("T-KEY-01 every item of the three seeds has its answer-key entry", () =
       ...["SYS-016", "SYS-025", "SYS-026"].map((sys) => ({ name: `eight-class ${sys} T-DCF-01`, expected: resultOf(`TESTITEM-EIGHT-CLASS-${sys}`, "T-DCF-01") })),
     ];
     expectRanAtLeastOne(runAnswerKeyCases(cases, ({ name, expected }) => expect(expected, name).toBeTruthy()));
-    expect(resultOf(OWN_G_ITEM, "CT-WH-LOAD-OWN")).toBe("loaded");
+    // Fail closed (OI-F042-EXPORT): own-G has no export right, so even their own commitment is not loaded.
+    expect(resultOf(OWN_G_ITEM, "CT-WH-LOAD-OWN")).toBe("not-loaded");
   });
 
   it("each of the six fault fixtures has an entry in its own seed's backend", () => {
@@ -118,7 +119,9 @@ describe("T-KEY-02 export-expectations.json has an entry for every CT- test, wit
       expect(expected.rowCount, name).toBe(expected.sourceRecordIds?.length);
       expect(new Set(expected.sourceRecordIds).size, name).toBe(expected.rowCount);
       expect(expected.contentChecksum, name).toMatch(/^[0-9a-f]{64}$/);
-      expect(expected.rowCount, name).toBeGreaterThan(0);
+      // own-G has no export right (fail closed, OI-F042-EXPORT): the only entry that may hold no row.
+      if (expected.requester === "own-G") expect(expected.rowCount, name).toBe(0);
+      else expect(expected.rowCount, name).toBeGreaterThan(0);
     }));
   });
 
@@ -180,11 +183,10 @@ describe("T-KEY-02 export-expectations.json has an entry for every CT- test, wit
     }));
   });
 
-  it("CT-WH-LOAD-OWN is the own-G commitment alone, and some records are not exportable to own-G", () => {
+  it("CT-WH-LOAD-OWN holds no row (the engager has no export right, fail closed), and every record own-G sees is not exportable", () => {
     const [entry] = entriesFor("CT-WH-LOAD-OWN");
-    const ownId = seedRecords("sys-016").find((record) => record.itemId === OWN_G_ITEM)?.realInterfaceForm.sourceRecordId;
     expectRanAtLeastOne(runAnswerKeyCases([{ name: "CT-WH-LOAD-OWN", expected: entry }], ({ expected }) => {
-      expect(expected.sourceRecordIds).toEqual([ownId]);
+      expect(expected.sourceRecordIds).toEqual([]);
       expect(expected.notExportableCount).toBeGreaterThan(0);
     }));
   });

@@ -137,17 +137,16 @@ interface Reading { sent: Candidate[]; notExportableCount: number; notExportable
 function readAsPerson(user: SeededHubUserEntry, hub: readonly Candidate[], visible: ReadonlySet<string>, tables: readonly ExportTable[]): Reading {
   const seen = hub.filter((record) => tables.includes(record.table) && visible.has(`${user.hubUserId}|${record.id}`));
   const own = (record: Candidate) => String(record.form._srih_responsibleperson_value ?? "").toLowerCase() === user.hubUserId.toLowerCase();
-  const exportable = (record: Candidate) => userMayAct(user, "export", SET_OF_TABLE[record.table], own(record)) || (user.roles.includes("engager") && own(record));
+  const exportable = (record: Candidate) => userMayAct(user, "export", SET_OF_TABLE[record.table], own(record));
   return { sent: seen.filter(exportable), notExportable: seen.filter((record) => !exportable(record)), notExportableCount: seen.filter((record) => !exportable(record)).length, seen };
 }
 
 // ---------------------------------------------------------------------------------------------
 // The key
 //
-// OPEN QUESTION (recorded in implementation-notes.md, "Engager export right"): F-042's spec and test strategy give an engager an
-// "own" export right (own-G exports the records they are responsible for). The base's role table gives the engager only
-// `own-saved-view`, which allows no record until F-027 (F-033 CR-F033-02 E). The key follows F-042's approved spec, as the
-// two lines marked "engager" below show; a person decides which source wins before T019 and T027 run through the hub.
+// DECIDED (pr-feedback-2, ruling 2; OI-F042-EXPORT): fail closed. The F-006 role table gives the engager only `own-saved-view`,
+// which exports nothing, so the key follows the table: own-G has no export right, and every record they see is not exportable.
+// If engagers should export their own commitments, that is a change to F-006's role table, made by its owner.
 
 export function createWiderAnswerKey(inputs: WiderKeyInputs): WiderKey {
   const user = (requester: string): SeededHubUserEntry => {
@@ -178,9 +177,9 @@ export function createWiderAnswerKey(inputs: WiderKeyInputs): WiderKey {
   const pushed = new Map<string, Set<string>>();
   for (const [test, requester] of PUSH_TESTS) {
     const person = user(requester);
-    const mayExportAtAll = userMayAct(person, "export", SET_OF_TABLE.commitment, true) || person.roles.includes("engager");
     const seesAudience = REPORT.scopes.every((scope) => userIsCleared(person, scope, REPORT.highestSensitivity));
-    if (!mayExportAtAll || !seesAudience) {
+    // A person who cannot export the audience's rows is refused as EXPORT-PARTIAL below (own-G: 126 rows), not here.
+    if (!seesAudience) {
       pushed.set(test, new Set());
       entries.push({ kind: "push-refused", test, requester, refusal: { category: "not_allowed", ruleId: "AUDIENCE-ACCESS" }, rowCount: 0 });
       continue;

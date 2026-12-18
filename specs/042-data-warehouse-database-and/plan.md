@@ -448,6 +448,11 @@ No new waiver is requested.
   **Why**: FR-026, FR-029; SYN 8.3. **Breaking?** It is additive for consumers of the pack, except that `sys-016` and `sys-026` change content as SYN 8.3 asks. No feature reads those two seeds today (**Observed**: no connector or mock for them). **Who approves**: the tech lead at G3.
 - **CR-F042-02** (public interfaces): the backend routes `reference-data-bff.openapi.yaml` 1.0.0; `WarehousePort`, `ReferenceDatabasePort`, `ReportingPort` and the three gateways 1.0.0; and the setting schema `report-audiences.schema.json` 1.0.0. **Why**: FR-005 to FR-011. **Breaking?** No (new). **Who approves**: the architect at G3.
 - **CR-F042-03** (F-006's access path, P3): new `access/access-exports.ts` (`readChangesForExport`, `readSnapshotForExport`, `logExport`), and optional `neverHold` and `totalRows` on `logReturnedRows`. **Why**: FS-ACC-02, FS-ACC-08, DS-19; **Decided (PF1)**. **Breaking?** No: existing callers are unchanged. **Who approves**: the architect and security lead at G3.
+- **CR-F042-04** (public interfaces, G3 change request; pr-feedback-2 ruling 1, option A). **What changes**, exactly the three edits already made and no other contract change:
+  - `data-warehouse.openapi.yaml`: `interactionType` changes from an enum to a pattern; the commitment `status` becomes the enum `open`, `in-progress`, `done`, `cancelled`; the risk `escalatedOn` becomes nullable;
+  - `reporting-tool.openapi.yaml`: the commitment `status` (same enum) and `escalatedOn` (nullable).
+
+  **Why**: the contracts now match the canonical values that the mapping and contract tests rely on. **Breaking?** No: the vendor interfaces are not served by the hub, and no consumer exists outside F-042's own connectors and mocks. **Who approves**: the product owner re-approves G3 at the code gate; G3 is STALE for these two files until then, which is expected.
 - **No schema change** to any hub store: no Dataverse table or column is added.
 
 ## Simplicity check

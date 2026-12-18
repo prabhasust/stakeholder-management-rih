@@ -54,17 +54,21 @@ describe("T-EXP-02 CT-WH-LOAD-OWN: an engager exports only what they are respons
   // export right, but the base role table (F-033 CR-F033-02 E) gives them `own-saved-view`, which allows no record until F-027.
   // Two approved sources disagree, so a person decides (G02) before this runs through the hub. The case is written as the key
   // states it and held as a named skip with its reason, not removed and not changed to match the code.
-  it.skip("loads exactly the rows the key lists for own-G, with the key's notExportableCount", async () => {
+  it("sends own-G nothing: the engager has no export right, so the key lists no row and counts every row they see as not exportable", async () => {
     const expected = entryOf("CT-WH-LOAD-OWN", "own-G");
     const { gateway, userFor } = warehouseLoads(system);
+    const before = (await system.wider.warehouse.requests()).length;
     const answer = await gateway.forUser(userFor("own-G"), randomUUID()).runLoad({ loadId: "LOAD-OWN-G" });
-    expect(answer.status, JSON.stringify(answer)).toBe("success");
-    if (answer.status !== "success") return;
-    const held = heldRows("LOAD-OWN-G");
-    const cases: Array<AnswerKeyCase<string>> = (expected.sourceRecordIds ?? []).map((id) => ({ name: id, expected: "loaded" }));
-    expectRanAtLeastOne(runAnswerKeyCases(cases, ({ name }) => { expect(held.map((row) => row.sourceRecordId), name).toContain(name); }));
-    expect(held.map((row) => row.sourceRecordId).sort()).toEqual([...(expected.sourceRecordIds ?? [])].sort());
-    expect(answer.value.notExportableCount).toBe(expected.notExportableCount);
+    // The key's expectation: no row at all. The one commitment the generator seeded for own-G is not among the rows (the key's id list is empty).
+    expect(expected.sourceRecordIds).toEqual([]);
+    expect(expected.rowCount).toBe(0);
+    expectRanAtLeastOne(runAnswerKeyCases([{ name: "CT-WH-LOAD-OWN", expected }], ({ expected: entry }) => {
+      expect(heldRows("LOAD-OWN-G").map((row) => row.sourceRecordId).sort()).toEqual([...(entry.sourceRecordIds ?? [])].sort());
+      if (answer.status === "success") expect(answer.value.notExportableCount).toBe(entry.notExportableCount);
+      else expect(["not_allowed", "not_found"], JSON.stringify(answer)).toContain(answer.error.category);
+    }));
+    if (answer.status === "failure") expect((await system.wider.warehouse.requests()).length).toBe(before);
+    expect(logRowsOf("export", requesterId("own-G")).some((row) => row.srih_outcome === "allowed")).toBe(false);
   });
 });
 

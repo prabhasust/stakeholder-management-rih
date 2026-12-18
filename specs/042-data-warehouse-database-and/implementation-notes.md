@@ -1,7 +1,23 @@
 # Implementation notes — F-042
 
-## How to read this change (latest, pr-feedback-1 round)
-Work is **partial**: every task is ticked except **T019** (blocked by open question A) and **T038** (closing: its full `npm test` is not run under WVR-E2E-01 and the user's instruction, and Spectral is a person's). The Stop notes below are history, cleared by the G10 restarts. Nothing was committed.
+## pr-feedback-2 round (G10 restart at T019, 2026-12-18)
+
+Every task is now ticked. Nothing was committed (apply-feedback rule 4); the coordinator or a person commits.
+
+**Rulings applied**
+1. **CR-F042-04** written in `plan.md` (change requests). It covers exactly the three contract edits: `data-warehouse.openapi.yaml` (`interactionType` enum to pattern, commitment `status` enum, risk `escalatedOn` nullable) and `reporting-tool.openapi.yaml` (commitment `status`, `escalatedOn`). No other contract change. G3 is STALE for those two files and `plan.md`; the product owner re-approves at the code gate.
+2. **OI-F042-EXPORT (fail closed).** The F-006 role table is unchanged: the engager keeps `own-saved-view`, which exports nothing. `data/synthetic/wider-answer-key.ts` lost its two "engager" clauses and the push's table-level pre-check, then `npm run generate` rewrote `export-expectations.json` (and `answer-key.json`): `CT-WH-LOAD-OWN` for own-G now has 0 rows and `notExportableCount` 272; `CT-RP-PUSH-OWN-NARROWER` is `not_allowed`/`EXPORT-PARTIAL` with count **126** (was 125). T-EXP-02 (`wider-backends-export-logging.test.ts`) and the own-G count in T-RP-09 (`report-push.test.ts`) are real tests, no longer `it.skip`; three `wider-answer-key.test.ts` cases follow the key. **For the product owner:** if engagers should export their own commitments, that is a change to F-006's role table, made by its owner; this feature would then regenerate its key.
+3. **OI-F042-ESCALATEDTO (not decided).** The plan maps `escalatedTo` as a uuid with class general-personal (the stricter class); the canonical field holds `elt` or `board` (class general). The plan's mapping, the class and the mapping test's `KNOWN_DRIFT` entry are kept. It does not block T038.
+4. **T038**: full `npm test` is **not run** (coordinator gate suite at G5, WVR-E2E-01). Spectral and gitleaks are **not run** (a person's).
+
+**Observed this round**: `wider-answer-key`, `wider-backends-export-logging`, `report-push` (34 pass); `warehouse-load`, `wider-backends-blocked`, `warehouse-load-security` (16 pass); the other key readers and probe tests, 11 files (94 pass); `npm run lint`, `type-check`, `build` pass; `check_residency.py` and `check_graph_scopes.py` pass; `check_traceability.py --feature 042 --stage implement` passes. Browser smoke set: **not run**.
+
+**T038 NFR rows** (`nfr-verification-plan.md`): every row's tests are in the suites above or the earlier targeted runs in the G5 pack §4 (Observed there, not re-run in full this round). Not built here, with owner: NFR-INT-02 (live is out of scope; product owner), NFR-INT-11 (mocks are early warning; real product evidence later), NFR-INT-12 and SIM-CON-09 (certification before live), SIM-MCK-02 (F-011), SYN-SEED-06 (F-019), SYN-EXT-05 (when a product is named), NFR-AI-11 and NFR-AI-12 (no AI runs in the hub or a mock; WVR-002; the approver decides). The integration console sample calls of SC-011 are F-047's.
+
+**Plan documents updated (this round)**: `contracts/data-warehouse.openapi.yaml` and `contracts/reporting-tool.openapi.yaml` (the edits of the pr-feedback-1 round, now under CR-F042-04, named by this decision as plan documents the implementer was told to update); `plan.md` (CR-F042-04 added).
+
+## How to read this change (pr-feedback-1 round)
+Work was **partial** then (T019 and T038 open); both are now done, see above. The Stop notes below are history, cleared by the G10 restarts.
 
 Read in this order, then the older list further down:
 1. The shared guard `connectors/shared/wider-guard.ts` (limiter, retries, breaker) with `tests/unit/wider-backends-limits.test.ts`, then the three connectors (`connectors/data-warehouse/`, `reference-database/`, `reporting-tool/`, each with a `SPEC.md`), then `connectors/shared/export-row-rules.ts`.
@@ -162,8 +178,8 @@ No code changed. Verification failed in 9 files. Each failure traces to a block 
 9. **A test seam**: `backendExtras.referenceData` lets tests supply the reference-data gateway to the started backend.
 
 ### Open questions for a person
-- **A (engager export right):** the answer key says `own-G` may export their own commitment (key count 125); the base role table gives the engager `own-saved-view`, which exports none (the hub counts 126). T-EXP-02 and the own-G count in T-RP-09 are named `it.skip`; **T019 stays unticked**. Decide whether the key or the role table changes (F-006 owns the table).
-- **B (`escalatedTo`):** the plan maps it as `uuid` (class general-personal), but the canonical field is `elt|board` (general). The mapping tests hold it as `KNOWN_DRIFT`. Decide which is right.
+- **OI-F042-EXPORT (was A; answered by pr-feedback-2, fail closed):** the key now follows the F-006 role table (own-G exports nothing, count 126). Open for the product owner only if engagers should export their own commitments: a change to F-006's role table, made by its owner.
+- **OI-F042-ESCALATEDTO (was B; not decided):** the plan maps `escalatedTo` as `uuid` (class general-personal), but the canonical field is `elt|board` (general). The mapping tests hold it as `KNOWN_DRIFT`. For the product owner; it does not block T038.
 
 ### Plan documents updated (this round; G3 re-approval may be needed)
 - `specs/042-.../contracts/data-warehouse.openapi.yaml` (interactionType pattern, commitment status enum, risk `escalatedOn` nullable) and `reporting-tool.openapi.yaml` (commitment status, `escalatedOn`).

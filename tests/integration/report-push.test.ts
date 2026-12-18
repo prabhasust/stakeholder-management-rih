@@ -105,10 +105,9 @@ describe("T-RP-09 CT-RP-PUSH-OWN-NARROWER: a narrower export right never replace
     expect(captured.logs.filter((entry) => entry.outcome === "EXPORT-PARTIAL")).toHaveLength(1);
   });
 
-  // OPEN QUESTION A (implementation-notes.md, "Engager export right"): the key counts 125, which treats own-G's one commitment as
-  // exportable ("own"); the base role table gives an engager `own-saved-view`, which exports none, so the hub counts 126. Two approved
-  // sources disagree, so a person decides (G02). Held as a named skip with the key's number, not changed to match the code.
-  it.skip("counts the key's notExportableInAudienceCount for own-G", async () => {
+  // Fail closed (pr-feedback-2 ruling 2, OI-F042-EXPORT): the engager keeps `own-saved-view`, which exports nothing, so the key
+  // counts all 126 of the audience's rows as not exportable for own-G.
+  it("counts the key's notExportableInAudienceCount for own-G", async () => {
     const expected = pushExpectation("CT-RP-PUSH-OWN-NARROWER", "own-G");
     await fullPush("PUSH-BEFORE-OWN-COUNT");
     const { gateway, userFor, captured } = reportPushes(system);

@@ -1,32 +1,39 @@
 # Independent review: pr gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 4
+Blocking findings: 0
 
-Reviewed against E06 and the tasks of `tasks.md`. Gates before pr: G4 relied on its approval record (stale-by-`tasks.md` is expected here and is listed for the person). I did not run the build, lint, type check, scan or tests in this pass: the findings below come from reading the diff and the output, so they are **Observed** (files and counts) not run results.
+Reviewed against E06 and `tasks.md`. Relied on the G4 approval record (G4 stale by `tasks.md` is expected here). The pass-1 review was written when only T001 to T007, T035 and T039 were built; the branch has moved on, so each pass-1 finding is re-checked below.
+
+## Earlier findings (pass 1)
+- Tasks open (about 30): **fixed.** `tasks.md` has no open `- [ ]` box now; T019 and T038 were the last two and are ticked in the working tree (uncommitted).
+- No connectors, mocks or gateways: **fixed.** `connectors/data-warehouse`, `connectors/reference-database`, `connectors/reporting-tool`, the three mocks under `mocks/`, `services/bff/src/exports/warehouse-load-gateway.ts` and `report-push-gateway.ts` exist (Observed by listing).
+- Seeds below the specified count (T008): **fixed on the evidence I ran.** `tests/unit/wider-backend-seeds.test.ts` and `tests/unit/wider-answer-key.test.ts` pass. I did not count the 60 projects and 240 sites by hand; I rely on that test, which counts through the answer-key helper.
+- No tests: **fixed.** Test files exist for the warehouse load, connector, mapping, row rules, reference read, report push and mocks.
 
 ## First item: files the person must know about
-- G3 plan documents, `tasks.md` and `implementation-notes.md` changed on the branch; expected stale G3/G4 per the pr-gate rules. The person re-approves them at this gate.
-- Cross-feature edits allowed by the coordinator decision (`review/coordinator-g10-decision.md`): `specs/006-access-model/contracts/access-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json`, `specs/009-joiners-movers-and-leavers/contracts/directory-change-records.schema.json` (`packVersion` const), and `specs/048-local-data-pack-at/contracts/local-pack.schema.json` (`reference-row` kind). Owners accept at merge.
-- Many earlier-feature answer keys, generation logs and seeds under `data/synthetic/` changed with the pack bump (T035).
+- G3 stale is expected for plan documents the tasks or the coordinator told the implementer to update: `plan.md` (CR-F042-04) and, per ruling 1, `contracts/data-warehouse.openapi.yaml` and `contracts/reporting-tool.openapi.yaml`. The person re-approves G3 at this gate.
+- G4 stale: `tasks.md` is changed (ticks only in the working diff; I saw no other change).
+- Cross-feature schema edits allowed by `review/coordinator-g10-decision.md`: F-006, F-009 and F-048 contracts (one-line changes). Owners accept at merge.
+- Pack bump (packVersion 2.32.0, GEN-035, GEN-009-R25) touches many earlier answer keys and seeds under `data/synthetic/`. Not renumbered, by ruling 6.
+- The round-2 changes are uncommitted in the working tree: `data/synthetic/answer-key/*`, `wider-answer-key.ts`, three test files, `G5-pack.md`, `implementation-notes.md`, `plan.md`, `tasks.md`. They need committing, one task per commit (ruling 5).
 
 ## Blocking
-- `specs/042-data-warehouse-database-and/tasks.md` (lines 77 to 126 and on): only T001 to T007, T035 and T039 are ticked. T008 to T034 and T036 to T038 are open, about 30 tasks. The branch holds the setup, the pack bump and the T007 tests, and not the feature. Approving it would approve a feature that is not built. Fix: build the open tasks in order, test first, then return to this gate. (The coordinator decision already says the rework round builds them.)
-- `connectors/`, `mocks/`, `services/bff/src/exports/` (Observed by listing): there is no `connectors/data-warehouse`, `connectors/reference-database`, `connectors/reporting-tool`, no `mocks/data-warehouse`, `mocks/reference-database`, `mocks/reporting-tool`, no `warehouse-load-gateway.ts`, no `reference-data` gateway or route, and no report push. FR-001 to FR-013, FR-023 to FR-025 and the CON-24, CON-25 and CON-26 specifications have no code. Fix: T011 to T034.
-- `data/synthetic/reference-rows.ts` and `data/synthetic/seeds/sys-016.json`, `sys-025.json`, `sys-026.json`: T008 asks for 60 projects and 240 sites (with at least 15 Retail-facing only, 15 Sensitive, 10 retired, plus fault fixtures and plants). `reference-rows.ts` is 103 lines, and the three seeds differ from the base only by the `packVersion` bump. `sys-025.json` holds exactly two records, both `FAULT-SYS-025-*` fixtures, and no reference row. The count in the specification is not met (2 against 300 for the database seed). T008 is correctly unticked, and the work is partial. Fix: finish T008, generate and count the output against the 60/240 and class minimums, and compare generation ids with T035's review records as the task says.
-- `tests/` (Observed): no test file exists for the warehouse, reference or report push (`tests/integration/warehouse-*`, `reference-read*`, `report-push*`, `database-mock*` are absent), and T009 (T-KEY-01 to 03) is not written. No requirement beyond the seed and pack groundwork has a failing-then-passing test. Fix: T009, T011, T013, T015, T017 and the rest, test first.
+None.
 
 ## Worth fixing
-- `tests/unit/wider-backend-seeds.test.ts`, `tests/helpers/answer-key-cases.ts`: T007 and T039 are ticked, but their tests can only be judged once T008 output exists. Check after T008 that they fail on a zero count and on a seed with the 60/240 missing.
-- Earlier-feature changes (`tests/integration/activity-pack.test.ts`, `tests/unit/capture-pack.test.ts`, `tests/integration/mock-seed-loader.test.ts`, `tests/unit/connector-readiness.test.ts`, `tests/unit/access-exports.test.ts`): the G5 pack must list each, with the reason, as the coordinator decision requires. The own-G commitment (109 to 110) is not yet seeded, so the expectations for it are not yet known.
-- `governance/stops/2026-12-18-F-042-*.md` are stop notes left by earlier runs; they are history and not a finding.
-- No G5 pack and no "How to read this change" note exist yet (E06 check 7). They follow the build.
+- Ruling 2 is applied consistently: `wider-answer-key.ts` drops the engager override, so own-G has no export right; `T-EXP-02` and `T-RP-09` are real tests (the `it.skip` is gone); `wider-answer-key.test.ts` expects `not-loaded` and 0 rows. In `wider-backends-export-logging.test.ts` the own-G test accepts either `success` or a `not_allowed`/`not_found` failure. It is looser than it should be: pin the one outcome the hub gives, so a change from refusal to an empty load fails the test. Stale comment lines above that test still say the case is "held as a named skip"; delete them.
+- The same test only checks the mock request count when the answer is a failure. Assert the count in both branches.
+- Confirm the G5 pack lists CR-F042-04, OI-F042-EXPORT and OI-F042-ESCALATEDTO and the A6 status block with each check Observed or `not run` (ruling 5). I did not re-read the whole pack.
+- Spectral, gitleaks and the full `npm test` are `not run` by decision (rulings 4); the coordinator runs the gate suite at G5.
 
 ## Checked and found sound
-- Protected files: no change to `AGENTS.md`, `CLAUDE.md`, `.github/**`, `.claude/**`, the constitution or the baseline (Observed in the file list). The `governance/approvals/**` and `governance/stops/**` files on the branch are driver and coordinator records.
-- The `packVersion` bump is limited to one line in each of the three named schemas, as the decision allows.
-- No connector set to `live` and no real data seen in the files I opened (`reference-rows.ts` is the only content file; only the first lines were read).
-- Not checked: build, lint, type check, scan, and the test run (`npx vitest run --changed`, smoke set). They were not run in this pass, so they are `not run`, not passing.
+- Observed this pass: `npm run type-check` and `npm run lint` finished with no errors. `npx vitest run` on `report-push`, `wider-backends-export-logging`, `wider-answer-key`, `wider-backend-seeds` and `warehouse-load`: 5 files, 62 tests passed. Build, scan, residency, graph-scopes and the smoke set: not run by me.
+- The contract edits match the written decision (enum to pattern, commitment status enum, nullable `escalatedOn`) and appear under CR-F042-04 in `plan.md`. No other contract change seen in the diff I read.
+- `escalatedTo` is left undecided, as ruling 3 says.
+- Real catalogue stays blocked (`OI-01`): tests assert `not_allowed` with 0 mock requests. No connector set to live. No secrets or real data seen in the diffs I read.
+- Protected files: no run change to `AGENTS.md`, `CLAUDE.md`, `.github/**`, `.claude/**`, the constitution or the baseline in what I looked at.
+- Tests count cases through the answer-key helper and fail on 0 (`expectRanAtLeastOne`), so they would fail if the behaviour or the seed were missing.
 
-Verdict: Not ready, 4 blocking. The build must continue from T008.
+Verdict: Ready for human decision. 0 blocking.

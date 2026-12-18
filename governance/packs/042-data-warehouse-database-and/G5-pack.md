@@ -1,6 +1,24 @@
 # G5 pack — 042-data-warehouse-database-and — prepared by agent for human review
 
-**Needs input.** Work is partial: every task is ticked except **T019** (open question A) and **T038** (closing; see section 4). Two questions need a person (section 5). Not "ready": the full `npm test` and the browser smoke set were not run (WVR-E2E-01 and the instruction for this round), and Spectral and gitleaks are `not run`.
+**Needs input.** Every task is ticked (T019 and T038 after pr-feedback-2). Two open items need the product owner (section 5): **OI-F042-EXPORT** and **OI-F042-ESCALATEDTO**. The G3 re-approval for **CR-F042-04** is also needed. Not "ready": the full `npm test` is **not run (coordinator gate suite at G5)**, the browser smoke set is not run, and Spectral and gitleaks are `not run` (a person's).
+
+**Change request CR-F042-04** (`plan.md`): `data-warehouse.openapi.yaml` (`interactionType` enum to pattern; commitment `status` enum open, in-progress, done, cancelled; risk `escalatedOn` nullable) and `reporting-tool.openapi.yaml` (commitment `status`, `escalatedOn`). No other contract change. Plan documents updated: those two contracts and `plan.md`; G3 STALE for them is expected, and the product owner re-approves G3 at the code gate. Pack numbering: 2.32.0, GEN-035 and GEN-009-R25 are held; the coordinator renumbers at merge-step if F-031 merges first.
+
+**This round (pr-feedback-2), Observed:** own-G fails closed. `export-expectations.json` was regenerated: `CT-WH-LOAD-OWN` has 0 rows (notExportableCount 272) and `CT-RP-PUSH-OWN-NARROWER` is `EXPORT-PARTIAL` with count 126. T-EXP-02 and T-RP-09's count are real tests (34 pass with the key tests); `warehouse-load`, `wider-backends-blocked`, `warehouse-load-security` 16 pass; 11 other key-reader files 94 pass; lint, type-check, build, residency, graph-scopes and traceability pass.
+
+```
+STATUS: done
+STAGE: implement (pr-feedback-2)  FEATURE: 042-data-warehouse-database-and
+CHANGED: data/synthetic/wider-answer-key.ts, data/synthetic/answer-key/*.json (regenerated), tests/integration/{wider-backends-export-logging,report-push}.test.ts, tests/unit/wider-answer-key.test.ts, specs/042-.../{plan,tasks,implementation-notes}.md, this pack
+TRACE: FR-001..004, FR-012, FR-019, NFR-SEC-D05, NFR-SEC-L01, FS-ACC-02 (T019); T038 closing
+CHECKS: build ✔ test ✔ (targeted only; full npm test not run (coordinator gate suite at G5)) lint ✔ typecheck ✔ scan not run (gitleaks, a person's) residency ✔ graph-scopes ✔; Spectral not run; browser smoke not run
+MODE: simulated
+DELEGATIONS: none
+ASSUMPTIONS: none new
+OPEN QUESTIONS: OI-F042-EXPORT; OI-F042-ESCALATEDTO
+INJECTION-SUSPECT: none
+NEXT HUMAN ACTION: product owner re-approves G3 (CR-F042-04) and answers the two open items; a person runs Spectral and gitleaks; coordinator runs the gate suite and commits
+```
 
 ## How to read this change
 
@@ -89,8 +107,8 @@ Earlier features' tests may gain F-042 ids and the counts that follow (DEC-F031-
 
 ## 5. Assumptions and open questions
 
-- **A (engager export right)** — owner: product owner with the F-006 owner. The key says own-G exports their own commitment (125 rows); the base role table gives the engager `own-saved-view`, which exports none (the hub counts 126). T-EXP-02 and the own-G count in T-RP-09 are named `it.skip`. **T019 stays unticked.** Decide whether the key or the role table changes.
-- **B (`escalatedTo`)** — owner: architect. The plan maps it as `uuid` (general-personal); the canonical field is `elt|board` (general). Held as `KNOWN_DRIFT` in the mapping tests.
+- **OI-F042-EXPORT** — owner: product owner (F-006's owner for the table). Decided fail closed by pr-feedback-2: the engager keeps `own-saved-view`, which exports nothing; own-G gets no export; the count is 126. If engagers should export their own commitments, that is a change to F-006's role table, made by its owner.
+- **OI-F042-ESCALATEDTO** — owner: product owner. The plan maps `escalatedTo` as a uuid with class general-personal (the stricter class); the canonical field holds `elt` or `board` (class general). Not decided: the mapping, the class and the `KNOWN_DRIFT` entry are kept. It does not block T038.
 - Deviations for acceptance (full list in the notes): the guard is shared; the load and push have no web route; probe doors run in `npm run probe` only when a started system is supplied; "the direct-call proxy refuses" part of T-DIR-01 is not tested; T-PAR-01 is `not run, no sandbox`; the push refusal audit entry carries `recordCount 0`.
 - **Test-first lapses** (recorded honestly): the guard, the CON-26 sandbox settings and the probe module were written before their tests; mutation runs were made afterwards.
 - Hand-offs: OI-01 classes and locations, OI-03 identity, Spectral lint, pack review records, and the nine proposed glossary terms (Warehouse load, Warehouse row, Reference row, Named query, Report audience, Report, Report row, Mock seed, Answer-key entry) for the product owner to add to the glossary (no task edits it). Pack number 2.32.0 may clash with F-030 and F-031; the second to merge renumbers.
