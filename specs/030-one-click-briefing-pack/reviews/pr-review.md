@@ -1,40 +1,40 @@
 # Independent review: pr gate
 
-Pass: 4
+Pass: 5
 
-Blocking findings: 1
+Blocking findings: 4
 
-Gate state: I did not run the G5 check (it is the gate under review). Expected for the person to re-approve: G3 STALE for `quickstart.md`, `contracts/briefing-bff.openapi.yaml` (now also carries the `x-srih-role-lens` markers), `docs/architecture/architecture.md` and F-017's `outlook-calendar-graph.openapi.yaml`; G4 STALE because `tasks.md` changed by more than ticks. Nothing is committed: I reviewed the working tree against the last commit (the merge `cecaa8ad`).
+Gate state: I did not run the G5 check (it is the gate under review). Expected for the person to re-approve: G3 STALE for `quickstart.md`, `contracts/briefing-bff.openapi.yaml`, `docs/architecture/architecture.md` and F-017's `outlook-calendar-graph.openapi.yaml`; G4 STALE because `tasks.md` changed by more than ticks. Nothing is committed; I reviewed the working tree against the last commit. In this pass I read the diff and the notes and did not re-run tests, build, lint, type check or scan (**not run**).
 
-## Earlier findings (pass 3 and feedback 3)
+## Earlier findings (pass 4 and feedback 4)
 | Finding | Status |
 |---|---|
-| Ruling 1: earlier features unchanged | **Mostly fixed.** The briefing rows are left out of a started records mock unless asked (`briefingRows`, `mocks/record-store/server.ts`, `briefing-rows.ts`, `tests/helpers/started-system.ts`); no earlier test, answer key or budget edited. The reports seed and key are derived without them (`generate-pack.ts`). **Not fixed:** `local-pack.test.ts` (see Blocking 1). |
-| Ruling 2: role lens | **Fixed.** Six `x-srih-role-lens` markers with reasons in the contract; notes list them for the owner. Notes say the four role-lens files pass (not re-run by me). |
-| Ruling 3: reminder job | **Fixed by the same change** (notes: `commitment-served` passes). Not re-run by me. |
-| Ruling 4: secret value | **Fixed.** `briefing-meetings.test.ts:29` uses `test-event-not-real`. gitleaks not run (notes). |
-| Ruling 5: first load | **Fixed** per notes: 178,067 of 180,000 bytes. Not re-run by me. |
-| Ruling 6: `test-results/` restored | **Not fixed**, and the notes say it is (see Worth fixing 1). Comment fixes in `briefing-history.test.ts` and `briefing-generate.test.ts`: **fixed**. T-AI-02 unit-only statement: in the pack per the notes. |
-| Ruling 8: commits | Not made; listed for close-out, as ruled. |
+| Pass 4 Blocking 1: `local-pack.test.ts` red (`BRF-CAL-01` to `-04`, +3 to +5 days vs F-048 maximum 0) | **Not fixed.** Left red on purpose per feedback 4 ruling 3; the owner has not decided (OI-F030-LOCAL-PACK). Still blocking, see Blocking 4. |
+| Feedback 4 ruling 1: remove `briefingRows` switch | **Fixed.** Option, `briefing-rows.ts`, the env switch and the file-name default are gone from `server.ts`, `system-definition.ts`, `start-local.ts`, `started-system.ts`, `register-store-harness.ts` (Observed in the diff). |
+| Ruling 1: DEC-F031-PACK-01 keys and guard | **Partly fixed.** Keys regenerated, guard added with 28 base copies. Guard has weaknesses, see Blocking 2. |
+| Ruling 2: every security sweep passes with F-030's records, each run alone | **Not fixed**, see Blocking 1. |
+| Ruling 4: restore `test-results/` and `replies.json` | **Not fixed**, see Worth fixing 1. |
+| Ruling 5: run each file alone, then together | **Not fixed**: five named files never ran; none ran together (notes). |
+| Pass 4 worth fixing 2 (`role-lens-call-budget` 13 vs 10; `sim_mck_05`) | Coordinator reports `role-lens-call-budget` fails on the base too; `record-store-interactions` passes alone. Not F-030's. Closed. |
 
 ## Blocking
-- `tests/contract/local-pack.test.ts:18`: **Observed (my run):** fails with four `$.items[566x].dateOffsetDays: above 0` errors. The file passes on the base (notes; feedback 3), so F-030's four calendar events (`BRF-CAL-01` to `-04`, `data/synthetic/briefing-items.ts:86-90`, offset +3 to +5) break an earlier feature's contract test. The notes say the spec (FR-030, US2 scenario 3: "3 days after T") and F-048's schema (`dateOffsetDays` max 0) conflict, and that the author rightly did not choose (A4 rule 4). That leaves a person's decision undecided while the branch has a red earlier-feature test. Ruling 1 forbids moving earlier features' results. Fix: the owner picks option a (raise `dateOffsetDays` maximum in F-048's schema; the author recommends it), b or c from `implementation-notes.md` round 3, and the code and schema follow. Until then the gate suite cannot go green.
+- `specs/030-one-click-briefing-pack/implementation-notes.md` "PR feedback round 4" and `governance/packs/030-one-click-briefing-pack/G5-pack.md:1-5`: ruling 2 asks for security sweeps to pass with F-030's records present. Per the author's own notes: `access-canary-sweep` timed out (600 s), `reports-export-ring-fence` did not finish in 500 s, `risk-ring-fence` `fs_acc_03` fails (5 s timeout), and `access-probe-accountability`, `reports-ring-fence` and `reports-live-recheck` have no result. Seven of the nine sweeps required therefore have no passing evidence. The checks that prove no briefing record leaks through an earlier door are exactly the ones without results. Nothing may be called ready on "no leak seen". Fix: run each of the nine alone with enough time and record pass or fail. If the slowness comes from F-030's volume rows (the notes infer about 25 s per user over 44 users), reduce the volume or have the owner set the limits. Do not skip the sweeps and do not weaken a test.
+- `data/synthetic/generate-pack.ts` is slower, and earlier tests time out: the fix-failures notes record `framework-answer-key` `fr_040` and `fr_041` at 5 s, which the notes attribute to F-030's larger build. These are earlier features' tests that passed on the base and now fail because of this branch. Fix: bring F-030's volume back to a size that keeps earlier tests inside their limits, or get a written owner decision to raise a named limit. Unaccepted red earlier tests block a merge.
+- `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts:57-63` (the `pageIsFull` allowance) and `:35-37`: DEC-F031-PACK-01 says no earlier record is removed. The guard lets earlier rows drop off the end of any list whenever the list keeps its length. The author flags this as their own allowance. It also accepts any changed number (`:34`) and any `sha256` change (`:36`). So an earlier answer could change to a different value and the guard would still pass. In addition, `BRIEFING_ID` (`:12-14`) matches any briefing user's id inside any text, so an added element that merely mentions one passes. The guard is the control that proves earlier keys moved only as ruled. Fix: remove the truncation allowance, or have the owner approve it in writing for named lists (the 25-row board column). Restrict allowed number changes to named count fields. Add a guard self-test for each of: truncated list, changed number outside a count field, and an element that only mentions a briefing user.
+- `tests/contract/local-pack.test.ts:18` / `data/synthetic/briefing-items.ts:86-90`: the earlier-feature contract test is red and the owner's decision (option a, b or c in `implementation-notes.md` round 3) is still open. This is a person's decision; the branch cannot go green until it is made. Fix: owner decides; the schema (F-048) or dates follow.
 
 ## Worth fixing
-1. `test-results/interaction-store-calls.json` (40 lines) and `test-results/register-duplicate-timing.json` (84 lines) are still modified in the working tree (Observed: `git status`). The notes (ruling 6) say `test-results/` has no change. That claim is wrong. Likewise `tests/fixtures/briefing-web/replies.json` is modified (280 lines of run output; the notes ask a person to restore it). Fix: `git checkout HEAD -- test-results/ tests/fixtures/briefing-web/replies.json` before commit. Ruling 6 and 9: no run output committed.
-2. `tests/system/role-lens-call-budget.test.ts:165`: **Observed:** confirmInteraction makes 13 store calls against a budget of 10. Not shown to be F-030's: it is not a briefing file, so the briefing rows should be off, and F-030 changed no service code. The notes say it was not compared with the base. The coordinator must run it on the base; do not raise the budget. Same for `record-store-interactions` (two 30 s timeouts, cause not found), which this round's `register-store-harness.ts` change touches.
-3. `openapi.yaml` gained markers that claim `generateBriefing` and `exportBriefing` are `not-a-list` and that F-015's lens does not apply. The notes mark them "owner to confirm". Ruling 2 allows the marker only where the lens cannot apply. The person should confirm those two reasons at G5.
-4. Tests first for the AI suites (mutation check instead of recorded failing runs), OI-F030-AI-WORDS (confirm, edit, remove replies cannot hold the AI words; a reload loses them) and DEC-F030-19 caps remain open for the owner by ruling. Not blocking.
-5. Shared files changed by the run for other owners: record-store mock (`server.ts`, `briefing-rows.ts`), `tests/helpers/started-system.ts` (it turns the rows on by the path "briefing" in the test file name, which is a naming convention that is easy to break by a rename), `tests/support/register-store-harness.ts`, `generate-pack.ts`. Their owners accept them at merge.
-6. Bundle margin is now 1,933 bytes (notes); `check_residency.py` still reports 12 unrecorded locations, not compared with the base.
-7. `tasks.md` T040 stray comma (pass 3 item 9) not looked at again; cosmetic.
+1. `test-results/interaction-store-calls.json` (40 lines) and `test-results/register-duplicate-timing.json` (84 lines) are modified in the working tree (Observed, `git status` at the start of this review). The notes say "show no change in `git status`", which is wrong. Fix: `git checkout HEAD -- test-results/` before commit, and correct the note. `tests/fixtures/briefing-web/replies.json` is no longer modified, so that part is fixed.
+2. F-030 changed its own volume data (`briefing-layout.ts:243-247`, `:290`: commitments due 600+ days out, risks rated 1x1, owner role links) so that earlier boards and registers list earlier rows first. That keeps earlier tests green, but it shapes the volume data to sort last instead of showing that the earlier ordering is unaffected. Confirm the volume still satisfies the spec's volume figures (FR-030 counts not re-counted by me this pass).
+3. The G5 pack opens with "Blocked" and the notes say ruling 2 is not met; the pack's check line is not in the A6 block form. Rewrite it with the A6 status block once the runs exist; build, lint, type check and scan are "not run" this round.
+4. Shared files changed for other owners (record-store mock, `started-system.ts`, `register-store-harness.ts`, `generate-pack.ts`) go back toward the base this round, which is good; owners still accept at merge. `check_residency.py` (12 unrecorded locations) and the bundle margin from pass 4 were not re-examined.
+5. Carried, not blocking: `generateBriefing` / `exportBriefing` `not-a-list` markers for the person to confirm; tests first for the AI suites; OI-F030-AI-WORDS; DEC-F030-19 caps; `tasks.md` T040 stray comma.
 
 ## Checked and found sound
-- Observed (my run): `npx vitest run tests/contract/local-pack.test.ts tests/system/role-lens-call-budget.test.ts`: 12 of 14 tests pass; the two failures are the ones above. I did not re-run the rest, build, lint, type-check, the browser specs or the full suite this pass; the pass-3 run of the AI, meetings, Graph and bundle files stands for code that did not change.
-- Diff size matches the notes: 18 modified files plus `mocks/record-store/briefing-rows.ts` and `pr-feedback-3.md`; no F-030 service code changed this round.
-- `briefing-items.ts` change is a comment only. `briefing-meetings.test.ts` change is the test id only; the assertion (same 404 for another user's and a missing event) is unchanged.
-- Human-owned files: nothing under `governance/` other than the G5 pack, nothing under `.github/`, `.gitleaks.toml`, `AGENTS.md` or `CLAUDE.md` is in the diff.
-- No credential-like value in the changed test file lines; fixtures hold synthetic data only.
+- The removal of the `briefingRows` switch is complete: no remaining references in the diff, and the earlier tests are no longer given a pack without F-030's records. No earlier test file was edited (diff touches only helpers and support).
+- No file under `governance/` other than the G5 pack, nothing under `.github/`, `AGENTS.md` or `CLAUDE.md` is in the diff.
+- The guard's own self-test covers removed, edited, reordered and added-without-id elements.
+- Fixtures hold synthetic data; no credential-like value seen in the changed files.
 
 ## Assumed defaults for the approver
 | Item | Default taken |
@@ -46,5 +46,6 @@ Gate state: I did not run the G5 check (it is the gate under review). Expected f
 | FR-012 wording | attributed to the signed-in user, written after their create right is checked (CR-F030-FR012) |
 | T023 export reads | not logged as reads; one export entry |
 | DEC-F030-19 caps | interim caps kept, owner decision open |
-| Briefing rows in started mocks | off unless the local system or a "briefing" test file asks (ruling 1) |
+| Briefing rows in every run | on, as in the pack (feedback 4 ruling 1) |
 | Role-lens markers | `not-a-list` / `no-six-type-records` with reasons, owner to confirm |
+| Guard allowance for a capped list losing earlier rows | author's own; owner to accept or refuse (see Blocking 3) |

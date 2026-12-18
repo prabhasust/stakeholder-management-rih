@@ -155,7 +155,7 @@ async function startRecordsMock(
   manager: MockRunManager,
   port: number,
 ): Promise<{ recordStore: StartedRecordStore; connection: StartedRecordsMock; close: () => Promise<void> }> {
-  const mock = createRecordStoreMock({ manager, briefingRows: true });
+  const mock = createRecordStoreMock({ manager });
   const run = mock.createRun("SEED-USER-004");
   const listening = await mock.listen(port);
   const seed = mock.seedSummary(run.runId);

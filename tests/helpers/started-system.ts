@@ -71,11 +71,6 @@ export interface SystemOptions {
    * simulated mode under the test harness.
    */
   calendarMatchingTestSwitch?: boolean;
-  /**
-   * F-030: whether the records run holds the briefing rows. Left out, it is on for a test file whose name holds "briefing" and off for
-   * every other, so an earlier feature's lists, feeds, totals and answer keys are those of the pack it was written against.
-   */
-  briefingRows?: boolean;
   /** F-019 T030: the assistant part's fault-test seams (connector settings, breaker clock, Retry-After, token). */
   assistantHarness?: AssistantHarness;
   /** F-027 T058: the reports part's fault-test seams (waits on the mock, connector limits). */
@@ -466,9 +461,6 @@ async function startWhenPortsAreFree(startOptions: StartOptions): Promise<Awaite
   return result;
 }
 
-/** F-030's own tests are the files with "briefing" in their name (the test file's path is read from vitest). */
-const isBriefingTestFile = (): boolean => /briefing/.test(expect.getState().testPath ?? "");
-
 /** Starts the whole system for a test. Rejects with a SystemStartFailed when it is refused or a part fails. */
 export async function startSystem(options: SystemOptions = {}): Promise<StartedSystem> {
   // The backend runs in this process and checks the harness marker in this process's environment before it mounts a
@@ -497,7 +489,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     reportsHarness: options.reportsHarness,
     saas: options.saas,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
-    env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1", SRIH_BRIEFING_ROWS: (options.briefingRows ?? isBriefingTestFile()) ? "on" : "off" },
+    env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1" },
   };
   const result = await startWhenPortsAreFree(startOptions);
   if (!result.ok) throw new SystemStartFailed(result.reason, result.failedPart);

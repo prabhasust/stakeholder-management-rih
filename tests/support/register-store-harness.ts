@@ -13,7 +13,6 @@ import { seededUsers } from "../../data/synthetic/seeded-users";
 import { startConnectorHarness, type ConnectorHarness } from "./records-connector-harness";
 import { loadRecordsSeed, type SeedRecord } from "./records-fixtures";
 import type { StartOptions } from "./records-mock-client";
-import { BRIEFING_ROW_ITEM_ID } from "../../mocks/record-store/briefing-rows";
 
 /** The seeded S&E lead alias, who may see every scope and level (data/synthetic/seeded-user-aliases.ts). */
 export const LEAD = "SEED-USER-004";
@@ -45,11 +44,10 @@ export function requestContextWith(requestIdentifier?: string): RequestContext {
 }
 
 /**
- * The seed rows of one Web API table, as the pack wrote them, without F-030's briefing rows: the records mock these tests start leaves
- * them out of a run (mocks/record-store/briefing-rows.ts), so the rows a test expects are the rows the mock holds.
+ * The seed rows of one Web API table, as the pack wrote them (F-030's briefing rows included, as in every run).
  */
 export function seedRowsOf(entitySet: string): SeedRecord[] {
-  return loadRecordsSeed().records.filter((record) => record.mockSeedForm["@srih.entitySet"] === entitySet && !BRIEFING_ROW_ITEM_ID.test(record.itemId));
+  return loadRecordsSeed().records.filter((record) => record.mockSeedForm["@srih.entitySet"] === entitySet);
 }
 
 /** One seed row as canonical fields (the connector's own mapping), so a test can copy a seeded record's values. */

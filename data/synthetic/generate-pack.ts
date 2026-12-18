@@ -693,9 +693,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   // F-027 (SYN-SEED-01): the reports seed is built from the records seed just derived, not from routed pack items. The
   // seed build rules SB-RPT-01 to SB-RPT-07 stop the build on any violation.
-  // F-030 (PR feedback 3, ruling 1): the reports seed and key are those of the pack before the briefing rows, so F-027's figures do not move.
-  const withoutBriefingRows = (seed: MockSeed): MockSeed => ({ ...seed, records: (seed.records ?? []).filter((record) => !/^PACK-[A-Z]+-3\d{4}$/.test((record as { itemId: string }).itemId)) });
-  const recordsSeedForReports = withoutBriefingRows(derivedSeeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed);
+  // F-030 (DEC-F031-PACK-01): the reports seed and key count the briefing rows too; the guard test proves that is the only change.
+  const recordsSeedForReports = derivedSeeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed;
   const reportsSeed = deriveReportsSeed({
     packId: pack.packId, packVersion: pack.packVersion, anchorT: config.calendarAnchorT,
     recordsSeed: recordsSeedForReports, users: access.seededHubUsers, canaries: placed.plants.canaries,
@@ -725,7 +724,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
   // F-027 (FR-045): the reports answer key, counted from the records seed with F-006's rule applied for each fixed viewer.
   const reportsKey = createReportsAnswerKey({
-    packVersion: pack.packVersion, anchorT: config.calendarAnchorT, users: access.seededHubUsers, recordsSeed: withoutBriefingRows(recordsSeed), reportsSeed, plants,
+    packVersion: pack.packVersion, anchorT: config.calendarAnchorT, users: access.seededHubUsers, recordsSeed, reportsSeed, plants,
   });
   const frameworkInputs: FrameworkAnswerKeyInputs = {
     packId: pack.packId,
@@ -798,9 +797,10 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-023 (FR-027): the risk answer key, from the risk plan and the risks earlier features seeded; written before the items.
   const riskKey = createRiskAnswerKey({
     packVersion: pack.packVersion, layout: riskLayout, users: access.seededHubUsers,
-    // F-026's six risks are in the register too, so the key lists them (F-026 added them to this key).
-    earlierRiskItems: [...hubItems, ...designSystemItems, ...accountabilityItems].filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_risks"),
-    earlierLinkItems: accountabilityItems.filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_links"),
+    // F-026's six risks are in the register too, so the key lists them (F-026 added them to this key). So are F-030's risks and the
+    // links that point at them (DEC-F031-PACK-01: an earlier key gains F-030's records).
+    earlierRiskItems: [...hubItems, ...designSystemItems, ...accountabilityItems, ...briefingItems].filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_risks"),
+    earlierLinkItems: [...accountabilityItems, ...briefingItems].filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_links"),
     hiddenFields: access.settings["access.hiddenFields"],
   });
   // F-021 (FR-033): the commitment answer key, from the commitment plan; written before the commitment items.
@@ -1167,9 +1167,16 @@ function createWritingAudit(items: readonly PackItem[], inventedNameItemIds: Rea
   });
   // F-040's records and messages hold structured fields only, as a flow run and F-041's SaaS events do.
   const structuredOnly: ReadonlyArray<PackItem["kind"]> = ["flow-run", "directory", "hub-event-record", "hub-event-message"];
-  const itemRecords = items.map((item, index) => structuredOnly.includes(item.kind) || isSaasEventItem(item)
-    ? record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
-    : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? "")));
+  // DEC-F031-PACK-01: an earlier item keeps the run number it had before F-030; F-030's items are numbered on their own from 30001.
+  const isBriefingItem = (item: PackItem) => /^PACK-[A-Z]+-3\d{4}$/.test(item.itemId) || item.itemId.startsWith("BRF-");
+  let earlierRuns = 0;
+  let briefingRuns = 30000;
+  const itemRecords = items.map((item) => {
+    const run = `WRITE-RUN-${String((isBriefingItem(item) ? briefingRuns++ : earlierRuns++) + 1).padStart(3, "0")}`;
+    return structuredOnly.includes(item.kind) || isSaasEventItem(item)
+      ? record(item.itemId, run, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
+      : record(item.itemId, run, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? ""));
+  });
   const fileRecords = STATIC_CONTENT_FILES.map((path, index) => record(path, `WRITE-RUN-STATIC-${String(index + 1).padStart(3, "0")}`, `F-048 static content file ${path}; invented names and procedural text only`, "static content file; see the file"));
   return [...itemRecords, ...fileRecords];
 }

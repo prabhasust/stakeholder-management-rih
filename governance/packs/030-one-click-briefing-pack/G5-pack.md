@@ -1,4 +1,8 @@
-Needs input
+Blocked
+
+# G5 pack — F-030 One-click Briefing Pack — PR feedback round 4 (partial)
+
+Round 4 (`pr-feedback-4.md`): the `briefingRows` switch is removed; DEC-F031-PACK-01 applied with a guard test (30 pass). Four sweeps pass alone; `risk-ring-fence` `fs_acc_03` and `access-canary-sweep` time out and `reports-export-ring-fence` did not finish (slowness, no leak seen); five named files and the 31 earlier files were not run. `local-pack` stays red (OI-F030-LOCAL-PACK: `BRF-CAL-01` to `-04` at +3 to +5 days, F-048 schema maximum 0). Details: `implementation-notes.md`, "PR feedback round 4". The round 3 block below is history where it mentions `briefingRows`.
 
 # G5 pack — F-030 One-click Briefing Pack — PR feedback round 3
 

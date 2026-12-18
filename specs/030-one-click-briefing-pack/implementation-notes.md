@@ -183,3 +183,39 @@ How to read this round: start at `mocks/record-store/server.ts` (the `briefingRo
   - `role-lens-call-budget.test.ts`: confirmInteraction 13 calls against a budget of 10; not attributed to F-030, needs a run on the base.
   - `record-store-interactions.test.ts`: two `sim_mck_05` fault cases time out at 30 s; cause not found, not compared with the base.
 - No code or test changed. Each fix needs a design decision (earlier features' contract or budget).
+
+## PR feedback round 4 (2026-12-18, Observed unless marked)
+
+Supersedes round 3 ruling 1 (the `briefingRows` switch is gone).
+
+### What changed
+- **Ruling 1.** Removed the `briefingRows` option and `mocks/record-store/briefing-rows.ts`; `started-system.ts`, `system-definition.ts`, `start-local.ts` and `register-store-harness.ts` no longer special-case F-030's rows. They are in every run.
+- **DEC-F031-PACK-01.** `data/synthetic/generate-pack.ts` no longer strips briefing rows from the reports seed/key. Earlier keys keep their earlier ids: reports seed rows and writing-audit run numbers count F-030 rows on their own from 30001; reports filter cases are chosen from earlier records only; the risk key lists F-030's risks and links. F-030's own volume data changed so earlier boards and registers list earlier rows first: volume commitments are due 600+ days after T, volume risks are rated 1x1, volume links use the Owner role. `npm run generate` re-run.
+- **Guard.** `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` compares every earlier answer key and the reports seed with a gzip copy of its base in `tests/fixtures/base-keys/`. It allows only F-030 ids added, numbers that changed, hashes and the pack version. All 30 tests pass. **Reviewer note:** one allowance is mine, not the ruling's: a list capped at a fixed length (a 25-row board column) may lose earlier rows from its end when F-030 rows join it. Owner to accept or refuse.
+- No earlier test was edited.
+
+### Results (this job)
+- Pass alone: guard, `access-ring-fencing-pack`, `activity-ring-fence`, `interaction-canary-sweep`.
+- `risk-ring-fence`: 5 of 6 pass; `fs_acc_03` times out at 5 s (about 5.0 to 5.2 s; the page of risks is larger now). Not a leak.
+- `access-canary-sweep`: the sweep test hit its 600 s limit (about 25 s per user over 44 users). Not a leak found; speed needs an owner decision.
+- `reports-export-ring-fence`: did not finish in 500 s alone.
+- **Not run:** `access-probe-accountability`, `reports-ring-fence`, `reports-live-recheck`, `record-store-interactions`, the other 31 files of round 3 with all rows present, and all of them together. Other earlier keys (commitment, relationship, activity, role lens) may need F-030's records added as the risk key did; unchecked.
+- `local-pack.test.ts` left red (ruling 3, OI-F030-LOCAL-PACK): `BRF-CAL-01` to `-04` have `dateOffsetDays` +3 to +5; F-048's schema allows at most 0.
+- build, lint, type check, scan: not run this round.
+
+## PR feedback round 4, continued run (2026-12-18, Observed)
+- Gate check: G3 STALE (`quickstart.md`, `contracts/briefing-bff.openapi.yaml`) and G4 STALE (`tasks.md`): the stale cases AGENTS.md allows; a person re-approves at G5.
+- Ran `access-probe-accountability` and `reports-ring-fence` one after the other (`--no-file-parallelism`). The command hit the 30-minute background limit and was stopped, with no result for either file. I did not restart it.
+- Not run this job: `reports-live-recheck`, `reports-export-ring-fence` (did not finish in 500 s in the earlier run), `access-canary-sweep` (hit its 600 s limit earlier), all nine files together, build, lint, type check, scan.
+- So ruling 2 is **not met**: only `access-ring-fencing-pack`, `activity-ring-fence`, `interaction-canary-sweep` (pass) and `risk-ring-fence` (5 of 6; `fs_acc_03` 5 s timeout) have results. No leak was found, but the sweeps that did not finish are not evidence either way.
+- Likely cause of the slowness, **Inferred**: F-030's volume records make every earlier sweep slower (about 25 s per user over 44 users in `access-canary-sweep`). Needs an owner decision on sweep time limits or on the volume of F-030's records; I did not change a test or a limit.
+- Ruling 4: `test-results/` and `tests/fixtures/briefing-web/replies.json` show no change in `git status`.
+- Ruling 3: `local-pack` stays red (OI-F030-LOCAL-PACK).
+
+## Fix-failures attempt 2 (2026-12-18, Observed)
+- `.sdd-verify/verify.log` is a full-suite log (about 114 failing tests, no summary line). Most failures are 5 s timeouts under full-suite load. The log reflects the tree before the round 4 changes were finished, so I did not trust it as current.
+- Re-ran alone: `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` (passes: earlier keys fr_027 / fr_032 cases are covered by it), `tests/unit/framework-answer-key.test.ts`, `tests/unit/framework-pack-items.test.ts`: 100 of 102 pass.
+- The two failures are 5 s timeouts, not wrong answers: `fr_040 visible: SEED-USER-001 ...` and `fr_041 is the current pack version` (it calls `builtLocalPack()`, which now builds F-030's larger volume). Same cause as the slow sweeps in round 4: F-030's volume rows make earlier tests slower.
+- Not changed. Raising the earlier tests' time limits, or reducing F-030's volume, is an owner decision (see round 4). I did not weaken any test.
+- Other recorded reds are unchanged: `local-pack` (OI-F030-LOCAL-PACK), `role-lens-call-budget` (13 vs 10 calls), `sim_mck_05` timeouts.
+- Not run: full `npm test` (WVR-E2E-01), build, lint, type check, scan.

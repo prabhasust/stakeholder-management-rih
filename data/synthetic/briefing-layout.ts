@@ -241,10 +241,10 @@ export function layoutBriefing(people: readonly RecordPerson[], plan: BriefingPl
   }, volume));
   interactions.push(...volumeInteractions);
   const volumeCommitments = Array.from({ length: volume.commitments }, (_, index) =>
-    commitmentOf(`vol-com-${index + 1}`, `Volume action ${String(index + 1).padStart(3, "0")}`, "open", index % 4 === 0 ? 3 + index : -(5 + index), volume));
+    commitmentOf(`vol-com-${index + 1}`, `Volume action ${String(index + 1).padStart(3, "0")}`, "open", -(600 + index), volume)); // due long after every earlier commitment, so a board column lists the earlier ones first (DEC-F031-PACK-01)
   commitments.push(...volumeCommitments);
   const volumeRisks = Array.from({ length: volume.risks }, (_, index) =>
-    riskOf(`vol-risk-${index + 1}`, `Volume risk ${String(index + 1).padStart(3, "0")}`, 1 + (index % 5), 1 + ((index * 2) % 5), "open", null, volume));
+    riskOf(`vol-risk-${index + 1}`, `Volume risk ${String(index + 1).padStart(3, "0")}`, 1, 1, "open", null, volume)); // the lowest rating, so a register lists the earlier risks first (DEC-F031-PACK-01)
   risks.push(...volumeRisks);
 
   const assessments = plan.assessments.map((planned): LaidAssessment => {
@@ -287,9 +287,10 @@ export function layoutBriefing(people: readonly RecordPerson[], plan: BriefingPl
   plan.interactions.forEach((planned, index) => planned.links.forEach((link) => linkTo(personOf(link.person), "interaction", interactions[index], link.role, "attendee")));
   for (const one of seriesLinks) linkTo(personOf(one.person), "interaction", one.interaction, one.role, "attendee");
   const volumePerson = personOf(volume.person);
-  for (const risk of volumeRisks) linkTo(volumePerson, "risk", risk, "policySetter", "mentioned");
-  for (const commitment of volumeCommitments) linkTo(volumePerson, "commitment", commitment, "policySetter", "mentioned");
-  for (const interaction of volumeInteractions) linkTo(volumePerson, "interaction", interaction, "policySetter", "attendee");
+  // The owner role: no earlier board view filters on it, so the volume rows do not crowd earlier rows out of a role-filtered board (DEC-F031-PACK-01).
+  for (const risk of volumeRisks) linkTo(volumePerson, "risk", risk, "owner", "mentioned");
+  for (const commitment of volumeCommitments) linkTo(volumePerson, "commitment", commitment, "owner", "mentioned");
+  for (const interaction of volumeInteractions) linkTo(volumePerson, "interaction", interaction, "owner", "attendee");
 
   // The meetings: the owner's calendar copy, and the address each invitee writes from.
   const meetings = plan.meetings.map((planned): LaidMeeting => {

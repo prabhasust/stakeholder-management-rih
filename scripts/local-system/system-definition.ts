@@ -321,8 +321,7 @@ const identityMock: SystemPart = {
 const recordStore: SystemPart = {
   name: "record-store",
   async start(context) {
-    // F-030: the briefing rows are in the run unless the start says SRIH_BRIEFING_ROWS=off (the test helper does, for earlier features' tests).
-    const mock = createRecordStoreMock({ manager: needed(context.manager, "Mock control"), briefingRows: context.env.SRIH_BRIEFING_ROWS !== "off" });
+    const mock = createRecordStoreMock({ manager: needed(context.manager, "Mock control") });
     const run = mock.createRun("SEED-USER-004");
     const listening = await mock.listen(context.ports.records);
     context.recordsMock = { baseUrl: listening.url, certificatePem: listening.certificatePem, run };
