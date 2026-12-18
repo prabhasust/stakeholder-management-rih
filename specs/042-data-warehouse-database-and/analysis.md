@@ -9,7 +9,7 @@ Gate check: **not run** in this revision. The earlier `PASSED` was for the plan 
 
 | ID | Status | Where it is fixed |
 |---|---|---|
-| D1 | Resolved | `tasks.md` L7 P10 rule, T039 (shared helper `tests/helpers/answer-key-cases.ts`), T009, T017, T019, T021, T023, T025, T027, T031; plan Constitution Check re-run against 1.6.0 (P10 row, new P21 row) |
+| D1 | Resolved | `tasks.md` L7 P10 rule, T039 (shared helper `tests/helpers/answer-key-cases.ts`, built before T007; tasks feedback 2 added T007, T011, T013, T015, T033 to the users), T009, T017, T019, T021, T023, T025, T027, T031; plan Constitution Check re-run against 1.6.0 (P10 row, new P21 row) |
 | D2 | Resolved | `own-G` commitment and eight-class item seeded through the generator (T008) with answer-key entries (T010); T009 exemption removed; T019, T027, T031 read them; `test-strategy.md` T-KEY-02, T-EXP-02, T-RP-09, T-DCF-01; data-model §8 |
 | C1 | Resolved | New rules are R17 (SYS-025), R18 (SYS-016), R19 (SYS-026); R1 to R16 untouched; plan, data-model, research, ADR-F042-04, T001, T007, T008 |
 | I1 | Resolved | T035 moved early (after T002); the "Proposal for G4" label removed; plan DEC-F042-01 unchanged |
