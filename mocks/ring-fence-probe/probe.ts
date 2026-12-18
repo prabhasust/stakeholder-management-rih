@@ -252,6 +252,8 @@ export interface RecordDoorRunOptions {
   certificate: Buffer;
   users: readonly string[];
   tokenFor: (user: string) => Promise<string>;
+  /** F-039: the Power App token the `app-` doors are asked with. */
+  powerAppTokenFor?: (user: string) => Promise<string>;
   targetsFor: (user: string) => readonly RecordDoorTarget[];
 }
 
@@ -300,7 +302,7 @@ function httpsCallOnce(backendUrl: string, certificate: Buffer | undefined) {
 /** Runs the record doors against the started backend over HTTPS. */
 export function runRecordDoorProbe(options: RecordDoorRunOptions): Promise<RecordDoorReport> {
   const send = httpsSender(options.backendUrl, options.certificate);
-  return probeRecordDoors({ send, users: options.users, tokenFor: options.tokenFor, targetsFor: options.targetsFor });
+  return probeRecordDoors({ send, users: options.users, tokenFor: options.tokenFor, powerAppTokenFor: options.powerAppTokenFor, targetsFor: options.targetsFor });
 }
 
 // ----- the assistant door (F-019 FR-034, T027) -----
@@ -410,7 +412,8 @@ export function writeRecordDoorReport(outputFolder: string, probeReportId: strin
 export interface RecordDoorPlan {
   backendUrl: string;
   certificatePath: string;
-  users: Array<{ user: string; token: string; targets: RecordDoorTarget[] }>;
+  /** `powerAppToken` (F-039): the same user as a Power App signs in; used only on the `app-` doors. */
+  users: Array<{ user: string; token: string; powerAppToken?: string; targets: RecordDoorTarget[] }>;
 }
 
 /** The run options of a plan file, or undefined when it cannot be read as a plan. */
@@ -424,6 +427,7 @@ function recordDoorsFromPlan(path: string): RecordDoorRunOptions | undefined {
       certificate: readFileSync(plan.certificatePath),
       users: plan.users.map((entry) => entry.user),
       tokenFor: async (user) => byUser.get(user)?.token ?? "",
+      powerAppTokenFor: async (user) => byUser.get(user)?.powerAppToken ?? "",
       targetsFor: (user) => byUser.get(user)?.targets ?? [],
     };
   } catch {

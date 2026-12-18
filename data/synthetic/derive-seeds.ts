@@ -8,6 +8,7 @@ import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type
 import { MESSAGING_TARGET, createMessagingFaultFixtures, deriveMessagingSeedRecords } from "./messaging-seed";
 import { derivePublicSourcesRecords, isPublicSourcesTarget } from "./public-sources-seed";
 import { SAAS_TARGET, saasSeedForms, type SaasForms } from "./saas-items";
+import { isF039Kind, type F039Kind } from "./f039-items";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
@@ -177,6 +178,7 @@ function withSeededFixtureOwner(records: MockSeedItem[]): MockSeedItem[] {
 }
 
 function deriveSeedItem(item: PackItem): MockSeedItem {
+  if (isF039Kind(item.kind)) return deriveF039SeedItem(item, item.kind);
   if (item.kind === "notes-page" || item.kind === "workbook") return deriveNotesWorkbookSeedItem(item);
   if (item.kind === "flow-run") return deriveFlowSeedItem(item);
   if (item.kind === "directory") return deriveDirectorySeedItem(item);
@@ -194,6 +196,25 @@ function deriveSeedItem(item: PackItem): MockSeedItem {
     rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
     simulatedMarking: true,
     sentiment: item.sentiment ?? null,
+    dataClass: item.dataClass,
+  };
+}
+
+// F-039 (f039-seed.schema.json): a record names its kind and its own responsible person, which the generic record does not.
+function deriveF039SeedItem(item: PackItem, kind: F039Kind): MockSeedItem {
+  return {
+    itemId: item.itemId,
+    kind,
+    scope: item.scope,
+    sensitivity: item.sensitivity,
+    responsiblePersonId: item.responsiblePersonId ?? "MOCK-READONLY-PERSONA",
+    permittedViewers: item.permittedViewers,
+    dateOffset: item.dateOffsetDays,
+    realInterfaceForm: item.realInterfaceForm,
+    mockSeedForm: item.mockSeedForm,
+    rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
+    simulatedMarking: true,
+    sentiment: null,
     dataClass: item.dataClass,
   };
 }

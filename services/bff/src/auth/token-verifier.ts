@@ -37,6 +37,8 @@ export interface VerifiedClaims {
   groups?: string[];
   /** F-009: when the token was issued, in seconds since 1970. The gain rule compares it with the directory read. */
   iat?: number;
+  /** F-039 (ADR-F039-03): the client application the token was issued to. The caller-application rule classifies it. */
+  azp?: string;
 }
 
 /**

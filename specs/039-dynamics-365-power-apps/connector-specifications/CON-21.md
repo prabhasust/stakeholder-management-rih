@@ -88,7 +88,9 @@ As CON-19 §7, with these differences:
 
 ## 11. Operations
 
-- **Down**: the job run ends `unavailable` and nothing is lost. A person starts the job again; the next run hands on what was missed.
+- **Down**: the job's item stays `waiting` and nothing is lost: a read that stops part way returns what it read and records those identifiers, and a first page that fails is the failure itself. A person starts the job again; the next run hands on what was missed.
+- **Disabled** (no approved class or no recorded Australian location): the run ends `failed` with category `forbidden`, the job's own result says `refusedBecause: location_not_approved`, no call is made, and `health()` gives `{unknown, disabled}`. The run history has no `refused` outcome for this: that outcome is F-012's, for a trigger the service refused.
+- **No schedule**: the job's schedule is a first time in the year 2999, so it is never due. It is started by the `test-runner` caller or the job-control route.
 - The handed-on store is in memory in this build (DEC-F039-07). A restart forgets it, so a later run would hand on everything again. A hosted store is decided before any hosted run.
 
 ## 12. Certification checklist

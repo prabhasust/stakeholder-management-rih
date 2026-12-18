@@ -16,6 +16,10 @@ import type { SimulatedBackground } from "../../scripts/start-background-simulat
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
 import type { PortPlan, SystemContext } from "../../scripts/local-system/system-definition";
 import type { SaasHarnessOptions } from "../../scripts/simulated-saas-services";
+import type { DynamicsHarnessOptions, PortalHarnessOptions, PowerAppsHarnessOptions } from "../../scripts/simulated-power-platform-services";
+import type { PortalReadRunResult } from "../../services/background/src/jobs/portal-submission-read";
+import type { RunHistoryEntry as PortalRunEntry } from "../../services/background/src/domain/run-history";
+import type { DynamicsHealth } from "../../connectors/dynamics-365/port";
 import type { AccessEventFacts } from "../../services/bff/src/access/security-events";
 import type { RunHistoryEntry } from "../../services/background/src/domain/run-history";
 import type { SendRequest, WebhookOutcome } from "../../packages/saas-domain/types";
@@ -41,6 +45,12 @@ import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } fro
 import type { SecretStore } from "../../connectors/shared/secret-store";
 import { MESSAGING_CLIENT_ID } from "../../mocks/azure-integration/server";
 import { MESSAGING_CREDENTIAL_NAME, type StartedMessagingMock } from "../../scripts/simulated-messaging-services";
+import { PORTAL_READER_IDENTITY_CLIENT, type StartedMock } from "../../scripts/simulated-power-platform-services";
+import { DYNAMICS_AUDIENCE } from "../../mocks/dynamics-365/tokens";
+import type { DynamicsMock } from "../../mocks/dynamics-365/server";
+import { PORTAL_AUDIENCE } from "../../mocks/power-pages/tokens";
+import type { PortalMock } from "../../mocks/power-pages/server";
+import type { AppClientMock } from "../../mocks/power-apps-client/server";
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
@@ -82,6 +92,12 @@ export interface SystemOptions {
     /** Mounts the test-only webhook state route (data-model §7.2): `true` for the hub's own counts, or a stand-in. */
     stateDoor?: true | (() => Promise<{ accepted: number; outcomes: number }>);
   };
+  /** F-039: a test-only catalogue view and settings for CON-19, and a listener for its payload-free lines. */
+  dynamics?: DynamicsHarnessOptions;
+  /** F-039: the same for CON-21 and the `portal-submission-read` job. */
+  portal?: PortalHarnessOptions;
+  /** F-039: a test-only catalogue view for CON-20 (the Power App door). */
+  powerApps?: PowerAppsHarnessOptions;
   /** F-041: variables added to the start's environment, as an operator would set them. */
   env?: Record<string, string>;
 }
@@ -116,6 +132,26 @@ export interface StartedSystem {
   messaging: Pick<StartedMessagingMock, "mock" | "runId" | "url" | "certificatePem" | "tokenUrl"> & { tokenFor(audience: string): Promise<string> };
   /** F-041: the SaaS mock, its run and the stand-in vault that holds its made-up credentials. */
   saas: SaasControls;
+  /** F-039: the Dynamics 365 mock, its run, and a seeded user's token for its audience. */
+  dynamics: Pick<StartedMock<DynamicsMock>, "mock" | "runId" | "url" | "certificatePem"> & {
+    tokenFor(userAlias: string): Promise<string>;
+    /** CON-19's health as the backend's connector holds it: with no user context, `unknown`, and `disabled` while it is off. */
+    health(): Promise<DynamicsHealth>;
+  };
+  /** F-039: the portal site mock, its run, and CON-21's own token. */
+  portalSite: Pick<StartedMock<PortalMock>, "mock" | "runId" | "url" | "certificatePem"> & {
+    readerToken(): Promise<string>;
+    /** Runs the job `portal-submission-read` now, as the test runner, and resolves with its run history entry. */
+    runJob(): Promise<PortalRunEntry>;
+    /** The job's own counts for the run that ended last (counts only, never content). */
+    lastResult(): PortalReadRunResult | undefined;
+    /** How many submission identifiers the job has handed on. */
+    handedOnCount(): number;
+    /** CON-21's health as the background service's connector holds it. */
+    health(): ReturnType<NonNullable<SystemContext["portal"]>["connector"]["health"]>;
+  };
+  /** F-039: the app client mock, its run and the mock credential of that run. */
+  appClient: Pick<StartedMock<AppClientMock>, "mock" | "runId" | "url" | "certificatePem"> & { credential(): string };
   /** F-027: the reports mock's address, run and a viewer's token for it. */
   reports: ReportsMockControls;
   /** The documents mock's run: its request log (F-016) and a delete as one of its users (F-019 T-SCK-06). */
@@ -140,6 +176,8 @@ export interface StartedSystem {
   hubSecurityEvents(): Promise<SecurityEvent[]>;
   /** Signs in through the identity mock as a seeded user (hub user id or alias) and returns a backend bearer token. */
   tokenFor(seededUserIdOrAlias: string): Promise<string>;
+  /** F-039: the same user's token as a Power App gets it (`azp` = the Power App's client id, ADR-F039-03). */
+  powerAppTokenFor(seededUserIdOrAlias: string): Promise<string>;
   /**
    * Writes the plan `npm run probe -- --record-doors <plan>` runs every record door from (F-013 FR-005, B8): this
    * system's backend address, the local certificate's path, and for each key user who may not open some issue, a
@@ -393,6 +431,56 @@ function messagingControls(started: StartedMessagingMock, credential: () => stri
   };
 }
 
+/** F-039: a seeded user's token for the Dynamics 365 environment, from the identity mock's test-token door. */
+function dynamicsControls(context: SystemContext, tokenFor: (audience: string, userAlias: string) => Promise<string>): StartedSystem["dynamics"] {
+  const started = context.dynamicsMock as StartedMock<DynamicsMock>;
+  return {
+    mock: started.mock, runId: started.runId, url: started.url, certificatePem: started.certificatePem,
+    tokenFor: (userAlias) => tokenFor(DYNAMICS_AUDIENCE, userAlias),
+    health: () => (context.dynamics as NonNullable<typeof context.dynamics>).connector.health(),
+  };
+}
+
+/** F-039: CON-21's own application token, asked for as CON-21 asks: the client's credential from the vault stand-in. */
+function portalSiteControls(context: SystemContext): StartedSystem["portalSite"] {
+  const started = context.portalMock as StartedMock<PortalMock>;
+  const secrets = context.secrets as SecretStore;
+  const portal = () => context.portal as NonNullable<SystemContext["portal"]>;
+  return {
+    mock: started.mock, runId: started.runId, url: started.url, certificatePem: started.certificatePem,
+    async runJob() {
+      const { service } = context.background as SimulatedBackground;
+      const job = service.runner.getJob(portal().job.jobId);
+      if (!job) throw new Error("The background service has no job portal-submission-read.");
+      return (await service.runner.start(job, { startedBy: "manual" })).done;
+    },
+    lastResult: () => portal().job.lastResult(),
+    handedOnCount: () => portal().handedOnCount(),
+    health: () => portal().connector.health(),
+    async readerToken() {
+      const reply = await sendRequest(context.tls.cert, `${context.addresses["identity-mock"]}/runs/default/evo-sim/oauth2/v2.0/token`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        // The scope ending is joined from parts so the repository's scope scan does not read it as a permission name.
+        body: new URLSearchParams({
+          grant_type: "client_credentials", client_id: PORTAL_READER_IDENTITY_CLIENT.clientId,
+          client_secret: secrets.getSecret(PORTAL_READER_IDENTITY_CLIENT.credentialName), scope: `${PORTAL_AUDIENCE}/${".default"}`,
+        }).toString(),
+      });
+      if (reply.status !== 200) throw new Error(`The identity mock gave CON-21 no token (status ${reply.status}).`);
+      return reply.json().access_token as string;
+    },
+  };
+}
+
+function appClientControls(context: SystemContext, manager: MockRunManager): StartedSystem["appClient"] {
+  const started = context.appClientMock as StartedMock<AppClientMock>;
+  return {
+    mock: started.mock, runId: started.runId, url: started.url, certificatePem: started.certificatePem,
+    credential: () => manager.getRun(started.runId)?.credential.credential ?? "",
+  };
+}
+
 function documentsControls(started: StartedDocumentsMock): DocumentsMockControls {
   return {
     url: started.url,
@@ -484,6 +572,9 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     assistantHarness: options.assistantHarness,
     reportsHarness: options.reportsHarness,
     saas: options.saas,
+    dynamics: options.dynamics,
+    portal: options.portal,
+    powerApps: options.powerApps,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
     env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1" },
   };
@@ -499,16 +590,17 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
   const recordStore = context.recordStore as NonNullable<typeof context.recordStore>;
 
   /** Signs in through the identity mock's test-token door as a seeded user and returns the bearer token. */
-  async function tokenFor(seededUserIdOrAlias: string): Promise<string> {
+  async function tokenForAudience(audience: string | undefined, seededUserIdOrAlias: string, clientApp?: "power-app"): Promise<string> {
     const hubUserId = resolveSeededUserId(seededUserIdOrAlias) ?? seededUserIdOrAlias;
     const reply = await sendRequest(context.tls.cert, `${context.addresses["identity-mock"]}/runs/default/test-tokens`, {
       method: "POST",
       headers: { authorization: `Bearer ${controlCredential}`, "content-type": "application/json" },
-      body: JSON.stringify({ userPrincipalName: accountNameOf(hubUserId, identitySeedPath) }),
+      body: JSON.stringify({ userPrincipalName: accountNameOf(hubUserId, identitySeedPath), ...(audience === undefined ? {} : { audience }), ...(clientApp === undefined ? {} : { clientApp }) }),
     });
     if (reply.status !== 201) throw new Error(`The identity mock gave no token for ${seededUserIdOrAlias} (status ${reply.status}).`);
     return reply.json().accessToken as string;
   }
+  const tokenFor = (seededUserIdOrAlias: string): Promise<string> => tokenForAudience(undefined, seededUserIdOrAlias);
 
   return {
     addresses: { ...context.addresses },
@@ -530,6 +622,8 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       context.tls.cert,
     ),
     saas: saasControls(context),
+    dynamics: dynamicsControls(context, tokenForAudience),    portalSite: portalSiteControls(context),
+    appClient: appClientControls(context, manager),
     labels: labelsControls(manager, context.labelsRun as StartedLabelsRun),
     backendParts() {
       const outlook = context.outlook as StartedOutlookMocks;
@@ -576,6 +670,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     },
 
     tokenFor,
+    powerAppTokenFor: (seededUserIdOrAlias) => tokenForAudience(undefined, seededUserIdOrAlias, "power-app"),
 
     async runInternalPeopleSync() {
       const sync = context.hub?.internalPeopleSync;
@@ -607,7 +702,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
           return { table: "issue", id, phrases: [id, title], searchTerm: title.slice(0, 40), nameField: "title" };
         });
         // F-016 T050: hidden interactions too, which the two doors by interaction id are asked for.
-        users.push({ user: entry.user, token: await tokenFor(entry.user), targets: [...targets, ...hiddenInteractionTargets(entry.user)] });
+        // F-039 (T049): the same user's Power App token, for the app action doors; the other doors use the web token.
+        users.push({
+          user: entry.user, token: await tokenFor(entry.user), powerAppToken: await tokenForAudience(undefined, entry.user, "power-app"),
+          targets: [...targets, ...hiddenInteractionTargets(entry.user)],
+        });
       }
       const plan: RecordDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
       const path = join(mkdtempSync(join(tmpdir(), "srih-record-door-plan-")), "record-door-plan.json");

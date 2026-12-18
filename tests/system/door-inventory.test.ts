@@ -14,6 +14,7 @@ import { AI_CAPTURE_DOORS_NOT_BUILT } from "../support/ai-capture-doors";
 import { ACTIVITY_DOORS_NOT_BUILT } from "../support/activity-doors";
 import { COMMITMENT_DOORS_NOT_BUILT } from "../support/commitment-doors";
 import { MIGRATION_DOORS_NOT_BUILT } from "../support/migration-doors";
+import { F039_DOORS_NOT_BUILT, F039_DYNAMICS_DOORS_FAIL_CLOSED } from "../support/f039-doors";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
 
 let system: StartedSystem;
@@ -122,8 +123,13 @@ async function inventory(): Promise<{ checked: number; findings: Finding[] }> {
         || (contract.feature === "F-020" && AI_CAPTURE_DOORS_NOT_BUILT.includes(operationId))
         || (contract.feature === "F-033" && MIGRATION_DOORS_NOT_BUILT.includes(operationId))
         // F-035 doors are built one task at a time in the same way (tests/support/activity-doors.ts; activity-door-inventory.test.ts).
-        || (contract.feature === "F-035" && ACTIVITY_DOORS_NOT_BUILT.includes(operationId));
+        || (contract.feature === "F-035" && ACTIVITY_DOORS_NOT_BUILT.includes(operationId))
+        // F-039 doors answer 501 until T036 and T048 (tests/support/f039-doors.ts; f039-door-list.test.ts keeps the list honest).
+        || (contract.feature === "F-039" && F039_DOORS_NOT_BUILT.includes(operationId));
       if (reply.status === 501 && notBuiltYet) continue;
+      // F-039's four Dynamics doors answer 503 on purpose while OI-01 is open: no data class or Australian location is recorded
+      // for SYS-015, so CON-19 is off and refuses (DEC-F039-F042-FAIL-CLOSED). Only those four operations are let through.
+      if (reply.status === 503 && contract.feature === "F-039" && F039_DYNAMICS_DOORS_FAIL_CLOSED.includes(operationId)) continue;
       if (reply.status === 501) findings.push({ operation: name, status: 501, why: "not implemented" });
       else if (reply.status === 503) findings.push({ operation: name, status: 503, why: "unavailable with no fault set" });
       else if (reply.status === 404 && !isProblemBody) findings.push({ operation: name, status: 404, why: "no route on a declared path" });

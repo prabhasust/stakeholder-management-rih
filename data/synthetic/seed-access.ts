@@ -5,7 +5,7 @@ import type { Sensitivity } from "./types";
 export interface MockSeedItem {
   itemId: string;
   /** Present on flow-run items (content type 26) and the SYS-010 items (content types 25 and 27) only. */
-  kind?: "flow-run" | "audit-event" | "document-labels" | "document" | "hub-event-message";
+  kind?: "flow-run" | "audit-event" | "document-labels" | "document" | "hub-event-message" | "dynamics-account" | "dynamics-contact" | "power-app-call" | "portal-submission";
   /** Documents seed (SYS-004, F-007) items only: where the file sits, its parent record, its type, label and plant (data-model §6). */
   parentRecordId?: string;
   parentTable?: string;
@@ -102,7 +102,7 @@ const BUSINESS_ENTITY_SETS: ReadonlySet<string> = new Set([
   "srih_commitments", "srih_risks", "srih_documents", "srih_assessments",
 ]);
 const CONFIGURATION_ENTITY_SETS: ReadonlySet<string> = new Set(["srih_roles", "srih_settings", "srih_stakeholdergroups"]);
-const ROLES_THAT_VIEW_BUSINESS: ReadonlySet<string> = new Set(["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"]);
+export const ROLES_THAT_VIEW_BUSINESS: ReadonlySet<string> = new Set(["engager", "relationship_owner", "se_lead", "approver", "data_steward", "executive"]);
 
 /** The hub user ids of every seeded user who may see a record with this scope and sensitivity. */
 export function computePermittedViewers(scope: string, sensitivity: Sensitivity): string[] {

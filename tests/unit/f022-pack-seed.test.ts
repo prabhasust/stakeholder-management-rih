@@ -60,8 +60,8 @@ describe("T-PACK-04 allowed types and statuses at T", () => {
     }
   });
 
-  it("syn_chk_15 records the pack version in the seed (2.31.0)", () => {
-    expect(configuredPackVersion()).toBe("2.31.0");
+  it("syn_chk_15 records the pack version in the seed (2.31.0 at F-022, 2.32.0 since F-039)", () => {
+    expect(configuredPackVersion()).toBe("2.32.0");
   });
 });
 

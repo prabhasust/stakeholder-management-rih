@@ -30,6 +30,16 @@ export interface IdentityMockSettings {
    * with no role, so it can never read the directory. Absent: the mock does not know the client.
    */
   messagingClient?: { clientId: string; credentialName: string; audiences: string[] };
+  /**
+   * F-039 (ADR-F039-03): the client a Power App signs users in with. A test token may be issued to it (`clientApp: "power-app"`),
+   * and its `azp` is then this id. Absent: the mock does not know the client and refuses such a request.
+   */
+  powerAppClientId?: string;
+  /**
+   * F-039 (ADR-F039-02): CON-21's own service identity, for the portal audience only, with no role. Same mechanism as
+   * `messagingClient`. Absent: the mock does not know the client.
+   */
+  portalReaderClient?: { clientId: string; credentialName: string; audiences: string[] };
   /** F-009: the planned directory changes the engine intake may play. Absent: the pack's `sys-001-changes.json`. */
   changeRecordsPath?: string;
   /** Tests point the change records' review check at a temporary seeds folder and log. */

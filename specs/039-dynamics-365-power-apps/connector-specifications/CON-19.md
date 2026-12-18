@@ -47,7 +47,7 @@
 | Account and contact fields (data-model §3.1) | `public`, `general`, `general-personal` | No (read only) | Passed to the hub only when the catalogue approves the class |
 
 - Data classes the target may exchange (catalogue): **none** (`data_classes: []`). Every field is held back (FR-013).
-- Processing location of the target: **not recorded** (`<must be Australia>`). The connector is **disabled** in every mode until it is recorded (OI-01).
+- Processing location of the target: **not recorded** (`<must be Australia>`). Until it is recorded (OI-01) every call is refused before any request: `forbidden`, rule `location_not_approved`, and `health()` gives `{unknown, disabled}`. The BFF answers 503 `connector_disabled` (a connector set to `live`, or one with a setting missing, is off in the same way, rule `live_refused` or `setting_missing`). The catalogue is read on every call.
 
 ## 6. Limits and behaviour (test-only values; DEC-F039-11)
 

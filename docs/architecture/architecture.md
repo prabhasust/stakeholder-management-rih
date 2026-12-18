@@ -7855,9 +7855,9 @@ the reverse) is not supported: the parity test ties them.
 | `specs/022-issues-positions-and-message/plan.md` | plan stage | see G3 pack |
 | `specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 
-## 32. F-039 Dynamics 365, Power Apps and Power Pages connectors (proposal, plan stage)
+## 32. F-039 Dynamics 365, Power Apps and Power Pages connectors (built in simulated mode; awaiting G5)
 
-**Source:** `specs/039-dynamics-365-power-apps/` (spec approved at G2; plan, data model, contracts, ADR-F039-01 to ADR-F039-04). **Status:** Proposal for G3. Identifiers (operations, reasons, rules PAR, DYN, PRT, APC, settings `CON19_*`, `CON20_*`, `CON21_*`) are those of the F-039 data model. **Built fail-closed** (DEC-F039-F042-FAIL-CLOSED, 2026-12-18): with OI-01 open, CON-19 and CON-21 are disabled in every mode, and CON-20 replies hold no record content.
+**Source:** `specs/039-dynamics-365-power-apps/` (spec approved at G2; plan, data model, contracts, ADR-F039-01 to ADR-F039-04). **Status:** Built in simulated mode at the implement stage; the sequences below were checked against the code at T058. Identifiers (operations, reasons, rules PAR, DYN, PRT, APC, settings `CON19_*`, `CON20_*`, `CON21_*`) are those of the F-039 data model. **Built fail-closed** (DEC-F039-F042-FAIL-CLOSED, 2026-12-18): with OI-01 open, CON-19 and CON-21 are disabled in every mode, and CON-20 replies hold no record content.
 
 ### 32.1 Context (delta)
 
@@ -7947,7 +7947,7 @@ App client mock -> identity mock: test token for SEED-USER-001, clientApp power-
 App client mock -> BFF: GET /api/v1/app-actions/list-stakeholders?pageSize=25 (R)
 BFF -> BFF: token step; caller power-app (listed)               [not listed: 403 caller_not_allowed_on_route, logged, access.denied]
 BFF -> BFF: action offered?                                     [no: 403 action_not_offered, logged]
-BFF -> F-014 handler: listStakeholders as SEED-USER-001         [role lacks view: 403 not_allowed, same body as the web app, logged]
+BFF -> F-014 handler: listStakeholders as SEED-USER-001         [list: the web app's own refusal body, logged; one-record read by a user whose role lacks view: 403 not_allowed, logged role_refused (the web app answers 404 there); a record the user may not see: 404]
 F-014 handler -> CON-08 -> records mock: read as the user => cards (F-006 scope, sensitivity, masking)
 BFF -> CON-20 filterAppReply: PAR-01 (drop restricted or ring-fenced), PAR-02 (drop restricted and opinion fields), PAR-03, PAR-04,
                               PAR-05 (SYS-024 data_classes [] => no field passes), PAR-06
@@ -7971,7 +7971,7 @@ BFF -> Power App: 403 not_allowed; request.refused caller_not_allowed_on_route; 
 test-runner -> background service: start job portal-submission-read (request id R created here)
 job -> CON-21: readNewSubmissions(ctx with R, handedOn)
 CON-21 -> catalogue-entry: SYS-019 => no class, placeholder location => disabled (location_not_approved)
-CON-21 -> job: forbidden; 0 calls; the job run ends refused (location_not_approved); handedOn.count() = 0
+CON-21 -> job: forbidden; 0 calls; the job run ends failed with failureCategory forbidden (F-012's `refused` outcome is for trigger refusals; the reason location_not_approved is in the job's lastResult); handedOn.count() = 0
 
 Once OI-01 is recorded (or under the test-only view):
 CON-21 -> identity mock: client_credentials srih-sim-portal-reader => app token

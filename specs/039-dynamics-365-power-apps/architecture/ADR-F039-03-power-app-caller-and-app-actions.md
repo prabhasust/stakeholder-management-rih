@@ -23,6 +23,7 @@
   - The offered actions are a code constant: four F-014 reads (DEC-F039-06).
   - Each action runs the web app's own handler as the same user, then `filterAppReply` (PAR-01 to PAR-06), which reads the current settings and catalogue entry on every call.
   - The identity mock adds client `srih-sim-power-app` for user tokens. The F-004 contract goes from 1.1.0 to 1.2.0.
+  - **Built as (T058, PROPOSAL):** the check is on only when `BackendOptions.powerAppClientIds` is given, even empty; `startSystem()` always gives it, a backend built directly in a unit test does not. A one-record action by a user whose role lacks view answers 403 `not_allowed` (log reason `role_refused`), where the web app answers 404; a record the user may not see answers 404 in both.
 - **Consequences:**
   - **Security**: no wider access than the web app, and less (Q8). A repeat is decided again (P7). No reply is kept.
   - **Data**: today SYS-024 approves no class, so a reply holds no record content (`heldBack: no_class_approved`).

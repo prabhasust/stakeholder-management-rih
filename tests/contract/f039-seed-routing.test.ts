@@ -1,0 +1,98 @@
+// T-SEED-04, T-SEED-06, T-SEED-07 (F-039 FR-030, FR-033; SYN-CHK-15, SYN-CHK-18, SYN-SEED-05): every seed item comes from the
+// pack, the seeds are made by the script and not by hand, two builds agree, and no other seed changes.
+import "../support/offline-setup";
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { reconcileCatalogueSeeds } from "../../data/synthetic/reconcile-seeds";
+import { buildLocalPack } from "../../data/synthetic/generate-pack";
+import { F039_SEEDS, F039_SEEDS_BEFORE_FIXTURE, f039OtherSeedState } from "../helpers/f039-seed-fingerprints";
+import { builtLocalPack } from "../helpers/built-local-pack";
+import type { SeedState } from "../helpers/seed-fingerprints";
+
+const KINDS = ["dynamics-account", "dynamics-contact", "power-app-call", "portal-submission"];
+const built = builtLocalPack();
+const packItemIds = new Set(built.pack.items.map((item) => item.itemId));
+const seedRecordsOf = (name: string) =>
+  (JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")) as { records: Array<{ itemId: string; kind?: string; realInterfaceForm: Record<string, unknown>; mockSeedForm: Record<string, unknown> }> }).records;
+
+describe("t_seed_04 every item is in the pack or is a listed fixture, in two forms that agree", () => {
+  it("has a pack item for every seed item, and the pack holds no item of these kinds that no seed has", () => {
+    const seedItemIds = F039_SEEDS.flatMap(seedRecordsOf).filter((record) => !record.itemId.startsWith("FAULT-")).map((record) => record.itemId);
+    expect(seedItemIds).toHaveLength(100);
+    for (const itemId of seedItemIds) expect(packItemIds.has(itemId), itemId).toBe(true);
+    const packItemsOfKind = built.pack.items.filter((item) => KINDS.includes(item.kind)).map((item) => item.itemId);
+    expect([...packItemsOfKind].sort()).toEqual([...seedItemIds].sort());
+  });
+
+  it("routes each new kind to its one seed (R17 to R20)", () => {
+    const routed = Object.fromEntries(KINDS.map((kind) => [kind, [...new Set(built.pack.items.filter((item) => item.kind === kind).flatMap((item) => item.seedTargets))]]));
+    expect(routed).toEqual({
+      "dynamics-account": ["SYS-015"], "dynamics-contact": ["SYS-015"], "power-app-call": ["SYS-024"], "portal-submission": ["SYS-019"],
+    });
+  });
+
+  it("holds the same id, access fields and content in the pack item and in the seed item", () => {
+    for (const fileName of F039_SEEDS) {
+      for (const record of seedRecordsOf(fileName).filter((candidate) => !candidate.itemId.startsWith("FAULT-"))) {
+        const item = built.pack.items.find((candidate) => candidate.itemId === record.itemId);
+        expect(record.realInterfaceForm, record.itemId).toEqual(item?.realInterfaceForm);
+        expect(record.mockSeedForm, record.itemId).toEqual(item?.mockSeedForm);
+      }
+    }
+  });
+});
+
+describe("t_seed_06 the seeds are made by the script, never by hand", () => {
+  function reconcileWithEdit(fileName: string, edit: (text: string) => string): string[] {
+    const folder = mkdtempSync(join(tmpdir(), "f039-seeds-"));
+    const paths = F039_SEEDS.map((name) => {
+      const target = join(folder, name);
+      copyFileSync(`data/synthetic/seeds/${name}`, target);
+      return target;
+    });
+    const edited = join(folder, fileName);
+    writeFileSync(edited, edit(readFileSync(edited, "utf8")));
+    return reconcileCatalogueSeeds("governance/semantics/integration-catalogue.yaml", paths).mismatchedTargets;
+  }
+
+  it("accepts the three seeds as the script wrote them", () => {
+    const paths = F039_SEEDS.map((name) => `data/synthetic/seeds/${name}`);
+    expect(reconcileCatalogueSeeds("governance/semantics/integration-catalogue.yaml", paths).mismatchedTargets).toEqual([]);
+  });
+
+  it.each([
+    ["sys-015.json", "Dynamics 365", (text: string) => text.replace(/"fullname":"[^"]*"/, '"fullname":"Edited By Hand"')],
+    ["sys-019.json", "portal site", (text: string) => text.replace(/"srih_submissiontext":"[^"]*"/, '"srih_submissiontext":"Edited by hand"')],
+    ["sys-024.json", "Power App", (text: string) => text.replace(/"actionId":"[^"]*"/, '"actionId":"edited-by-hand"')],
+  ])("reports a hand edit of %s (%s) as not matching the pack build", (fileName, _label, edit) => {
+    const mismatched = reconcileWithEdit(fileName, edit);
+    expect(mismatched).toContain(fileName.replace(".json", "").toUpperCase());
+  });
+
+  it("gives byte-identical seeds from two builds with the same seed and settings", () => {
+    const again = buildLocalPack({ fixedSeed: "2026-12-01", configPath: "data/synthetic/config/pack.json" });
+    for (const name of ["sys-015", "sys-019", "sys-024"]) {
+      const first = built.seeds.find((seed) => seed.seedName === name);
+      const second = again.seeds.find((seed) => seed.seedName === name);
+      expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+    }
+  });
+});
+
+describe("t_seed_07 nothing else changes", () => {
+  const before = JSON.parse(readFileSync(F039_SEEDS_BEFORE_FIXTURE, "utf8")) as SeedState;
+
+  it("leaves the other 22 seed files and the SYN section 9 volumes as they were, once packVersion is left out", () => {
+    expect(Object.keys(before.seeds)).toHaveLength(22);
+    expect(f039OtherSeedState()).toEqual(before);
+  });
+
+  it("puts no item of the four new kinds in any other seed", () => {
+    for (const fileName of Object.keys(before.seeds)) {
+      const text = readFileSync(`data/synthetic/seeds/${fileName}`, "utf8");
+      for (const kind of KINDS) expect(text.includes(`"kind":"${kind}"`), `${fileName} ${kind}`).toBe(false);
+    }
+  });
+});

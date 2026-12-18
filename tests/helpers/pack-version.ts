@@ -9,8 +9,11 @@
  *
  * F-022 (T023, DEC-F022-02): F-015's 2.30.0 is on this base, so F-022 takes the next free minor, 2.31.0. Re-check it against the
  * other branches when the base is merged.
+ *
+ * F-039 (T061, DEC-F039-08): F-022's 2.31.0 is on this base (`data/synthetic/config/pack.json` at the start of F-039), so F-039 takes the
+ * next free minor, 2.32.0. Re-check it against the other branches when the base is merged.
  */
-export const BASE_PACK_VERSION = "2.30.0";
+export const BASE_PACK_VERSION = "2.31.0";
 
 /** The next minor version after `version`: 2.8.0 gives 2.9.0. */
 export function nextMinorVersion(version: string): string {

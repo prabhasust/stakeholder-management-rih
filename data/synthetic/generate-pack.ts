@@ -41,6 +41,8 @@ import { createFrameworkItems } from "./framework-items";
 import { createSys020AnswerKeyEntries, type MessagingAnswerKeyEntry } from "./messaging-answer-key";
 import { createMessagingPackItems } from "./messaging-events";
 import { createSaasEventItems, isSaasEventItem } from "./saas-items";
+import { F039_KINDS, createF039Items, type F039Inputs } from "./f039-items";
+import { createF039AnswerKey, type F039AnswerKeyEntry } from "./f039-answer-key";
 import { addSaasAnswerKey } from "./saas-answer-key";
 import { createRegisterItems, loadRegisterInputs, registerInventedNameItemIds } from "./register-items";
 import { createRegisterAnswerKey, type RegisterAnswerKey } from "./register-answer-key";
@@ -151,6 +153,8 @@ export interface BuiltPack {
   additions: PackAdditions;
   /** F-006: the seeded hub users file and the alias table (T031), written beside the pack. */
   access: { seededHubUsersFile: SeededHubUsersFile; aliases: Array<{ aliasId: string; hubUserId: string }>; answerKey: AccessAnswerKey };
+  /** F-039: the answer key of the Dynamics 365, Power App and portal items, in its own file (CR-F039-04). */
+  f039: { answerKey: F039AnswerKeyEntry[] };
   /** F-013: the framework answer key and the inputs it was made from (so a test can make it again and compare). */
   framework: { answerKey: FrameworkAnswerKey; inputs: FrameworkAnswerKeyInputs };
   /** F-009: the access-change answer key and the change records (written by `writeLocalPack`, key first). */
@@ -639,6 +643,14 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf(itemsBeforeRoleLensInPack),
   });
   const roleLensItems = createRoleLensItems(roleLensLayout.inputs, roleLensLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-039 (CR-F039-04): the Dynamics 365, Power App and portal items go last of all, after F-015's role lens items, so no
+  // earlier item moves. They are built from the cast, the organisations, the seeded users and the hub's own person and
+  // organisation rows, so no new name is made up (FR-029).
+  const f039Inputs: F039Inputs = {
+    organisations, people: cast.persons, users: access.loadedForm, aliases: access.aliases,
+    hubItems: [...itemsBeforeRoleLensInPack, ...roleLensItems],
+  };
+  const f039Items = createF039Items(f039Inputs).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const roleLensGenerationLog: RoleLensGenerationLog = {
     packVersion: config.packVersion,
     entries: [
@@ -660,7 +672,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
     // F-034's administration items go after F-035's activity items (F-020, F-033 and F-035 merged first), and F-015's role
     // lens items go last of all (F-034 merged first).
-    items: [...itemsBeforeRoleLensInPack, ...roleLensItems],
+    items: [...itemsBeforeRoleLensInPack, ...f039Items, ...roleLensItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
@@ -986,6 +998,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
+    f039: { answerKey: createF039AnswerKey(seeds, f039Inputs) },
     framework: { answerKey: frameworkKey, inputs: frameworkInputs },
     directoryChanges: { answerKey: directoryChanges.answerKey, changeRecords: directoryChanges.changeRecords },
     // F-009 (T048): the engine scenario files, built from the records and the answer key just made.
@@ -1168,7 +1181,8 @@ function createWritingAudit(items: readonly PackItem[], inventedNameItemIds: Rea
     reviewStatus: "pending",
   });
   // F-040's records and messages hold structured fields only, as a flow run and F-041's SaaS events do.
-  const structuredOnly: ReadonlyArray<PackItem["kind"]> = ["flow-run", "directory", "hub-event-record", "hub-event-message"];
+  // F-039's items hold the fields of the real interface and a procedural wording from a fixed list, so no text is written.
+  const structuredOnly: ReadonlyArray<PackItem["kind"]> = ["flow-run", "directory", "hub-event-record", "hub-event-message", ...F039_KINDS];
   const itemRecords = items.map((item, index) => structuredOnly.includes(item.kind) || isSaasEventItem(item)
     ? record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
     : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? "")));
@@ -1208,6 +1222,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // F-016 (FR-032, SYN-KEY-01): the interaction answer key, before the items it describes, and its log.
   file(join(places.answerKeyPath, "interaction-answer-key.json"), built.interaction.answerKey);
   file(join(places.outputPath, "interaction-generation-log.json"), built.interaction.generationLog);
+  // F-039 (FR-032, SYN-KEY-04): the Dynamics 365, Power App and portal answer key. Never loaded by the hub or a mock.
+  file(join(places.answerKeyPath, "f039-answer-key.json"), built.f039.answerKey);
   file(join(places.answerKeyPath, "risk-answer-key.json"), built.risks.answerKey);
   file(join(places.outputPath, "risk-generation-log.json"), built.risks.generationLog);
   // F-022 (FR-029, SYN-KEY-01): the issues and positions answer key, before the items it describes, its log and the wording review record.

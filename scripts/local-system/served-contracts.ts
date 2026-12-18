@@ -70,6 +70,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml", servedBy: "backend", feature: "F-020" },
   // F-035 T033: the activity feed doors (ten operations; each answers 501 until its door task lands, T041 to T068).
   { path: "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml", servedBy: "backend", feature: "F-035" },
+  // F-039 T001: the four Dynamics 365 read doors and the Power App action door (each answers 501 until T036 and T048).
+  { path: "specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml", servedBy: "backend", feature: "F-039" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other
@@ -103,4 +105,7 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/037-public-feeds-and-consultation/contracts/public-feeds-mock.openapi.yaml", reason: "Mock contract: stands in for the public feeds source (SYS-013); the CON-15 connector calls it." },
   { path: "specs/037-public-feeds-and-consultation/contracts/consultation-portal-mock.openapi.yaml", reason: "Mock contract: stands in for the consultation portal (SYS-023); the CON-16 connector calls it." },
   { path: "specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml", reason: "Vendor interface: the Service Bus runtime REST and Logic Apps request trigger slice that the CON-22 connector calls; the messaging mock copies it." },
+  // F-039 T001: the two vendor slices that CON-19 and CON-21 call.
+  { path: "specs/039-dynamics-365-power-apps/contracts/dynamics-365-webapi.openapi.yaml", reason: "Vendor interface: the Dataverse Web API slice for Dynamics 365 accounts and contacts that the CON-19 connector calls; the Dynamics 365 mock copies it." },
+  { path: "specs/039-dynamics-365-power-apps/contracts/power-pages-submissions.openapi.yaml", reason: "Vendor interface: the Power Pages submissions slice that the CON-21 connector calls; the portal site mock copies it." },
 ];

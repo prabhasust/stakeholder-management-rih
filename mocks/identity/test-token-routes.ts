@@ -4,7 +4,7 @@ import type { TenantKey } from "./identity-seed";
 import type { RequestContext } from "./request-context";
 import { signUserAccessToken, type UserTokenOptions } from "./token-claims";
 
-const REQUEST_FIELDS = ["userPrincipalName", "tenantKey", "audience", "lifetimeSeconds", "omitScope", "omitGroupsClaim", "guestAccount"];
+const REQUEST_FIELDS = ["userPrincipalName", "tenantKey", "audience", "lifetimeSeconds", "omitScope", "omitGroupsClaim", "guestAccount", "clientApp"];
 const ACCOUNT_NAME = /^[a-z0-9.]+@(evo-sim|gov-sim)\.example$/;
 const DEFAULT_LIFETIME_SECONDS = 3600;
 
@@ -26,7 +26,8 @@ function parseRequest(text: string): ParsedRequest | undefined {
   const value = body as Record<string, unknown>;
   if (Object.keys(value).some((name) => !REQUEST_FIELDS.includes(name))) return undefined;
 
-  const { userPrincipalName, tenantKey, audience, lifetimeSeconds, omitScope, omitGroupsClaim, guestAccount } = value;
+  const { userPrincipalName, tenantKey, audience, lifetimeSeconds, omitScope, omitGroupsClaim, guestAccount, clientApp } = value;
+  if (clientApp !== undefined && clientApp !== "web-app" && clientApp !== "power-app") return undefined;
   if (typeof userPrincipalName !== "string" || userPrincipalName.length > 128 || !ACCOUNT_NAME.test(userPrincipalName)) return undefined;
   if (tenantKey !== undefined && tenantKey !== "evo-sim" && tenantKey !== "gov-sim") return undefined;
   if (audience !== undefined && (typeof audience !== "string" || audience.length < 1 || audience.length > 256)) return undefined;
@@ -42,6 +43,7 @@ function parseRequest(text: string): ParsedRequest | undefined {
       omitScope: omitScope as boolean | undefined,
       omitGroupsClaim: omitGroupsClaim as boolean | undefined,
       guestAccount: guestAccount as boolean | undefined,
+      clientApp: clientApp as "web-app" | "power-app" | undefined,
     },
   };
 }
@@ -51,6 +53,8 @@ export async function issueTestToken(context: RequestContext): Promise<void> {
   const text = await context.readBody();
   const parsed = text === undefined ? undefined : parseRequest(text);
   if (!parsed) return context.controlError(400, "bad_request");
+  // A Power App token needs the client the mock was started with; without it the request is refused, never issued as a web token.
+  if (parsed.options.clientApp === "power-app" && !context.settings.powerAppClientId) return context.controlError(400, "bad_request");
 
   const user = context.state.findUserByPrincipalName(parsed.userPrincipalName);
   if (!user) return context.controlError(404, "not_found");

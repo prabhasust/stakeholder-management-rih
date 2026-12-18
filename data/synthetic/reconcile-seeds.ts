@@ -1,6 +1,7 @@
 // Catalogue and seed reconciliation for FR-008, FR-014 and F-048 FR-007: a seed holds the items routed to it.
 import { readFileSync } from "node:fs";
 import { isFaultFixture, reconcileSeedWithPack } from "./derive-seeds";
+import { APP_TARGET, DYNAMICS_TARGET, PORTAL_TARGET } from "./f039-items";
 import { isOutlookTarget } from "./mail-calendar-forms";
 import { MESSAGING_TARGET } from "./messaging-seed";
 import type { MockSeed } from "./seed-access";
@@ -82,7 +83,9 @@ function hasExactlyTheRoutedItems(seed: SeedFile, pack: PackSummary): boolean {
   // routed items give, by the same derivation the generator used.
   // F-027: the reports seed is built from the records seed, not from routed items; its own reconcile checks it.
   // F-040: the messaging seed likewise: only the routed messages are records, not the source records routed with them.
-  if (isOutlookTarget(seed.targetSysId ?? "") || seed.targetSysId === "SYS-008" || seed.targetSysId === MESSAGING_TARGET) {
+  // F-039: the Dynamics 365, portal and Power App seeds are compared by content too, so a hand edit of a value is reported (T-SEED-06).
+  const isF039Target = [DYNAMICS_TARGET, PORTAL_TARGET, APP_TARGET].includes(seed.targetSysId ?? "");
+  if (isOutlookTarget(seed.targetSysId ?? "") || seed.targetSysId === "SYS-008" || seed.targetSysId === MESSAGING_TARGET || isF039Target) {
     return reconcileSeedWithPack(pack as unknown as SyntheticDataPack, seed as unknown as MockSeed);
   }
   const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId ?? "")).map((item) => item.itemId).sort();

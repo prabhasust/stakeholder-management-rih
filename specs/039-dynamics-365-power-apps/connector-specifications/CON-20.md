@@ -68,10 +68,11 @@ No create, change or delete is offered (FR-004; Q3).
 | No, expired or foreign token | 401 `not_signed_in` | `request.refused` with the token reason |
 | Client application not a listed Power App | 403 `not_allowed` | `caller_not_allowed_on_route` |
 | Action not offered | 403 `not_allowed` | `action_not_offered` |
-| Role does not grant `view` | 403 `not_allowed`, the same body the web app gives | F-006 refusal reason |
-| Malformed call (unknown parameter, bad id) | 400 `bad_request` | `bad_request` |
+| Role does not grant `view` | 403 `not_allowed`, the same body the web app gives for a list. For a read of one record the web app answers 404 (one body for hidden and missing); a Power App is told 403 instead, which says nothing about any record | `role_refused`; F-006's access log and `access.denied` |
+| Malformed call (unknown parameter, bad id, `pageSize` outside 1 to 50, `id` on `list-stakeholders`) | 400 `bad_request`, the HTTP form of the category `bad_data` (one table, `connectors/power-apps/error-category.ts`; the other eight categories keep their own codes) | `bad_request` |
 | Record hidden or missing | 404 `not_found` | as web app |
 | Records store down | 503 `unavailable` | as web app |
+| Door off (`CON20_MODE=live`) or no door given to the BFF | 503 `unavailable` | `connector_disabled` |
 
 ## 8. Modes
 
