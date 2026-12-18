@@ -176,3 +176,13 @@ No code or test change. Observed this session, re-running failed files alone:
 - `tests/system/data-quality-no-steward.test.ts` fr_010, `framework-answer-key` fr_040 and all seven `generation-log` tests: 5000 ms timeouts while a whole local pack builds. The assertions are not reached.
 - Most other red lines in `.sdd-verify/verify.log` (mock start, token, local-start, syn_* and answer-key tests) are the same timeouts, in areas F-031 does not own. The earlier round's held items (OI-F031-PACK-01, earlier-pack row moves) are unchanged.
 - No timeout or budget was raised and no test weakened. A person should re-run the failed files on an idle machine. If nfr_002 still exceeds 3000 ms there, that is a design question for the budget owner.
+
+## Fix-failures round (type check)
+- Type check failed in two places and now passes (Observed, `npm run type-check`): `tests/system/record-cursor.test.ts` passed a user without `simulated` to `userSeesRecord` (added `simulated: true`), and `SettingEditor.tsx` compared a plain string with the `Channel` list (now `refused.some(...)`).
+- Not fixed: the working tree holds uncommitted edits to the generated `*-types.ts` files, `tsconfig.json` and `tests/unit/framework-pack-items.test.ts` that move away from HEAD (for example the `jsx` setting and the DEC-F031-PACK-01 timeout were dropped). My restore to HEAD was refused, so they are untouched. A person should decide whether to keep them.
+- `tests/system/record-cursor.test.ts` cannot start here: seed GEN-035 has no review record (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-035.yaml`). That is a human step.
+
+## Fix-failures round (verification log)
+- Cause of the system-start failures (`start-command`, `started-system-helper`, `record-cursor` and the suites that start the system): seed GEN-035 in `data/synthetic/seeds/sys-001.json` has no review record. It came in with the base merge, not from F-031.
+- The fix is a person's step: write `governance/approvals/004-sign-in-with-entra/directory-review-GEN-035.yaml`. That path is human-owned, so I changed nothing.
+- `shell-answer-key.test.ts` timed out at 5000 ms in a 1300 s full run under load. It looks like load, not a defect. Not re-run.

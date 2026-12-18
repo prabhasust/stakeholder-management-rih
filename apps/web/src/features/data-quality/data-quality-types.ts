@@ -171,7 +171,7 @@ export interface components {
     schemas: {
         Problem: {
             /** @enum {string} */
-            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type" | "urn:srih:problem:privacy_sign_off_required";
+            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type" | "urn:srih:problem:privacy_sign_off_required" | "urn:srih:problem:refused";
             title: string;
             status: number;
             detail?: string;
@@ -179,6 +179,10 @@ export interface components {
             requestId: string;
             /** @description The name (never the value) of the parameter, body property or record field at fault (400 and 422 only). */
             field?: string;
+            /** @enum {string} */
+            reason?: "own_draft" | "not_named_approver" | "approver_not_eligible" | "approver_is_self" | "approver_still_eligible" | "content_changed" | "stale_submission" | "version_open" | "version_in_review" | "version_locked" | "change_in_progress" | "not_retirable" | "retired" | "role_side_mismatch" | "new_version_needed";
+            /** @constant */
+            discardPossible?: true;
         };
         /** @enum {string} */
         Sensitivity: "general" | "sensitive" | "restricted";
@@ -439,6 +443,10 @@ export interface components {
         PageSize: number;
         Cursor: components["schemas"]["Cursor"];
         RequestId: string;
+        /** @description The chosen role of the "Internal role" group: a client-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming internalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+        InternalRole: string;
+        /** @description The chosen role of the "External role" group: a stakeholder-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming externalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+        ExternalRole: string;
         /** @description BE-13, API-08. A repeat with the same key within 24 hours returns the first reply and is not logged twice. */
         IdempotencyKey: string;
         /** @description The record's version as last read (RecordView.version, F-013). First definition here, for every later feature's write door. A version other than the stored one is 412 conflict and nothing changes (RS-11). */
@@ -494,6 +502,10 @@ export interface operations {
                 /** @description 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009). */
                 pageSize?: components["parameters"]["PageSize"];
                 cursor?: components["parameters"]["Cursor"];
+                /** @description The chosen role of the "Internal role" group: a client-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming internalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+                internalRole?: components["parameters"]["InternalRole"];
+                /** @description The chosen role of the "External role" group: a stakeholder-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming externalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+                externalRole?: components["parameters"]["ExternalRole"];
             };
             header?: {
                 "X-Request-Id"?: components["parameters"]["RequestId"];

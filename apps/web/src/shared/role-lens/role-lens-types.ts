@@ -70,7 +70,7 @@ export interface components {
     schemas: {
         Problem: {
             /** @enum {string} */
-            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type" | "urn:srih:problem:privacy_sign_off_required";
+            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type" | "urn:srih:problem:privacy_sign_off_required" | "urn:srih:problem:refused";
             title: string;
             status: number;
             detail?: string;
@@ -78,6 +78,10 @@ export interface components {
             requestId: string;
             /** @description The name (never the value) of the parameter, body property or record field at fault (400 and 422 only). */
             field?: string;
+            /** @enum {string} */
+            reason?: "own_draft" | "not_named_approver" | "approver_not_eligible" | "approver_is_self" | "approver_still_eligible" | "content_changed" | "stale_submission" | "version_open" | "version_in_review" | "version_locked" | "change_in_progress" | "not_retirable" | "retired" | "role_side_mismatch" | "new_version_needed";
+            /** @constant */
+            discardPossible?: true;
         };
         /** @description The lens as a list read receives it (data-model §3, §4). Both absent is "All contexts". Used in a request body by getTimeline (CR-F015-01 part A) and searchRecords (CR-F015-02 part A). */
         RoleLensChoice: {
@@ -132,6 +136,13 @@ export interface components {
             documentType?: string | null;
             /** Format: date */
             documentDate?: string | null;
+            /**
+             * @description Issues only (F-022 CR-F022-05); null when F-006 masks it.
+             * @enum {string|null}
+             */
+            issueType?: "issue" | "opportunity" | "sensitivity" | "emerging-topic" | null;
+            /** @description Issues only (F-022 CR-F022-05): free text read as the user; null when `issue.stateOfPlay` is in `access.hiddenFields`. */
+            stateOfPlay?: string | null;
             /** @description Documents only (F-024 CR-F024-06): with driveItemId, the address of the document page /documents/{driveId}/{driveItemId}. */
             driveId?: string | null;
             /** @description Documents only (F-024 CR-F024-06). */

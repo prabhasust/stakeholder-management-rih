@@ -49,8 +49,7 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     expect(builtLocalPack().pack.packVersion).toBe(PACK_VERSION);
     // This test builds the pack first (the helper keeps it for the rest of the file). F-022's items made that build take
     // about 5.7 s under load, over the 5 s default, so the test has its own limit; nothing it checks changed.
-    // DEC-F031-PACK-01: the first call builds the whole pack, which takes longer than the 5 s default now it holds more records.
-  }, 60_000);
+  }, 30_000);
 
   it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {
     expect(Math.max(...activeIssuesSeenPerUser())).toBeGreaterThan(MORE_THAN_ONE_LARGEST_PAGE);
