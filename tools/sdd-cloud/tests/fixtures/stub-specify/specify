@@ -24,8 +24,8 @@ adds "exit <code>" and its output to the file SDD_STUB_AGENT_LOG names.
 
 For `workflow run .../sdd-constitution.yml` (tasks T121) it writes the constitution and the roadmap
 and stops at the constitution gate; for `.../sdd-replan.yml` (tasks T122) it writes the roadmap again
-and stops at the replan gate. The resume after either gate runs the driver's `finish`, as the
-workflow's last step does, and ends the run.
+and stops at the replan gate. The resume after either gate, or after a feature's pr gate (tasks
+T127), runs the driver's `finish`, as the workflow's last step does, and ends the run.
 
 Like the real workflow, it writes the review pack through the driver's `gate` command when
 SDD_STUB_DRIVER names the driver. Every file it writes has fixed content, so two runs of the same
@@ -54,7 +54,9 @@ ONE_GATE_WORKFLOWS = {
                               "docs/roadmap.md": "# Probe roadmap\n\nSynthetic content.\n"}, "gate-constitution"),
     "sdd-replan.yml": ({"docs/roadmap.md": "# Probe roadmap, replanned\n\nSynthetic content.\n"}, "gate-replan"),
 }
-LAST_GATES = {gate for _, gate in ONE_GATE_WORKFLOWS.values()}
+# The gates after which the workflow's only step left is `finish` (workflows/sdd-feature-governed.yml
+# ends gate-pr, finish).
+LAST_GATES = {gate for _, gate in ONE_GATE_WORKFLOWS.values()} | {"gate-pr"}
 
 
 def write_run_state(step, redo=None, status="failed"):

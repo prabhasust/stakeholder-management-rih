@@ -5,7 +5,8 @@ FR-46 to FR-48). `audit`, `lease break`, `cancel`, `hold` and `release` are the 
 lease commands (audit_trail.py, lease_commands.py; spec FR-21, FR-26, FR-52). `pictures check` is
 the laptop picture check at the pr gate (pictures.py; spec NFR-14). `image build` is the owner's
 image build (image_build.py; tasks T064). `peek` and `logs` show a stage while it runs in the cloud
-(progress.py, cloud_logs.py; spec FR-35, FR-42, FR-45).
+(progress.py, cloud_logs.py; spec FR-35, FR-42, FR-45). `land` merges an approved feature, pushes the
+base after asking, and sends it to the cloud (land.py; spec FR-74).
 
 `run` queues the stage and `send` (behind the `run` and `decide` commands) then makes one
 dispatcher pass, so it starts at once if a slot is free (dispatch.py; spec FR-36, FR-37).
@@ -46,6 +47,7 @@ from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix, 
                               feature_branch, input_folder, local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
 from sdd_cloud.intake import INTAKE_PREFIX, INTENT_NAME, intent_problems, new_intake_id, pull_report
+from sdd_cloud.land import LandRefused, land
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import (break_lease, cancel_run, copy_missing_leases, give_back_to_laptop, hold,
                                       lift_hold, on_hold)
@@ -598,7 +600,7 @@ def main(argv: list[str]) -> int:
             print(report)
     except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
             ImageBuildRefusal, AuditReadError, PicturesRefused, LogsRefused, SuiteRefused,
-            MergeStepStopped, TrainRefused) as refusal:
+            MergeStepStopped, TrainRefused, LandRefused) as refusal:
         print(f"sdd-cloud {name}: {refusal}", file=sys.stderr)
         return 1
     return 0
@@ -648,6 +650,8 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return pull(repo, args.feature_id, config, store, driver)
     if args.command == "sync-base":
         return sync_base(repo, config, store)
+    if args.command == "land":   # a person only: ask() says no without a terminal
+        return land(repo, args.run_id, config, store, driver, ask)
     if args.command == "gate-suite" and args.report is not None:
         return show_report(repo, args.feature_id, args.report or None, store)
     if args.command == "gate-suite":
@@ -711,6 +715,8 @@ def command_line() -> argparse.ArgumentParser:
     pull_command.add_argument("--nightly", action="store_true",
                               help="copy the nightly results to .sdd/coordinator/nightly/ instead")
     commands.add_parser("sync-base", help="upload the base branch for the nightly suite")
+    commands.add_parser("land", help="merge a feature approved at its pr gate (or C-0, R-F-NNN) into the base, "
+                        "push the base after asking, and send it to the cloud").add_argument("run_id", metavar="F-NNN")
     gate_suite = commands.add_parser("gate-suite", help="run the feature's full test suite in parallel shards, "
                                      "gitleaks and its browser specs, on its branch head (spec FR-59)")
     gate_suite.add_argument("feature_id")
