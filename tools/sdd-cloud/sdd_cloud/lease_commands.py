@@ -8,6 +8,8 @@ plan section 5.2; tasks T033, T034).
   back, with nothing to bring if no result was written.
 - `hold` and `release` stop and allow automatic next runs. The hold is an object in the bucket, so
   later the dispatcher and the coordinator job can see it too.
+- `copy_missing_leases`, before every command that opens the bucket (phase 6, FR-72; T116), gives
+  the laptop a copy of each lease the cloud took by itself.
 
 Each command is logged in the laptop's audit trail (audit_trail.py).
 """
@@ -19,6 +21,7 @@ from sdd_cloud.audit_trail import log_owner_event
 from sdd_cloud.commit_guard import remove_commit_guard
 from sdd_cloud.layout import hold_key, local_lease_copy
 from sdd_cloud.lease import LeaseError, move_lease, read_lease, release_lease, utc_now
+from sdd_cloud.monitoring import all_leases
 from sdd_cloud.state_archive import FeatureState
 
 
@@ -83,6 +86,22 @@ def lift_hold(repo, feature_id: str, store, who: str) -> str:
 
 def on_hold(store, feature_id: str) -> bool:
     return bool(store.list(hold_key(feature_id)))
+
+
+def copy_missing_leases(repo, store) -> list[str]:
+    """Spec FR-72: copy each bucket lease the laptop lacks into `.sdd/cloud/leases/`, so the driver
+    shows the feature as `cloud` and refuses its own commands for it (adapter A3, A5). From phase 6
+    the cloud starts features by itself (T118), and nothing else would tell the laptop. A copy
+    already here is left as it is. Returns the features copied."""
+    copied = []
+    for lease in all_leases(store):
+        copy = local_lease_copy(repo, lease.data["feature"])
+        if copy.exists():
+            continue
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_text(json.dumps(lease.data, indent=2))
+        copied.append(lease.data["feature"])
+    return copied
 
 
 def give_back_to_laptop(repo, feature_id: str) -> None:
