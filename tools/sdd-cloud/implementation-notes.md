@@ -95,6 +95,20 @@ The owner's go-ahead on 11 Dec 2026, after T105, covered part E, T053, T054, T05
 - **The wiring is tested:** a deliberate break (loading a driver that does not exist) failed the end-to-end approval test. It was undone straight after.
 - **Image:** `delegated.py` is copied into the image, so the coordinator job uses this from the next image build. Until then the old copies apply, with the same values.
 
+### T108: the fake bucket and the 600 s upload (18 Dec 2026)
+
+- **Found by:** the owner's T019 run. The real-bucket tests all passed, and one fake-bucket test failed.
+- **Cause:** commit `5743f84540` (15 Dec, on the base) passes `timeout=600` to `upload_from_filename`. The fake bucket in `tests/fake_gcs.py` did not take a timeout. So the full suite on the base has had this one failure since it reached `chore/sdd-cloud` on 17 Dec.
+  - My status of 16 Dec said the merged suite would pass (Inferred), because only `gcp.py` had changed. That missed that `gcp.py` itself is under test.
+- **Fix:** the fake takes `timeout`, as the real library does, and records it. A new test checks that `put_file` asks for 600 s, so the setting is not lost by accident.
+- **T019 closed:** the owner's run passed all 9 real-bucket tests (`phase1-evidence.md`, part D).
+
+### T109: the DLG-001 proposal test after the record moved on (18 Dec 2026)
+
+- **Found by:** the full suite after T108: 1 failed, 650 passed.
+- **Cause:** the test asked whether the proposal patch applies, or applies in reverse. The owner applied it on 10 Dec 2026 (`9b0cd8284c`), then extended DLG-001's expiry to 31 Dec on 16 Dec (`c5f5634533`), which changed a line in the patch's context. So the patch matches neither way, though its content is in the record. T104 fixed the same fault in two other proposal tests on 11 Dec; this one still passed then, because the record had not yet changed.
+- **Fix:** the test first asks whether the record has the two fields the patch adds (`cloud_job_approvals`, `sdd_cloud`), as T104's tests do. The `records` fixture already reads the real record when the patch does not apply, so the other two tests check the real wording.
+
 ### Owner steps for phase 5 (none is needed to keep running as today)
 
 To merge this work into the base (from the main checkout):
