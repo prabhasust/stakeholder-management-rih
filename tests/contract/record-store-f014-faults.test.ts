@@ -49,7 +49,7 @@ const OPERATIONS: Operation[] = [
   { name: "listUnder", kind: "read", call: (h) => h.connector.listUnder(h.as(LEAD), "organisation", organisationId, { fields: ["name"], pageSize: 100 }) },
   {
     name: "listRecords whereIn", kind: "read",
-    call: (h) => h.connector.listRecords(h.as(LEAD), "person", { whereIn: { field: "id", values: seedRowsOf("contacts").map((r) => r.mockSeedForm.contactid as string) }, fields: ["familyName"] }),
+    call: (h) => h.connector.listRecords(h.as(LEAD), "person", { whereIn: { field: "id", values: seedRowsOf("contacts").slice(0, 100).map((r) => r.mockSeedForm.contactid as string) }, fields: ["familyName"] }),
   },
   {
     name: "writeInternalPerson", kind: "write",

@@ -9,7 +9,7 @@ import { RecordsProblem } from "../../shared/records/records-client";
 import { useSave } from "../../shared/records/useSave";
 import { ModalCard } from "../../shared/theme-components/ModalCard";
 import type { DataQualityItem, HubUserRef } from "./data-quality-client";
-import { useDataQualityClient } from "./data-quality-session";
+import { useDataQualityClient } from "./data-quality-client-hooks";
 import "../../shared/components/primitives.css";
 
 interface Props {

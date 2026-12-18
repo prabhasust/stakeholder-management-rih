@@ -6,7 +6,7 @@ import { dataQualityMessage, DATA_QUALITY_WORDS } from "../../shared/data-qualit
 import { formatDate } from "../../shared/format/date-time";
 import { useSave } from "../../shared/records/useSave";
 import type { DataQualityItem } from "./data-quality-client";
-import { useDataQualityClient } from "./data-quality-session";
+import { useDataQualityClient } from "./data-quality-client-hooks";
 
 interface Props {
   item: DataQualityItem;

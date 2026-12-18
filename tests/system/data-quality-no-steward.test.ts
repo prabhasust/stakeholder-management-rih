@@ -114,7 +114,8 @@ describe("TS-04 the page cap and PageSize hold (FR-010)", () => {
     expect(new Set(everything.items.map((item) => item.id)).size, "each record once").toBe(expectedCount);
     expectProblem(await listDoor(token, "?pageSize=101"), 400, ["bad_request"], "PageSize 101");
     expectProblem(await listDoor(token, "?pageSize=0"), 400, ["bad_request"], "PageSize 0");
-  });
+    // Reading every page one by one is many door calls (the other tests of this file run 1 to 7 s each); the check is unchanged.
+  }, 60_000);
 
   it("fr_010 a cursor made for another user is refused 400 and shows nothing", async () => {
     const first = await listDoor(await system.tokenFor(keyUser("leadA")), "?pageSize=5");

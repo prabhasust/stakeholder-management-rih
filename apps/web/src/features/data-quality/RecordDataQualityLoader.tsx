@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { RecordDataQualitySection } from "../../shared/data-quality/RecordDataQualitySection";
 import type { RecordDataQuality } from "./data-quality-client";
-import { useOptionalDataQualityClient } from "./data-quality-session";
+import { useOptionalDataQualityClient } from "./data-quality-client-hooks";
 
 interface Props {
   recordType: "person" | "organisation";
@@ -25,3 +25,5 @@ export function RecordDataQualityLoader({ recordType, id, version }: Props) {
   if (data === undefined) return null;
   return <RecordDataQualitySection data={data} />;
 }
+
+export default RecordDataQualityLoader;

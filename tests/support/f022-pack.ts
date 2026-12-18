@@ -19,9 +19,13 @@ export const users = () => seededUsers();
 
 const rowNumberOf = (record: SeedRecord): number => Number(String(Object.entries(record.mockSeedForm).find(([column]) => /^srih_\w+id$|^(accountid|contactid)$/.test(column))?.[1] ?? "").slice(-12));
 
-/** F-022's rows of one table in the records seed. */
+/**
+ * F-022's rows of one table in the records seed. F-031's rows (item ids `PACK-DQ-…`) are numbered on from the highest row of each table, so
+ * they fall inside F-022's number range; they are left out by their item id, which is how F-031 names them.
+ */
 export function f022Rows(entitySet: string): SeedRecord[] {
-  return loadRecordsSeed().records.filter((record) => entitySetOf(record) === entitySet && rowNumberOf(record) >= FIRST_ROW && rowNumberOf(record) < 70000);
+  return loadRecordsSeed().records.filter((record) => entitySetOf(record) === entitySet && rowNumberOf(record) >= FIRST_ROW && rowNumberOf(record) < 70000
+    && !record.itemId.startsWith("PACK-DQ-"));
 }
 
 /** Every row of one table in the records seed, earlier features' included. */

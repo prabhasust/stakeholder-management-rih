@@ -19,7 +19,7 @@ const RUNS: ReadonlyArray<[string, readonly string[]]> = [
   ["the ring-fencing probe", ["tests/security/data-quality-ring"]],
   ["the first group of system suites", [`${SYSTEM}data-quality-assign`, `${SYSTEM}data-quality-budgets`, `${SYSTEM}data-quality-directory`, `${SYSTEM}data-quality-door`, `${SYSTEM}data-quality-faults`, `${SYSTEM}data-quality-internal`]],
   ["the second group of system suites", [`${SYSTEM}data-quality-leaver`, `${SYSTEM}data-quality-measures`, `${SYSTEM}data-quality-no-steward`, `${SYSTEM}data-quality-read-faults`, `${SYSTEM}data-quality-served`]],
-  ["the third group of system suites", [`${SYSTEM}data-quality-recertify`, `${SYSTEM}data-quality-record`, `${SYSTEM}data-quality-review`, `${SYSTEM}data-quality-settings`, `${SYSTEM}data-quality-stale`]],
+  ["the third group of system suites", [`${SYSTEM}data-quality-lens`, `${SYSTEM}data-quality-recertify`, `${SYSTEM}data-quality-record`, `${SYSTEM}data-quality-review`, `${SYSTEM}data-quality-settings`, `${SYSTEM}data-quality-stale`]],
   ["the digest and confirm-date system suites", [`${SYSTEM}digest-`, `${SYSTEM}interaction-confirmed-on`, `${SYSTEM}activity-no-digest`]],
 ];
 

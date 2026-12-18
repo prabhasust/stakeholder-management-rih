@@ -10,7 +10,7 @@ import { problemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { Page } from "../../shared/theme-components/Page";
 import { LIST_IDS, type DataQualitySummary, type ListId, type ViewId } from "./data-quality-client";
-import { useDataQualityClient } from "./data-quality-session";
+import { useDataQualityClient } from "./data-quality-client-hooks";
 import { DataQualityList } from "./DataQualityList";
 import { MeasuresStrip } from "./MeasuresStrip";
 import "./data-quality.css";

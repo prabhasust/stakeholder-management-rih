@@ -14,7 +14,7 @@ import { EmptyNote } from "../../shared/theme-components/EmptyNote";
 import { ConfirmRecord } from "../register/ConfirmRecord";
 import { recordPathOf } from "../register/register-paths";
 import type { DataQualityItem, ListId, ViewId } from "./data-quality-client";
-import { useDataQualityClient } from "./data-quality-session";
+import { useDataQualityClient } from "./data-quality-client-hooks";
 import { RecertifyButton } from "./RecertifyButton";
 import { StewardDialog } from "./StewardDialog";
 

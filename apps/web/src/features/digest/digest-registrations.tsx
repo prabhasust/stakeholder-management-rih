@@ -4,7 +4,7 @@
 // the app stays inside F-010's budget.
 import { lazy, Suspense, type ReactNode } from "react";
 import { LoadingState } from "../../shared/components/LoadingState";
-import { DIGEST_WORDS } from "./digest-words";
+import { DIGEST_TITLE } from "./digest-title";
 
 const DigestPage = lazy(() => import("./DigestPage"));
 
@@ -13,5 +13,5 @@ export const DIGEST_PATH = "/digest";
 /** The digest page, when the address is `/digest` and the user is signed in. */
 export function digestPage(path: string, signedIn: boolean): { title: string; content: ReactNode } | undefined {
   if (!signedIn || path !== DIGEST_PATH) return undefined;
-  return { title: DIGEST_WORDS.title, content: <Suspense fallback={<LoadingState />}><DigestPage /></Suspense> };
+  return { title: DIGEST_TITLE, content: <Suspense fallback={<LoadingState />}><DigestPage /></Suspense> };
 }

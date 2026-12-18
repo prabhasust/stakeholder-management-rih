@@ -1,8 +1,10 @@
 // The words of the weekly digest page and the profile card (F-031 UI-08, UI-09). The headings and the empty-section sentences are the
 // spec's (Story 8 scenario 4), word for word; every other wording is a proposal (DEC-F031-12). A date is shown as "15 Dec 2026" on the
 // Canberra clock. Nothing here says "updated", names a field or holds a value.
+import { DIGEST_TITLE } from "./digest-title";
+
 export const DIGEST_WORDS = {
-  title: "Your weekly digest",
+  title: DIGEST_TITLE,
   whatChanged: "What changed",
   whatIsOverdue: "What is overdue",
   whatIsNext: "What is next",

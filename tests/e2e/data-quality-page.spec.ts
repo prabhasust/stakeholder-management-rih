@@ -119,7 +119,8 @@ test("us4_s5 Confirm takes an unverified record off the Unverified list", async 
 test("us4_s6 Change owner opens the record where the owners are changed", async ({ page }) => {
   await openPage(page, LEAD_A);
   const withOwner = page.getByTestId(/^dq-row-/).filter({ has: page.getByRole("link", { name: "Change owner" }) }).first();
-  await expect(withOwner).toBeVisible();
+  // The first list of the page is read cold over every record the lead may open, which takes more than the default five seconds here.
+  await expect(withOwner).toBeVisible({ timeout: 20_000 });
   await withOwner.getByRole("link", { name: "Change owner" }).click();
   await expect(page).toHaveURL(/\/(stakeholders|organisations)\//);
 });

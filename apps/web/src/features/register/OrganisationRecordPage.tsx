@@ -18,7 +18,7 @@ import { RoleLens } from "../../shared/role-lens/RoleLens";
 import { RoleLensSummary } from "../../shared/role-lens/RoleLensSummary";
 import { LensShownAbove, useOptionalRoleLens } from "../../shared/role-lens/role-lens-session";
 import { lensedListsHidden, LensedStates, lensedTiles, useLensedLinked } from "./useLensedLinked";
-import { RecordDataQualityLoader } from "../data-quality/RecordDataQualityLoader";
+import { RecordDataQualityLazy } from "../data-quality/RecordDataQualityLazy";
 import { LogInteractionButton } from "./LogInteractionButton";
 import { LinkedCommitments } from "./LinkedCommitments";
 import { LinkedRecordsSection } from "./LinkedRecordsSection";
@@ -171,7 +171,7 @@ export function OrganisationRecordContent({ organisation, onChanged }: { organis
           <KeyFactsCard facts={keyFacts(organisation)} sensitivity={organisation.sensitivity} trust={organisation.trust} />
           <OwnersSection owners={organisation.owners} actions={ownerActionsOf("organisation", organisation, onChanged)} />
           {/* F-031 FR-001: who stewards this record and when it is next reviewed, in words. */}
-          <RecordDataQualityLoader recordType="organisation" id={organisation.id} version={organisation.version} />
+          <RecordDataQualityLazy recordType="organisation" id={organisation.id} version={organisation.version} />
         </div>
       </div>
     </article>
