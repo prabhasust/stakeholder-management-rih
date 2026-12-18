@@ -4,6 +4,10 @@ Written at specify on 2026-12-18 with no person available (`prompts/clarify-head
 
 `assumed=5 open=0`
 
+**Spec feedback 1 (coordinator under DLG-001, ruling 5): the recorded defaults for Q1 to Q5 stand.** They are restrictive and weaken no control. Q1 receipt and status only, no tracker; Q2 a fixed rule, no AI; Q3 scope and sensitivity per source (Network, General); Q4 the S&E Lead and the Data Steward act; Q5 once a day, as a setting. Q2 now reads: the rule is worked out for the viewing user, with that user's own access, when they open an item (ruling 1); no identity with no user present reads people or issues. OI-02 stays open with its owners and is not settled in this feature.
+
+New open items from the same feedback (in `spec.md`, Assumptions and proposals): **OI-F045-SVC** (list the watch read as a third no-user service use of SYS-006; Catalogue owner and security lead; before the plan gate, which will not pass while it is open) and **OI-F045-SRC** (approval of real sources; the client, SIM Q7). The privacy-impact run (P-03) is a named item for the plan gate.
+
 Related open item, not a question here: **OI-02** (carried from F-037). Catalogue v2.7.0 SYS-023 `purpose`, SIM v1.5 §3.2 row CON-16 and this feature's roadmap brief say CON-16 reads consultations. F-037 Decision Q1 (spec feedback 1, 2026-12-04) says CON-15 reads them, and F-037 built it that way. The spec applies the recorded decision. Its owners are due to update the texts by change request **before this feature's plan**.
 
 ---

@@ -6,17 +6,17 @@ Ready for review
 
 | File | SHA-256 |
 |---|---|
-| `specs/045-policy-and-consultation-watch/spec.md` | `8d71058e2f345f35e14ebb3ee3e313c6df4b42cd63b9ff2f6021499782f39106` |
+| `specs/045-policy-and-consultation-watch/spec.md` | `2310fc171562a0dd9ed0643d781f05e24f2a852cd6cf054277bf494f89c03a7e` |
 | `specs/045-policy-and-consultation-watch/checklists/requirements.md` | `3280c67c438e28f2f491b7af432e5be2b7cd1456aa7a3c2c16f9e1e38354815b` |
-| `specs/045-policy-and-consultation-watch/clarifications-pending.md` | `a2023c1b300d30a5df2502cc7793b543e75648ab7a93cf3e24e0b24607585fd7` |
+| `specs/045-policy-and-consultation-watch/clarifications-pending.md` | `919130b1514276e6eda3cbfc962c9817f11c6d223fdce1b063da814a8eda6927` |
 | `.specify/feature.json` | `72f8bf8bda5dcc745853b56503973cbaab46330d8eea048ae656ee9afad95f9e` |
 
-Hashes from `python3 governance/scripts/check_gate.py --hash` (**Observed**, 2026-12-18).
+Hashes of the files as left after spec feedback 1, from `sha256sum` (**Observed**, 2026-12-18). `check_gate.py --hash` was not run in this round.
 
 ## 2. Summary in five lines
 
 - F-045 brings FS-R2-19 into the pilot build. Policy items and open consultations from approved public sources are listed in a watch list, with each consultation's closing date, questions and paper link (US1, FR-001 to FR-005).
-- A fixed rule, not AI, suggests linking each new item to the people of its publishing organisation and to their Open issues. Nothing is linked unless an S&E Lead or Data Steward accepts. Linked items show on the issue and person pages (US2, FR-006 to FR-009; IT-52).
+- A fixed rule, not AI, suggests linking an item to the people of its publishing organisation and to their Open issues. Suggestions are worked out for the viewing user, with that user's own access, when they open the item; nothing with no user present reads people or issues (spec feedback 1, ruling 1). Accepted suggestions become links; rejected ones are remembered and hidden from everyone. No re-check: later additions are linked by hand. Nothing is linked unless an S&E Lead or Data Steward accepts. Linked items show on the issue and person pages (US2, FR-006 to FR-009; IT-52).
 - A receipt for a submission lodged by hand can be recorded on a consultation, and its status is read through CON-16. The hub never lodges anything (US3, FR-010, FR-011; IT-127).
 - Faults (throttled, slow, down, duplicate, bad data) lose and double nothing. Only approved sources are read, and live is refused (US4, FR-012, FR-013). Showcase step 14 is playable (FR-017).
 - The pack generator and answer key are extended for 14 named cases, never by hand (US5, FR-018 to FR-022). Out of scope: lodging at a portal; live use; the FS-R2-05 tracker (OI-01); FS-R3-03.
@@ -58,14 +58,17 @@ Hashes from `python3 governance/scripts/check_gate.py --hash` (**Observed**, 202
 Open items for people:
 
 - **OI-02 (due before this feature's plan)**: Catalogue v2.7.0 SYS-023 `purpose`, SIM v1.5 §3.2 row CON-16 and the F-045 roadmap brief say CON-16 reads consultations. F-037 Decision Q1 says CON-15 does, and F-037 built it that way. This spec applies the decision. The texts need updating by their owners (product owner, Catalogue owner).
+- **OI-F045-SVC (due before the plan gate; the plan gate will not pass while open)**: list the F-045 watch read as a third no-user service use of SYS-006, limited to storing public watch items and receipt status. Owners: Catalogue owner and security lead. The spec says "not yet listed".
+- **OI-F045-SRC**: approval of real sources. Until it exists, only the feeds mock and the portal mock may be on the approved source list. Owner: the client (SIM Q7).
+- **OI-04 (added point)**: the Catalogue's SYS-023 `data_classes` is `["public"]` only, yet the receipt status is `general` (F-037 Q3). No decision made here.
 - **OI-01**: FS-R2-05 has no carrier. A roadmap question for the product owner.
 - **OI-04**: the basis for classing the receipt identifier as `public`. A compliance-owner point, carried from F-037.
-- **Proposals for the product owner**: the behaviours marked Proposal (P-01) and SC-008's 2 minutes. The glossary owner is asked to add the new terms (P-02). The compliance owner is asked to run the privacy-impact skill at plan (P-03).
+- **Proposals for the product owner**: the behaviours marked Proposal (P-01) and SC-008's 2 minutes. The glossary owner is asked to add the new terms (P-02). The privacy-impact run is a named item for the plan gate (P-03).
 - **For the compliance owner**: whether REG-001, 002, 003, 004, 009 and 010 apply. REG-004 is listed because of rule-made suggestions about people.
 
 ## 6. Changes since last approval
 
-None. This is the first G2 pack for F-045.
+Spec feedback 1 (rejected by the coordinator under DLG-001) was applied. Rulings 1 to 5: per-viewer suggestions and the no-user read's least permission (FR-001, FR-006, FR-007, FR-014, Actors and access, SYS-006 row, US2-9, US2-10); two mocks only on the source list (FR-013, US4-10); no re-check (US2-10, edge case); receipt identifier rule `^RCPT-[A-Z0-9]{8}$` and the "Submission:" label (FR-010, US3-1, US3-6); Q1 to Q5 stand. FR-018 and FR-022 gained the answer-key cases for these. See `review/impact.md`.
 
 ## 7. Agent self-check
 

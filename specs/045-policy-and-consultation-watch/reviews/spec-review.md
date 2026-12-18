@@ -1,36 +1,42 @@
 # Independent review: spec gate
 
-Pass: 1
+Pass: 2
 
 Blocking findings: 1
 
-Reviewed against E01, `prompts/author-self-check.md` (specify and clarify), the baseline and the catalogue. I did not run the G2 check. The pack's hashes for `spec.md`, `clarifications-pending.md`, the checklist and `feature.json` match the files (I re-hashed them).
+Reviewed `spec.md` as revised after spec feedback 1, against E01, `prompts/author-self-check.md`, and the pass 1 review. I did not run the G2 check. The G2 pack's hashes for `spec.md` and `clarifications-pending.md` match the files (re-hashed), and its count of 22 `(assumed - pending review)` lines and 0 `[NEEDS CLARIFICATION]` markers matches `spec.md`.
+
+## Earlier findings (pass 1)
+| Finding | Status |
+|---|---|
+| Blocking: no-user service reads people and issues, SYS-006 use not listed | Fixed. FR-001 and FR-006 now work suggestions out per viewing user. The SYS-006 row says "not yet listed" and OI-F045-SVC names owners and the due point (before the plan gate). See the new blocking finding below for what the fix left unclear. |
+| FR-006 no re-check | Fixed. FR-006, US2-10, an edge case and FR-022 (later-added person and issue) cover it. |
+| Hub Administrator and approved sources | Fixed. FR-013, US4-10 and OI-F045-SRC state that only the two mocks may be listed. |
+| SYS-023 `general` class | Fixed. Recorded next to OI-04 and in Data and classification. No new decision made. |
+| Receipt identifier input rule | Fixed. FR-010 and US3-6 give `RCPT-` plus 8 capital letters or digits and refuse before any call. FR-022 lists the bad forms. |
+| "Submission: Closed" label | Fixed. US3-1 and FR-010. |
+| P-03 as a named plan-gate item, REG-004 "to confirm" | Fixed. Governance flags and the assumptions table. |
 
 ## Blocking
-- `spec.md` Actors and access (row "Watch read (service identity)"), Integration touchpoints (row SYS-006 / CON-08), FR-001, FR-006, FR-010: The watch read runs with no user present. It reads people and issues across the item's scope to build suggestions, writes watch items, suggestions and receipts, and refreshes receipts. NFR-SEC-A11 says work with no user present uses a service identity "listed with its reason in the connector inventory (D19)". Catalogue v2.7.0 SYS-006 `acts_as` lists only two such uses: the directory sync and the commitment reminder read. This new use is not listed. The spec treats it as settled and does not raise it as an open item. It is an access decision a person must make: a service reading Sensitive issues and external people to compute suggestions. Fix: add an open item (owner: Catalogue owner and security lead; due before the plan) that names this service use, its least permission (create watch items, suggestions and receipts; read people and issues in the item's scope; change no other record) and its reason. Change the SYS-006 touchpoint row to say it is not yet listed. Say in FR-006 whether the suggestion rule runs as the service or on behalf of each viewing user. Running it per viewer would avoid the exception, but it would change the answer-key design and the "raised once" rule. A person should pick one.
+- `spec.md` FR-001 and the Actors and access row "Watch read (service identity)", with US2-9 and SC-002: The watch read is said to read "no person, no issue and no other hub record", yet FR-010 has it refresh each recorded receipt on every read. To do that it must read the receipt identifiers users recorded (a hub record, classed `general`, FR-010 and Data and classification). It must also read the stored watch items to match items across reads (FR-002) and to see which consultations hold receipts, and it must read and write its own read position. None of these reads is in the "three jobs" or in the least permission. OI-F045-SVC asks the Catalogue owner and security lead to list a permission "limited to storing public watch items and receipt status". They would list a permission that is too narrow for what FR-010 requires. A person must decide what this identity may read. Fix: state the exact read set in FR-001, the Actors row and the SYS-006 row: its own watch items, its own read position, and the recorded receipt identifiers on watch items. Keep the ban on people, issues and links. Reword US2-9 and SC-002 to test that exact set. Carry the same set into OI-F045-SVC's wording.
 
 ## Worth fixing
-- `spec.md` FR-006 and Q2: Suggestions are raised only "when a watch item is first stored". A person added to the organisation later, or an issue opened later, never produces a suggestion for an item already listed, while the item stays Open for weeks. Say this is intended (hand link covers it), or add a re-check. Add an edge case and an answer-key case either way.
-- `spec.md` Actors and access (Hub Administrator row) and FR-013: The Administrator sets the approved source list. NFR-INT-04 requires an *approved* list, and SIM Q7 leaves approval of real sources to the client. State that a source added to the list needs a recorded approval, or that only the simulation's two mocks may be listed until one exists. As written, the setting alone can widen what the hub reads.
-- `spec.md` Integration touchpoints (SYS-023 row) and Data and classification: The portal read is shown as `public`, `general`. Catalogue SYS-023 `data_classes` is `["public"]` only. The status is `general` per F-037 Q3. Record this as a point for the Catalogue owner, next to OI-04. It is not a new decision in this feature.
-- `spec.md` FR-010 and US3: The receipt identifier is typed by a user and then sent to the portal on every watch read. No length or format limit is stated, and nothing says a pasted name or other hub text is refused. NFR-INT-08 and F-037 FR-010 allow only the portal's own identifier. Add an input rule and an acceptance scenario for an identifier that is not of the portal's form. Take the form from F-037.
-- `spec.md` US3-1: The receipt status "Closed" shares a word with a consultation's "Closed". Label them differently on screen, for example "Submission: Closed", so a user cannot mistake the two.
-- `spec.md` Governance flags (flag "Scores, ranks..."): The answer is No with a note that REG-004 is "to confirm". That is acceptable. Make sure the plan's privacy-impact run (P-03) is a named gate item, not only a proposal.
+- `spec.md` US2-3 and FR-007: a rejection is remembered "for that watch item and that issue or person" and hides the suggestion from everyone. A rejection by a user who may open a restricted issue therefore also changes what other users see. It leaks nothing, but the pair-wide effect is only a Proposal (P-01). It is acceptable, and the approver should confirm it knowingly.
+- `spec.md` Edge cases: "Two users accept or reject the same suggestion at once" has no acceptance scenario or FR-022 case. Add a test case.
+- `spec.md` FR-014 says an accepted suggestion and a link are audited, but FR-013's refusal of a non-mock source is "logged", while US4-5 says "logged" too. Say whether these logs are audit records (who, when, what) so tests can find them.
 
 ## Checked and found sound
-- Coverage table: every ID the brief and the spec trace to has a row. Rows are covered, covered in part (with the reason and the open item) or out of scope with a carrier. FS-R2-05 and FS-R3-03 are out of scope with reasons. I checked FS-R2-19, SIM 5.4, SIM 5.5, IT-52, IT-53, IT-127, IT-42, IT-109, SIM-MCK-05, SIM-MCK-10, FS-ACC-01 to 04 and 08, FS-DM-01, FS-DM-04, FS-DM-07, FS-POS-02, FS-REG-07, FS-REG-09, BRU-10, NFR-INT-03, NFR-INT-04, NFR-INT-08, NFR-INT-13 and NFR-AVL-11 against the baseline. Each exists and says what the spec cites. SIM-CON-04 is cited for "not found". It lists the shared error taxonomy, which includes "not found", so the citation is acceptable.
-- Decisions already made are applied: F-037 Decisions Q1, Q2 and Q5, and BASELINE-MANIFEST decisions 2 and 4. The CON-15 versus CON-16 conflict (OI-02) is named, with owners and a due date. The spec does not choose between conflicting approved sources on its own. It applies a recorded decision.
-- Numbers are restated in the requirements that use them: 21 days, 8 months, the 10-second delay, HTTP 429, 5%, and 10/40/150.
-- Every requirement has an acceptance reference, and every scenario is observable. There are 0 `[NEEDS CLARIFICATION]` markers. The count of 22 `(assumed - pending review)` lines in the pack matches the file.
-- Open questions Q1 to Q5 are in `clarifications-pending.md` with options and a recommended default. The defaults are the restrictive options and none weakens a control.
-- Touchpoints are named by SYS and CON ID. The AI flag is No, with its reason and the consequence if Q2 changes. No technology is chosen. Out of scope is respected: nothing lodges at a portal, there is no live mode, and no customer CRM or media tool is brought in.
-- Test data comes from the pack generator and the answer key, with no hand-written data. The answer key is never loaded. The FR-022 case list is concrete and covers the access, fault and recovery cases.
+- Coverage table: unchanged in structure, every row has a requirement and a scenario or a reason and carrier. New rows for NFR-SEC-A11 are "covered in part" with OI-F045-SVC named.
+- Numbers restated where used: 21 days, 8 months, 10-second delay, HTTP 429, 5%, 10/40/150, 13-character receipt form.
+- Decisions applied: F-037 Q1, Q2, Q5; manifest decisions 2 and 4; OI-02 left open with owners and not settled here.
+- Suggestions are not stored as events. FR-006, FR-014, Key Entities and the edge cases agree on what is stored: an accepted link, a remembered rejection.
+- No technology chosen, no AI (flag No with reason and consequence), nothing lodged at a portal, no live mode. Test data from the pack generator and answer key only, with a concrete FR-022 list and no credential-like values.
 
 ## Assumed defaults for the approver
 | Question | Default applied | Contradicts a source, weakens a control or adds scope? |
 |---|---|---|
-| Q1 CON-16 only reads a receipt recorded by hand | Receipt and status only; no tracker | No |
-| Q2 Fixed organisation rule, no AI | Rule-based suggestions | No. REG-004 is left to the compliance owner |
+| Q1 CON-16 reads only a hand-recorded receipt | Receipt and status, no tracker | No |
+| Q2 Fixed organisation rule, per viewer, no AI | Rule-based suggestions | No. REG-004 stays with the compliance owner |
 | Q3 Scope and sensitivity per source (Network, General) | Restrictive | No |
 | Q4 S&E Lead and Data Steward act | Narrowest useful group | No |
 | Q5 Once a day, as a setting | Proposal | No |
