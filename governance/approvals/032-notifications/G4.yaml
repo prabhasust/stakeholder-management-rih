@@ -1,0 +1,12 @@
+gate: G4
+feature: 032-notifications
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-18"
+conditions: []
+artifacts:
+  - path: specs/032-notifications/tasks.md
+    sha256: "28e17680b3f1dd1cb93c11166e3f14a55b2ee0c3213e69703763eb3a9056fda8"
+notes: "<your comment>"
