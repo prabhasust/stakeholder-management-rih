@@ -10,6 +10,7 @@ How to set up, run, repair and remove sdd-cloud (tasks T057; spec NFR-15). Each 
   - restoring an earlier version (section 6, 18 Dec 2026), on a scratch object: the restore gave back `version one`, and the scratch object was then removed with its versions.
 - **Section 5:** its release step was tried on 18 Dec 2026, and correctly refused because the run was still going.
 - **Read, not followed:** sections 2, 4 and 7. Following them would change the live setup. The owner read them on 18 Dec 2026, which closed T057 as the owner changed it that day. Section 4 is followed in T134, under the sample repository's own prefix.
+- **Section 9 (phase 6, written 19 Dec 2026, T132):** not followed yet. The owner follows it in T134, on the sample repository. Its steps are the ones `tests/test_phase6_end_to_end.py` (T133) takes with the folder bucket and the stand-in Claude.
 
 ## Before any procedure
 
@@ -242,14 +243,15 @@ gcloud run jobs executions list --job=sdd-dispatch --region=australia-southeast1
 
 **When:** an object in `<state bucket>` was overwritten or deleted by mistake, or by a lifecycle rule, and you need it back.
 
-**How long they are kept:** the bucket is versioned. An overwritten or deleted object stays as an earlier version for `noncurrent_days` (yours: 7), then it is gone. A run's files and a gate suite's files are deleted `run_retention_days` after they were written; events after `event_retention_days`.
+**How long they are kept:** the bucket is versioned. An overwritten or deleted object stays as an earlier version for `noncurrent_days` (yours: 7), then it is gone. A run's files, a gate suite's files and the laptop's driver state snapshots (`state/…`, phase 6) are deleted `run_retention_days` after they were written; events after `event_retention_days`. Each `sync-base`, `run` and `land` writes the newest snapshot again, so it goes only after that long without a sync. Then the starter starts nothing until the next `sync-base`, and its report says so.
 
 **What may be restored:**
 - **Safe:** a run's input or attempt folder (`features/F-NNN/runs/<run ID>/…`), an event (`events/…`), a draft or decision (`features/F-NNN/drafts/…`, `features/F-NNN/decisions/…`), a gate suite's files (`gate-suite/…`), and a base bundle (`base/…`).
 - **Never restore:**
   - a lease (`features/F-NNN/lease.json`): use section 4 instead. An old lease could hand one feature to two places;
   - a queue entry (`queue/…`): send the run again instead;
-  - the dispatcher's settings: `run` writes them each time.
+  - the dispatcher's settings: `run`, `intake`, `sync-base` and `land` write them each time;
+  - a driver state snapshot (`state/…`): run `sdd-cloud sync-base` instead, which sends the laptop's state as it is now.
 - **Restore a whole folder, never one file of it.** Each folder's `manifest.json` holds the SHA-256 of its files, and `pull` checks them.
 
 1. List the object's versions. Each version's URL ends in `#<generation>`.
@@ -347,3 +349,181 @@ To go back to the earlier mode, switch again the same way.
 
 **Status:** the steps above are the sequence given to the owner on 8 Dec 2026. Mark them Observed
 here once a switch has run through them.
+
+## 9. From an intent file to pull requests (phase 6)
+
+**When:** you start a product, or a new body of work, from one intent file, and want the cloud to run its features to their pr gates by itself.
+
+**What stays yours:** five acts (spec FR-64). The cloud does none of them; `tests/test_human_acts.py` checks each one (SC-12).
+1. G0, the baseline approval (9.2).
+2. The constitution gate (9.3).
+3. Naming the features and waves the cloud may run, in DLG-001 (9.2).
+4. The pr review, G5, after the pictures check (9.5).
+5. Merge and push (9.6).
+
+**Before you start:**
+- The image carries `prompts/intake.md`: build and deploy it after T125 (section 3).
+- Terraform is applied after T131, which adds the `state/` lifecycle rule (section 3, its Terraform step).
+- The driver has driver change DR1 (`sdd replan`). Check with:
+  ```
+  uv run tools/sdd.py replan --help
+  ```
+- In `sdd-cloud.yaml`, `stage_classes.light` lists `intake` and `replan`. Set `auto_start` and `retry` as you want them (`docs/sdd-cloud-yaml.md`). Every `intake`, `run`, `sync-base` and `land` sends them to the dispatcher. The starter also reads `auto_start` from `sdd-cloud.yaml` as committed at the base, so commit any change there too.
+
+### 9.1 Send the intent file
+
+1. Write the intent as one Markdown file, with synthetic data only. It must hold this line on its own:
+   ```
+   Synthetic data only: this file names no real person, organisation, address, domain, record or secret.
+   ```
+2. Send it:
+   ```
+   sdd-cloud intake <intent file>
+   ```
+   It refuses, saying why, when:
+   - a driver input (such as `features.yml`) has uncommitted changes;
+   - the line is missing;
+   - gitleaks finds anything. It names the rule and the line, never the value.
+
+   Otherwise it prints `I-<id>: queued as run <run ID>`.
+
+**Check:** `sdd-cloud status` lists `I-<id>`, and `sdd-cloud watch` prints its result. It ends in one of two ways:
+- `awaiting g0`;
+- `failed at <check>`: `drafts-only`, `drafts-missing`, `validate` or `waves-named`.
+
+**Undo:** none needed. An intake changes nothing on the base; its drafts stay on `sdd/I-<id>`.
+
+### 9.2 Bring the drafts back and approve G0 (acts 1 and 3)
+
+1. Bring the drafts back:
+   ```
+   sdd-cloud pull I-<id>
+   ```
+   It checks out `sdd/I-<id>` in `.sdd/worktrees/I-<id>`, and prints your five steps with this repository's places.
+2. Follow those steps:
+   1. Read the drafts, `G0-pack.md` first.
+   2. Move them into place on the base.
+   3. In DLG-001, name the features or waves the cloud may run. This is act 3; only you edit that file.
+   4. Approve G0 with the hash it prints, and check the approval.
+   5. Commit on the base.
+3. Push the base, then send it to the cloud:
+   ```
+   sdd-cloud sync-base
+   ```
+
+**If the run failed:** the report says why and where its log is. A `drafts-only` failure kept nothing. Otherwise fix the drafts yourself, or change the intent and send it again (9.1).
+
+**Check:**
+- The G0 approval passes the gate check:
+  ```
+  python3 governance/scripts/check_gate.py --gate G0 --baseline
+  ```
+- `sdd-cloud status` shows the starter's newest pass, which starts the constitution (9.3).
+
+### 9.3 Automatic starts and the constitution (act 2)
+
+While `auto_start.enabled` is on, each dispatcher pass with a free slot queues one starter pass. The starter works from the newest base and driver state in the bucket, and starts in this order:
+1. the constitution run (C-0), once G0 is approved, if it has never run;
+2. each replanning run (R-F-NNN) that a `land` left ready;
+3. the ready features of `auto_start.waves` that DLG-001 names, up to `max_running`.
+
+`sdd-cloud status` shows its newest report, with why each ready feature was not started.
+
+**The constitution:**
+1. C-0 stops at the constitution gate, which only you decide. Read its pack, then:
+   ```
+   sdd-cloud decide C-0 approve constitution
+   ```
+   The cloud then finishes the run, with no merge.
+2. Bring it back and land it (9.6):
+   ```
+   sdd-cloud pull C-0
+   ```
+   ```
+   sdd-cloud land C-0
+   ```
+
+No feature starts before C-0 is landed: the driver shows features as blocked until the constitution is closed.
+
+**A stale snapshot:** the starter starts nothing, and its report names `sdd-cloud sync-base`, when either is true:
+- the driver state in the bucket is not for the newest base;
+- it was deleted after `run_retention_days` without a sync (section 6).
+
+### 9.4 Retries
+
+- **`retry.failed: 1`:** a run that ended `failed at <step>` is sent again, once.
+- **`retry.usage_limit: true`:** a run stopped by the usage limit is sent again once its reset time has passed.
+- **The limit:** never more than three failed attempts at one step, counting the job's own stage retry (G04).
+- **Never retried:**
+  - `secret-found`, `stopped`, `merge-conflict` and a failed status check;
+  - an intake;
+  - a feature on hold.
+
+When the coordinator does not send a run again, `sdd-cloud status` lists it as needing action, with the reason and the next command. Then follow section 5.
+
+### 9.5 At the pr gates (act 4)
+
+1. Bring back every feature waiting at its pr gate:
+   ```
+   sdd-cloud pull --at-pr-gate
+   ```
+   - Each feature gets `pull`'s own report.
+   - A feature that cannot be pulled (for example, uncommitted files in its worktree) does not stop the others. The command lists it last and exits with 1.
+   - A feature held at any other gate stays in the cloud.
+2. For each report that says `pictures: F-NNN changes screens`, run the laptop check (NFR-14):
+   ```
+   sdd-cloud pictures check F-NNN
+   ```
+3. Review the pr pack (G5), then decide on the laptop. Add `-m` and `--by` as for any gate.
+   - **To approve:** `--no-run` keeps the feature on the laptop for `land`.
+     ```
+     sdd-cloud decide F-NNN approve pr --no-run
+     ```
+   - **To reject:** this sends the revise round to the cloud.
+     ```
+     sdd-cloud decide F-NNN reject pr -m "<what to change>"
+     ```
+
+### 9.6 Land (act 5)
+
+Run it in your own terminal:
+```
+sdd-cloud land F-NNN
+```
+
+**It refuses, changing nothing, unless all of these hold:**
+- you run it yourself, not from an agent session;
+- the cloud no longer holds the run;
+- the base is checked out and has an upstream remote;
+- the pr gate is approved.
+
+**Then it:**
+1. merges the feature into the base with `sdd merge`, with replanning deferred (DR1). R-F-NNN is recorded as ready, for the cloud's next starter pass. A feature approved at pr with `--no-run` is first finished with `sdd advance`, the workflow's last step.
+2. lists the commits that `git push <remote> <base>` would send, and asks y/N;
+3. pushes the base;
+4. sends the base, the driver state and the dispatcher settings to the cloud, as `sync-base` does.
+
+Without a yes, or when the push fails, nothing is uploaded, and it prints the two commands that finish by hand: `git push`, then `sdd-cloud sync-base`.
+
+**A run the laptop has already merged:** `land` skips the merge and goes on from step 2. This happens after an earlier `land` stopped at its question. It also happens after another driver command (`sdd merge`, `sdd advance` and others) merged a finished C-0 or R-F-NNN on the way.
+
+**The constitution and replanning runs** land the same way, each after its own gate:
+```
+sdd-cloud land C-0
+```
+```
+sdd-cloud land R-F-NNN
+```
+
+**Known (19 Dec 2026, an open question for the owner):** landing the last replanning run of a wave also starts that wave's replanning (R-W<n>) on the laptop, which runs Claude there. `sdd advance` does this today, and DR1 deferred only feature replanning. Moving it to the cloud would take a second driver change.
+
+**Check:**
+- The newest commit on `<remote>/<base>` is the merge.
+- The next starter pass takes R-F-NNN (`sdd-cloud status`).
+
+**Undo, in words:** a pushed merge stays in the base's history. To take it back:
+1. revert the merge commit on the base;
+2. push it;
+3. run `sdd-cloud sync-base`.
+
+The feature stays merged in the driver's state; the driver's own `reset` does not undo a merge.

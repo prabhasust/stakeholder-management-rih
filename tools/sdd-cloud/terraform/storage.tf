@@ -66,5 +66,19 @@ resource "google_storage_bucket" "state" {
     }
   }
 
+  # The laptop's driver state at each sync (phase 6, FR-70; ADR-SDDC-17) is kept as long as a run's
+  # files. Each sync writes the snapshot and state/latest.json again, so the newest stays while the
+  # laptop syncs. After a longer silence both go, and the cloud refuses to start anything until the
+  # next sync-base, as it does for a stale snapshot.
+  lifecycle_rule {
+    condition {
+      age            = var.run_retention_days
+      matches_prefix = ["state/"]
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
   depends_on = [google_project_service.api]
 }
