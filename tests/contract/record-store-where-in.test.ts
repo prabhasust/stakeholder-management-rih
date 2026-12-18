@@ -34,7 +34,9 @@ describe("CR-F014-01 F whereIn", () => {
     });
     expect(listed.status).toBe("success");
     if (listed.status !== "success") return;
-    const expected = people.filter((record) => expectedViewers(record).includes(user)).map((record) => record.mockSeedForm.contactid).sort();
+    // The seed now holds more than 100 people (F-031 adds some), so only the first 100 are asked for.
+    const asked = new Set(valuesOf(100));
+    const expected = people.filter((record) => asked.has(record.mockSeedForm.contactid as string) && expectedViewers(record).includes(user)).map((record) => record.mockSeedForm.contactid).sort();
     expect(listed.value.records.map((record) => record.id).sort()).toEqual(expected);
   });
 

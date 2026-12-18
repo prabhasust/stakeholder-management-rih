@@ -1,0 +1,77 @@
+{
+  "marker": "SYNTHETIC TEST DATA - F-031 data quality plan. Names and subjects written at build time under waiver WVR-002; invented; screened by the pack's name screening.",
+  "configVersion": "1.0.0",
+  "users": {
+    "networkSteward": "0e5a1000-0000-5000-8000-3857451c9da2",
+    "retailSteward": "0e5a1000-0000-5000-8000-48237c049ca2",
+    "leadA": "0e5a1000-0000-5000-8000-c1f688450c64",
+    "leadB": "0e5a1000-0000-5000-8000-01f3f46eb9ad",
+    "engager": "0e5a1000-0000-5000-8000-52ba8824e709",
+    "relationshipOwner": "0e5a1000-0000-5000-8000-765948ae7c71",
+    "approver": "0e5a1000-0000-5000-8000-117c13b77750",
+    "executive": "0e5a1000-0000-5000-8000-1c38d549135e",
+    "hubAdministrator": "0e5a1000-0000-5000-8000-3e7f5db32526",
+    "complianceReviewer": "0e5a1000-0000-5000-8000-f9a4ed7cf098",
+    "retailProbe": "0e5a1000-0000-5000-8000-a2bc2fe98d75",
+    "emptyDigest": "0e5a1000-0000-5000-8000-60744997bd1e"
+  },
+  "stewards": {
+    "withoutDataStewardRole": "0e5a1000-0000-5000-8000-ac15e6d010c5",
+    "disabledAccountKind": "disabled_leaver"
+  },
+  "digestChoices": [
+    { "case": "DQ-CHOICE-EMAIL", "user": "engager", "channel": "email", "day": "monday" },
+    { "case": "DQ-CHOICE-TEAMS", "user": "relationshipOwner", "channel": "teams", "day": "wednesday" },
+    { "case": "DQ-CHOICE-DAY", "user": "leadA", "channel": "email", "day": "friday" }
+  ],
+  "digestUsers": ["engager", "relationshipOwner", "approver", "executive", "leadA", "leadB"],
+  "hiddenFieldCanary": "DQ-HIDDEN-FIELD-7C2A",
+  "settings": [
+    ["notification.digest.defaultChannel", "teams", "Weekly digest default channel (FR-021, CR-F031-07)"],
+    ["dataQuality.completeness.person", ["organisation", "positionTitle", "workEmail", "steward", "nextReviewDate"], "Fields a complete person holds (FR-014)"],
+    ["dataQuality.completeness.organisation", ["organisationType", "steward", "nextReviewDate"], "Fields a complete organisation holds (FR-014)"],
+    ["dataQuality.completeness.issue", ["responsiblePerson", "steward"], "Fields a complete issue holds (FR-014)"],
+    ["dataQuality.completeness.position", ["responsiblePerson", "steward", "nextReviewDate"], "Fields a complete position holds (FR-014)"]
+  ],
+  "names": {
+    "positions": [
+      "Synthetic review position NET-A",
+      "Synthetic review position NET-B",
+      "Synthetic review position NET-C",
+      "Synthetic review position NET-D"
+    ],
+    "people": [
+      "Synth DqDraftOnly"
+    ],
+    "interactions": [
+      "Synthetic draft note only",
+      "Synthetic digest meeting engager",
+      "Synthetic digest meeting relationship owner",
+      "Synthetic digest meeting approver",
+      "Synthetic digest meeting executive",
+      "Synthetic digest meeting lead A",
+      "Synthetic digest meeting lead B",
+      "Synthetic linked-record change only",
+      "Synthetic occurred before, confirmed inside",
+      "Synthetic occurred inside, confirmed before",
+      "Synthetic meeting with two roles",
+      "Synthetic meeting in the other scope",
+      "Synthetic restricted meeting in the window",
+      "Synthetic meeting with a retired role"
+    ]
+  },
+  "reviewOffsetsDays": {
+    "overduePeopleAndOrganisations": [-3, -9, -14, -21, -30, -45, -60, -90, -120],
+    "overduePositionsNetwork": [-5, -15, -40, -80],
+    "overduePositionRetail": [-10],
+    "soon": [3, 6, 1],
+    "ordinaryFirst": 8,
+    "ordinarySpread": 170
+  },
+  "digestDates": {
+    "default": { "daysBeforeT": 5, "time": "03:00" },
+    "wednesdayUser": { "daysBeforeT": 7, "time": "03:00" },
+    "outsideWindowDaysBeforeT": 12,
+    "baselineDaysBeforeT": 60
+  }
+}

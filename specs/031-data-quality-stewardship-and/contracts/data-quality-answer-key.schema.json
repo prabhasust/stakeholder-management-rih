@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:srih:f031:data-quality-answer-key",
+  "title": "F-031 data quality and weekly digest answer key (test only; never loaded into the hub or a mock)",
+  "description": "FR-026, SYN-KEY-01, SYN-KEY-04, SYN-KEY-06. Written by the generator (data/synthetic/data-quality-answer-key.ts) with the items. data-model.md section 9. Every expected value is per seeded user type; a test reads it from here, never from typed-in values or the generator's rules (constitution P10).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "pack", "users", "cases", "dataQualityPage", "recordFlags", "digests", "notices", "directoryChanges", "counts"],
+  "properties": {
+    "marker": { "type": "string", "const": "SYNTHETIC TEST DATA - F-031 data quality answer key. Not for loading into the hub or a mock." },
+    "pack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["packVersion", "calendarAnchorT", "digestTimeAtT"],
+      "properties": {
+        "packVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "calendarAnchorT": { "type": "string", "format": "date" },
+        "digestTimeAtT": { "type": "string", "format": "date-time", "description": "The default digest time at T (latest Monday 07:00 Canberra not after T 12:00)" }
+      }
+    },
+    "users": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["networkSteward", "retailSteward", "leadA", "leadB", "engager", "relationshipOwner", "approver", "executive", "hubAdministrator", "complianceReviewer", "retailProbe", "emptyDigest"],
+      "properties": {
+        "networkSteward": { "$ref": "#/$defs/hubUserId" },
+        "retailSteward": { "$ref": "#/$defs/hubUserId" },
+        "leadA": { "$ref": "#/$defs/hubUserId" },
+        "leadB": { "$ref": "#/$defs/hubUserId" },
+        "engager": { "$ref": "#/$defs/hubUserId" },
+        "relationshipOwner": { "$ref": "#/$defs/hubUserId" },
+        "approver": { "$ref": "#/$defs/hubUserId" },
+        "executive": { "$ref": "#/$defs/hubUserId" },
+        "hubAdministrator": { "$ref": "#/$defs/hubUserId" },
+        "complianceReviewer": { "$ref": "#/$defs/hubUserId" },
+        "retailProbe": { "$ref": "#/$defs/hubUserId" },
+        "emptyDigest": { "$ref": "#/$defs/hubUserId" }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["caseId", "recordType", "recordId", "scope", "sensitivity", "backends", "usedBy"],
+        "properties": {
+          "caseId": { "type": "string", "pattern": "^DQ-[A-Z0-9-]{2,40}$" },
+          "recordType": { "enum": ["person", "organisation", "issue", "position", "interaction", "setting", "digest-choice", "directory-change"] },
+          "recordId": { "type": "string", "maxLength": 100 },
+          "scope": { "enum": ["network", "retail-facing", "network-and-retail-facing", "hub-wide"] },
+          "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
+          "backends": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["SYS-006", "SYS-001"] } },
+          "usedBy": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^TS-[0-9]{2}$" } }
+        }
+      }
+    },
+    "dataQualityPage": {
+      "type": "array",
+      "description": "Per user and view: the five lists (record ids and reasons) and the four measures, at T.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["user", "view", "refused", "lists", "measures"],
+        "properties": {
+          "user": { "type": "string", "maxLength": 40 },
+          "view": { "enum": ["mine", "all", "none"] },
+          "refused": { "type": "boolean" },
+          "lists": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["reviews-due", "stale", "unverified", "no-steward", "leaver-handover"],
+            "properties": {
+              "reviews-due": { "$ref": "#/$defs/listItems" },
+              "stale": { "$ref": "#/$defs/listItems" },
+              "unverified": { "$ref": "#/$defs/listItems" },
+              "no-steward": { "$ref": "#/$defs/listItems" },
+              "leaver-handover": { "$ref": "#/$defs/listItems" }
+            }
+          },
+          "measures": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["completeness", "currency", "stewardCoverage", "unverified"],
+            "properties": {
+              "completeness": { "$ref": "#/$defs/measure" },
+              "currency": { "$ref": "#/$defs/measure" },
+              "stewardCoverage": { "$ref": "#/$defs/measure" },
+              "unverified": { "$ref": "#/$defs/measure" }
+            }
+          }
+        }
+      }
+    },
+    "recordFlags": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["caseId", "user", "visible", "stewardState", "reviewState", "staleReasons"],
+        "properties": {
+          "caseId": { "type": "string", "pattern": "^DQ-[A-Z0-9-]{2,40}$" },
+          "user": { "type": "string", "maxLength": 40 },
+          "visible": { "type": "boolean" },
+          "stewardState": { "enum": ["named", "none", "left", "no-role", "cannot-open", "not-stewarded"] },
+          "reviewState": { "enum": ["overdue", "due-today", "not-due", "none"] },
+          "staleReasons": { "type": "array", "maxItems": 3, "items": { "enum": ["no-contact", "moved", "left"] } }
+        }
+      }
+    },
+    "digests": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["user", "refused", "empty", "whatChanged", "whatIsOverdue", "whatIsNext"],
+        "properties": {
+          "user": { "type": "string", "maxLength": 40 },
+          "refused": { "type": "boolean" },
+          "empty": { "type": "boolean" },
+          "whatChanged": { "type": "array", "items": { "$ref": "#/$defs/changeItem" } },
+          "whatIsOverdue": { "type": "array", "items": { "type": "string", "pattern": "^DQ-[A-Z0-9-]{2,40}$" } },
+          "whatIsNext": { "type": "array", "items": { "type": "string", "pattern": "^DQ-[A-Z0-9-]{2,40}$" } },
+          "newInteractionsByRole": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["roleName", "retired", "interactions"],
+              "properties": {
+                "roleName": { "type": "string", "maxLength": 200 },
+                "retired": { "type": "boolean" },
+                "interactions": { "type": "array", "items": { "type": "string", "pattern": "^DQ-[A-Z0-9-]{2,40}$" } }
+              }
+            }
+          },
+          "absentEverywhere": { "type": "array", "description": "Cases that must not appear in any form for this user", "items": { "type": "string", "pattern": "^DQ-[A-Z0-9-]{2,40}$" } }
+        }
+      }
+    },
+    "notices": {
+      "type": "array",
+      "description": "Per user: whether a notice is requested at the digest time, its channel and week; text and link are the fixed ones.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["user", "requested", "channel", "digestDay"],
+        "properties": {
+          "user": { "type": "string", "maxLength": 40 },
+          "requested": { "type": "boolean" },
+          "channel": { "enum": ["teams", "email", null] },
+          "digestDay": { "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", null] }
+        }
+      }
+    },
+    "directoryChanges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["caseId", "event", "expectedStatus", "handoverParts"],
+        "properties": {
+          "caseId": { "type": "string", "pattern": "^DQ-DIR-[A-Z-]{2,30}$" },
+          "event": { "enum": ["left", "moved", "active"] },
+          "expectedStatus": { "enum": ["active", "moved", "left"] },
+          "handoverParts": { "type": "array", "items": { "type": "string", "pattern": "^DQ-[A-Z0-9-]{2,40}$" } }
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "description": "FR-025 figures, fault fixtures excluded; exact counts are equal, minimums are at least.",
+      "additionalProperties": false,
+      "required": ["noSteward", "stewardIneligible", "reviewOverdue", "positionOverdue", "dueToday", "reviewSoon", "unverified", "noPrimaryOwner", "staleNoContact", "externalMoved", "externalLeft"],
+      "properties": {
+        "noSteward": { "const": 12 },
+        "stewardIneligible": { "const": 3 },
+        "reviewOverdue": { "const": 9 },
+        "positionOverdue": { "const": 5 },
+        "dueToday": { "const": 1 },
+        "reviewSoon": { "type": "integer", "minimum": 2 },
+        "unverified": { "const": 14 },
+        "noPrimaryOwner": { "const": 6 },
+        "staleNoContact": { "type": "integer", "minimum": 3 },
+        "externalMoved": { "type": "integer", "minimum": 3 },
+        "externalLeft": { "type": "integer", "minimum": 3 }
+      }
+    }
+  },
+  "$defs": {
+    "hubUserId": { "type": "string", "format": "uuid" },
+    "listItems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["caseId", "reasons"],
+        "properties": {
+          "caseId": { "type": "string", "pattern": "^DQ-[A-Z0-9-]{2,40}$" },
+          "reasons": { "type": "array", "minItems": 1, "maxItems": 3, "items": { "type": "string", "maxLength": 40 } }
+        }
+      }
+    },
+    "measure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "total", "percent"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 },
+        "percent": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 }
+      }
+    },
+    "changeItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "kind"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^DQ-[A-Z0-9-]{2,40}$" },
+        "kind": { "enum": ["confirmed", "changed", "recertified"] }
+      }
+    }
+  }
+}

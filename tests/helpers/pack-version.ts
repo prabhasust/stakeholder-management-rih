@@ -11,8 +11,10 @@
  * other branches when the base is merged.
  */
 export const BASE_PACK_VERSION = "2.32.0";
-// F-030 (T011, FR-029): the base holds 2.31.0 (F-022 took it), so F-030 takes the next free minor, 2.32.0
-// (sdd-cloud merge-step renumber, 18 Dec 2026). Re-check when the base is merged again at the code gate.
+// F-031 (FR-027, DEC-F031-10): the base held 2.31.0 (F-022 took it), so F-031 took the next free minor, 2.32.0
+// (sdd-cloud merge-step renumber, 18 Dec 2026).
+// F-030 (T011, FR-029): the base now holds 2.32.0 (F-031 took it), so F-030 takes the next free minor, 2.33.0
+// (sdd-cloud merge-step renumber). Re-check when the base is merged again at the code gate.
 
 /** The next minor version after `version`: 2.8.0 gives 2.9.0. */
 export function nextMinorVersion(version: string): string {

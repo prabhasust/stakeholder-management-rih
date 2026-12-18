@@ -13,6 +13,7 @@ import { InteractionSessionProvider } from "../features/interactions/interaction
 import { createLazyAdminClient } from "../features/admin/api/lazy-admin-client";
 import { AdminSessionProvider } from "../features/admin/api/admin-session";
 import { createLazyRegisterClient } from "../features/register/lazy-register-client";
+import { DataQualitySessionProvider } from "../features/data-quality/data-quality-session";
 import { RegisterSessionProvider } from "../features/register/register-session";
 import { RelationshipSessionProvider } from "../features/relationships/relationship-session-provider";
 import { ActivitySessionProvider } from "../features/activity/activity-session-provider";
@@ -123,7 +124,10 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
                             {/* F-030: the Briefings screens sign in the same way; their client is built when one of them is opened. */}
                             <BriefingSessionProvider signIn={riskSignIn}>
                               <AdminSessionProvider client={admin}>
-                                <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                                {/* F-031: the data quality screens and the record sections sign in the same way. */}
+                                <DataQualitySessionProvider signIn={riskSignIn}>
+                                  <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                                </DataQualitySessionProvider>
                               </AdminSessionProvider>
                             </BriefingSessionProvider>
                           </ActivitySessionProvider>

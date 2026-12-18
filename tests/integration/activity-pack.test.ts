@@ -12,6 +12,7 @@ import { activityId, followId, mentionRowId, notedMarkId } from "../../services/
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
 import { riskKeyWithF030Risks } from "../support/f030-risk-key";
+import { withoutF031Rows } from "../support/f031-earlier-keys";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -177,8 +178,8 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     expect(first.length).toBeGreaterThan(100);
     expect(canonicalJson(createActivityItems())).toBe(canonicalJson(first));
     // F-035 took 2.27.0; F-034, merged after it, took 2.29.0, and F-015, merged after F-034, took 2.30.0 (pack-version.ts).
-    // F-022, merged after F-015, took 2.31.0.
-    // F-030, merged after F-022, takes 2.32.0.
+    // F-022, merged after F-015, took 2.31.0; F-031 then took the next minor, 2.32.0.
+    // F-030, merged after F-031, takes 2.33.0.
     expect(PACK_VERSION).toBe("2.33.0");
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
@@ -227,7 +228,8 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
       // F-030's risks (rows 30001 and up) change the risk key's `total` and matrix `counts`. Those numbers are compared too: each is the earlier
       // number plus the F-030 risks the key itself lists in that view (pr feedback 6, ruling 3; DEC-F031-PACK-01 names this count field).
       const expected = name === "risk-answer-key" ? riskKeyWithF030Risks(before, now) : before;
-      expect(plain(now), name).toEqual(plain(expected));
+      // DEC-F031-PACK-01 (ruling B): F-031's new records may appear in an earlier key; every other entry still has to be equal.
+      expect(withoutF031Rows(plain(now)), name).toEqual(withoutF031Rows(plain(expected)));
     }
   });
 

@@ -119,6 +119,9 @@ export const RECORD_DOORS = [
   // F-030 T029 (CR-F030-08): the briefing's generate, export and issue-chooser doors. Generate is asked for every hidden target as its
   // subject; export, which needs a seal only a pack the user could open gives, is asked with a seal that cannot be opened.
   "briefing-generate", "briefing-export", "briefing-issues",
+  // F-031 T109 (CR-F031-09): the six data quality and digest read doors. The three writes (recertify, assign steward, change digest
+  // choice) are not asked: the probe only reads; their refusals are tested with the doors. The two by record take the target's kind.
+  "dq-summary", "dq-list", "dq-record", "dq-steward-candidates", "dq-digest", "dq-digest-choice",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -303,6 +306,13 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   }
   if (door === "briefing-export") return send("POST", "/api/v1/briefings/exports", token, { seal: "v1.AAAA.AAAA", format: "pdf", confirmedTexts: [] });
   if (door === "briefing-issues") return send("GET", `/api/v1/briefings/issues?text=${encodeURIComponent(target.searchTerm.slice(0, 80))}`, token);
+  // F-031's read doors. The by-record doors are asked for the target's own kind; a hidden id answers 404, a refusal.
+  if (door === "dq-summary") return send("GET", "/api/v1/data-quality", token);
+  if (door === "dq-list") return send("GET", "/api/v1/data-quality/lists/no-steward?pageSize=100", token);
+  if (door === "dq-record") return send("GET", `/api/v1/data-quality/records/${recordType}/${id}`, token);
+  if (door === "dq-steward-candidates") return send("GET", `/api/v1/data-quality/records/${recordType}/${id}/steward-candidates`, token);
+  if (door === "dq-digest") return send("GET", "/api/v1/digest", token);
+  if (door === "dq-digest-choice") return send("GET", "/api/v1/me/digest-choice", token);
   return send("GET", "/api/v1/register/reference-values/category?pageSize=100", token);
 }
 

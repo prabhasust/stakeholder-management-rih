@@ -41,6 +41,8 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_waitingattachment: "business",
   // F-027 CR-F027-02: a user's saved list filters, narrowed to the owner by visibility.ts.
   srih_personalview: "business",
+  // F-031 CR-F031-02: one user's weekly digest choice, narrowed to its user by visibility.ts (the schema names the owner column).
+  srih_digestchoice: "business",
   srih_briefingpack: "business",
   srih_briefingsource: "business",
   srih_aisuggestion: "business",

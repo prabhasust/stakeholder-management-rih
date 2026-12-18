@@ -10,6 +10,7 @@ import { createRelationshipItems, isRelationshipRow } from "../../data/synthetic
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
+import { withoutF031Rows } from "../support/f031-earlier-keys";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { riskKeyWithF030Risks } from "../support/f030-risk-key";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
@@ -285,7 +286,8 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
       // F-030's risks (rows 30001 and up) change the risk key's `total` and matrix `counts`. Those numbers are compared too: each is the earlier
       // number plus the F-030 risks the key itself lists in that view (pr feedback 6, ruling 3; DEC-F031-PACK-01 names this count field).
       const expected = name === "risk-answer-key" ? riskKeyWithF030Risks(before, now) : before;
-      expect(plain(now), name).toEqual(plain(expected));
+      // DEC-F031-PACK-01 (ruling B): F-031's new records may appear in an earlier key; every other entry still has to be equal.
+      expect(withoutF031Rows(plain(now)), name).toEqual(withoutF031Rows(plain(expected)));
     }
   });
 
