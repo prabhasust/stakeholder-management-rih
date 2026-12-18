@@ -1,0 +1,183 @@
+openapi: 3.1.0
+info:
+  title: Power Pages submission table slice copied by CON-21 and the portal site mock
+  version: 1.0.0
+  description: >-
+    A Power Pages site keeps its data in Dataverse tables of its environment. CON-21 reads the site's submission
+    table through the documented Dataverse Web API (OData v4.0, /api/data/v9.2) as an application user with read on
+    that one table (ADR-F039-02). It does not use the site's own /_api, which serves portal users. Only list and read
+    are copied. No create, change, delete, reply or message exists in this file, the port or the client (FR-007,
+    FR-009). The table's entity set name is the setting CON21_SUBMISSION_ENTITY_SET; the simulated default
+    srih_consultationsubmissions is used below. Read by connectors/power-pages and mocks/power-pages (SIM-CON-03,
+    SIM-MCK-01). [Confirm] marks vendor facts a person checks before the first sandbox run (DEC-F039-12). Proposal
+    for G3 (F-039).
+  x-srih-copies: "Dataverse Web API v9.2, the table behind an existing Power Pages site [Confirm table and columns with the site owner]"
+servers:
+  - url: https://127.0.0.1:{port}
+    description: Simulated, the portal site mock (loopback only)
+    variables:
+      port: { default: "3456" }
+  - url: https://{environment}.crm6.dynamics.com
+    description: Sandbox, a person only [Confirm]
+    variables:
+      environment: { default: "srih-evo-sim-portal" }
+security:
+  - serviceApplication: []
+paths:
+  /api/data/v9.2/srih_consultationsubmissions:
+    get:
+      operationId: listSubmissions
+      summary: One page of submissions, oldest first.
+      parameters:
+        - name: $select
+          in: query
+          required: true
+          schema: { type: string, const: "srih_consultationsubmissionid,srih_consultationreference,srih_submittername,srih_submissiontext,createdon" }
+          x-data-class: general
+        - name: $filter
+          in: query
+          required: false
+          description: "Only the form createdon ge <date-time> (PRT-03). Anything else is 400."
+          schema: { type: string, pattern: "^createdon ge [0-9TZ:.+-]{10,35}$", maxLength: 48 }
+          x-data-class: general
+        - name: $orderby
+          in: query
+          required: true
+          schema: { type: string, const: "createdon asc,srih_consultationsubmissionid asc" }
+          x-data-class: general
+        - name: $skiptoken
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 2048 }
+          x-data-class: general
+        - $ref: "#/components/parameters/Prefer"
+        - $ref: "#/components/parameters/ClientRequestId"
+        - $ref: "#/components/parameters/ODataVersion"
+      responses:
+        "200":
+          description: A page; @odata.nextLink while more remain. Under the duplicate fault one submission appears on two pages (PRT-04).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubmissionPage" }
+        "400": { $ref: "#/components/responses/ODataError" }
+        "401": { $ref: "#/components/responses/ODataError" }
+        "403": { $ref: "#/components/responses/ODataError" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ODataError" }
+        "502": { $ref: "#/components/responses/ODataError" }
+        "503": { $ref: "#/components/responses/ODataError" }
+        "504": { $ref: "#/components/responses/ODataError" }
+  /api/data/v9.2/srih_consultationsubmissions({submissionid}):
+    get:
+      operationId: readSubmission
+      summary: One submission.
+      parameters:
+        - name: submissionid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          x-data-class: general
+        - name: $select
+          in: query
+          required: true
+          schema: { type: string, const: "srih_consultationsubmissionid,srih_consultationreference,srih_submittername,srih_submissiontext,createdon" }
+          x-data-class: general
+        - $ref: "#/components/parameters/ClientRequestId"
+        - $ref: "#/components/parameters/ODataVersion"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Submission" }
+          description: The submission.
+        "400": { $ref: "#/components/responses/ODataError" }
+        "401": { $ref: "#/components/responses/ODataError" }
+        "403": { $ref: "#/components/responses/ODataError" }
+        "404": { $ref: "#/components/responses/ODataError" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ODataError" }
+        "502": { $ref: "#/components/responses/ODataError" }
+        "503": { $ref: "#/components/responses/ODataError" }
+        "504": { $ref: "#/components/responses/ODataError" }
+components:
+  securitySchemes:
+    serviceApplication:
+      type: http
+      scheme: bearer
+      description: >-
+        CON-21's own application token (client credentials), never a user token and never another connector's
+        (PRT-01; SIM-CON-06). Simulated: identity mock client srih-sim-portal-reader. Sandbox: an application user with a
+        read-only custom role on this one table [Confirm]. Never logged.
+  parameters:
+    Prefer:
+      name: Prefer
+      in: header
+      required: false
+      schema: { type: string, pattern: "^odata\\.maxpagesize=[0-9]{1,4}$", maxLength: 24 }
+      x-data-class: general
+    ClientRequestId:
+      name: x-ms-client-request-id
+      in: header
+      required: true
+      description: The request identifier, started by the background service for a job run (FR-014).
+      schema: { type: string, format: uuid }
+      x-data-class: general
+    ODataVersion:
+      name: OData-Version
+      in: header
+      required: true
+      schema: { type: string, const: "4.0" }
+      x-data-class: general
+  responses:
+    ODataError:
+      description: OData error body; the message is never passed on.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ODataError" }
+    Throttled:
+      description: Retry-After in seconds (SIM-M365-02).
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 300 }
+          x-data-class: general
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ODataError" }
+  schemas:
+    Submission:
+      type: object
+      additionalProperties: false
+      required: [srih_consultationsubmissionid, srih_consultationreference, srih_submissiontext, createdon]
+      properties:
+        "@odata.etag": { type: string, maxLength: 64, x-data-class: general }
+        srih_consultationsubmissionid: { type: string, format: uuid, x-data-class: general }
+        srih_consultationreference: { type: string, minLength: 1, maxLength: 64, x-data-class: public }
+        srih_submittername: { type: [string, "null"], maxLength: 160, x-data-class: general-personal }
+        srih_submissiontext: { type: string, minLength: 1, maxLength: 4000, x-data-class: general }
+        createdon: { type: string, format: date-time, x-data-class: general }
+    SubmissionPage:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        "@odata.context": { type: string, maxLength: 512, x-data-class: general }
+        "@odata.nextLink": { type: string, format: uri, maxLength: 4096, x-data-class: general }
+        value:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Submission" }
+          x-data-class: general
+    ODataError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: { type: string, maxLength: 32, x-data-class: general }
+            message: { type: string, maxLength: 1024, x-data-class: general }
+          x-data-class: general

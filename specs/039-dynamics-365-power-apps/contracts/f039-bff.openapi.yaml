@@ -1,0 +1,351 @@
+openapi: 3.1.0
+info:
+  title: Backend-for-frontend routes added by F-039 (Power App actions; Dynamics 365 reads)
+  version: 1.0.0
+  description: >-
+    Two route groups, served by the BFF through its existing steps (request id, rate limit per client address, input
+    limits, token checks including the hub role, route). Every refusal writes a request.refused log line and is sent as
+    access.denied with door backend-for-frontend, like every other BFF refusal (NFR-SEC-L01). No route keeps a reply;
+    every call, a repeat included, is decided again against the current settings (P7). Proposal for G3; public
+    interface change CR-F039-03, ADR-F039-03.
+
+    (1) /api/v1/app-actions/{actionId}: the CON-20 door. The only routes a Power App may call. The caller must present
+    a user token whose azp (client application) is listed in CON20_POWER_APP_CLIENT_IDS (caller application power-app).
+    Each offered action runs the web app's own read handler as that user (same role, scope, sensitivity and
+    hidden-field rules, FR-006), then the CON-20 reply filter PAR-01 to PAR-06 (data-model §3.3): every restricted or
+    opinion record and field is left out even where the web app would show it (Q8), and only fields of a class
+    SYS-024 is approved for are returned. With the catalogue as it stands (SYS-024 data_classes: []) an allowed call
+    returns 200 with items [] and heldBack no_class_approved (FR-013, A-09). A Power App token on any other /api route
+    is refused 403 caller_not_allowed_on_route (ADR-F039-03).
+
+    (2) /api/v1/dynamics/*: CON-19 reads for a signed-in hub user (web-app caller) as that user. With SYS-015's
+    residency a placeholder, CON-19 is disabled and every route is 503 unavailable with no call to Dynamics 365 or its
+    mock (FR-013). No screen calls these routes in F-039.
+servers:
+  - url: https://127.0.0.1:{bffPort}
+    variables:
+      bffPort: { default: "4443" }
+security:
+  - bearer: []
+paths:
+  /api/v1/app-actions/{actionId}:
+    get:
+      operationId: callAppAction
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      x-srih-role-lens: no-six-type-records
+      summary: Call one offered hub read action as the Power App's signed-in user (FR-004 to FR-006, IT-116).
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - name: actionId
+          in: path
+          required: true
+          description: >-
+            One of the offered actions (data-model §5). Any other value, well formed, is 403 not_allowed with log reason
+            action_not_offered, after the token check. A value that does not match the pattern is 400.
+          schema: { type: string, minLength: 3, maxLength: 40, pattern: "^[a-z-]+$" }
+          x-data-class: general
+        - name: id
+          in: query
+          required: false
+          description: Required for read-person, read-organisation and list-organisation-people; refused for list-stakeholders (400).
+          schema: { type: string, format: uuid }
+          x-data-class: general
+        - name: kind
+          in: query
+          required: false
+          description: list-stakeholders only.
+          schema: { type: string, enum: [person, organisation] }
+          x-data-class: general
+        - name: pageSize
+          in: query
+          required: false
+          description: The two list actions only.
+          schema: { type: integer, minimum: 1, maximum: 50, default: 25 }
+          x-data-class: general
+        - name: cursor
+          in: query
+          required: false
+          description: The nextCursor of the previous page of the same action. Opaque; unreadable is 400.
+          schema: { type: string, minLength: 1, maxLength: 200, pattern: "^[A-Za-z0-9_-]+$" }
+          x-data-class: general
+      responses:
+        "200":
+          description: >-
+            Allowed by the caller's hub role. items holds only the fields that pass PAR-01 to PAR-05; a record with no
+            field left is not returned and not counted (PAR-06). heldBack names why every field was held back, or is null.
+          headers:
+            X-Request-Id: { schema: { type: string, format: uuid }, x-data-class: general }
+            Cache-Control: { schema: { type: string, const: "no-store" }, x-data-class: general }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AppActionReply" }
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403":
+          description: >-
+            not_allowed. One body for every cause, as the web app gives it: the role does not grant the action (log
+            reason no_hub_role or the F-006 refusal), the action is not offered (action_not_offered), or the token's
+            client application is not a listed Power App (caller_not_allowed_on_route). Logged and sent as access.denied.
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Problem" }
+  /api/v1/dynamics/accounts:
+    get:
+      operationId: listDynamicsAccounts
+      x-srih-door-kind: read
+      x-srih-access-probe: connector-endpoints
+      x-srih-role-lens: no-six-type-records
+      summary: One page of Dynamics 365 accounts the signed-in user may read in Dynamics 365 (FR-001, FR-002, IT-69).
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountPage" }
+          description: Only mapped fields of an approved class (data-model §3.1). A user who may read nothing gets items [] (edge case), never an error.
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+  /api/v1/dynamics/accounts/{accountId}:
+    get:
+      operationId: readDynamicsAccount
+      x-srih-door-kind: read
+      x-srih-access-probe: connector-endpoints
+      x-srih-role-lens: no-six-type-records
+      summary: One Dynamics 365 account. Hidden and missing are the same 404.
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - name: accountId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          x-data-class: general
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DynamicsAccount" }
+          description: The account.
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+  /api/v1/dynamics/contacts:
+    get:
+      operationId: listDynamicsContacts
+      x-srih-door-kind: read
+      x-srih-access-probe: connector-endpoints
+      x-srih-role-lens: no-six-type-records
+      summary: One page of Dynamics 365 contacts (work details only) the signed-in user may read.
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/PageToken"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContactPage" }
+          description: Titles come back as Dynamics 365 holds them; no hub record is changed (FR-018).
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+  /api/v1/dynamics/contacts/{contactId}:
+    get:
+      operationId: readDynamicsContact
+      x-srih-door-kind: read
+      x-srih-access-probe: connector-endpoints
+      x-srih-role-lens: no-six-type-records
+      summary: One Dynamics 365 contact. Hidden and missing are the same 404.
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+        - name: contactId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          x-data-class: general
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DynamicsContact" }
+          description: The contact.
+        "400": { $ref: "#/components/responses/Problem" }
+        "401": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "502": { $ref: "#/components/responses/Problem" }
+        "503": { $ref: "#/components/responses/Problem" }
+        "504": { $ref: "#/components/responses/Problem" }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: >-
+        The F-004 user token, checked on every request (issuer, audience, tenant, times, scope access_as_user, account,
+        hub group, hub role). F-039 adds the client application (azp): app-action routes need caller power-app;
+        Dynamics routes and every other /api route refuse power-app (ADR-F039-03).
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: A UUID version 4, as every backend route requires; another value is 400 and is not echoed. Carried to the connector and the mock (FR-014).
+      schema: { type: string, format: uuid }
+      x-data-class: general
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 50, default: 50 }
+      x-data-class: general
+    PageToken:
+      name: pageToken
+      in: query
+      required: false
+      description: The nextPageToken of the previous page. Opaque to the caller; it never carries an address (R-06).
+      schema: { type: string, minLength: 1, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
+      x-data-class: general
+  responses:
+    Problem:
+      description: >-
+        RFC 9457. 400 bad_request (input limits, unknown parameter, malformed call: the app client's bad-data fault);
+        401 not_signed_in (no, expired or bad token); 403 not_allowed (see each route); 404 not_found (one body for hidden
+        and missing); 502 bad_data (the target's reply failed its contract); 503 unavailable (connector disabled,
+        target down or breaker open; the cause is in the log only), log_unavailable or identity_unavailable;
+        504 timeout. Every type is urn:srih:problem:<kind>.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Throttled:
+      description: >-
+        The BFF's per-client-address rate limit (profile backend.rateLimit; 120 per minute in the simulated profile).
+        On the Dynamics routes also Dynamics 365 throttling the hub after the connector's retries: the hub gives the
+        target's Retry-After, or 60 seconds when it is longer. No body detail names the target.
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 60 }
+          x-data-class: general
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    AppActionReply:
+      type: object
+      additionalProperties: false
+      required: [action, items, nextCursor, heldBack]
+      properties:
+        action:
+          type: string
+          enum: [list-stakeholders, read-person, read-organisation, list-organisation-people]
+          x-data-class: general
+        items:
+          type: array
+          maxItems: 50
+          description: >-
+            Each item holds only fields of an approved class, named as in the web app's reply. The set of property names
+            is the canonical model's, minus every restricted and opinion field (PAR-02); the contract test checks every
+            returned name against that list, so no undeclared property can appear.
+          items:
+            type: object
+            propertyNames: { pattern: "^[A-Za-z][A-Za-z0-9]{0,63}$" }
+            maxProperties: 40
+          x-data-class: general
+        nextCursor:
+          oneOf:
+            - { type: string, minLength: 1, maxLength: 200, pattern: "^[A-Za-z0-9_-]+$" }
+            - { type: "null" }
+          x-data-class: general
+        heldBack:
+          oneOf:
+            - { type: string, enum: [no_class_approved, location_not_approved] }
+            - { type: "null" }
+          x-data-class: general
+    DynamicsAccount:
+      type: object
+      additionalProperties: false
+      required: [accountId]
+      properties:
+        accountId: { type: string, format: uuid, x-data-class: general }
+        organisationName: { type: string, maxLength: 160, x-data-class: public }
+        website: { type: [string, "null"], maxLength: 200, x-data-class: public }
+        city: { type: [string, "null"], maxLength: 80, x-data-class: general }
+    DynamicsContact:
+      type: object
+      additionalProperties: false
+      required: [contactId]
+      properties:
+        contactId: { type: string, format: uuid, x-data-class: general }
+        fullName: { type: string, maxLength: 160, x-data-class: general-personal }
+        positionTitle: { type: [string, "null"], maxLength: 100, x-data-class: general-personal }
+        workEmail: { type: [string, "null"], maxLength: 100, x-data-class: general-personal }
+        workPhone: { type: [string, "null"], maxLength: 50, x-data-class: general-personal }
+        accountId: { type: [string, "null"], format: uuid, x-data-class: general }
+    AccountPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextPageToken]
+      properties:
+        items: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/DynamicsAccount" }, x-data-class: general }
+        nextPageToken:
+          oneOf:
+            - { type: string, minLength: 1, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
+            - { type: "null" }
+          x-data-class: general
+    ContactPage:
+      type: object
+      additionalProperties: false
+      required: [items, nextPageToken]
+      properties:
+        items: { type: array, maxItems: 50, items: { $ref: "#/components/schemas/DynamicsContact" }, x-data-class: general }
+        nextPageToken:
+          oneOf:
+            - { type: string, minLength: 1, maxLength: 512, pattern: "^[A-Za-z0-9_-]+$" }
+            - { type: "null" }
+          x-data-class: general
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, requestId]
+      properties:
+        type:
+          type: string
+          enum:
+            - "urn:srih:problem:bad_request"
+            - "urn:srih:problem:not_signed_in"
+            - "urn:srih:problem:not_allowed"
+            - "urn:srih:problem:not_found"
+            - "urn:srih:problem:bad_data"
+            - "urn:srih:problem:throttled"
+            - "urn:srih:problem:unavailable"
+            - "urn:srih:problem:log_unavailable"
+            - "urn:srih:problem:identity_unavailable"
+            - "urn:srih:problem:timeout"
+          x-data-class: general
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, enum: [400, 401, 403, 404, 429, 502, 503, 504], x-data-class: general }
+        detail: { type: string, maxLength: 300, x-data-class: general }
+        field: { type: string, maxLength: 64, x-data-class: general }
+        requestId: { type: string, maxLength: 64, x-data-class: general }

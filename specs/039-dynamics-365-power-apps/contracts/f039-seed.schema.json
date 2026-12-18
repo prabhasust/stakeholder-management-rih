@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:srih:f039:seed-profile:1.0.0",
+  "title": "F-039 profile of the F-003 mock seed for sys-015, sys-019 and sys-024, and the F-039 answer-key entry",
+  "description": "Proposal for G3 (CR-F039-04). Narrows specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json for the three seeds and defines the answer-key entry (SYN-KEY-06, FR-032). Fault fixtures keep F-003's shape. Every item carries the simulated-data marking.",
+  "type": "object",
+  "required": ["marker", "packId", "packVersion", "seedName", "targetSysId", "targetConId", "records"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" },
+    "packId": { "type": "string" },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "seedName": { "enum": ["sys-015", "sys-019", "sys-024"] },
+    "targetSysId": { "enum": ["SYS-015", "SYS-019", "SYS-024"] },
+    "targetConId": { "enum": ["CON-19", "CON-21", "CON-20"] },
+    "records": { "type": "array", "items": { "$ref": "#/$defs/SeedItem" } }
+  },
+  "$defs": {
+    "AccessFields": {
+      "type": "object",
+      "required": ["itemId", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dateOffset", "simulatedMarking", "realInterfaceForm", "mockSeedForm"],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^(PACK-ITEM-[0-9]{6}|FAULT-SYS-0(15|19|24)-(DUPLICATE|MALFORMED))$" },
+        "scope": { "enum": ["network", "hub-wide"] },
+        "sensitivity": { "enum": ["general", "sensitive"] },
+        "responsiblePersonId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "permittedViewers": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+        "dateOffset": { "type": "integer" },
+        "simulatedMarking": { "const": true }
+      }
+    },
+    "SeedItem": {
+      "allOf": [
+        { "$ref": "#/$defs/AccessFields" },
+        {
+          "oneOf": [
+            { "properties": { "kind": { "const": "dynamics-account" }, "realInterfaceForm": { "$ref": "#/$defs/AccountForm" } }, "required": ["kind"] },
+            { "properties": { "kind": { "const": "dynamics-contact" }, "realInterfaceForm": { "$ref": "#/$defs/ContactForm" } }, "required": ["kind"] },
+            { "properties": { "kind": { "const": "portal-submission" }, "realInterfaceForm": { "$ref": "#/$defs/SubmissionForm" } }, "required": ["kind"] },
+            { "properties": { "kind": { "const": "power-app-call" }, "realInterfaceForm": { "$ref": "#/$defs/AppCallForm" } }, "required": ["kind"] },
+            { "properties": { "mockSeedForm": { "type": "object", "required": ["fault"], "properties": { "fault": { "enum": ["duplicate", "malformed"] } } } }, "not": { "required": ["kind"] } }
+          ]
+        }
+      ]
+    },
+    "AccountForm": {
+      "type": "object", "additionalProperties": false, "required": ["accountid", "name"],
+      "properties": {
+        "accountid": { "type": "string", "format": "uuid" },
+        "name": { "type": "string", "maxLength": 160 },
+        "websiteurl": { "type": ["string", "null"], "maxLength": 200 },
+        "address1_city": { "type": ["string", "null"], "maxLength": 80 }
+      }
+    },
+    "ContactForm": {
+      "type": "object", "additionalProperties": false, "required": ["contactid", "fullname"],
+      "properties": {
+        "contactid": { "type": "string", "format": "uuid" },
+        "fullname": { "type": "string", "maxLength": 160 },
+        "jobtitle": { "type": ["string", "null"], "maxLength": 100 },
+        "emailaddress1": { "type": ["string", "null"], "maxLength": 100, "pattern": "@[a-z0-9-]+\\.example$" },
+        "telephone1": { "type": ["string", "null"], "maxLength": 50 },
+        "_parentcustomerid_value": { "type": ["string", "null"], "format": "uuid" }
+      }
+    },
+    "SubmissionForm": {
+      "type": "object", "additionalProperties": false, "required": ["srih_consultationsubmissionid", "srih_consultationreference", "srih_submissiontext", "createdonOffsetMinutes"],
+      "properties": {
+        "srih_consultationsubmissionid": { "type": "string", "format": "uuid" },
+        "srih_consultationreference": { "const": "PACK-ITEM-730001" },
+        "srih_submittername": { "type": "string", "maxLength": 160 },
+        "srih_submissiontext": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "createdonOffsetMinutes": { "type": "integer" }
+      }
+    },
+    "AppCallForm": {
+      "type": "object", "additionalProperties": false, "required": ["callId", "userAlias", "actionId", "query"],
+      "properties": {
+        "callId": { "type": "string", "pattern": "^PAC-[0-9]{2}$" },
+        "userAlias": { "type": "string", "pattern": "^SEED-USER-[0-9]{3}$" },
+        "actionId": { "enum": ["list-stakeholders", "read-person", "read-organisation", "list-organisation-people"] },
+        "query": { "type": "object", "additionalProperties": false, "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "kind": { "enum": ["person", "organisation"] },
+          "pageSize": { "type": "integer", "minimum": 1, "maximum": 50 } } }
+      }
+    },
+    "AnswerKeyEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "seededBackends", "catalogueVersion", "asCatalogued", "withTestOnlyCatalogueView", "faultTests"],
+      "properties": {
+        "itemId": { "type": "string" },
+        "seededBackends": { "type": "array", "minItems": 1, "items": { "enum": ["SYS-015", "SYS-019", "SYS-024"] } },
+        "catalogueVersion": { "type": "string" },
+        "asCatalogued": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "T-IT69": { "enum": ["forbidden:location_not_approved", "forbidden:no_class_approved", "data_flows"] },
+            "T-IT116": { "enum": ["allowed:held_back", "refused:not_allowed", "data_flows"] },
+            "T-IT117": { "enum": ["forbidden:location_not_approved", "forbidden:no_class_approved", "data_flows"] }
+          }
+        },
+        "withTestOnlyCatalogueView": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "visibleTo": { "type": "array", "items": { "type": "string" } },
+            "notVisibleTo": { "type": "array", "items": { "type": "string" } },
+            "titleOutOfDate": { "type": "boolean" },
+            "hubCurrentTitle": { "type": "string", "maxLength": 100 },
+            "handedOnOnce": { "type": "boolean" },
+            "appCallOutcome": { "enum": ["success", "refused"] },
+            "returnedFields": { "type": "array", "items": { "type": "string" } },
+            "leftOut": { "type": "array", "items": { "enum": ["restricted", "opinion"] } }
+          }
+        },
+        "faultTests": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "down": { "const": "unavailable" },
+            "slow": { "const": "timeout" },
+            "throttled": { "const": "waited_retry_after" },
+            "bad_data": { "const": "rejected_bad_data" },
+            "duplicate": { "const": "handed_on_once" }
+          }
+        }
+      }
+    }
+  }
+}

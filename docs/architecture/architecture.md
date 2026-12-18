@@ -108,6 +108,13 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `services/bff/src/admin`, `packages/settings-catalogue` | As `services/bff` | F-034 proposal; settings, usage, measures, manual results, usage marks; count-only service queries |
 | Dataverse tables `srih_interactiontype`, `srih_ratingvalue` (CR-03), `srih_measureresult`, `srih_weeklyactivity`; access-log columns `srih_oldvalue`, `srih_newvalue` | Australia geography (SYS-006) | F-034 proposal; reached through CON-08; records mock in simulated mode; not created in this build |
 | `scripts/migrations/f034-existing-environment.ts` | A person's workstation against the sandbox; the records mock in simulated mode | F-034 proposal (CR-03); never run by an agent outside simulated mode |
+| `connectors/dynamics-365` (CON-19), `/api/v1/dynamics/*` | In the backend-for-frontend process: workstation or CI now; UST Azure Australian region when hosted (F-011) | F-039 proposal; acts as the signed-in user; keeps nothing; **disabled in every mode** while SYS-015's location is a placeholder |
+| `connectors/power-apps` (CON-20), `/api/v1/app-actions/*` | In the backend-for-frontend process (as above) | F-039 proposal; Power App caller only; reply filter PAR-01 to PAR-06; no record content while SYS-024 has no approved class |
+| `connectors/power-pages` (CON-21), job `portal-submission-read`, handed-on identifier store (memory) | In the background service process (as above) | F-039 proposal; acts as the service; no schedule; **disabled in every mode** while SYS-019's location is a placeholder |
+| `connectors/shared/catalogue-entry.ts`, `connectors/shared/dataverse-read-client.ts` | Inside the processes that import them | F-039 proposal; catalogue reader shared with CON-23 (CR-F039-01); GET-only Dataverse client |
+| `mocks/dynamics-365`, `mocks/power-pages`, `mocks/power-apps-client` | Loopback HTTPS on workstation or CI runner, ports 3455, 3456, 3457 | F-039 proposal; test-only; synthetic; never deployed; replace the generic `mock-SYS-015`, `mock-SYS-019`, `mock-SYS-024` parts |
+| SYS-015 Dynamics 365, SYS-019 Power Pages | **Not recorded** (catalogue placeholder `<must be Australia>`; F-039 OI-01) | Sandbox only, by a person, after OI-01; never live in this build |
+| SYS-024 Power Apps | Australia geography (catalogue) | Sandbox only, by a person; never live in this build |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -7847,3 +7854,162 @@ the reverse) is not supported: the parity test ties them.
 |---|---|---|
 | `specs/022-issues-positions-and-message/plan.md` | plan stage | see G3 pack |
 | `specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 32. F-039 Dynamics 365, Power Apps and Power Pages connectors (proposal, plan stage)
+
+**Source:** `specs/039-dynamics-365-power-apps/` (spec approved at G2; plan, data model, contracts, ADR-F039-01 to ADR-F039-04). **Status:** Proposal for G3. Identifiers (operations, reasons, rules PAR, DYN, PRT, APC, settings `CON19_*`, `CON20_*`, `CON21_*`) are those of the F-039 data model. **Built fail-closed** (DEC-F039-F042-FAIL-CLOSED, 2026-12-18): with OI-01 open, CON-19 and CON-21 are disabled in every mode, and CON-20 replies hold no record content.
+
+### 32.1 Context (delta)
+
+```text
+ Web app user --HTTPS, user token (azp = web client)--> BFF /api/v1/dynamics/* --DynamicsPort--> CON-19 --as the user--> Dynamics 365 (SYS-015) | Dynamics mock :3455
+ Power App (outside the hub) --HTTPS, user token (azp in CON20_POWER_APP_CLIENT_IDS)--> BFF /api/v1/app-actions/{actionId}
+        --> reused F-014 read handler (as the user; F-006 rules) --> CON-08 --> records (SYS-006) | records mock
+        --> CON-20 reply filter (PAR-01..06; SYS-024 catalogue entry)
+ Background service job portal-submission-read (no schedule; test-runner) --PortalSubmissionsPort--> CON-21 --as its service identity--> Power Pages table (SYS-019) | portal site mock :3456
+ App client mock :3457 (test caller) --as named users, clientApp power-app--> BFF /api/v1/app-actions/*
+ Every data-carrying call first reads the catalogue entry (connectors/shared/catalogue-entry.ts)
+```
+
+### 32.2 Containers and trust boundaries
+
+```text
++------------+  B1 HTTPS user token  +------------------------------------------------------------+
+| Web app    | --------------------> | BFF                                                         |
++------------+                       |  token step: issuer, audience, tid, scp, hub role, + azp    |
++------------+  B2 HTTPS user token  |  caller application: web-app | power-app | unknown          |
+| Power App  | --------------------> |  power-app only on /api/v1/app-actions/*; refused elsewhere |
+| (Power     |                       |  app actions -> F-014 handler -> CON-08 -> filterAppReply   |
+| Platform)  |                       |  /api/v1/dynamics/* -> CON-19 (dataverse-read-client)       |
++------------+                       +------------------------------+-----------------------------+
+                                        B3 HTTPS, user token        |  catalogue entry read per call
+                                        (refused while location     v
+                                         is a placeholder)    Dynamics 365 / Dynamics mock
++---------------------------+  B4 HTTPS, CON-21 app token  +----------------------------------+
+| Background service        | ---------------------------> | Power Pages table / portal mock  |
+| job portal-submission-read|  (refused while placeholder) +----------------------------------+
+| handed-on ids (memory)    | <--- identity mock client srih-sim-portal-reader (simulated)
++---------------------------+
+ Pack generator --> seeds sys-015, sys-019, sys-024 (pack version) --> the three mocks; answer key: tests only
+```
+
+**Trust boundaries**
+
+1. **B1, web app to BFF**: unchanged, except that a `power-app` token is refused on every web route (ADR-F039-03).
+2. **B2, Power App to BFF**: a new entry point. The checks are the token, a listed client application and the closed action list. The reply goes through the web app's own access rules, then the reply filter. No record content crosses while SYS-024 approves no class.
+3. **B3, BFF to Dynamics 365**: the user's own token. Only mapped work-detail columns are requested. Nothing crosses while SYS-015's location is a placeholder.
+4. **B4, background service to the Power Pages table**: CON-21's read-only identity. GET only. Nothing crosses while SYS-019's location is a placeholder.
+5. Mock control (F-002) and the answer key are unchanged; the answer key is used by tests only.
+
+**Data flows**
+
+1. **Dynamics read**: BFF → CON-19 → GET page (the mapped `$select`) → validate → map → filter by the catalogue → page to the user.
+2. **App action**: BFF caller check → offered-action check → reused handler (role, scope, sensitivity, masking) → PAR-01 to PAR-06 → reply.
+3. **Submissions**: job → CON-21 → list pages → skip handed-on and duplicate ids → validate → filter by the catalogue → record the ids → return to the job → the job keeps counts only.
+
+### 32.3 Processing locations
+
+See section 3 (the F-039 rows). SYS-015 and SYS-019 are not recorded, so CON-19 and CON-21 are refused in every mode until a person records an Australian location (OI-01).
+
+### 32.4 Text sequences (each with its failure path)
+
+**S1: Dynamics read with the catalogue as it stands (fail closed)**
+
+```text
+User -> BFF: GET /api/v1/dynamics/contacts (X-Request-Id R, user token, azp web client)
+BFF -> BFF: token step; caller web-app                          [no or bad token: 401; azp power-app: 403 caller_not_allowed_on_route]
+BFF -> CON-19: listContacts(ctx with user token and R)
+CON-19 -> catalogue-entry: readCatalogueEntry("SYS-015") => dataClasses [], residency "<must be Australia>"
+CON-19 -> CON-19: recordedLocationIsAustralia => false => disabled (location_not_approved); diagnostic connector_disabled
+CON-19 -> BFF: forbidden (location_not_approved); 0 network calls
+BFF -> User: 503 unavailable (cause in the log only); the Dynamics mock's log is unchanged
+```
+
+**S2: Dynamics read once OI-01 is recorded (or under the test-only view in tests), with faults**
+
+```text
+CON-19 -> limiter: acquire                                      [over: wait within budget, else throttled]
+CON-19 -> Dynamics: GET /api/data/v9.2/contacts?$select=...  (Bearer user token, x-ms-client-request-id R, Prefer maxpagesize=50)
+Dynamics -> CON-19: 200 page + @odata.nextLink (same origin)  => validate, map, filter by approved classes, drop unmapped columns
+CON-19 -> BFF -> User: page of the contacts this user may read, nextPageToken (signed)
+Failure (401, token expired): unauthorised -> 401; no retry with any other identity
+Failure (429 Retry-After 1): wait >= 1 s, retry; Retry-After beyond the 9,000 ms budget -> throttled -> 429
+Failure (slow 10 s): attempt cut at 2,000 ms, two retries -> timeout -> 504
+Failure (503 repeatedly): unavailable -> 503; after 5 such calls breaker open 30 s -> 503 with no call
+Failure (malformed reply): bad_data -> 502; nothing passed on
+Failure (next link to another origin or a forged pageToken): bad_data; no call
+```
+
+**S3: Power App calls an offered action (catalogue as it stands)**
+
+```text
+App client mock -> identity mock: test token for SEED-USER-001, clientApp power-app => token (azp srih-sim-power-app)
+App client mock -> BFF: GET /api/v1/app-actions/list-stakeholders?pageSize=25 (R)
+BFF -> BFF: token step; caller power-app (listed)               [not listed: 403 caller_not_allowed_on_route, logged, access.denied]
+BFF -> BFF: action offered?                                     [no: 403 action_not_offered, logged]
+BFF -> F-014 handler: listStakeholders as SEED-USER-001         [role lacks view: 403 not_allowed, same body as the web app, logged]
+F-014 handler -> CON-08 -> records mock: read as the user => cards (F-006 scope, sensitivity, masking)
+BFF -> CON-20 filterAppReply: PAR-01 (drop restricted or ring-fenced), PAR-02 (drop restricted and opinion fields), PAR-03, PAR-04,
+                              PAR-05 (SYS-024 data_classes [] => no field passes), PAR-06
+BFF -> App client mock: 200 (action, items [], nextCursor null, heldBack no_class_approved)
+Failure (records store down): 503 unavailable; nothing kept
+Failure (malformed call, bad-data fault): 400 bad_request, logged
+Repeat (duplicate fault): decided again against the current settings; same reply; no effect
+```
+
+**S4: Power App token on a web route (refused)**
+
+```text
+Power App -> BFF: GET /api/v1/register/people/{id} (token azp srih-sim-power-app)
+BFF -> BFF: token step => caller power-app on a non-app-action route
+BFF -> Power App: 403 not_allowed; request.refused caller_not_allowed_on_route; access.denied (door backend-for-frontend)
+```
+
+**S5: Submissions read by the job (catalogue as it stands, then with data flowing)**
+
+```text
+test-runner -> background service: start job portal-submission-read (request id R created here)
+job -> CON-21: readNewSubmissions(ctx with R, handedOn)
+CON-21 -> catalogue-entry: SYS-019 => no class, placeholder location => disabled (location_not_approved)
+CON-21 -> job: forbidden; 0 calls; the job run ends refused (location_not_approved); handedOn.count() = 0
+
+Once OI-01 is recorded (or under the test-only view):
+CON-21 -> identity mock: client_credentials srih-sim-portal-reader => app token
+CON-21 -> portal: GET .../srih_consultationsubmissions?$select=...&$orderby=createdon asc,... (x-ms-client-request-id R)
+portal -> CON-21: page 1 (15), nextLink -> page 2 (15)
+CON-21: skip ids already handed on or seen in this read; validate; filter; handedOn.addAll(good ids); return
+CON-21 -> job: handedOn 30, rejected 0, duplicatesSkipped 0, interruptedBy null; the job keeps counts only
+Second run: handedOn 0
+Failure (duplicate fault): the same id on two pages -> handed on once, duplicatesSkipped 1
+Failure (bad-data fault): that item goes to rejected and is not recorded; the read goes on
+Failure (page 2 fails after retries): page 1 handed on and recorded, interruptedBy unavailable; the next run hands on page 2's items
+Failure (token refused): unauthorised; 0 reads
+```
+
+**S6: Start and mode selection**
+
+```text
+start:local -> parts dynamics-365-mock, portal-site-mock, app-client-mock (replacing mock-SYS-015, -019, -024)
+each mock -> loadMockSeed: packVersion == pack.json?   [no: refuse to start; start:local exits unsuccessfully]
+start-system: CON19_MODE, CON20_MODE, CON21_MODE must be simulated   [live: LocalStartRefused]
+factories: testOnlyCatalogueEntry passed?  [only when mode simulated and NODE_ENV=test; never by startSystem()]
+```
+
+### 32.5 Rollback (F-039)
+
+Revert the F-039 merge. This removes:
+- the three connectors, the two shared modules, the app-action and Dynamics routes, the caller-application check and the `azp` claim;
+- the identity mock's two clients;
+- the job, the three mocks and their parts (the generic `mock-SYS-015`, `-019` and `-024` parts return);
+- the generator rules and answer-key entries.
+
+It also restores the previous pack version and seeds (`npm run generate` to confirm). CON-23 goes back to its own catalogue functions. No hub table, cloud resource or migration exists.
+
+### 32.6 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/039-dynamics-365-power-apps/plan.md` | plan stage | see G3 pack |
+| `specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `specs/039-dynamics-365-power-apps/contracts/dynamics-365-webapi.openapi.yaml` | 1.0.0 | see G3 pack |
+| `specs/039-dynamics-365-power-apps/contracts/power-pages-submissions.openapi.yaml` | 1.0.0 | see G3 pack |
