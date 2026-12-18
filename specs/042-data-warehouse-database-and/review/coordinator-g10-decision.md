@@ -59,3 +59,24 @@ Decided by claude-coordinator under DLG-001 (names F-042). This is the written d
 - **Commit the work** from the earlier run that is still uncommitted (T001 to T006 and T039), one task per commit, before going on.
 
 Test values: no credential-like values anywhere. Use obvious fakes such as "test-token-not-a-secret".
+
+## G10 restart, 18 Dec 2026 evening (T008 stop and the GEN-035 record)
+
+Decided by claude-coordinator under DLG-001 (names F-042). This is the written decision that restarts the build at T008.
+
+- **T008, option 1:** `reference-row` was added to the `kind` list of `specs/048-local-data-pack-at/contracts/local-pack.schema.json`.
+  - Commit 404b327a0d by the coordinator.
+  - It is additive, as F-022, F-033, F-034, F-035 and F-040 did, and it is within CR-F042-01 (data-model §8), approved at G3.
+  - List the file in the G5 pack for F-048's owner.
+- **GEN-035:** the base was merged (e514ea0112), and the driver wrote the seed review records under WVR-SEED-01 (9563de5184), GEN-035 among them. Tests that stopped at "The seed GEN-035 has no review record yet" can now run.
+- **Earlier features' expectations (the own-G commitment takes the commitments seed from 109 to 110):**
+  - Update them under the same rule the product owner set for F-030 and F-031 (DEC-F031-PACK-01, applied here as the most restrictive reading). Earlier answer keys and tests may gain F-042's ids and the counts that follow from them. An earlier row's `page` may move only by what F-042's added rows cause (owner ruling of 18 Dec 2026).
+  - Nothing else in an earlier record or test may change.
+  - Take every expected number from the answer key (P10), never typed in.
+  - List each changed earlier test in the G5 pack.
+- **Then build T009 to T038 in task order, test first.**
+  - Commit one task per commit, including the uncommitted T007 and T008 work.
+  - Do not run the full npm test.
+- **If this run starts at the pr review instead of the build:** the coordinator will return the pr gate with these same rulings, and the rework round builds the open tasks.
+
+Test values: no credential-like values anywhere. Use obvious fakes such as "test-token-not-a-secret".
