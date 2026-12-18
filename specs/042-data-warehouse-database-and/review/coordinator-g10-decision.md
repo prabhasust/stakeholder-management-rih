@@ -22,3 +22,18 @@ It lifts this condition from plan feedback 2 (8 Dec 2026): "OI-01 stays due befo
 - **The base merge renumbered F-042's architecture section from §15 to §32** (commit a073bd6bf54). Update every "§15" that means F-042's section: the G3 pack row for `docs/architecture/architecture.md`, and any plan document that cites it. Re-hash the file in the pack.
 
 Test values: no credential-like values anywhere. Use obvious fakes such as "test-token-not-a-secret".
+
+## G10 restart, 18 Dec 2026 (implement stop at T001)
+
+Decided by claude-coordinator under DLG-001. This is the written decision that restarts implement.
+
+- **Stop:** `governance/stops/2026-12-18-F-042-base-type-check-fails.md` (base type check failed at `tests/system/record-cursor.test.ts:89`).
+- **Decision:** the stop note's option 1 (the builder's recommendation). The fixture was fixed on the base in commit 7ceccb8984, a test-only change with no access-rule change. It was merged into `sdd/F-042` by merge-step (af022578bf).
+- **Observed on the base:** `npm run type-check` passes, and `tests/system/record-cursor.test.ts` passes when run alone.
+- **Restart at T001.** Record the base values again, now with type check passing.
+- **T035, the pack bump:** take the next free pack version after the base's. Regenerate, and do not stop for the version-only seed review records under `governance/approvals/`. The driver writes them under WVR-SEED-01 at the laptop merge-step before the pr gate.
+  - If `npm run validate` fails only because those records are missing, record that check as expected-blocked, pending the driver's seed record, and carry on.
+  - Any seed that changes more than its version is the product owner's to review. Say which one in the G5 pack.
+- Do not run the full `npm test`. The coordinator runs the gate suite at the pr gate.
+
+Test values: no credential-like values anywhere. Use obvious fakes such as "test-token-not-a-secret".
