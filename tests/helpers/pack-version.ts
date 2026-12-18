@@ -9,8 +9,11 @@
  *
  * F-022 (T023, DEC-F022-02): F-015's 2.30.0 is on this base, so F-022 takes the next free minor, 2.31.0. Re-check it against the
  * other branches when the base is merged.
+ *
+ * F-042 (T035, DEC-F042-01): the base holds 2.31.0 (F-022), so F-042 takes the next free minor, 2.32.0. F-030 and F-031 also
+ * take 2.32.0 on their branches; the second to merge renumbers at merge-step (G10 decision of 18 Dec 2026).
  */
-export const BASE_PACK_VERSION = "2.30.0";
+export const BASE_PACK_VERSION = "2.31.0";
 
 /** The next minor version after `version`: 2.8.0 gives 2.9.0. */
 export function nextMinorVersion(version: string): string {

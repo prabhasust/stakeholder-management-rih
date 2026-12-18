@@ -41,7 +41,9 @@ export interface PackItem {
     // F-034 (T015): the administration tables of CR-03 and CR-04.
     | "interaction-type" | "rating-value" | "weekly-activity" | "ai-suggestion" | "measure-result"
     // F-022 (T022): the relation of an issue to an interaction.
-    | "issue-interaction";
+    | "issue-interaction"
+    // F-042 (CR-F042-01): a project or site of the reference database (SYS-025, CON-25). Seeded to SYS-025 only.
+    | "reference-row";
   /** `hub-event-record` only: the record and the dated facts its messages follow from (F-040). */
   hubEventRecord?: HubEventRecordDetail;
   /** `hub-event-message` only (F-040). */

@@ -4,6 +4,7 @@ import { mockSeedFileNames } from "../../data/synthetic/seed-files";
 import { describe, expect, it } from "vitest";
 import { loadMockSeed } from "../../mocks/shared/seed-loader";
 import { MockRunManager } from "../../mocks/shared/run-manager";
+import { systemPartNames } from "../../scripts/local-system/system-definition";
 
 describe("FR-008 F-002 seed-loader integration", () => {
   it("loads a generated F-003 seed without a second loader", () => {
@@ -44,6 +45,14 @@ describe("FR-008 F-002 seed-loader integration", () => {
       expect(run.seed.packVersion, seedName).toBe(packVersion);
       expect(run.seed.records?.length, seedName).toBeGreaterThan(0);
     }
+  });
+
+  // F-042: the warehouse, reference database and reporting seeds have their own mock parts, so the generic part list (one
+  // readiness-only `mock-SYS-nnn` per seed) loses them. The seed count stays 24: the three seeds still exist and still load.
+  it("makes no generic part for sys-016, sys-025 or sys-026, which have their own mocks", () => {
+    const parts = systemPartNames();
+    for (const sysId of ["SYS-016", "SYS-025", "SYS-026"]) expect(parts, sysId).not.toContain(`mock-${sysId}`);
+    expect(mockSeedFileNames("data/synthetic/seeds")).toHaveLength(24);
   });
 
   // F-017 (ADR-F017-02): sys-002 and sys-021 are served by the outlook-mail and outlook-calendar parts, whose stores read

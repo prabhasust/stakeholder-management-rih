@@ -8,11 +8,13 @@ import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type
 import { MESSAGING_TARGET, createMessagingFaultFixtures, deriveMessagingSeedRecords } from "./messaging-seed";
 import { derivePublicSourcesRecords, isPublicSourcesTarget } from "./public-sources-seed";
 import { SAAS_TARGET, saasSeedForms, type SaasForms } from "./saas-items";
+import { deriveWiderBackendRecords, idsToKeepOutOfCopies, isWiderBackendTarget } from "./wider-backend-forms";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
 export interface SeedRouting {
-  itemRules: Array<{ ruleId: string; kinds: string[]; sensitivity?: string; seedTargets: string[] }>;
+  // F-042 (CR-F042-01): a rule may also name the scopes it applies to, and its sensitivity may be a list of levels.
+  itemRules: Array<{ ruleId: string; kinds: string[]; sensitivity?: string | string[]; scopes?: string[]; seedTargets: string[] }>;
   connectorSystems: Record<string, string>;
 }
 
@@ -41,9 +43,12 @@ export function readCatalogueTargets(cataloguePath = "governance/semantics/integ
 }
 
 /** The seeds an ordinary item goes to (rules R1 to R4 and R7). A plant is routed by its own connector. */
-export function routeItem(item: Pick<PackItem, "kind" | "sensitivity">, routing: SeedRouting): string[] {
+export function routeItem(item: Pick<PackItem, "kind" | "sensitivity"> & { scope?: string }, routing: SeedRouting): string[] {
+  const levelMatches = (levels: string | string[] | undefined) => levels === undefined || [levels].flat().includes(item.sensitivity);
+  // A rule with `scopes` needs the item's scope; an item whose scope is not given matches no such rule.
+  const scopeMatches = (scopes: string[] | undefined) => scopes === undefined || (item.scope !== undefined && scopes.includes(item.scope));
   const targets = routing.itemRules
-    .filter((rule) => rule.kinds.includes(item.kind) && (rule.sensitivity === undefined || rule.sensitivity === item.sensitivity))
+    .filter((rule) => rule.kinds.includes(item.kind) && levelMatches(rule.sensitivity) && scopeMatches(rule.scopes))
     .flatMap((rule) => rule.seedTargets);
   return [...new Set(targets)];
 }
@@ -104,6 +109,12 @@ export function deriveMockSeed(
     return { ...seed, records: [...outlookRecords, ...createFaultFixtures(targetSysId, outlookRecords, planted)] };
   }
   if (targetSysId === SAAS_TARGET) return { ...seed, records: deriveSaasRecords(targetItems, items, itemsToKeepOutOfCopies) };
+  // F-042 (CR-F042-01): the warehouse, reference database and reporting seeds hold the target's own row forms. A fault fixture
+  // never copies a record the target must never receive, a plant or a test item.
+  if (isWiderBackendTarget(targetSysId)) {
+    const rows = deriveWiderBackendRecords(targetSysId, targetItems, recordsContext);
+    return { ...seed, records: [...rows, ...createFaultFixtures(targetSysId, rows, idsToKeepOutOfCopies(rows))] };
+  }
   // F-037 (CR-F037-05): the public feeds and the consultation portal hold records of exactly the seed schema's fields. A
   // pack with none of their items (an older or smaller one) is seeded the generic way, with fixtures only.
   if (isPublicSourcesTarget(targetSysId) && targetItems.length > 0) return { ...seed, records: derivePublicSourcesRecords(targetSysId, targetItems, items) };
@@ -331,6 +342,11 @@ export function reconcileSeedWithPack(
     const expected = seed.targetSysId === MESSAGING_TARGET
       ? deriveMessagingSeedRecords(routed)
       : deriveOutlookSeedRecords(seed.targetSysId, routed, outlookContext ?? loadOutlookSeedContext());
+    return found.length === expected.length && expected.every((record, index) => canonicalJson(found[index]) === canonicalJson(record));
+  }
+  // F-042: the warehouse, reference and reporting seeds must be exactly the records their routed items give, in order.
+  if (isWiderBackendTarget(seed.targetSysId)) {
+    const expected = deriveWiderBackendRecords(seed.targetSysId, routed, recordsContext);
     return found.length === expected.length && expected.every((record, index) => canonicalJson(found[index]) === canonicalJson(record));
   }
   if (found.length !== routed.length) return false;

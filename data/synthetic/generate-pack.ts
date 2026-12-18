@@ -101,6 +101,8 @@ import { createPendingPackReview } from "./pack-review";
 import type { MockSeed } from "./seed-access";
 import { buildScreeningRecord, renderNameScreenReport } from "./screening-record";
 import { placePlants, plantReportsOpinionMarker } from "./test-plants";
+import { referenceRowItems } from "./reference-rows";
+import { OWN_G_COMMITMENT_ID, REPORTING_TARGET, WAREHOUSE_TARGET, widerBackendTestItems } from "./wider-backend-forms";
 import { assertReportsSeed, deriveReportsSeed, repointReportsAccessPlant } from "./reports-seed";
 import { createReportsAnswerKey, type ReportsAnswerKey } from "./reports-answer-key";
 import type { PlantsFile, PlacedPlants } from "./test-plants";
@@ -646,6 +648,13 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       { step: "role-lens-items", order: 2, sha256: hashCanonicalJson(roleLensItems) },
     ],
   };
+  // F-042: the reference rows route by rule R17. The own-G commitment is a hub-only row (SYS-006, rule R10) that the warehouse and
+  // the reporting seeds also hold as a test row; each eight-class item names its one seed.
+  const widerBackendItems = [...referenceRowItems(), ...widerBackendTestItems()].map((item) => ({
+    ...item,
+    seedTargets: item.itemId === OWN_G_COMMITMENT_ID ? [...routeItem(item, routing), WAREHOUSE_TARGET, REPORTING_TARGET]
+      : item.seedTargets.length > 0 ? item.seedTargets : routeItem(item, routing),
+  }));
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -660,7 +669,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
     // F-034's administration items go after F-035's activity items (F-020, F-033 and F-035 merged first), and F-015's role
     // lens items go last of all (F-034 merged first).
-    items: [...itemsBeforeRoleLensInPack, ...roleLensItems],
+    // F-042 (CR-F042-01): the 300 reference rows and the four test items go after F-015's role lens items, so no earlier item moves.
+    items: [...itemsBeforeRoleLensInPack, ...roleLensItems, ...widerBackendItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
