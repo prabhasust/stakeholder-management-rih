@@ -37,10 +37,13 @@ def status_data(store, runner, slots: dict, now: dt.datetime | None = None, jobs
     """Every feature in the cloud, needs-action first, and the slots in use."""
     now = now or dt.datetime.now(dt.timezone.utc)
     positions = {entry["run_id"]: number for number, (_, _, entry) in enumerate(queue_entries(store), start=1)}
+    events = read_events(store)
     infrastructure = {event["run_id"]: event["details"].get("error", "")
-                      for event in read_events(store) if event["kind"] == "infrastructure-error"}
+                      for event in events if event["kind"] == "infrastructure-error"}
+    # Phase 6, FR-73: why the coordinator did not send a run again (retries.py).
+    retry_limits = {event["run_id"]: event["details"].get("reason", "") for event in events if event["kind"] == "retry-limit"}
     leases = [lease.data for lease in all_leases(store)]
-    rows = [feature_row(store, lease, positions, infrastructure, now) for lease in leases]
+    rows = [feature_row(store, lease, positions, infrastructure, now, retry_limits) for lease in leases]
     rows.sort(key=lambda row: (row["rank"], row["queue_position"] or 0, row["feature"]))
     for row in rows:
         del row["rank"]   # only the order shows it
@@ -58,7 +61,8 @@ def all_leases(store) -> list:
     return leases
 
 
-def feature_row(store, lease: dict, positions: dict, infrastructure: dict, now: dt.datetime) -> dict:
+def feature_row(store, lease: dict, positions: dict, infrastructure: dict, now: dt.datetime,
+                retry_limits: dict | None = None) -> dict:
     feature, run_id, state = lease["feature"], lease["run_id"], lease["state"]
     row = {"feature": feature, "state": state, "stage": read_field(store, f"{input_folder(feature, run_id)}/manifest.json", "stage"),
            "class": lease["class"], "run_id": run_id, "execution": lease.get("execution"),
@@ -69,7 +73,7 @@ def feature_row(store, lease: dict, positions: dict, infrastructure: dict, now: 
         return {**row, "rank": RANK["lease failed"], "needs_action": True, "note": lease.get("failed_reason", ""),
                 "next_command": f"sdd-cloud lease break {feature}"}
     if state == "held":
-        return {**row, **held_row(store, feature, run_id)}
+        return {**row, **held_row(store, feature, run_id, (retry_limits or {}).get(run_id))}
     if state == "running":
         progress = read_json(store, progress_key(feature, run_id, lease.get("attempt") or 1)) or {}
         row.update(step=progress.get("step"), tasks_ticked=progress.get("tasks_ticked"),
@@ -82,8 +86,9 @@ def feature_row(store, lease: dict, positions: dict, infrastructure: dict, now: 
     return {**row, "rank": RANK["queued"], "next_command": "none: it starts when a slot is free (sdd-cloud watch)"}
 
 
-def held_row(store, feature: str, run_id: str) -> dict:
-    """The fields of a held lease: the stage ended, or the run was cancelled before it wrote a result."""
+def held_row(store, feature: str, run_id: str, retry_limit: str | None = None) -> dict:
+    """The fields of a held lease: the stage ended, or the run was cancelled before it wrote a result.
+    `retry_limit` is why the coordinator did not send the run again, if it decided not to (FR-73)."""
     result = read_json(store, result_key(feature, run_id))
     if result is None:
         return {"rank": RANK["problem"], "needs_action": True, "last_outcome": "cancelled",
@@ -96,6 +101,10 @@ def held_row(store, feature: str, run_id: str) -> dict:
     outcome = manifest.get("result_text") or result["result"]
     rank = RANK["problem"] if result["result"] in PROBLEM_RESULTS else RANK["gate or done"]
     row = {"rank": rank, "needs_action": True, "last_outcome": outcome, "next_command": f"sdd-cloud pull {feature}"}
+    if retry_limit:
+        row["note"] = f"not sent again: {retry_limit}. A person decides the next step (G04)."
+    elif result["result"] == "usage-limit" and manifest.get("resets_at"):   # Q19
+        row["note"] = f"the usage limit resets at {manifest['resets_at']}"
     if result["result"] == "awaiting":
         row.update(gate_row(store, feature, run_id, manifest.get("detail") or outcome.removeprefix("awaiting ")))
     return row
@@ -178,6 +187,8 @@ def event_line(event: dict) -> str:
     if event["kind"] == "delegated-approval":   # delegated mode (spec FR-50)
         said = (f"{details.get('gate')} approved by {COORDINATOR}; "
                 f"run {details.get('next_run')} ({details.get('stage')}) queued")
+    if event["kind"] == "retried":   # phase 6, FR-73
+        said = f"{details.get('result_text')}; run {details.get('next_run')} ({details.get('stage')}) queued"
     what = f"{event['kind']} ({said})" if said else event["kind"]
     return f"{event['at']} {event['feature']} {what}. Next: {next_command(event)}"
 
@@ -202,8 +213,10 @@ def next_command(event: dict) -> str:
     if kind in ("draft", "delegation-refused"):   # a refused delegation leaves the draft to the owner
         details = event.get("details") or {}
         return decide_command(feature, details.get("gate"), details.get("decision"))
-    if kind == "delegated-approval":
+    if kind in ("delegated-approval", "retried"):
         return "none: the dispatcher starts it (sdd-cloud status)"
+    if kind == "retry-limit":   # phase 6, FR-73: G04 leaves the next step to a person
+        return f"sdd-cloud pull {feature}; a person decides the next step (G04)"
     return f"sdd-cloud pull {feature}"   # a gate reached, done, failed, stopped or a merge conflict
 
 
