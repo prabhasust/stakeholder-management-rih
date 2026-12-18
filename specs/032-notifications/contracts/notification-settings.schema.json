@@ -6,7 +6,7 @@
   "$defs": {
     "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
     "reminderTimes": {
-      "description": "Key notification.reminderTimes. Canberra time per step (FR-016, P-07). Default each 09:00. Unreadable: the built-in 09:00 for each step. A reminder whose kind is null (commitment above general) uses the earliest step time (research R-05).",
+      "description": "Key notification.reminderTimes. Canberra time per step (FR-016, P-07). Default each 09:00. Unreadable: no reminder is raised (fails closed, F-021 R-1; data-model section 6). A reminder whose kind is null (commitment above general) uses the earliest step time (research R-05).",
       "type": "object",
       "additionalProperties": false,
       "required": ["dueInDays", "dueTomorrow", "dueToday", "overdue"],
@@ -27,7 +27,7 @@
       "default": ["retail-facing"]
     },
     "wording": {
-      "description": "Key notification.wording.<kind>, kind one of commitment-reminder, position-submitted, position-approved, position-returned, risk-escalated, owner-changed. In-hub text only, built of approved placeholders separated by single spaces; any other text is refused on save (FR-013). Teams text is never taken from it (fixed kind words). Unreadable: the built-in template for the kind.",
+      "description": "Key notification.wording.<kind>, kind one of commitmentReminder, positionSubmitted, positionApproved, positionReturned, riskEscalated, ownerChanged (camel case, F-034's key pattern). In-hub text only, built of approved placeholders separated by single spaces; any other text is refused on save (FR-013). Teams text is never taken from it (fixed kind words). Unreadable: the built-in template for the kind.",
       "type": "string",
       "minLength": 1,
       "maxLength": 200,

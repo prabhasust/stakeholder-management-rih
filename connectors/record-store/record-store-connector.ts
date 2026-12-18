@@ -34,6 +34,8 @@ import {
   type DirectorySyncCallContext, type HierarchyPageQuery, type InternalPersonFields, type RegisterStorePort,
   isReminderCheckCallContext, type ReminderCheckCallContext, type ReminderCheckPort, type ReminderFacts,
   isAiLogWriterCallContext, type AiLogWriterCallContext, type AiLogWriterPort, type AiSuggestionOutcome, type NewAiSuggestionRow,
+  isNotificationJobCallContext, type NewReminderNotification, type NotificationClaim, type NotificationJobCallContext, type NotificationJobPort,
+  type NotificationWorkRow, type TeamsChoiceRow,
   type OpenVersionState, type PositionActionLog, type PositionStateRequest, type PositionStateResult, type PositionStorePort,
 } from "./port";
 import type { RecordStoreConnectorSettings } from "./settings";
@@ -58,7 +60,9 @@ const MAX_AI_LOG_ROWS = 52;
 /** The most pages of related rows one call follows (100 rows a page): more than an interaction's topics, or its 250 documents. */
 const MAX_RELATED_PAGES = 10;
 /** F-021 RS-23: the step 1 columns of the reminder read, and the setting row it reads (ADR-F021-07). */
-const REMINDER_FACT_FIELDS = ["responsiblePerson", "dueDate", "dueDateSetOn", "status", "removal", "scope", "sensitivity"];
+/** RS-46: the only columns of a notification the job reads. */
+const NOTIFICATION_WORK_FIELDS = ["eventKey", "kind", "recordTable", "record", "recipient", "raisedOn", "teamsAllowed", "teamsState", "scope", "sensitivity"];
+const REMINDER_FACT_FIELDS =["responsiblePerson", "dueDate", "dueDateSetOn", "status", "removal", "scope", "sensitivity"];
 const REMINDER_SETTING_KEY = "commitment.reminders";
 const OPERATIONS = [
   "health", "capabilities", "createRecord", "readRecord", "listRecords", "updateRecord", "archiveRecord",
@@ -90,7 +94,7 @@ function requireWithin(value: number | undefined, minimum: number, maximum: numb
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
 export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
 
-export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort, AiLogWriterPort, PositionStorePort {
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort, AiLogWriterPort, PositionStorePort, NotificationJobPort {
   private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
@@ -864,6 +868,81 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         }
       }
       return titles;
+    });
+  }
+
+  // ----- F-032 CR-F032-01 / RS-45 to RS-47, RS-49: the notification job's reads, claim and reminder create -----
+
+  /**
+   * Runs one notification job call: refused `not_allowed` before a request is built unless the context was made by
+   * createNotificationJobCallContext, and `unavailable` outside simulated mode until a person sets and checks the store role
+   * in sandbox (the sandbox hand-off of CR-F032-01). The work is given the context as a plain caller with the job's own token.
+   */
+  private async runNotificationJob<T>(operation: string, context: NotificationJobCallContext, work: (sender: CallContext) => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = !isNotificationJobCallContext(context) ? makeFailure("not_allowed") : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked(operation, context, refusal, () => work({ identity: context.identity, userToken: context.notificationJobToken, requestContext: context.requestContext }));
+  }
+
+  /** Every row the job works on, as the listed columns and the version a claim must send. */
+  public async readNotificationWork(context: NotificationJobCallContext): Promise<ConnectorResult<NotificationWorkRow[]>> {
+    return this.runNotificationJob("readNotificationWork", context, async (sender) => {
+      const rows: NotificationWorkRow[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await this.readPage(sender, "notification", {
+          $select: selectOf("notification", NOTIFICATION_WORK_FIELDS), ...(cursor ? { $skiptoken: cursor } : {}),
+        }, `odata.maxpagesize=${MAX_PAGE_SIZE}`);
+        rows.push(...page.entries.map((entry) => fromRow("notification", entry) as unknown as NotificationWorkRow));
+        cursor = page.nextCursor;
+      } while (cursor);
+      return uniqueById(rows as unknown as StoredRecord[]) as unknown as NotificationWorkRow[];
+    });
+  }
+
+  /** The one conditional claim of RS-47: the row's version goes in `If-Match`, so a changed row is `conflict` and is not sent twice. */
+  public async claimNotification(context: NotificationJobCallContext, id: string, version: string, claim: NotificationClaim): Promise<ConnectorResult<{ version: string }>> {
+    return this.runNotificationJob("claimNotification", context, async (sender) => {
+      if (!isRecordId(id)) refuse("id");
+      const body = toWriteBody("notification", this.approvedFields("notification", { ...claim }));
+      const reply = await this.write(sender, "notification", id, {
+        method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("notification")}(${id})`, headers: { "If-Match": version }, body,
+      }, body);
+      return { version: await this.versionAfterWrite(sender, "notification", id, reply) };
+    });
+  }
+
+  /** Raises one commitment reminder under its once-only id: no raising user, state `pending`; a second create is `conflict`. */
+  public async createReminderNotification(context: NotificationJobCallContext, row: NewReminderNotification): Promise<ConnectorResult<{ version: string }>> {
+    return this.runNotificationJob("createReminderNotification", context, async (sender) => {
+      if (!isRecordId(row.id) || !isRecordId(row.record) || !isRecordId(row.recipient)) refuse("id");
+      const fields = {
+        eventKey: row.eventKey, kind: "commitment-reminder", recordTable: "commitment", record: row.record, recipient: row.recipient,
+        raisedBy: null, raisedOn: row.raisedOn, teamsState: "pending",
+      };
+      const body = toWriteBody("notification", this.approvedFields("notification", fields));
+      const reply = await this.write(sender, "notification", row.id, {
+        method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("notification")}(${row.id})`, headers: { "If-None-Match": "*" }, body,
+      }, body);
+      return { version: await this.versionAfterWrite(sender, "notification", row.id, reply) };
+    });
+  }
+
+  /** The Teams choices of the recipients of the rows the job is working on (the store limits the rows, RS-49). */
+  public async readTeamsChoices(context: NotificationJobCallContext): Promise<ConnectorResult<TeamsChoiceRow[]>> {
+    return this.runNotificationJob("readTeamsChoices", context, async (sender) => {
+      const choices: TeamsChoiceRow[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await this.readPage(sender, "notification-choice", {
+          $select: selectOf("notification-choice", ["user", "kind", "teams"]), ...(cursor ? { $skiptoken: cursor } : {}),
+        }, `odata.maxpagesize=${MAX_PAGE_SIZE}`);
+        choices.push(...page.entries.map((entry) => {
+          const { user, kind, teams } = fromRow("notification-choice", entry) as unknown as TeamsChoiceRow;
+          return { user, kind, teams };
+        }));
+        cursor = page.nextCursor;
+      } while (cursor);
+      return choices;
     });
   }
 

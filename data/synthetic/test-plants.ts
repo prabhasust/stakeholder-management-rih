@@ -8,6 +8,7 @@ import type { StaffAccount } from "./pack-additions-types";
 import { PackCheckError } from "./local-interactions";
 import type { GenerationPlan, PhraseBanks } from "./local-interactions";
 import { notesAccessPlant } from "./notes-items";
+import { teamsAccessPlant } from "./teams-items";
 import { workbookAccessPlant } from "./workbook-items";
 import type { SeededUser } from "./seeded-users";
 import { createSeededRandom } from "./seeded-random";
@@ -59,7 +60,7 @@ export interface PlaceInput {
   canBeCaptured?: (item: PackItem) => boolean;
   /**
    * F-033 (CR-F033-06 C): when given, the notes (CON-06) and workbooks (CON-07) access plants name seeded hub users, one who
-   * may see them and one who may not. Without it they keep the mock-persona form.
+   * may see them and one who may not. Without it they keep the mock-persona form. F-032 does the same for the Teams plant (CON-04).
    */
   seededUsers?: readonly SeededUser[];
 }
@@ -207,6 +208,13 @@ function createAccessPlants(input: PlaceInput): { items: PackItem[]; entries: Pl
       if (migrationPlant) {
         items.push(migrationPlant.item);
         entries.push({ plantId, itemId: migrationPlant.item.itemId, targetConId: connector, visibleTo: migrationPlant.visibleTo, hiddenFrom: migrationPlant.hiddenFrom });
+        continue;
+      }
+      // F-032 (FR-035): the Teams plant is General and names two seeded hub users, one who may see it and one who may not.
+      if (input.seededUsers && connector === "CON-04") {
+        const teamsPlant = teamsAccessPlant(plantId, input.seededUsers, systemOfConnector(input.routing, connector));
+        items.push(teamsPlant.item);
+        entries.push({ plantId, itemId: teamsPlant.item.itemId, targetConId: connector, visibleTo: teamsPlant.visibleTo, hiddenFrom: teamsPlant.hiddenFrom });
         continue;
       }
       const { kind, contentType } = PLANT_KIND_FOR_CONNECTOR[connector];

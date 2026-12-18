@@ -5,6 +5,7 @@ import type { SeededHubUser } from "../shared/persona";
 import { canSeeRow } from "./access-rules";
 import { isAnotherUsersRow } from "./capture-owner-rule";
 import { isNotAPartyTo } from "./party-only-rule";
+import { isPastRetention } from "./notification-retention";
 import type { Sensitivity } from "./columns";
 import { isAnotherUsersDraft } from "./draft-rule";
 import { isHiddenByAudience } from "./position-audience";
@@ -51,6 +52,8 @@ export function canSeeStoredRow(context: Pick<OperationContext, "store" | "user"
   if (isAnotherUsersRow(context.user, row)) return false;
   // RS-37 (F-035): a follow, mention or noted mark is seen only by the users it names.
   if (isNotAPartyTo(context.user, row)) return false;
+  // F-032 RS-45: a notification older than the retention setting is not listed or read, and stays in the store.
+  if (isPastRetention(context.store, row)) return false;
   if (!canSeeRow(context.user, accessOf(row))) return false;
   // RS-20 (F-016): another user's draft interaction, and a link to it, are not seen at all.
   if (isAnotherUsersDraft(context.store, context.user, row)) return false;

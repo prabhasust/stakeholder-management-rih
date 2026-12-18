@@ -119,7 +119,7 @@ The in-hub entry exists in every state (FR-042). A `risk-escalated` row held asi
 | `commitment.reminders` | F-021 schema | `{"offsetsDays":[-7,-1,0],"overdueEveryDays":7}` | F-021, reused |
 | `notification.reminderTimes` | `{"dueInDays":"HH:MM","dueTomorrow":"HH:MM","dueToday":"HH:MM","overdue":"HH:MM"}` Canberra time | `09:00` each (P-07) | **new** (CR-F032-07, F-034 catalogue) |
 | `notification.ringFencedScopes` | list of scope values | `["retail-facing"]` (**Proposal**, OI-F032-RESTRICTED) | **new** |
-| `notification.wording.<kind>` | text of placeholders only (`{whatHappened}`, `{recordKind}`, `{date}`, `{title}`), ≤ 200 | one fixed template per kind | **new** |
+| `notification.wording.<kind>` (camel case: `commitmentReminder`, `positionSubmitted`, `positionApproved`, `positionReturned`, `riskEscalated`, `ownerChanged`; F-034's key pattern allows no hyphen) | text of placeholders only (`{whatHappened}`, `{recordKind}`, `{date}`, `{title}`), ≤ 200 | one fixed template per kind | **new** |
 | `notification.listRetentionDays` | integer 1 to 90 | 30 (**Proposal**, P-01) | **new** |
 | `notification.countReadLimit` | integer 1 to 200 | 200 | **new** |
 

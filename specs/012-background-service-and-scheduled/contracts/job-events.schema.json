@@ -7,7 +7,7 @@
     "FailureCategory": {
       "type": "string",
       "x-data-class": "general",
-      "enum": ["unauthorised", "forbidden", "not_found", "conflict", "throttled", "unavailable", "timeout", "bad_data", "duplicate"]
+      "enum": ["unauthorised", "forbidden", "not_found", "conflict", "throttled", "unavailable", "timeout", "bad_data", "duplicate", "outcome_unknown"]
     },
     "SupportAlert": {
       "type": "object",

@@ -48,17 +48,17 @@ export interface ReminderCall {
 }
 
 /** The columns the call asks for, as canonical fields; nothing when a column is not one the mock knows. */
-function askedFields(call: ReminderCall, entitySet: string): { columns: string[]; fields: string[] } | undefined {
+export function askedFields(call: ReminderCall, entitySet: string): { columns: string[]; fields: string[] } | undefined {
   const idColumn = idColumnOf(entitySet);
   const columns = parseSelect(call.query.get("$select")).filter((column) => column !== idColumn);
   const fields = columns.map((column) => canonicalFieldOf(entitySet, column));
   return fields.every((field) => field !== undefined) ? { columns, fields: fields as string[] } : undefined;
 }
 
-const onlyFrom = (fields: string[], allowed: ReadonlySet<string>) => fields.length > 0 && fields.every((field) => allowed.has(field));
+export const onlyFrom = (fields: string[], allowed: ReadonlySet<string>) => fields.length > 0 && fields.every((field) => allowed.has(field));
 
 /** The rows of a page, each with its etag and the selected columns, as the real service shapes them. */
-function pageOf(call: ReminderCall, entitySet: string, rows: StoredRow[], columns: string[]): Reply {
+export function pageOf(call: ReminderCall, entitySet: string, rows: StoredRow[], columns: string[]): Reply {
   if (call.faultMode === "bad_data") return malformedPage(call.store.malformedFixture());
   const idColumn = idColumnOf(entitySet);
   const entries = rows.map((row): ColumnValues => {
@@ -81,7 +81,7 @@ function pageOf(call: ReminderCall, entitySet: string, rows: StoredRow[], column
 }
 
 /** The rows the call's `$filter` keeps (a missing filter keeps every row), archived ones left out as for any caller. */
-function filteredRows(call: ReminderCall, entitySet: string): StoredRow[] {
+export function filteredRows(call: ReminderCall, entitySet: string): StoredRow[] {
   const filterText = call.query.get("$filter");
   const predicate = filterText === null ? undefined : parseFilter(filterText);
   const noContext = { linksOf: () => [], relatedOf: () => [], hierarchyOf: undefined };

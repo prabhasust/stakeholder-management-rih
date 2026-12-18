@@ -13,7 +13,8 @@ describe("T-MCK-02 the mock states what it is", () => {
     // 1.4.0: F-016 CR-F016-01 (interactions). 1.5.0: F-027 CR-F027-01 (saved list views).
     // 1.6.0: F-034 CR-03, CR-04 (four tables, code patterns for type and sentiment; 1.5.0 before the base merge).
     // 1.7.0: F-022 CR-F022-02, CR-F022-11 (position columns, two new tables).
-    expect(description.contractVersion).toBe("1.7.0");
+    // 1.8.0: F-032 CR-F032-01 (two notification tables).
+    expect(description.contractVersion).toBe("1.8.0");
   });
 
   it("lists the rules it applies, each with an identifier", () => {

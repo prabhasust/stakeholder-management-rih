@@ -265,6 +265,37 @@ export interface NotedMark extends RecordBase {
   notedOn?: string;
 }
 
+/** The six kinds of notification (F-032 data-model §2). Risk escalation cannot be turned off for Teams (FS 6.17). */
+export type NotificationKindName = "commitment-reminder" | "position-submitted" | "position-approved" | "position-returned" | "risk-escalated" | "owner-changed";
+
+/**
+ * One in-hub notification and its Teams delivery state, per event and recipient (F-032 CR-F032-01, RS-45 to RS-48). It holds
+ * references only, never a title, name, date other than the event time, or comment. Only the recipient reads it (RS-46).
+ */
+export interface Notification extends RecordBase {
+  eventKey?: string;
+  kind?: NotificationKindName;
+  recordTable?: "commitment" | "position" | "risk" | "person" | "organisation";
+  record?: string;
+  recipient?: string;
+  /** The user whose action raised it; null for a reminder the job raised. */
+  raisedBy?: string | null;
+  raisedOn?: string;
+  teamsAllowed?: "yes" | "no";
+  teamsState?: "pending" | "sending" | "sent" | "not-sent" | "held-aside" | "outcome-unknown" | "discarded";
+  notSentReason?: "muted" | "teams-not-allowed" | "not-a-hub-user" | "stale" | null;
+  teamsSentOn?: string | null;
+  readOn?: string | null;
+}
+
+/** One user's Teams choice for one kind of notification. Own rows only (RS-49); never `risk-escalated`. */
+export interface NotificationChoice extends RecordBase {
+  user?: string;
+  kind?: Exclude<NotificationKindName, "risk-escalated">;
+  teams?: boolean;
+  changedOn?: string;
+}
+
 export interface Risk extends RecordBase, Responsible {
   title?: string;
   category?: string;
@@ -758,6 +789,8 @@ export interface TableTypes {
   follow: Follow;
   mention: Mention;
   "noted-mark": NotedMark;
+  notification: Notification;
+  "notification-choice": NotificationChoice;
   risk: Risk;
   "risk-escalation": RiskEscalation;
   "escalation-event": EscalationEvent;
@@ -817,6 +850,8 @@ export const TABLE_NAMES = [
   "session-proposal",
   // F-035 CR-F035-01: four tables that hang from a person, an organisation, an issue or a commitment.
   "activity", "follow", "mention", "noted-mark",
+  // F-032 CR-F032-01: a notification hangs from the record it is about; a choice belongs to its user alone.
+  "notification", "notification-choice",
   // F-022 CR-F022-11: the many-to-many relation between an issue and an interaction.
   "issue-interaction",
 ] as const satisfies readonly TableName[];
@@ -880,6 +915,8 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   follow: fieldsOf<Follow>()([...BASE_FIELDS, "follower", "recordTable", "record", "following", "since", "stoppedOn"]),
   mention: fieldsOf<Mention>()([...BASE_FIELDS, "mentionKey", "author", "authorName", "recipient", "recordTable", "record", "sentOn"]),
   "noted-mark": fieldsOf<NotedMark>()([...BASE_FIELDS, "notedBy", "itemAuthor", "itemKind", "itemId", "recordTable", "record", "noted", "notedOn"]),
+  notification: fieldsOf<Notification>()([...BASE_FIELDS, "eventKey", "kind", "recordTable", "record", "recipient", "raisedBy", "raisedOn", "teamsAllowed", "teamsState", "notSentReason", "teamsSentOn", "readOn"]),
+  "notification-choice": fieldsOf<NotificationChoice>()([...BASE_FIELDS, "user", "kind", "teams", "changedOn"]),
   risk: fieldsOf<Risk>()([...BASE_FIELDS, "responsiblePerson", "title", "category", "description", "actions", "likelihood", "consequence", "rating", "status", "escalated", "escalatedTo", "escalatedBy", "escalatedOn"]),
   "risk-escalation": fieldsOf<RiskEscalation>()([...BASE_FIELDS, "risk", "entryType", "level", "actedBy", "actedOn", "note"]),
   "escalation-event": fieldsOf<EscalationEvent>()([...BASE_FIELDS, "risk", "riskTitle", "riskRating", "level", "flaggedBy", "flaggedOn", "recipients", "notNotifiedCount"]),

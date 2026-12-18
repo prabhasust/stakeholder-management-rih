@@ -18,7 +18,8 @@ import { createSaasSendJob } from "../services/background/src/jobs/saas-send";
 import { createSaasReadbackJob } from "../services/background/src/jobs/saas-webhook-readback";
 import { startBackgroundService, type BackgroundService } from "../services/background/src/main";
 import type { SimulatedSaasServices } from "./simulated-saas-services";
-import { seededGroupsOfRole, seededSettingsStore } from "../tests/support/seeded-access-settings";
+import type { HubUserDirectory } from "../services/background/src/domain/ports/hub-user-directory";
+import { seededGroupsOfRole, seededSettingsStore, seededUsersWithGroups } from "../tests/support/seeded-access-settings";
 import { createAuditLogDouble, createCon13Double } from "../tests/stand-ins/con-13-and-audit-log-double";
 import { createMockTokenCallerVerifier, type MockTokenCallerVerifier } from "../tests/stand-ins/mock-token-caller-verifier";
 import { createTestElevation } from "../tests/stand-ins/test-elevation";
@@ -49,6 +50,8 @@ export interface SimulatedBackgroundOptions {
 
 export interface SimulatedBackground {
   service: BackgroundService;
+  /** The hub-user list the recipient guard asks (the seeded hub users). */
+  hubUsers: HubUserDirectory;
   /** A mock bearer for one caller kind, accepted only by this process (for tests and for trying the interface by hand). */
   issueBearer: MockTokenCallerVerifier["issueToken"];
   /** The alerts the CON-13 stand-in has accepted, as it holds them now. */
@@ -88,11 +91,14 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
   // One outbox for the runner's alerts and the one a SaaS job raises itself.
   const alerts = new SupportAlertOutbox(alertDelivery);
 
+  // The recipient guard knows the seeded hub users, so a notification to one of them is not refused as a stranger (F-032 FR-045).
+  const hubUsers = createTestHubUserList(seededUsersWithGroups().map((user) => user.hubUserId));
+
   const service = await startBackgroundService({
     verifier,
     auditLog: createAuditLogDouble(),
     alertDelivery,
-    hubUsers: createTestHubUserList([]),
+    hubUsers,
     elevation: createTestElevation(),
     // F-006 (FR-025): job actions are decided from the token's groups and the seeded access settings.
     access: createAccessDecisionSource({ settingsStore: seededSettingsStore() }),
@@ -109,6 +115,7 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
   });
   return {
     service,
+    hubUsers,
     issueBearer: (callerKind, userId, groups) => verifier.issueToken(callerKind, userId, groups),
     supportAlerts: alertDelivery.received,
   };

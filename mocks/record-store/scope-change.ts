@@ -13,6 +13,7 @@ import { etagOf, findVisibleRow, headerText, type OperationContext } from "./ope
 import {
   checkAccessLogCreate, checkVersion, PARENT_COLUMN, ruleRefusal, sharedScope, stricterOf,
 } from "./record-rules";
+import { isOpenNotification, NOTIFICATIONS } from "./notification-rules";
 import { owningTeamOf } from "./owning-team";
 import { refuseOutsideOpenAudience } from "./position-rules";
 import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, type Reply } from "./reply";
@@ -127,7 +128,9 @@ function planOf(store: RecordStore, record: StoredRow): MovePlan {
   // F-022 CR-F022-11: an issue-interaction row is re-set from its two ends as a person link is, and counts with the links.
   const pairs = store.rowsOf(ISSUE_INTERACTIONS).filter((pair) => pair.columns._srih_issue_value === record.id || pair.columns._srih_interaction_value === record.id);
   const links = [...personLinks, ...pairs];
-  return { record, children: childrenOf(store, record.id), links, documentIds: linkedDocumentIdsOf(store, record.id, links) };
+  // F-032 RS-48: a notification already sent, discarded or not sent keeps the scope and level it was raised with.
+  const children = childrenOf(store, record.id).filter((child) => child.entitySet !== NOTIFICATIONS || isOpenNotification(child));
+  return { record, children, links, documentIds: linkedDocumentIdsOf(store, record.id, links) };
 }
 
 /**
@@ -197,7 +200,10 @@ function applyMove(context: OperationContext, plan: MovePlan, target: ScopeTarge
   const moved = accessColumnsOf(target.scope, target.sensitivity);
   const suggestions = plan.children.filter((row) => row.entitySet === SUGGESTIONS);
   // A suggestion is re-set below from both of its ends, so it is not given the moved record's values alone.
-  for (const row of [plan.record, ...plan.children.filter((child) => child.entitySet !== SUGGESTIONS)]) context.store.change(row, moved, context.userId);
+  for (const row of [plan.record, ...plan.children.filter((child) => child.entitySet !== SUGGESTIONS)]) {
+    // F-032 RS-48: an open notification also loses Teams in the same step, and nothing ever sets it back (`no` is one way).
+    context.store.change(row, row.entitySet === NOTIFICATIONS ? { ...moved, srih_teamsallowed: "no" } : moved, context.userId);
+  }
   for (const link of plan.links) context.store.change(link, linkAccessOf(context.store, link), context.userId);
   for (const suggestion of suggestions) context.store.change(suggestion, suggestionAccessOf(context.store, suggestion), context.userId);
   for (const documentId of plan.documentIds) {

@@ -101,6 +101,7 @@ import { createPendingPackReview } from "./pack-review";
 import type { MockSeed } from "./seed-access";
 import { buildScreeningRecord, renderNameScreenReport } from "./screening-record";
 import { placePlants, plantReportsOpinionMarker } from "./test-plants";
+import { countMeetingItemsAboveGeneral, TEAMS_TARGET } from "./teams-items";
 import { assertReportsSeed, deriveReportsSeed, repointReportsAccessPlant } from "./reports-seed";
 import { createReportsAnswerKey, type ReportsAnswerKey } from "./reports-answer-key";
 import type { PlantsFile, PlacedPlants } from "./test-plants";
@@ -169,6 +170,8 @@ export interface BuiltPack {
   relationships: { answerKey: RelationshipAnswerKey; generationLog: RelationshipGenerationLog };
   /** F-027 (FR-045): the reports answer key, written beside the others; test material only. */
   reports: { answerKey: ReportsAnswerKey };
+  /** F-032: what the Teams seed holds and what it leaves out (types 5 and 6 above general are counted, not seeded, P-09). */
+  teams: { generationLog: TeamsGenerationLog };
   /** F-035: the activity answer key, written before the activity items, and the log of that order. */
   activity: { answerKey: ActivityAnswerKey; generationLog: ActivityGenerationLog };
   /** F-018: the capture answer key, made before the capture items, and the log of that order (SYN-KEY-04). */
@@ -226,6 +229,19 @@ export interface AccountabilityGenerationLog { packVersion: string; entries: Arr
 
 /** data/synthetic/generated/commitment-generation-log.json: each commitment step, in the order written, with its hash. */
 export interface CommitmentGenerationLog { packVersion: string; entries: Array<{ step: "commitment-answer-key" | "commitment-items"; order: number; sha256: string }> }
+
+/**
+ * data/synthetic/generated/teams-generation-log.json (F-032 FR-033): the Teams seed's record counts and the meetings it leaves
+ * out. The seed itself has no room for these (F-003's seed schema is closed), so the mock's description reads them here.
+ */
+export interface TeamsGenerationLog {
+  packVersion: string;
+  seedRecords: number;
+  meetingItemsSeeded: number;
+  /** Content type 5 or 6 items above `general` that the pack routes to Teams: not seeded, counted (P-09). */
+  meetingItemsAboveGeneralNotSeeded: number;
+  entries: Array<{ step: "teams-seed"; order: number; sha256: string }>;
+}
 
 /** data/synthetic/generated/role-lens-generation-log.json: each role lens step, in the order written, with its hash. */
 export interface RoleLensGenerationLog { packVersion: string; entries: Array<{ step: "role-lens-answer-key" | "role-lens-items"; order: number; sha256: string }> }
@@ -927,6 +943,16 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     ...access.file,
     seededHubUsers: access.file.seededHubUsers.map((user) => (optIn.has(user.hubUserId) ? { ...user, calendarOptIn: optIn.get(user.hubUserId) } : user)),
   };
+  // F-032 (FR-033): the Teams seed's counts, and the meetings it leaves out, in a log file beside the pack.
+  const teamsSeed = seeds.find((seed) => seed.targetSysId === TEAMS_TARGET) as MockSeed;
+  const meetingCounts = countMeetingItemsAboveGeneral(pack.items);
+  const teamsGenerationLog: TeamsGenerationLog = {
+    packVersion: pack.packVersion,
+    seedRecords: teamsSeed.records.length,
+    meetingItemsSeeded: meetingCounts.seeded,
+    meetingItemsAboveGeneralNotSeeded: meetingCounts.aboveGeneralNotSeeded,
+    entries: [{ step: "teams-seed", order: 1, sha256: hashCanonicalJson(teamsSeed.records) }],
+  };
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
@@ -982,6 +1008,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     accountability: { answerKey: accountabilityKey, generationLog: accountabilityGenerationLog },
     documents: { answerKey: documentKey, generationLog: documentGenerationLog, uploads: uploadFiles },
     reports: { answerKey: reportsKey },
+    teams: { generationLog: teamsGenerationLog },
     roleLens: { answerKey: roleLensKey, generationLog: roleLensGenerationLog },
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
@@ -1219,6 +1246,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.outputPath, "relationship-generation-log.json"), built.relationships.generationLog);
   // F-027 (FR-045, SYN-KEY-01): the reports answer key, test material only.
   file(join(places.answerKeyPath, "reports-answer-key.json"), built.reports.answerKey);
+  // F-032 (FR-033): the Teams seed's counts and what it leaves out; the seed's own file has no room for them.
+  file(join(places.outputPath, "teams-generation-log.json"), built.teams.generationLog);
   // F-033 (FR-054): the migration answer key, before the notes pages and workbooks it describes, its log, and the files
   // (ARIA CSV files and the transcript) that are never pack items or seed records (NFR-DAT-07).
   file(join(places.answerKeyPath, "migration-answer-key.json"), built.migration.answerKey);

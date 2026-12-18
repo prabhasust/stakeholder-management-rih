@@ -25,6 +25,8 @@ export function isNotAPartyTo(user: SeededHubUser, row: StoredRow): boolean {
  * gets the missing-row answer, as RS-21 does, so the reply says nothing about whether that user exists.
  */
 export function refuseCreateInAnotherName(callerHubUserId: string, entitySet: string, body: ColumnValues): Reply | undefined {
+  // F-032 RS-45: a notification's party column is its recipient, who is not its writer; `raisedBy` is judged by its own rule.
+  if (entitySet === "srih_notifications") return undefined;
   const [writerColumn] = partyColumnsOfEntitySet(entitySet);
   if (writerColumn === undefined) return undefined;
   return String(body[writerColumn] ?? "").toLowerCase() === callerHubUserId.toLowerCase() ? undefined : notFoundReply();

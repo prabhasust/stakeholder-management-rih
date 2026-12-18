@@ -8,6 +8,7 @@ import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type
 import { MESSAGING_TARGET, createMessagingFaultFixtures, deriveMessagingSeedRecords } from "./messaging-seed";
 import { derivePublicSourcesRecords, isPublicSourcesTarget } from "./public-sources-seed";
 import { SAAS_TARGET, saasSeedForms, type SaasForms } from "./saas-items";
+import { TEAMS_TARGET, deriveTeamsSeedRecords } from "./teams-items";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
@@ -94,6 +95,8 @@ export function deriveMockSeed(
     const messages = deriveMessagingSeedRecords(targetItems);
     return { ...seed, records: [...messages, ...createMessagingFaultFixtures(messages)] };
   }
+  // F-032: the Teams seed holds the notifications built from the pack's records, the CON-04 plant and its own two fixtures.
+  if (targetSysId === TEAMS_TARGET) return { ...seed, records: deriveTeamsSeedRecords(items) };
   // The records store (SYS-006) holds table rows, so its items are turned into rows (F-005, hub-records.ts).
   // The documents store (SYS-004) holds files in folders, so its items get a place, a parent and a type (F-007).
   // The mail and calendar stores (SYS-002, SYS-021) hold one Graph-shaped copy per owner (F-017, mail-calendar-forms.ts).
@@ -323,6 +326,9 @@ export function reconcileSeedWithPack(
   // F-027: the reports seed (SYS-008) is built from the records seed, not from routed pack items (reports-seed.ts), so it
   // is checked on its own: it names the report, holds the seven row rules and every row follows a record of the pack.
   if (seed.targetSysId === REPORTS_TARGET) return reconcileReportsSeed(pack, seed);
+  // F-032: the Teams seed is made from the pack's records by script, so it must be exactly what the derivation gives now,
+  // fixtures included (its fixtures carry no `faultFixtureId`, because the seed profile has no such field).
+  if (seed.targetSysId === TEAMS_TARGET) return canonicalJson(seed.records) === canonicalJson(deriveTeamsSeedRecords(pack.items));
   const routed = itemsForTarget(seed.targetSysId, pack.items);
   const found = seed.records.filter((record) => !isFaultFixture(record));
   // F-017: a mail or calendar seed must be exactly the per-owner records its routed items give, in order.

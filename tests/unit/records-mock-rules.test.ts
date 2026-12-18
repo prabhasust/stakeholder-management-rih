@@ -24,6 +24,8 @@ const RULE_IDS = [
   "RS-32", "RS-33", "RS-34", "RS-35", "RS-36", "RS-37",
   // F-022 CR-F022-03: the plan named these RS-20 to RS-26, which are taken, so the mock uses RS-38 to RS-44 (T003, T011).
   "RS-38", "RS-39", "RS-40", "RS-41", "RS-42", "RS-43", "RS-44",
+  // F-032 CR-F032-01: the notification tables' rules.
+  "RS-45", "RS-46", "RS-47", "RS-48", "RS-49",
 ];
 
 function testFiles(directory: string): string[] {
@@ -41,7 +43,7 @@ const titles = testFiles("tests").filter((path) => !path.endsWith("/unit/records
 describe("T-MCK-03 the rule list is complete and each rule has a named test", () => {
   const listed = describeRecordStoreMock().rules;
 
-  it("lists RS-01 to RS-14, RS-20 to RS-29, RS-31, RS-32 to RS-37 and RS-38 to RS-44, each once, with a summary", () => {
+  it("lists RS-01 to RS-14, RS-20 to RS-29, RS-31, RS-32 to RS-37, RS-38 to RS-44 and RS-45 to RS-49, each once, with a summary", () => {
     expect(listed.map((rule) => rule.ruleId).sort()).toEqual(RULE_IDS);
     for (const rule of listed) expect(rule.summary.length).toBeGreaterThan(20);
   });

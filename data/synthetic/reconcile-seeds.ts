@@ -4,6 +4,7 @@ import { isFaultFixture, reconcileSeedWithPack } from "./derive-seeds";
 import { isOutlookTarget } from "./mail-calendar-forms";
 import { MESSAGING_TARGET } from "./messaging-seed";
 import type { MockSeed } from "./seed-access";
+import { TEAMS_TARGET } from "./teams-items";
 import type { SyntheticDataPack } from "./types";
 
 interface PackSummary {
@@ -82,7 +83,8 @@ function hasExactlyTheRoutedItems(seed: SeedFile, pack: PackSummary): boolean {
   // routed items give, by the same derivation the generator used.
   // F-027: the reports seed is built from the records seed, not from routed items; its own reconcile checks it.
   // F-040: the messaging seed likewise: only the routed messages are records, not the source records routed with them.
-  if (isOutlookTarget(seed.targetSysId ?? "") || seed.targetSysId === "SYS-008" || seed.targetSysId === MESSAGING_TARGET) {
+  // F-032: the Teams seed likewise: its notifications are built from the pack's records, so it is checked by deriving it again.
+  if (isOutlookTarget(seed.targetSysId ?? "") || seed.targetSysId === "SYS-008" || seed.targetSysId === MESSAGING_TARGET || seed.targetSysId === TEAMS_TARGET) {
     return reconcileSeedWithPack(pack as unknown as SyntheticDataPack, seed as unknown as MockSeed);
   }
   const routed = pack.items.filter((item) => item.seedTargets.includes(seed.targetSysId ?? "")).map((item) => item.itemId).sort();

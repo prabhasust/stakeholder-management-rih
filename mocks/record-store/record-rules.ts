@@ -48,6 +48,8 @@ export const PARENT_COLUMN: Record<string, string> = {
   srih_follows: "srih_record",
   srih_mentions: "srih_record",
   srih_notedmarks: "srih_record",
+  // F-032 (RS-45, RS-48): a notification takes its record's scope and level, and the scope change moves it with the record.
+  srih_notifications: "srih_record",
 };
 
 // F-035: the column holding the record's table, beside the `srih_record` id column.

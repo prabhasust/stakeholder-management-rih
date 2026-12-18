@@ -13,7 +13,10 @@ export type FailureCategory =
   // F-006 added these two to the shared connector categories; kept here so the two lists stay the same.
   | "not_allowed" | "log_unavailable"
   // F-022 added `refused` (a business rule said no, a 409 with a reason); kept here so the two lists stay the same.
-  | "refused";
+  | "refused"
+  // F-032 added `outcome_unknown` (a send timed out after it may have reached its target, so it is held aside and
+  // never sent again by itself); kept here so the two lists stay the same.
+  | "outcome_unknown";
 
 export type TriggerRule = "simulation" | "client";
 export type CallerKind = "scenario-engine" | "test-runner" | "hub-administrator" | "hub-user" | "ust-support" | "unauthenticated";

@@ -53,6 +53,9 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   follow: { kind: "child-of", parentField: "record", parentTables: ["person", "organisation", "issue"] },
   mention: { kind: "child-of", parentField: "record", parentTables: ACTIVITY_PARENT_TABLES },
   "noted-mark": { kind: "child-of", parentField: "record", parentTables: ACTIVITY_PARENT_TABLES },
+  // F-032: a notification names its record by a table and an id, as F-035's rows do; a choice has no parent (RS-49).
+  notification: { kind: "child-of", parentField: "record", parentTables: ["commitment", "position", "risk", "person", "organisation"] },
+  "notification-choice": { kind: "no-parent" },
   risk: { kind: "no-parent" },
   "risk-escalation": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },
   "escalation-event": { kind: "child-of", parentField: "risk", parentTables: ["risk"] },
