@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 from sdd_cloud.backends.base import AlreadyExists, GenerationMismatch, NotFound, ObjectStore
 from sdd_cloud.coordinate import read_json, waiting_gate
 from sdd_cloud.events import publish
+from sdd_cloud.intake import INTAKE_PREFIX
 from sdd_cloud.layout import draft_request_key, queue_key, requeue_request_key, result_key
 from sdd_cloud.lease import LeaseMoved, Lease, move_lease, read_lease
 from sdd_cloud.outcome import STATUS_CHECK
@@ -278,8 +279,9 @@ def retry_due(store: ObjectStore, lease_data: dict, retry: dict | None, now: dt.
     - A failed step only when `retry.failed` is 1, and never when only the status check after the
       stage failed: the stage may have finished (T036 finding, as for the job's own stage retry).
     - A usage limit only when `retry.usage_limit` is on and the reset time the job recorded from the
-      CLI has passed (Q19: B). With none recorded, a person decides (spec Q19's ASSUMPTION)."""
-    if not retry or lease_data["state"] != "held":
+      CLI has passed (Q19: B). With none recorded, a person decides (spec Q19's ASSUMPTION).
+    - Never an intake (T125): its retry is the owner's, who sends the intent again."""
+    if not retry or lease_data["state"] != "held" or lease_data["feature"].startswith(INTAKE_PREFIX):
         return None
     result = read_json(store, result_key(lease_data["feature"], lease_data["run_id"]))
     if not result or result["result"] not in RETRIED_RESULTS:

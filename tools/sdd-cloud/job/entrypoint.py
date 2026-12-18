@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud, for sdd_cloud
 
+from sdd_cloud.actions import driver_arguments                                     # noqa: E402
 from sdd_cloud.backends import open_runner, open_store                             # noqa: E402
 from sdd_cloud.backends.base import AlreadyExists, NotFound                         # noqa: E402
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
@@ -44,6 +45,7 @@ from sdd_cloud.dispatch import dispatch                                         
 from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gate_suite import run_task                                         # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
+from sdd_cloud.intake import draft_from_intent, restore_for_intake                # noqa: E402
 from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
                               quarantine_folder, result_key)
 from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
@@ -230,7 +232,8 @@ def step_job() -> int:
             hold_finished_run(store, lease, feature_id, run_id)
             return 0
         inputs = download_with_manifest(store, input_folder(feature_id, run_id), work / "inputs")
-        repo = restore(inputs, work / "inputs", work / "repo")
+        intake = inputs["action"] == "intake"   # phase 6, FR-65: drafts from an intent, no driver stage
+        repo = (restore_for_intake if intake else restore)(inputs, work / "inputs", work / "repo")
         env = job_environment(repo, inputs, execution)
         deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
         apply_repository_settings(repo, env)
@@ -239,7 +242,10 @@ def step_job() -> int:
         publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
         watch = start_watch(store, repo, inputs, env, execution, attempt)
         try:
-            outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
+            if intake:
+                outcome, retry_used = draft_from_intent(repo, inputs, env, driver, stage_log(repo, feature_id)), False
+            else:
+                outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
         finally:   # however the stage ends, the rest of its log and a last record go out first
             watch.stop()
         finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, retry_used)
@@ -523,7 +529,8 @@ def put_back_as_it_arrived(repo: Path, inputs: dict, downloads: Path) -> None:
 
 def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str,
               watch: StopWatch | None) -> PersonNeeded | None:
-    """Step 8 (and step 9's `retry`): one driver action. Its own log goes to .sdd/logs/<F-NNN>.log
+    """Step 8 (and step 9's `retry`): one driver action; `constitution` names no feature (FR-68).
+    Its own log goes to .sdd/logs/<F-NNN>.log
     as on the laptop, and step 6 copies that to Cloud Logging as it grows. The driver's few lines
     of its own are printed when it ends, without the credential (FR-34).
 
@@ -531,7 +538,7 @@ def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str,
     needed, the job presses Ctrl-C on the driver and everything it started, as a person would on the
     laptop, and returns why. Spec Kit then records the run as paused at its step."""
     # The driver leads its own process group, so Ctrl-C reaches Spec Kit and the agent below it.
-    running = subprocess.Popen([sys.executable, str(driver), action, feature_id], cwd=repo, env=env,
+    running = subprocess.Popen([sys.executable, str(driver), *driver_arguments(action, feature_id)], cwd=repo, env=env,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     needed, interrupted_at = None, None
     while True:
