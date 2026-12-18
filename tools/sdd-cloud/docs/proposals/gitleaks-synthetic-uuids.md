@@ -1,6 +1,6 @@
 # Proposal: gitleaks passes a value that is exactly one UUID (Q17: A)
 
-**Ready for review.** For the product owner, as security lead, to apply (task T129).
+**Applied.** The product owner applied this patch on the base branch on 18 Dec 2026 as `83a62d700cd`, and pushed it. Observed: the committed file matches the patch exactly (`git apply --check --reverse`).
 
 On 18 Dec 2026 the owner answered Q17 "Q17: A": `.gitleaks.toml` lets the generic rule pass values that are exactly UUIDs.
 
