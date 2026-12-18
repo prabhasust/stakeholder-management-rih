@@ -4,7 +4,8 @@
 Once the owner has approved a feature's pr gate (G5) and the feature is back on the laptop, land:
 1. merges it into the base with the driver's `sdd merge`, with replanning deferred
    (SDD_DEFER_REPLAN=1, driver change DR1), so the cloud runs R-F-NNN (FR-69). A feature approved at
-   its pr gate but not finished yet is first finished with `sdd advance`, the workflow's last step;
+   its pr gate but not finished yet is first finished with `sdd advance`, the workflow's last step.
+   A run the laptop has already merged goes straight on to step 2 (T139);
 2. shows the commits the push would send and asks y/N, because the push is the owner's act;
 3. pushes the base to its remote;
 4. uploads the base bundle and the driver state, as `sync-base` does (FR-70), so the cloud's next
@@ -48,17 +49,7 @@ def land(repo: Path, run_id: str, config, store, driver: Path, confirm, environ=
     base = config.base_branch
     refuse_before_merging(repo, run_id, store, base, environ)
     remote = base_remote(repo, base)
-    status, detail = run_status(repo, run_id, config, driver, environ)
-    gate = last_gate(run_id)
-    if status != "done" and (status, detail) != ("approved", gate):
-        raise LandRefused(f"{run_id} is {status} {detail}".strip()
-                          + f": land needs its {gate} gate approved first. Nothing changed.")
-
-    said = merge(repo, run_id, status, config, driver, environ)
-    after, _ = run_status(repo, run_id, config, driver, environ)
-    if after not in MERGED:   # the driver reports a failed close of C-0 or R-* but exits 0
-        raise LandRefused(f"{run_id} was not merged into {base}; sdd status shows it {after}. The driver said:\n"
-                          f"{said}\nNothing was pushed or uploaded.")
+    said, already = merge_once(repo, run_id, base, config, driver, environ)
 
     to_push = run_git(repo, "log", "--oneline", "--no-decorate", base, "--not", f"--remotes={remote}")
     question = (f"{said}\n{run_id} is merged into {base} on this laptop. git push {remote} {base} sends:\n"
@@ -72,7 +63,27 @@ def land(repo: Path, run_id: str, config, store, driver: Path, confirm, environ=
     except GitError as failure:
         raise LandRefused(f"{failure}\nNothing was uploaded. {run_id} is merged into {base} on this laptop only. "
                           f"Bring {base} up to date with {remote}, then:\n{finish_by_hand(remote, base)}") from None
-    return f"{run_id}: merged into {base} and pushed to {remote}.\n" + sync_base(repo, config, store)
+    merged = f"already merged into {base} on this laptop;" if already else f"merged into {base} and"
+    return f"{run_id}: {merged} pushed to {remote}.\n" + sync_base(repo, config, store)
+
+
+def merge_once(repo: Path, run_id: str, base: str, config, driver: Path, environ) -> tuple[str, bool]:
+    """Merge the run unless the laptop already has: an earlier land stopped at its question, or
+    another driver command closed a finished C-0 or R-* on the way (its reconcile merges them;
+    T139). Returns what to show before the push, and whether the merge was already done."""
+    status, detail = run_status(repo, run_id, config, driver, environ)
+    if status in MERGED:
+        return f"{run_id} was already merged into {base} on this laptop.", True
+    gate = last_gate(run_id)
+    if status != "done" and (status, detail) != ("approved", gate):
+        raise LandRefused(f"{run_id} is {status} {detail}".strip()
+                          + f": land needs its {gate} gate approved first. Nothing changed.")
+    said = merge(repo, run_id, status, config, driver, environ)
+    after, _ = run_status(repo, run_id, config, driver, environ)
+    if after not in MERGED:   # the driver reports a failed close of C-0 or R-* but exits 0
+        raise LandRefused(f"{run_id} was not merged into {base}; sdd status shows it {after}. The driver said:\n"
+                          f"{said}\nNothing was pushed or uploaded.")
+    return said, False
 
 
 def refuse_before_merging(repo: Path, run_id: str, store, base: str, environ) -> None:

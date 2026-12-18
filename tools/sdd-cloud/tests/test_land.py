@@ -138,6 +138,21 @@ def test_fr74_land_refuses_while_the_cloud_holds_the_feature(tmp_path):
     assert head(home) == before and status(home, FEATURE_ID) == ("approved", "pr")
 
 
+def test_fr74_a_run_already_merged_on_this_laptop_is_pushed_and_uploaded(tmp_path):
+    # T139: another driver command can merge a finished C-0 or R-F-NNN first (its reconcile), and
+    # an earlier land may have stopped at the question. land then goes on from the push.
+    home, remote, store = laptop_with_remote(tmp_path)
+    at_pr_gate(home)
+    land(home, FEATURE_ID, CONFIG, store, DRIVER, answering(False), environ=owner_terminal(home))
+    merged = head(home)
+
+    report = land(home, FEATURE_ID, CONFIG, store, DRIVER, answering(True), environ=owner_terminal(home))
+
+    assert head(home) == merged and head(remote) == merged   # no second merge
+    assert json.loads(store.read("base/latest.json")[0])["commit"] == merged
+    assert f"{FEATURE_ID}: already merged into {BASE_BRANCH} on this laptop; pushed to {REMOTE}." in report
+
+
 def test_fr74_land_refuses_a_feature_whose_pr_gate_is_not_approved(tmp_path):
     home, remote, store = laptop_with_remote(tmp_path)
     at_pr_gate(home, approve=False)
