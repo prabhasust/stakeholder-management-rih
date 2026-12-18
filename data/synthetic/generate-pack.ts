@@ -102,7 +102,8 @@ import type { MockSeed } from "./seed-access";
 import { buildScreeningRecord, renderNameScreenReport } from "./screening-record";
 import { placePlants, plantReportsOpinionMarker } from "./test-plants";
 import { referenceRowItems } from "./reference-rows";
-import { OWN_G_COMMITMENT_ID, REPORTING_TARGET, WAREHOUSE_TARGET, widerBackendTestItems } from "./wider-backend-forms";
+import { OWN_G_COMMITMENT_ID, REFERENCE_TARGET, REPORTING_TARGET, WAREHOUSE_TARGET, widerBackendTestItems } from "./wider-backend-forms";
+import { addWiderAnswerKey, createWiderAnswerKey, type ExportExpectations } from "./wider-answer-key";
 import { assertReportsSeed, deriveReportsSeed, repointReportsAccessPlant } from "./reports-seed";
 import { createReportsAnswerKey, type ReportsAnswerKey } from "./reports-answer-key";
 import type { PlantsFile, PlacedPlants } from "./test-plants";
@@ -189,6 +190,8 @@ export interface BuiltPack {
   admin: { answerKey: AdminAnswerKey; generationLog: AdminGenerationLog; preMigrationRecordsSeed: MockSeed };
   /** F-015: the role lens answer key, written before the role lens items, and the log of that order (FR-019, SYN-KEY-01). */
   roleLens: { answerKey: RoleLensAnswerKey; generationLog: RoleLensGenerationLog };
+  /** F-042 (FR-029): the rows each warehouse, report and reference test must find. Test material only (written to the answer-key folder). */
+  exportExpectations: ExportExpectations;
   /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
   designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
   /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
@@ -732,6 +735,14 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-006's key holds a visibility row for every row of the records seed, archived ones included: opening a record by
   // id does not depend on its state. The framework key reads the same rows.
   const accessKey = createAccessAnswerKey(accessKeyInputs);
+  // F-042 (FR-029, SYN-KEY-06): the wider-backend answer key and export-expectations.json, from the records seed and F-006's
+  // key of who sees which record. The three wider seeds were derived above, so their rows are read here, not re-derived.
+  const widerSeedRecords = (sysId: string) => (seeds.find((seed) => seed.targetSysId === sysId) as MockSeed).records;
+  const widerKey = createWiderAnswerKey({
+    packVersion: pack.packVersion, anchorT: config.calendarAnchorT, users: access.seededHubUsers, records: recordsSeed.records,
+    visibility: accessKey.accessExpectations.recordVisibility, ringFencedScopes: access.settings["access.ringFencedScopes"],
+    warehouse: widerSeedRecords(WAREHOUSE_TARGET), reference: widerSeedRecords(REFERENCE_TARGET), reporting: widerSeedRecords(REPORTING_TARGET),
+  });
   // F-017: the mail and calendar plants keep the plants listing's two mock personas (F-048's plants contract); the
   // seeded engagers who own them and may not see them are named in the seed records and the answer key (FR-033).
   const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
@@ -943,7 +954,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
     // F-041 adds each SaaS item's expected results to its entry; F-040's SYS-020 entries come last.
-    answerKey: [...addSaasAnswerKey(addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), seeds), ...simulation.answerKey, ...additions.answerKeyEntries, ...createSys020AnswerKeyEntries(pack.items)], questionSet,
+    answerKey: [...addSaasAnswerKey(addOutlookAnswerKey(addWiderAnswerKey(answerKeyWithDocuments, widerKey), seeds, seededHubUsersFile), seeds), ...simulation.answerKey, ...additions.answerKeyEntries, ...createSys020AnswerKeyEntries(pack.items)], questionSet,
     assistantAnswerKey: buildAssistantAnswerKey({
       packVersion: pack.packVersion, questionSet, users: access.loadedForm,
       assistantSeed: seeds.find((seed) => seed.targetSysId === "SYS-009") as MockSeed,
@@ -993,6 +1004,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     documents: { answerKey: documentKey, generationLog: documentGenerationLog, uploads: uploadFiles },
     reports: { answerKey: reportsKey },
     roleLens: { answerKey: roleLensKey, generationLog: roleLensGenerationLog },
+    exportExpectations: widerKey.exportExpectations,
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
@@ -1256,6 +1268,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.outputPath, "document-generation-log.json"), built.documents.generationLog);
   // F-015 (FR-019, SYN-KEY-01): the role lens answer key, before the role lens items, and its log.
   file(join(places.answerKeyPath, "role-lens-answer-key.json"), built.roleLens.answerKey);
+  // F-042 (FR-029, SYN-KEY-04): the export expectations, test material only, beside the other answer keys.
+  file(join(places.answerKeyPath, "export-expectations.json"), built.exportExpectations);
   file(join(places.outputPath, "role-lens-generation-log.json"), built.roleLens.generationLog);
   const uploadsFolder = join(places.outputPath, "uploads");
   rmSync(uploadsFolder, { recursive: true, force: true });

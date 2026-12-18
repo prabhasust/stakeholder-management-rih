@@ -160,7 +160,7 @@ components:
         is sent only if its class is approved. Opinion fields have no property here: they are never sent.
       properties:
         subject: { type: string, maxLength: 200, x-data-class: general }
-        interactionType: { type: string, enum: [meeting, email, call, briefing, workshop, informal], x-data-class: general }
+        interactionType: { type: string, pattern: '^[a-z][a-z0-9-]{0,49}$', x-data-class: general }
         occurredAt: { type: string, format: date-time, x-data-class: general }
         sourceType: { type: string, maxLength: 50, x-data-class: general }
         status: { type: string, enum: [draft, confirmed], x-data-class: general }
@@ -175,7 +175,7 @@ components:
       properties:
         title: { type: string, maxLength: 200, x-data-class: general }
         dueDate: { type: string, format: date, x-data-class: general }
-        status: { type: string, maxLength: 50, x-data-class: general }
+        status: { type: string, enum: [open, in-progress, done, cancelled], x-data-class: general }
         sourceInteraction: { type: string, format: uuid, x-data-class: general }
         responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
         description: { type: string, maxLength: 4000, x-data-class: sensitive }
@@ -192,7 +192,7 @@ components:
         rating: { type: [integer, 'null'], minimum: 1, maximum: 25, x-data-class: general }
         status: { type: string, maxLength: 50, x-data-class: general }
         escalated: { type: boolean, x-data-class: general }
-        escalatedOn: { type: string, format: date-time, x-data-class: general }
+        escalatedOn: { type: [string, 'null'], format: date-time, x-data-class: general }
         responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
         escalatedTo: { type: string, format: uuid, x-data-class: general-personal }
         description: { type: string, maxLength: 4000, x-data-class: sensitive }

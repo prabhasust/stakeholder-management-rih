@@ -14,6 +14,8 @@ const PACK_PATH = "data/synthetic/generated/pack.json";
 const RECORDS_SEED_PATH = "data/synthetic/seeds/sys-006.json";
 /** The four kinds of item F-015 adds: its placeholder role, interactions, role suggestions and links. */
 const ROLE_LENS_ITEM_ID = /^PACK-(ROL|INT|AIS|LNK)-\d+$/;
+/** The items F-042 adds after them: the 300 reference rows and the test items. */
+const F042_ITEM_ID = /^(REF-(PRJ|SITE)-\d+|TESTITEM-[A-Z0-9-]+)$/;
 /** The tables of those rows, in the order they are taken out of a run: the rows that point at others first. */
 const REMOVAL_ORDER = ["srih_aisuggestions", "srih_links", "srih_interactions", "srih_roles"];
 
@@ -31,7 +33,9 @@ export function firstRoleLensIndex(items: readonly Item[]): number {
 export function roleLensItemsAtEnd<T extends Item>(items: readonly T[]): T[] {
   const start = firstRoleLensIndex(items);
   if (start < 0) throw new Error("f015-role-lens-rows: the list holds no role lens items");
-  const added = items.slice(start);
+  // F-042 (pack 2.32.0) puts its reference rows and test items after F-015's, at the very end of the pack (generate-pack.ts).
+  const f042Start = items.findIndex((item, index) => index > start && F042_ITEM_ID.test(item.itemId));
+  const added = items.slice(start, f042Start < 0 ? undefined : f042Start);
   const stranger = added.find((item) => !ROLE_LENS_ITEM_ID.test(item.itemId));
   if (stranger !== undefined) throw new Error(`f015-role-lens-rows: ${stranger.itemId} follows the role lens items`);
   return added;

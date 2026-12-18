@@ -60,6 +60,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/028-ask-in-plain-english/contracts/ask-pane-bff.openapi.yaml", servedBy: "backend", feature: "F-028" },
   // F-041 T042: the three administrator routes of the SaaS product connector.
   { path: "specs/041-saas-product-connector/contracts/saas-bff.openapi.yaml", servedBy: "backend", feature: "F-041" },
+  // F-042 T024: the two reference-data routes (a table page, a named query).
+  { path: "specs/042-data-warehouse-database-and/contracts/reference-data-bff.openapi.yaml", servedBy: "backend", feature: "F-042" },
   // F-041 T029: the signed entry point the SaaS product calls.
   { path: "specs/041-saas-product-connector/contracts/saas-webhook.openapi.yaml", servedBy: "backend", feature: "F-041" },
   // F-034 T034: the six administration doors (settings, usage, success measures, manual results).
@@ -107,6 +109,4 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/042-data-warehouse-database-and/contracts/data-warehouse.openapi.yaml", reason: "Vendor interface: the data warehouse load slice that the CON-24 connector calls; the warehouse mock copies it." },
   { path: "specs/042-data-warehouse-database-and/contracts/reference-database.openapi.yaml", reason: "Vendor interface: the reference database read slice that the CON-25 connector calls; the database mock copies it." },
   { path: "specs/042-data-warehouse-database-and/contracts/reporting-tool.openapi.yaml", reason: "Vendor interface: the reporting tool push slice that the CON-26 connector calls; the reporting mock copies it." },
-  // F-042 (T002): the hub's own reference-data routes. They are served from T024; until then the system does not answer them.
-  { path: "specs/042-data-warehouse-database-and/contracts/reference-data-bff.openapi.yaml", reason: "Not served until T024: the two reference-data routes are built there, and the entry moves to the served list in that task." },
 ];

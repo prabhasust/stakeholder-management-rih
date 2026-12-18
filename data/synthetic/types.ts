@@ -317,7 +317,7 @@ export interface AnswerKeyRecord {
    * Text for most items; F-008's SYS-010 items give the test and the expected result as a pair (FR-035), and F-007's
    * documents seed items add the persona the result is for (DocumentTestResult).
    */
-  expectedConnectorResults: Array<string | { test: string; expected: string } | DocumentTestResult>;
+  expectedConnectorResults: Array<string | { test: string; requester?: string; expected: string } | DocumentTestResult>;
   /** F-007: the folder a documents seed item is in (data-model §7). */
   expectedFolder?: { driveId: string; folderPath: string };
   /** Per-test results for items in the records seed (F-005). Never loaded into the hub or a mock (SYN-KEY-04). */

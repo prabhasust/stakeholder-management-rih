@@ -19,6 +19,8 @@ import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scope
  * earlier answer key, must still be what that commit holds.
  */
 const BASE_COMMIT = "25cb7a50c";
+/** F-042's own-G commitment (data-model section 8); it joins the interaction key's commitment order. */
+const F042_OWN_G_COMMITMENT_ID = "5eed0005-0000-4000-8000-00000f042001";
 const T = Date.UTC(2026, 11, 1);
 const DAY = 24 * 60 * 60 * 1000;
 const PLAN_PATH = "data/synthetic/config/activity-plan.json";
@@ -210,7 +212,9 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     const isF022Row = (inner: unknown): boolean => F022_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
     const plain = (value: unknown): unknown => withoutF022InteractionEffects(JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
-      return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item)) : inner;
+      // F-042 (T008) adds one hub-only commitment, TESTITEM-OWN-G-COMMITMENT, which the interaction key lists in `commitmentOrder`.
+      // It is dropped from both sides, so every earlier entry still has to be equal.
+      return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item) && item !== F042_OWN_G_COMMITMENT_ID) : inner;
     })));
     for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key", "commitment-answer-key", "relationship-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;

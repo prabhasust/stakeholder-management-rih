@@ -1,9 +1,17 @@
 # Implementation notes — F-042
 
-## How to read this change
-Work is **partial**: T001 to T007, T035 and T039 are done and ticked (9 of 39). The latest run stopped at **T008** (the seed generator), which needs a person's decision on the pack contract (see the newest "Stop note (G01)" below; the T035 note further down is history, cleared by the G10 restart). T008's generator code is written and the seeds regenerated but the task is not ticked. The earlier stop on the base type-check failure is cleared (fixed on the base in 7ceccb89, G10 restart in 4c03b13c).
+## How to read this change (latest, pr-feedback-1 round)
+Work is **partial**: every task is ticked except **T019** (blocked by open question A) and **T038** (closing: its full `npm test` is not run under WVR-E2E-01 and the user's instruction, and Spectral is a person's). The Stop notes below are history, cleared by the G10 restarts. Nothing was committed.
 
-Read the change in this order:
+Read in this order, then the older list further down:
+1. The shared guard `connectors/shared/wider-guard.ts` (limiter, retries, breaker) with `tests/unit/wider-backends-limits.test.ts`, then the three connectors (`connectors/data-warehouse/`, `reference-database/`, `reporting-tool/`, each with a `SPEC.md`), then `connectors/shared/export-row-rules.ts`.
+2. The three mocks (`mocks/data-warehouse/`, `reference-database/`, `reporting-tool/`) and `mocks/shared/wider-backend-core.ts`.
+3. The gateways: `services/bff/src/exports/warehouse-load-gateway.ts`, `report-push-gateway.ts` with `report-audiences.ts` and `config/report-audiences.json`, and `services/bff/src/reference-data/` with `api/reference-data.ts` (the only route).
+4. The probe doors: `mocks/ring-fence-probe/wider-backend-doors.ts`, and the small hooks in `probe.ts` and `door-registry.ts`.
+5. The offline run: `vitest.wider-offline.config.ts` and `tests/integration/wider-backends-offline.test.ts`.
+
+## Older reading order (first rounds)
+Work was **partial** then: T001 to T007, T035 and T039 done. Read the change in this order:
 1. `tests/contract/wider-backend-contracts.test.ts` and `scripts/local-system/served-contracts.ts` (T002): the six contract files load, and the four OpenAPI files are listed as not served by the hub.
 2. `connectors/shared/readiness.ts`, `connectors/shared/load-checksum.ts`, `mocks/shared/person-token.ts` (T004), each with its test in `tests/unit/` (T003). They are small, new, and used by all three connectors.
 3. `services/bff/src/access/access-exports.ts` (T006) with `tests/unit/access-exports.test.ts` (T005). It is F-006's export path for a load or push: role step, store read as the person, second check, export right row by row, never-held log. The only edit to an existing F-006 file is two optional inputs on `ReturnedRows` in `access-logging-steps.ts`.
@@ -70,6 +78,8 @@ No seed, generator, mock or connector was changed. Nothing was committed.
 | T003 | `tests/unit/connector-readiness.test.ts`, `load-checksum.test.ts`, `person-token.test.ts` | `npx vitest run tests/unit/connector-readiness.test.ts tests/unit/load-checksum.test.ts tests/unit/person-token.test.ts` | `Cannot find module '../../connectors/shared/readiness'` (and the same for `load-checksum` and `mocks/shared/person-token`): 3 files failed, no tests ran |
 | T007 | `tests/unit/wider-backend-seeds.test.ts`, `tests/contract/wider-backend-seed-schema.test.ts`, `tests/contract/seed-routing.test.ts`, `tests/integration/mock-seed-loader.test.ts`, `tests/unit/test-plants.test.ts` | `npx vitest run` on those five files | 19 tests fail: e.g. `SYS-016 profile: expected [ …(773) ] to deeply equal []` (T-SEED-02), `the warehouse seed holds a tagged restricted item: expected undefined to be defined`, `ran 0` style failures of the own-G and eight-class lookups, and `expected [...] not to contain "mock-SYS-016"` for the generic part list |
 | T002 (T-CTR-00, regression guard) | `tests/contract/wider-backend-contracts.test.ts` | `npx vitest run tests/contract/wider-backend-contracts.test.ts` | Regression guard: the contracts already exist, so it passes at once. Its one mutation (a `$ref` changed to `NoSuchSchema` in a temporary copy) is a test in the file and is reported by name. `served-contracts.test.ts` failed before the four paths were listed (4 unlisted files), then passed. |
+| T009 (T-KEY-01, T-KEY-02) | `tests/unit/wider-answer-key.test.ts`, `tests/unit/export-checksum.test.ts` | `npx vitest run tests/unit/wider-answer-key.test.ts tests/unit/export-checksum.test.ts tests/unit/answer-key-isolation.test.ts` | `Cannot find module '../../data/synthetic/export-checksum'`: both files failed to load, no tests ran. `answer-key-isolation.test.ts` also failed on `interactionType must not be a key in data/synthetic/seeds/sys-016.json` (the warehouse row has that field by contract; exemption added, listed below) |
+| T009 (T-KEY-03, regression guard) | `tests/unit/answer-key-isolation.test.ts` | same command | Passes at once (nothing under `services/`, `connectors/`, `mocks/` reads a key). Mutation, run once and reverted: the scan's own check line `import key from "../../data/synthetic/answer-key/answer-key.json"` must match; the test asserts that it does, and it fails if the pattern is weakened to not match it |
 
 ## Decisions taken by default
 - ASSUMPTION (T005/T006): the role step refuses a role that holds no export grant on business records (administrators, support). The engager's `own-saved-view` grant passes the role step and is refused row by row, so `readChangesForExport` and `readSnapshotForExport` return success with `records: []` and `notExportableCount` above 0 for an engager. They do not log that refusal. The load and push gateways (T020, T028) return the refusal and log it once, so the push's `EXPORT-PARTIAL` writes exactly one refusal entry (T-RP-09). Option chosen because the alternative (logging in the read) would write two entries on a push. The gateway tasks add the small helper that writes it.
@@ -88,3 +98,76 @@ No code changed. Verification failed in 9 files. Each failure traces to a block 
 - **Missing directory review record:** `register-write-faults` (33 failures) and the other failures that stop at "The seed GEN-035 has no review record yet" (`governance/approvals/004-sign-in-with-entra/directory-review-GEN-035.yaml`). That path is human-owned; the driver writes the record under WVR-SEED-01.
 - **T008 `own-G` commitment (109 to 110 commitments):** expectations in `commitment-pack`, `accountability-pack`, `timeline-merge`, `activity-pack`, `relationship-pack`, `document-pack`, `framework-pack-items`, `admin-pack` and `interaction-form-recovery`. Updating them is the "per-feature expectation updates" listed in the T008 stop note, to do once a person picks option 1 or 2 there.
 - I did not edit these other-feature tests. Doing so before that decision would be a guess.
+  (Superseded by the pr-feedback-1 round below: the G10 restart at T008 allowed the changes and they were made.)
+
+## pr-feedback-1 round (T008 to T037, continuation run)
+
+### First failing runs (T017 to T033, test first)
+| Task | Test files | Failure seen before the code |
+|---|---|---|
+| T017 | `tests/unit/warehouse-connector.test.ts`, `warehouse-mapping.test.ts`, `warehouse-row-rules.test.ts`, `tests/integration/warehouse-connector-mock.test.ts` | Cannot find module `connectors/data-warehouse/*` (files failed to load) |
+| T019 | `tests/integration/warehouse-load.test.ts`, `tests/security/warehouse-load-security.test.ts` | Cannot find module `warehouse-load-gateway` |
+| T021 | `tests/unit/reference-database-connector.test.ts`, `tests/integration/reference-database-connector-mock.test.ts` | Cannot find module `connectors/reference-database/*` |
+| T023 | `tests/integration/reference-read.test.ts`, `reference-read-slow.test.ts`, `tests/security/reference-read-security.test.ts` | Cannot find module `reference-data-gateway`; route absent |
+| T025 | `tests/unit/reporting-connector.test.ts`, `reporting-mapping.test.ts`, `tests/integration/reporting-connector-mock.test.ts` | Cannot find module `connectors/reporting-tool/*` |
+| T027 | `tests/integration/report-push.test.ts`, `tests/unit/report-audiences.test.ts` | Cannot find module `report-push-gateway` and `report-audiences` |
+| T029 | `tests/unit/wider-backends-limits.test.ts`, `tests/integration/wider-backends-faults.test.ts`, `wider-backends-rate.test.ts` | Cannot find module `connectors/shared/wider-guard` (see the lapse below) |
+| T031 | `tests/unit/wider-backends-modes.test.ts`, `wider-backends-data-classes.test.ts`, `tests/security/wider-backends-test-record.test.ts`, `wider-backends-web-isolation.test.ts`, `wider-backends-tls.test.ts` | The sandbox, live and T-BLK-03 cases failed against the first settings (see the lapse below) |
+| T033 | `tests/integration/wider-backends-probe.test.ts`, `wider-backends-probe-mutation.test.ts` | Cannot find module `wider-backend-doors` (see the lapse below) |
+| T036 | `tests/integration/wider-backends-offline.test.ts` | Both tests failed: `vitest.wider-offline.config.ts` did not exist ("Could not resolve"). The planted fixture then fails the run with "Outbound network is blocked"; the real run passes |
+
+**Test-first lapses (Observed, recorded honestly):** the shared guard, the CON-26 sandbox settings and the probe module were written before their tests. For the guard and the sandbox rule a mutation run was made afterwards (a removed limit, a removed sandbox check: the tests failed). For the probe, `wider-backends-probe-mutation.test.ts` is the T033 mutation (removing the reference backend filter, with the mock's `accessFilterOff`, gives a `reference-row-outside-scope` finding).
+
+### Threat model to tests (T036; each threat has a control and a pass and fail test)
+| Threat | Test ids | Files |
+|---|---|---|
+| S-01 service identity | T-ID-01, T-ID-02 | `tests/helpers/wider-identity-cases.ts` used by the three `*-connector.test.ts` and `*-mock-security.test.ts` files |
+| S-02, S-04 tokens | T-ID-02, T-ID-03 | `tests/security/warehouse-mock-security.test.ts`, `database-mock-security.test.ts`, `reporting-mock-security.test.ts` |
+| S-03 no user or role | T-DB-07 | `tests/security/reference-read-security.test.ts` |
+| T-01 tampered reply | T-CTR-01, T-FLT-04, T-RP-04 | `tests/integration/*-mock.test.ts`, `wider-backends-faults.test.ts`, `report-push.test.ts` |
+| T-02 injected parameter | T-DB-03 | `tests/unit/reference-database-connector.test.ts`, `tests/integration/reference-read.test.ts` |
+| T-03 test record | T-BLK-03 | `tests/security/wider-backends-test-record.test.ts` |
+| T-04 replay | T-WH-05, T-WH-09 | `tests/integration/warehouse-load.test.ts` |
+| T-05 partial push | T-RP-08, T-RP-09 | `tests/integration/report-push.test.ts` (own-G count in T-RP-09 is a named skip, open question A) |
+| R-01 unnoticed failure | T-WH-04, T-RP-04, T-FLT-03 | `warehouse-load.test.ts`, `report-push.test.ts`, `wider-backends-faults.test.ts` |
+| R-02 export not logged | T-EXP-03, T-EXP-04 | `tests/integration/wider-backends-export-logging.test.ts`, `tests/unit/access-exports.test.ts` |
+| I-01, I-02 rows outside access or audience | T-WH-09, T-RP-07, T-RP-01, T-RFP-01 | `warehouse-load.test.ts`, `report-push.test.ts`, `wider-backends-probe.test.ts` |
+| I-03 never-sent rows and fields | T-WH-03, T-WH-10, T-RP-02, T-DCF-01 | `warehouse-row-rules.test.ts`, `wider-backends-data-classes.test.ts` |
+| I-04 values in logs | T-WH-03, T-WH-07, T-DB-05 | `warehouse-load-security.test.ts`, `warehouse-connector-mock.test.ts`, `reference-read.test.ts` |
+| I-05 hidden reference rows | T-DB-09, T-DB-10, T-DB-11, T-RFP-01 mutation | `reference-read.test.ts`, `wider-backends-probe-mutation.test.ts` |
+| I-06 no copy kept | T-WH-07, T-DB-05 | `warehouse-load-security.test.ts`, `reference-read.test.ts` |
+| I-07 answer key | T-KEY-03 | `tests/unit/answer-key-isolation.test.ts` |
+| I-08 bulk export | T-EXP-05 | `tests/unit/access-exports.test.ts`, `tests/integration/wider-backends-export-logging.test.ts` |
+| D-01 slow database | T-DB-04, T-FLT-02 | `reference-read-slow.test.ts`, `wider-backends-faults.test.ts` |
+| D-02 flooding | T-RATE-01, T-WH-12 | `wider-backends-rate.test.ts`, `wider-backends-limits.test.ts`, `warehouse-connector.test.ts` |
+| E-01 test-only mock settings | T-SEC-01 | `tests/security/wider-mocks-deployment.test.ts` |
+| E-02 live or no sandbox | T-MODE-01, T-MODE-02 | `tests/unit/wider-backends-modes.test.ts` |
+| E-03 web reaches a target | T-DIR-01 | `tests/security/wider-backends-web-isolation.test.ts` (no address in `apps/web`: tested; "the direct-call proxy refuses": **not tested**, see deviations) |
+| E-04 export right | T-EXP-01, T-EXP-02 | `tests/unit/access-exports.test.ts`; T-EXP-02 is a named skip (open question A) |
+| P-L1, P-I1 | T-DCF-01, T-MAP-01 | `warehouse-mapping.test.ts`, `reporting-mapping.test.ts`, `wider-backends-data-classes.test.ts` |
+| P-N1, P-D1 | T-WH-03, T-RP-02 | as I-03 and I-04 |
+| P-D2 | T-DB-09 | `reference-read.test.ts` |
+| P-N2, P-U1 | Not testable here | compliance owner before live |
+| Offline | T-OFF-01 | `tests/integration/wider-backends-offline.test.ts` |
+
+### Deviations from the plan and tasks (each for a person to accept at G5)
+1. **The guard is shared**: limiter, retries and breaker live in `connectors/shared/wider-guard.ts` (DEC-F042-08), not in each `settings.ts`. The connector factories take an optional `guard`.
+2. **No route for the load or push**: `SimulatedWiderBackendServices` builds the reporting connector (blocked by the real catalogue) and the gateways are built in tests only. The architecture §32.1 already says "no route" for both; the reference-data route is real.
+3. **Probe doors run by `npm run probe` only when a started system is supplied** (`widerDoors`); there is no plan-file hookup. Without it the run is unchanged.
+4. **T-DIR-01 "direct-call proxy refuses them"** is not tested; the "no address in `apps/web`" part is.
+5. **T-PAR-01** is recorded as "not run, no sandbox".
+6. **Push refusal audit entry** carries `recordCount 0`; the count is in the gateway log (`notExportableInAudienceCount`).
+7. **T-DCF-01** for all three connectors is checked at filter level against the answer key, not by a full-system run.
+8. **The reference budget** (P-05): the backend path asks for one 1,000 ms attempt and no retry; the 502 category of a malformed reply is now `bad_data` (was `unavailable`) in `categoryOfResponse`.
+9. **A test seam**: `backendExtras.referenceData` lets tests supply the reference-data gateway to the started backend.
+
+### Open questions for a person
+- **A (engager export right):** the answer key says `own-G` may export their own commitment (key count 125); the base role table gives the engager `own-saved-view`, which exports none (the hub counts 126). T-EXP-02 and the own-G count in T-RP-09 are named `it.skip`; **T019 stays unticked**. Decide whether the key or the role table changes (F-006 owns the table).
+- **B (`escalatedTo`):** the plan maps it as `uuid` (class general-personal), but the canonical field is `elt|board` (general). The mapping tests hold it as `KNOWN_DRIFT`. Decide which is right.
+
+### Plan documents updated (this round; G3 re-approval may be needed)
+- `specs/042-.../contracts/data-warehouse.openapi.yaml` (interactionType pattern, commitment status enum, risk `escalatedOn` nullable) and `reporting-tool.openapi.yaml` (commitment status, `escalatedOn`).
+- `specs/042-.../connector-specifications/CON-24.md` to `CON-26.md`, `mock-specifications/*`: checked against the code; no text change was needed beyond the above.
+- New: `specs/042-.../sandbox-handoff.md`, `docs/runbook-f042.md`, `docs/release-notes/F-042.md`, `connectors/reporting-tool/SPEC.md`, `docs/architecture/architecture.md` §32.6a (as built).
+- F-006 `services/bff/src/access/access-exports.ts` and `access-logging-steps.ts` (`logReturnedRows`), by CR-F042-03.
+- Earlier features' tests and keys (see the G5 pack for each reason): activity-pack, capture-pack, mock-seed-loader, connector-readiness and access-exports tests.

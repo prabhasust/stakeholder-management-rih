@@ -143,7 +143,7 @@ components:
       properties:
         title: { type: string, maxLength: 200, x-data-class: general }
         dueDate: { type: string, format: date, x-data-class: general }
-        status: { type: string, maxLength: 50, x-data-class: general }
+        status: { type: string, enum: [open, in-progress, done, cancelled], x-data-class: general }
         sourceInteraction: { type: string, format: uuid, x-data-class: general }
         responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
         description: { type: string, maxLength: 4000, x-data-class: sensitive }
@@ -160,7 +160,7 @@ components:
         rating: { type: [integer, 'null'], minimum: 1, maximum: 25, x-data-class: general }
         status: { type: string, maxLength: 50, x-data-class: general }
         escalated: { type: boolean, x-data-class: general }
-        escalatedOn: { type: string, format: date-time, x-data-class: general }
+        escalatedOn: { type: [string, 'null'], format: date-time, x-data-class: general }
         responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
         escalatedTo: { type: string, format: uuid, x-data-class: general-personal }
         description: { type: string, maxLength: 4000, x-data-class: sensitive }

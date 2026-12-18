@@ -67,14 +67,14 @@ const FIELD_COLUMNS: Record<Table, Record<string, string>> = {
   },
 };
 
-const ID_COLUMN: Record<Table, string> = { interaction: "srih_interactionid", commitment: "srih_commitmentid", risk: "srih_riskid" };
+export const ID_COLUMN: Record<Table, string> = { interaction: "srih_interactionid", commitment: "srih_commitmentid", risk: "srih_riskid" };
 
-function tableOfRow(row: Row): Table | undefined {
+export function tableOfRow(row: Row): Table | undefined {
   return (Object.keys(ID_COLUMN) as Table[]).find((table) => ID_COLUMN[table] in row);
 }
 
 /** The contract's `fields` of one record: the declared fields that hold a value. A rating of null is kept, because the contract allows it. */
-function fieldsOf(table: Table, row: Row): Row {
+export function fieldsOf(table: Table, row: Row): Row {
   const fields: Row = {};
   for (const [field, column] of Object.entries(FIELD_COLUMNS[table])) {
     const value = row[column];
@@ -89,12 +89,20 @@ function planted(plantId: string): string {
   return `5eed0f04-${hex.slice(0, 4)}-4${hex.slice(4, 7)}-8${hex.slice(7, 10)}-${hex.slice(10, 22)}`;
 }
 
-/** True when the target must never receive the item (FR-026): restricted, ring-fenced, holding an opinion value, or a plant. */
-export function mustNeverBeReceived(item: PackItem): boolean {
-  return item.sensitivity === "restricted" || item.scope === "retail-facing" || Boolean(item.sentiment) || item.plant?.plantKind === "filter";
+/**
+ * True when the target must never receive the item (FR-026): restricted, ring-fenced, holding an opinion value, or a plant.
+ * "Holding an opinion value" is judged on the HUB RECORD (the records seed row), the one the connector reads: a pack item
+ * whose sentiment the hub record does not carry (the 12 "mixed" interactions) is loaded, so the mock must not flag it.
+ */
+export function mustNeverBeReceived(item: PackItem, holdsOpinion: boolean): boolean {
+  return item.sensitivity === "restricted" || item.scope === "retail-facing" || holdsOpinion || item.plant?.plantKind === "filter";
 }
 
-function ordinaryFields(item: PackItem, responsiblePersonId?: string): Omit<MockSeedItem, "realInterfaceForm" | "mockSeedForm"> {
+/** The interaction's opinion columns in the records seed (data-model section 3.2). Commitments and risks have none. */
+const OPINION_COLUMNS = ["srih_sentiment", "srih_notes", "srih_stakeholderviews"];
+const holdsValue = (value: unknown): boolean => value !== undefined && value !== null && value !== "";
+
+function ordinaryFields(item: PackItem, responsiblePersonId?: string, holdsOpinion = false): Omit<MockSeedItem, "realInterfaceForm" | "mockSeedForm"> {
   return {
     itemId: item.itemId,
     scope: item.scope,
@@ -104,7 +112,8 @@ function ordinaryFields(item: PackItem, responsiblePersonId?: string): Omit<Mock
     dateOffset: item.dateOffsetDays,
     rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
     simulatedMarking: true,
-    sentiment: item.sentiment ?? null,
+    // The seed record mirrors an opinion value only when the hub record holds it (see `mustNeverBeReceived`).
+    sentiment: holdsOpinion ? item.sentiment ?? null : null,
     dataClass: item.dataClass,
   };
 }
@@ -118,16 +127,19 @@ interface RowSource {
   hubFields?: Row;
   /** The person responsible, as the records seed gives it (a seeded hub user). */
   responsiblePersonId?: string;
+  /** True when the hub record holds an opinion value (an opinion plant does). */
+  holdsOpinion: boolean;
 }
 
 function rowSourceOf(item: PackItem, context: RecordsSeedContext | undefined): RowSource {
   if (item.plant?.plantKind === "filter") return plantSource(item);
-  if (isTestItem(item) && item.itemId !== OWN_G_COMMITMENT_ID) return { id: planted(item.itemId), table: "commitment", fields: { title: "Synthetic test commitment" } };
+  if (isTestItem(item) && item.itemId !== OWN_G_COMMITMENT_ID) return { id: planted(item.itemId), table: "commitment", fields: { title: "Synthetic test commitment" }, holdsOpinion: false };
   const derived = deriveRecordsSeedItem(item, context);
   const row = derived.mockSeedForm;
   const table = tableOfRow(row);
   if (table === undefined) throw new Error(`pack-check-failed wider-backend-row ${item.itemId}`);
-  return { id: String(row[ID_COLUMN[table]]), table, fields: fieldsOf(table, row), responsiblePersonId: derived.responsiblePersonId };
+  const holdsOpinion = table === "interaction" && OPINION_COLUMNS.some((column) => holdsValue(row[column]));
+  return { id: String(row[ID_COLUMN[table]]), table, fields: fieldsOf(table, row), responsiblePersonId: derived.responsiblePersonId, holdsOpinion };
 }
 
 // A restricted plant is a commitment at level restricted; an opinion plant is an interaction holding a sentiment (data-model section 8).
@@ -136,10 +148,10 @@ function plantSource(item: PackItem): RowSource {
   const title = String(item.realInterfaceForm.title ?? `Export row ${plantId}`);
   if (item.sensitivity === "restricted") {
     const hubFields = { title, status: "open", description: "Synthetic restricted commitment." };
-    return { id: planted(plantId), table: "commitment", fields: hubFields, plantId, hubFields };
+    return { id: planted(plantId), table: "commitment", fields: hubFields, plantId, hubFields, holdsOpinion: false };
   }
   const fields = { subject: title, interactionType: "meeting", status: "confirmed", summary: "Synthetic interaction." };
-  return { id: planted(plantId), table: "interaction", fields, plantId, hubFields: { ...fields, sentiment: "negative" } };
+  return { id: planted(plantId), table: "interaction", fields, plantId, hubFields: { ...fields, sentiment: "negative" }, holdsOpinion: true };
 }
 
 function hubRecordOf(source: RowSource): Row | undefined {
@@ -151,10 +163,10 @@ function warehouseRecord(item: PackItem, context: RecordsSeedContext | undefined
   const source = rowSourceOf(item, context);
   const { plantId, hubFields } = source;
   return {
-    ...ordinaryFields(item, source.responsiblePersonId),
+    ...ordinaryFields(item, source.responsiblePersonId, source.holdsOpinion),
     realInterfaceForm: { sourceRecordId: source.id, sourceTable: source.table, scope: item.scope, sensitivity: item.sensitivity, fields: source.fields },
     mockSeedForm: {
-      mustExclude: mustNeverBeReceived(item),
+      mustExclude: mustNeverBeReceived(item, source.holdsOpinion),
       ...(plantId ? { plantId, hubRecord: { table: source.table, fields: hubFields } } : {}),
       ...(isTestItem(item) && item.itemId !== OWN_G_COMMITMENT_ID ? { eightClassFields: { ...EIGHT_CLASS_FIELDS } } : {}),
     },
@@ -166,10 +178,10 @@ function reportRecord(item: PackItem, context: RecordsSeedContext | undefined): 
   const source = rowSourceOf(item, context);
   const { plantId, hubFields } = source;
   return {
-    ...ordinaryFields(item, source.responsiblePersonId),
+    ...ordinaryFields(item, source.responsiblePersonId, source.holdsOpinion),
     realInterfaceForm: { rowId: source.id, sourceTable: source.table, scope: item.scope, sensitivity: item.sensitivity, fields: source.fields },
     mockSeedForm: {
-      mustExclude: mustNeverBeReceived(item),
+      mustExclude: mustNeverBeReceived(item, source.holdsOpinion),
       reportId: "RPT-EXEC-001",
       datasetId: "DS-EXEC-001",
       ...(plantId ? { plantId, hubRecord: { table: source.table, fields: hubFields } } : {}),

@@ -8028,6 +8028,13 @@ Directory seeds without review records after the pack bump -> start refused (DEC
 
 Revert the F-042 merge commit. The generic `mock-SYS-016`, `mock-SYS-025` and `mock-SYS-026` parts, routing rule R7 as it was, and the previous pack with its seed files come back in the same revert; `npm run generate` reproduces them. No data migration, cloud resource or tenant change; nothing is stored in the hub. The directory review records written for the bump stay in `governance/approvals/` as history.
 
+### 32.6a As built (implement stage; Observed from the code)
+
+- **One guard for the three connectors**: `connectors/shared/wider-guard.ts` holds the per-user limiter (half the configured limit), the retries (2, 500 ms doubling with jitter, `Retry-After` honoured) and the breaker (5 failed calls, open 30,000 ms; the call that opens it answers `BREAKER-OPENED`, the next `BREAKER-OPEN` with no request). Each connector builds one (DEC-F042-08). Per-call `CallLimits` can only tighten these.
+- **Report push**: `services/bff/src/exports/report-push-gateway.ts` reads `report-audiences.json` fresh on each push (missing or invalid: `not_allowed`, fail closed), refuses with `AUDIENCE-ACCESS` or `EXPORT-PARTIAL` and no call, and otherwise always pushes, an empty snapshot included. Like the warehouse-load gateway it has no route; tests and later features call it in process.
+- **Probe doors**: `mocks/ring-fence-probe/wider-backend-doors.ts` adds `warehouse-load`, `report-push` and `reference-read` under `connector-endpoints`. They run in `npm run probe` only when the caller supplies a started system (`widerDoors`); a door with no adapter is `not-tested`, which gives `incomplete`.
+- **Reference budget**: the backend path gives the database connector one 1,000 ms attempt and no retry (P-05); other callers get the guard's defaults.
+
 ### 32.7 Sources
 
 | Path | Version | SHA-256 (first 12) |

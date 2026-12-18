@@ -1,6 +1,7 @@
 // What the three F-042 seeds (sys-016, sys-025, sys-026) must hold, worked out from the pack (FR-026, T-SEED-06).
 // Nothing here is typed in from the seeds: the expected ids and the "never to be received" marks come from the pack's own
 // items and plants, so a generator that gets a rule wrong cannot make its own test pass (P10).
+import { readFileSync } from "node:fs";
 import type { PlantsFile } from "../../data/synthetic/test-plants";
 import type { PackItem } from "../../data/synthetic/types";
 
@@ -38,9 +39,25 @@ function plantItemIds(plants: PlantsFile, conId: string): string[] {
   return plants.filterPlants.filter((plant) => plant.targetConId === conId).map((plant) => plant.itemId);
 }
 
+/**
+ * Item ids whose HUB RECORD (the row of the records seed, `sys-006`) holds an opinion value. The pack item may carry a sentiment
+ * the hub record does not (12 interactions are "mixed", which the hub record leaves empty): the connector reads the hub record,
+ * so only a record that holds the value is one the target must never receive.
+ */
+const OPINION_COLUMNS = ["srih_sentiment", "srih_notes", "srih_stakeholderviews"];
+let hubOpinionIds: Set<string> | undefined;
+function hubRecordHoldsOpinion(itemId: string): boolean {
+  hubOpinionIds ??= new Set(
+    (JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as { records: Array<{ itemId: string; mockSeedForm: Record<string, unknown> }> }).records
+      .filter((record) => OPINION_COLUMNS.some((column) => record.mockSeedForm[column] != null && record.mockSeedForm[column] !== ""))
+      .map((record) => record.itemId),
+  );
+  return hubOpinionIds.has(itemId);
+}
+
 /** True when the target must never receive the item: restricted, ring-fenced, holding an opinion value, or a plant. */
 function neverReceived(item: PackItem, plantIds: ReadonlySet<string>): boolean {
-  return item.sensitivity === "restricted" || item.scope === "retail-facing" || Boolean(item.sentiment) || plantIds.has(item.itemId);
+  return item.sensitivity === "restricted" || item.scope === "retail-facing" || (Boolean(item.sentiment) && hubRecordHoldsOpinion(item.itemId)) || plantIds.has(item.itemId);
 }
 
 /** The ids each seed must hold, with the ids that must carry `mustExclude: true`. */

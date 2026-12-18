@@ -486,6 +486,8 @@ export function createAccessAnswerKey(inputs: AccessAnswerKeyInputs): AccessAnsw
 /** The pack's plants with each records plant (CON-08) re-pointed to the seeded users the key names (FR-022). */
 // F-014 (T014): the register answer key judges each seeded user's view of the register with this same rule.
 export { sees as userSeesRecord };
+// F-042: the reference database's rows have no record kind, so the key asks only whether the user is cleared to a scope and level.
+export { isCleared as userIsCleared };
 
 /**
  * F-016 (T011): whether the user's roles grant an action on a kind of record. `own` says the user is the record's
