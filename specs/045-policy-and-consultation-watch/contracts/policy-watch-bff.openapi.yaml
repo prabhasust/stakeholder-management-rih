@@ -41,9 +41,12 @@ paths:
       summary: The watch list for the caller (FR-003, FR-005, FR-006, FR-010, FR-012)
       description: >
         Watch items the caller may open, with filters and sort. For each row on the returned page the caller's
-        suggestion count is worked out in one batch (data-model section 3). For at most 10 consultation rows of the
-        page that hold a recorded receipt, the receipt is read through CON-16 for the caller (DEC-F045-07); other rows
-        show the stored status with receiptCheck not_checked. Also returns when the sources were last read
+        suggestion count is worked out in one batch (data-model section 3). The cap is on CON-16 calls: a request makes
+        at most 10 calls whatever the number of rows or receipts (DEC-F045-07), reading receipts in row order for the
+        caller; a receipt past the cap is not read and shows its stored status with its stored lastCheckedAt and
+        receiptCheck not_checked. A row lists at most its first 10 receipts (the item page lists all, up to 20). This
+        door never stores a status and never writes (DEC-F045-22): a fresh status is shown with statusStored false.
+        Also returns when the sources were last read
         successfully and whether the latest read failed (US4-1). No hidden item is counted. Not logged when allowed
         (public and general data); a refused call is logged.
       x-srih-door-kind: read
@@ -79,8 +82,13 @@ paths:
       description: >
         404 when the caller may not open the item. Suggestions are worked out for the caller by data-model section 3
         and are not stored; actions lists what the caller may do (Q4). Each recorded receipt is read through CON-16 for
-        the caller; when the caller holds the Q4 right the fresh status is stored and logged (receiptStatusStored),
-        otherwise it is shown only (DEC-F045-04). A failed read returns the stored status, its lastCheckedAt and
+        the caller. This is the only door that stores a refreshed status, and only for a caller with the Q4 right
+        (DEC-F045-04, DEC-F045-22): the status is stored when it differs from the stored one or the stored
+        lastCheckedAt is at least 5 minutes old, so a replayed or prefetched GET stores nothing in between. The
+        access-log entry (receiptStatusStored) is written before the store, as F-006's change sequence requires. If the
+        access-log write fails, or the store fails, nothing is stored; the page is still 200 with the fresh status,
+        statusStored false and a statusNote in plain English. A caller without the Q4 right sees the fresh status with
+        statusStored false and no note, and nothing is written. A failed read returns the stored status, its lastCheckedAt and
         receiptCheck failed with a failureKind (FR-012); the page is still 200. receiptId is present only for a caller
         with the Q4 right (DEC-F045-08).
       x-srih-door-kind: read
@@ -115,9 +123,14 @@ paths:
         One decision per pair takes effect (store unique key): a second decision, at once or later, is 409
         already_decided with decidedByRole and decidedOutcome and changes nothing (US2-11). accept on a person needs
         role (400 field role when missing or retired; 409 role_side_mismatch when not a Stakeholder-side role); accept
-        on an issue needs edit on the issue (403). accept stores the decision then the link, both logged; if the link
-        call fails after the decision is stored the reply is 503 and a repeat with the same Idempotency-Key completes
-        the link. reject stores the decision only. Returns the item as getWatchItem does, without receipt reads.
+        on an issue needs edit on the issue (403). accept writes the link first (idempotent by pair: an active link
+        already there is kept, not doubled), then the decision row, both logged. If the decision write fails after
+        the link is made, the reply is 503 and the pair is linked with no decision row; the next accept of that pair
+        (same Idempotency-Key or a new one, by any Q4 user) finds the active link, writes only the decision row and
+        returns 200 (DEC-F045-23). A pair linked with no decision row is shown under links, not under suggestions. If
+        another user's decision wins the race (409 already_decided) and this request had made the link while that
+        decision is a rejection, the link made by this request is archived again. reject stores the decision only. Returns the item as getWatchItem does, without CON-16 reads
+        (receipts show their stored status, receiptCheck not_checked).
       x-srih-door-kind: write
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
@@ -307,7 +320,7 @@ components:
     ReceiptCheckState:
       type: string
       enum: [fresh, failed, not_checked]
-      description: fresh = read now for this caller; failed = the read now failed, the stored status is shown; not_checked = list rows beyond the 10 read (DEC-F045-07).
+      description: fresh = read now for this caller; failed = the read now failed, the stored status is shown; not_checked = not read in this request (a list receipt past the cap of 10 CON-16 calls, DEC-F045-07, or a decideSuggestion reply); the stored status and its lastCheckedAt are shown.
       x-data-class: general
     ReceiptFailureKind:
       type: string
@@ -341,7 +354,8 @@ components:
         lastCheckedAt: {type: string, format: date-time, x-data-class: general}
         receiptCheck: {$ref: '#/components/schemas/ReceiptCheckState'}
         failureKind: {$ref: '#/components/schemas/ReceiptFailureKind'}
-        statusStored: {type: boolean, description: False when the fresh status was shown but not stored (DEC-F045-04)., x-data-class: general}
+        statusStored: {type: boolean, description: False when the fresh status was shown but not stored (read-only viewer, the list door, an unchanged recent status, or a failed log write or store; DEC-F045-04, DEC-F045-22)., x-data-class: general}
+        statusNote: {type: string, minLength: 1, maxLength: 300, description: Plain English, only when the log write or the store failed and the fresh status was therefore not stored (UI-F045-12). Never repeats the receipt id., x-data-class: general}
     WatchItemSummary:
       description: Closed form of WatchItemFields (used alone in LinkedWatchItems).
       allOf:
@@ -370,7 +384,11 @@ components:
       required: [suggestionCount]
       properties:
         suggestionCount: {type: integer, minimum: 0, maximum: 100, description: People and issues suggested to this caller now., x-data-class: general}
-        receipts: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/ReceiptView'}}
+        receipts:
+          type: array
+          maxItems: 10
+          description: The row's first 10 recorded receipts. At most 10 CON-16 calls are made per list request in all (DEC-F045-07); receipts past the cap carry receiptCheck not_checked.
+          items: {$ref: '#/components/schemas/ReceiptView'}
     WatchListPage:
       type: object
       additionalProperties: false

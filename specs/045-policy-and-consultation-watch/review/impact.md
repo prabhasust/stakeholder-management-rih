@@ -23,3 +23,12 @@ Still only the spec stage exists; nothing to invalidate. For the plan stage:
 - Audit records (FR-014): refusal log, accepted link, rejected suggestion, receipt record need queryable shapes in the data model.
 - Answer key and pack generator: new FR-022 cases (status change between openings, concurrent decision, portal fault modes on open).
 - P-01 now lists the rejection-across-the-pair effect and US2-11 for the approver.
+
+## Impact of plan feedback 1
+
+`spec.md` is unchanged (approved at G2). Plan documents changed: `plan.md`, `data-model.md`, `research.md`, `cost-model.md`, `test-strategy.md`, `nfr-verification-plan.md`, `threat-model.md`, `contracts/policy-watch-bff.openapi.yaml`, `contracts/policy-watch-ports.md`, `contracts/policy-watch-ui.md`, ADR-F045-03 and ADR-F045-04, `architecture/change-requests.md`, and `docs/architecture/architecture.md` section 32. Downstream:
+
+- `tasks.md` and `analysis.md` do not exist yet. When written they must carry: failing tests T-SRC-01 (operational log, no hub row), T-RCP-08 to T-RCP-11, T-SUG-07 (lost race), T-SUG-10 and T-SPEED-02 to T-SPEED-05; the `statusNote` property and UI-F045-12; the store-call numbers 10 / 9 / 11 / 13.
+- The spelling `receiptConsultationTitle` was already right in the contract and CR-F045-03; `data-model.md` section 5 now matches.
+- The G3 pack's hashes, decisions and "Needs input" list are updated to the files as left.
+- Open for people, not decided here: OI-F045-SVC (final Catalogue text in `change-requests.md`), P-03 and DEC-F045-03.

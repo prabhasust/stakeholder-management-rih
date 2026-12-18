@@ -1,48 +1,47 @@
 # Independent review: plan gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 1
+Blocking findings: 0
 
-Reviewed `plan.md`, `data-model.md`, `research.md`'s citations, the five ADRs, `change-requests.md`, the five contract files, `threat-model.md`, `test-strategy.md`, `nfr-verification-plan.md`, `ring-fencing-residency.md`, `cost-model.md`, the G3 pack and the new §32 of `docs/architecture/architecture.md`. I followed E02 and E03 and the plan list in `prompts/author-self-check.md`. I did not run the G3 check. `check_gate.py --gate G2` passes (Observed), so `spec.md` is unchanged since G2 and there is no spec change to list. `privacy-assessment.md`, `research.md`, `quickstart.md` and the UI contract were read only for cross-references, not line by line. I could not run an OpenAPI parse (no approval in this session), but I checked by grep that every external `$ref` target in the BFF contract exists in F-006's and F-014's contracts: `RequestId`, `IdempotencyKey`, `BadRequest`, `NotSignedIn`, `NotAllowed`, `NotFound`, `Throttled`, `Unavailable`, `NoStore`, `HubUserToken`, `Problem`, `IfMatch`, `Conflict`, `WriteUnavailable` (Observed).
+Reviewed the diff of the plan-feedback-1 round against `review/plan-feedback-1.md` (rulings 1 and 2) and the pass-1 review. I followed E02 and E03. `check_gate.py` G1 and G2 pass (Observed), so `spec.md` is unchanged since G2 and there is no spec change to list. I did not run the G3 check. I could not parse or lint the OpenAPI file (DEC-F045-16 states the same). Only the changed text was re-read; unchanged text was not re-reviewed.
 
-## Needs a person before G3 can pass (stated by the plan itself, not findings)
-OI-F045-SVC (Catalogue SYS-006 listing), P-03 (compliance owner's §6 answers) and DEC-F045-03 (security lead on the CON-16 reading) are open. The spec says the plan gate does not pass while the first two are open. The pack says so under "Needs input". OI-02 and OI-04 are also open, and the plan rightly relies on F-037's decision as built. DEC-F045-16 records that the contract parse and Spectral lint have not run.
+## Pass-1 findings
+| Pass-1 finding | Status |
+|---|---|
+| Blocking: the no-user job's third write (access-log `refused`) | **Fixed.** The access-log write is removed from `policy-watch-ports.md` §1 step 1, architecture S1 and B4, `test-strategy.md` T-SRC-01 and T-SVC-01, `plan.md` P6 and `data-model.md` §7. The refusal goes only to the job's operational log (CF-11, no payload). The OI-F045-SVC text in `change-requests.md` matches the ruling. DEC-F045-21 records it. T-SRC-01 asserts the log line and that no hub table gains a row. Threat E1a covers it. |
+| `consultationTitle` spelling | Fixed (`data-model.md` §5). The one remaining `consultationTitle` is CON-16's own field in the architecture sequence, which is correct. |
+| "four setting keys" | Fixed ("five"). |
+| Receipt cap on rows or calls | Fixed. The cap is on CON-16 calls (10 per list request), in the contract, ports, DEC-F045-07, `nfr-verification-plan.md`, T-RCP-08, D1 and the architecture. `WatchListRow.receipts` holds 10 and carries `not_checked`. |
+| Store-call budgets | Fixed. I re-counted: list 1+1+1+1+1+1+1+2+1 = 10; item (read-only) 9; item (Q4) 11; decide 9+link+decision+2 log = 13; reject 11. All match T-SPEED-02, `plan.md` and the contract. |
+| A GET that stores | Fixed. The list never stores. Only `getWatchItem` for a Q4 viewer stores, with the log entry first, and a log or store failure gives 200 with `statusStored:false` and `statusNote` (UI-F045-12). Threat T5 and T-RCP-09 to 11 added. |
+| `decideSuggestion` partial failure | Fixed. The link is written first, then the decision. The next accept completes it (DEC-F045-23, T-SUG-10). |
+| `portalCredentials()` extra tries | Fixed. One credential per receipt in the started system. The showcase extra tries have their own budget (T-SPEED-04) and the list cap counts every try. |
+| Threat for suggestion-rule cost | Fixed (D3, T-SPEED-05). |
+| Contract parse and lint | **Not fixed, as the ruling allowed.** The tools were not available. DEC-F045-16 stays Open for a person and the pack does not claim GTE-ARCH-03. |
+| DEC-F045-09 scope match | Fixed. Marked Decided. |
 
 ## Blocking
-- `contracts/policy-watch-ports.md` §1 step 1, `docs/architecture/architecture.md` §32.4 S1 failure paths, `test-strategy.md` T-SRC-01, and `plan.md` P6 row item (4): the no-user watch read writes an access-log `refused` entry (`sourceNotApproved`) when a source is not approved. That is a third thing the job writes. FR-001 and the draft Catalogue text in `architecture/change-requests.md` give the job's set as "exactly" CON-15 reads, its own watch items and its read position. They say it writes only watch items and its read position. RS-W1 (`record-store-f045-delta.md`) refuses every other table. The job's own audit row is, per `data-model.md` §7, "store change history" under the watch persona, not an access-log write. FR-013 does require the refusal to be logged, so the spec and FR-001 pull against each other. The plan settles it silently by giving the job a fourth identity, the F-006 access-log writer, without putting it into the Catalogue text, RS-W1, T-SVC-01 or the threat model. A person must either widen the exact set and the Catalogue wording, or decide where the job's refusal is recorded. As it stands, the text the Catalogue owner is asked to approve understates what the job does, which weakens NFR-SEC-A11. Fix: choose one. (a) Record the refusal through the job's own two tables (for example `lastOutcome` and `lastFailureCategory: not_allowed` on the read position) plus the F-012 support alert, and drop the access-log write from the job, S1 and T-SRC-01. FR-013's "logged" is then met for the Administrator path by CR-F045-05's entry. (b) Keep the access-log write, and add it, with its identity, to the Catalogue draft, RS-W1's allowed list, T-SVC-01 and the threat model as an explicit exception that the security lead approves. Either way, state the choice as a named decision.
+None.
 
 ## Worth fixing
-- `data-model.md` §5, row "Receipt's consultation is this item": names the refusal property `consultationTitle`. The contract (`WatchRefused`) and CR-F045-03 call it `receiptConsultationTitle`. One spelling is needed in all three. Fix: use `receiptConsultationTitle`.
-- `data-model.md` §0, last paragraph: says "the four setting keys of §6". §6, the plan and the pack all say five. Fix: "five".
-- Receipt read budget for the list: `plan.md` Constraints and DEC-F045-07 say "≤ 10 receipt reads per list request". The contract says "at most 10 consultation rows of the page that hold a recorded receipt". A row can hold up to 20 receipts (`WatchItemView.receipts` maxItems 20), while `WatchListRow.receipts` is maxItems 10. `nfr-verification-plan.md` says "listWatchItems ≤ 10" CON-16 calls. These do not agree if a row holds more than one receipt. Fix: say whether the cap is on rows or on receipt reads, and make the row's `receipts` schema, the ≤ 10 budget and T-RCP-08 match.
-- Store-call budgets (`nfr-verification-plan.md`): `listWatchItems` (9) has no read of `srih_watchreceipt`, though each row shows the stored receipt status. `decideSuggestion` returns `WatchItemView` with a required `receipts` array and "without receipt reads", but its list of 8 reads also omits the receipts read. The `getWatchItem` count of 11 includes a status store, which a read-only viewer never makes. T-SPEED-02 would test against budgets that are too low. Fix: add the receipts read to these doors and re-count.
-- Does the list store a refreshed status? `contracts/policy-watch-bff.openapi.yaml` `getWatchItem` says a Q4 viewer's fresh status is stored and logged. `listWatchItems` says only that the receipt is "read" and is silent on storing. Architecture S2 has no store step, while FR-010 and US3-4 allow a refresh from "the watch list row". A GET that writes also needs its failure behaviour stated: what happens if the access-log write behind `receiptStatusStored` fails (`log_unavailable` is fail-closed for writes, but S3 says "shown with statusStored false"). Fix: say in the contract whether the list stores, and which failure wins on a GET that stores.
-- `decideSuggestion` partial failure (contract description, S4): the decision row is stored, then the link. If the link call fails and the user never retries, the pair is permanently "accepted" with no link. Rule step 4 (`data-model.md` §3) then hides it from every user, and another user's accept returns `already_decided`. Only a hand link can recover. Fix: order the writes link first (the link is idempotent by pair), or let any Q4 user complete an accepted pair with no link, or add an "accepted, link missing" state to the page. Add a test.
-- ADR-F045-04 and `policy-watch-ports.md` §3: `portalCredentials()` makes the receipt reader try the started system's portal run and then each engine run's SYS-023 grant in order. One receipt can therefore cost several CON-16 calls, which the CON-16 budgets (≤ 10, ≤ 20, 1) do not count. Fix: count calls per receipt or say the extra tries apply to showcase runs only.
-- `threat-model.md`: no threat or test for the cost of the per-viewer suggestion rule, up to 25 to 50 rows of people and issue reads as the caller on each list open (D1 covers only the portal). The budgets exist but are not tied to a threat. Also no threat names the side effect of a GET that stores (replay or prefetch by a Q4 user). Fix: add a D-row and a row for the stored-status write on GET, with a test.
-- `plan.md` Constitution Check P5 and DEC-F045-16: the contract has not been parsed or linted. This is honestly stated and GTE-ARCH-03 is not marked passed. Run the parse and lint before approval if a person can (command in DEC-F045-16), because the contract uses `unevaluatedProperties` with `allOf` and `oneOf` in `WatchLinkView` and `WatchLinkRequest`, which Spectral rules may flag.
-- `data-model.md` §3 step 2 and DEC-F045-09: a target is suggested only when its scope equals the item's exactly. A `hub-wide` item would suggest only `hub-wide` people, and a `network` item would never suggest a `network-and-retail-facing` person. This is a product decision already marked Proposed. The approver should confirm it knowing the effect.
+- `contracts/policy-watch-bff.openapi.yaml` `decideSuggestion` and `data-model.md` §3: the fix added a rule the ruling did not ask for. If another user's reject wins a race, the link this request made is archived again. This is sound, since it avoids an active link against a rejection. But it is a second write on a failure path with its own log entry, and the contract does not say how the request knows it made the link as opposed to finding one. T-SUG-07 covers the outcome. Fix: add one sentence to the contract and to T-SUG-07 on how "made by this request" is determined (for example, the link's create result).
+- FR-014 lists the approved-source refusal as an audit record "who, when, what" that a test can find. The ruling puts the job's refusal only in the operational log (CF-11: target, operation, outcome, reason, no who). The approver should confirm this reading. A job has no user, and the Administrator's refusal still goes to the access log (CR-F045-05). T-SRC-01 does make the log line testable.
+- DEC-F045-22's 5-minute re-store threshold is the author's own number and is marked Proposal. The approver should confirm it.
+- Open for people, and correctly not decided in the plan: OI-F045-SVC, P-03 and DEC-F045-03. The spec says the plan gate does not pass while the first two are open. Run the contract parse and Spectral lint (command in DEC-F045-16) before approval if a person can. `unevaluatedProperties` with `allOf` and `oneOf` may be flagged.
 
 ## Checked and found sound
-- Requirement-to-design map: FR-001 to FR-022, NFR-001 to NFR-003 and SC-001 to SC-008 each map to a design element and a named test in `test-strategy.md`. SC-008 is a stated walk-through, not automated.
-- Constitution Check: all 21 principles have a control or an explicit "No catalogue control". Every GTE id used exists in `gate-catalogue.yaml` (Observed: 27 ids, none missing). Conditions are not passed by narrative (P5, P6, P7, P8, P12).
-- Reuse and simplicity: no package, region, Graph scope, AI or lodge path is added (Observed: `check_graph_scopes.py` and `check_residency.py` results quoted). Each addition in the Simplicity table names its requirement.
-- Integration touchpoints name connector, pattern, IA-01 row, mock and sequence. NFR-INT-06 direct calls: none. Custom code stays in the web app, BFF, job and connector. Every component has a recorded Australian location.
-- Contract: every operation has 401 and 403 and 429 where it can happen, 404 where hiding applies, input limits (4,000 characters, pageSize, maxItems), `additionalProperties: false` or `unevaluatedProperties: false` on every object, an idempotency key on every write, and a stated check order. The receipt id is length-bounded and never echoed.
-- Plan, data model and contracts agree on the seven operations, the five tables, the refusal reasons (apart from the spelling above), the Q4 rule and the audit events.
-- The no-user path to CON-16 is closed by type (`DecidedSight`) and by the mock rule; T-SVC-01, T-SVC-03 and T-RCP-06 test it with a pass and fail criterion. The answer-key rule (count cases, fail on zero) is in the test strategy.
-- Cost and rollback: zero run cost stated with its reasons, cost owner named, rollback is a single revert with seeds in the same commit.
-- `docs/architecture/architecture.md` §32 has context, containers, trust boundaries and seven text sequences with failure paths (Observed from the diff). No human-owned file was edited by the run: the only modified tracked file is `docs/architecture/architecture.md`.
+- The requirement-to-design map and the Constitution Check carry over from pass 1. I saw nothing in the diff that changes them.
+- No human-owned file was changed by the run. The only changed tracked files outside `specs/` and the G3 pack are in `docs/architecture/architecture.md`.
+- No stale text remains for the old rules: grep finds no "10 receipt reads", "10 rows", "four setting" or access-log refusal by the job. The remaining `access-log refused` entries belong to the Administrator path (CR-F045-05).
+- The new tests each have a pass and a fail criterion, and none uses a credential-like value.
 
 ## Assumed defaults for the approver
 | Item | Default applied | Contradicts a source, weakens a control or adds scope? |
 |---|---|---|
-| DEC-F045-04 status stored only for a Q4 viewer | Proposal | No |
-| DEC-F045-05 rejection hides the pair for everyone (P-01) | Proposal | No, but compliance owner's §6 answer is pending |
-| DEC-F045-06 interval 1 to 7 days, default 1 | Proposal | No |
-| DEC-F045-07 ≤ 10 receipt reads per list | Proposal | No (see the row or receipt wording above) |
-| DEC-F045-08 receipt id shown to Q4 only | Proposal | No |
-| DEC-F045-13 at most 50 people and 50 issues per item | Proposal | No |
-| DEC-F045-15 first read 365 days back | Assumption A-P1 | No |
-| DEC-F045-03 CON-16 called as its listed identity after the user's sight is decided | Proposal | Reads FR-010's "with that user's own access" narrowly. The security lead must confirm (already a condition) |
+| DEC-F045-22 store only on change or after 5 minutes, Q4 only, `getWatchItem` only | Proposal | No; it is the most restrictive choice |
+| DEC-F045-23 link first, lost race archives the link | Proposal | No |
+| DEC-F045-24 one credential in the started system | Proposal | No |
+| DEC-F045-07 cap of 10 CON-16 calls per list | Proposal | No |
+| DEC-F045-04, -05, -06, -08, -13, -15 | As in pass 1 | No |
+| DEC-F045-03 CON-16 called as its listed identity after sight is decided | Proposal | The security lead must confirm (already a condition) |

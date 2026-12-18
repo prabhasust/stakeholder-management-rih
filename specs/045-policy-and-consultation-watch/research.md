@@ -100,7 +100,8 @@ facts were checked in this checkout on 2026-12-18.
 
 - **Decision**: ADR-F045-04. The `tick` trigger passes the engine run's connector grants in process to the job trigger
   (CR-F045-06 on F-043, CR-F045-08 on F-012); the job's CON-15 credential comes from `FeedsRunSelector`. CON-16 reads in
-  the BFF try the started system's portal run, then each active engine run's SYS-023 grant.
+  the BFF use one credential in the started system (one call per receipt); only in a showcase run do they also try each
+  active engine run's SYS-023 grant, counted in their own budget (DEC-F045-24).
 - **Rationale**: **Observed** the engine, job triggers, background service and BFF start in one process
   (`scripts/local-system/system-definition.ts:706`, `scripts/hub-job-triggers.ts`); ADR-F037-05 keeps grants in
   process. Interval runs and hand runs keep using the started run.
@@ -124,8 +125,9 @@ facts were checked in this checkout on 2026-12-18.
 
 ## R-13 Watch-list receipt refresh bound
 
-- **Decision**: at most 10 consultation rows with a receipt are read per list request (DEC-F045-07); others show
-  `not_checked` with their stored status and time.
+- **Decision**: the cap is on CON-16 calls: at most 10 per list request, whatever the number of rows or receipts
+  (DEC-F045-07); a receipt past the cap shows `not_checked` with its stored status and time. The list never stores a
+  status (DEC-F045-22).
 - **Rationale**: spec review point 2; bounds CON-16 calls per list open to 10 against CON-15/16's limiter of 10 per
   second (DEC-F037-08) and keeps the list within its budget.
 - **Alternatives**: every row (unbounded); none on the list (breaks FR-010 "or the watch list row").

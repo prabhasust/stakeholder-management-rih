@@ -23,9 +23,12 @@ files at G3. Items marked **human-owned** are drafts for their owners; F-045 doe
 **OI-F045-SVC — Catalogue SYS-006 `acts_as`** (Catalogue owner; security lead). Proposed text to append:
 "; a third service use with no user present: the policy watch read (F-045 FR-001), which reads CON-15, its own stored
 watch items (only to match items across reads) and its own read position, and writes only watch items (public data:
-publishing organisation, title, dates, status, source address) and its read position. It does not read or write
-receipts, receipt identifiers, people, issues, links or any other hub record, and does not call CON-16 (NFR-SEC-A11)".
-The plan gate does not pass while this is open (spec, OI-F045-SVC).
+publishing organisation, title, dates, status, source address) and its read position, with the change history the
+store keeps for those writes. A source not on the approved list is refused before any call and logged only in the
+job's operational log. It does not read or write receipts, receipt identifiers, people, issues, links or any other
+hub record, and does not call CON-16 (NFR-SEC-A11)".
+This is the final text (plan feedback 1, ruling 1); the product owner records it in the Catalogue as written. The plan
+gate does not pass while this is open (spec, OI-F045-SVC).
 
 **OI-02 — Catalogue SYS-023 `purpose`, SIM v1.5 §3.2 CON-16 row, `features.yml` F-045 description** (Catalogue owner;
 product owner). Proposed reading for the texts: CON-16 "reads the receipt and status of a submission and the

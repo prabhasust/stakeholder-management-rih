@@ -21,7 +21,7 @@
 | Problem body, `Idempotency-Key`, `X-Request-Id`, `If-Match` | F-006, F-014 | Every door |
 
 **Defined for the first time here**: the five tables of §1, `WatchItemKind`, `ConsultationStatus`,
-`SuggestionOutcome`, `ReceiptCheckState`, the refusal reasons of §8, the four setting keys of §6, the access-log
+`SuggestionOutcome`, `ReceiptCheckState`, the refusal reasons of §8, the five setting keys of §6, the access-log
 `detail` values of §7, and the answer-key entry of §9.
 
 ## 1. New tables (record store, SYS-006 / CON-08)
@@ -129,7 +129,8 @@ One row per (`sourceId`, `feed`), `feed` = `policy_items`.
 | Consultation (derived) | `open` → `closed` | when the hub clock passes `closesAt`; back to `open` only if re-published with a later `closesAt` (US4-4) |
 | Suggestion (computed, per viewer) | shown → `accepted` \| `rejected` (decision row) | accept or reject by a Q4 user; a decision is final for the pair |
 | Watch link (issue or person) | `active` → `archived` | made by accept or by hand; removed (archived) by a Q4 user |
-| Receipt | recorded → status refreshed | recorded by a Q4 user; status stored on a Q4 user's open (DEC-F045-04) |
+| Receipt | recorded → status refreshed | recorded by a Q4 user; status stored by `getWatchItem` for a Q4 user (DEC-F045-04, DEC-F045-22), never by the list |
+| Accepted suggestion | link made → decision row written | link first, then decision row; a failure between leaves a link with no decision, completed by the next accept (DEC-F045-23) |
 | Read position | unchanged ↔ advanced | advanced only after every item of the read is stored (FR-001) |
 
 ## 3. Suggestion rule (Q2; ADR-F045-02)
@@ -143,7 +144,10 @@ For viewer V and watch item W, evaluated when V opens W or the watch list, readi
 3. Issues: `srih_issue` rows V may open with `isOpenIssue(status)`, `state = active`, `scope = W.scope`, linked by an
    `active` `srih_link` to a person of step 2.
 4. Remove every target with a `srih_watchdecision` row for W (any outcome), and every target already linked to W by an
-   `active` link.
+   `active` link. A target linked with no decision row (the decision write failed after the link, DEC-F045-23) is
+   removed from the suggestions too, and shows under the item's links; the next accept of that pair completes it by
+   writing only the decision row (the accept door treats "active link, no decision" as completable, not as
+   `not_suggested`). Reject of such a pair is 409 `not_suggested`.
 5. Order people by `fullName`, issues by `title`; at most 50 of each (DEC-F045-13); `moreNotShown: true` if cut.
 
 Not used: AI, scores, ranks, any field of the person other than `organisation`, `personType`, `personStatus`, `state`
@@ -156,7 +160,8 @@ and `scope` (NFR-PRV-02).
 | See a watch item, its links, suggestions and receipt status | F-006 `view` on the watch item (scope and clearance) |
 | Accept, reject, link, unlink, record a receipt | Role `strategy-and-engagement-lead` or `data-steward` with F-006 `edit` on the watch item **and** `view` on the target; an issue link also needs `edit` on the issue (F-022 FR-002) |
 | See a receipt identifier | Q4 roles only (DEC-F045-08); others see status and lodged time |
-| Store a refreshed receipt status | Only when the viewer has the Q4 right on the item (DEC-F045-04); otherwise the fresh status is shown, not stored |
+| Store a refreshed receipt status | Only `getWatchItem`, and only when the viewer has the Q4 right on the item (DEC-F045-04) and the status differs from the stored one or the stored `lastCheckedAt` is at least 5 minutes old (DEC-F045-22). `listWatchItems` never stores. Otherwise the fresh status is shown, not stored. If the access-log write behind the store fails, nothing is stored and the status is shown with `statusStored: false` and a `statusNote` |
+| Complete an accepted pair | A Q4 user's accept of a pair that has an active link and no decision row writes only the decision row (DEC-F045-23) |
 | Change watch settings | Hub Administrator through F-034's `changeAdminSetting` |
 | Create or update watch items and the read position | Only `MOCK-RECORDS-POLICY-WATCH-PERSONA` (live: the listed watch read identity, OI-F045-SVC) |
 
@@ -166,7 +171,7 @@ and `scope` (NFR-PRV-02).
 |---|---|---|
 | Receipt id `^RCPT-[A-Z0-9]{8}$` | BFF edge, before any call | 400 `field: receiptId`, fixed message that does not repeat the input (US3-6) |
 | Receipt known at the portal | CON-16 `not_found` | 409 `refused` `receipt_not_found`; nothing stored |
-| Receipt's consultation is this item | `consultationItemId === W.sourceItemId` | 409 `refused` `receipt_other_consultation`, with `consultationTitle` of the receipt |
+| Receipt's consultation is this item | `consultationItemId === W.sourceItemId` | 409 `refused` `receipt_other_consultation`, with `receiptConsultationTitle` (the consultation title of the receipt) |
 | Receipt only on a `consultation` | kind check | 409 `refused` `not_a_consultation` |
 | Person link role | exactly one `srih_role` with `side: stakeholder` | 400 `field: role` (missing or retired); 409 `role_side_mismatch` |
 | Target in W's scope and openable | step 2/3 rules | 400 `link_target_not_found` (same reply for hidden and missing; FS-ACC-03) |
@@ -192,7 +197,7 @@ mock is a receipt source, not an item source). A second item source needs its ow
 
 | Event | `action` | `recordTable` | who | `detail` |
 |---|---|---|---|---|
-| Watch item stored or updated by the watch read | `create` / `edit` | `srih_watchitem` | `MOCK-RECORDS-POLICY-WATCH-PERSONA` (store change history) | `watchItemStored` |
+| Watch item stored or updated by the watch read | `create` / `edit` | `srih_watchitem` | `MOCK-RECORDS-POLICY-WATCH-PERSONA`. This is the store's own change history for the job's watch-item writes, part of writing watch items. It is **not** an access-log write by the job | `watchItemStored` |
 | Suggestion accepted | `create` | `srih_watchdecision` | user | `suggestionAccepted` |
 | Suggestion rejected | `create` | `srih_watchdecision` | user | `suggestionRejected` |
 | Link made by hand | `create` | `srih_watchitemissue` / `srih_link` | user | `watchLinkMade` |
@@ -202,6 +207,11 @@ mock is a receipt source, not an item source). A second item source needs its ow
 | Approved-source change refused | `edit`, outcome `refused` | `srih_settings` | Hub Administrator | `sourceNotApproved` |
 
 Shown suggestions are not logged (FR-014). No receipt identifier, title or name is put in `detail`.
+
+**The job's refusal of an unapproved source** (FR-013) is not a row here: the job writes no access-log entry and no
+other hub record. It is logged only in the job's operational log (CF-11: target, operation, outcome, reason
+`sourceNotApproved`; no payload), and no hub table gains a row (DEC-F045-21). The access-log `sourceNotApproved` entry
+above belongs to the Administrator's refused change of the list only.
 
 ## 8. Refusal reasons (added to F-006's Problem `reason` enum by CR-F045-03)
 

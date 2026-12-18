@@ -7896,7 +7896,7 @@ Nothing is lodged at a portal (FR-011). No direct call from the browser (NFR-INT
 | B1 browser → BFF | filters, decisions, link targets, receipt id | token checks (F-004); F-006 decision per request; undeclared properties refused; 4,000-character body |
 | B2 BFF → CON-08 as the user | reads and writes of watch tables, people, organisations, issues, links | store access rules as the user; `pair-stricter` and `link-stricter` rows |
 | B3 BFF → CON-08 access-log identity | audit entries (no content, no receipt id) | F-006 create-only writer |
-| B4 job → CON-08 as the watch persona | watch items (public fields), read position | RS-W1: two tables only; anything else refused and logged with the persona |
+| B4 job → CON-08 as the watch persona | watch items (public fields), read position, with the change history the store keeps for those writes | RS-W1: two tables only; anything else refused by the mock and logged there with the persona. The job writes no access-log entry |
 | B5 job → CON-15 → feeds mock | `since`, `limit`, `status` | F-037 approved list, mode, location, class filter |
 | B6 BFF → CON-16 → portal mock | receipt id | only after `DecidedSight` for the caller; never logged (DEC-F037-16) |
 
@@ -7918,7 +7918,8 @@ Job -> CON-08 (watch persona): saveReadPosition(nextPosition, lastSuccessAt = no
 
 Failure paths:
 Catalogue lacks "the policy watch read" -> job not registered at start ; nothing runs
-Source not on policyWatch.approvedSources or the CON-15 list -> not_allowed, no request, access-log refused entry
+Source not on policyWatch.approvedSources or the CON-15 list -> not_allowed, no request ; logged only in the job's
+  operational log (CF-11: target, operation, outcome, reason sourceNotApproved ; no payload) ; no access-log entry, no hub row
 CON-15 throttled / timeout / unavailable / bad_data no_progress -> nothing stored, position unchanged, lastOutcome failed ;
   F-012 holds the item aside and raises a support alert ; the next run re-reads from the old position
 An upsert fails -> position unchanged ; failed ; a re-run upserts each item once (unique key)
@@ -7932,16 +7933,17 @@ Any call by the watch persona to another table -> 403 from the records mock, log
 User -> BFF: GET /api/v1/policy-watch/items?filters (token)
 BFF -> F-006: decide view ; read sequence as the user
 BFF -> CON-08 (user): watch items page ; read position (source health)
-BFF -> CON-08 (user): organisations by name, people, person links, Open issues, decisions, watch links (batched per page)
+BFF -> CON-08 (user): organisations by name, people, person links, Open issues, decisions, watch links, stored receipts (batched per page)
 BFF -> BFF: suggestion counts per row (data-model §3)
-BFF -> CON-16: readSubmissionReceipt for at most 10 consultation rows with a receipt (sight already decided)
-BFF --> User: WatchListPage {items, sourceHealth, organisations}
+BFF -> CON-16: readSubmissionReceipt, at most 10 calls in all for the request, whatever the rows or receipts (sight already decided)
+BFF --> User: WatchListPage {items, sourceHealth, organisations}   # this door never stores a status and writes nothing
 
 Failure paths:
 Not signed in -> 401 ; no role for the area -> 403, logged
 Store unavailable -> 503, error state with Try again ; store throttled -> 429
-A receipt read fails -> that row keeps its stored status, receiptCheck failed ; page still 200
-Rows beyond 10 with receipts -> receiptCheck not_checked ; stored status and time shown
+A receipt read fails -> that receipt keeps its stored status, receiptCheck failed ; page still 200
+Receipts past the 10-call cap -> not read ; receiptCheck not_checked ; stored status and stored time shown
+A fresh status differs from the stored one -> shown, statusStored false ; nothing stored (only S3 stores)
 ```
 
 **S3 — open a watch item (user)**
@@ -7949,15 +7951,23 @@ Rows beyond 10 with receipts -> receiptCheck not_checked ; stored status and tim
 ```text
 User -> BFF: GET /api/v1/policy-watch/items/{id}
 BFF -> CON-08 (user): item (404 if hidden) ; suggestion inputs ; links ; receipts
-BFF -> CON-16: readSubmissionReceipt(receiptId) for each receipt (FeedsRunSelector.portalCredentials order)
-BFF -> CON-08 (user): store status and lastCheckedAt only when the user has the Q4 right ; access log receiptStatusStored
+BFF -> CON-16: readSubmissionReceipt(receiptId) for each receipt, one credential in the started system
+                (showcase runs only: then each active engine run's SYS-023 grant, counted apart)
+BFF -> access log: receiptStatusStored, written first (F-006 change sequence), only for a Q4 viewer and only when the status
+                differs from the stored one or the stored time is 5 minutes old
+BFF -> CON-08 (user): store status and lastCheckedAt (one change set for the request)
 BFF --> User: WatchItemView {suggestions, links, receipts, actions}
 
 Failure paths:
 Hidden or missing item -> 404 (same body)
 Portal throttled / slow / down / bad reply -> stored status and lastCheckedAt, receiptCheck failed with failureKind
-Status store fails -> fresh status shown with statusStored false ; nothing else changes
+Access-log write fails, or status store fails -> nothing stored ; page still 200 ; fresh status shown with
+  statusStored false and a plain-English statusNote (UI-F045-12) ; nothing else changes
+Read-only viewer, or an unchanged status seen within 5 minutes (replay, prefetch) -> shown, statusStored false, no write
 ```
+
+S3 is the only door that stores on a GET, and only for a Q4 viewer, so a replayed or prefetched GET cannot make more than
+one write and one log entry per status change or per 5 minutes (threat T5, tests T-RCP-09 to T-RCP-11).
 
 **S4 — decide a suggestion (Q4 user)**
 
@@ -7967,13 +7977,17 @@ BFF -> F-006: sight of the item (404) ; Q4 right (403, logged)
 BFF -> CON-08 (user): run the rule again for this target (409 not_suggested)
 accept person: one Stakeholder-side role (400 field role ; 409 role_side_mismatch) ; accept issue: edit on the issue (403)
 BFF -> access log: allowed entry (fails closed: log_unavailable)
+BFF -> CON-08 (user): on accept, create the link first (srih_link or srih_watchitemissue; an active link for the pair is kept, not doubled)
 BFF -> CON-08 (user): create srih_watchdecision (unique per pair)
-BFF -> CON-08 (user): on accept, create the link (srih_link or srih_watchitemissue)
 BFF --> User: WatchItemView
 
 Failure paths:
-Decision row already exists (another user first) -> store 412 -> 409 already_decided {decidedByRole, decidedOutcome} ; nothing written
-Link create fails after the decision -> 503 ; the same Idempotency-Key completes the link
+Decision row already exists (another user first) -> store 412 -> 409 already_decided {decidedByRole, decidedOutcome} ;
+  if this request made the link and the other decision is a rejection, the link is archived again, so no active link
+  stays against a rejection ; otherwise nothing is left changed
+Decision write fails after the link -> 503 ; a link and no decision row ; shown under links ; the next accept of the pair
+  (same key, new key, any Q4 user) writes only the decision row (DEC-F045-23)
+Link create fails -> 503 ; nothing written
 Repeat with the same key -> sight and right decided again ; the kept reply only if still allowed
 ```
 

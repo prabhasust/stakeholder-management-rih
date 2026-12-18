@@ -18,8 +18,11 @@ the BFF are started in one process by `scripts/local-system/system-definition.ts
   them to `JobRunContext.trigger` (additive, optional).
 - `FeedsRunSelector` (`contracts/policy-watch-ports.md` §3) gives the job the engine run's SYS-013 credential for that
   run only; scheduled and hand runs use the started system's run.
-- The receipt reader tries the started system's portal run, then each SYS-023 grant of the active engine runs, and
-  stops at the first that holds the receipt.
+- In the started system the receipt reader uses one credential (the started system's portal run): one CON-16 call per
+  receipt. Only in a showcase run, while an engine run is active, does it try that credential and then each SYS-023
+  grant of the active engine runs, stopping at the first that holds the receipt. These extra tries are counted in their
+  own budget (at most 1 + k calls per receipt, k = active engine runs; T-SPEED-04), and the list cap of 10 CON-16 calls
+  per request counts every try.
 - The showcase scenario for step 14 is a new F-045 scenario file under `tests/scenarios/f045/` (not under `samples/`,
   whose count F-043's `samples.test.ts` fixes): `policy.publish` → `tick policy-watch-read` → user actions.
 - Grants are never logged, replied, stored or sent over HTTP.

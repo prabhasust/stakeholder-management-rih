@@ -14,7 +14,7 @@ real portal has no hub users.
 ## Decision
 
 - `readReceiptForViewer` takes a `DecidedSight` value that only F-006's read sequence for the signed-in caller can
-  make. It is called only from `getWatchItem`, `listWatchItems` (at most 10 rows) and `recordReceipt`. No job, schedule
+  make. It is called only from `getWatchItem`, `listWatchItems` (at most 10 CON-16 calls per request, whatever the number of rows) and `recordReceipt`. No job, schedule
   or `tick` path can build a `DecidedSight`, so none can call CON-16.
 - CON-16 then reads by receipt id as its listed service identity; only the receipt id is sent (F-037 FR-010).
 - The fresh status is stored, as the caller, only when the caller holds the Q4 right; otherwise it is shown with

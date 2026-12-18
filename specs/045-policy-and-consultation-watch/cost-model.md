@@ -44,7 +44,7 @@ Reused licences by ID: LIC-002, LIC-003, LIC-007, LIC-012.
 |---|---|---|---|
 | Suggestions worked out per viewer on open (ADR-F045-02) | Requests on LIC-002 per open; no storage of suggestions | Meets spec feedback 1 ruling 1 and NFR-SEC-A11 | Yes: required by the spec |
 | Suggestions stored by a no-user job | Fewer reads per open; more storage | Forbidden by FR-006 and NFR-SEC-A11 | No: does not meet the requirement |
-| Receipt status refreshed for every watch-list row on open | More CON-16 calls per list open | Spec review "worth fixing" point 2 | No: refreshed only on the consultation page and for at most 10 rows on the shown list page (DEC-F045-07) |
+| Receipt status refreshed for every watch-list row on open | More CON-16 calls per list open | Spec review "worth fixing" point 2 | No: refreshed only on the consultation page and for at most 10 CON-16 calls per list request (DEC-F045-07) |
 
 ## 4. Guardrails the estimate relies on
 

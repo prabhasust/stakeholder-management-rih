@@ -46,6 +46,7 @@ simulation environment (FE-30).
 | UI-F045-09 | Administrator adds another source (F-034 400 on `policyWatch.approvedSources`) | "Only the two simulated public sources can be listed until a real source has a recorded approval. Ask the product owner to record the approval first." |
 | UI-F045-10 | Watch read failed | banner of W1 "latest read failed" |
 | UI-F045-11 | Receipt check failed | wording of W2 "submission check failed" |
+| UI-F045-12 | Fresh receipt status shown but not saved (log write or store failed on `getWatchItem`; `statusNote`) | "This is the latest status. We could not save it just now, so nothing else was changed." |
 
 No message repeats a receipt id, name or other text the user typed.
 

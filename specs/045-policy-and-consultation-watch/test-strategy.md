@@ -34,7 +34,7 @@ evidence files carry that label and name what they cannot prove (US4-9). Suites:
 | T-READ-02 | US1-5 | Yes | `policy.publish` then `tick policy-watch-read`: item listed Open with the step's closing date; a read before the step's time does not list it | otherwise |
 | T-READ-03 | US4-4 | Yes | Re-published closing date updates the one item; links and decisions kept | second item or lost links |
 | T-READ-04 | Edge (overlap) | No | Second start during a run is `skipped-overlap`; no doubled store | two runs store |
-| T-SVC-01 | US2-9, SC-002, FR-001 | Yes (`serviceIdentity`) | After a read: 0 changed issues, people, positions, links; records-mock log for the watch persona shows only `srih_watchitem` and `srih_watchreadposition`; portal-mock log has 0 entries in the read's time window | any other table, or any CON-16 call |
+| T-SVC-01 | US2-9, SC-002, FR-001 | Yes (`serviceIdentity`) | After a read: 0 changed issues, people, positions, links; 0 access-log entries written by the job; records-mock log for the watch persona shows only `srih_watchitem` and `srih_watchreadposition`; portal-mock log has 0 entries in the read's time window | any other table, or any CON-16 call |
 | T-SVC-02 | ADR-F045-01 | No | Without the Catalogue listing text, F-012 refuses to register the job; with it (test catalogue fixture), registers | registered without listing |
 | T-SVC-03 | RS-W1 | No | Watch persona call to `contact`, `account`, `srih_issue`, `srih_link`, `srih_watchreceipt`, `srih_watchdecision` → 403, nothing read | any 200 |
 | T-SUG-01 | US2-1, FR-006, SC-001 | Yes | For each item × user, suggested people and issues = key; links nothing | any difference or a write |
@@ -43,7 +43,8 @@ evidence files carry that label and name what they cannot prove (US4-9). Suites:
 | T-SUG-04 | US2-7 | Yes | Issue above a user's clearance: absent, not counted (`suggestionCount` excludes it); shown to a cleared user | any trace |
 | T-SUG-05 | US2-8 | Yes | Executive sees item and links, `actions` all false; calling each write → 403 logged | any action allowed |
 | T-SUG-06 | US2-10 | Yes | Person and issue added after storing: never suggested on that item; hand link succeeds | suggested |
-| T-SUG-07 | US2-11 | Yes | Two users decide at once (each combination): one decision row, one link at most, one audit entry; other gets 409 `already_decided` with role and outcome | two rows or two links |
+| T-SUG-07 | US2-11 | Yes | Two users decide at once (each combination): one decision row, one link at most, one audit entry; other gets 409 `already_decided` with role and outcome; an accept that loses to a reject leaves no active link (the link it made is archived) | two rows or two links, or an active link against a rejection |
+| T-SUG-10 | FR-007, DEC-F045-23 | Yes | Decision write failed after the link (injected): 503; the link exists, no decision row; the pair shows under links, not suggestions; the next accept of the pair (same key, new key, or another Q4 user) returns 200 with one link and one decision row; a reject of the pair is 409 `not_suggested` | a missing link, a second link, a pair stuck or hidden from every user |
 | T-SUG-08 | FR-007 edge | Yes | Archived, closed or moved-out target: not shown; accept → 409 `not_suggested` | accepted |
 | T-SUG-09 | Edge cases | Yes | Organisation with no people → no suggestion; people with only Closed issues → people only | otherwise |
 | T-LNK-01 | US2-4, FR-008 | Yes | Hand link in scope succeeds; Retail-facing or hidden target → 400 `link_target_not_found`, body identical to a missing id | different bodies or link made |
@@ -56,12 +57,15 @@ evidence files carry that label and name what they cannot prove (US4-9). Suites:
 | T-RCP-05 | US3-6 | Yes (inputs) | Each wrong form → 400 `receiptId`; portal log has no call; body has no echo of the input; nothing stored | any call, echo or row |
 | T-RCP-06 | US3-7 | Yes | Interval and `tick` reads: 0 portal calls, stored status and time unchanged; a later open refreshes | any call |
 | T-RCP-07 | US4-6 | Yes | Each of five portal fault modes on open: stored status and time kept, `receiptCheck: failed`, words shown | error page or lost status |
-| T-RCP-08 | DEC-F045-07 | No | List with 12 receipt rows makes ≤ 10 portal calls; rest `not_checked` | > 10 |
+| T-RCP-08 | DEC-F045-07 | No | List of rows holding 12 receipts in all, and a list where one row holds 12 receipts: each request makes ≤ 10 portal calls (the cap is on calls, not rows); receipts past it are `not_checked` and show their stored status and stored time; a row lists at most 10 receipts | > 10 calls, or a past-cap receipt shown as fresh |
+| T-RCP-09 | DEC-F045-22, threat T5 | No | A Q4 user replays `getWatchItem` 20 times within 5 minutes with an unchanged status: 0 status stores and 0 `receiptStatusStored` entries after the first; after the portal status changes, 20 replays store once and log once; after the test clock passes 5 minutes, one more store | more than one store per change or per 5 minutes |
+| T-RCP-10 | DEC-F045-22 | No | Access-log write failure injected on `getWatchItem` by a Q4 user: 200, fresh status shown with `statusStored: false` and a `statusNote`; the records mock holds the old stored status and time; a failed status store behaves the same | status stored without its log entry, or a 5xx |
+| T-RCP-11 | DEC-F045-22 | No | `listWatchItems` by a Q4 user with every receipt changed at the portal: 0 writes to `srih_watchreceipt`, 0 access-log writes; rows show the fresh status with `statusStored: false` | any write |
 | T-OPS-01 | US3-5, FR-011, SC-005 | Yes | Full simulated run: portal log has 0 POST or other writes with origin `service_identity`; no screen offers lodging | any |
 | T-FLT-01 | US4-1, SC-003 | Yes | Throttled, slow, down: nothing stored, position unchanged, banner with last success time; after recovery every missed item once; suggestions once | lost or doubled |
 | T-FLT-02 | US4-2 | Yes | Duplicate in a reply and across reads: one item, each suggestion once | doubled |
 | T-FLT-03 | US4-3 | Yes | Malformed among good: good stored, bad absent, one support alert | otherwise |
-| T-SRC-01 | US4-5, FR-013 | No | Source not on the list: refused before any request, access-log `refused` entry | any request |
+| T-SRC-01 | US4-5, FR-013, DEC-F045-21 | No | Source not on the list: refused before any request (feeds and portal logs have 0 entries); the refusal appears in the job's operational log (target, operation, outcome, reason `sourceNotApproved`, no payload); no hub table gains a row (records-mock row counts before and after are equal, access log included) | any request, no operational-log line, or any new hub row |
 | T-SRC-02 | US4-10 | Yes (input) | Administrator adds another source: 400 with UI-F045-09 words, list unchanged, `sourceNotApproved` entry with who and when | changed or not logged |
 | T-MODE-01 | US4-7, NFR-001 | No | CON-15 or CON-16 set to live in simulation: refused; job does not start | starts |
 | T-DCF-01 | US4-8, NFR-003 | Yes | Feeds and portal logs across a full run: only `org`, `since`, `status`, `limit`, `receiptId` received; no person name or hub id | any other |
@@ -83,8 +87,10 @@ evidence files carry that label and name what they cannot prove (US4-9). Suites:
 | T-PACK-06 | FR-021 | No | Local counts 10 / 40 / 150 within 5 % | outside |
 | T-CTR-01 | P5, API-13 | No | Contract parses; every reply valid; undeclared property refused | otherwise |
 | T-SPEED-01 | NFR-PERF-02 | No | W1 and W2 load in ≤ 3 s on the showcase data (a planted delay makes it fail) | slower |
-| T-SPEED-02 | NFR-PERF-10 | No | Store requests per door within the budgets of `nfr-verification-plan.md` | over budget |
-| T-SPEED-03 | NFR-PERF-10 | No | CON-16 calls per door within the budgets of `nfr-verification-plan.md` | over budget |
+| T-SPEED-02 | NFR-PERF-10 | No | Store requests per door within the budgets of `nfr-verification-plan.md`: list 10; item page 9 (read-only viewer) or 11 (Q4 viewer storing a status); decide 13 (accept) or 11 (reject); link 6; unlink 4; record receipt 5; linked-to 3 | over budget |
+| T-SPEED-03 | NFR-PERF-10 | No | Started system, one credential: CON-16 calls per door within the budgets of `nfr-verification-plan.md` (list ≤ 10 per request whatever the rows; item page one per receipt, ≤ 20) | over budget |
+| T-SPEED-04 | NFR-PERF-10, ADR-F045-04 | No | Showcase run with one active engine run: tries per receipt ≤ 1 + k, counted apart from T-SPEED-03; the list still ≤ 10 calls | over budget |
+| T-SPEED-05 | NFR-PERF-10, threat D3 | No | List of 50 rows each with 50 people and 50 issues to suggest, and an item page with 50 and 50, as a user who may open them all: store calls equal the budget (10 list, 9 or 11 item) and do not grow with rows; a per-row call pattern fails; page within 3 s | calls grow with rows |
 | T-PIC-01 | P21 | No | Pictures of W1 to W5 in the listed states from the started system, compared with the design reference | missing or differences not recorded |
 
 ## Success criteria to tests

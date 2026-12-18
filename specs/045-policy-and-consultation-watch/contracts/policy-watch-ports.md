@@ -29,7 +29,10 @@ register the job until the Catalogue lists that text (fail closed while OI-F045-
 `scope` and `sensitivity` from settings, `dataClass: "public"`). `handleItem` does, in order:
 
 1. Source on `policyWatch.approvedSources` **and** on CON-15's approved list? Otherwise `{status: "failed", category:
-   "not_allowed"}` with no call, and an access-log `refused` entry (`sourceNotApproved`).
+   "not_allowed"}` with no call. The refusal is logged only in the job's own operational log (CF-11: target, operation,
+   outcome, reason `sourceNotApproved`; no payload). The job writes no access-log entry and no other hub record: no hub
+   table gains a row (DEC-F045-21). The Administrator's refused change of the list is logged by CR-F045-05 on the
+   BFF path, not by the job.
 2. `readWatchState(sourceId)` → stored read position (or `feeds.startPosition("policy_items", <T − 365 days>)` the first
    time; ASSUMPTION A-P1 in `research.md` R-06).
 3. Read every page of `feeds.readPolicyItems` from the position until `hasMore` is false, then `feeds.readOpenConsultations`.
@@ -44,7 +47,9 @@ register the job until the Catalogue lists that text (fail closed while OI-F045-
    position and upserts again; the unique key makes the repeat take effect once (NFR-INT-03, IA-08).
 
 The job never calls CON-16, never reads people, organisations, issues, links, decisions or receipts (the port offers
-no such operation to this context, and RS-W1 refuses it in the mock).
+no such operation to this context, and RS-W1 refuses it in the mock). It writes only watch items and its read
+position; the change history the store keeps for those writes is part of writing watch items (data-model §7). It has
+no access-log writer and no other hub write.
 
 Triggers: F-012's scheduler on `schedule`; and the `tick` job trigger `policy-watch-read` (F-043), which calls the
 runner's `start(jobId, {simulatedTime, grants})` so F-012's one-run lock applies (a second start is `skipped-overlap`).
@@ -69,10 +74,18 @@ created only by `createPolicyWatchCallContext()`.
 export interface FeedsRunSelector {
   /** CON-15 credential for this read: the engine run's grant when the tick came from an engine run that granted SYS-013, else the started system's run. */
   feedsCredential(trigger?: { grants?: readonly ConnectorGrant[] }): ServiceCredentialSource;
-  /** CON-16 credentials to try, in order: the started system's portal run, then each SYS-023 grant of active engine runs. */
+  /**
+   * CON-16 credentials for one receipt read. In the started system: exactly one (the started system's portal run), so
+   * one receipt costs one CON-16 call. Only while an engine run is active (a showcase run): that one, then each SYS-023
+   * grant of the active engine runs, tried in order and stopping at the first that holds the receipt (ADR-F045-04).
+   */
   portalCredentials(): readonly ServiceCredentialSource[];
 }
 ```
+
+The extra tries over engine runs apply to showcase runs only. They are counted in their own budget (`nfr-verification-plan.md`,
+T-SPEED-04): at most 1 + k calls per receipt, k = the number of active engine runs (the showcase scenario has k = 1). The
+list cap of 10 CON-16 calls per request counts every try, so it holds in showcase runs too.
 
 In process only. Grants are never logged, never put in a reply and never stored. Outside simulated mode the selector
 is not built (CON-15 and CON-16 refuse live; NFR-INT-05).
@@ -92,7 +105,9 @@ export function readReceiptForViewer(
 ): Promise<ReceiptRead>;
 ```
 
-Called only by `getWatchItem`, `listWatchItems` (at most 10 rows) and `recordReceipt`. `DecidedSight` can only be
+Called only by `getWatchItem`, `listWatchItems` and `recordReceipt`. The cap is on CON-16 calls, not rows: a list
+request makes at most 10 calls whatever the number of rows or receipts (DEC-F045-07); a receipt past the cap is not
+read and shows its stored status with the time last checked (`receiptCheck: not_checked`). `DecidedSight` can only be
 made by F-006's read sequence for the caller, so no code path without a user can call it (US3-7). Mapping:
 `throttled` → `busy`, `timeout` → `slow`, `unavailable` → `unavailable`, `bad_data` → `bad_reply`, `not_found` →
 `not_found`; `not_allowed`, `unauthorised`, `forbidden` → `unavailable` with a support diagnostic.
