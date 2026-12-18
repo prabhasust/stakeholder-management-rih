@@ -32,7 +32,9 @@ from sdd_cloud.lease import read_lease
 SAMPLE = FIXTURES / "sample-repo"
 SAMPLE_CONFIG = load_config(SAMPLE / "sdd-cloud.yaml")
 DRIVER_FILES = ("sdd.py", "sdd_governed.py", "agent_stage.py", "sdd_seed_record.py")   # the driver and what it imports
-IGNORED = ".sdd/\n.specify/feature.json\n.specify/workflows/runs/\n.sdd-verify/\nout/\n"
+# What the sample's git ignores. __pycache__/ as a real repository ignores it (this one does): the
+# driver's bytecode is never one of its inputs (T136 finding).
+IGNORED = ".sdd/\n.specify/feature.json\n.specify/workflows/runs/\n.sdd-verify/\nout/\n__pycache__/\n"
 
 
 def make_sample(root: Path) -> Path:
@@ -60,6 +62,9 @@ def sample_driver(home: Path, *args: str) -> subprocess.CompletedProcess:
     env = {key: value for key, value in os.environ.items() if not key.startswith("SDD_")}
     env.update(SDD_HOME=str(home), SDD_MANIFEST=str(home / SAMPLE_CONFIG.manifest),
                PATH=f"{STUB_SPECIFY_DIR}{os.pathsep}{env['PATH']}")
+    # As in a person's terminal, the driver writes bytecode beside the modules it imports, so the test
+    # gives the same answer whatever the runner's environment says (T136 finding).
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
     return subprocess.run([sys.executable, str(home / SAMPLE_CONFIG.driver), *args], cwd=home,
                           capture_output=True, text=True, env=env)
 
