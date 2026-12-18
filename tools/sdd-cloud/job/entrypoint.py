@@ -108,7 +108,17 @@ def main() -> int:
         return coordinate_job()
     if kind == "gate-suite":
         return gate_suite_job()
+    if kind == "start":
+        return start_job()
     return step_job()
+
+
+def start_job() -> int:
+    """The starter, which the dispatcher starts while `auto_start` is on (phase 6, FR-71). It works
+    out what is ready and starts it (T118). Until that is built, it starts nothing, rather than run
+    as a step job, which needs a feature."""
+    print("sdd-cloud start: the starter is not built yet (T118), so nothing started.")
+    return 0
 
 
 def gate_suite_job() -> int:
@@ -173,7 +183,8 @@ def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
     except NotFound:
         settings = {}
     report = dispatch(store, runner, settings.get("slots") or DEFAULT_SLOTS, now=now,
-                      coordinate_features=settings.get("coordinate") or []).text()
+                      coordinate_features=settings.get("coordinate") or [],
+                      auto_start=settings.get("auto_start")).text()
     print("sdd-cloud dispatch:")
     print(report)
     return report

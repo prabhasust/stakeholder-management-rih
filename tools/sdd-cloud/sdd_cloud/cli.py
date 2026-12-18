@@ -148,7 +148,8 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
     # The dispatch job has no checkout, so it reads the slot limits and the features open to
     # coordination from here (spec FR-36, FR-37, FR-49).
     store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
-                                                         "coordinate": coordination_features(repo, config)}).encode())
+                                                         "coordinate": coordination_features(repo, config),
+                                                         "auto_start": config.auto_start}).encode())
     copy = local_lease_copy(repo, feature_id)
     copy.parent.mkdir(parents=True, exist_ok=True)
     copy.write_text(json.dumps(lease.data, indent=2))
@@ -204,7 +205,8 @@ def send(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, 
         lines.append("No Cloud Run here, so the run stays queued until the scheduled dispatcher starts it.")
     else:
         lines.append(dispatch_queue(store, runner, config.slots,
-                                    coordinate_features=coordination_features(repo, config)).text())
+                                    coordinate_features=coordination_features(repo, config),
+                                    auto_start=config.auto_start).text())
     return "\n".join(lines)
 
 
@@ -238,7 +240,8 @@ def run_ready(repo: Path, config: CloudConfig, store, driver: Path, runner) -> s
         return "nothing is ready to queue: sdd status shows no ready feature."
     if queued and runner is not None:
         lines.append(dispatch_queue(store, runner, config.slots,
-                                    coordinate_features=coordination_features(repo, config)).text())
+                                    coordinate_features=coordination_features(repo, config),
+                                    auto_start=config.auto_start).text())
     return "\n".join(lines)
 
 
