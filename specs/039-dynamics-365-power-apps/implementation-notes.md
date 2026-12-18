@@ -145,7 +145,43 @@ Observed in this checkout (T003, 2026-12-18):
 | T051 | `tests/integration/f039-offline.test.ts` | `F039_OFFLINE_FIXTURE=1` plants an outbound call | yes (the first test of the file) |
 | T054 | `tests/unit/f039-diagnostics.test.ts` | add the contact name to CON-19's `operation` string | yes, 2026-12-18 |
 
+## Final round (2026-12-18, after the GEN-035 and GEN-009-R25 review records were written)
+
+- T065 (Observed, ticked): `npx vitest run` on `f039-caller-application`, `f039-app-actions`, `f039-dynamics-routes`, `f039-portal-job`, `record-cursor`, `f039-start` (`--no-file-parallelism --testTimeout=120000`): 6 files, 45 tests passed (253 s).
+- T062, T063, T066 (**NOT ticked**). Observed this round: `npm run build` pass; `npm run lint` pass (0 findings); `npm run type-check` pass; `check_residency.py` PASSED (0 region problems, 12 unrecorded locations, none F-039's); `check_graph_scopes.py` PASSED (0 problems); `check_traceability.py --feature 039 --stage implement` PASSED. Secret scan (`gitleaks detect --config .gitleaks.toml`): `not run`, refused by this session's permissions; a person runs it.
+- Full `npm test` (once, WVR-E2E-01): **failed**, 6 tests failed of 1,603 in the vitest summary (log `.local/f039-npm-test.log`). Re-running the failed files alone (`.local/f039-rerun.log`): `ai-capture-pack-safety`, `trust-facts`, `access-probe-*`, `record-store-fault-throttled`, `record-store-f014-faults`, `f039-seed-routing` and `f039-start` passed (load timeouts or ordering in the full run; **Inferred**). Four files still fail on their own, so they are real failures:
+  - `tests/unit/f009-pack.test.ts` (2 tests): the in-memory build of F-009's change records and engine scenario files is not byte for byte the committed files. `npm run generate` leaves `git status` clean, so the committed seeds match the generator; the difference is in the test's own build path (`builtDirectoryPack()` in `tests/helpers/directory-build.ts`). Cause **not found**: the diagnostic script was refused by permissions.
+  - `tests/system/relationship-budgets.test.ts` (3): `listNeedsAttention` makes 94 store calls against a budget of 62; the holder's register list adds 12 against 3.
+  - `tests/system/document-store-calls.test.ts` (1): a role filter makes 34 store calls against a budget of 25.
+  - `tests/contract/record-store-interactions.test.ts` (2): `sim_mck_05` bad data and duplicate.
+  The call counts rose with the data, and F-039 added 4,213 − 4,113 = 100 pack records, so the pack raise (T061) is the likely cause. **Inferred**, not shown: I did not run these four files on the base.
+- Decision for a person: whether the four files above are F-039's to fix (a budget or fixture change in earlier features' tests) or are already failing on the base. I did not weaken any test. The brief says to stop for a decision that changes a public interface of another feature; raising a budget does.
+
 ## Verification fix attempt (fix-failures)
 
 - Fixed: type error TS2345 at `tests/system/record-cursor.test.ts` line 89. `userSeesRecord` takes a `SeededHubUserEntry`, which requires `simulated: true`. The test's `keptUser` was built from a `SeededUser`, which lacks it. I added `simulated: true as const` to the test object. `npm run type-check` now passes (Observed).
 - Not fixed: `tests/system/record-cursor.test.ts` still cannot start. `startSystem` stops with "The seed GEN-035 has no review record yet". A person must write `governance/approvals/004-sign-in-with-entra/directory-review-GEN-035.yaml`. That path is human-owned, so I did not touch it. The uncommitted `data/synthetic/**` changes probably introduced GEN-035. This needs a human decision.
+
+## Continuation round (2026-12-18, after the review records existed)
+
+- Superseded: the GEN-035 and GEN-009-R25 review records now exist, so the started system starts.
+- Fixed (Observed): `tests/unit/f009-pack.test.ts` failed because `data/synthetic/config/directory-changes.json` still said `reviewRecordId` `GEN-009-R24`. An empty-log build (the test's) uses that value, while the committed seeds are `GEN-009-R25`. Earlier pack raises moved it with the pack (R22, R23, R24). Set to `GEN-009-R25`; `npm run generate` leaves the committed files unchanged; the file passes (25 tests).
+- T062 (Observed, ticked): `npx vitest run f039 --no-file-parallelism`: 268 of 268 tests passed. `tests/unit` and `tests/integration` `con-19*`, `con-20*`, `con-21*` (the T-FLT, T-EXO, T-DCF, T-LOC, T-MCK-07, T-CALLER-03 and T-MODE-02 ids sit there): 8 files passed. `check_residency.py`, `check_graph_scopes.py` and `check_traceability.py --feature 039 --stage implement` PASSED. NFR-INT-11 is a review item (no simulated result is cited as access evidence); NFR-INT-12 is out of scope. Not run: the sandbox rows T-SBX-01 to 03, which a person runs.
+- T063, T066 (NOT ticked). `npm run type-check` and `npm run lint` pass. Secret scan: `not run` (refused by permissions). Full `npm test` still has failures, re-run alone:
+  - `record-store-interactions`: passes alone (the earlier failure was a load timeout).
+  - `relationship-budgets`: `listNeedsAttention` makes 94 (Home row) and 87 (full list, varied between runs) store calls against 62. Still failing alone.
+  - `document-store-calls`: the role filter makes 34 against 25. Still failing alone.
+  - F-039 changed `sys-006` (the records seed) only in `packVersion` and added no code on the records path, so the earlier guess that the 100 added pack records raised the counts is not supported (Observed in the diff). I could not run these two files on the base (a base checkout was refused), so whether they fail there is not shown. I did not raise a budget or weaken a test; raising a budget changes another feature's contract, so a person decides.
+- Run noise: `test-results/interaction-store-calls.json` and `test-results/register-duplicate-timing.json` are rewritten by test runs; a person may restore them (`git checkout`, refused to me by permissions).
+
+## Last round (2026-12-18, run F-039 continuation)
+
+- Observed: re-ran `tests/system/relationship-budgets.test.ts` and `tests/system/document-store-calls.test.ts` alone. 4 tests still fail: `listNeedsAttention` makes 94 store calls against 62 (Home row and full list), the holder's register list times out at 5,000 ms, and the document role filter exceeds its budget of 25.
+- Observed: the diff against `chore/sdd-factory-setup` outside F-039's own files touches no code on the records or relationship path. `packages/access-model/logged-read.ts` only exports `isRingFenced`, and `services/bff/src/server.ts` adds routes and a caller-application check. The seeds change only in `packVersion`. This does not show the cause.
+- Not done: running the same two files on the base. Extracting the base into a scratch folder was refused by this session's permissions, so whether they fail there is not shown.
+- T063 and T066 stay unticked. No test was weakened and no budget was raised, because a budget belongs to an earlier feature's contract. A person decides whether the two files fail on the base. The secret scan is `not run` and a person runs it.
+
+## Fix-failures round (2026-12-18)
+- Observed: `.sdd-verify/verify.log` has no failure summary and ends mid-run, so the full `vitest run` was probably cut off. Lint and type check printed no errors.
+- Observed: `npx vitest run --changed main` finds no test files. Re-running the two files above alone gives the same 4 failures (`listNeedsAttention` 94 calls against 62, the register-list holder budget, the document role filter).
+- Not changed: the budgets belong to earlier features' contracts, so raising or skipping them is a design decision for a person.
