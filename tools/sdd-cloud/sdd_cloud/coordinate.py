@@ -28,6 +28,7 @@ from pathlib import Path
 
 import yaml
 
+from sdd_cloud.agent_context import feature_waves, named_by_dlg001
 from sdd_cloud.backends.base import AlreadyExists, NotFound
 from sdd_cloud.credentials import keep_only, mode_in
 from sdd_cloud.events import publish
@@ -47,13 +48,20 @@ ANSWER_LINES_KEPT = 20   # of an answer that is not a draft, for the owner to re
 
 
 def coordination_features(repo: Path, config) -> list[str]:
-    """The features open to coordination: those the delegation record names (spec FR-49, FR-53).
-    None when coordination is off or no record is set."""
+    """The features open to coordination: those the delegation record names, by feature or by wave
+    (spec FR-49, FR-53; Q18: B). None when coordination is off, no record is set, or the record does
+    not exist yet: a new repository names it before its intake drafts it (T140)."""
     settings = config.coordination
     if settings.get("mode") == "off" or not settings.get("features_from"):
         return []
-    record = yaml.safe_load((repo / settings["features_from"]).read_text()) or {}
-    return [str(feature) for feature in record.get("features_named") or []]
+    path = Path(repo) / settings["features_from"]
+    if not path.is_file():
+        return []
+    record = yaml.safe_load(path.read_text()) or {}
+    named = [str(feature) for feature in record.get("features_named") or []]
+    waves = feature_waves(Path(repo) / config.manifest)
+    return named + [feature for feature, wave in waves.items()
+                    if feature not in named and named_by_dlg001(record, feature, wave)]
 
 
 def waiting_gate(store, lease_data: dict) -> str | None:

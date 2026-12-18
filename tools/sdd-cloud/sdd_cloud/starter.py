@@ -34,7 +34,7 @@ import yaml
 
 from sdd_cloud.actions import (CONSTITUTION_ID, REPLAN_PREFIX, ActionRefused, choose_action, constitution_choice,
                                replan_choice)
-from sdd_cloud.agent_context import COORDINATOR, delegation_text, load_sdd_governed
+from sdd_cloud.agent_context import COORDINATOR, delegation_text, load_sdd_governed, named_by_dlg001
 from sdd_cloud.backends.base import AlreadyExists, GenerationMismatch, NotFound
 from sdd_cloud.cli import new_run_id, upload_run_inputs
 from sdd_cloud.cloud_status import SnapshotStale, rebuild_base, status_rows
@@ -201,7 +201,7 @@ def refusal(store, row: dict, config, record: dict, names_nothing: str | None) -
         return f"its wave {wave} is not in auto_start.waves."
     if names_nothing:
         return names_nothing
-    if feature_id not in (record.get("features_named") or []) and wave not in (record.get("waves_named") or []):
+    if not named_by_dlg001(record, feature_id, wave):
         return f"DLG-001 does not name {feature_id} or its wave {wave}."
     if on_hold(store, feature_id):   # spec FR-52
         return f"it is on hold (allow it with: sdd-cloud release {feature_id})."

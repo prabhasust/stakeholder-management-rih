@@ -528,7 +528,7 @@ def decide(repo: Path, feature_id: str, verdict: str, gate: str, config: CloudCo
     if accept_blocking and verdict != "approve":
         raise CliRefusal("--accept-blocking is for an approval only")
     if in_agent_session(environ):
-        refusal = delegation_refusal(repo, driver, feature_id, gate, by)
+        refusal = delegation_refusal(repo, driver, feature_id, gate, by, manifest=repo / config.manifest)
         if refusal:
             raise CliRefusal(refusal)
         if accept_blocking and not message:   # DLG-001: "after recording a written decision for each"
