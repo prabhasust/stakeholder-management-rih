@@ -7,9 +7,10 @@ Then the intent travels with the base branch as a bundle and a manifest, under a
 and a light `intake` run is queued. The job's half (the drafts) is T125.
 """
 import json
+import random
 import re
-import secrets
 import shutil
+import string
 import subprocess
 
 import pytest
@@ -37,8 +38,12 @@ def write_intent(tmp_path, text=INTENT):
 
 
 def fake_secret_line():
-    """A line gitleaks' default generic-api-key rule finds: a key name and a random value."""
-    return f'api_key = "{secrets.token_urlsafe(24)}"\n'
+    """A line gitleaks' default generic-api-key rule finds: a key name and a value made when the test
+    runs, so no secret-like text sits in this file. The value is the same each run: a random one is
+    missed about 1 time in 50, when it happens to contain one of the rule's stopwords (Observed,
+    18 Dec 2026, gitleaks 8.30.1)."""
+    value = "".join(random.Random(125).choices(string.ascii_letters + string.digits, k=32))
+    return f'api_key = "{value}"\n'
 
 
 def sent_nothing(store):
