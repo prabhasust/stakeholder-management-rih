@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 108 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106), then a follow-up to T053 (T107), then a test fix (T108). T059 to T074 were added after the first draft; they sit in their
+**Size:** 109 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106), then a follow-up to T053 (T107), then two test fixes after the base moved (T108, T109). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -222,9 +222,10 @@ T053 left one known limit; the owner asked on 16 Dec 2026 for it to be fixed.
 
 - [x] T107 [FR-50, FR-53] Delegated mode reads the approval records folder and the constitution draft path from the driver's governance library (`sdd_governed.APPROVALS`, `DRAFT`), as T103 does for DLG-001, instead of keeping its own copies. — `sdd_cloud/delegated.py` — verified by: tests (a driver with other values; the end-to-end approval test reaches the new line)
 
-## Test fix (T108)
+## Test fixes after the base moved (T108, T109)
 
 - [x] T108 [FR-13] The fake bucket accepts the upload timeout that commit `5743f84540` gave `put_file` (600 s), as the real library does; a new test checks that a file upload gets 600 s. Found by the owner's T019 run on 18 Dec 2026. — `tests/fake_gcs.py`, `tests/test_gcp_contract.py` — verified by: tests
+- [x] T109 [FR-50] The DLG-001 proposal test asks whether the base already has the proposal (the record has `cloud_job_approvals` and `sdd_cloud`), as T104's proposal tests do. The owner applied it on 10 Dec 2026 and extended the expiry on 16 Dec, so the patch text matches neither forward nor in reverse. — `tests/test_dlg001_proposal.py` — verified by: tests
 
 | Requirement | Tasks |
 |---|---|
@@ -236,7 +237,7 @@ T053 left one known limit; the owner asked on 16 Dec 2026 for it to be fixed.
 | FR-57, FR-58 (run environment and browser, laptop-only scripts) | T004, T009, T010, T020, T021, T022, T061, T062, T071, T072 |
 | FR-36 to FR-45 (scheduling, monitoring) | T037, T038, T041 to T047 |
 | FR-56 (`run --ready`) | T059, T060 |
-| FR-46 to FR-52 (coordination) | T031 to T034, T048 to T052, T107 |
+| FR-46 to FR-52 (coordination) | T031 to T034, T048 to T052, T107, T109 |
 | FR-53 to FR-55 (portability) | T001, T002, T011, T012, T013, T014, T053, T054, T107 |
 | NFR-01 to NFR-05 (security, residency) | T004, T008, T013, T027, T028, T035, T056, T058, T063, T064 |
 | FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080, T096 to T101, T106 |
