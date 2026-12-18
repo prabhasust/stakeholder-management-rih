@@ -40,16 +40,27 @@ class SnapshotStale(RuntimeError):
 
 def cloud_status(store, work: Path, config, driver: Path | None = None) -> list[dict]:
     """The rows of `sdd status --json`, worked out from the bucket in the empty folder `work`."""
+    repo = rebuild_base(store, work)
+    return status_rows(store, repo, config, work, driver)
+
+
+def rebuild_base(store, work: Path) -> Path:
+    """Steps 1 and 2: the newest base, with the laptop's driver state unpacked into it, in `work`.
+    The starter reads sdd-cloud.yaml from it before it works out the status (starter.py)."""
     work = Path(work)
     base, snapshot = read_json(store, BASE_LATEST_KEY), read_json(store, STATE_LATEST_KEY)
     check_snapshot_goes_with_base(base, snapshot)
     repo = restore_base(store, work, base)
     store.get_file(snapshot["snapshot"], work / "state.tar.gz")
     unpack_driver_state(work / "state.tar.gz", repo)
+    return repo
 
+
+def status_rows(store, repo: Path, config, work: Path, driver: Path | None = None) -> list[dict]:
+    """Steps 3 and 4, in the repository rebuild_base made."""
     leases = {lease.data["feature"]: lease.data for lease in all_leases(store)}
     laid = {feature_id for feature_id, lease in leases.items()
-            if lease["state"] == "held" and lay_outputs(store, repo, config, feature_id, lease["run_id"], work)}
+            if lease["state"] == "held" and lay_outputs(store, repo, config, feature_id, lease["run_id"], Path(work))}
     rows = driver_rows(repo, config, Path(driver) if driver else repo / config.driver)
     for row in rows:
         lease = leases.get(row["id"])

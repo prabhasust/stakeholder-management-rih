@@ -17,7 +17,8 @@ from sdd_cloud.agent_context import COORDINATOR
 from sdd_cloud.backends.base import NotFound
 from sdd_cloud.dispatch import STEP_JOBS, count_running, queue_entries
 from sdd_cloud.events import read_events
-from sdd_cloud.layout import draft_key, draft_request_key, input_folder, progress_key, result_key
+from sdd_cloud.layout import (STARTER_REPORT_KEY, draft_key, draft_request_key, input_folder, progress_key,
+                              result_key)
 from sdd_cloud.coordinate import decide_command, draft_decision
 from sdd_cloud.lease import read_lease
 from sdd_cloud.nightly import latest_nightly, result_word
@@ -44,7 +45,7 @@ def status_data(store, runner, slots: dict, now: dt.datetime | None = None, jobs
     for row in rows:
         del row["rank"]   # only the order shows it
     return {"features": rows, "slots": slots_in_use(runner, leases, slots, jobs), "nightly": latest_nightly(store),
-            "at": now.isoformat(timespec="seconds")}
+            "auto_start": read_json(store, STARTER_REPORT_KEY), "at": now.isoformat(timespec="seconds")}
 
 
 def all_leases(store) -> list:
@@ -147,6 +148,11 @@ def status_text(data: dict) -> str:
                  f"total {slots['total']['in_use']}/{slots['total']['limit']}")
     if nightly and nightly["clean"]:
         lines.append(f"nightly: {result_word(nightly)} on {nightly['commit'][:12]} at {nightly['finished_at']}")
+    starter = data.get("auto_start")
+    if starter:   # phase 6, FR-72: what the newest starter pass started, and why not the rest
+        lines.append(f"auto-start at {starter['at']}: {len(starter['started'])} started, "
+                     f"{len(starter['not_started'])} not started")
+        lines += [f"  {line}" for line in starter["started"] + starter["not_started"]]
     return "\n".join(lines)
 
 

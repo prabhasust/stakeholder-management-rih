@@ -52,6 +52,7 @@ stage_classes:
     - "retry:pr-ready"
     - "retry:review-pr"              # the pr review runs the full test suite once
   light:
+    - constitution                   # phase 6, FR-68: the C-0 run the starter queues (T118)
     - specify
     - plan
     - tasks
