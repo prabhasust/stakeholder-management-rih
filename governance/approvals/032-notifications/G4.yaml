@@ -2,11 +2,11 @@ gate: G4
 feature: 032-notifications
 decision: approved
 approver: "Prabhakaran"
-approver_github: "prabhasust"
+approver_github: "claude-coordinator"
 role: tech-lead
 date: "2026-12-18"
 conditions: []
 artifacts:
   - path: specs/032-notifications/tasks.md
-    sha256: "28e17680b3f1dd1cb93c11166e3f14a55b2ee0c3213e69703763eb3a9056fda8"
-notes: "<your comment>"
+    sha256: "41ef078548675839ca7abeb7ad40dfbde59ad0278a67c29f24cc7cf894584c7c"
+notes: "F-032 convergence gate, round 1: approved by claude-coordinator under DLG-001 (names F-032). Build the open tasks in round 2.\n\n- 118 open tasks: the 112 approved at G4 by the product owner (18 Dec, 128 tasks accepted with --accept-blocking) that round 1 did not finish, plus 6 added by converge. Each added task is within approved scope or is clean-up:\n  - T129 adds the two notification tables to the record-store contract. This is CR-F032-01, approved at G3.\n  - T130 adds outcome_unknown to F-012's FailureCategory and its contract. This is CR-F032-08, approved at G3 (DEC-F032-16).\n  - T131: the record-cursor.test.ts fix is now on the base (7ceccb8984, the same one line). Take the base's version when the base is next merged, and do not keep your own edit.\n  - T132: restore test-results/register-duplicate-timing.json to the base version, and commit nothing under test-results/.\n  - T133: plan documents are brought into line with T015 and T016 (camel-case wording keys; an unreadable reminderTimes gives no reminder). List them for re-approval at G5.\n  - T134 records the textCheck field on SettingDefinition and the new access-model exports as a change request, for the owner to decide at G5. Disclosing an unplanned interface change is required, not optional.\n- Note for the next merge: CR-F032-01 claims record-store rules RS-45 to RS-49. F-031 holds RS-45 and RS-46 on its branch, so the second feature to merge renumbers.\n- Order: build the remaining G4 tasks in task order, test first. Do not run the full npm test; the coordinator runs the gate suite at the pr gate.\n\nTest values: no credential-like values anywhere. Use obvious fakes such as \"test-token-not-a-secret\"."
