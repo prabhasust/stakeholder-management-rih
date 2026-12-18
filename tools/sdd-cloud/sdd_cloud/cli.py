@@ -29,7 +29,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 from sdd_cloud.actions import ActionRefused, choose_action, intake_choice, ready_features, row_for
-from sdd_cloud.agent_context import delegation_refusal, in_agent_session
+from sdd_cloud.agent_context import delegation_refusal, in_agent_session, load_sdd_governed
 from sdd_cloud.audit_trail import AuditReadError, log_owner_event, merged_audit
 from sdd_cloud.backends import open_runner
 from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
@@ -45,7 +45,7 @@ from sdd_cloud.cloud_logs import LogsRefused, logs, read_with_gcloud
 from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix, dispatch_settings_key,
                               feature_branch, input_folder, local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
-from sdd_cloud.intake import INTENT_NAME, intent_problems, new_intake_id
+from sdd_cloud.intake import INTAKE_PREFIX, INTENT_NAME, intent_problems, new_intake_id, pull_report
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import (break_lease, cancel_run, copy_missing_leases, give_back_to_laptop, hold,
                                       lift_hold, on_hold)
@@ -357,6 +357,9 @@ def bring_back(repo: Path, feature_id: str, config: CloudConfig, store, driver: 
     give_back_to_laptop(repo, feature_id)
     if lease is not None:   # none after a lease break
         release_lease(store, lease)
+    if feature_id.startswith(INTAKE_PREFIX):   # phase 6, FR-67: the driver has no row for an intake
+        return pull_report(feature_id, outputs.get("result_text", "not recorded"), feature.worktree, repo, config,
+                           load_sdd_governed(driver))
     row = row_for(driver_status(repo, config, driver), feature_id)
     # Printed only: the review pack already states the environment, and pull never edits a pack (R17).
     environment = outputs.get("run_environment", {})
