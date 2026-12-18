@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 107 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106), then a follow-up to T053 (T107). T059 to T074 were added after the first draft; they sit in their
+**Size:** 108 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106), then a follow-up to T053 (T107), then a test fix (T108). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -222,11 +222,15 @@ T053 left one known limit; the owner asked on 16 Dec 2026 for it to be fixed.
 
 - [x] T107 [FR-50, FR-53] Delegated mode reads the approval records folder and the constitution draft path from the driver's governance library (`sdd_governed.APPROVALS`, `DRAFT`), as T103 does for DLG-001, instead of keeping its own copies. — `sdd_cloud/delegated.py` — verified by: tests (a driver with other values; the end-to-end approval test reaches the new line)
 
+## Test fix (T108)
+
+- [x] T108 [FR-13] The fake bucket accepts the upload timeout that commit `5743f84540` gave `put_file` (600 s), as the real library does; a new test checks that a file upload gets 600 s. Found by the owner's T019 run on 18 Dec 2026. — `tests/fake_gcs.py`, `tests/test_gcp_contract.py` — verified by: tests
+
 | Requirement | Tasks |
 |---|---|
 | FR-01 to FR-05 (image) | T004, T019, T067, T068, T073, T074 |
 | FR-06 to FR-12 (Terraform) | T008, T013, T014, T035, T046, T049, T055, T063, T064, T069, T070 |
-| FR-13 to FR-22 (transport and state) | T003, T005, T006, T007, T009, T010, T017, T018, T033, T034 |
+| FR-13 to FR-22 (transport and state) | T003, T005, T006, T007, T009, T010, T017, T018, T033, T034, T108 |
 | FR-23 to FR-26 (lease) | T009 to T012, T029, T030, T033, T034 |
 | FR-27 to FR-35 (job) | T015 to T018, T021 to T028, T039 to T041, T065, T066 |
 | FR-57, FR-58 (run environment and browser, laptop-only scripts) | T004, T009, T010, T020, T021, T022, T061, T062, T071, T072 |
