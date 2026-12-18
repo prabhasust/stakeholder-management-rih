@@ -28,8 +28,14 @@ and stops at the replan gate. The resume after either gate, or after a feature's
 T127), runs the driver's `finish`, as the workflow's last step does, and ends the run.
 
 Like the real workflow, it writes the review pack through the driver's `gate` command when
-SDD_STUB_DRIVER names the driver. Every file it writes has fixed content, so two runs of the same
+SDD_STUB_DRIVER names the driver. When that command passes the gate (exit 0: approved, approved by
+the driver's own policy, or nothing to approve), the run carries on to the next step, as the real
+engine does (tasks T133): a replanning run with nothing to amend ends, and a build round that ticked
+every task goes on to the pr gate. Every file it writes has fixed content, so two runs of the same
 stage give the same tree.
+
+The tasks stage writes one task and an analysis report, which the driver's tasks gate needs, and
+the build round ticks the task (tasks T133).
 """
 import json
 import os
@@ -59,6 +65,13 @@ ONE_GATE_WORKFLOWS = {
 # The gates after which the workflow's only step left is `finish` (workflows/sdd-feature-governed.yml
 # ends gate-pr, finish).
 LAST_GATES = {gate for _, gate in ONE_GATE_WORKFLOWS.values()} | {"gate-pr"}
+# Files a stage writes besides its artifact: the tasks stage's task and analysis report, and the
+# build round's ticked task (tasks T133).
+ALSO_WRITES = {
+    "tasks.md": {"tasks.md": "# Probe feature tasks\n\n- [ ] T001 A synthetic task.\n",
+                 "analysis.md": "# Probe feature analysis\n\nNo findings.\n"},
+    "notes.md": {"tasks.md": "# Probe feature tasks\n\n- [x] T001 A synthetic task.\n"},
+}
 
 
 def write_run_state(step, redo=None, status="failed"):
@@ -119,10 +132,12 @@ def run_agent_command():
 
 
 def write_gate_pack(step):
+    """The driver's `gate` for this step. True when it passed the gate, so the run carries on."""
     driver = os.environ.get("SDD_STUB_DRIVER")
-    if driver:
-        subprocess.run([sys.executable, driver, "gate", os.environ["SDD_FEATURE_ID"], step[len("gate-"):],
-                        "--manual", MANUAL_GATES], check=False)
+    if not driver:
+        return False
+    return subprocess.run([sys.executable, driver, "gate", os.environ["SDD_FEATURE_ID"], step[len("gate-"):],
+                           "--manual", MANUAL_GATES], check=False).returncode == 0
 
 
 def start_one_gate(files, gate):
@@ -131,7 +146,8 @@ def start_one_gate(files, gate):
         Path(name).parent.mkdir(parents=True, exist_ok=True)
         Path(name).write_text(text)
     write_run_state(gate)
-    write_gate_pack(gate)
+    if write_gate_pack(gate):   # the driver's own policy approved it: the workflow ends
+        finish_run()
 
 
 def finish_run():
@@ -165,12 +181,15 @@ def resume():
         write_run_state(next_step[len("gate-"):], redo=[artifact, next_step])   # e.g. failed at "plan"
         sys.exit(os.environ.get("SDD_STUB_FAILURE_TEXT") or "stub specify: the step failed (SDD_STUB_FAILURES)")
     Path(FEATURE_DIR, artifact).write_text(f"# Probe feature {artifact}\n\nSynthetic content.\n")
+    for name, written in ALSO_WRITES.get(artifact, {}).items():
+        Path(FEATURE_DIR, name).write_text(written)
     echo_credential()
     copy_extra_files()
     run_agent_command()
     pause_mid_step(next_step[len("gate-"):])
     write_run_state(next_step)
-    write_gate_pack(next_step)
+    if write_gate_pack(next_step):   # the gate passed: on to the next stage
+        resume()
 
 
 if __name__ == "__main__":
