@@ -19,6 +19,8 @@ CONSTITUTION_STAGE = "constitution"
 # Phase 6, FR-69: a replanning run is R-<feature> (tools/sdd.py), and its stage.
 REPLAN_PREFIX = "R-"
 REPLAN_STAGE = "replan"
+# Phase 6, FR-64: the stage of an intake run, I-<id> (intake.py).
+INTAKE_STAGE = "intake"
 
 # The stage the driver runs after a person approves each gate, in the order of the steps in
 # workflows/sdd-feature-governed.yml, sdd-constitution.yml and sdd-replan.yml. After the
@@ -104,6 +106,12 @@ def replan_choice(config: CloudConfig) -> Choice:
     """A replanning run that `land` left ready (driver change DR1), which the starter queues
     (starter.py). The driver starts it with `sdd replan F-NNN`, and it stops at the replan gate."""
     return Choice(action="replan", stage=REPLAN_STAGE, stage_class=class_of(REPLAN_STAGE, config))
+
+
+def intake_choice(config: CloudConfig) -> Choice:
+    """An intake run, which `sdd-cloud intake` queues (cli.py). It runs no driver stage: the job
+    drafts the baseline from the intent (T125)."""
+    return Choice(action="intake", stage=INTAKE_STAGE, stage_class=class_of(INTAKE_STAGE, config))
 
 
 def driver_arguments(action: str, feature_id: str) -> list[str]:
