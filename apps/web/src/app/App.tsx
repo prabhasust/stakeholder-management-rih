@@ -20,6 +20,7 @@ import { ActivitySessionProvider } from "../features/activity/activity-session-p
 import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
 import { DocumentSessionProvider } from "../features/documents/document-session-provider";
 import { MigrationSessionProvider } from "../features/migration/migration-session-provider";
+import { IssueSessionProvider } from "../features/issues/issues-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { AccountabilitySessionProvider } from "../features/accountability/accountability-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
@@ -107,6 +108,8 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
         <TimelineSessionProvider client={timeline}>
           <InteractionSessionProvider client={interactions}>
             <RiskSessionProvider signIn={riskSignIn}>
+              {/* F-022: the issue and message library screens sign in the same way; their client is built when one is opened. */}
+              <IssueSessionProvider signIn={riskSignIn}>
               {/* F-025: the relationship screens sign in the same way; their client is built when one of them is opened. */}
               <RelationshipSessionProvider signIn={riskSignIn}>
                 <CaptureSignInProvider signIn={captureSignIn}>
@@ -130,6 +133,7 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
                   </CommitmentSessionProvider>
                 </CaptureSignInProvider>
               </RelationshipSessionProvider>
+              </IssueSessionProvider>
             </RiskSessionProvider>
           </InteractionSessionProvider>
         </TimelineSessionProvider>

@@ -19,7 +19,7 @@ import { BFF_DOOR, entryDetailOf, logRefusal } from "./refusal-log";
 import type { EventRecord } from "./security-events";
 
 /** The log action of each access-model action (data-model section 1). */
-const LOG_ACTION = { view: "read", create: "create", edit: "edit", approve: "approve", export: "export", delete: "archive" } as const;
+export const LOG_ACTION = { view: "read", create: "create", edit: "edit", approve: "approve", export: "export", delete: "archive" } as const;
 
 /** The operations that only read. A role that may not view what they ask for gets the missing-record reply. */
 const READ_OPERATIONS = new Set(["read", "list", "search", "changesSince", "readChangeHistory", "export"]);
@@ -37,8 +37,11 @@ function isGeneralReply(rows: readonly ReturnedRow[]): boolean {
  */
 function categoryOf(operation: string, decision: Decision): SharedErrorCategory {
   if (decision.allowed || decision.reason === "no_role") return "not_allowed";
-  const notVisible = decision.reason === "out_of_scope" || decision.reason === "below_clearance" || decision.reason === "not_found";
-  return notVisible || READ_OPERATIONS.has(operation) ? "not_found" : "not_allowed";
+  // F-022: a record outside the audience is as missing as one out of scope; a change blocked by an open version is a business
+  // refusal (category `refused`, reason `change_in_progress`; see refuseLogged), not a missing right.
+  const notVisible = decision.reason === "out_of_scope" || decision.reason === "below_clearance" || decision.reason === "not_found"
+    || decision.reason === "draft_audience";
+  return decision.reason === "change_in_progress" ? "refused" : notVisible || READ_OPERATIONS.has(operation) ? "not_found" : "not_allowed";
 }
 
 /** The rows one read or export returns, after masking, and what the entry needs to know about them. */
@@ -423,6 +426,39 @@ export async function refuse(
   return refuseLogged(request, operation, LOG_ACTION[action], table, decision, id);
 }
 
+// ----- F-022 CR-F022-01 I: the three store actions are logged as the scope change is -----
+
+/** The detail key only the store sets, on the entry of an accepted action (`data-model.md` section 1.7). */
+const STORE_SET_DETAIL_KEY = "positionEvent";
+
+/** Whether a LogDetail carries the key the store sets; the store refuses such a call, and the hub never sends one. */
+export function refusesStoreSetKey(detail: string): boolean {
+  return detail.split(";").some((pair) => pair.slice(0, pair.indexOf("=")) === STORE_SET_DETAIL_KEY);
+}
+
+/** The LogDetail the hub passes to an action: its door and the request id, and the administrator role when one is held. */
+export function positionActionDetailOf(door: string, requestId: string, adminRole?: "hub_administrator" | "support_admin"): string {
+  return entryDetailOf(requestId, adminRole, door);
+}
+
+/** The categories after which the store wrote its own entry, or may have, so the hub writes none: a refusal, or an unknown outcome. */
+const STORE_LOGGED: readonly SharedErrorCategory[] = ["log_unavailable", "timeout", "throttled", "refused", "not_allowed", "forbidden", "not_found"];
+
+/**
+ * An action the store did not make for a reason of the backend's side (a stale version, a bad reply, the store down) gets a
+ * `failed` entry, so the log never lacks a change that was tried (SC-009). The hub writes no `allowed` entry of its own: the
+ * store writes that one, inside the action's step.
+ */
+export async function logPositionActionFailure(
+  request: AccessRequest, action: "read" | "edit" | "approve", category: SharedErrorCategory, storeTable: string, id: string, detail: string,
+): Promise<void> {
+  if (STORE_LOGGED.includes(category)) return;
+  await request.dependencies.accessLog.write({
+    caller: { objectId: request.caller.objectId }, requestId: request.caller.requestId, action, outcome: "failed",
+    receipt: "action", recordTable: storeTable, recordIds: [id], recordCount: 1, detail,
+  });
+}
+
 /** As refuse, for a log action that is not one of the access-model actions (the scope change). */
 export async function refuseLogged(
   request: AccessRequest, operation: string, logAction: NonNullable<AccessLogEntryRow["action"]>, table: string | undefined,
@@ -436,5 +472,6 @@ export async function refuseLogged(
     adminRole: adminRoleOf(request.user),
   });
   // A refusal that cannot be logged is still a refusal, but the caller is told the log is down (FR-017).
-  return failure(operation, logged ? categoryOf(operation, decision) : "log_unavailable");
+  if (!logged) return failure(operation, "log_unavailable");
+  return failure(operation, categoryOf(operation, decision), undefined, decision.reason === "change_in_progress" ? "change_in_progress" : undefined);
 }

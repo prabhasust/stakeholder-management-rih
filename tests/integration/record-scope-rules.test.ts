@@ -12,6 +12,7 @@ const EXECUTIVE = "SEED-USER-004";
 const NETWORK_USER = "SEED-USER-001";
 const RETAIL_USER = "SEED-USER-003";
 const NO_SCOPE_USER = "SEED-USER-006";
+// F-022 (RS-39): a version is created without its authors; the store sets them from the caller.
 let harness: ConnectorHarness;
 beforeAll(async () => { harness = await startConnectorHarness(); });
 afterAll(async () => { await harness.close(); });

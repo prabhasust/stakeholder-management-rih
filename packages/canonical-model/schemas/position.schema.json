@@ -9,12 +9,15 @@
   "x-required-on-create": ["title", "scope", "sensitivity", "responsiblePerson"],
   "properties": {
     "title": { "type": "string", "maxLength": 200, "x-data-class": "general" },
-    "positionType": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "positionType": { "type": "string", "enum": ["position-statement", "key-message", "template", "question-handling-note"], "x-data-class": "general" },
     "issue": { "type": "string", "format": "uuid", "x-data-class": "general" },
     "currentApprovedVersion": { "type": "string", "format": "uuid", "x-data-class": "general" },
-    "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "status": { "type": "string", "enum": ["never-approved", "approved", "retired"], "x-data-class": "general" },
     "approver": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
     "nextReviewDate": { "type": "string", "format": "date", "x-data-class": "general" },
+    "audience": { "type": "array", "items": { "type": "string", "format": "uuid" }, "maxItems": 50, "x-data-class": "general-personal" },
+    "retiredBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "retiredOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
     "lastRecertifiedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
     "steward": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }
   }

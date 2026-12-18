@@ -4,7 +4,7 @@
 // every request is decided again on the server (FR-003). A user whose groups give no role is refused 403, and the
 // refusal is logged by the service identity like every other (AM-01, AM-13).
 import type { ServerResponse } from "node:http";
-import type { AccessLogListPort, AiLogWriterCallContext, AiLogWriterPort, CountCell, CountQuery, RegisterStorePort, ScopeChangePort, UsageMark } from "../../../../connectors/record-store/port";
+import type { AccessLogListPort, AiLogWriterCallContext, AiLogWriterPort, CountCell, CountQuery, PositionStorePort, RegisterStorePort, ScopeChangePort, UsageMark } from "../../../../connectors/record-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import { accessOf, areasFor, type AllowedAreas } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
@@ -51,6 +51,11 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * register doors that need them answer 503 (fail closed, CR-F014-01).
    */
   registerStore?: RegisterStorePort;
+  /**
+   * F-022: CON-08's three position actions, called as the signed-in user. Absent, a door that needs one (the check for a
+   * version the caller cannot see) answers 503 (fail closed).
+   */
+  positionStore?: PositionStorePort;
   /**
    * F-016: the mail and document gateways "View source" and the source chooser read through, as the signed-in user.
    * Absent, those doors answer 503 (fail closed).

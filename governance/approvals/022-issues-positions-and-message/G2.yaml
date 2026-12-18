@@ -1,0 +1,12 @@
+gate: G2
+feature: 022-issues-positions-and-message
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: product owner
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/022-issues-positions-and-message/spec.md
+    sha256: "a09a91dedfbfdc4e9550de26e92871979bafeef0e30691ad22d8dbe236fe2b78"
+notes: "G2 approved: coordinator choices 1-18 confirmed (f022-spec-for-owner.md); OI-F022-01 open; pass 3 worth-fixing items carried to plan. --allow-open: the only match is spec.md line 43, a sentence saying no marker is left; no open question."

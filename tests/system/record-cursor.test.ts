@@ -5,9 +5,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RecordStoreConnector } from "../../connectors/record-store/record-store-connector";
 import { DEFAULT_CONNECTOR_SETTINGS } from "../../connectors/record-store/settings";
+import { userSeesRecord } from "../../data/synthetic/access-answer-key";
 import { resolveSeededUserId, seededUsers } from "../../data/synthetic/seeded-users";
 import { pageIds, userWithMostRecords } from "../helpers/framework-key";
 import { listDoor, recordDoor, searchDoor, type RecordView } from "../helpers/record-doors";
+import { seedRow } from "../support/seed-rows";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 
 let system: StartedSystem;
@@ -77,7 +79,18 @@ describe("TS-10 edge case: records that change between pages", () => {
       expect(new Set(secondIds).size).toBe(secondIds.length);
       // Every record on page 2 is one the user may still open now; one that moved out of reach is not there.
       for (const id of secondIds) expect((await recordDoor(system, token, "issue", id, ["title"])).status, id).toBe(200);
-      const movedAway = pageIds(entry, 2).filter((id) => !secondIds.includes(id));
+      // DEC-F022-15: the ids that must answer 404 are chosen by scope (records outside the user's kept scope), never by
+      // page position. F-022's issues sort into page 1 and move the offset cursor's page boundary (OI-F022-CURSOR), so
+      // "was on page 2" no longer means "moved out of reach". No access code changed.
+      // A scope such as "hub-wide" is not a plain scope name, so the answer key's own rule decides what the kept scope still reaches.
+      const keptUser = { ...user, scopes: kept };
+      const movedAway = entry.visible.map((row) => row.id).filter((id) => {
+        const row = seedRow(id);
+        return row !== undefined && !userSeesRecord(keptUser, row.entitySet, String(row.record.scope), row.record.sensitivity as "general" | "sensitive" | "restricted");
+      });
+      // Ten are opened: the door allows a limited number of requests a minute, and ten show the rule for every scope kind.
+      movedAway.splice(10);
+      expect(movedAway.length, "some record lies outside the kept scope").toBeGreaterThan(0);
       for (const id of movedAway) expect((await recordDoor(system, token, "issue", id, ["title"])).status, id).toBe(404);
     } finally {
       system.records.reset();

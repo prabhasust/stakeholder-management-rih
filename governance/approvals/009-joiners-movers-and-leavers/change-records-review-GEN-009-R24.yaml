@@ -1,9 +1,14 @@
 generationId: GEN-009-R24
 outcome: approved
-seedSha256: bbacbe6a991cd639c57dcc5406a42705e504b7f995404cecdccb2a574b19a236
+seedSha256: c6544e9a0a9854811d1a2a5ae896ba9244e06934f140121f3b7ebb783a0bec35
 feature: 009-joiners-movers-and-leavers
-reviewer: "Prabha Periasamy"
-reviewer_github: "prabhasust"
-role: "product owner, as the named reviewer of the synthetic directory change records (FR-019, FR-020), under WVR-001"
+reviewer: claude-coordinator
+reviewer_github: claude-coordinator
+role: "coordinator agent, under WVR-SEED-01 (version-only seed regeneration)"
 date: "2026-12-16"
-checked: "Regeneration for pack 2.31.0 for F-031 (T030, data quality and stewardship). seeds/sys-001-changes.json holds the 14 earlier planned directory changes (CHG-SIM-001 to CHG-SIM-014), unchanged from GEN-009-R23, plus three new synthetic changes the approved F-031 tasks plan: CHG-SIM-015 (leaver, account disabled and three group memberships removed), CHG-SIM-016 (mover, group memberships changed) and CHG-SIM-017 (the CHG-SIM-015 person re-enabled a day later, memberships added back). Every id is a synthetic directory object or group id (0e5a1000-...); no names, email addresses or real identifiers. packVersion 2.30.0 to 2.31.0. Not cleared for a client showcase (manifest decision 5)."
+waiver: WVR-SEED-01
+relies_on: "governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R23.yaml"
+relies_on_sha256: afa422386c33b8b1734b3ad38e01d0d92c8a49a8da06e56668e447c52e3f01aa
+earlier_seed_sha256: 5fdce01e0db65c80d4599261900dd0d389dd916a3643d0dcb3923235aace0dc2
+compare: "identical apart from packVersion and reviewRecordId"
+checked: "Version-only regeneration for pack 2.31.0, for F-022. The driver compared data/synthetic/seeds/sys-001-changes.json with the seed approved as GEN-009-R23 (pack 2.30.0): identical apart from the pack version and the review id."

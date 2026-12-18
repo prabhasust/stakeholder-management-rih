@@ -2,7 +2,7 @@
 // store's column names meet the hub's canonical names. Every other file in this folder uses canonical
 // names. The rules are read from the contract file (`x-canonical` names the canonical field of each
 // column), so this file holds no second list of columns. mapping.md says the same in words.
-import { ALL_TABLE_NAMES, type AccessLogEntryRow, type TableName } from "../../packages/canonical-model/types";
+import { ALL_TABLE_NAMES, POSITION_RETURN_TABLE_NAMES, type AccessLogEntryRow, type TableName } from "../../packages/canonical-model/types";
 import { loadContract } from "./contract";
 
 type Json = Record<string, unknown>;
@@ -44,6 +44,8 @@ const USER_LOOKUPS = [
   "escalatedBy", "actedBy", "flaggedBy", "closedBy", "facilitator", "generatedBy", "internalUser", "user", "participant",
   // F-033 (CR-F033-01): who started and signed off a batch, who acted on a row, who spot-checked and who decided.
   "startedBy", "signedOffBy", "stewardActionBy", "spotCheckBy", "decidedBy",
+  // F-022 CR-F022-02, CR-F022-11: who retired a position, returned a version, or discarded one.
+  "retiredBy", "returnedBy", "discardedBy",
 ];
 const LOOKUP_TARGETS: Record<string, string> = {
   group: "srih_stakeholdergroups", parentGroup: "srih_stakeholdergroups", parentOrganisation: "accounts",
@@ -52,6 +54,8 @@ const LOOKUP_TARGETS: Record<string, string> = {
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
   risk: "srih_risks", interaction: "srih_interactions", commitment: "srih_commitments", document: "srih_documents",
   knowledgeSession: "srih_knowledgesessions",
+  // F-022: a draft's proposed issue, and the version a return record is about.
+  proposedIssue: "srih_issues", positionVersion: "srih_positionversions",
   // F-015 CR-F015-03 A: the person a role suggestion is about.
   suggestedPerson: "contacts",
 };
@@ -236,13 +240,39 @@ export function countFilterOf(scope: string, sensitivity: string): string {
 /** The bound action that moves a no-parent record, its children and its links in one step (RS-14). */
 export const SCOPE_CHANGE_ACTION = "Microsoft.Dynamics.CRM.srih_ChangeScopeAndSensitivity";
 
+/** F-022's three actions bound to a position (contracts/record-store-f022.openapi.yaml). */
+export const POSITION_ACTION_PREFIX = "Microsoft.Dynamics.CRM";
+export const POSITION_ACTIONS = {
+  openVersionState: `${POSITION_ACTION_PREFIX}.srih_PositionOpenVersionState`,
+  discardOpenDraft: `${POSITION_ACTION_PREFIX}.srih_DiscardOpenDraft`,
+  changePositionState: `${POSITION_ACTION_PREFIX}.srih_ChangePositionState`,
+} as const;
+
+/**
+ * The tables whose rules (RS-38 to RS-44 in the mock; the plan's RS-20 to RS-26) exist in the records mock only. Outside simulated
+ * mode every port operation on one of them is `unavailable` with no store call (record-store-delta.md section 4, P18, IA-19).
+ */
+const SIMULATED_ONLY_TABLES: readonly TableName[] = ["position", "position-version", "position-return", "issue-interaction"];
+
+export function isSimulatedOnlyTable(table: unknown): boolean {
+  return SIMULATED_ONLY_TABLES.includes(table as TableName);
+}
+
+/**
+ * Whether a filter value points at a position: a polymorphic lookup is written `<table>:<id>`, so a person's link list for a
+ * position names it as `position:<id>`.
+ */
+export function pointsAtPosition(value: unknown): boolean {
+  return typeof value === "string" && value.startsWith("position:");
+}
+
 /** The Web API address word of a table, such as `srih_interactions`. */
 export function entitySetOf(table: TableName): string {
   return mappingOf(table).entitySet;
 }
 
 export function tableOfEntitySet(entitySet: string): TableName {
-  const table = ALL_TABLE_NAMES.find((name) => mappingOf(name).entitySet === entitySet);
+  const table = [...ALL_TABLE_NAMES, ...POSITION_RETURN_TABLE_NAMES].find((name) => mappingOf(name).entitySet === entitySet);
   if (!table) throw new Error(`No table is held in ${entitySet}`);
   return table;
 }

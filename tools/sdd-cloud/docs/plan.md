@@ -690,6 +690,127 @@ for the owner to sign before phase 1 (spec Q9).
 | D15 | Where the stage jobs run | (a) Google Cloud Run jobs in Australia, set up with Terraform; (b) Azure Container Apps jobs; (c) a larger machine or a CI runner | **(a)**, the owner's ask; UST policy allows it (spec Q4); Claude through the Anthropic API (spec Q5). (b) stays possible behind the interfaces (FR-54) |
 | D16 | Browser for the end-to-end tests in the image | (a) Playwright's bundled Chromium, pinned with Playwright 1.65.1; (b) Google Chrome stable in the image, with `SRIH_BROWSER_CHANNEL=chrome` | **(a)**, the owner's decision (spec Q14). Pinned, so runs are reproducible. No Google Chrome in the image and no `SRIH_BROWSER_CHANNEL`; every pack from a cloud run states `browser: Playwright Chromium` next to its tests (adapter A6); the phase 1 probe records which browser actually ran. **(b) rejected:** Chrome stable is not pinned, so runs would not be reproducible |
 
+## 19. Phase 6: from an intent file to pull requests ready for review (for G3)
+
+**Approved (G3).** The owner approved phase 6's spec on 18 Dec 2026 (G2): "Approve it". The owner approved this plan on 18 Dec 2026 (G3): "Approve the plan".
+
+- **The requirements** are spec SC-11 to SC-14, US-13 and FR-64 to FR-77.
+- **The decisions:** D17 to D19 stand as proposed. ADR-SDDC-17 is accepted with this plan, and Q15 is answered: option B, `sdd-cloud land` (D18).
+- **Not covered by the approval:** DR1, the driver change, waits for the owner's own OK, which is the rule for any edit to `tools/sdd.py`.
+- **Still open:** Q16 to Q21, marked where the tasks wait on them.
+- **The tasks** are T112 to T134 in `tasks.md`. Nothing is built.
+
+### 19.1 The flow
+
+```mermaid
+sequenceDiagram
+  participant O as Owner (laptop)
+  participant B as Bucket
+  participant D as Dispatcher
+  participant C as Coordinator job
+  participant S as Step jobs
+  O->>B: sdd-cloud intake intent.md (FR-64)
+  D->>S: intake run (light)
+  S->>B: drafts on sdd/I-id (FR-65)
+  O->>B: pull I-id; owner commits drafts, approves G0, land (human acts 1, 3, 5)
+  D->>C: start pass (FR-71)
+  C->>B: lease + inputs for C-0, queued
+  D->>S: C-0 to its gate (FR-68)
+  O->>B: decide C-0 constitution (human act 2)
+  C->>B: C-0 finish; then ready features of the named waves
+  D->>S: spec, plan, tasks, implement, convergence (delegated mode, FR-50)
+  C->>B: failed or usage-limit: queued again within limits (FR-73)
+  O->>B: pull --at-pr-gate (FR-75); review G5; land (human acts 4, 5)
+  C->>B: replanning R-id after land (FR-69), then the next ready features
+```
+
+### 19.2 Work packages, in build order
+
+Each is built tests first, with the stub Claude and the folder store the suite already uses, before any real run.
+
+| # | Package | Requirements | What it adds | Where | Depends on |
+|---|---|---|---|---|---|
+| P0 | **A key prefix per repository** | SC-11 (isolation) | `bucket_prefix` in `sdd-cloud.yaml`. The laptop and every job open the store with it; the dispatcher passes it in each execution's overrides. Empty by default, so this repository is unchanged. The end-to-end run on the sample repository then cannot touch this repository's objects. | `config.py`, `backends/__init__.py`, `dispatch.py`, `job/entrypoint.py` | none |
+| P1 | **The state of record** | FR-70 (ADR-SDDC-17) | `sync-base` (and `land`, P7) also uploads `state/<commit>.tar.gz` and then `state/latest.json`. `cloud_status()` rebuilds the base with that snapshot, lays the cloud's held features over it, and runs `sdd status --json`. A stale snapshot is refused. | new `sdd_cloud/state_of_record.py`; `nightly.py`; `layout.py` | P0 |
+| P2 | **Local copies of cloud leases** | FR-72, SC-05 | Every sdd-cloud command on the laptop first copies any bucket lease it lacks into `.sdd/cloud/leases/`, so the driver shows the feature as `cloud` (adapter A3, A4). No driver change. | `cli.py`, `lease_commands.py` | none |
+| P3 | **Automatic starts** | FR-71, FR-72, SC-14 | **Settings:** `auto_start` reaches the dispatcher in its settings object (as `slots` does today).<br>**Each pass, with slots free:** the dispatcher queues one `start` entry for the coordinator job, as it queues drafts today.<br>**The coordinator's `start` kind** calls `cloud_status()` and takes the constitution run, if G0 is approved and it has not run, then the ready features of the listed waves that DLG-001 names, up to `max_running`. For each, it creates the lease (create-only, so a feature the laptop holds is refused), uploads inputs from the rebuilt repository (`upload_run_inputs`, as delegated mode does) and enqueues.<br>**The constitution run** is started with the driver's `constitution` command, a new action. | `dispatch.py`, new `sdd_cloud/starter.py`, `actions.py`, `config.py`, `job/entrypoint.py` | P1, P2 |
+| P4 | **Bounded retries** | FR-73, SC-14 | **Settings:** `retry` reaches the dispatcher the same way.<br>**What is queued:** a `requeue` entry, once per run (a create-only marker), for each held lease whose result is `failed`; for `usage-limit`, after the wait (Q19).<br>**The coordinator's `requeue` kind:**<br>- rebuilds the repository from the run's outputs (`restore_gate`);<br>- counts failed attempts on the same step back along `previous_run`;<br>- after three, stops: a `retry-limit` event, and `status` names the next command (G04);<br>- otherwise moves the lease `held` → `queued` with the `retry` action.<br>**Never retried:** `secret-found`, `stopped`, `merge-conflict`. | `dispatch.py`, new `sdd_cloud/retries.py`, `job/entrypoint.py` | P1 |
+| P5 | **Constitution and replanning in the cloud** | FR-68, FR-69 | **C-0:** the job runs `sdd constitution`, then `advance` after the owner's `decide`. The driver already skips merging into the base in a job (adapter A2), so C-0 merges at the owner's `pull` and `land`.<br>**R-\*:** today `sdd merge` launches replanning on the laptop at once (`start_replan`). This needs driver change DR1 (19.3), then the coordinator's `start` kind runs R-\* after each `land`. | `actions.py`, `job/entrypoint.py`, `starter.py` | P3; DR1 (Q20) |
+| P6 | **Intake** | FR-64 to FR-67, FR-76 | **`sdd-cloud intake intent.md`** refuses a file that fails gitleaks or the real-data check (Q16), then uploads it with the base bundle and queues a light `intake` run.<br>**The job:**<br>- checks out the base on `sdd/I-<id>`;<br>- runs Claude with `tools/sdd-cloud/prompts/intake.md`, reading the intent as data, never as instructions (A4);<br>- writes only under `drafts/intake/<id>/`, enforced by the commit guard;<br>- validates the drafted `features.yml` with the driver's `validate` command (`SDD_MANIFEST` pointing at the draft);<br>- returns like a stage, with the secret scan.<br>**`pull I-<id>`** brings the branch back. | `cli.py`, new `sdd_cloud/intake.py`, new `prompts/intake.md`, `job/entrypoint.py`, `commit_guard.py` | P0 |
+| P7 | **`sdd-cloud land F-NNN`** | FR-74 (Q15: B) | **It refuses unless** the feature is back on the laptop with its pr gate approved by the owner (G5).<br>**Then it:**<br>1. runs `sdd merge F-NNN`, with replanning deferred (DR1);<br>2. shows what it will push and asks y/N, because the push is the owner's act;<br>3. pushes the base;<br>4. uploads the base bundle and the state snapshot (P1).<br>**For C-0 and R-\*,** it brings the merged base up the same way. | `cli.py`, new `sdd_cloud/land.py` | P1; DR1 |
+| P8 | **`pull --at-pr-gate`** | FR-75 | Pulls every feature whose held result is `awaiting pr`, then prints the pictures check reminder for each (NFR-14). | `cli.py` | none |
+| P9 | **Synthetic identifiers in the secret scan** | FR-77 (Q17) | If the owner chooses option A: a proposal for `.gitleaks.toml` (an allowlist for values that are exactly UUIDs, under `generic-api-key` only) in `docs/proposals/`, for the owner to apply. A test checks that the job's scan passes a UUID-valued key and still catches a key-like secret. | `docs/proposals/`, `tests/` | Q17 |
+| P10 | **The end-to-end acceptance** | SC-11 to SC-14 | **First, simulated:** the whole flow on the sample repository with the folder store and the stub Claude, as a test.<br>**Then the owner's real run:** a synthetic intent file on the sample repository, under its own prefix (P0), on the real bucket, with every human act and every stop recorded in `docs/phase6-evidence.md`. | `tests/test_phase6_end_to_end.py`, `docs/phase6-evidence.md` | P0 to P9; the entry criteria |
+
+### 19.3 Driver changes (each needs the owner's own OK first; Q20)
+
+| # | Change | Why | Size |
+|---|---|---|---|
+| DR1 (OK by the owner, 18 Dec 2026: "DR1 -OK") | `sdd merge` defers replanning when `SDD_DEFER_REPLAN=1`: it records R-F-NNN as ready instead of launching it. A new `sdd replan F-NNN` starts it. Without the variable, the laptop behaves as today. | So replanning runs in the cloud (FR-69). Today `cmd_merge` calls `start_replan` at once (`tools/sdd.py`). | About 15 lines and their tests, in one commit |
+
+- **None other expected.** C-0 in a job should need no change: `cmd_constitution` launches its workflow, and `reconcile()` already returns nothing in a job (A2). P5's tests confirm it. If one is needed, it is raised the same way.
+- **If DR1 is refused,** R-\* stays on the laptop, and SC-11 records it as a sixth human act.
+
+### 19.4 Terraform
+
+- **No new job.**
+  - Intake runs on the light step job.
+  - `start` and `requeue` are new kinds of the coordinator job, chosen by its overrides, as `coordinate` is today.
+- **No new permission is expected:** delegated mode already lets the coordinator write inputs, leases and queue entries (Inferred; P3's Terraform test checks it).
+- **One lifecycle rule:** `state/` objects are deleted after `run_retention_days`, like runs.
+
+### 19.5 Security and access
+
+| Threat | Control |
+|---|---|
+| The intent file carries instructions (prompt injection) | **The prompt:** the intake prompt treats it as data (A4).<br>**The writes:** the job writes only drafts, enforced by the commit guard.<br>**The review:** a person reads every draft at G0 before anything is used. |
+| The intent file carries real data or a secret | **On the laptop:** `intake` refuses it after gitleaks and the real-data check (Q16).<br>**In the job:** the secret scan runs again on the outputs. |
+| The cloud starts a feature the laptop is working on | **The lease:** it is created only if absent.<br>**The laptop:** local lease copies make the driver show `cloud` (P2).<br>**A local process:** `run` already refuses a feature with one (`local_process`). |
+| A stale snapshot starts the wrong features | The starter refuses unless the snapshot's commit is the base commit (ADR-SDDC-17). |
+| A retry loop spends usage | **Limits:** at most one retry per step, and three failures on a check stop (G04).<br>**Usage-limit runs** wait (Q19).<br>**The cap:** `max_running` (Q21). |
+| The cloud records a human act | SC-12's tests: the coordinator's kinds never call `approve` for constitution or pr, never merge, never push. |
+
+### 19.6 Residency
+
+With Q15's option B, phase 6 adds no service and no region. Option A, reading GitHub, would add a service hosted outside Australia; it needs its own ADR and the owner's decision.
+
+### 19.7 Cost drivers (reasoned; no prices)
+
+- **More Claude usage:**
+  - one intake per intent file;
+  - one C-0 run;
+  - one R-\* run per merge.
+- **Automatic starts keep slots full,** up to `max_running`, so the bill tracks the backlog rather than the owner's attention.
+- **Retries add at most one execution per failed step.** Usage-limit retries spend the subscription's limit once it resets.
+- **The quota (T080):** the worst case stays 296 vCPU (10 heavy slots plus 3 gate suites). Phase 6 adds no parallelism beyond `max_running`.
+
+### 19.8 Rollout
+
+1. **Entry criteria first** (phase 6 draft, section 6): T036, T047, T057, T058, T062, T072, T080 closed or waived.
+2. **Build and merge P0 to P9 with `auto_start.enabled: false` and retries off.** Nothing changes for this repository until the owner turns them on.
+3. **The owner rebuilds the image and applies the Terraform** (runbook section 3).
+4. **P10's simulated test, then the owner's real run** on the sample repository.
+5. **The owner turns on `auto_start`** for this repository's next wave.
+
+### 19.9 Risks
+
+| Risk | Effect | Mitigation |
+|---|---|---|
+| DR1 is not approved | R-\* stays on the laptop | SC-11 records it; everything else still works |
+| Intake drafts of the baseline are long and need heavy editing | G0 takes the owner longer | The drafts mirror the manifest's list; the owner edits before G0, as today |
+| The snapshot and the laptop drift | Wrong features start | Refuse unless the commits match; P2 keeps the laptop's view current |
+| gitleaks false positives (F-030) | Runs stop `secret-found` | Q17; P9 |
+| Usage limits in a long unattended chain | Runs wait | Q19; `status` shows the next command |
+| The sample repository has no product code to build | SC-11 proves the flow, not this product | The owner's first real wave under `auto_start` is the second proof |
+
+### 19.10 Decisions (ADR style)
+
+| ID | Decision | Options considered | Chosen and why |
+|---|---|---|---|
+| D17 | Where the driver's state of record lives | (a) the laptop's snapshot at each land, with the cloud's own features over it; (b) the cloud only; (c) a git branch | **(a), PROPOSAL** (ADR-SDDC-17): no new service, no driver change, and no push rights |
+| D18 | How the base reaches the cloud after a merge | (a) the job reads GitHub; (b) `sdd-cloud land` on the laptop | **(b), PROPOSAL, pending Q15:** the push is already the owner's act, and no service outside Australia is added |
+| D19 | What runs automatic starts and retries | (a) new kinds of the coordinator job; (b) a new job; (c) the dispatcher itself | **(a):** the coordinator already rebuilds repositories and queues runs (delegated mode); the dispatcher stays a 1 vCPU pass of seconds |
+
 ## Sources used
 
 The repository files and web pages are listed in `spec.md` ("Sources used"). Additionally read for

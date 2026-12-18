@@ -9,8 +9,11 @@ import type { Action, KindClass, RoleId } from "./vocabulary";
  * - `any`: nothing more;
  * - `own`: the record's responsible person is the user (Q4);
  * - `owned-stakeholder`: an Organisation or Person whose responsible person is the user (**Proposal**);
- * - `in-review`: a Position or Position Version whose status is `in-review` (**Proposal**, DEC-F006-14);
- * - `position-version`: a Position Version (the approve right; own draft is refused separately, AM-03);
+ * - `named-approver` (F-022 CR-F022-01 B): a Position Version whose `namedApprover` fact is the user. The approve right is
+ *   the named approver's alone; no other holder of the role has it, and every author is refused separately (AM-03). It replaces
+ *   F-006's `position-version` condition and the approver's `in-review` edit, which are gone;
+ * - `not-position` (F-022 CR-F022-01 C): any business record except a Position or a Position Version, so a Relationship Owner
+ *   creates neither (FR-010);
  * - `while-elevated`: the request's access carries the support step's elevation mark (CR-F009-04, F-009 FR-026).
  *   Only F-009's support step sets the mark; access worked out from the token's groups never has it.
  * - `unverified-stakeholder`: an Organisation or Person whose `verified` is `false` (F-014 CR-F014-06, FR-025). A
@@ -29,7 +32,7 @@ import type { Action, KindClass, RoleId } from "./vocabulary";
  *   applies yet and every engager export is refused (the most restrictive interim; the security lead confirms it).
  */
 export type GrantCondition =
-  | "any" | "own" | "owned-stakeholder" | "in-review" | "position-version" | "while-elevated" | "unverified-stakeholder"
+  | "any" | "own" | "owned-stakeholder" | "named-approver" | "not-position" | "while-elevated" | "unverified-stakeholder"
   | "soft-delete" | "archive" | "owned-stakeholder-link" | "risk-escalation"
   | "migration" | "knowledge-session" | "session-participant" | "own-saved-view"
   /** F-027 CR-F027-02: a Personal View row. It asks nothing more; the owner-only rule narrows it to its owner. */
@@ -59,8 +62,12 @@ export const PERSONAL_VIEW_TABLE = "srih_personalview";
  * Whether a grant says anything about this table. A `personal-view` grant says nothing about the rest of its class,
  * so a check that asks only "may this role act on this class?" must leave it out (no table given).
  */
-export const grantCoversTable = (grant: Grant, table: string | undefined): boolean =>
-  grant.condition !== "personal-view" || table === PERSONAL_VIEW_TABLE;
+export const grantCoversTable = (grant: Grant, table: string | undefined): boolean => {
+  if (grant.condition === "personal-view") return table === PERSONAL_VIEW_TABLE;
+  // F-022: a `not-position` grant says nothing about the two position tables (and everything about the rest of its class).
+  if (grant.condition === "not-position") return table === undefined || !POSITION_TABLES.includes(table);
+  return true;
+};
 
 /** Configuration `view` for every role holder (FR-006): reference rows are readable by every user who holds a role. */
 export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readonly Grant[]>>>> = {
@@ -75,7 +82,8 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
   },
   relationship_owner: {
     view: [businessInScope, configuration, personalView],
-    create: [businessInScope, personalView],
+    // F-022 CR-F022-01 C: every business record but a position or a version (FR-010; OI-F022-01 stays with the product owner).
+    create: [on("business", "not-position"), personalView],
     edit: [on("business", "owned-stakeholder"), on("business", "owned-stakeholder-link"), personalView, on("business", "session-participant")],
     approve: [],
     export: [businessInScope],
@@ -93,8 +101,9 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
   approver: {
     view: [businessInScope, configuration, personalView],
     create: [personalView],
-    edit: [on("business", "in-review"), personalView],
-    approve: [on("business", "position-version")],
+    // F-022 CR-F022-01 B: no `edit` on an In review position or version; the approver approves, as the named approver only.
+    edit: [personalView],
+    approve: [on("business", "named-approver")],
     export: [businessInScope],
     delete: [personalView],
   },

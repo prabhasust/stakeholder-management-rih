@@ -12,6 +12,7 @@ import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/n
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { ROLE_IDS } from "../../packages/access-model/vocabulary";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { withoutF022Changes } from "../support/f022-earlier-rows";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
 import {
   dayT, hubUsers, idOfInteraction, interactionPlan, interactionRows, linkRows, maySee, organisationTree, PACK_2_7_0_COMMIT, PACK_VERSION,
@@ -322,7 +323,12 @@ describe("TS-29 the links are built from the plan's 500 and the cast (FR-030)", 
 
   it("fr_030 every link names a person and an interaction that are in the seed", () => {
     const people = peopleById();
-    const interactions = new Set([...interactionRows().map(idOfInteraction), ...rowsOf("srih_documents").map((row) => String(row.srih_documentid))]);
+    // F-022 (pack 2.31.0): a link may also hang from an issue or a position (a person mentioned on it), so those rows count as
+    // records a link may name; every link must still name a person and a record that are in the seed.
+    const interactions = new Set([
+      ...interactionRows().map(idOfInteraction), ...rowsOf("srih_documents").map((row) => String(row.srih_documentid)),
+      ...rowsOf("srih_issues").map((row) => String(row.srih_issueid)), ...rowsOf("srih_positions").map((row) => String(row.srih_positionid)),
+    ]);
     expect(linkRows().filter((link) => !people.has(String(link._srih_person_value)) || !interactions.has(String(link._srih_artefact_value))).map((link) => link.srih_linkid)).toEqual([]);
   });
 
@@ -335,7 +341,7 @@ describe("TS-29 the links are built from the plan's 500 and the cast (FR-030)", 
     // F-033 (merged after F-027) changes two values and nothing else: see tests/support/f033-earlier-rows.ts. They are left
     // out on both sides, judged by what the earlier row held.
     const withoutPlant = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>) =>
-      JSON.stringify(withoutCaptureNoteField(withoutF033Changes(form, earlierForm))).replace(" OPINION-MARKER-CON11-013", "").replace(" OPINION-MARKER-CON10-014", "");
+      JSON.stringify(withoutCaptureNoteField(withoutF022Changes(withoutF033Changes(form, earlierForm)))).replace(" OPINION-MARKER-CON11-013", "").replace(" OPINION-MARKER-CON10-014", "");
     // F-021 (CR-F021-10, FR-013) changes two kinds of item, each by one value: the three commitments stored "overdue" are
     // Open or In progress with the same due date, and the setting `commitment.reminders` holds the default schedule as JSON.
     const storedOverdue = earlier.records.filter((record) => record.mockSeedForm.srih_status === "overdue");

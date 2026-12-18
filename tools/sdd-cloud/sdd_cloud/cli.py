@@ -30,12 +30,13 @@ from pathlib import Path, PurePosixPath
 from sdd_cloud.actions import ActionRefused, choose_action, ready_features, row_for
 from sdd_cloud.agent_context import delegation_refusal, in_agent_session
 from sdd_cloud.audit_trail import AuditReadError, log_owner_event, merged_audit
-from sdd_cloud.backends import open_runner, open_store
+from sdd_cloud.backends import open_runner
 from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
 from sdd_cloud.coordinate import coordination_features, draft_feedback, newest_draft
 from sdd_cloud.dispatch import STEP_JOBS, dispatch as dispatch_queue, enqueue
 from sdd_cloud.gate_suite import SuiteRefused, show_report, start_suite
+from sdd_cloud.repositories import open_repository_store
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
 from sdd_cloud.backends.base import NotFound
@@ -44,7 +45,8 @@ from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix, 
                               feature_branch, input_folder, local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
-from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
+from sdd_cloud.lease_commands import (break_lease, cancel_run, copy_missing_leases, give_back_to_laptop, hold,
+                                      lift_hold, on_hold)
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
 from sdd_cloud.merge_step import MergeStepStopped, merge_step
@@ -146,7 +148,8 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
     # The dispatch job has no checkout, so it reads the slot limits and the features open to
     # coordination from here (spec FR-36, FR-37, FR-49).
     store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
-                                                         "coordinate": coordination_features(repo, config)}).encode())
+                                                         "coordinate": coordination_features(repo, config),
+                                                         "auto_start": config.auto_start}).encode())
     copy = local_lease_copy(repo, feature_id)
     copy.parent.mkdir(parents=True, exist_ok=True)
     copy.write_text(json.dumps(lease.data, indent=2))
@@ -202,7 +205,8 @@ def send(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, 
         lines.append("No Cloud Run here, so the run stays queued until the scheduled dispatcher starts it.")
     else:
         lines.append(dispatch_queue(store, runner, config.slots,
-                                    coordinate_features=coordination_features(repo, config)).text())
+                                    coordinate_features=coordination_features(repo, config),
+                                    auto_start=config.auto_start).text())
     return "\n".join(lines)
 
 
@@ -236,7 +240,8 @@ def run_ready(repo: Path, config: CloudConfig, store, driver: Path, runner) -> s
         return "nothing is ready to queue: sdd status shows no ready feature."
     if queued and runner is not None:
         lines.append(dispatch_queue(store, runner, config.slots,
-                                    coordinate_features=coordination_features(repo, config)).text())
+                                    coordinate_features=coordination_features(repo, config),
+                                    auto_start=config.auto_start).text())
     return "\n".join(lines)
 
 
@@ -546,7 +551,11 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return check_pictures(repo, args.feature_id, config, scripts=args.scripts)
     if args.command == "merge-step":   # on the laptop only: no bucket, no job
         return merge_step(repo, args.feature_id, config)
-    store, driver = open_store(), repo / config.driver
+    store, driver = open_repository_store(config), repo / config.driver   # phase 6, SC-11: its prefix if set
+    for feature_id in copy_missing_leases(repo, store):   # phase 6, FR-72: before any other step
+        # On stderr, so the output of status --json stays JSON.
+        print(f"{feature_id}: the cloud started it, so this laptop now shows it as cloud "
+              f"(sdd-cloud status {feature_id}).", file=sys.stderr)
     if args.command == "train" and args.report is not None:
         statuses = {row["id"]: row for row in driver_status(repo, config, driver)}
         return train_report(repo, args.report or None, config, store, statuses)

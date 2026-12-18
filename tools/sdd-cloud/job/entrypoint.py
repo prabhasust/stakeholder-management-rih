@@ -56,6 +56,7 @@ from sdd_cloud.outcome import (STATUS_CHECK, Outcome, classify, laptop_steps, ru
 from sdd_cloud.progress import StageWatch, intervals_from, withdraw_progress      # noqa: E402
 from sdd_cloud.redact import (Finding, ScanError, credential_values, redact_fields, redact_file,  # noqa: E402
                               redact_text, scan_archive, scan_commits, scan_config)
+from sdd_cloud.repositories import open_job_store, registered_repositories, repository_store  # noqa: E402
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 from sdd_cloud.stop_watch import PersonNeeded, StopWatch                          # noqa: E402
 
@@ -107,7 +108,17 @@ def main() -> int:
         return coordinate_job()
     if kind == "gate-suite":
         return gate_suite_job()
+    if kind == "start":
+        return start_job()
     return step_job()
+
+
+def start_job() -> int:
+    """The starter, which the dispatcher starts while `auto_start` is on (phase 6, FR-71). It works
+    out what is ready and starts it (T118). Until that is built, it starts nothing, rather than run
+    as a step job, which needs a feature."""
+    print("sdd-cloud start: the starter is not built yet (T118), so nothing started.")
+    return 0
 
 
 def gate_suite_job() -> int:
@@ -115,7 +126,7 @@ def gate_suite_job() -> int:
     runs one part of the suite. A failed test is a result and exits 0; only a fault of the job itself
     exits 1, for Cloud Run's one retry of that task."""
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
-    print(f"sdd-cloud gate suite: {run_task(open_store(), work, dict(os.environ))}")
+    print(f"sdd-cloud gate suite: {run_task(open_job_store(), work, dict(os.environ))}")
     return 0
 
 
@@ -127,7 +138,7 @@ def coordinate_job() -> int:
     run_id, feature_id, gate = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"], os.environ["SDD_GATE"]
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
-    store = open_store()
+    store = open_job_store()
     drafted = write_draft(store, feature_id, run_id, gate, work, dict(os.environ), execution)
     print(f"sdd-cloud coordinate: {drafted.line}")
     if drafted.repo is not None:   # a draft written now; delegated mode may act on it (spec FR-50)
@@ -150,8 +161,18 @@ def dispatch_job() -> int:
     if runner is None:
         print("sdd-cloud dispatch: no Cloud Run here (a folder store), so nothing can be started", file=sys.stderr)
         return 1
-    run_dispatch(open_store(), runner)
+    run_every_dispatch(open_store(), runner)
     return 0
+
+
+def run_every_dispatch(store, runner, now: dt.datetime | None = None) -> str:
+    """Phase 6, SC-11: one pass over the bucket's own queue, then one over each registered repository's.
+    Slots are shared: every pass counts the step jobs' running executions, whichever repository started them."""
+    reports = [run_dispatch(store, runner, now=now)]
+    for name in registered_repositories(store):
+        print(f"sdd-cloud dispatch: repository {name}")
+        reports.append(run_dispatch(repository_store(store, name), runner, now=now))
+    return "\n".join(reports)
 
 
 def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
@@ -162,7 +183,8 @@ def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
     except NotFound:
         settings = {}
     report = dispatch(store, runner, settings.get("slots") or DEFAULT_SLOTS, now=now,
-                      coordinate_features=settings.get("coordinate") or []).text()
+                      coordinate_features=settings.get("coordinate") or [],
+                      auto_start=settings.get("auto_start")).text()
     print("sdd-cloud dispatch:")
     print(report)
     return report
@@ -175,7 +197,7 @@ def step_job() -> int:
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
     attempt = int(os.environ.get("CLOUD_RUN_TASK_ATTEMPT", "0")) + 1   # Cloud Run counts retries from 0
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
-    store = open_store()
+    store = open_job_store()
     # For a crash: whether the job held the feature, where its log is, and the watch that checkpoints it.
     lease, repo, watch = None, None, None
     try:

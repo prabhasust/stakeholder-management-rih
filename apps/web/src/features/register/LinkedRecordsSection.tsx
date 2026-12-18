@@ -8,6 +8,7 @@ import { InAppLink } from "../../shared/components/InAppLink";
 import { MASKED_FIELD_WORD } from "../../shared/components/MaskedValue";
 import { formatDate } from "../../shared/format/date-time";
 import { documentPagePathOf } from "../documents/document-paths";
+import { issueTypeWords } from "../issues/issue-words";
 import { LinkedCommitments } from "./LinkedCommitments";
 import type { LinkedLists, LinkedRecord } from "./register-client";
 
@@ -25,12 +26,16 @@ function LinkedItem({ record }: { record: LinkedRecord }) {
   const facts = record.table === "document"
     ? [record.documentType ?? "", dateWords(record.documentDate)]
     : [record.status ?? "", dateWords(record.date)];
+  const typeWords = record.table === "issue" ? issueTypeWords(record.issueType) : undefined;
   return (
     <li data-linked-id={record.id}>
       {record.table === "document" && record.driveId && record.driveItemId && record.title !== null
         ? <InAppLink path={documentPagePathOf(record.driveId, record.driveItemId)}>{title}</InAppLink>
         : <span>{title}</span>}
+      {typeWords !== undefined && <span className="chip" data-testid="issue-type-chip"> {typeWords}</span>}
       {facts.filter((fact) => fact !== "").map((fact) => <span key={fact}> · {fact}</span>)}
+      {/* F-022 CR-F022-05: a state of play F-006 masks (null) shows the "Hidden" word, never an empty gap. */}
+      {record.table === "issue" && <p data-testid="issue-state-of-play">{record.stateOfPlay ?? MASKED_FIELD_WORD}</p>}
     </li>
   );
 }

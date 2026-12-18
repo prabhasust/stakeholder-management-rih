@@ -24,6 +24,8 @@ const EVERY_KIND = {
   source_throttled: true,
   // F-020 CR-F020-02 (c): sentiment cannot be switched on outside a simulation.
   privacy_sign_off_required: true,
+  // F-022 CR-F022-01 G: a business rule refused the change.
+  refused: true,
 } satisfies Record<ProblemKind, true>;
 
 interface CapturedReply {

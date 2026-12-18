@@ -23,7 +23,9 @@ test("Home and every allowed item's page have the banner, the Main navigation, m
   await signInToShell(page, engager);
   for (const item of allowedItems) {
     await openSignedIn(page, item.path);
-    await expect(page.getByTestId("page-title"), item.itemKey).toHaveText(item.itemKey === "home" ? HOME_GREETING : item.title);
+    // F-022 builds the Positions item as the "Message library" screen (library-registrations.tsx); the navigation label stays "Positions".
+    const pageTitle = item.itemKey === "home" ? HOME_GREETING : item.itemKey === "positions" ? "Message library" : item.title;
+    await expect(page.getByTestId("page-title"), item.itemKey).toHaveText(pageTitle);
     await expectFrameLandmarks(page);
   }
 });
@@ -57,15 +59,13 @@ test("Home greets the user and shows no placeholder", async ({ page }) => {
   await expect(page.getByTestId("empty-state")).toHaveCount(0);
 });
 
-// F-014 built Stakeholders (CR-F014-03) and F-025 builds Priority map (CR-F025-05); Issues is still not built.
-test("Issues shows the not-ready-yet text with a link to Home that goes Home", async ({ page }) => {
+// F-014 built Stakeholders (CR-F014-03), F-025 builds Priority map (CR-F025-05) and F-022 builds Issues (it was this test's
+// not-ready-yet page): Issues now shows its list, and no not-ready-yet text.
+test("Issues shows the issue list, not the not-ready-yet text", async ({ page }) => {
   await signInToShell(page, engager);
   await openSignedIn(page, "/issues");
-  await expect(page.getByTestId("page-message")).toContainText("This part of the hub is not ready yet. Go to Home.");
-  const home = page.getByRole("main").getByRole("link", { name: "Go to Home" });
-  await expect(home).toBeVisible();
-  await home.click();
-  await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
+  await expect(page.getByTestId("issue-list")).toBeVisible();
+  await expect(page.getByText("This part of the hub is not ready yet.")).toHaveCount(0);
 });
 
 for (const path of ["/no-such-page", "/stakeholders/ABC"]) {

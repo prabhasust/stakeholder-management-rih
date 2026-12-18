@@ -430,6 +430,55 @@ export interface ScopeChangePort {
   ): Promise<ConnectorResult<ScopeChangeResult>>;
 }
 
+/** What every one of F-022's three actions carries so the store can write its own access log entry (`LogRequestId`, `LogDetail`). */
+export interface PositionActionLog {
+  /** The request id of the door's call; 1 to 64 characters. */
+  requestId: string;
+  /** `key=value` pairs joined by `;`. It may not hold `positionEvent`: the store sets that. */
+  detail?: string;
+}
+
+/** What `openVersionState` says: whether a version is open, whether the caller can see it, and whether it may be set aside. */
+export interface OpenVersionState {
+  open: boolean;
+  visibleToCaller: boolean;
+  /** Present only when the caller can see the open version. */
+  openStatus?: "draft" | "in-review";
+  /** True only for an S&E Lead with the position's scope and clearance, when the open version is a Draft on an approved position. */
+  canDiscardUnseen: boolean;
+}
+
+/** One lifecycle change `changePositionState` can make, with the inputs it needs (record-store-f022.openapi.yaml x-srih-inputs-by-change). */
+export type PositionStateRequest =
+  | { change: "submit" | "discard"; versionId: string }
+  | { change: "approve"; versionId: string; submissionNumber: number }
+  | { change: "return" | "return-to-draft"; versionId: string; comment: string }
+  | { change: "retire" }
+  | { change: "name-approver"; approver: string };
+
+/** The new row versions after a change. `version` is absent for `retire` and `name-approver`, which change the position row alone. */
+export interface PositionStateResult {
+  version?: string;
+  positionVersion: string;
+  logEntryId: string;
+}
+
+/**
+ * F-022's addition to CON-08 (CR-F022-03): the three actions bound to a position, called as the signed-in user with the
+ * correlation id. Its own interface, beside RecordStorePort, so the stand-ins of RecordStorePort stay as they are.
+ * Outside simulated mode every operation answers `unavailable` with no store call (record-store-delta.md section 4).
+ */
+export interface PositionStorePort {
+  /** A read: retried like F-005's reads. Gives nothing to a caller who may not change the position. */
+  openVersionState(context: CallContext, positionId: string, log: PositionActionLog): Promise<ConnectorResult<OpenVersionState>>;
+  /** A write: resent once when the store did not apply it, never after a timeout. `version` is the position row's version (If-Match). */
+  discardOpenDraft(context: CallContext, positionId: string, version: string, log: PositionActionLog): Promise<ConnectorResult<{ discarded: true }>>;
+  /** A write, all or nothing. `ifMatch` is the version row's version for a version change, the position row's for `retire` and `name-approver`. */
+  changePositionState(
+    context: CallContext, positionId: string, request: PositionStateRequest, ifMatch: string, log: PositionActionLog,
+  ): Promise<ConnectorResult<PositionStateResult>>;
+}
+
 /**
  * What the compliance reviewer asks the access log for (RS-15): the entries naming one record, or the entries of one
  * period (`from` inclusive, `to` exclusive), in the order they were written. Every value is checked before it is sent.

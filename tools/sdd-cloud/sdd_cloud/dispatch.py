@@ -15,9 +15,13 @@ while the laptop is off. One pass:
    plan says "for each new gate event": a waiting gate is what such an event leaves, and reading
    it from the lease needs no record of which events were seen. This comes before step 5, so a
    draft can start in the same pass.
+4b. With automatic starts on (`auto_start`, phase 6, FR-71) and a total slot free, queue one
+   `start` entry, unless one is still waiting. It starts the coordinator job as the starter (T118),
+   which chooses the features; the entry names none.
 5. Start queue entries while a slot fits: the highest priority first, then the earliest queued
-   (FR-36). A heavy run needs a heavy slot and a total slot; a light run or a draft needs a total
-   slot. An entry whose run is no longer queued, or whose gate no longer waits, is removed.
+   (FR-36). A heavy run needs a heavy slot and a total slot; a light run, a draft or the starter
+   needs a total slot. An entry whose run is no longer queued, whose gate no longer waits, or (for
+   the starter) once automatic starts are off, is removed.
 6. Release the lock.
 """
 from __future__ import annotations
@@ -31,6 +35,7 @@ from sdd_cloud.coordinate import waiting_gate
 from sdd_cloud.events import publish
 from sdd_cloud.layout import draft_request_key, queue_key, result_key
 from sdd_cloud.lease import LeaseMoved, Lease, move_lease, read_lease
+from sdd_cloud.repositories import prefix_overrides
 
 # The step jobs for each class, as terraform/jobs.tf names them (local.step_jobs).
 STEP_JOBS = {"heavy": "sdd-step", "light": "sdd-step-light"}
@@ -42,6 +47,8 @@ LOCK_KEY = "locks/dispatch.json"
 LOCK_SECONDS = 600
 
 QUEUE_PREFIX = "queue/"
+# A start entry names no feature: the starter chooses them (T118). This stands in its place in reports.
+START_ENTRY = "auto-start"
 
 
 @dataclass
@@ -54,6 +61,8 @@ class DispatchReport:
     removed: list = field(default_factory=list)   # queue entries whose run was no longer queued
     drafts_queued: list = field(default_factory=list)   # (feature, gate)
     drafting: list = field(default_factory=list)        # (feature, gate, execution)
+    starter_queued: bool = False                         # a start entry was queued this pass
+    starting: list = field(default_factory=list)        # executions started as the starter
     errors: list = field(default_factory=list)
     locked_out: bool = False
 
@@ -63,6 +72,8 @@ class DispatchReport:
         lines = [f"{feature}: started run {run_id} as execution {execution}" for feature, run_id, execution in self.started]
         lines += [f"{feature}: the {gate} gate waits; queued a coordinator draft" for feature, gate in self.drafts_queued]
         lines += [f"{feature}: drafting the {gate} gate as execution {execution}" for feature, gate, execution in self.drafting]
+        lines += [f"{START_ENTRY}: queued the starter"] if self.starter_queued else []
+        lines += [f"{START_ENTRY}: the starter runs as execution {execution}" for execution in self.starting]
         lines += [f"{feature}: queued, waiting for a free slot" for feature in self.waiting]
         lines += [f"{feature}: lease marked failed ({reason}). Give it back with: sdd-cloud lease break {feature}"
                   for feature, reason in self.failed]
@@ -84,9 +95,11 @@ def enqueue(store: ObjectStore, lease_data: dict) -> str:
 
 
 def dispatch(store: ObjectStore, runner, slots: dict, now: dt.datetime | None = None,
-             jobs: dict = STEP_JOBS, coordinate_features: list | tuple = ()) -> DispatchReport:
+             jobs: dict = STEP_JOBS, coordinate_features: list | tuple = (),
+             auto_start: dict | None = None) -> DispatchReport:
     """One pass of the dispatcher (steps 1 to 6 of the module docstring). `coordinate_features`
-    are the features open to coordination, as `run` recorded them."""
+    are the features open to coordination, and `auto_start` the automatic-start setting, as `run`
+    recorded them."""
     now = now or dt.datetime.now(dt.timezone.utc)
     report = DispatchReport()
     lock = take_lock(store, now)
@@ -98,10 +111,14 @@ def dispatch(store: ObjectStore, runner, slots: dict, now: dt.datetime | None = 
         in_use = {stage_class: count_running(listed[job]) for stage_class, job in jobs.items()}
         check_running_leases(store, runner, listed, report, now)
         jobs = dict(jobs)
-        if coordinate_features and coordinator_listed(runner, in_use, report):
+        starting = bool(auto_start and auto_start.get("enabled"))
+        if (coordinate_features or starting) and coordinator_listed(runner, in_use, report):
             jobs["coordinate"] = COORDINATE_JOB
-            queue_drafts(store, coordinate_features, report, now)
-        start_queued(store, runner, slots, jobs, in_use, report, now)
+            if coordinate_features:
+                queue_drafts(store, coordinate_features, report, now)
+            if starting:
+                queue_start(store, slots, in_use, report, now)
+        start_queued(store, runner, slots, jobs, in_use, report, now, starting)
     finally:
         release_lock(store, lock)
     return report
@@ -206,14 +223,28 @@ def queue_drafts(store: ObjectStore, features: list | tuple, report: DispatchRep
         report.drafts_queued.append((feature, gate))
 
 
+def queue_start(store: ObjectStore, slots: dict, in_use: dict, report: DispatchReport, now: dt.datetime) -> None:
+    """Step 4b, phase 6, FR-71: one start entry while a total slot is free and none is waiting, so
+    automatic starts never queue beyond the free slots (SC-14)."""
+    if sum(in_use.values()) >= slots["total"]:
+        return
+    if any(entry.get("kind") == "start" for _, _, entry in queue_entries(store)):
+        return
+    run_id = f"start-{compact(iso(now))}"
+    entry = {"kind": "start", "feature": START_ENTRY, "run_id": run_id, "class": "coordinate", "priority": 0,
+             "queued_at": iso(now)}
+    store.put_bytes(queue_key(0, compact(iso(now)), run_id), json.dumps(entry, sort_keys=True).encode())
+    report.starter_queued = True
+
+
 def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: dict, report: DispatchReport,
-                 now: dt.datetime) -> None:
-    """Step 5, spec FR-36. A draft (`kind` coordinate) leaves the lease as it is (FR-49)."""
+                 now: dt.datetime, starting: bool = False) -> None:
+    """Step 5, spec FR-36. A draft (`kind` coordinate) leaves the lease as it is (FR-49); the starter
+    (`kind` start) has none. `starting` says whether automatic starts are on."""
     for key, generation, entry in queue_entries(store):
-        feature, run_id, stage_class = entry["feature"], entry["run_id"], entry["class"]
-        drafting = entry.get("kind") == "coordinate"
-        lease = read_lease(store, feature)
-        if not still_wanted(store, entry, lease):
+        feature, run_id, stage_class, kind = entry["feature"], entry["run_id"], entry["class"], entry.get("kind")
+        lease = None if kind == "start" else read_lease(store, feature)
+        if not still_wanted(store, entry, lease, starting):
             remove_entry(store, key, generation)
             report.removed.append(key)
             continue
@@ -221,17 +252,17 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
             report.waiting.append(feature)
             continue
         job = jobs[stage_class]
-        overrides = {"SDD_RUN_ID": run_id, "SDD_FEATURE": feature, "SDD_JOB_KIND": "step"}
-        if drafting:
-            overrides.update(SDD_JOB_KIND="coordinate", SDD_GATE=entry["gate"])
         try:
-            execution = short_name(runner.run(job, overrides))
+            execution = short_name(runner.run(job, execution_overrides(store, entry)))
         except Exception as error:   # any Cloud Run refusal: keep the entry for the next pass
             report.errors.append(f"{feature}: Cloud Run did not start {job}: {error}")
             return
         in_use[stage_class] += 1
         remove_entry(store, key, generation)
-        if drafting:
+        if kind == "start":
+            report.starting.append(execution)
+            continue
+        if kind == "coordinate":
             report.drafting.append((feature, entry["gate"], execution))
             continue
         try:
@@ -241,8 +272,24 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
         report.started.append((feature, run_id, execution))
 
 
-def still_wanted(store: ObjectStore, entry: dict, lease: Lease | None) -> bool:
-    """A run is wanted while its lease is still queued; a draft while its gate still waits."""
+def execution_overrides(store: ObjectStore, entry: dict) -> dict:
+    """The environment a queue entry's job reads: its run, its feature and its kind, and the
+    repository's prefix (phase 6, SC-11), so the job opens the store the entry was queued in."""
+    if entry.get("kind") == "start":   # the starter chooses its features (T118)
+        overrides = {"SDD_RUN_ID": entry["run_id"], "SDD_JOB_KIND": "start"}
+    elif entry.get("kind") == "coordinate":
+        overrides = {"SDD_RUN_ID": entry["run_id"], "SDD_FEATURE": entry["feature"], "SDD_JOB_KIND": "coordinate",
+                     "SDD_GATE": entry["gate"]}
+    else:
+        overrides = {"SDD_RUN_ID": entry["run_id"], "SDD_FEATURE": entry["feature"], "SDD_JOB_KIND": "step"}
+    return {**overrides, **prefix_overrides(store)}
+
+
+def still_wanted(store: ObjectStore, entry: dict, lease: Lease | None, starting: bool = False) -> bool:
+    """A run is wanted while its lease is still queued; a draft while its gate still waits; the
+    starter while automatic starts are on."""
+    if entry.get("kind") == "start":
+        return starting
     if lease is None or lease.data["run_id"] != entry["run_id"]:
         return False
     if entry.get("kind") == "coordinate":

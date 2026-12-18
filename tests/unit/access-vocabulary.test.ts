@@ -26,6 +26,8 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   "migration-row": "business",
   // F-033 CR-F033-01 part D: a session's proposals are of the class `business`.
   "session-proposal": "business",
+  // F-022 CR-F022-11: the issue-to-interaction relation is class `business`.
+  "issue-interaction": "business",
   "stakeholder-group": "configuration", role: "configuration", topic: "configuration", category: "configuration",
   setting: "configuration", "ai-field-mode": "configuration",
   // F-034 CR-03 (D-01 item 2): the two new reference tables are configuration.

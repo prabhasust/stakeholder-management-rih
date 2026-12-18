@@ -113,6 +113,9 @@ export const RECORD_DOORS = [
   // F-015 T030 (CR-F015-04 A to C): the role lens on the doors it joins, and its own three read doors. Each lens door is asked
   // with the first external role the user is offered; a reply that carries a record the user may not open is a leak.
   "lens-choices", "lens-linked-person", "lens-linked-organisation", "lens-timeline", "lens-removed", "lens-record-list", "lens-record-search",
+  // F-022 T062 (CR-F022-09): the eight read doors of the issues and message library contract. The page doors take the target's id (a hidden or
+  // wrong-kind id answers 404); the prefill is asked with the target's id as the interaction.
+  "issue-list", "issue-search", "issue-page", "issue-prefill", "library", "library-search", "position-page", "eligible-approvers",
   // F-031 T109 (CR-F031-09): the six data quality and digest read doors. The three writes (recertify, assign steward, change digest
   // choice) are not asked: the probe only reads; their refusals are tested with the doors. The two by record take the target's kind.
   "dq-summary", "dq-list", "dq-record", "dq-steward-candidates", "dq-digest", "dq-digest-choice",
@@ -247,6 +250,15 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "commitment-removed") return send("GET", "/api/v1/commitments/removed?pageSize=100", token);
   if (door === "commitment-one") return send("GET", `/api/v1/commitments/${id}`, token);
   if (door === "commitment-summary") return send("GET", "/api/v1/commitments/mine/summary", token);
+  // F-022's read doors. The lists ask for a full page (a status is open or closed only, so none is sent); the searches for the target's own keyword.
+  if (door === "issue-list") return send("GET", "/api/v1/issues?pageSize=100", token);
+  if (door === "issue-search") return send("POST", "/api/v1/issues/search", token, { keyword: target.searchTerm.slice(0, 100) });
+  if (door === "issue-page") return send("GET", `/api/v1/issues/${id}`, token);
+  if (door === "issue-prefill") return send("GET", `/api/v1/issues/prefill?interaction=${id}`, token);
+  if (door === "library") return send("GET", "/api/v1/positions?pageSize=100", token);
+  if (door === "library-search") return send("POST", "/api/v1/positions/search", token, { keyword: target.searchTerm.slice(0, 100) });
+  if (door === "position-page") return send("GET", `/api/v1/positions/${id}`, token);
+  if (door === "eligible-approvers") return send("GET", `/api/v1/positions/${id}/eligible-approvers`, token);
   // F-026's read doors. The list asks for every status and a full page; the board for every status.
   if (door === "accountability-list") return send("GET", "/api/v1/accountability?status=all&pageSize=100", token);
   if (door === "accountability-board") return send("GET", "/api/v1/accountability/board?status=all", token);

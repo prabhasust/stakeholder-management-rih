@@ -119,19 +119,28 @@ export interface Issue extends RecordBase, Responsible {
   category?: string;
   stateOfPlay?: string;
   description?: string;
-  status?: string;
+  /** F-022 CR-F022-02: open or closed (an "open issue" is `status === "open"`). */
+  status?: "open" | "closed";
   /** F-031 CR-F031-02: the hub user who looks after the record's data quality. */
   steward?: string;
 }
 
+/** F-022 FR-010: the four kinds of library item. */
+export type PositionType = "position-statement" | "key-message" | "template" | "question-handling-note";
+
 export interface Position extends RecordBase, Responsible {
   title?: string;
-  positionType?: string;
+  positionType?: PositionType;
   issue?: string;
   currentApprovedVersion?: string;
-  status?: string;
+  /** F-022 FR-014: the stored lifecycle; the status a viewer sees is worked out from the versions. */
+  status?: "never-approved" | "approved" | "retired";
   approver?: string;
   nextReviewDate?: string;
+  /** F-022 R-01: the hub users who may see a never-approved position's draft; set by the store only. */
+  audience?: string[];
+  retiredBy?: string;
+  retiredOn?: string;
   lastRecertifiedOn?: string;
   steward?: string;
 }
@@ -140,12 +149,43 @@ export interface PositionVersion extends RecordBase {
   position?: string;
   versionNumber?: number;
   body?: string;
-  status?: string;
+  proposedTitle?: string;
+  proposedType?: PositionType;
+  proposedIssue?: string;
+  status?: "draft" | "in-review" | "approved" | "discarded";
   locked?: boolean;
+  /** F-022 A-04: every hub user who changed the content; set by the store. */
+  authors?: string[];
+  audience?: string[];
   submittedBy?: string;
   submittedOn?: string;
+  submittedFingerprint?: string;
+  submissionNumber?: number;
   approvedBy?: string;
   approvedOn?: string;
+  returnComment?: string;
+  returnedBy?: string;
+  returnedOn?: string;
+  returnKind?: "approver-return" | "owner-return";
+  discardedBy?: string;
+  discardedOn?: string;
+}
+
+/** F-022 CR-F022-11: one row per issue and interaction pair. */
+export interface IssueInteraction extends RecordBase {
+  issue?: string;
+  interaction?: string;
+}
+
+/** F-022 CR-F022-11: the audited record of one return; no signed-in user reads it. */
+export interface PositionReturn extends RecordBase {
+  position?: string;
+  positionVersion?: string;
+  submissionNumber?: number;
+  returnKind?: "approver-return" | "owner-return";
+  comment?: string;
+  returnedBy?: string;
+  returnedOn?: string;
 }
 
 /** The four statuses a commitment may hold (F-021 FR-007). "Overdue" is worked out from the due date and never stored. */
@@ -726,6 +766,8 @@ export interface TableTypes {
   issue: Issue;
   position: Position;
   "position-version": PositionVersion;
+  "issue-interaction": IssueInteraction;
+  "position-return": PositionReturn;
   commitment: Commitment;
   "commitment-history": CommitmentHistory;
   activity: Activity;
@@ -794,7 +836,15 @@ export const TABLE_NAMES = [
   "session-proposal",
   // F-035 CR-F035-01: four tables that hang from a person, an organisation, an issue or a commitment.
   "activity", "follow", "mention", "noted-mark",
+  // F-022 CR-F022-11: the many-to-many relation between an issue and an interaction.
+  "issue-interaction",
 ] as const satisfies readonly TableName[];
+
+/**
+ * F-022 CR-F022-11: the audited record of each return of a position version. It is written only inside the store's
+ * change action and no signed-in user reads it, so it is not in `TABLE_NAMES` (nothing lists, searches or exports it).
+ */
+export const POSITION_RETURN_TABLE_NAMES = ["position-return"] as const satisfies readonly TableName[];
 
 /** The four tables F-008 adds (CR-F008-03). They are not business records, so they are not in `TABLE_NAMES`. */
 export const SECURITY_TABLE_NAMES = [
@@ -839,8 +889,10 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   interaction: fieldsOf<Interaction>()([...BASE_FIELDS, "responsiblePerson", "subject", "interactionType", "occurredAt", "sourceType", "sourceLink", "status", "confirmedOn", "summary", "decisions", "outcomes", "notes", "stakeholderViews", "sentiment", "removal", "sharedIdentity"]),
   link: fieldsOf<Link>()([...BASE_FIELDS, "person", "artefact", "linkType", "role", "roleSource", "linkDate"]),
   issue: fieldsOf<Issue>()([...BASE_FIELDS, "responsiblePerson", "title", "issueType", "category", "stateOfPlay", "description", "status", "steward"]),
-  position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate", "lastRecertifiedOn", "steward"]),
-  "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "status", "locked", "submittedBy", "submittedOn", "approvedBy", "approvedOn"]),
+  position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate", "audience", "retiredBy", "retiredOn", "lastRecertifiedOn", "steward"]),
+  "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "proposedTitle", "proposedType", "proposedIssue", "status", "locked", "authors", "audience", "submittedBy", "submittedOn", "submittedFingerprint", "submissionNumber", "approvedBy", "approvedOn", "returnComment", "returnedBy", "returnedOn", "returnKind", "discardedBy", "discardedOn"]),
+  "issue-interaction": fieldsOf<IssueInteraction>()([...BASE_FIELDS, "issue", "interaction"]),
+  "position-return": fieldsOf<PositionReturn>()([...BASE_FIELDS, "position", "positionVersion", "submissionNumber", "returnKind", "comment", "returnedBy", "returnedOn"]),
   commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction", "removal", "dueDateSetOn", "closedBy", "closedOn"]),
   "commitment-history": fieldsOf<CommitmentHistory>()([...BASE_FIELDS, "commitment", "field", "fromValue", "toValue", "closureNote", "actedBy", "actedOn"]),
   activity: fieldsOf<Activity>()([...BASE_FIELDS, "recordTable", "record", "change", "occurredOn", "actor", "actorName", "fieldNames", "newValue", "person", "ownerRole", "relatedTable", "related"]),

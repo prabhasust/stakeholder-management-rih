@@ -22,6 +22,8 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_issues: "business",
   srih_positions: "business",
   srih_positionversions: "business",
+  // F-022 CR-F022-11: the issue-interaction relation. srih_positionreturns is left out on purpose: no signed-in read.
+  srih_issueinteractions: "business",
   srih_commitments: "business",
   srih_risks: "business",
   // F-023: without these the role step would be skipped on a risk's history, events and relations.
@@ -158,6 +160,31 @@ export function mayRemoveInteraction(roles: readonly string[], kind: string): bo
 }
 
 /**
+ * F-022 CR-F022-03 (data-model section 5): the mock's own reading of who may change a position. Written here again, not
+ * imported, so the comparison test (T-CON-03) can catch a mistake in either copy. The update right is the F-006 `edit`
+ * right on the position: an Engager's only on a position they own, an S&E Lead's and a Data Steward's in scope (the
+ * scope and clearance are judged by the sight rule before this is asked). An approver or relationship owner has none.
+ */
+export function mayUpdatePosition(roles: readonly string[], isOwner: boolean): boolean {
+  return roles.includes("se_lead") || roles.includes("data_steward") || (roles.includes("engager") && isOwner);
+}
+
+/** F-022: who may create a position (CR-F022-01 part B): an Engager, an S&E Lead or a Data Steward; a Relationship Owner may not. */
+export function mayCreatePosition(roles: readonly string[]): boolean {
+  return roles.includes("engager") || roles.includes("se_lead") || roles.includes("data_steward");
+}
+
+/** F-022: the SRIH Approver role, which approving and returning a version need (and being named, which the position says). */
+export function holdsApproverRole(roles: readonly string[]): boolean {
+  return roles.includes("approver");
+}
+
+/** F-022: the S&E Lead role, the only one that may set aside an open Draft it cannot see (FR-034). */
+export function isSeLead(roles: readonly string[]): boolean {
+  return roles.includes("se_lead");
+}
+
+/**
  * Whether a user with these roles may view rows of this entity set: business rows need a role that views business,
  * configuration rows need any role, and any other table is not judged here (true).
  */
@@ -165,6 +192,8 @@ export function rolesMayViewEntitySet(roles: readonly string[], entitySet: strin
   const kindClass = KIND_CLASS_OF_ENTITY_SET[entitySet];
   // F-034 CR-04 (RS-35): weekly activity has no class, so no user token holds a right on it; only the service identity writes it.
   if (entitySet === "srih_weeklyactivities") return false;
+  // F-022 CR-F022-11 (RS-44): a return reason has no signed-in read; only the store's own action writes it.
+  if (entitySet === "srih_positionreturns") return false;
   if (kindClass === "business") return roles.some((role) => ROLES_THAT_VIEW_BUSINESS.has(role));
   if (kindClass === "configuration") return roles.length > 0;
   // F-034 CR-01: the whole-hub totals are the hub administrator's alone.

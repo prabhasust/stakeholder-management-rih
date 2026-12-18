@@ -23,7 +23,7 @@ export interface CommitmentRemindersCheckDependencies {
 }
 
 const FAILURE_CATEGORIES: readonly FailureCategory[] = [
-  "unauthorised", "forbidden", "not_found", "conflict", "throttled", "unavailable", "timeout", "bad_data", "duplicate", "not_allowed", "log_unavailable",
+  "unauthorised", "forbidden", "not_found", "conflict", "throttled", "unavailable", "timeout", "bad_data", "duplicate", "not_allowed", "log_unavailable", "refused",
 ];
 const categoryOf = (error: unknown): FailureCategory =>
   error instanceof StoreCallFailed && (FAILURE_CATEGORIES as readonly string[]).includes(error.category) ? (error.category as FailureCategory) : "unavailable";

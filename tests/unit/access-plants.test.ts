@@ -73,7 +73,10 @@ describe("FR-002 / FR-022 access plants", () => {
       const rows = rowsByRecord.get(rowIdOf(record.mockSeedForm) as string) ?? [];
       // F-018: one capture row is hidden from everyone on purpose (see the constant); it must still be hidden.
       // F-034 (CR-04): so is every weekly activity row, because that table has no class and no user token holds a right on it.
-      const hiddenFromEveryone = record.itemId === ROW_ITS_OWNER_LOST_ACCESS_TO || record.mockSeedForm["@srih.entitySet"] === "srih_weeklyactivities";
+      // F-022 (RS-20): a Discarded version is seen by nobody; who sees each other version and position is the audience rule, checked by
+      // tests/integration/f022-mock-parity.test.ts and tests/security/f022-draft-privacy.test.ts. Its "grant" is not expected here.
+      const discardedVersion = record.mockSeedForm["@srih.entitySet"] === "srih_positionversions" && record.mockSeedForm.srih_status === "discarded";
+      const hiddenFromEveryone = record.itemId === ROW_ITS_OWNER_LOST_ACCESS_TO || record.mockSeedForm["@srih.entitySet"] === "srih_weeklyactivities" || discardedVersion;
       // F-035 (ADR-F035-03): a follow, mention or noted mark is seen only by the users it names, and scope and clearance still
       // apply to them. On a restricted record the users it names may not be cleared, so no seeded user may see it (FR-013).
       const partyOnlyOnRestricted = PARTY_ONLY_ENTITY_SETS.has(String(record.mockSeedForm["@srih.entitySet"])) && record.sensitivity === "restricted";

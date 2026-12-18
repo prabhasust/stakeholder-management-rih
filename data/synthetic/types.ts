@@ -39,7 +39,9 @@ export interface PackItem {
     // F-035 (T009): the feed's entries, follows, mentions and noted marks.
     | "activity" | "follow" | "mention" | "noted-mark"
     // F-034 (T015): the administration tables of CR-03 and CR-04.
-    | "interaction-type" | "rating-value" | "weekly-activity" | "ai-suggestion" | "measure-result";
+    | "interaction-type" | "rating-value" | "weekly-activity" | "ai-suggestion" | "measure-result"
+    // F-022 (T022): the relation of an issue to an interaction.
+    | "issue-interaction";
   /** `hub-event-record` only: the record and the dated facts its messages follow from (F-040). */
   hubEventRecord?: HubEventRecordDetail;
   /** `hub-event-message` only (F-040). */

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
-import { ACCESS_019, FILTER_013, type AssistantQuestion } from "../../data/synthetic/assistant-question-set";
+import { ACCESS_019, FILTER_013, isMessageLibraryQuestion, type AssistantQuestion } from "../../data/synthetic/assistant-question-set";
 import { userMaySee, type MockSeed, type MockSeedItem } from "../../data/synthetic/seed-access";
 import { seededUsers } from "../../data/synthetic/seeded-users";
 
@@ -83,7 +83,15 @@ function expectedFor(question: AssistantQuestion, hubUserId: string, items: Map<
     const entitySet = item.mockSeedForm["@srih.entitySet"];
     return userMaySee(user, item.scope, item.sensitivity, typeof entitySet === "string" ? entitySet : undefined);
   };
-  const parts = question.answerParts.filter((part) => part.sources.every((source) => maySee(source.itemId)));
+  // F-022 (CR-F022-04): a Draft, In review or Discarded version and a never-approved position are for the users in the row's own audience; anyone else
+  // gets nothing from the assistant for them, as for an unknown question. Read from the row, as the rule is stated, not from the key.
+  const inAudience = (itemId: string) => {
+    const form = items.get(itemId)!.mockSeedForm;
+    const open = (form["@srih.entitySet"] === "srih_positionversions" && ["draft", "in-review", "discarded"].includes(String(form.srih_status)))
+      || (form["@srih.entitySet"] === "srih_positions" && form.srih_status === "never-approved");
+    return !open || (Array.isArray(form.srih_audience) && form.srih_audience.some((id) => String(id).toLowerCase() === hubUserId.toLowerCase()));
+  };
+  const parts = question.answerParts.filter((part) => part.sources.every((source) => maySee(source.itemId) && inAudience(source.itemId)));
   if (parts.length === 0) return { outcome: "no_sources_found" };
   // The assistant returns these parts; the hub then withholds the whole answer if any source is not approved.
   if (parts.some((part) => part.sources.some((source) => !approvedForAnswers(items.get(source.itemId)!, items)))) return { outcome: "answer_withheld" };
@@ -108,10 +116,12 @@ describe("T-KEY-01 one valid entry per assistant seed item (FR-030, SC-008)", ()
     expect(key().users).toEqual({ networkEngagerSensitive: U1, executiveBothScopes: U2, retailEngagerGeneral: U3, hubAdministrator: U4 });
   });
 
-  it("holds exactly one entry for each of the 79 questions, ACCESS-019 and the 2 fault fixtures", () => {
+  it("holds exactly one entry for each of the 79 questions, ACCESS-019 and the 2 fault fixtures, and one for each of F-022's 8 questions", () => {
     const seed = assistantSeed();
     const expectedIds = [...seed.questionSet.map((question) => question.questionId), ...seed.records.map((record) => record.itemId)];
-    expect(expectedIds).toHaveLength(82);
+    // F-022 (CR-F022-04) adds AQ-F022-01 to -08 to the same seed, each with its own entry in this key.
+    expect(seed.questionSet.filter((question) => isMessageLibraryQuestion(question))).toHaveLength(8);
+    expect(expectedIds).toHaveLength(82 + 8);
     expect(key().entries.map((entry) => entry.seedItemId).sort()).toEqual([...expectedIds].sort());
   });
 

@@ -55,6 +55,9 @@ import { createMigrationFiles, type MigrationFile } from "./migration-items";
 import { createNotesItems } from "./notes-items";
 import { createWorkbookItems } from "./workbook-items";
 import { riskItemsOf } from "./risk-items";
+import { layoutMessageLibrary, MESSAGE_LIBRARY_PLAN_PATH, type MessageLibraryLayout } from "./message-library-layout";
+import { messageLibraryItemsOf } from "./message-library-items";
+import { createMessageLibraryAnswerKey, type MessageLibraryAnswerKey } from "./message-library-answer-key";
 import { createRiskAnswerKey, type RiskAnswerKey } from "./risk-answer-key";
 import { layoutRelationships, RELATIONSHIP_PLAN_PATH, type SeedRow } from "./relationship-layout";
 import { isRelationshipRow, relationshipItemsOf } from "./relationship-items";
@@ -163,6 +166,8 @@ export interface BuiltPack {
   interaction: { answerKey: InteractionAnswerKey; generationLog: InteractionGenerationLog };
   /** F-023: the risk answer key, written before the risk items, and the log of that order. */
   risks: { answerKey: RiskAnswerKey; generationLog: RiskGenerationLog };
+  /** F-022: the issues and positions answer key, written before the items, the log of that order and the wording review record (DEC-F022-14). */
+  messageLibrary: { answerKey: MessageLibraryAnswerKey; generationLog: MessageLibraryGenerationLog; review: MessageLibraryReview };
   /** F-025: the relationship answer key, written before the relationship items, and the log of that order. */
   relationships: { answerKey: RelationshipAnswerKey; generationLog: RelationshipGenerationLog };
   /** F-027 (FR-045): the reports answer key, written beside the others; test material only. */
@@ -203,6 +208,13 @@ export interface RegisterGenerationLog { packVersion: string; entries: Array<{ s
 /** data/synthetic/generated/interaction-generation-log.json: the same, for the interaction key and items. */
 export interface InteractionGenerationLog { packVersion: string; entries: Array<{ step: "interaction-answer-key" | "interaction-items"; order: number; sha256: string }> }
 
+/** data/synthetic/generated/message-library-generation-log.json: each F-022 step, in the order written, with its hash. */
+export interface MessageLibraryGenerationLog { packVersion: string; entries: Array<{ step: "message-library-answer-key" | "message-library-items"; order: number; sha256: string }> }
+/**
+ * data/synthetic/answer-key/message-library-review.json: the review record of data-model.md section 9.3. The coding agent writes
+ * the ids to be read and leaves the outcome `pending`; a named person sets it (WVR-002, DEC-F022-14).
+ */
+export interface MessageLibraryReview { reviewer: string; decisionId: string; status: "pending" | "approved"; note: string; reviewedOn: string | null; textItemIds: string[] }
 /** data/synthetic/generated/risk-generation-log.json: each risk step, in the order written, with its hash. */
 export interface RiskGenerationLog { packVersion: string; entries: Array<{ step: "risk-answer-key" | "risk-items"; order: number; sha256: string }> }
 /** data/synthetic/generated/relationship-generation-log.json: each relationship step, in the order written, with its hash. */
@@ -255,6 +267,7 @@ const STATIC_CONTENT_FILES = [
   "data/synthetic/plants/write-attempts.json",
   "data/synthetic/plants/assistant-prompts.json",
   RISK_PLAN_PATH,
+  MESSAGE_LIBRARY_PLAN_PATH,
   RELATIONSHIP_PLAN_PATH,
   COMMITMENT_PLAN_PATH,
   ACCOUNTABILITY_PLAN_PATH,
@@ -603,10 +616,33 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // Every item the pack holds before the role lens items, in pack order. The answer key reads the records seed of ALL of them:
   // the hub lists F-033's, F-035's and F-034's records (such as F-034's hidden-link call and its retired role "Former Advisor")
   // as it lists any other, so the key must too. Only the layout keeps reading the earlier rows, so no case moves.
-  const itemsBeforeRoleLensInPack: PackItem[] = [
+  const itemsBeforeMessageLibrary: PackItem[] = [
     ...itemsBeforeSuggestions, suggestedQuestionsItem, ...historyItems, ...riskItems, ...createSaasEventItems(itemsBeforeSuggestions), ...captureItems, ...commitmentItems,
     ...relationshipItems, ...accountabilityItems, ...documentItems, ...publicSources.items, ...messagingItems, ...aiItems, ...migrationItems, ...activityItems, ...adminItems,
   ];
+  // F-022 (FR-029, FR-030): the issues and positions cases. The answer key is made first (SYN-KEY-01), from the layout and the
+  // earlier records seed; the items follow, and the log records that order. They join the pack after F-034's administration
+  // items and before F-015's role lens items, which stay last of all.
+  const messageLibraryLayout: MessageLibraryLayout = layoutMessageLibrary(access.seededHubUsers);
+  const messageLibraryKey = createMessageLibraryAnswerKey({
+    packVersion: config.packVersion, layout: messageLibraryLayout, users: access.seededHubUsers,
+    // The key is written before F-022's items, so it is checked against the records of every earlier item and the seeded users the identity seed gives.
+    recordsSeedSha256: sha256Of(canonicalJson(recordsSeedRowsOf(itemsBeforeMessageLibrary))),
+    identitySeedSha256: sha256Of(canonicalJson(access.seededHubUsers)),
+  });
+  const messageLibraryItems = messageLibraryItemsOf(messageLibraryLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const messageLibraryGenerationLog: MessageLibraryGenerationLog = {
+    packVersion: config.packVersion,
+    entries: [
+      { step: "message-library-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(messageLibraryKey)}\n`) },
+      { step: "message-library-items", order: 2, sha256: hashCanonicalJson(messageLibraryItems) },
+    ],
+  };
+  const messageLibraryReview: MessageLibraryReview = {
+    reviewer: messageLibraryLayout.plan.review.reviewer, decisionId: messageLibraryLayout.plan.review.decisionId, status: messageLibraryLayout.plan.review.status,
+    note: messageLibraryLayout.plan.review.note, reviewedOn: null, textItemIds: messageLibraryItems.map((item) => item.itemId),
+  };
+  const itemsBeforeRoleLensInPack: PackItem[] = [...itemsBeforeMessageLibrary, ...messageLibraryItems];
   let roleLensKey = createRoleLensAnswerKey({
     packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf(itemsBeforeRoleLensInPack),
   });
@@ -951,6 +987,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...registerInventedNameItemIds(access.seededHubUsers, registerInputs), ...designSystemBuilt.inventedNameItemIds,
       ...interactionInventedTextItemIds(access.seededHubUsers, interactionInputs),
       ...riskItems.map((item) => item.itemId),
+      // F-022: the coding agent wrote every issue state of play, position title and wording under WVR-002.
+      ...messageLibraryItems.map((item) => item.itemId),
       // F-025: the coding agent wrote every assessment comment and interaction subject under WVR-002.
       ...relationshipItems.map((item) => item.itemId),
       // F-035: the coding agent wrote the plan's subject, so every activity item is under WVR-002 too.
@@ -982,6 +1020,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     register: { answerKey: registerKey, generationLog: registerGenerationLog },
     interaction: { answerKey: interactionKey, generationLog: interactionGenerationLog },
     risks: { answerKey: riskKey, generationLog: riskGenerationLog },
+    messageLibrary: { answerKey: messageLibraryKey, generationLog: messageLibraryGenerationLog, review: messageLibraryReview },
     relationships: { answerKey: relationshipKey, generationLog: relationshipGenerationLog },
     activity: { answerKey: activityKey, generationLog: activityGenerationLog },
     commitments: { answerKey: commitmentKey, generationLog: commitmentGenerationLog },
@@ -1217,6 +1256,10 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.outputPath, "interaction-generation-log.json"), built.interaction.generationLog);
   file(join(places.answerKeyPath, "risk-answer-key.json"), built.risks.answerKey);
   file(join(places.outputPath, "risk-generation-log.json"), built.risks.generationLog);
+  // F-022 (FR-029, SYN-KEY-01): the issues and positions answer key, before the items it describes, its log and the wording review record.
+  file(join(places.answerKeyPath, "message-library-answer-key.json"), built.messageLibrary.answerKey);
+  file(join(places.outputPath, "message-library-generation-log.json"), built.messageLibrary.generationLog);
+  file(join(places.answerKeyPath, "message-library-review.json"), built.messageLibrary.review);
   // F-025 (FR-026, SYN-KEY-01): the relationship answer key, before the items it describes, and its log.
   file(join(places.answerKeyPath, "relationship-answer-key.json"), built.relationships.answerKey);
   file(join(places.outputPath, "relationship-generation-log.json"), built.relationships.generationLog);

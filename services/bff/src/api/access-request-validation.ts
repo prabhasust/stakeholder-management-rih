@@ -14,6 +14,15 @@ export function hasBody(request: IncomingMessage): boolean {
 /** The longest body a settings route accepts: the srih_setting value limit (contract changeAccessSetting). */
 export const MAX_SETTINGS_BODY_CHARACTERS = 4000;
 
+/** F-022 CR-F022-01 F: the longest body of the five routes that carry a state of play or a wording. */
+export const MAX_RECORD_BODY_CHARACTERS = 24_000;
+const LARGE_BODY_OPERATIONS: readonly string[] = ["createIssue", "updateIssue", "createPosition", "createPositionVersion", "updatePositionVersion"];
+
+/** The body limit of a route by its operation id: 24,000 characters for the five above, 4,000 for every other. */
+export function bodyLimitOf(operation: string): number {
+  return LARGE_BODY_OPERATIONS.includes(operation) ? MAX_RECORD_BODY_CHARACTERS : MAX_SETTINGS_BODY_CHARACTERS;
+}
+
 /**
  * Reads a JSON body of at most `maxCharacters`. Returns `{ ok: false }` for a body that is too long or is not JSON;
  * reading stops as soon as the limit is passed, so a large body is never held in memory.

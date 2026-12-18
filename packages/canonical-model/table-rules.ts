@@ -14,6 +14,11 @@ export type ScopeRule =
    * link does (RS-03). With no person (a suggestion for another field) it follows its target, as `child-of` does.
    */
   | { kind: "suggestion-stricter"; parentField: string; personField: string }
+  /**
+   * F-022 CR-F022-11: a row that relates two records takes their shared scope and the stricter level of the two; the
+   * store sets both, so a caller does not send them (data-model 1.5).
+   */
+  | { kind: "pair-stricter"; firstField: string; secondField: string }
   /** A reference row is hub-wide and general; only an administrator writes it. */
   | { kind: "reference" }
   /** F-008's four tables: hub-wide and restricted, because only the hub service and the compliance reviewer read them. */
@@ -39,6 +44,8 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   issue: { kind: "no-parent" },
   position: { kind: "no-parent" },
   "position-version": { kind: "child-of", parentField: "position", parentTables: ["position"] },
+  "issue-interaction": { kind: "pair-stricter", firstField: "issue", secondField: "interaction" },
+  "position-return": { kind: "child-of", parentField: "position", parentTables: ["position"] },
   commitment: { kind: "no-parent" },
   "commitment-history": { kind: "child-of", parentField: "commitment", parentTables: ["commitment"] },
   // F-035: each row names its record by a table and an id, so the parent is one of four tables (the mock reads both columns).

@@ -117,6 +117,8 @@ const KIND_CODES = {
   // the F-034 base merge) and its pack kind.
   "ai-suggestion": { prefix: "AIS", guid: "0023" },
   "measure-result": { prefix: "MSR", guid: "0024" },
+  // F-022 (T022): the relation of an issue to an interaction (CR-F022-11). 0030 is clear of every code above and of those staged elsewhere.
+  "issue-interaction": { prefix: "IIN", guid: "0030" },
   // F-031 (T028, T032): one user's weekly digest channel and day. 0029 is the next free code after F-035's 0025 to 0028.
   "digest-choice": { prefix: "DGC", guid: "0029" },
 } as const;
@@ -136,7 +138,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
   activity: "srih_activities", follow: "srih_follows", mention: "srih_mentions", "noted-mark": "srih_notedmarks",
   "interaction-type": "srih_interactiontypes", "rating-value": "srih_ratingvalues", "weekly-activity": "srih_weeklyactivities",
-  "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults", "digest-choice": "srih_digestchoices",
+  "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults", "issue-interaction": "srih_issueinteractions", "digest-choice": "srih_digestchoices",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -152,7 +154,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
   activity: "srih_activityid", follow: "srih_followid", mention: "srih_mentionid", "noted-mark": "srih_notedmarkid",
   "interaction-type": "srih_interactiontypeid", "rating-value": "srih_ratingvalueid", "weekly-activity": "srih_weeklyactivityid",
-  "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid", "digest-choice": "srih_digestchoiceid",
+  "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid", "issue-interaction": "srih_issueinteractionid", "digest-choice": "srih_digestchoiceid",
 };
 
 function rowId(kind: HubKind, number: number): string {
@@ -381,8 +383,12 @@ function createCombinationItems(combination: Combination, people: readonly Recor
     ...responsibleColumn(owner),
   }, placement, "sensitive"));
 
+  // F-022 (T023, CR-F022-08; FR-028, A-07; pr feedback 4, ruling 1): a placeholder position becomes a position statement, Approved,
+  // and nothing else about it changes. Approved is the status with no audience, so every user's access to the position and to
+  // what hangs off it (versions, links, documents) stays as the earlier answer keys say. Scope, sensitivity, audience, owner and
+  // parent are as before; the versions are not changed at all. F-022's own cases use F-022's own positions, not these.
   items.push(makeItem("position", n, {
-    srih_title: `Synthetic position ${code}`, srih_positiontype: "policy", srih_status: "draft", srih_nextreviewdate: "2027-03-01",
+    srih_title: `Synthetic position ${code}`, srih_positiontype: "position-statement", srih_status: "approved", srih_nextreviewdate: "2027-03-01",
     ...responsibleColumn(owner),
   }, placement, "general"));
 
