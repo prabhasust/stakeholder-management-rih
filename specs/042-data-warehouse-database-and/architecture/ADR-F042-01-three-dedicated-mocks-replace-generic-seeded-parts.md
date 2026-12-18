@@ -9,9 +9,9 @@
 ## Decision
 
 1. Add three new HTTPS loopback mock parts on F-002's `MockRunManager`, using the shared `.local/tls` certificate and TLS 1.2 minimum. Each is started by `npm run start:local` after `outlook-calendar`:
-   - `mocks/data-warehouse/` on port 3448;
-   - `mocks/reference-database/` on port 3449;
-   - `mocks/reporting-tool/` on port 3450.
+   - `mocks/data-warehouse/` on port 3455;
+   - `mocks/reference-database/` on port 3456;
+   - `mocks/reporting-tool/` on port 3457.
 2. Add the three seed names to `SEEDS_WITH_THEIR_OWN_PART`, so the generic parts for them are removed. One seed then has one serving part (P3).
 3. Each mock reads its contract file (`contracts/data-warehouse.openapi.yaml`, `reference-database.openapi.yaml`, `reporting-tool.openapi.yaml`). The connector's contract tests read the same file (SIM-MCK-01, API-03).
 4. Each mock reuses F-002's fault modes, request log, run reset, seed loader with the pack-version check, and `rebaseSeedDates`. It uses F-019's `verifyMockToken` for the person's token. None of these is rebuilt.

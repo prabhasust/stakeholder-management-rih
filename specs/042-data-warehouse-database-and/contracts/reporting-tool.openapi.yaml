@@ -17,7 +17,7 @@ info:
     log before validating, so a row outside the audience or a field of an unapproved class is recorded and flagged
     (SIM-MCK-10). In bad-data mode the mock answers with a malformed body (F-002 applyMockFaultToResponse).
 servers:
-  - url: https://127.0.0.1:3450
+  - url: https://127.0.0.1:3457
     description: reporting mock, simulated mode only (DEC-F042-09). Sandbox only once a person names a vendor test system (OI-02); live is refused.
 security:
   - personBearer: []
@@ -185,7 +185,7 @@ components:
           format: uri
           maxLength: 500
           x-data-class: general
-          description: In simulated mode always https://127.0.0.1:3450/reports/{reportId} (no outside address)
+          description: In simulated mode always https://127.0.0.1:3457/reports/{reportId} (no outside address)
     Problem:
       type: object
       additionalProperties: false

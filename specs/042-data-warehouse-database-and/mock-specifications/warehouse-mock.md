@@ -6,7 +6,7 @@ Copied to `mocks/data-warehouse/SPEC.md` at implement. **Status**: Proposal for 
 
 | Field | Value |
 |---|---|
-| Mock name | Warehouse mock (`mocks/data-warehouse/`, HTTPS 127.0.0.1:3448) |
+| Mock name | Warehouse mock (`mocks/data-warehouse/`, HTTPS 127.0.0.1:3455) |
 | Stands in for | `SYS-016` Data warehouse: the client's enterprise data warehouse (SIM A8), a generic stand-in (A7) |
 | Serves connector | `CON-24` |
 | Wave | 3 |

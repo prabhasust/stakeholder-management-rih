@@ -15,7 +15,7 @@ info:
     CF-21). A test-only run setting accessFilterOff turns that copy off (A-09, US2-12); it exists only in the mock.
     TLS 1.2 or higher (FR-020).
 servers:
-  - url: https://127.0.0.1:3449
+  - url: https://127.0.0.1:3456
     description: database mock, simulated mode only (DEC-F042-09). Sandbox does not exist; live is refused.
 security:
   - personBearer: []

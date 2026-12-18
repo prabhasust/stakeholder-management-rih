@@ -66,7 +66,7 @@ As CON-24 §6, except the batch: 0 to 5,000 rows. **An empty snapshot is sent an
 
 | Mode | Address | Data | Available? |
 |---|---|---|---|
-| simulated | `CON26_ADDRESS` = `https://127.0.0.1:3450` | synthetic | Yes (blocked by OI-01 except in tests) |
+| simulated | `CON26_ADDRESS` = `https://127.0.0.1:3457` | synthetic | Yes (blocked by OI-01 except in tests) |
 | sandbox | `CON26_ADDRESS`, enabled only while `CON26_SANDBOX_SYSTEM` names a vendor test system | synthetic | Not yet: no system is named (OI-02, SIM Q11). A person runs it |
 | live | `CON26_ADDRESS` | real | Refused |
 

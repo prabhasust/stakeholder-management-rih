@@ -55,3 +55,18 @@ Outside this feature:
 | Worth fixing: T-WH-11 injection, T-EXP-02 and T-KEY-02 exemption, RF-F042-04 omission, WVR-PERF-01 recorded, lint wording | `test-strategy.md`, `research.md`, `ring-fencing-residency.md`, `plan.md`, `checklists/open-items.md`, `quickstart.md` |
 
 Outside this feature: F-006's `access-exports.ts` (CR-F042-03) now also takes the audience in `readSnapshotForExport`. F-047 reads `readiness()` and shows the blocked text until a person records the catalogue.
+
+## Tasks feedback 1 (2026-12-18): G3 change request and what it invalidates
+
+**Observed**: `plan.md` and its design files were edited, so the G3 approval is stale until a person re-approves it. List these in the G3 pack. `tasks.md` and `analysis.md` were revised in the same change. Nothing was committed.
+
+| Change | Files updated |
+|---|---|
+| CR-F042-01 routing: new rules are R17 (`reference-row` to SYS-025), R18 (SYS-016), R19 (SYS-026); R1 to R16 stay (R12 to R16 already exist) | `plan.md`, `data-model.md` §8, `research.md` R-12, ADR-F042-04, `test-strategy.md` (T-SEED-06 text kept, R18 in the seed-routing test line), `tasks.md` T001, T007, T008 |
+| DEC-F042-09 ports: 3455 (warehouse), 3456 (database), 3457 (reporting); 3443 to 3454 are taken | `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, `ring-fencing-residency.md`, the three contracts' server lines, CON-24/25/26, the three mock specifications, ADR-F042-01, `docs/architecture/architecture.md` §32, `tasks.md` T001, T012, T014, T016, T031 |
+| DEC-F042-01 kept as decided; T035 moved early in `tasks.md` | `tasks.md` (T035, phases, dependencies, parallel section) |
+| Pack version observed as 2.31.0, giving 2.32.0 | `plan.md`, `research.md` R-21, `tasks.md` T001, T035 |
+| Constitution Check re-run against 1.6.0 (P10 answer-key rule, new P21 not applicable) | `plan.md` Constitution Check and Sources |
+| P10 answer-key rule; `own-G` commitment and eight-class item seeded through the generator, no exemption | `plan.md` P10 row, `test-strategy.md` (T-KEY-02, T-EXP-02, T-RP-09, T-DCF-01), `data-model.md` §8, `research.md` §own-G, `tasks.md` L7, T008 to T010, T039 and the answer-key test tasks |
+
+Not changed: `spec.md` (FR-007a, FR-029 and the rest stand). The spec's observations at pack 2.5.0 are stale text (analysis I4) and are left for the next spec change. The three files that still carry old survey counts at pack 2.10.0 (`plan.md` Scale/Scope, `data-model.md` §8 illustration, `research.md` counts) are labelled illustrations; the count tests compute the real numbers.

@@ -150,7 +150,7 @@ More than 5,000 rows is refused as in section 3.1 (`LOAD-SIZE`).
 | Setting | Values | Default | Rule |
 |---|---|---|---|
 | `CON24_MODE`, `CON25_MODE`, `CON26_MODE` | `simulated` \| `sandbox` \| `live` | `simulated` | `live` is refused by `selectConnectorMode` (F-002). `sandbox` is refused for CON-24 and CON-25, and for CON-26 unless `CON26_SANDBOX_SYSTEM` is set (FR-017) |
-| `CON24_ADDRESS`, `CON25_ADDRESS`, `CON26_ADDRESS` | https URL | `https://127.0.0.1:3448`, `:3449`, `:3450` | Must be `https`. In simulated mode it must be loopback |
+| `CON24_ADDRESS`, `CON25_ADDRESS`, `CON26_ADDRESS` | https URL | `https://127.0.0.1:3455`, `:3456`, `:3457` | Must be `https`. In simulated mode it must be loopback |
 | `CON26_SANDBOX_SYSTEM` | text | empty | Named by a person (OI-02) |
 | Request limit | `requestLimit {requests, unit}`, factory option | `SIMULATION_ONLY_REQUEST_LIMIT` = 1,000 a second in simulated mode (as CON-08, **Observed**), so a user gets 500 a second | The started system and every test use the default, except T-RATE-01, which passes 4 a minute (2 calls per user). Outside simulated mode a limit must be given or construction is refused (P-03) |
 | Report audiences | `services/bff/src/config/report-audiences.json` (schema `contracts/report-audiences.schema.json` 1.0.0), read by the push gateway | one report | A missing or invalid file refuses every push (P7) |
@@ -191,11 +191,13 @@ In `sys-016` and `sys-026`, **`sourceRecordId` and `rowId` are the record store 
 
 Each plant's `hubRecord` is the canonical record the hub would have read. A restricted plant is a `commitment` at level `restricted`. An opinion plant is an `interaction` holding a `sentiment`, for both targets (only interactions have opinion fields). A fault fixture never copies a `mustExclude` item.
 
-**Routing** (`data/synthetic/config/seed-routing.json`; CR-F042-01). **Observed**: R1 to R11 are taken (R10 sends organisations, people, risks and more to `SYS-006`; R11 sends audit events to `SYS-010`). **R10 and R11 stay as they are.**
+**Test items seeded through the generator** (tasks feedback 1, constitution 1.6.0 P10; **Proposal** for how, the implementer records the mechanism in `S/implementation-notes.md`): (a) one Network General commitment owned by `own-G`, so `CT-WH-LOAD-OWN` and `CT-RP-PUSH-OWN-NARROWER` read their expected rows and refusal from `export-expectations.json` instead of creating a record at run time; (b) one eight-class item per target, holding one field of each data class, so T-DCF-01 reads the one field that passes and the 7 drops from the answer key. Neither counts toward the FR-026 totals or the plants; the count test names them.
+
+**Routing** (`data/synthetic/config/seed-routing.json`; CR-F042-01). **Observed** in `seed-routing.json`: R1 to R16 are taken (R10 sends organisations, people, risks and more to `SYS-006`; R11 sends audit events to `SYS-010`; R12 to `SYS-013`, R13 to `SYS-023`, R14 to `SYS-020`, R15 to `SYS-005` and R16 to `SYS-022` were added by F-037, F-040 and F-033). **R1 to R16 stay as they are; the new rules take the next free ids, R17 onward.**
 - R7 keeps `SYS-017` only.
-- New R12: `reference-row` → `SYS-025`.
-- New R13: `interaction`, `commitment`, `risk`; `scopes: ["network","retail-facing"]` → `SYS-016`.
-- New R14: `commitment`, `risk`; the same `scopes`; `sensitivity: ["general","sensitive"]` → `SYS-026`.
+- New R17: `reference-row` → `SYS-025`.
+- New R18: `interaction`, `commitment`, `risk`; `scopes: ["network","retail-facing"]` → `SYS-016`.
+- New R19: `commitment`, `risk`; the same `scopes`; `sensitivity: ["general","sensitive"]` → `SYS-026`.
 - `connectorSystems` gains `"CON-25": "SYS-025"`.
 - **Rule shape change**: `itemRules[]` gains an optional `scopes: string[]`, and `sensitivity` may be one value or a list (`derive-seeds.ts` `SeedRouting`, `routeItem`).
 

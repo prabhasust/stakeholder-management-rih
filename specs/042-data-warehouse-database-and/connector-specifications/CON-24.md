@@ -85,7 +85,7 @@ In the hub, the person also needs the **export** right on each record (FS-ACC-02
 
 | Mode | Address (setting name) | Data | Available? |
 |---|---|---|---|
-| simulated | `CON24_ADDRESS` = `https://127.0.0.1:3448` | synthetic | Yes (blocked by OI-01 except in tests) |
+| simulated | `CON24_ADDRESS` = `https://127.0.0.1:3455` | synthetic | Yes (blocked by OI-01 except in tests) |
 | sandbox | — | — | **No sandbox exists** (SIM §3.2); refused |
 | live | `CON24_ADDRESS` | real | Refused in every environment of this build (F-002 `selectConnectorMode`) |
 

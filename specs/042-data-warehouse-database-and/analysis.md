@@ -1,9 +1,25 @@
 # Specification Analysis Report — F-042 Data warehouse, database and reporting tool connectors
 
-**Blocked** — 4 Critical findings. Stage: analyze (read-only for `spec.md`, `plan.md`, `tasks.md`). Date: 2026-12-18. Analyst role: B07.
+**Needs input** — 0 Critical findings after tasks feedback 1 (see "Critical Issues Count" below, the one place it is stated). Two things need a person before G4: re-approve G3 (the plan carries a change request) and run the Spectral contract lint (G1). Stage: analyze, revised 2026-12-18 after `review/tasks-feedback-1.md`. Analyst role: B07.
 
-Artifacts analysed (SHA-256, first 12): `spec.md` `676f9f6fcbe9`, `plan.md` `b7f7ad35a989`, `tasks.md` `73c235fddcdf` (38 tasks), `test-strategy.md` `d69d19d52fc8`, `.specify/memory/constitution.md` **1.6.0** `b181f3125d7d`.
-Gate check: `check_gate.py --feature 042 --gate G3` → `GATE CHECK PASSED` (**Observed**, WVR-001 note).
+Artifacts analysed (SHA-256, first 12): `spec.md` `676f9f6fcbe9`, `plan.md` `f49ea07758b9` (G3 change request), `tasks.md` `51407e753dd9` (39 tasks), `test-strategy.md` `9f5ff6253a76`, `.specify/memory/constitution.md` **1.6.0** `b181f3125d7d`.
+Gate check: **not run** in this revision. The earlier `PASSED` was for the plan before the change request; G3 is stale until a person re-approves it.
+
+**Status of each finding after feedback 1** (the table below keeps the original wording, as found):
+
+| ID | Status | Where it is fixed |
+|---|---|---|
+| D1 | Resolved | `tasks.md` L7 P10 rule, T039 (shared helper `tests/helpers/answer-key-cases.ts`), T009, T017, T019, T021, T023, T025, T027, T031; plan Constitution Check re-run against 1.6.0 (P10 row, new P21 row) |
+| D2 | Resolved | `own-G` commitment and eight-class item seeded through the generator (T008) with answer-key entries (T010); T009 exemption removed; T019, T027, T031 read them; `test-strategy.md` T-KEY-02, T-EXP-02, T-RP-09, T-DCF-01; data-model §8 |
+| C1 | Resolved | New rules are R17 (SYS-025), R18 (SYS-016), R19 (SYS-026); R1 to R16 untouched; plan, data-model, research, ADR-F042-04, T001, T007, T008 |
+| I1 | Resolved | T035 moved early (after T002); the "Proposal for G4" label removed; plan DEC-F042-01 unchanged |
+| I2 | Resolved | Ports 3455, 3456, 3457 (DEC-F042-09; **Observed** 3443 to 3454 taken); plan, research, contracts, specifications, quickstart, T001, T012, T014, T016, T031 and its T-DIR-01 mutation string |
+| I3 | Resolved | "Observed 2.31.0, giving 2.32.0" in T001, T035, plan, research |
+| U1 | Resolved | FR-007a in T023, T024 and the Coverage table |
+| G1 | **Open, a person** | Spectral lint `not run`; T038 records it and hands it to a person before G4 |
+| G2 | Resolved | T038 notes that the console part of SC-011 is F-047's |
+| U2, U3, A1, F1 | Resolved | T035 and T037 lists; T038 glossary hand-off (nine terms); T029 "(2 a user)"; T005 and T006 `[P]` |
+| I4, F2 | Unchanged (no task impact) | Spec text refresh at the next spec change |
 
 Evidence labels: **Observed** = checked in this checkout in this session; **Inferred** = reasoned.
 
@@ -38,7 +54,7 @@ Evidence labels: **Observed** = checked in this checkout in this session; **Infe
 | FR-005 | Yes | T013, T014, T021, T022 | |
 | FR-006 | Yes | T013, T014, T021, T022 | |
 | FR-007 | Yes | T023, T024 | |
-| FR-007a | Work yes, **tag no** | (T023, T024 by test id) | U1 |
+| FR-007a | Yes (tagged after feedback 1) | T023, T024 | U1 resolved |
 | FR-007b | Yes | T021, T022 | |
 | FR-008 | Yes | T023, T024 | |
 | FR-009 | Yes | T015, T016, T027, T028 | |
@@ -62,10 +78,10 @@ Requirements without any task: none. Tasks without a mapped requirement: none.
 
 ## Constitution alignment issues
 
-- **P10 (1.6.0 answer-key rule)**: D1, D2 — CRITICAL.
-- **P3 (one definition per identifier list)**: C1 — CRITICAL.
-- **P5 (contracts checked by lint)**: G1 — HIGH (contracts exist and parse; lint not run).
-- Plan's Constitution Check is against 1.4.0; it must be re-run against 1.6.0 (P10 changed; P21 added, not applicable: no screen).
+- **P10 (1.6.0 answer-key rule)**: D1, D2 resolved (T039 and the seeded test items).
+- **P3 (one definition per identifier list)**: C1 resolved (R17 to R19).
+- **P5 (contracts checked by lint)**: G1 open, HIGH (contracts exist and parse; lint not run; a person runs it).
+- The plan's Constitution Check is now against 1.6.0 (P10 updated; P21 added, not applicable: no screen).
 
 ## Unmapped tasks
 
@@ -74,30 +90,27 @@ None.
 ## Metrics
 
 - Total requirements: 46 (32 functional: FR-001 to FR-030 plus FR-007a, FR-007b; 14 success criteria)
-- Total tasks: 38
-- Coverage (requirements with at least one task): 100% by content; 97% (45/46) by explicit ID tag (FR-007a untagged)
+- Total tasks: 39 (within the 40-task limit)
+- Coverage (requirements with at least one task): 100% by content and by explicit ID tag (FR-007a now tagged)
 - Ambiguity count: 1 (A1)
 - Duplication count: 0 in the artifacts (C1 is a collision with the base, counted as Critical)
 
-Critical Issues Count: 4
+Critical Issues Count: 0
 
 ## Next actions
 
-1. **Do not start `/speckit-implement`.** The four Critical findings block G4.
-2. Re-run `/speckit-plan` (G3 change) to: renumber the routing rules (C1); choose free ports (I2); record pack 2.31.0 (I3); decide DEC-F042-01 timing (I1); re-run the Constitution Check against 1.6.0 (D1).
-3. Then re-run `/speckit-tasks` to: add the answer-key count-and-fail-on-zero rule (D1); source `own-G` and the eight-class filter record from the answer key or record a person's decision (D2); tag FR-007a (U1); apply the LOW items.
-4. A person runs the Spectral contract lint (G1).
-
-Would you like me to suggest concrete remediation edits for the top 4 issues? (Nothing is changed automatically.)
+1. A person re-approves **G3** (change request: routing R17 to R19, ports 3455 to 3457, Constitution Check against 1.6.0, pack 2.31.0 giving 2.32.0, test items seeded through the generator; listed in `review/impact.md`).
+2. A person runs the Spectral contract lint on the four OpenAPI files and records the result (G1; `not run` here).
+3. Then G4 is re-run on `tasks.md`.
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/042-data-warehouse-database-and/spec.md` | G2 + plan-stage changes | `676f9f6fcbe9` |
-| `specs/042-data-warehouse-database-and/plan.md` | G3 (approved 2026-12-18) | `b7f7ad35a989` |
-| `specs/042-data-warehouse-database-and/tasks.md` | draft for G4 | `73c235fddcdf` |
-| `specs/042-data-warehouse-database-and/test-strategy.md` | G3 | `d69d19d52fc8` |
+| `specs/042-data-warehouse-database-and/plan.md` | G3 change request, awaiting re-approval | `f49ea07758b9` |
+| `specs/042-data-warehouse-database-and/tasks.md` | draft for G4 (revised after feedback 1) | `51407e753dd9` |
+| `specs/042-data-warehouse-database-and/test-strategy.md` | G3 change request | `9f5ff6253a76` |
 | `.specify/memory/constitution.md` | 1.6.0 | `b181f3125d7d` |
 | `data/synthetic/config/seed-routing.json` | base | `3d039f1902d1` |
 | `data/synthetic/config/pack.json` | 2.31.0 | `7687aef81f64` |

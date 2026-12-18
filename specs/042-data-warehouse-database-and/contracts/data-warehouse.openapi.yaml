@@ -21,7 +21,7 @@ info:
     request log before it validates the body. So a restricted row, or a field of a class the run does not approve,
     is recorded and flagged (SIM-MCK-10) even though the schema then refuses it with 400. Tests read that record.
 servers:
-  - url: https://127.0.0.1:3448
+  - url: https://127.0.0.1:3455
     description: warehouse mock, simulated mode only (DEC-F042-09). Sandbox does not exist; live is refused.
 security:
   - personBearer: []

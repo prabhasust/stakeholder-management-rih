@@ -77,7 +77,7 @@ There is no write operation (FR-005).
 
 | Mode | Address | Data | Available? |
 |---|---|---|---|
-| simulated | `CON25_ADDRESS` = `https://127.0.0.1:3449` | synthetic | Yes (blocked by OI-01 except in tests) |
+| simulated | `CON25_ADDRESS` = `https://127.0.0.1:3456` | synthetic | Yes (blocked by OI-01 except in tests) |
 | sandbox | — | — | No sandbox exists; refused |
 | live | `CON25_ADDRESS` | real | Refused |
 

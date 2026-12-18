@@ -7866,7 +7866,7 @@ the reverse) is not supported: the parity test ties them.
             read through F-006's export   (load, readLoadStatus)             (readReferencePage,           (pushRows,
             path as the user, and the     row rules; class filter            runNamedQuery; no write)      readReportStatus)
             access log                             |                                 |                           |
-                                         simulated: 127.0.0.1:3448          simulated: 127.0.0.1:3449    simulated: 127.0.0.1:3450
+                                         simulated: 127.0.0.1:3455          simulated: 127.0.0.1:3456    simulated: 127.0.0.1:3457
                                          sandbox: none (refused)            sandbox: none (refused)      sandbox: refused until OI-02
                                          live: refused                      live: refused                live: refused
  All three connectors: readiness() = blocked / OI-01 while the catalogue approves no class (today) -> nothing is sent.
@@ -8021,7 +8021,7 @@ Directory seeds without review records after the pack bump -> start refused (DEC
 | Component | Data classes | Where | In Australia? |
 |---|---|---|---|
 | Three gateways, CON-24, CON-25, CON-26 | in transit only (`general` in tests; nothing today) | loopback / CI; hosted by F-011 | Yes |
-| Warehouse, database and reporting mocks | synthetic | loopback 3448 to 3450 | Yes (no hub data) |
+| Warehouse, database and reporting mocks | synthetic | loopback 3455 to 3457 | Yes (no hub data) |
 | SYS-016, SYS-025, SYS-026 | none approved | not recorded (OI-01) | Must be Australia before enabling |
 
 ### 32.6 Rollback (F-042)

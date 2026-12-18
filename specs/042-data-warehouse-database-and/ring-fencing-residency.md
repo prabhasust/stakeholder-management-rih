@@ -29,7 +29,7 @@ Nothing else is stored in the hub: no table, cache or queue (FR-004, FR-008).
 | Component | Data | Where | In Australia? |
 |---|---|---|---|
 | Gateways and CON-24, CON-25, CON-26 | in transit only | Workstation and CI now; UST Azure Australian region when hosted (F-011) | Yes |
-| Warehouse, database and reporting mocks | synthetic | Loopback 127.0.0.1:3448 to 3450 | Yes (no hub data) |
+| Warehouse, database and reporting mocks | synthetic | Loopback 127.0.0.1:3455 to 3457 | Yes (no hub data) |
 | SYS-016, SYS-025, SYS-026 | as approved by OI-01 | **Not recorded** (`"<must be Australia>"`) | Unknown, so the connectors are blocked (FR-018, P-01) |
 | Pack generator, seeds, answer key | synthetic | Repository | Yes |
 | Build-time content writer (coding agent, WVR-002) | synthetic content only | Outside Australia, outside the hub boundary | No; covered by WVR-002, no hub data |

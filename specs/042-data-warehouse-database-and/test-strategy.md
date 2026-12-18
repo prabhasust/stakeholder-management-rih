@@ -70,7 +70,7 @@ All T-WH tests use the test-only list `["general"]` and location `Australia`, th
 | Id | What a caller observes | Req |
 |---|---|---|
 | T-EXP-01 | A person whose role grants no `export` on business records (`hub_administrator`) asks for a load and for a push: refused, a refused `export` entry is written, 0 mock entries | FS-ACC-02, NFR-SEC-D05 |
-| T-EXP-02 `CT-WH-LOAD-OWN` | The test creates one Network General commitment owned by `own-G`, then loads as `own-G`: the mock receives exactly that row; `notExportableCount` is above 0 | FS-ACC-02 |
+| T-EXP-02 `CT-WH-LOAD-OWN` | The generator seeds one Network General commitment owned by `own-G` (answer-key entry in `export-expectations.json`); the test loads as `own-G`: the mock receives exactly the answer-key row; `notExportableCount` is above 0 | FS-ACC-02 |
 | T-EXP-03 | After a load and a push, the access log holds one `export` entry per table with the acting user, the sent record ids and the total row count, written **before** the mock's request (log order). A load as `exec-R` also holds a `read` entry naming the restricted records it read | FS-ACC-08, NFR-SEC-L01 |
 | T-EXP-04 | With the access log failing: the load ends `log_unavailable` and the push ends `log_unavailable`, 0 mock entries each. Repeated with only a ring-fenced General record to log on read (which F-006 would hold elsewhere): still `log_unavailable` | FS-ACC-08 |
 | T-EXP-05 | Unit with 501 rows: the `record.export` event carries `rows=501` and F-008's `mass_export` rule raises an alert; with 500 rows it does not. A load split over three tables raises it on the total, not per table | DS-19, NFR-SEC-D05 |
@@ -104,7 +104,7 @@ All T-WH tests use the test-only list `["general"]` and location `Australia`, th
 | T-RP-05 | `connectors/reporting-tool/` imports nothing from `packages/access-model` and has no audience parameter (static check). The audience check is T-RP-01 | US3-5, FR-009 |
 | T-RP-06 | Catalogue as it stands: `not_allowed`/`OI-01` and 0 mock entries | US3-6 |
 | T-RP-07 `CT-RP-PUSH-RETAIL-ONLY` | A push as `retail-G`, who may not see the audience: `not_allowed`/`AUDIENCE-ACCESS`, a refusal entry, and 0 mock entries; the dataset keeps what it held | US3-7, SC-014 |
-| T-RP-09 `CT-RP-PUSH-OWN-NARROWER` | After a full push as `exec-S` (the dataset holds the answer-key rows), the test creates one Network General commitment owned by `own-G` (engager, cleared to Network General, "own" export right) and pushes `RPT-EXEC-001` as `own-G`: `not_allowed`/`EXPORT-PARTIAL` with the fixed text, **0 new mock entries**, exactly one refusal entry in the access log (count only, no record content), and the dataset still holds the earlier answer-key rows. Run-time record: exempt from `export-expectations.json` (T-KEY-02). Fails if any call reaches the mock or the dataset changes | US3-8, FR-009, T-05 |
+| T-RP-09 `CT-RP-PUSH-OWN-NARROWER` | After a full push as `exec-S` (the dataset holds the answer-key rows), the generator has seeded one Network General commitment owned by `own-G` (engager, cleared to Network General, "own" export right) and pushes `RPT-EXEC-001` as `own-G`: `not_allowed`/`EXPORT-PARTIAL` with the fixed text, **0 new mock entries**, exactly one refusal entry in the access log (count only, no record content), and the dataset still holds the earlier answer-key rows. The `own-G` commitment and the expected refusal come from the answer key. Fails if any call reaches the mock or the dataset changes | US3-8, FR-009, T-05 |
 | T-RP-08 | After a push with rows, the test archives or restricts every one; a second push sends an **empty snapshot**, the dataset is empty and the status is `no_data`. A second push after one record changed holds every audience row, not only the changed one. With one `listRecords` page failing, nothing is sent | FR-009 |
 
 ### Faults (each of the five modes, in each mock, for each connector)
@@ -124,7 +124,7 @@ All T-WH tests use the test-only list `["general"]` and location `Australia`, th
 | T-MODE-01 | `CON2x_MODE=live` in the simulation profile is refused at start | US7-1, FR-017, SC-008 |
 | T-MODE-02 | `sandbox` is refused for CON-24 and CON-25 every time, and for CON-26 while `CON26_SANDBOX_SYSTEM` is empty. With it set, the address setting alone moves CON-26, with no package change | US7-2, FR-017, SC-008 |
 | T-LOC-01 | Each of the four Australian spellings of data-model §1 gives `ready`; "<must be Australia>", "Australia or New Zealand", "New Zealand" and a missing value give `blocked` | US7-3, FR-018 |
-| T-DCF-01 | One field of each class (`public`, `general`, `general-personal`, `opinion`, `sensitive`, `restricted`, `security`, `prohibited`) with approved `["general"]`, through each connector's class filter: only `general` passes, and 7 log entries are written with no values. A record holding the opinion value is not sent at all | US7-4, FR-012 |
+| T-DCF-01 | One seeded eight-class item (answer-key entry gives the expected pass and the 7 log entries): one field of each class (`public`, `general`, `general-personal`, `opinion`, `sensitive`, `restricted`, `security`, `prohibited`) with approved `["general"]`, through each connector's class filter: only `general` passes, and 7 log entries are written with no values. A record holding the opinion value is not sent at all | US7-4, FR-012 |
 | T-RID-01 | One `X-Request-Id` (backend) or `requestIdentifier` (gateway) appears in the gateway log, the diagnostic and the mock request log, for each connector | US7-5, FR-019 |
 | T-PAR-01 | Sandbox parity for CON-26: the same contract tests, run by a person when a vendor test system exists. Here it is marked "not run, no sandbox" | US7-6 |
 | T-TLS-01 | TLS 1.1 and plain HTTP to each mock are refused | US7-10, FR-020 |
@@ -158,7 +158,7 @@ All T-WH tests use the test-only list `["general"]` and location `Australia`, th
 | T-SEED-08 | For each item, `sourceRecordId` or `rowId` is the record store id of the same record in `sys-006` (plants excepted), and the `realInterfaceForm`, the seed form and the row the mock received in T-WH-01, T-WH-09 or T-RP-01 have the same content | US4-16 |
 | T-SEED-09 | `packVersion` is the base's plus one minor, every seed records it, and every existing mock still starts | US4-17, FR-028 |
 | T-KEY-01 | Every item of the three seeds has an answer-key entry with `seededBackends` and an entry per `CT-` test that uses it. Fault fixtures have theirs | US5-1 to US5-5, SC-010 |
-| T-KEY-02 | `export-expectations.json` has an entry for each `CT-WH-`, `CT-RP-` and `CT-DB-` test and requester used above, **except `CT-WH-LOAD-OWN` and `CT-RP-PUSH-OWN-NARROWER`**, which create their record at run time (the generator cannot know its id or checksum) and assert the single row or the refusal they caused. Generating on two different days gives the same `contentChecksum` values, and changing one content value changes the checksum | US5-2 to US5-4 |
+| T-KEY-02 | `export-expectations.json` has an entry for each `CT-WH-`, `CT-RP-` and `CT-DB-` test and requester used above, **with no exemption**: the `own-G` commitment (for `CT-WH-LOAD-OWN` and `CT-RP-PUSH-OWN-NARROWER`) and the eight-class item (for T-DCF-01) are seeded through the generator, each with an answer-key entry, and the tests take their expected rows and refusals from it (constitution 1.6.0 P10; tasks feedback 1). Generating on two different days gives the same `contentChecksum` values, and changing one content value changes the checksum | US5-2 to US5-4 |
 | T-KEY-03 | No file under `services/`, `connectors/` or `mocks/` reads `data/synthetic/answer-key/` | US5-6 |
 
 ### Ring-fencing
@@ -189,7 +189,7 @@ All T-WH tests use the test-only list `["general"]` and location `Australia`, th
 
 ## Existing tests this feature changes (not weakened)
 
-- `tests/contract/seed-routing.test.ts`: the restricted-content rule also accepts R13's `mustExclude` items. A restricted item without the tag still fails.
+- `tests/contract/seed-routing.test.ts`: the restricted-content rule also accepts R18's `mustExclude` items. A restricted item without the tag still fails.
 - `tests/integration/mock-seed-loader.test.ts`: the generic part list loses `sys-016`, `sys-025` and `sys-026`. The seed count is unchanged.
 - `tests/unit/test-plants.test.ts`: the plants gain `hubRecord` and `mustExclude` in their seed form. Plant counts are unchanged.
 - F-006's access-logging suites: unchanged and still passing; `neverHold` and `totalRows` are optional (CR-F042-03).

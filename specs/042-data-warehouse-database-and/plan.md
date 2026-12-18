@@ -25,11 +25,11 @@ Every choice is a named decision `DEC-F042-nn` with an owner and a gate ("Decisi
    - `connectors/reporting-tool/` (CON-26): dataset push and report status, with no access rule.
 
    Each **fails closed** while the catalogue approves no data class (Q1): `readiness()` is `blocked`/`OI-01`, and every operation is `not_allowed` before any call.
-2. **Three mocks**: `mocks/data-warehouse/` (3448), `mocks/reference-database/` (3449) and `mocks/reporting-tool/` (3450). They copy SIM 5.10 to 5.12 from the same contract files, start with `npm run start:local`, and replace the generic seeded parts (ADR-F042-01).
+2. **Three mocks**: `mocks/data-warehouse/` (3455), `mocks/reference-database/` (3456) and `mocks/reporting-tool/` (3457). They copy SIM 5.10 to 5.12 from the same contract files, start with `npm run start:local`, and replace the generic seeded parts (ADR-F042-01).
 3. **Three backend gateways**:
    - a warehouse-load gateway and a report-push gateway, in process with no route. **A load and a push are exports**: they go through F-006's access path (export right per record, access log before anything is sent, alert above 500 rows). A load reads what changed; a push is always a full snapshot, limited to the report's audience (ADR-F042-02). Restricted, ring-fenced and opinion-holding records never leave;
    - a reference-data gateway behind two new routes, `/api/v1/reference-data/*`. It applies `canSee` to every row and answers `not_available` within 1.5 seconds (ADR-F042-03).
-4. **Seeds and answer key**: the generator gains the `reference-row` kind (300 rows) and routing that follows SYN 8.3 (new rules R12 to R14). Records that must never be received are tagged `mustExclude`. The answer key gets per-item and per-test expectations, with a content checksum that is stable between runs (ADR-F042-04, CR-F042-01). The pack takes the next free minor (2.11.0 observed), and all seeds are re-derived.
+4. **Seeds and answer key**: the generator gains the `reference-row` kind (300 rows) and routing that follows SYN 8.3 (new rules R17 to R19; R12 to R16 already exist). Records that must never be received are tagged `mustExclude`. The answer key gets per-item and per-test expectations, with a content checksum that is stable between runs (ADR-F042-04, CR-F042-01). The pack takes the next free minor (**Observed** `data/synthetic/config/pack.json` holds 2.31.0, giving 2.32.0), and all seeds are re-derived.
 5. **One setting**: `report-audiences.json` (schema 1.0.0). **Three ring-fence probe doors.**
 
 ## Technical Context
@@ -85,7 +85,7 @@ There is no database or warehouse driver (**Observed**: no `pg` or `mssql`). **F
 
 ## Constitution Check
 
-*A gate before Phase 0, re-checked after Phase 1.* Every principle of `.specify/memory/constitution.md` 1.4.0 is mapped to its control in `governance/gates/gate-catalogue.yaml` 2.7.0, and to where its evidence is. Where the catalogue has no control, the table says so.
+*A gate before Phase 0, re-checked after Phase 1.* **Re-run against constitution 1.6.0** (G3 change request, tasks feedback 1; **Observed** `.specify/memory/constitution.md` hash `b181f3125d7d`; 1.5.0 added P21 and 1.6.0 added the P10 answer-key rule). Every principle is mapped to its control in `governance/gates/gate-catalogue.yaml` 2.7.0, and to where its evidence is. Where the catalogue has no control, the table says so.
 
 | Principle | Control(s) | How the plan meets it | Evidence | Status |
 |---|---|---|---|---|
@@ -98,7 +98,7 @@ There is no database or warehouse driver (**Observed**: no `pg` or `mssql`). **F
 | P7 One access rule on every surface | GTE-RF-01 | F-006's access path on load and push (export right, log); `canSee` on the reference read; ring-fenced rows never leave; decided on every request; fail closed (missing scope or level, missing audience setting, empty catalogue, log down); no kept reply | `ring-fencing-residency.md`; T-RFP-01, T-EXP-01 to 05, T-WH-09, T-RP-07, T-DB-09 to 11 | **Condition**: simulated early warning only (CF-21); real evidence needs a named product (RF-F042-01) |
 | P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | A record holding an opinion is never sent (**Decided (PF1)**); `madeBy` not mapped (DEC-F042-23); no AI runs; build-time content writing under WVR-002 | `privacy-assessment.md` | PASS for G3 evidence; the compliance owner decides DEC-F042-23 |
 | P9 Data stays in Australia | GTE-RES-01 | Every component's location is recorded; targets not recorded, so blocked (FR-018); mocks on loopback | "Processing location" | PASS (the targets are gated, not assumed) |
-| P10 Test first, synthetic data, served when started | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | Every test fails before its code. Seeds are generator-built. **Each mock, both routes and all three probe doors are reached through `startSystem()` at least once** (T-STR-01, T-BLK-01, T-WH-01, T-DB-01, T-RP-01, T-RFP-01). The load and push gateways have no route; they are reached in process from the started system's backend parts, and F-047 adds the sample call | `test-strategy.md` | PASS at plan; GTE-TEST-01 parity job `not_built`; sandbox parity is a person's (T-PAR-01) |
+| P10 Test first, synthetic data, served when started, **answer key (1.6.0)** | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | **Answer-key rule (1.6.0)**: every test that checks seeded records takes its expected results from `answer-key.json` or `export-expectations.json` (SYN-KEY-06), counts the answer-key cases it ran and **fails when the count is zero**; one shared helper (`tests/helpers/answer-key-cases.ts`) does the counting. The two cases that need a record made at run time (`own-G` commitment, eight-class item) are seeded through the generator with answer-key entries, so no test is exempt. Every test fails before its code. Seeds are generator-built. **Each mock, both routes and all three probe doors are reached through `startSystem()` at least once** (T-STR-01, T-BLK-01, T-WH-01, T-DB-01, T-RP-01, T-RFP-01). The load and push gateways have no route; they are reached in process from the started system's backend parts, and F-047 adds the sample call | `test-strategy.md` | PASS at plan; GTE-TEST-01 parity job `not_built`; sandbox parity is a person's (T-PAR-01) |
 | P11 Resilience and clear failure | No catalogue control | Never reported as done when not done; re-run replaces; breaker; `flow.failed`; the page gets `not_available` and still loads | "Performance and reliability"; S1 to S3 failure paths | PASS |
 | P12 Performance within budget | GTE-PERF-01 | P-05 budget checked by a quick test; load runs belong to the end-to-end pass before F-036 | `nfr-verification-plan.md` | **Condition**: P-05 values are Proposals; the headroom (NFR-PERF-10) is measured when a product is named |
 | P13 Accessibility | GTE-A11Y-01 | No user interface | — | NOT APPLICABLE: F-042 adds no screen. The page that shows reference data is a later feature's |
@@ -109,6 +109,7 @@ There is no database or warehouse driver (**Observed**: no `pg` or `mssql`). **F
 | P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | CON-24, 25 and 26 with their mocks, mocks built first; mocks never imported by product code; live refused; certification left for a person | `connector-specifications/`, `mock-specifications/` | PASS for simulated scope |
 | P19 Nothing leaves on its own | GTE-INT-04 | A load or push runs only on a person's request (Q3); no schedule; nothing to an unapproved recipient (fail closed) | Integration decisions | PASS |
 | P20 Authoritative records in approved homes | GTE-ARCH-02 | Dataverse stays the system of record; the warehouse and reporting tool receive approved exports; reference data stays in the client database; no copy in the hub | ADR-F042-02 | PASS |
+| P21 A screen is built when it is seen (1.5.0) | No catalogue control | F-042 adds or changes no screen, so no picture comparison applies | — | NOT APPLICABLE: no screen (same reason as P13) |
 
 **Post-design re-check**: no breach found, so no waiver is needed (no F13).
 - Four rows are conditions, not passes: P3 (E06 at G5), P6 (OI-03), P7 (simulated early warning) and P12 (Proposal values; headroom later).
@@ -155,7 +156,7 @@ There is no database or warehouse driver (**Observed**: no `pg` or `mssql`). **F
 `features.yml` lists none for F-042. These merged features are consumed. None is edited except through CR-F042-01 and CR-F042-03, and none is forked.
 
 - **F-002 Connector and mock framework** (plan `03b84aa6cf4f`). **Consumed**: `connectors/shared/*` (result, errors, retry, `withTimeout`, breaker, request context, class filter, mode, target limits, per-user limiter, `loadOpenApiContract`) and `mocks/shared/*` (run manager, fault modes, request log, seed loader, `rebaseSeedDates`, seed-review check, status). **Extended additively**: two new files, `connectors/shared/readiness.ts` and `connectors/shared/load-checksum.ts`. Nothing existing changes. **Missing**: a common `health()` and `capabilities()` shape, which each connector defines in its port, as F-007 and F-019 did.
-- **F-003 Synthetic data pack** (plan `6b43422e2c4f`). **Consumed**: the generator, `deriveMockSeed`, `reconcileSeedWithPack`, the answer key, the plants (R6) and fault fixtures (R9), and `mock-seed.schema.json`. **Changed through CR-F042-01**: the `reference-row` kind; routing R7 and new R12 to R14 (R10 and R11 stay), with the rule-shape change; `CON-25` in `connectorSystems`; `mustExclude` and `hubRecord` in seed forms; the new `export-expectations.json`. **Missing**: answer-key entries for fault fixtures (added here).
+- **F-003 Synthetic data pack** (plan `6b43422e2c4f`). **Consumed**: the generator, `deriveMockSeed`, `reconcileSeedWithPack`, the answer key, the plants (R6) and fault fixtures (R9), and `mock-seed.schema.json`. **Changed through CR-F042-01**: the `reference-row` kind; routing R7 and new R17 to R19 (R1 to R16 stay), with the rule-shape change; `CON-25` in `connectorSystems`; `mustExclude` and `hubRecord` in seed forms; the new `export-expectations.json`. **Missing**: answer-key entries for fault fixtures (added here).
 - **F-004 Sign-in** (identity mock). **Consumed**: identity-mock JWTs for seeded people, and the seed-review check for directory seeds. **Missing**: an on-behalf-of exchange. It is not needed in simulated mode (R-05), and there is no sandbox here.
 - **F-005 Record store** (plan `412609e38497`). **Consumed**: `RecordStorePort.listChangesSince`, `readRecord`, `listRecords` and `CallContext`, and canonical types and `x-data-class` for `interaction`, `commitment` and `risk`. Nothing missing.
 - **F-006 Access model** (plan `8a189013054f`). **Consumed**: `canSee`, `decideAction`, `accessOf`, `UserAccess`, the access request, record facts and logging steps, `storeTokenFor`. **Changed through CR-F042-03**: a new file `access/access-exports.ts`, and two optional inputs (`neverHold`, `totalRows`) on `logReturnedRows`. **Missing**: a bulk or unmasked export read, which that new file adds.
@@ -210,9 +211,9 @@ connectors/
   ├── reference-database/    # NEW, CON-25: ... named-queries.ts (the one list), database-client.ts, ...
   └── reporting-tool/        # NEW, CON-26: ... reporting-client.ts, ... (no access rule)
 mocks/
-  ├── data-warehouse/        # NEW, test-only: SPEC.md, server.ts (3448), store.ts, rules.ts (WM-*), faults.ts, description.ts
-  ├── reference-database/    # NEW, test-only: server.ts (3449), store.ts, rules.ts (DB-*), cursors.ts, faults.ts, description.ts
-  ├── reporting-tool/        # NEW, test-only: server.ts (3450), store.ts, rules.ts, faults.ts, description.ts
+  ├── data-warehouse/        # NEW, test-only: SPEC.md, server.ts (3455), store.ts, rules.ts (WM-*), faults.ts, description.ts
+  ├── reference-database/    # NEW, test-only: server.ts (3456), store.ts, rules.ts (DB-*), cursors.ts, faults.ts, description.ts
+  ├── reporting-tool/        # NEW, test-only: server.ts (3457), store.ts, rules.ts, faults.ts, description.ts
   └── ring-fence-probe/door-registry.ts   # + EXPORT_DOORS, REFERENCE_DOORS and their adapters
 services/bff/src/
   ├── access/access-exports.ts                                                         # NEW (CR-F042-03)
@@ -225,7 +226,7 @@ services/bff/src/
 data/synthetic/
   ├── reference-rows.ts                     # NEW: 300 rows (projects, sites)
   ├── types.ts                              # + kind "reference-row"
-  ├── config/seed-routing.json              # R7 changed; new R12, R13, R14; CON-25; R10 and R11 unchanged (CR-F042-01)
+  ├── config/seed-routing.json              # R7 changed; new R17, R18, R19; CON-25; R1 to R16 unchanged (CR-F042-01)
   ├── derive-seeds.ts, generate-pack.ts, test-plants.ts   # rule shape, mustExclude, hubRecord, answer key, export-expectations
   ├── wider-backend-forms.ts, export-checksum.ts          # NEW: seed row forms; the answer key's content checksum
   └── config/pack.json                      # packVersion + one minor
@@ -402,15 +403,15 @@ Owners are roles. Under WVR-001, the product owner holds the tech lead, architec
 | ADR-F042-01 | Three dedicated mocks replace the generic parts | Tech lead | G3 | Proposed |
 | ADR-F042-02 / DEC-F042-02 / CR-F042-03 | Loads and pushes are exports through F-006's access path; no copy | Architect; security lead | G3 | Rule **Decided (PF1)**; CR Proposed |
 | ADR-F042-03 / DEC-F042-14 / CR-F042-02 | Backend reference routes (new public interface), plus ports 1.0.0 | Architect | G3 | Proposed |
-| ADR-F042-04 / DEC-F042-12 / CR-F042-01 | `reference-row` kind; routing R7 changed, new R12 to R14, rule shape; `CON-25` | Tech lead; product owner (content) | G3 | Proposed |
-| DEC-F042-01 | Pack = the next free minor at merge time (2.11.0 observed). All seeds re-derived. The product owner writes the two version-only directory review records (GEN and GEN-009-R) then; the pack task is early, so the build's own stop for them comes early | Product owner (reviewer, WVR-001) | At implement and merge | **Decided (PF1)**; records pending |
+| ADR-F042-04 / DEC-F042-12 / CR-F042-01 | `reference-row` kind; routing R7 changed, new R17 to R19, rule shape; `CON-25` | Tech lead; product owner (content) | G3 | Proposed |
+| DEC-F042-01 | Pack = the next free minor at merge time (**Observed** base 2.31.0, giving 2.32.0). All seeds re-derived. The product owner writes the two version-only directory review records (GEN and GEN-009-R) then; the pack task is early, so the build's own stop for them comes early | Product owner (reviewer, WVR-001) | At implement and merge | **Decided (PF1)**; records pending |
 | DEC-F042-03 | The counted kinds are exactly `interaction`, `commitment`, `risk`; hub-only kinds are excluded from the seed (SYN-CHK-08) | Product owner | G3 | Proposed |
 | DEC-F042-04 | The warehouse and reporting mocks start with nothing received; the seed is the rows they may be sent | Tech lead | G3 | Proposed |
 | DEC-F042-05 | `loadChecksum` over every value (reconciliation); `contentChecksum` without run-time values (answer key) | Architect | G3 | Proposed |
 | DEC-F042-06 | ≤ 5,000 rows a request, more is refused (not split); `failAfterRows` run setting | Architect | G3 | Proposed |
 | DEC-F042-07 | Reconciliation is one `warehouse.load.reconciliation` log line, plus `flow.failed` on mismatch; no store | Architect | G3 | Proposed |
 | DEC-F042-08 | Limits (research R-16) | Architect | G3 | Proposed |
-| DEC-F042-09 | Ports 3448, 3449, 3450 (T001 confirms they are free) | Tech lead | G3 | Proposed |
+| DEC-F042-09 | Ports **3455** (warehouse), **3456** (database), **3457** (reporting). **Observed** in `scripts/local-system/system-definition.ts`: 3443 to 3454 are taken (3448 F-041, 3449 F-027, 3450 F-037, 3451 F-040, 3452 F-037, 3453 and 3454 F-033); T001 re-checks that these three are free | Tech lead | G3 | Proposed (G3 change request) |
 | DEC-F042-10 | Readiness from the catalogue; `not_allowed`/`OI-01`; test-only record only in tests. The catalogue stays at `data_classes: []` and a placeholder location per **DEC-F042-OI01**, so the started system is `blocked` for all three connectors until a person records both | Architect; security lead | G3 | Proposed; its catalogue premise is **Decided: DEC-F042-OI01** |
 | DEC-F042-11 | Reference tables (60 projects, 240 sites), two named queries, page size 50 | Product owner | G3 | Proposed |
 | DEC-F042-13 | Report audience setting `report-audiences.json` 1.0.0; `RPT-EXEC-001` covers commitments and risks | Architect; compliance owner | G3 | Proposed |
@@ -439,7 +440,7 @@ No new waiver is requested.
 
 - **CR-F042-01** (F-003's shared generator and routing, P3). **What changes**:
   - the `PackItem` kind gains `reference-row`;
-  - `seed-routing.json` changes R7 and adds R12, R13 and R14, plus `CON-25`. **R10 and R11 stay as they are**;
+  - `seed-routing.json` changes R7 and adds R17, R18 and R19, plus `CON-25`. **R1 to R16 stay as they are** (**Observed**: R12 to R16 already exist in `seed-routing.json` for SYS-013, SYS-023, SYS-020, SYS-005 and SYS-022);
   - the routing rule shape gains an optional `scopes` list, and `sensitivity` may be a list (`derive-seeds.ts`);
   - seed forms gain `mustExclude` and `hubRecord`;
   - the answer key gains fault-fixture entries and `export-expectations.json`.
@@ -485,7 +486,7 @@ No constitution violation, so nothing to justify.
 | `specs/042-data-warehouse-database-and/reviews/spec-review.md` | pass 3 | `402561d7ee58` |
 | `specs/042-data-warehouse-database-and/review/impact.md` | after plan feedback | see the G3 pack |
 | `governance/approvals/042-data-warehouse-database-and/G2.yaml` | 2026-12-05 | `bdb91f0efc1c` |
-| `.specify/memory/constitution.md` | 1.4.0 | `973481983343` |
+| `.specify/memory/constitution.md` | 1.6.0 | `b181f3125d7d` |
 | `docs/architecture/architecture.md` | before this change | `771d4b5c764b` |
 | `governance/baseline/BASELINE-MANIFEST.md` | as approved 2026-11-30 | `11ac1faacfb9` |
 | `governance/baseline/functional-spec.md` | v1.5 | `40af607252ed` |

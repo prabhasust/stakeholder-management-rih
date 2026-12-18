@@ -44,12 +44,12 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 
   | Mock | Folder | Default port |
   |---|---|---|
-  | warehouse | `mocks/data-warehouse/` | 3448 |
-  | database | `mocks/reference-database/` | 3449 |
-  | reporting | `mocks/reporting-tool/` | 3450 |
+  | warehouse | `mocks/data-warehouse/` | 3455 |
+  | database | `mocks/reference-database/` | 3456 |
+  | reporting | `mocks/reporting-tool/` | 3457 |
 
   `scripts/local-system/system-definition.ts` starts them after `outlook-calendar`. `sys-016`, `sys-025` and `sys-026` are added to `SEEDS_WITH_THEIR_OWN_PART`, so the generic readiness-only parts `mock-SYS-016`, `mock-SYS-025` and `mock-SYS-026` are removed (P3: one seed, one serving part). This is the same step F-017 took (ADR-F017-02).
-- **Observed**: ports 3000, 3001, 3002, 3007, 3100, 3101, 3443 to 3447, 4443 and 5173 are in use (`system-definition.ts`, `sim-local.json`). T001 confirms 3448 to 3450 are free in `PortPlan` and `settingsPorts()` before use. If one is taken, it takes the next free port and records it in `implementation-notes.md`.
+- **Observed** (re-read at the tasks gate, G3 change request): `scripts/local-system/system-definition.ts` holds 3443 to 3454 (3448 F-041, 3449 F-027, 3450 F-037, 3451 F-040, 3452 F-037, 3453 and 3454 F-033), plus 3000, 3001, 3002, 3007, 3100, 3101, 4443 and 5173. The earlier choice of 3448 to 3450 was therefore wrong; DEC-F042-09 now takes 3455, 3456 and 3457. T001 confirms those three are free in `PortPlan` and `settingsPorts()` before use. If one is taken, it takes the next free port and records it in `implementation-notes.md`.
 - **Rationale**: SIM-MCK-14 and P10 ("served when started"). F-002's generic `/operation` route cannot offer `POST /warehouse/loads`, paged cursors or named queries (SIM 5.10 to 5.12 interface rows).
 
 ## R-05 Mock tokens: the signed-in person only (DEC-F042-15)
@@ -128,7 +128,7 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 - **Storylines**: SYN 8.3 asks for rows consistent with storylines C and D. The baseline defines C as "EV charging, batteries and grid connections" and D as "Land development and new suburbs" (**Source**: SYN v1.3 lines 269 and 289). **Observed**: the generator's `phrase-banks.json` puts these subjects under other letters. The new reference rows follow the **baseline** text. The phrase-bank mismatch is outside this feature and is written to `review/replanning-items.md` for the product owner. It is not fixed here.
 - **New pack kind**: `reference-row`. This needs:
   - the `PackItem.kind` union to gain `reference-row`;
-  - a routing rule R12 sending it to SYS-025 only;
+  - a routing rule R17 sending it to SYS-025 only;
   - `connectorSystems` to gain `"CON-25": "SYS-025"` (**Observed** missing).
 
   These are additive changes to F-003's generator and routing (CR-F042-01).
@@ -136,16 +136,16 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 ## R-12 Seed routing changes (CR-F042-01)
 
 - **Observed**: today R7 sends General commitments to `SYS-017`, `SYS-016` and `SYS-026`, and nothing sends interactions or risks to SYS-016. So `sys-026` is a copy of `sys-016`, and neither meets SYN 8.3.
-- **Observed**: ids R1 to R11 are taken. R10 sends organisations, people, risks and more to `SYS-006`, and R11 sends audit events to `SYS-010`. **Both stay as they are.**
+- **Observed**: ids R1 to R16 are taken (`seed-routing.json`). R10 sends organisations, people, risks and more to `SYS-006`, R11 audit events to `SYS-010`, and R12 to R16 go to `SYS-013`, `SYS-023`, `SYS-020`, `SYS-005` and `SYS-022`. **All stay as they are; the new rules start at R17.**
 - **Decision**:
   - R7 keeps `SYS-017` and drops `SYS-016` and `SYS-026`.
-  - New R12: `reference-row` → SYS-025.
-  - New R13: kinds `interaction`, `commitment` and `risk`; scopes `network` and `retail-facing`; any level → SYS-016.
-  - New R14: kinds `commitment` and `risk`; the same scopes; levels `general` and `sensitive` → SYS-026.
+  - New R17: `reference-row` → SYS-025.
+  - New R18: kinds `interaction`, `commitment` and `risk`; scopes `network` and `retail-facing`; any level → SYS-016.
+  - New R19: kinds `commitment` and `risk`; the same scopes; levels `general` and `sensitive` → SYS-026.
   - **Rule shape**: `itemRules[]` gains an optional `scopes: string[]`, and `sensitivity` may be one value or a list (`derive-seeds.ts` `SeedRouting`, `routeItem`). Part of CR-F042-01.
   - Filter plants (R6) and fault fixtures (R9) are unchanged.
 
-  The `seed-routing.test.ts` rule "keeps restricted content out of SYS-016 … except listed filter plants" (**Observed** line 89) gains "and the restricted records R13 tags `mustExclude`". The test is changed, not weakened: it still fails on any restricted item without the tag.
+  The `seed-routing.test.ts` rule "keeps restricted content out of SYS-016 … except listed filter plants" (**Observed** line 89) gains "and the restricted records R18 tags `mustExclude`". The test is changed, not weakened: it still fails on any restricted item without the tag.
 - **Who approves**: the change is to F-003's shared configuration, so it goes through CR-F042-01 to the tech lead (P3).
 
 ## R-13 Answer-key entries (FR-029)
@@ -167,7 +167,7 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 | Network user (US2-9) | `engager` `879eb0247763` | engager, relationship_owner | network general |
 | "Own" export right only (T-EXP-02) | `engager` `e0c390ef7dae` | engager | network general |
 
-**Observed**: no seeded person whose only role is `engager` is responsible for a Network interaction, commitment or risk. So T-EXP-02 and T-RP-09 first create one Network General commitment for that person through the record store at run time, then load or push. The generator cannot know that record's id or checksum, so these two tests are **exempt** from `export-expectations.json` (T-KEY-02); they assert the refusal or the single row they created.
+**Observed**: no seeded person whose only role is `engager` is responsible for a Network interaction, commitment or risk. So the generator seeds one Network General commitment owned by `own-G` (data-model §8; constitution 1.6.0 P10, tasks feedback 1), with entries in `export-expectations.json`, and T-EXP-02 and T-RP-09 take their single row and their refusal from it. No test creates a record at run time and none is exempt from T-KEY-02. (Earlier text exempted these two tests because the generator could not know a run-time record's id; seeding the record removes that reason.)
 
 ## R-15 Backend-for-frontend reference routes (DEC-F042-14, ADR-F042-03, CR-F042-02)
 
@@ -226,10 +226,10 @@ US2-4 and SC-005 are checked in this feature by a quick test: 20 reference reque
 
 ## R-21 Pack version and seed reviews (DEC-F042-01)
 
-- **Observed**: the base is at pack `2.10.0` (`data/synthetic/config/pack.json`), so F-042 takes `2.11.0`, re-read at T001. All 25 seed files are re-derived.
+- **Observed** (tasks gate): `data/synthetic/config/pack.json` holds `2.31.0`, so F-042 takes `2.32.0`, re-read at T001 and T035. (The planning survey saw 2.10.0; the base has moved. The counts and hashes below are illustrations from that survey; the count tests compute the real ones.) All 25 seed files are re-derived.
 - **Observed**: changing `packVersion` changes the directory seeds `sys-001.json` and `sys-001-changes.json`. `mocks/shared/seed-review-check.ts` refuses them until a person writes two version-only review records under `governance/approvals/` (precedents: F-014 GEN-012, F-019 GEN-014, F-028 GEN-016 and GEN-009-R6).
 - **Observed**: the three F-042 seeds carry no `generationId`, so they need no such record. They are built by script.
-- **Plan**: the pack bump is an early task, so that the stop for the two records comes before the mock and connector work. It is not left until the end. **Decided (PF1)**: take the next free pack version at merge time; the product owner writes the seed review records then. So if another feature takes 2.11.0 first, the branch re-derives at the next minor before merge.
+- **Plan**: the pack bump is an early task, so that the stop for the two records comes before the mock and connector work. It is not left until the end. **Decided (PF1)**: take the next free pack version at merge time; the product owner writes the seed review records then. So if another feature takes 2.32.0 first, the branch re-derives at the next minor before merge.
 
 ## R-22 Which records are never sent (CON-24 and CON-26; DEC-F042-25)
 

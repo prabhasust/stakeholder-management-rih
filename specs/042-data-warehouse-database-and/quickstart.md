@@ -10,7 +10,7 @@
 | 1. Install | `npm ci` | Exit 0 |
 | 2. Generate the pack, seeds and answer key | `npm run generate` | `data/synthetic/config/pack.json` shows the new minor. `sys-016`, `sys-025` and `sys-026` are re-derived. `answer-key/export-expectations.json` exists. A second run is byte-identical (T-SEED-01) |
 | 3. Validate and reconcile | `npm run validate && npm run reconcile` | Exit 0. The counts match FR-026 (T-SEED-06) |
-| 4. Start everything | `npm run start:local` | `data-warehouse` (3448), `reference-database` (3449) and `reporting-tool` (3450) are ready within 5 minutes, with no `mock-SYS-016/025/026` generic parts (T-STR-01) |
+| 4. Start everything | `npm run start:local` | `data-warehouse` (3455), `reference-database` (3456) and `reporting-tool` (3457) are ready within 5 minutes, with no `mock-SYS-016/025/026` generic parts (T-STR-01) |
 | 5. See the fail-closed state | `npm test -- tests/integration/wider-backends-blocked.test.ts` | Each connector reports `blocked`/`OI-01`. Each mock's request log is empty. The backend reference route answers `not_available` "blocked: no approved data class (OI-01)" (T-BLK-01, SC-011) |
 | 6. Prove each connector working with the test-only record | `npm test -- tests/integration/warehouse-load.test.ts tests/integration/reference-read.test.ts tests/integration/report-push.test.ts` | The US1, US2 and US3 scenarios pass against `export-expectations.json` (test-strategy T-WH, T-DB, T-RP) |
 | 7. Faults | `npm test -- tests/integration/wider-backends-faults.test.ts` | Five modes × three connectors pass (SC-007) |

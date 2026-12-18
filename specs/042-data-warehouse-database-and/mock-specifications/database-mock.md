@@ -6,7 +6,7 @@ Copied to `mocks/reference-database/SPEC.md` at implement. **Status**: Proposal 
 
 | Field | Value |
 |---|---|
-| Mock name | Database mock (`mocks/reference-database/`, HTTPS 127.0.0.1:3449) |
+| Mock name | Database mock (`mocks/reference-database/`, HTTPS 127.0.0.1:3456) |
 | Stands in for | `SYS-025` Database: a client database the hub reads reference data from (SIM A8), a generic stand-in (A7) |
 | Serves connector | `CON-25` |
 | Wave | 3 |
