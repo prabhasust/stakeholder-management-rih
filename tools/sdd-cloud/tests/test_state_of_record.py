@@ -132,7 +132,8 @@ def test_fr70_the_snapshot_round_trip_gives_back_the_laptops_state(tmp_path):
 
 
 @pytest.mark.parametrize("name", ["../escape.json", "state/../../escape.json", "/tmp/escape.json",
-                                  "approvals/F-900/x.json", "state/sub/F-900.json", "state/F-900.txt"])
+                                  "approvals/F-900/sub/x.json", "runs/F-900/../x.json", "worktree/x.json",
+                                  "state/sub/F-900.json", "state/F-900.txt"])
 def test_fr70_a_snapshot_with_any_other_path_is_refused_and_nothing_is_unpacked(tmp_path, name):
     archive = tmp_path / "bad.tar.gz"
     with tarfile.open(archive, "w:gz") as tar:
