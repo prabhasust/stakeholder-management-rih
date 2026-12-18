@@ -1,0 +1,12 @@
+gate: G4
+feature: 042-data-warehouse-database-and
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-18"
+conditions: []
+artifacts:
+  - path: specs/042-data-warehouse-database-and/tasks.md
+    sha256: "7b70e0c375afc613ca199a91e393e08c450ca6d100f1ff39dda42c3b3c3a9aec"
+notes: "<your comment>"
