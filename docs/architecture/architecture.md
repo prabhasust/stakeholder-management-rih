@@ -7848,11 +7848,11 @@ the reverse) is not supported: the parity test ties them.
 | `specs/022-issues-positions-and-message/plan.md` | plan stage | see G3 pack |
 | `specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 
-## 32. F-042 data warehouse, database and reporting tool connectors (Proposal, plan stage)
+## 33. F-042 data warehouse, database and reporting tool connectors (Proposal, plan stage)
 
 **Source:** F-042 spec (G2 approved 2026-12-05 at `497fee7cf753`; changed at plan stage under the G2 note, `specs/042-data-warehouse-database-and/checklists/spec-changes.md`) and plan (`specs/042-data-warehouse-database-and/plan.md`), ADR-F042-01 to ADR-F042-04, CR-F042-01 to CR-F042-03; changed after plan feedback (2026-12-08). **Status:** Proposal for G3. Labels: **Source**, **Proposal**, **Observed** as in the plan.
 
-### 32.1 Context (delta)
+### 33.1 Context (delta)
 
 ```text
  Hub user (browser) --HTTPS /api/v1/reference-data/*--> Backend-for-frontend (services/bff)
@@ -7874,11 +7874,11 @@ the reverse) is not supported: the parity test ties them.
 
 No direct call from the web app is added (NFR-INT-06; IA-01 "warehouse, database or reporting tool"). The catalogue's `acts_as: "service"` for SYS-016, SYS-025 and SYS-026 is not used: every flow here has a user present (Q7, A-05). The identity for work with no user present is OI-03.
 
-### 32.2 Containers of the started system (delta to §9.2 and §11.2)
+### 33.2 Containers of the started system (delta to §9.2 and §11.2)
 
 `scripts/local-system/system-definition.ts`: `... outlook-mail -> outlook-calendar -> data-warehouse -> reference-database -> reporting-tool -> {together: [...], mock-SYS-* without SYS-002, SYS-016, SYS-021, SYS-025, SYS-026} -> backend -> ...`. The three new parts use the shared run manager, the `.local/tls` certificate, F-002's seed loader (pack-version check, `rebaseSeedDates`) and F-019's `verifyMockToken` (ADR-F042-01). The backend gains the two reference routes and the three gateways. The ring-fence probe gains doors `warehouse-load`, `report-push` (under `connector-endpoints`) and `reference-read` (under `backend-for-frontend`).
 
-### 32.3 Trust boundaries and data flows
+### 33.3 Trust boundaries and data flows
 
 | Boundary | What crosses | Control |
 |---|---|---|
@@ -7890,7 +7890,7 @@ No direct call from the web app is added (NFR-INT-06; IA-01 "warehouse, database
 
 Flows: (S1) warehouse load and reconciliation; (S2) reference read through the backend; (S3) report push; (S4) blocked by the catalogue; (S5) mock start. One request id travels gateway → connector → mock request log (FR-019).
 
-### 32.4 Text sequences (each with its failure path)
+### 33.4 Text sequences (each with its failure path)
 
 **S1 — warehouse load (FR-001 to FR-004; ADR-F042-02)**
 
@@ -8016,7 +8016,7 @@ Port taken -> part fails; start exits unsuccessfully (T001 checks ports first)
 Directory seeds without review records after the pack bump -> start refused (DEC-F042-01; a person writes the records)
 ```
 
-### 32.5 Processing locations added by F-042
+### 33.5 Processing locations added by F-042
 
 | Component | Data classes | Where | In Australia? |
 |---|---|---|---|
@@ -8024,18 +8024,18 @@ Directory seeds without review records after the pack bump -> start refused (DEC
 | Warehouse, database and reporting mocks | synthetic | loopback 3455 to 3457 | Yes (no hub data) |
 | SYS-016, SYS-025, SYS-026 | none approved | not recorded (OI-01) | Must be Australia before enabling |
 
-### 32.6 Rollback (F-042)
+### 33.6 Rollback (F-042)
 
 Revert the F-042 merge commit. The generic `mock-SYS-016`, `mock-SYS-025` and `mock-SYS-026` parts, routing rule R7 as it was, and the previous pack with its seed files come back in the same revert; `npm run generate` reproduces them. No data migration, cloud resource or tenant change; nothing is stored in the hub. The directory review records written for the bump stay in `governance/approvals/` as history.
 
-### 32.6a As built (implement stage; Observed from the code)
+### 33.6a As built (implement stage; Observed from the code)
 
 - **One guard for the three connectors**: `connectors/shared/wider-guard.ts` holds the per-user limiter (half the configured limit), the retries (2, 500 ms doubling with jitter, `Retry-After` honoured) and the breaker (5 failed calls, open 30,000 ms; the call that opens it answers `BREAKER-OPENED`, the next `BREAKER-OPEN` with no request). Each connector builds one (DEC-F042-08). Per-call `CallLimits` can only tighten these.
 - **Report push**: `services/bff/src/exports/report-push-gateway.ts` reads `report-audiences.json` fresh on each push (missing or invalid: `not_allowed`, fail closed), refuses with `AUDIENCE-ACCESS` or `EXPORT-PARTIAL` and no call, and otherwise always pushes, an empty snapshot included. Like the warehouse-load gateway it has no route; tests and later features call it in process.
 - **Probe doors**: `mocks/ring-fence-probe/wider-backend-doors.ts` adds `warehouse-load`, `report-push` and `reference-read` under `connector-endpoints`. They run in `npm run probe` only when the caller supplies a started system (`widerDoors`); a door with no adapter is `not-tested`, which gives `incomplete`.
 - **Reference budget**: the backend path gives the database connector one 1,000 ms attempt and no retry (P-05); other callers get the guard's defaults.
 
-### 32.7 Sources
+### 33.7 Sources
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|

@@ -1,4 +1,4 @@
-// What F-042 (pack 2.32.0) adds to the records seed, so an earlier feature's pinned counts can leave out exactly that row and
+// What F-042 (pack 2.33.0) adds to the records seed, so an earlier feature's pinned counts can leave out exactly that row and
 // nothing else (DEC-F031-PACK-01: earlier tests and keys may gain F-042's ids and the counts that follow). F-042 adds one
 // hub-only commitment, the own-G test item of data-model section 8; it changes no earlier row.
 

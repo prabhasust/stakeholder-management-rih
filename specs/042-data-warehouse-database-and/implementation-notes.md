@@ -168,7 +168,7 @@ No code changed. Verification failed in 9 files. Each failure traces to a block 
 
 ### Deviations from the plan and tasks (each for a person to accept at G5)
 1. **The guard is shared**: limiter, retries and breaker live in `connectors/shared/wider-guard.ts` (DEC-F042-08), not in each `settings.ts`. The connector factories take an optional `guard`.
-2. **No route for the load or push**: `SimulatedWiderBackendServices` builds the reporting connector (blocked by the real catalogue) and the gateways are built in tests only. The architecture §32.1 already says "no route" for both; the reference-data route is real.
+2. **No route for the load or push**: `SimulatedWiderBackendServices` builds the reporting connector (blocked by the real catalogue) and the gateways are built in tests only. The architecture §33.1 already says "no route" for both; the reference-data route is real.
 3. **Probe doors run by `npm run probe` only when a started system is supplied** (`widerDoors`); there is no plan-file hookup. Without it the run is unchanged.
 4. **T-DIR-01 "direct-call proxy refuses them"** is not tested; the "no address in `apps/web`" part is.
 5. **T-PAR-01** is recorded as "not run, no sandbox".
@@ -184,6 +184,6 @@ No code changed. Verification failed in 9 files. Each failure traces to a block 
 ### Plan documents updated (this round; G3 re-approval may be needed)
 - `specs/042-.../contracts/data-warehouse.openapi.yaml` (interactionType pattern, commitment status enum, risk `escalatedOn` nullable) and `reporting-tool.openapi.yaml` (commitment status, `escalatedOn`).
 - `specs/042-.../connector-specifications/CON-24.md` to `CON-26.md`, `mock-specifications/*`: checked against the code; no text change was needed beyond the above.
-- New: `specs/042-.../sandbox-handoff.md`, `docs/runbook-f042.md`, `docs/release-notes/F-042.md`, `connectors/reporting-tool/SPEC.md`, `docs/architecture/architecture.md` §32.6a (as built).
+- New: `specs/042-.../sandbox-handoff.md`, `docs/runbook-f042.md`, `docs/release-notes/F-042.md`, `connectors/reporting-tool/SPEC.md`, `docs/architecture/architecture.md` §33.6a (as built).
 - F-006 `services/bff/src/access/access-exports.ts` and `access-logging-steps.ts` (`logReturnedRows`), by CR-F042-03.
 - Earlier features' tests and keys (see the G5 pack for each reason): activity-pack, capture-pack, mock-seed-loader, connector-readiness and access-exports tests.

@@ -63,7 +63,7 @@ Outside this feature: F-006's `access-exports.ts` (CR-F042-03) now also takes th
 | Change | Files updated |
 |---|---|
 | CR-F042-01 routing: new rules are R17 (`reference-row` to SYS-025), R18 (SYS-016), R19 (SYS-026); R1 to R16 stay (R12 to R16 already exist) | `plan.md`, `data-model.md` §8, `research.md` R-12, ADR-F042-04, `test-strategy.md` (T-SEED-06 text kept, R18 in the seed-routing test line), `tasks.md` T001, T007, T008 |
-| DEC-F042-09 ports: 3455 (warehouse), 3456 (database), 3457 (reporting); 3443 to 3454 are taken | `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, `ring-fencing-residency.md`, the three contracts' server lines, CON-24/25/26, the three mock specifications, ADR-F042-01, `docs/architecture/architecture.md` §32, `tasks.md` T001, T012, T014, T016, T031 |
+| DEC-F042-09 ports: 3455 (warehouse), 3456 (database), 3457 (reporting); 3443 to 3454 are taken | `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, `ring-fencing-residency.md`, the three contracts' server lines, CON-24/25/26, the three mock specifications, ADR-F042-01, `docs/architecture/architecture.md` §33, `tasks.md` T001, T012, T014, T016, T031 |
 | DEC-F042-01 kept as decided; T035 moved early in `tasks.md` | `tasks.md` (T035, phases, dependencies, parallel section) |
 | Pack version observed as 2.31.0, giving 2.32.0 | `plan.md`, `research.md` R-21, `tasks.md` T001, T035 |
 | Constitution Check re-run against 1.6.0 (P10 answer-key rule, new P21 not applicable) | `plan.md` Constitution Check and Sources |

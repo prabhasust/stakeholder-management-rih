@@ -19,7 +19,7 @@ None.
 | Finding | State |
 |---|---|
 | N1 OI-01 open and the tests written for it staying open | **Fixed.** DEC-F042-OI01 is in `governance/decisions/DECISIONS.md`. The connectors stay `blocked`, and T-BLK-01, T-DB-08, T-RP-06, T-BLK-03 and quickstart step 5 are unchanged. The "test catalogue with an empty list" note is gone from the live design files (the only matches are in the clarification record, which quotes the catalogue as it was). `plan.md`, DEC-F042-10, `open-items.md` (OI-01, OI-04), `spec.md`, `ring-fencing-residency.md` RF-F042-02 and the G3 pack all cite it. |
-| N2 a narrower export right replaces the report | **Fixed.** FR-009 and US3-8. `data-model.md` §5 step 3 and `ExportRead.notExportableInAudienceCount`. `wider-backend-ports.md` §5 "Push". ADR-F042-02 item 5. `EXPORT-PARTIAL` rule id. Threat T-05. Architecture §32. The refusal writes one count-only log entry and makes no call. The dataset keeps its last full load. The count is taken inside the audience, not `notExportableCount`. Test T-RP-09 `CT-RP-PUSH-OWN-NARROWER` asserts 0 new mock entries, one log entry and an unchanged dataset. DEC-F042-26 is recorded. |
+| N2 a narrower export right replaces the report | **Fixed.** FR-009 and US3-8. `data-model.md` §5 step 3 and `ExportRead.notExportableInAudienceCount`. `wider-backend-ports.md` §5 "Push". ADR-F042-02 item 5. `EXPORT-PARTIAL` rule id. Threat T-05. Architecture §33. The refusal writes one count-only log entry and makes no call. The dataset keeps its last full load. The count is taken inside the audience, not `notExportableCount`. Test T-RP-09 `CT-RP-PUSH-OWN-NARROWER` asserts 0 new mock entries, one log entry and an unchanged dataset. DEC-F042-26 is recorded. |
 | T-WH-11 cannot count `notReadableCount` | Fixed. It now injects `not_found` on one `readRecord` between the feed and the read. |
 | T-EXP-02 and T-KEY-02 run-time record | Fixed. T-KEY-02 exempts `CT-WH-LOAD-OWN` and `CT-RP-PUSH-OWN-NARROWER`. |
 | RF-F042-04 omits a later opinion value | Fixed. |
@@ -40,7 +40,7 @@ None.
 
 ## Checked and found sound
 - The gate check for the gates before G3 was relied on, not re-run. The only governance file changed in the working tree is the G3 pack, which the run is allowed to write.
-- The refusal path is the same in every file that describes it: FR-009, `data-model.md`, the ports contract, ADR-F042-02, the threat model, the test strategy and architecture §32.
+- The refusal path is the same in every file that describes it: FR-009, `data-model.md`, the ports contract, ADR-F042-02, the threat model, the test strategy and architecture §33.
 - Ring-fenced, restricted and opinion rules still agree across the data model, connector specifications, mock rules, threat model and spec.
 - Step 1 of the push requires the requester to see the whole audience, so the in-audience count in step 3 cannot hide a record the requester cannot see.
 - No service identity, Graph scope, package, hub store or direct browser call is added. Each target has its own token audience.

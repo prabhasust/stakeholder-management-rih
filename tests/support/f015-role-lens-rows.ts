@@ -33,7 +33,7 @@ export function firstRoleLensIndex(items: readonly Item[]): number {
 export function roleLensItemsAtEnd<T extends Item>(items: readonly T[]): T[] {
   const start = firstRoleLensIndex(items);
   if (start < 0) throw new Error("f015-role-lens-rows: the list holds no role lens items");
-  // F-042 (pack 2.32.0) puts its reference rows and test items after F-015's, at the very end of the pack (generate-pack.ts).
+  // F-042 (pack 2.33.0) puts its reference rows and test items after F-015's, at the very end of the pack (generate-pack.ts).
   const f042Start = items.findIndex((item, index) => index > start && F042_ITEM_ID.test(item.itemId));
   const added = items.slice(start, f042Start < 0 ? undefined : f042Start);
   const stranger = added.find((item) => !ROLE_LENS_ITEM_ID.test(item.itemId));

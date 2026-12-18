@@ -114,7 +114,7 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // set aside before that.
     // F-015 (merged after F-034) appends its role lens items after F-034's, last of all (FR-018, SYN-SEED-01); they are taken
     // off the end first, by id (tests/support/f015-role-lens-rows.ts), and every item before them is unchanged.
-    // F-042 (pack 2.32.0) appends its reference rows and test items after F-015's, last of all; they are set aside first.
+    // F-042 (pack 2.33.0) appends its reference rows and test items after F-015's, last of all; they are set aside first.
     const withRoleLens = withoutF042PackItems(builtLocalPack().pack.items);
     const roleLensItems = roleLensItemsAtEnd(withRoleLens);
     expect(roleLensItems.map((item) => item.itemId)).toEqual([...roleLensItemIds()]);

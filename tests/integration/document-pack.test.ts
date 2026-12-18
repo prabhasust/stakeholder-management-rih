@@ -124,7 +124,7 @@ function withF022ChangesTakenBack(item: SourceItem): SourceItem {
 }
 
 /**
- * F-042 (pack 2.32.0, data-model section 8): the warehouse and reporting seeds now hold every interaction, commitment and risk,
+ * F-042 (pack 2.33.0, data-model section 8): the warehouse and reporting seeds now hold every interaction, commitment and risk,
  * so the 150 earlier interactions and the 63 earlier risks name SYS-016 (and, for risks, SYS-026) in `seedTargets` besides
  * SYS-006. Nothing else of those items changes (Observed by diff against the base pack). Those two targets are taken back
  * from the interaction and risk items, and every other field is still hashed.
