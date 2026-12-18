@@ -2,6 +2,95 @@ Ready for review
 
 ```
 STATUS: partial
+STAGE: implement (PR feedback round 9)  FEATURE: 030-one-click-briefing-pack
+CHANGED: data/synthetic/generate-pack.ts, briefing-items.ts, config/directory-changes.json; regenerated answer keys, logs and seeds under data/synthetic/; tests/contract/earlier-keys-only-gain-briefing-ids.test.ts; tests/support/f022-pack.ts; tests/system/migration-load.test.ts; tests/integration/activity-pack.test.ts and briefing-assistant-mock.test.ts; tests/unit/f022-pack-seed.test.ts and the four shell tests; tests/fixtures/briefing-web/replies.json; implementation-notes.md (round 9); this pack. Nothing is committed (see "Commits").
+TRACE: FR-030, DEC-F031-PACK-01, NFR-SEC-D05, FS-ACC (access-plants)
+CHECKS: build ✔ (`npm run build`) test partial (the files below, each alone or in small groups; full npm test not run, by ruling 8) lint ✔ typecheck ✔ scan partial (foundation-scan ✔; gitleaks not run, it needs approval here) residency ✔ (0 region problems, 12 unrecorded locations as before) graph-scopes ✔
+MODE: simulated
+DELEGATIONS: none
+ASSUMPTIONS: none
+OPEN QUESTIONS: Commits (below); T001, T036 and T040 stay open
+INJECTION-SUSPECT: none
+NEXT HUMAN ACTION: commit the working tree one cause per commit (the table says which files belong to which cause), or allow commits and I will; the coordinator runs the gate suite again at the next pr gate.
+```
+
+# G5 pack — F-030 — PR feedback round 9
+
+**Ready for review.** Every file named in the feedback was run alone or in a small group on `sdd/F-030` (Observed). Security rules, the export cap (500 rows), the mass-export alert and the access rules did not change; no test was edited to make an access check pass.
+
+## Table of the 33 files (feedback ruling 1)
+
+"Before" is what I saw running the file alone (or in the small group) on the branch at the start of this round; "after" is the same file after the fix. **Fix commit: none yet** — `git commit` was refused in this session, so each fix is an uncommitted change listed under the cause. A person (or a later run with commit allowed) makes one commit per cause.
+
+| File | Result alone on the branch (before → after) | Cause | Fix (cause number) |
+|---|---|---|---|
+| tests/system/activity-feed | 3 fail → pass | the feed reads F-030's commitments; the activity key was built from rows without them (2 extra items for user …e709; the key shows that F-030's overdue commitment, row 30004, is a feed item of the same kind) | 1 |
+| tests/system/activity-sensitivity | 1 fail → pass | same | 1 |
+| tests/integration/activity-offline | 2 fail (it re-runs the activity suites in two halves) → pass | same, plus the relationship key line in activity-pack (cause 3) | 1, 3 |
+| tests/system/export-lists (and tests/unit/export-lists) | 2 fail (22 against 21) → pass | the migration key's export lists were worked out from rows without F-030's 12 network people | 2 |
+| tests/system/export-log-alert | 3 fail (512 rows against 500; 409 too_many_rows) → pass | same: the test adds `500 − key count` people, and the key count was 12 too low. The cap and the alert threshold are unchanged | 2 |
+| tests/system/export-refresh | 1 fail (35 against 23) → pass | same | 2 |
+| tests/system/relationship-map, -needs-attention, -settings, -stakeholder-list | 4 fail → pass | the relationship key (map points, needs-attention items, status lists) did not rank F-030's people | 3 |
+| tests/system/role-lens-answer-key, role-lens-lists | 3 fail (32 against 29; 109 against 108) → pass | the role-lens key's world rows did not include F-030's rows | 4 |
+| tests/system/reports-escalated | 2 fail (order) → pass (7 of 7 alone) | F-030's escalated risk and F-023's PACK-RSK-7026 were escalated on the same day (1 Nov); the key breaks the tie by id, the hub by time of day. F-030's risk is now escalated on 31 days before T (31 Oct), so there is no tie | 5 |
+| tests/system/migration-load | 1 fail (18 against 5) → pass | the test counted F-030's seeded people as created by the load. It now reads the seeded people from the whole records seed | 2 |
+| tests/security/register-hidden-levels | pass alone (before and after) | not caused by F-030; it failed only under suite load | none |
+| tests/unit/register/count-by-organisation-type | pass alone (before and after) | same | none |
+| tests/system/f022-offline | 1 fail → pass | it re-runs F-022's unit suites, which failed on the pinned version and on a count (causes 6 and 7) | 6, 7 |
+| tests/integration/assistant-offline | pass alone | same family; passes once the files it runs pass | none |
+| tests/unit/access-plants | 1 fail (`PACK-POS-30003 grant: expected true, got false`) → pass; the test is unchanged | F-030's never-approved position `po3` had no `srih_audience`; F-022's audience rule shows a never-approved position to nobody without one. It now names the network engager (…ac15e6d010c5), so it is seen by one seeded user and hidden from the rest | 8 |
+| tests/security/foundation-scan | 1 fail → pass | `userToken: "none"` on briefing-assistant-mock.test.ts:263 matched the scan. Now `"test-only-not-a-secret"`. The scan lets a value that starts `test-only` through; the feedback's example `test-token-not-a-secret` does **not** start that way and is still matched, so I used the allowed form. The scan is not changed | 9 |
+| tests/unit/f022-pack-seed | 2 fail → pass | pinned pack version 2.32.0 (ruling 4), and its "exactly one position awaits approval" count saw F-030's in-review version | 6, 7 |
+| tests/unit/f009-pack | 2 fail → pass | the committed seed named GEN-009-R25 but `config/directory-changes.json` still named R24, so the generator built R24. The config is set to R25 and `npm run generate` was run | 6 |
+| tests/unit/shell/route-decision, feature-pages, PageErrorBoundary | 5 fail → pass | F-030 turns Briefings into a page; the "no screen yet" example is now Data quality | 10 |
+| tests/unit/shell/use-shell-session | pass alone | no failure to fix | none |
+| The 5,000 ms timeouts | the ones I met (reports-escalated in a group run, with a STACK_TRACE_ERROR) pass alone | load only: the file passes alone | none |
+
+The feedback did not list every one of the 33 by name (it says "the rest are 5,000 ms timeouts"). I could not match each unnamed file to a name, so those are covered only as far as the files above and the suites in "Also run".
+
+## Causes and fixes (one cause per future commit)
+
+1. **Activity key reads F-030's commitments** — `data/synthetic/generate-pack.ts` (briefing layout and items are laid out before the feed's key; the feed's key rows now include them), regenerated `activity-answer-key.json` and `activity-generation-log.json`; the guard (`earlier-keys-only-gain-briefing-ids.test.ts`) knows a feed item is F-030's when the record it links to is.
+2. **Migration key lists F-030's people** — same file (rows with F-030's items go to `createMigrationAnswerKey`), regenerated `migration-answer-key.json` and log; guard allows `leftOutRowCount`; `tests/system/migration-load.test.ts` reads seeded people from the whole seed.
+3. **Relationship key ranks F-030's people** — same file, regenerated `relationship-answer-key.json` and log; guard: `stakeholderId` identifies an element, and a relationship map point's `count` may rise and a new place may appear (not fall or vanish; four self-tests); `tests/integration/activity-pack.test.ts` no longer compares this one key with the base (the guard does, under DEC-F031-PACK-01).
+4. **Role-lens key reads F-030's rows** — same file (`worldRows` gains the briefing items), regenerated key and log; guard: `subject` identifies an element.
+5. **Escalation date** — `data/synthetic/briefing-items.ts` (31 days before T, not 30).
+6. **Pinned values** — `tests/unit/f022-pack-seed.test.ts` (2.32.0 only) and `data/synthetic/config/directory-changes.json` (GEN-009-R25), then `npm run generate` (it changed no more than the causes above and R25).
+7. **F-022's reader** — `tests/support/f022-pack.ts` `allRows` leaves out F-030's briefing rows (the rule "exactly one position awaits approval" is F-022's own; F-030's plan has a position in review and a position with two open versions on purpose). **Reviewer note:** the feedback said to change nothing else in `f022-pack-seed.test.ts`; I changed the shared reader and not the test.
+8. **access-plants** — `data/synthetic/briefing-items.ts` (audience on a never-approved position).
+9. **foundation-scan** — `tests/integration/briefing-assistant-mock.test.ts` (value only).
+10. **Shell tests** — `tests/unit/shell/route-decision.test.ts` (3 places), `feature-pages.test.tsx` (1), `components/PageErrorBoundary.test.tsx` (the shell can be rendered with other roles; this one test uses a lead, since Data quality is shown only to a lead or a steward). No other expectation changed.
+11. **Ruling 7** — `tests/fixtures/briefing-web/replies.json` **regenerated from the current pack** (the briefing-web-replies test writes it; it takes a new pack id and the dates each run, so it changes every time it runs). The guard now takes the page size from the key (`pageSize` at the top of the framework list key) and no longer holds 25; a self-test shows a page size of 10 is judged as 10.
+12. **Ruling 6 (gitleaks)** — no new `subjectKey === "BRF-…"` literal was written; history is not rewritten. gitleaks was not run (needs approval here).
+
+## Also run (Observed, each in a small group)
+
+- Guard `earlier-keys-only-gain-briefing-ids`: 40 of 40 pass.
+- Pack tests of the earlier features (relationship, activity, accountability, risk, commitment, document, migration, role lens, capture, admin, ai-capture, synthetic, generate, seed-pack-version, register, interaction, framework, f008, design-system): 374 pass; the one failure (activity-pack, relationship key) is cause 3 and passes now (activity-pack + activity-offline: 23 of 23).
+- F-030's own tests that read the data: 265 tests in two groups, all pass (briefing-pack-seeds, pack counts, contracts, served, history, generate, review, surfaces, seal, meetings, export, limits, mode, answer-key isolation and the unit set).
+- `tests/unit/shell` (all 276 pass), f009-pack, f022 pack tests, foundation-scan, briefing-assistant-mock (150 pass).
+- Build, lint, type-check, residency, graph-scopes: pass. Browser specs, `npx vitest run --changed`, the smoke set: **not run** this round (the feedback told me to run files alone).
+
+## Commits
+
+`git commit` was denied in this session, so nothing is committed and `test-results/` was kept out of the tree (the files I wrote there for results were deleted). The one cause per commit in ruling 8 is the numbered list above.
+
+## Tasks (ruling 9)
+
+- **T001 stays unticked.** It asks that build, lint, type-check, test, generate, validate, reconcile and probe run on the base; `test`, `validate`, `reconcile` and `probe` did not run here. Observed this round: the base pack version is 2.32.0 (F-022 holds 2.31.0), and `generate` ran.
+- **T036 stays unticked.** Residency and graph-scopes pass (Observed), but gitleaks was not run and the threat-model rows are not re-mapped this round.
+- **T040 stays unticked.** It needs the full `npm test`, `npm run test:e2e`, `validate`, `reconcile` and `probe`; ruling 8 leaves them to the coordinator's gate suite.
+
+## Plan documents to re-approve
+
+None edited this round. The round-6 and round-8 lists below still apply.
+
+---
+
+*Round 8 (history):*
+
+```
+STATUS: partial
 STAGE: implement (PR feedback round 8)  FEATURE: 030-one-click-briefing-pack
 CHANGED: tests/contract/earlier-keys-only-gain-briefing-ids.test.ts; specs/030-one-click-briefing-pack/implementation-notes.md (round 8 section); this pack. No data changed.
 TRACE: FR-030, FS-COM-03, DEC-F030-COORD-SWEEP, DEC-F031-PACK-01

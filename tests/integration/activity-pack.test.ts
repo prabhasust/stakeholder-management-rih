@@ -217,7 +217,10 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
       return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item) && !isBriefingId(item)) : inner;
     })));
-    for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key", "commitment-answer-key", "relationship-answer-key"]) {
+    // F-030 (DEC-F031-PACK-01): the relationship key is not in this list any more. It ranks and maps every stakeholder the hub holds, so it gains F-030's
+    // people (map points, needs-attention items, list ids). tests/contract/earlier-keys-only-gain-briefing-ids.test.ts compares it with its base copy and
+    // allows only those additions and the counts that follow.
+    for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key", "commitment-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
       const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;
       const now = readJsonIfThere(path);

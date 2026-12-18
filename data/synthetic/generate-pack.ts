@@ -532,11 +532,19 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const earlierRecordsSeed = deriveMockSeed("SYS-006", (targets.find((candidate) => candidate.sysId === "SYS-006") as (typeof targets)[number]).conId, config.packVersion, config.packId, earlierItems, canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext);
   const earlierRelationshipRows: SeedRow[] = earlierRecordsSeed.records.filter((record) => !record.itemId.startsWith("FAULT-"))
     .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
+  // F-030 (DEC-F031-PACK-01): the briefing subjects are laid out here, before the earlier keys that read the store's rows, because F-030's
+  // people and commitments are rows the hub shows (the export lists and the feed). Those keys gain F-030's items and nothing else (the guard
+  // test proves it). The items still join the pack last of all, further down.
+  const briefingLayout = layoutBriefing(access.seededHubUsers);
+  const briefingItems = briefingItemsOf(briefingLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  const rowsWithBriefing = deriveMockSeed("SYS-006", (targets.find((candidate) => candidate.sysId === "SYS-006") as (typeof targets)[number]).conId, config.packVersion, config.packId, [...earlierItems, ...briefingItems], canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext)
+    .records.filter((record) => !record.itemId.startsWith("FAULT-"))
+    .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
   // F-033 (FR-054, SYN-KEY-04): the migration answer key first, from its case tables and the records seed's people rows,
   // then the notes pages and workbooks it describes. The ARIA files and the transcript are made at write time from the same tables.
   // The new contacts those files hold are named through the cast's screening, against the same list (FR-015, SYN-SAF-01).
   const migrationCast = withNewContacts(registerInputs.cast, names);
-  const migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, earlierRelationshipRows);
+  const migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, rowsWithBriefing);
   const migrationItems = [...createNotesItems(access.loadedForm, migrationCast), ...createWorkbookItems(access.loadedForm, migrationCast, registerInputs.organisations)];
   const migrationFiles = createMigrationFiles(migrationCast, registerInputs.organisations);
   const migrationGenerationLog: MigrationGenerationLog = {
@@ -564,7 +572,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
   // The feed reads every commitment and history row in the store, so the key does too: F-026's accountability commitments and
   // their history rows come after F-025's items in the pack and are real feed sources (the layout above ignores them on purpose).
-  const keyRecordsSeed = deriveMockSeed("SYS-006", (targets.find((candidate) => candidate.sysId === "SYS-006") as (typeof targets)[number]).conId, config.packVersion, config.packId, [...itemsBeforeActivity, ...accountabilityItems], canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext);
+  const keyRecordsSeed = deriveMockSeed("SYS-006", (targets.find((candidate) => candidate.sysId === "SYS-006") as (typeof targets)[number]).conId, config.packVersion, config.packId, [...itemsBeforeActivity, ...accountabilityItems, ...briefingItems], canaryItemIds, recordsKey.recordsContext, documentsContext, outlookContext);
   const keyActivityRows: ActivitySeedRow[] = keyRecordsSeed.records.filter((record) => !record.itemId.startsWith("FAULT-"))
     .map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> }));
   const directoryUserNames = new Map(directory.items.filter((item) => item.directory?.itemKind === "user").map((item) => [String(item.realInterfaceForm.id), String(item.realInterfaceForm.displayName)] as [string, string]));
@@ -644,7 +652,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   };
   const itemsBeforeRoleLensInPack: PackItem[] = [...itemsBeforeMessageLibrary, ...messageLibraryItems];
   const roleLensKey = createRoleLensAnswerKey({
-    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf(itemsBeforeRoleLensInPack),
+    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf([...itemsBeforeRoleLensInPack, ...briefingItems]),
   });
   const roleLensItems = createRoleLensItems(roleLensLayout.inputs, roleLensLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const roleLensGenerationLog: RoleLensGenerationLog = {
@@ -657,7 +665,6 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-030 (FR-027, FR-029, FR-030): the briefing subjects and cases. They join the pack last of all, so no earlier item moves. The
   // answer key is made first, from the plan's layout and the seeded users, then the items from the same layout (SYN-KEY-01). Every
   // person the plan invents is screened against the same list as the cast (SYN-SAF-01).
-  const briefingLayout = layoutBriefing(access.seededHubUsers);
   const briefingScreeningResources = loadScreeningResources(inputs.screeningFixtures);
   for (const person of briefingLayout.persons) {
     if (matchAgainstList(person.name, list.entries, briefingScreeningResources) !== null) throw new NameScreeningError(`briefing-person-matches-list ${person.key}`);
@@ -667,7 +674,6 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const briefingOptIn = calendarOptInOf(access.seededHubUsers);
   const briefingUsers = access.seededHubUsers.map((user) => (briefingOptIn.has(user.hubUserId) ? { ...user, calendarOptIn: briefingOptIn.get(user.hubUserId) } : user));
   const briefingKey = createBriefingAnswerKey({ packVersion: config.packVersion, calendarAnchorT: config.calendarAnchorT, layout: briefingLayout, users: briefingUsers });
-  const briefingItems = briefingItemsOf(briefingLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const briefingGenerationLog: BriefingGenerationLog = {
     packVersion: config.packVersion,
     entries: [
@@ -900,7 +906,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   };
 
   // F-025 (FR-026): the relationship answer key, from the plan and the earlier rows; written before the items.
-  const relationshipKey = createRelationshipAnswerKey({ packVersion: pack.packVersion, layout: relationshipLayout, users: access.seededHubUsers, earlierRows: earlierRelationshipRows });
+  // F-030 (DEC-F031-PACK-01): the key reads the briefing people too, because the hub ranks and lists them; the layout above does not (no earlier case moves).
+  const relationshipKey = createRelationshipAnswerKey({ packVersion: pack.packVersion, layout: relationshipLayout, users: access.seededHubUsers, earlierRows: rowsWithBriefing });
   const relationshipGenerationLog: RelationshipGenerationLog = {
     packVersion: pack.packVersion,
     entries: [

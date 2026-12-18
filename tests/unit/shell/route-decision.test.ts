@@ -17,10 +17,10 @@ describe("decideRoute", () => {
     }
   });
 
-  // F-014 CR-F014-03 built Stakeholders and F-025 CR-F025-05 builds Priority map, so an item that is still not built
-  // (Briefings, same roles) is the example; F-022 (CR-F022-06) builds Issues, so the example moved from Issues to Briefings.
+  // F-014 CR-F014-03 built Stakeholders and F-025 CR-F025-05 builds Priority map, so an item that is still not built is the example;
+  // F-022 (CR-F022-06) built Issues and F-030 builds Briefings, so the example moved on to Data quality (a lead or a steward is allowed it).
   it("shows the not-ready-yet page for an allowed item that has no screen", () => {
-    expect(decide("/briefings", ["engager"])).toMatchObject({ kind: "not_ready_yet", item: { itemKey: "briefings" } });
+    expect(decide("/data-quality", ["se_lead"])).toMatchObject({ kind: "not_ready_yet", item: { itemKey: "data-quality" } });
     // F-034 (CR-07) builds Admin: a hub administrator's /admin is the item's page now, no longer "not ready yet".
     expect(decide("/admin", ["hub_administrator"]).kind).toBe("item_page");
   });
@@ -47,8 +47,8 @@ describe("decideRoute", () => {
   });
 
   it("ignores a trailing slash, a query and a fragment", () => {
-    expect(decide("/briefings/", ["engager"]).kind).toBe("not_ready_yet");
-    expect(decide("/briefings?x=1", ["engager"]).kind).toBe("not_ready_yet");
+    expect(decide("/data-quality/", ["se_lead"]).kind).toBe("not_ready_yet");
+    expect(decide("/data-quality?x=1", ["se_lead"]).kind).toBe("not_ready_yet");
     expect(decide("/admin#top", ["engager"]).kind).toBe("refused");
   });
 
@@ -58,7 +58,7 @@ describe("decideRoute", () => {
   });
 
   it("allows an item to a role that holds only one of several roles in its row", () => {
-    expect(decide("/briefings", ["executive"]).kind).toBe("not_ready_yet");
+    expect(decide("/data-quality", ["data_steward"]).kind).toBe("not_ready_yet");
   });
 
   it("makes no call: it is a plain function of its arguments", () => {

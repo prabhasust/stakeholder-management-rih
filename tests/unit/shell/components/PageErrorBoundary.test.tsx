@@ -18,16 +18,16 @@ vi.mock("../../../../apps/web/src/features/shell/components/pages/HomePage", () 
 }));
 
 const settings = webSettingsFixture("simulated");
-const session: ShellSession = {
-  view: { displayName: "Synthetic Person", roles: ["engager"] },
-  allowedItemKeys: allowedItemKeys(["engager"], settings.shell.navigation),
+const sessionFor = (roles: ShellSession["view"]["roles"]): ShellSession => ({
+  view: { displayName: "Synthetic Person", roles },
+  allowedItemKeys: allowedItemKeys(roles, settings.shell.navigation),
   environmentMode: "simulated",
-};
+});
 
-function renderShell() {
+function renderShell(roles: ShellSession["view"]["roles"] = ["engager"]) {
   const onSignOut = vi.fn();
   const status = <div data-testid="status-strip"><span data-testid="simulated-data-marker">SIMULATED DATA</span></div>;
-  render(<Shell settings={settings} session={session} onSignOut={onSignOut} status={status} />);
+  render(<Shell settings={settings} session={sessionFor(roles)} onSignOut={onSignOut} status={status} />);
   return { onSignOut };
 }
 
@@ -77,10 +77,10 @@ describe("PageErrorBoundary around the page area", () => {
   });
 
   it("moving to another page clears the fault", () => {
-    renderShell();
-    // F-014 (CR-F014-03) builds Stakeholders and F-025 (CR-F025-05) builds Priority map, so the not-ready-yet page is
-    // opened at Briefings (F-022 CR-F022-06 builds Issues), as T012 did for F-010's other examples. What the test checks is unchanged.
-    act(() => fireEvent.click(screen.getByTestId("nav-item-briefings")));
+    // F-030 (CR-F030-05) builds Briefings, so the not-ready-yet page is opened at Data quality, the one item still without a screen, which
+    // only a lead or a steward is shown. What the test checks is unchanged.
+    renderShell(["se_lead"]);
+    act(() => fireEvent.click(screen.getByTestId("nav-item-data-quality")));
     expect(screen.getByTestId("page-message").textContent).toBe("This part of the hub is not ready yet. Go to Home.");
   });
 });

@@ -89,8 +89,8 @@ describe("TS-36 feature pages (CR-F014-03)", () => {
   });
 
   it("fr_001 an item that is not built still shows the not-ready-yet page", () => {
-    // F-022 (CR-F022-06) builds Issues, so the example is Briefings.
-    expect(decide("/briefings", ["engager"]).kind).toBe("not_ready_yet");
+    // F-030 builds Briefings, so the example is Data quality (allowed to a lead or a steward).
+    expect(decide("/data-quality", ["se_lead"]).kind).toBe("not_ready_yet");
   });
 
   it("fr_004 a sub-path of an item whose registration does not own sub-paths, or that has none, is still not found", () => {

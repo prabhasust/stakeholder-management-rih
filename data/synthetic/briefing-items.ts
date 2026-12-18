@@ -44,6 +44,9 @@ function recordItems(layout: BriefingLayout, rowSet: RowSet): PackItem[] {
     makeHubRecordItem("position", one.number, present({
       srih_title: one.title, srih_positiontype: "position-statement",srih_status: one.currentVersionId ? "approved" : "never-approved", srih_nextreviewdate: one.nextReviewDate,
       _srih_issue_value: one.issueId, _srih_currentapprovedversion_value: one.currentVersionId, ...responsible(one),
+      // F-022's audience rule: a never-approved position is seen only by the users it names, and one with no audience is seen by nobody. Naming the
+      // network engager keeps it visible to one seeded user and hidden from the rest (access-plants), as every earlier position is.
+      ...(one.currentVersionId ? {} : { srih_audience: [layout.userIds["fiona-network-engager"]] }),
     }), placementOf(one), "general"),
     ...one.versions.map((version) => makeHubRecordItem("position-version", version.number, present({
       _srih_position_value: one.id, srih_versionnumber: version.versionNumber,
@@ -62,7 +65,7 @@ function recordItems(layout: BriefingLayout, rowSet: RowSet): PackItem[] {
   const risks = layout.risks.filter((one) => wanted(one.id)).map((one) => makeHubRecordItem("risk", one.number, present({
     srih_title: one.title, srih_description: `A synthetic risk for the briefing cases: ${one.title}.`, srih_actions: "Synthetic mitigation.", srih_likelihood: one.likelihood, srih_consequence: one.consequence,
     srih_rating: one.rating, srih_status: one.status, srih_escalated: one.escalatedTo !== null, srih_escalatedto: one.escalatedTo,
-    _srih_escalatedby_value: one.escalatedTo ? one.ownerId : null, srih_escalatedon: one.escalatedTo ? momentOf(30, "09:00") : null, ...responsible(one),
+    _srih_escalatedby_value: one.escalatedTo ? one.ownerId : null, srih_escalatedon: one.escalatedTo ? momentOf(31, "09:00") : null, /* not F-023's day (1 Nov), so "newest first" never has to break a tie within a day */ ...responsible(one),
   }), placementOf(one), "sensitive"));
 
   const interactions = layout.interactions.filter((one) => wanted(one.id)).map((one) => makeHubRecordItem("interaction", one.number, present({

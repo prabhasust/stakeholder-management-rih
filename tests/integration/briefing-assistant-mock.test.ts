@@ -260,7 +260,7 @@ describe("T-FLT-02 the vendor's statuses map as F-019's case table says", () => 
 
   it("ia_09 a service identity is refused forbidden and nothing is sent", async () => {
     const { calls, port } = stubbed([okStream([])]);
-    const service = { identity: { kind: "service" as const, reference: "service" }, userToken: "none", requestContext: createRequestContext() };
+    const service = { identity: { kind: "service" as const, reference: "service" }, userToken: "test-only-not-a-secret", requestContext: createRequestContext() };
     expect(category(await port.proposeBriefingLines(requestFor(entry()), service))).toBe("forbidden");
     expect(calls).toEqual([]);
   });

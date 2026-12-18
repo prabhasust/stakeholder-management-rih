@@ -345,3 +345,26 @@ How to read this round: the comment at the top of the guard, then `pagedListDiff
 **Not F-030:** none of the failed files is a briefing test. `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` passed 38 of 38 in the last round (see PR feedback round 8) and has no failure in the log.
 
 **Why nothing was changed:** the fix is a longer test timeout or a quieter machine. A timeout change is a config change outside this feature, and weakening tests is not allowed. **Needs a person:** re-run the full suite on an idle machine (or with a raised `testTimeout`, decided by the owner). T001, T036 and T040 stay unticked.
+
+## PR feedback round 9: the gate suite's 33 new failures (2026-12-18, Observed unless marked)
+
+**Correction to the note above:** the gate suite shows most of those failures are assertions, not timeouts. They came from F-030's rows, which the earlier answer keys left out.
+
+**How to read this change:** the table of the 33 files, the numbered causes and the checks run are in `governance/packs/030-one-click-briefing-pack/G5-pack.md`. Read `data/synthetic/generate-pack.ts` first (the earlier keys now read F-030's rows), then `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` (what the guard allows now), then the small test edits.
+
+- **DEC-F031-PACK-01 applies to the keys, not to the tests.** The activity, migration, relationship and role-lens keys are generated from the rows the hub holds. They left out F-030's rows, so the hub and the key disagreed. They now include them, and the guard checks that the only differences from the base copy are F-030's records and the counts that follow. New things the guard accepts: a feed item whose link is an F-030 record; an element identified by `stakeholderId` or `subject`; `leftOutRowCount`; a relationship map point whose count rises or that is new (never one that falls or goes). The page size it checks against is read from the framework key.
+- **Security unchanged (ruling 2).** No access rule, sensitivity rule, export cap (500) or alert threshold changed. The export tests add `500 − key count` people, and the key now counts F-030's people, so the 501-row alert case is still 501. The access-plants test is unchanged; the fix is data: the never-approved position `PACK-POS-30003` names the network engager as its audience.
+- **Reviewer note (ruling 3).** The feedback's example `test-token-not-a-secret` is matched by the scan (`SECRET_LITERAL` lets only `test-only...` values through). The test uses `test-only-not-a-secret`; the scan is not touched.
+- **Reviewer note (ruling 4).** `f022-pack-seed.test.ts`: only the version (2.32.0). Its "exactly one position awaits approval" check also failed on F-030's rows; it is fixed in the shared reader `tests/support/f022-pack.ts` (it leaves out F-030's rows), not in the test. `config/directory-changes.json` now names GEN-009-R25, as the committed seed does.
+- **Ruling 5.** The example of "an item with no screen yet" is Data quality (`/data-quality`, shown to a lead or a steward). In `PageErrorBoundary.test.tsx`, `renderShell` takes the roles.
+- **Ruling 7.** `replies.json` is regenerated from the current pack (the test rewrites it with a new pack id and new dates every time it runs).
+- **Not done:** commits (refused in this session), gitleaks (needs approval), the full `npm test`, the browser specs and `--changed` (ruling 8). T001, T036 and T040 stay unticked; the reasons are in the pack.
+
+## Fix-failures attempt (verify round after PR feedback 9)
+**Fixed:** `tests/unit/messaging-seed.test.ts` "leaves the other 24 seed files". Only the sys-006 and sys-008 fingerprints in `tests/fixtures/messaging-seed/seeds-before.json` differed; both seeds gain F-030's briefing rows, as earlier features re-recorded theirs. Re-recorded the two hashes (volumes and the other 22 files unchanged). Passes. Observed.
+
+**Not fixed, needs a person (budget decision):** two store-call budgets fail by assertion, not timeout, with F-030's rows in the pack. `tests/system/f022-store-budgets.test.ts` "listIssues, with a role filter" made 23 against a budget of 19. `tests/system/role-lens-call-budget.test.ts` "updateInteraction with a suggestion decided" made 13 against 10. Both files say a budget is never raised without a measurement and an owner ruling. I did not raise them. I did not check whether they fail on the base without F-030's rows; the owner should decide whether F-030's rows or the budgets move.
+
+**Not F-030, load:** the other failures in the log (local start, identity seed, generation-log, `generate-directory` "same on two builds") are `Test timed out in 5000ms` while the host is loaded. Not changed.
+
+Ran: the four files above on their own, and the earlier F-030 guard, `f022-pack-seed`, `activity-pack` and `migration-load` tests (all pass). Not run: full suite, browser specs.

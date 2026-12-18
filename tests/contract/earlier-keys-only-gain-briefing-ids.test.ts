@@ -22,14 +22,24 @@ const isBriefingId = (text: string): boolean => BRIEFING_ID_PATTERNS.some((patte
 const isObject = (value: Json | undefined): value is { [key: string]: Json } => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The field that names an element of a list in the earlier keys (`id`; the main key says `itemId`, the board and filter keys `viewId` and `filterCaseId`). */
-const IDENTITY_FIELDS = ["id", "itemId", "viewId", "filterCaseId", "recordId", "seedItemId"];
+const IDENTITY_FIELDS = ["id", "itemId", "viewId", "filterCaseId", "recordId", "seedItemId", "stakeholderId", "subject"];
 
 /** A key such as `org:<id>:commitments` is F-030's when the id in it is (the whole segment between the colons, not a mention in text). */
 const isBriefingKey = (key: string): boolean => isBriefingId(key) || key.split(":").some(isBriefingId);
 
-/** An element is F-030's when it is an F-030 id, or an object whose own identity field is one (not one merely mentioned in its text). */
-const isBriefingElement = (value: Json): boolean =>
-  typeof value === "string" ? isBriefingId(value) : isObject(value) && IDENTITY_FIELDS.some((field) => typeof value[field] === "string" && isBriefingId(value[field] as string));
+/** A record link (`/my-commitments/5eed0005-0000-4000-8000-000000030004`) is F-030's when the record id at its end is (its own last segment, not a mention). */
+const isBriefingLink = (link: string): boolean => isBriefingId(link.split("/").pop() ?? "");
+
+/**
+ * An element is F-030's when it is an F-030 id, or an object whose own identity field is one (not one merely mentioned in its text).
+ * A feed item's `id` is a hash of its parts (an overdue item's id is not a record id), so a feed item is F-030's when the record it links to is.
+ */
+const isBriefingElement = (value: Json): boolean => {
+  if (typeof value === "string") return isBriefingId(value);
+  if (!isObject(value)) return false;
+  if (IDENTITY_FIELDS.some((field) => typeof value[field] === "string" && isBriefingId(value[field] as string))) return true;
+  return typeof value.itemKind === "string" && typeof value.link === "string" && isBriefingLink(value.link);
+};
 
 /** Paths (array positions written `[]`) where a number may change because it counts rows. */
 const COUNT_FIELDS: RegExp[] = [
@@ -41,6 +51,7 @@ const COUNT_FIELDS: RegExp[] = [
   /^\/figures\[\]\/leftOut$/,
   /^\/entries\[\]\/matrix\[\]\/counts\[\]$/,
   /^\/entries\[\]\/register\[\]\/total$/,
+  /^\/exports\[\]\/leftOutRowCount$/, // the people an export leaves out: F-030's people the reader may not see are counted here
 ];
 /** Paths where a sha256 may change because the seed it names gained F-030's rows. */
 const SEED_HASH_FIELDS: RegExp[] = [/^\/generatedFrom\/[A-Za-z]+Seed\/sha256$/, /^\/generatedFrom\/[A-Za-z]+SeedSha256$/];
@@ -51,19 +62,19 @@ const shapeOf = (path: string): string => path.replace(/\[\d+\]/g, "[]");
 const matches = (patterns: RegExp[], path: string): boolean => patterns.some((pattern) => pattern.test(shapeOf(path)));
 
 /** Every difference between the base key and the regenerated key that DEC-F031-PACK-01 does not allow, as a path and a reason. */
-export function disallowedDifferences(base: Json, now: Json, path = ""): string[] {
+export function disallowedDifferences(base: Json, now: Json, path = "", pageSize = FRAMEWORK_PAGE_SIZE): string[] {
   if (JSON.stringify(base) === JSON.stringify(now)) return [];
   if (typeof base === "number" && typeof now === "number") return matches(COUNT_FIELDS, path) ? [] : [`${path}: number changed outside a named count field`];
   if (typeof base === "string" && typeof now === "string") {
     if (matches(SEED_HASH_FIELDS, path) || matches(PACK_VERSION_FIELDS, path)) return [];
     return [`${path}: changed`];
   }
-  if (Array.isArray(base) && Array.isArray(now)) return arrayDifferences(base, now, path);
+  if (Array.isArray(base) && Array.isArray(now)) return arrayDifferences(base, now, path, pageSize);
   if (isObject(base) && isObject(now)) {
     const found: string[] = [];
     for (const key of Object.keys(base)) {
       if (!(key in now)) found.push(`${path}/${key}: removed`);
-      else for (const difference of disallowedDifferences(base[key], now[key], `${path}/${key}`)) found.push(difference);
+      else for (const difference of disallowedDifferences(base[key], now[key], `${path}/${key}`, pageSize)) found.push(difference);
     }
     for (const key of Object.keys(now)) if (!(key in base) && !isBriefingKey(key) && !isBriefingElement(now[key])) found.push(`${path}/${key}: added key that is not an F-030 id`);
     return found;
@@ -71,7 +82,10 @@ export function disallowedDifferences(base: Json, now: Json, path = ""): string[
   return [`${path}: changed`];
 }
 
-/** The page size of the framework list key (`PAGE_SIZE` in data/synthetic/framework-answer-key.ts). */
+/**
+ * The page size the self-tests below use. A real key states its own: `pageSize` at the top of the framework list key (`PAGE_SIZE` in
+ * data/synthetic/framework-answer-key.ts), and the test of each key passes that number in, so the guard never holds a copy of its own.
+ */
 const FRAMEWORK_PAGE_SIZE = 25;
 
 type PagedRow = { [key: string]: Json; id: string; page: number };
@@ -83,30 +97,55 @@ const withoutPage = (row: PagedRow): Json => Object.fromEntries(Object.entries(r
  * (a) the earlier rows, without F-030's rows, are the base rows in the same order with every field but `page` equal, and
  * (b) each earlier row's new page is the one its new position gives, with F-030's rows counted in.
  */
-function pagedListDifferences(base: PagedRow[], now: PagedRow[], path: string): string[] {
+function pagedListDifferences(base: PagedRow[], now: PagedRow[], path: string, pageSize: number): string[] {
   const found: string[] = [];
   const earlier = now.filter((row) => !isBriefingElement(row));
   if (earlier.length !== base.length) found.push(`${path}: earlier rows are not the base rows (${base.length} before, ${earlier.length} now)`);
   base.forEach((row, index) => {
-    if (index < earlier.length) for (const difference of disallowedDifferences(withoutPage(row), withoutPage(earlier[index]), `${path}[${index}]`)) found.push(difference);
+    if (index < earlier.length) for (const difference of disallowedDifferences(withoutPage(row), withoutPage(earlier[index]), `${path}[${index}]`, pageSize)) found.push(difference);
   });
   now.forEach((row, position) => {
     if (isBriefingElement(row)) return;
-    const expected = Math.floor(position / FRAMEWORK_PAGE_SIZE) + 1;
+    const expected = Math.floor(position / pageSize) + 1;
     if (row.page !== expected) found.push(`${path}[${position}]/page: ${row.page} does not follow its position (page ${expected})`);
   });
   return found;
 }
 
+type MapPoint = { interest: number; power: number; urgencyStep: number; count: number };
+const isMapPoint = (value: Json): value is MapPoint & { [key: string]: Json } =>
+  isObject(value) && ["interest", "power", "urgencyStep", "count"].every((field) => typeof value[field] === "number");
+const placeOf = (point: MapPoint): string => `${point.interest}/${point.power}/${point.urgencyStep}`;
+
+/**
+ * The relationship map lists a point for each place (interest, power, urgency step) and how many stakeholders sit there. A point holds no id, so F-030's
+ * stakeholders show only as a larger `count` at an earlier place, or as a new place. Allowed: every earlier place is still listed with the same fields
+ * and a count that is no smaller, and any new place has the four fields and nothing else. A place dropped, or a count that falls, fails.
+ */
+function mapPointDifferences(base: MapPoint[], now: MapPoint[], path: string): string[] {
+  const found: string[] = [];
+  const nowAt = new Map(now.map((point) => [placeOf(point), point]));
+  for (const point of base) {
+    const later = nowAt.get(placeOf(point));
+    if (!later) found.push(`${path}: map point ${placeOf(point)} removed`);
+    else if (later.count < point.count) found.push(`${path}: map point ${placeOf(point)} count fell from ${point.count} to ${later.count}`);
+    else if (JSON.stringify(Object.keys(later).sort()) !== JSON.stringify(Object.keys(point).sort())) found.push(`${path}: map point ${placeOf(point)} changed its fields`);
+  }
+  const earlier = new Set(base.map(placeOf));
+  for (const point of now) if (!earlier.has(placeOf(point)) && Object.keys(point).length !== 4) found.push(`${path}: new map point ${placeOf(point)} holds more than its four fields`);
+  return found;
+}
+
 /** Every earlier element must still be there, in order and unchanged; only F-030 elements may sit between them or after them. */
-function arrayDifferences(base: Json[], now: Json[], path: string): string[] {
-  if (base.length > 0 && base.every(isPagedRow) && now.every(isPagedRow)) return pagedListDifferences(base as PagedRow[], now as PagedRow[], path);
+function arrayDifferences(base: Json[], now: Json[], path: string, pageSize: number): string[] {
+  if (path.endsWith("/mapPoints") && base.every(isMapPoint) && now.every(isMapPoint)) return mapPointDifferences(base as MapPoint[], now as MapPoint[], path);
+  if (base.length > 0 && base.every(isPagedRow) && now.every(isPagedRow)) return pagedListDifferences(base as PagedRow[], now as PagedRow[], path, pageSize);
   const found: string[] = [];
   let at = 0;
   base.forEach((earlier, index) => {
     while (at < now.length && isBriefingElement(now[at])) at += 1; // an added F-030 element: step over it
     if (at >= now.length) { found.push(`${path}[${index}]: earlier element removed`); return; }
-    for (const difference of disallowedDifferences(earlier, now[at], `${path}[${index}]`)) found.push(difference);
+    for (const difference of disallowedDifferences(earlier, now[at], `${path}[${index}]`, pageSize)) found.push(difference);
     at += 1;
   });
   for (const extra of now.slice(at)) if (!isBriefingElement(extra)) found.push(`${path}: added element that is not an F-030 record`);
@@ -129,7 +168,9 @@ describe("DEC-F031-PACK-01: an earlier key gains only F-030's ids and the counts
     it(`${key.file} differs from the base only by F-030's ids and counts`, () => {
       const base = JSON.parse(gunzipSync(readFileSync(`${FOLDER}/${key.file}.gz`)).toString("utf8")) as Json;
       const now = JSON.parse(readFileSync(key.now, "utf8")) as Json;
-      expect(disallowedDifferences(base, now).slice(0, 20)).toEqual([]);
+      // The list key states its own page size; every other key has none and takes the default (it holds no paged rows).
+      const pageSize = isObject(now) && typeof now.pageSize === "number" ? now.pageSize : undefined;
+      expect(disallowedDifferences(base, now, "", pageSize).slice(0, 20)).toEqual([]);
     }, 60000);
   }
 
@@ -197,6 +238,23 @@ describe("DEC-F031-PACK-01: an earlier key gains only F-030's ids and the counts
     it("fails a sha256 or a number outside the named fields", () => {
       expect(disallowedDifferences({ other: { sha256: "a" } }, { other: { sha256: "b" } })).not.toEqual([]);
       expect(disallowedDifferences({ generatedFrom: { recordsSeed: { sha256: "a" } } }, { generatedFrom: { recordsSeed: { sha256: "b" } } })).toEqual([]);
+    });
+
+    it("judges a page by the key's own page size, not by 25", () => {
+      const rows = (size: number) => Array.from({ length: 30 }, (_, place) => ({ id: `A${place}`, page: Math.floor(place / size) + 1 }));
+      expect(disallowedDifferences({ visible: rows(10) }, { visible: rows(10) }, "", 10)).toEqual([]);
+      // A new F-030 row at the front pushes every earlier row down by one place: the pages must follow a page size of 10 here.
+      const pushed = [{ id: "PACK-PER-30001", page: 1 }, ...rows(10).map((row, place) => ({ ...row, page: Math.floor((place + 1) / 10) + 1 }))];
+      expect(disallowedDifferences({ visible: rows(10) }, { visible: pushed }, "", 10)).toEqual([]);
+      expect(disallowedDifferences({ visible: rows(10) }, { visible: pushed }, "", 25)).not.toEqual([]);
+    });
+
+    it("lets a relationship map point's count rise and a new place appear, but not a place vanish or a count fall", () => {
+      const point = (interest: number, count: number) => ({ count, interest, power: 3, urgencyStep: 2 });
+      const base = { mapPoints: [point(1, 2), point(2, 1)] };
+      expect(disallowedDifferences(base, { mapPoints: [point(1, 3), point(2, 1), point(4, 1)] })).toEqual([]);
+      expect(disallowedDifferences(base, { mapPoints: [point(1, 2)] })).not.toEqual([]);
+      expect(disallowedDifferences(base, { mapPoints: [point(1, 1), point(2, 1)] })).not.toEqual([]);
     });
   });
 });
