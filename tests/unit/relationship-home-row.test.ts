@@ -39,8 +39,12 @@ describe("TS-23 the Home row's items", () => {
     expect(listNeedsAttention).toHaveBeenCalledWith({ pageSize: 5 });
     expect(items.map((item) => item.title)).toEqual(["Test Person A", "Test Org B"]);
     expect(items.map((item) => item.href)).toEqual([`/stakeholders/people/${A}`, `/stakeholders/organisations/${B}`]);
-    expect(items[0].reasonWords).toEqual(["Relationship status At risk", "No interaction for 74 days"]);
-    expect(items[1].reasonWords).toEqual(["No interaction for 61 days"]);
+    // Home shows each reason short, with its icon; the full words stay for hover and screen readers (owner, 15 Dec 2026).
+    expect(items[0].reasonWords).toEqual([
+      { words: "Relationship status At risk", short: "At risk", icon: "risk" },
+      { words: "No interaction for 74 days", short: "74 days", icon: "calendar" },
+    ]);
+    expect(items[1].reasonWords).toEqual([{ words: "No interaction for 61 days", short: "61 days", icon: "calendar" }]);
     expect(items[1].sensitivity).toBe("sensitive");
     // An item without trust facts is not drawn (F-051), so every item carries them.
     expect(items.every((item) => item.trust !== undefined)).toBe(true);

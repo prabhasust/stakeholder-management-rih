@@ -133,7 +133,8 @@ describe("FR-021 a confirm with a link the owner may not read", () => {
       const reply = await send.call(this, request);
       if (!request.path.includes("srih_HasHiddenLinks")) return reply;
       asked.push(request.path);
-      return { ...reply, body: { HasHiddenLinks: true } };
+      // F-015 CR-F015-03 B: an interaction's answer has a second value, HasHiddenLinksWithoutRole; it is kept as the store gave it.
+      return { ...reply, body: { ...(reply.body as object), HasHiddenLinks: true } };
     });
     try {
       const reply = await interactionWrites.confirm(system, await system.tokenFor(owner), id, { version });

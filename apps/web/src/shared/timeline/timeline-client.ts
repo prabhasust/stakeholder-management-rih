@@ -31,6 +31,8 @@ export interface TimelineQuery {
   filters?: TimelineFilterValues;
   pageSize?: number;
   cursor?: string;
+  /** F-015: the role lens; only a group with a role chosen is present, none at all is "All contexts". */
+  lens?: { internalRole?: string; externalRole?: string };
 }
 
 /** One entry as the door returns it (contract TimelineEntry). */
@@ -121,6 +123,7 @@ export function createTimelineClient(options: TimelineClientOptions): TimelineCl
     if (query.filters !== undefined && Object.keys(query.filters).length > 0) body.filters = query.filters;
     if (query.pageSize !== undefined) body.pageSize = query.pageSize;
     if (query.cursor !== undefined) body.cursor = query.cursor;
+    if (query.lens !== undefined && Object.keys(query.lens).length > 0) body.lens = query.lens;
     // A reply that is not a page is treated as a failure: nothing is shown as loaded.
     const page = (await post(TIMELINE_PATH, body)) as Partial<TimelinePageView> | undefined;
     if (!page || !Array.isArray(page.entries)) throw new RecordsProblem("unavailable");

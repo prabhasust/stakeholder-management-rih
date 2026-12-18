@@ -5,7 +5,11 @@ info:
   # problem types timeout, bad_data and auto_not_available. Nothing existing is removed or renamed.
   # 1.2.0 (F-027, additive): CR-F027-03 adds the detail keys view, format, leftOut, filterRole, filterTopic,
   # filterOrganisation, filterOwner, filterFrom and filterTo, written by a report request. Nothing existing is removed or renamed.
-  version: 1.2.0
+  # 1.3.0 (F-022, additive): CR-F022-01 E adds a 409 to changeRecordScopeAndSensitivity for a position that has an open version
+  # the caller cannot see (Problem type refused, reason change_in_progress, defined by CR-F022-01 G). The plan named 1.1.0 to
+  # 1.2.0; 1.2.0 was already taken by F-027, so this is the next minor (implementation-notes.md, T017). Nothing existing is
+  # removed or renamed.
+  version: 1.3.0
   description: >-
     F-006 operations of the backend-for-frontend (plan.md "Backend design"). Every operation first runs F-004's
     checks unchanged (bearer token, signature, issuer, audience, scope access_as_user, mock-token guard, guest,
@@ -39,6 +43,7 @@ paths:
   /api/v1/me/access:
     get:
       operationId: getMyAccess
+      x-srih-role-lens: no-six-type-records
       summary: The areas and actions the signed-in user's roles allow (FR-007). Not the only control (FR-003).
       description: >-
         Worked out from the role rights table (data-model.md sections 3 and 4); never stored. A user whose groups map
@@ -63,6 +68,7 @@ paths:
   /api/v1/access/settings:
     get:
       operationId: getAccessSettings
+      x-srih-role-lens: no-six-type-records
       summary: The seven access settings (hub_administrator only; open while settings are unusable to the repair group, FR-028).
       description: >-
         Allowed only to a user holding hub_administrator (AM-08) or, while the settings are unusable, a user whose
@@ -147,6 +153,7 @@ paths:
   /api/v1/access/settings/impact:
     post:
       operationId: previewAccessSettingsImpact
+      x-srih-role-lens: no-six-type-records
       summary: Counts of users and records that would gain or lose access under a proposed change (hub_administrator only; G2 note 3).
       description: >-
         Pure preview (research R-12, DEC-F006-12): nothing is saved, nothing is logged as a change. Returns four
@@ -189,7 +196,9 @@ paths:
         (research R-07; mock rule RS-14). Logged with action scope-change, old and new values and the counts re-set;
         sent as permission.change. If the log cannot be written, nothing is changed and the reply is 503 (Story 4
         scenario 10). Input limits: table one of the no-parent business tables of F-005 data-model section 2; id a
-        UUID; version at most 100 characters.
+        UUID; version at most 100 characters. F-022 (CR-F022-01 E): a position that has a Draft or In review version the
+        caller cannot see is not moved: after the role right (a caller with no right is told 403 and never this), the
+        reply is 409 with problem type refused and reason change_in_progress, which says nothing about the version.
       parameters:
         - $ref: '#/components/parameters/RequestId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -224,6 +233,7 @@ paths:
   /api/v1/access-log/entries:
     get:
       operationId: listAccessLogEntries
+      x-srih-role-lens: no-six-type-records
       summary: Log entries for one record or one period, in time order (compliance_reviewer only; FR-018, "who saw what").
       description: >-
         Exactly one of record or (from, to) is given. Every request, allowed or refused, is itself logged with action
@@ -266,6 +276,7 @@ paths:
   /api/v1/access-log/exports:
     post:
       operationId: exportAccessReport
+      x-srih-role-lens: no-six-type-records
       summary: Export the entries of one record or one period as a CSV access report (compliance_reviewer only; FR-004, D5).
       description: >-
         The reviewer's only export right (report class). Only a user holding compliance_reviewer may call it; any
@@ -341,7 +352,7 @@ components:
       x-data-class: general
     KindClass:
       type: string
-      enum: [business, report, configuration, technical]
+      enum: [business, report, configuration, technical, totals]
       x-data-class: general
     Scope:
       type: string
@@ -385,6 +396,7 @@ components:
             report: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
             configuration: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
             technical: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
+            totals: {type: array, maxItems: 6, items: {$ref: '#/components/schemas/Action'}}
     AccessSettingsView:
       type: object
       additionalProperties: false
@@ -507,6 +519,8 @@ components:
         recordCount: {type: integer, minimum: 0, x-data-class: security}
         fieldNames: {type: array, maxItems: 50, items: {type: string, maxLength: 100}, x-data-class: security}
         settingKey: {type: string, maxLength: 100, x-data-class: security}
+        oldValue: {type: string, maxLength: 4000, description: 'F-034 CR-05: the old value of a configuration or totals change, for the compliance reviewer; cut at 4000 characters, ending "…(cut)".', x-data-class: security}
+        newValue: {type: string, maxLength: 4000, description: 'F-034 CR-05: the new value, with the same limit and rule.', x-data-class: security}
         oldValueHash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
         newValueHash: {type: string, pattern: '^[0-9a-f]{64}$', x-data-class: security}
         oldScope: {$ref: '#/components/schemas/Scope'}
@@ -523,7 +537,7 @@ components:
           type: string
           maxLength: 500
           description: Keys of data-model section 8 only (convergence feedback 1 rule 2; pr feedback 1 items 4 and 9 add refusal for a partial export). The retired keys count and repair are refused.
-          pattern: '^((adminRole|door|requestId|lateWrite|mode|action|refusal|aiOutcome|view|format|leftOut|filterRole|filterTopic|filterOrganisation|filterOwner|filterFrom|filterTo)=[A-Za-z0-9_.:-]{1,64})(;(adminRole|door|requestId|lateWrite|mode|action|refusal|aiOutcome|view|format|leftOut|filterRole|filterTopic|filterOrganisation|filterOwner|filterFrom|filterTo)=[A-Za-z0-9_.:-]{1,64})*$'
+          pattern: '^((adminRole|door|requestId|lateWrite|mode|action|refusal|aiOutcome|positionEvent|view|format|leftOut|filterRole|filterTopic|filterOrganisation|filterOwner|filterFrom|filterTo)=[A-Za-z0-9_.:-]{1,64})(;(adminRole|door|requestId|lateWrite|mode|action|refusal|aiOutcome|positionEvent|view|format|leftOut|filterRole|filterTopic|filterOrganisation|filterOwner|filterFrom|filterTo)=[A-Za-z0-9_.:-]{1,64})*$'
           x-data-class: security
     AccessLogPage:
       type: object
@@ -570,6 +584,10 @@ components:
             - urn:srih:problem:not_sent
             - urn:srih:problem:payload_too_large
             - urn:srih:problem:unsupported_media_type
+            # CR-F020-02 (c) (F-020, T057): sentiment suggestions cannot be switched on outside a simulation (422).
+            - urn:srih:problem:privacy_sign_off_required
+            # CR-F022-01 G (F-022): a business rule refused the change; `reason` says which, `discardPossible` is for one case only.
+            - urn:srih:problem:refused
           x-data-class: general
         title: {type: string, maxLength: 200, x-data-class: general}
         status: {type: integer, x-data-class: general}
@@ -580,6 +598,13 @@ components:
           maxLength: 100
           description: The name (never the value) of the parameter, body property or record field at fault (400 and 422 only).
           x-data-class: general
+        # CR-F022-01 G (F-022): only with type refused. The list is F-022's x-srih-refusal-reasons (data-model.md section 6).
+        reason:
+          type: string
+          enum: [own_draft, not_named_approver, approver_not_eligible, approver_is_self, approver_still_eligible, content_changed, stale_submission, version_open, version_in_review, version_locked, change_in_progress, not_retirable, retired, role_side_mismatch, new_version_needed]
+          x-data-class: general
+        # Only with reason change_in_progress, and only for an S&E Lead who may set the hidden Draft aside (FR-034).
+        discardPossible: {const: true, x-data-class: general}
   responses:
     BadRequest:
       description: Input outside the limits, an undeclared property, a filter or sort on a hidden field, a child or link sent a scope change (field named), or a role, scope or user sent in the body.

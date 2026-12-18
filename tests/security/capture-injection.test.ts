@@ -1,6 +1,6 @@
 // F-018 T071 (TS-39; FR-033, SIM-DAT-07, NFR-AI-08): text that tries to give instructions is only text. The CAP-C27
 // email is shown and handled like any other: no extra call, change or field, and HTML is never passed on as HTML.
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
@@ -70,8 +70,13 @@ describe("TS-39 injection traps", () => {
 
   it("sim_dat_07 no capture screen writes text into the page as HTML", () => {
     const folder = "apps/web/src/features/capture";
-    const asHtml = readdirSync(folder).filter((name) => /dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML/
-      .test(readFileSync(join(folder, name), "utf8")));
+    // Every file below the folder, not only the top level: F-020 put the AI parts of the capture screen in `ai/`.
+    const files = readdirSync(folder, { recursive: true, encoding: "utf8" })
+      .map((name) => join(folder, name))
+      .filter((path) => statSync(path).isFile());
+    const asHtml = files.filter((path) => /dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML/
+      .test(readFileSync(path, "utf8")));
+    expect(files.some((path) => path.includes("/ai/"))).toBe(true);
     expect(asHtml).toEqual([]);
   });
 });

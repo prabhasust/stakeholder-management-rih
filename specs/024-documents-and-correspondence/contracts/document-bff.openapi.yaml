@@ -130,6 +130,8 @@ paths:
   /api/v1/documents/{driveId}/{itemId}:
     get:
       operationId: getDocument
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one document, not a list"
       summary: One document's page as the signed-in user sees it (FR-014, FR-015, FR-016, FR-017, FR-020)
       description: >
         The Document record is found by driveId and driveItemId as the user; hidden, missing and unknown give one 404
@@ -190,6 +192,8 @@ paths:
   /api/v1/documents/{driveId}/{itemId}/history:
     get:
       operationId: listDocumentHistory
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the versions of one document, not a list of records"
       summary: The document's history, newest first (FR-021)
       description: >
         Entries naming a linked record or person the user may not open are left out and not counted (FR-022). Never
@@ -220,6 +224,8 @@ paths:
   /api/v1/documents/{driveId}/{itemId}/content:
     get:
       operationId: openDocumentContent
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the content of one document"
       summary: Open or download the file through the hub (FR-015)
       description: >
         The Document record is read and decided as the user first (404 one body). A restricted document's read is
@@ -454,6 +460,7 @@ paths:
   /api/v1/document-settings:
     get:
       operationId: getDocumentSettings
+      x-srih-role-lens: no-six-type-records
       summary: The document type list, allowed file types and retention mapping (FR-007, FR-008)
       description: >
         Any signed-in hub user whose roles give F-006 view on configuration. A missing or unreadable row is value null

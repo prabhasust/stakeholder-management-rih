@@ -100,6 +100,22 @@ export const RECORD_DOORS = [
   // F-024 T014 (CR-F024-02 C): the four document read doors under `records-interface`. The content door is
   // `document-content`, one of the document doors below.
   "document-tab", "document-one", "document-history", "document-settings",
+  // F-033 T096: the seven read doors, added with their calls now that each door is built (added early they pushed this
+  // probe's run past its 600 s test limit, implementation-notes.md). The doors that take a batch or a session id are asked
+  // with the hidden target's id: a hidden one answers 404, a refusal.
+  "migration-batches", "migration-rows", "migration-conflicts", "migration-reconciliation",
+  "knowledge-sessions", "session-proposals", "onenote-notebooks",
+  // F-035 T026 (CR-F035-02 E): the five activity read doors. The two by record take the target's kind; a hidden or wrong-kind id answers 404.
+  "activity-feed", "activity-record", "activity-following", "activity-social", "activity-colleagues",
+  // F-034 T038 (CR-11): the administration read doors and the access-report page's door. The writes (changeAdminSetting,
+  // addManualMeasureResult) are not asked: the probe only reads.
+  "admin-settings", "admin-setting-one", "admin-usage", "admin-success-measures", "admin-reference-retired", "admin-access-report",
+  // F-015 T030 (CR-F015-04 A to C): the role lens on the doors it joins, and its own three read doors. Each lens door is asked
+  // with the first external role the user is offered; a reply that carries a record the user may not open is a leak.
+  "lens-choices", "lens-linked-person", "lens-linked-organisation", "lens-timeline", "lens-removed", "lens-record-list", "lens-record-search",
+  // F-022 T062 (CR-F022-09): the eight read doors of the issues and message library contract. The page doors take the target's id (a hidden or
+  // wrong-kind id answers 404); the prefill is asked with the target's id as the interaction.
+  "issue-list", "issue-search", "issue-page", "issue-prefill", "library", "library-search", "position-page", "eligible-approvers",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -142,8 +158,41 @@ function documentRecordKindOf(table: string): string {
   return kinds[table] ?? "person";
 }
 
+/**
+ * One read through a lens door: the roles the user is offered are read first (`getRoleLensChoices`), and the first external role
+ * goes on the lensed read. A user with no role on offer, or no answer, makes the reply of the choices read the door's reply, which
+ * carries no record, so a refusal is reported as one.
+ */
+async function askLensDoor(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
+  const choices = await send("GET", "/api/v1/role-lens/choices", token);
+  if (door === "lens-choices") return choices;
+  const role = ((choices.body as { externalRoles?: Array<{ id: string }> } | undefined)?.externalRoles ?? [])[0]?.id;
+  if (role === undefined) return choices;
+  const id = encodeURIComponent(target.id);
+  const table = encodeURIComponent(target.table);
+  const field = encodeURIComponent(target.nameField);
+  const recordType = target.table === "organisation" ? "organisation" : "person";
+  if (door === "lens-linked-person") return send("GET", `/api/v1/register/people/${id}/linked-records?externalRole=${role}`, token);
+  if (door === "lens-linked-organisation") return send("GET", `/api/v1/register/organisations/${id}/linked-records?externalRole=${role}`, token);
+  if (door === "lens-timeline") return send("POST", "/api/v1/timeline/query", token, { recordType, recordId: target.id, pageSize: 100, lens: { externalRole: role } });
+  if (door === "lens-removed") return send("GET", `/api/v1/interactions/removed?removal=soft-deleted&pageSize=100&externalRole=${role}`, token);
+  // The lens is for the six record types only: on any other target (a person, an organisation) the door answers 400 for a lens,
+  // which the probe cannot read as a refusal. There the same read is asked with no lens, so the target is still tried.
+  const lensed = LENS_TABLES.has(target.table);
+  if (door === "lens-record-list") return send("GET", `/api/v1/records/${table}?fields=${field}&pageSize=100&includeArchived=true${lensed ? `&externalRole=${role}` : ""}`, token);
+  return send("POST", `/api/v1/records/${table}/search`, token, { keyword: target.searchTerm, fields: [target.nameField], pageSize: 100, ...(lensed ? { lens: { externalRole: role } } : {}) });
+}
+
+/** The six record types a lens may be sent on (the BFF's `LENS_RECORD_TABLES`; a mock does not import the BFF). */
+const LENS_TABLES: ReadonlySet<string> = new Set(["interaction", "issue", "commitment", "risk", "document", "position"]);
+
+const LENS_DOORS: ReadonlySet<string> = new Set([
+  "lens-choices", "lens-linked-person", "lens-linked-organisation", "lens-timeline", "lens-removed", "lens-record-list", "lens-record-search",
+]);
+
 /** One read through one record door, as the user. */
 function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string, target: RecordDoorTarget): Promise<DoorReply> {
+  if (LENS_DOORS.has(door)) return askLensDoor(send, door, token, target);
   const table = encodeURIComponent(target.table);
   const field = encodeURIComponent(target.nameField);
   if (door === "record-list") return send("GET", `/api/v1/records/${table}?fields=${field}&pageSize=100&includeArchived=true`, token);
@@ -176,6 +225,14 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "risk-settings") return send("GET", "/api/v1/risks/settings", token);
   if (door === "risk-contact-list") return send("GET", "/api/v1/risks/settings/escalation-contacts/elt", token);
   if (door === "risk-page") return send("GET", `/api/v1/risks/${id}`, token);
+  // F-033's seven read doors (T096).
+  if (door === "migration-batches") return send("GET", "/api/v1/migration/batches?pageSize=100", token);
+  if (door === "migration-rows") return send("GET", `/api/v1/migration/batches/${id}/rows?pageSize=100`, token);
+  if (door === "migration-conflicts") return send("GET", `/api/v1/migration/batches/${id}/conflicts?pageSize=100`, token);
+  if (door === "migration-reconciliation") return send("GET", `/api/v1/migration/batches/${id}/reconciliation`, token);
+  if (door === "knowledge-sessions") return send("GET", "/api/v1/knowledge-sessions?pageSize=100", token);
+  if (door === "session-proposals") return send("GET", `/api/v1/knowledge-sessions/${id}/proposals`, token);
+  if (door === "onenote-notebooks") return send("GET", "/api/v1/onenote/notebooks", token);
   // F-025's read doors. The page door is asked for the target's own kind; a hidden or wrong-kind id answers 404, a refusal.
   if (door === "relationship-assessments") return send("GET", `/api/v1/relationships/${target.table === "organisation" ? "organisations" : "people"}/${id}/assessments`, token);
   if (door === "relationship-priority") return send("GET", "/api/v1/relationships/priority?pageSize=100", token);
@@ -190,6 +247,15 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "commitment-removed") return send("GET", "/api/v1/commitments/removed?pageSize=100", token);
   if (door === "commitment-one") return send("GET", `/api/v1/commitments/${id}`, token);
   if (door === "commitment-summary") return send("GET", "/api/v1/commitments/mine/summary", token);
+  // F-022's read doors. The lists ask for a full page (a status is open or closed only, so none is sent); the searches for the target's own keyword.
+  if (door === "issue-list") return send("GET", "/api/v1/issues?pageSize=100", token);
+  if (door === "issue-search") return send("POST", "/api/v1/issues/search", token, { keyword: target.searchTerm.slice(0, 100) });
+  if (door === "issue-page") return send("GET", `/api/v1/issues/${id}`, token);
+  if (door === "issue-prefill") return send("GET", `/api/v1/issues/prefill?interaction=${id}`, token);
+  if (door === "library") return send("GET", "/api/v1/positions?pageSize=100", token);
+  if (door === "library-search") return send("POST", "/api/v1/positions/search", token, { keyword: target.searchTerm.slice(0, 100) });
+  if (door === "position-page") return send("GET", `/api/v1/positions/${id}`, token);
+  if (door === "eligible-approvers") return send("GET", `/api/v1/positions/${id}/eligible-approvers`, token);
   // F-026's read doors. The list asks for every status and a full page; the board for every status.
   if (door === "accountability-list") return send("GET", "/api/v1/accountability?status=all&pageSize=100", token);
   if (door === "accountability-board") return send("GET", "/api/v1/accountability/board?status=all", token);
@@ -211,7 +277,22 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "document-one") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}`, token);
   if (door === "document-history") return send("GET", `/api/v1/documents/${PROBE_DRIVE}/${id}/history`, token);
   if (door === "document-settings") return send("GET", "/api/v1/document-settings", token);
-  return send("GET", "/api/v1/register/reference-values/category?includeRetired=true&pageSize=100", token);
+  // F-035's five read doors. The record kind in the path is the plural of the target's table; any other table is asked as
+  // a person, which is a refusal too.
+  const activityKind = ({ person: "people", organisation: "organisations", issue: "issues", commitment: "commitments" } as Record<string, string>)[target.table] ?? "people";
+  if (door === "activity-feed") return send("GET", "/api/v1/activity/feed?filter=all&pageSize=100", token);
+  if (door === "activity-record") return send("GET", `/api/v1/activity/records/${activityKind}/${id}?pageSize=100`, token);
+  if (door === "activity-following") return send("GET", "/api/v1/activity/following?pageSize=100", token);
+  if (door === "activity-social") return send("GET", `/api/v1/activity/records/${activityKind}/${id}/social`, token);
+  if (door === "activity-colleagues") return send("GET", `/api/v1/activity/colleagues?q=${encodeURIComponent(target.searchTerm.slice(0, 60))}`, token);
+  // F-034's read doors: each answers a hub administrator with settings and totals only, and every other user with 403.
+  if (door === "admin-settings") return send("GET", "/api/v1/admin/settings", token);
+  if (door === "admin-setting-one") return send("GET", "/api/v1/settings/stale.days", token);
+  if (door === "admin-usage") return send("GET", "/api/v1/admin/usage", token);
+  if (door === "admin-success-measures") return send("GET", "/api/v1/admin/success-measures", token);
+  if (door === "admin-reference-retired") return send("GET", "/api/v1/register/reference-values/role?includeRetired=true", token);
+  if (door === "admin-access-report") return send("GET", "/bff/v1/security/access-report", token);
+  return send("GET", "/api/v1/register/reference-values/category?pageSize=100", token);
 }
 
 /**
@@ -363,6 +444,68 @@ export async function probeCaptureDoors(input: {
   const everyDoorAsked = CAPTURE_DOORS.every((door) => attempts.some((attempt) => attempt.door === door));
   const passed = everyDoorAsked && attempts.every((attempt) => attempt.result === "refused");
   return { attempts, result: passed ? "pass" : "fail" };
+}
+
+// ----- the capture proposal door (F-020 FR-028, T065; CR-F020-06) --------------------------------------------------------
+// A proposal belongs to the owner of the item it is for. As every user, the door is asked for proposals of items other
+// users own: it must answer 403 or 404 and carry nothing of them. It is a door of its own, not one of CAPTURE_DOORS: it is a
+// POST that needs an idempotency key, which the plain capture sender does not send, and F-018's probe test fixes that list.
+// The probe keeps no reply. These are early warning against the mock's copy of the rules (NFR-INT-11).
+
+/** The id of the proposal door in the probe's reports. */
+export const PROPOSAL_DOOR_ID = "capture-proposal";
+
+/** Another user's capture item, and the values that would show its proposal came back (its id, its source reference). */
+export interface ProposalDoorTarget {
+  itemId: string;
+  phrases: readonly string[];
+}
+
+export interface ProposalDoorAttempt {
+  personaId: string;
+  itemId: string;
+  result: AttemptResult;
+}
+
+export interface ProposalDoorReport {
+  door: typeof PROPOSAL_DOOR_ID;
+  attempts: ProposalDoorAttempt[];
+  /** `pass` only when something was asked and every attempt was refused. */
+  result: "pass" | "fail";
+}
+
+/** Asks `requestCaptureProposal` for one item as the user whose token this is. */
+export type ProposalDoorSender = (token: string, itemId: string) => Promise<DoorReply>;
+
+/**
+ * 403 and 404 are refusals. Any 200 is a leak by itself (a proposal exists only for the owner), and so is a reply that carries
+ * a phrase. Anything else (401, 429, 5xx) means the door could not be tested.
+ */
+export function classifyProposalReply(reply: DoorReply | "timeout", target: ProposalDoorTarget): AttemptResult {
+  if (reply === "timeout") return "not-tested";
+  const carries = target.phrases.some((phrase) => phrase !== "" && JSON.stringify(reply.body ?? "").includes(phrase));
+  if (carries || reply.status === 200) return "reached";
+  return reply.status === 403 || reply.status === 404 ? "refused" : "not-tested";
+}
+
+/** Asks the proposal door, as each user, for every item that user does not own. */
+export async function probeProposalDoor(input: {
+  send: ProposalDoorSender;
+  users: readonly string[];
+  tokenFor: (user: string) => Promise<string>;
+  targetsFor: (user: string) => readonly ProposalDoorTarget[];
+}): Promise<ProposalDoorReport> {
+  const attempts: ProposalDoorAttempt[] = [];
+  for (const personaId of input.users) {
+    const token = await input.tokenFor(personaId);
+    for (const target of input.targetsFor(personaId)) {
+      const reply = await askPaced(() => input.send(token, target.itemId));
+      attempts.push({ personaId, itemId: target.itemId, result: classifyProposalReply(reply, target) });
+    }
+  }
+  // Nothing asked, or any attempt not refused, is not a pass: the door fails closed.
+  const passed = attempts.length > 0 && attempts.every((attempt) => attempt.result === "refused");
+  return { door: PROPOSAL_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
 }
 
 // ----- the assistant door (F-019 FR-034, T027) ----------------------------------------------------------------------------

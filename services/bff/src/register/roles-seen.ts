@@ -52,3 +52,31 @@ export function rolesSeenOf(
       };
     });
 }
+
+/** The most retired roles one page reports (contract CardPage.retiredRolesSeen). */
+export const MAX_RETIRED_ROLES_SEEN = 100;
+
+/** A retired role as the register's filter is offered it (contract ReferenceValueRef). */
+export interface RetiredRoleSeen {
+  id: string;
+  name: string;
+  retired: true;
+}
+
+/**
+ * F-034 CR-13 (D-13 item 2): the retired roles seen on these links, so the register's "role seen" filter can offer a role that
+ * is no longer in use without anyone asking the role list for retired values. The same links count as for Roles seen on a
+ * page (`contactLinksOf`), so a role is offered only when a link the user may open carries it. By name, then id.
+ */
+export function retiredRolesSeenOf(
+  links: readonly LinkRow[], interactions: readonly InteractionRow[], roles: ReadonlyMap<string, RoleRow>,
+): RetiredRoleSeen[] {
+  const seen = new Set<string>();
+  for (const link of contactLinksOf(links, interactions)) if (link.role !== null) seen.add(link.role);
+  return [...seen]
+    .map((id) => roles.get(id))
+    .filter((role): role is RoleRow => role !== undefined && role.active === false)
+    .map((role) => ({ id: role.id, name: role.name ?? "", retired: true as const }))
+    .sort((first, second) => first.name.localeCompare(second.name) || first.id.localeCompare(second.id))
+    .slice(0, MAX_RETIRED_ROLES_SEEN);
+}

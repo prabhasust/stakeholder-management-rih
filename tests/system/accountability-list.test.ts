@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { validateAccountabilityReply } from "../helpers/accountability-reply-validator";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { allListRows, callDoor, caseItemId, queryOf, testerId, viewsOf } from "../support/accountability-doors";
+import { f034RowIdsOf } from "../support/f034-admin-rows";
 import { sweepProfilePath } from "../support/register-doors";
 
 let system: StartedSystem;
@@ -64,7 +65,14 @@ describe("TS-06 the list grouped by owner equals the answer key (FR-001, FR-004)
     const rows = reply.body.rows as ListedRow[];
     const byType = (type: string) => rows.filter((row) => row.type === type);
     expect(byType("commitment").length).toBeGreaterThan(0);
-    for (const row of byType("commitment")) expect(row.dueDate, row.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // F-034, merged after F-026, adds one commitment brought over from the old system with no due date (FR-033;
+    // FS-MIG-01, FS-MIG-03), so it was not made under FS-COM-01's "all fields required". It is left out by id and shows
+    // null; every other commitment row still has its date.
+    const migrated = f034RowIdsOf("srih_commitments", "srih_commitmentid");
+    for (const row of byType("commitment")) {
+      if (migrated.has(row.id)) expect(row.dueDate, row.id).toBeNull();
+      else expect(row.dueDate, row.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
     for (const row of [...byType("issue"), ...byType("risk")]) expect(row.dueDate, row.id).toBeNull();
   }, 120_000);
 });

@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud, for sdd_cloud
 
+from sdd_cloud.actions import driver_arguments                                     # noqa: E402
 from sdd_cloud.backends import open_runner, open_store                             # noqa: E402
 from sdd_cloud.backends.base import AlreadyExists, NotFound                         # noqa: E402
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
@@ -39,11 +40,12 @@ from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_reposito
 from sdd_cloud.config import DEFAULT_SLOTS                                         # noqa: E402
 from sdd_cloud.coordinate import write_draft                                       # noqa: E402
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
-from sdd_cloud.delegated import decide_in_cloud                                   # noqa: E402
+from sdd_cloud.delegated import decide_in_cloud, use_owner_calendar               # noqa: E402
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
 from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gate_suite import run_task                                         # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
+from sdd_cloud.intake import draft_from_intent, restore_for_intake                # noqa: E402
 from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
                               quarantine_folder, result_key)
 from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
@@ -56,6 +58,9 @@ from sdd_cloud.outcome import (STATUS_CHECK, Outcome, classify, laptop_steps, ru
 from sdd_cloud.progress import StageWatch, intervals_from, withdraw_progress      # noqa: E402
 from sdd_cloud.redact import (Finding, ScanError, credential_values, redact_fields, redact_file,  # noqa: E402
                               redact_text, scan_archive, scan_commits, scan_config)
+from sdd_cloud.repositories import open_job_store, registered_repositories, repository_store  # noqa: E402
+from sdd_cloud.retries import requeue                                            # noqa: E402
+from sdd_cloud.starter import start_pass                                          # noqa: E402
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 from sdd_cloud.stop_watch import PersonNeeded, StopWatch                          # noqa: E402
 
@@ -93,7 +98,9 @@ class AnotherExecution(Exception):
 def main() -> int:
     """The job kind comes from SDD_JOB_KIND: `step` (the default) runs one stage, `dispatch` starts
     queued runs, `nightly` runs the nightly suite on the newest base (plan section 12), `coordinate`
-    drafts a gate decision, and `gate-suite` runs one task's part of a feature's gate suite (FR-59)."""
+    drafts a gate decision, `gate-suite` runs one task's part of a feature's gate suite (FR-59),
+    `start` starts what is ready while `auto_start` is on (phase 6, FR-71), and `requeue` checks a
+    retry while `retry` is on (phase 6, FR-73)."""
     # Each line reaches Cloud Logging when it is printed. Python otherwise holds a job's output back
     # until the process ends, because it is not a terminal (T036: F-021's implement showed nothing).
     sys.stdout.reconfigure(line_buffering=True)
@@ -107,7 +114,33 @@ def main() -> int:
         return coordinate_job()
     if kind == "gate-suite":
         return gate_suite_job()
+    if kind == "start":
+        return start_job()
+    if kind == "requeue":
+        return requeue_job()
     return step_job()
+
+
+def start_job() -> int:
+    """The starter (starter.py), which the dispatcher starts while `auto_start` is on (phase 6,
+    FR-71). A refusal is a result and exits 0; only a fault of the job itself exits 1, for Cloud
+    Run's one retry, which takes over this execution's lock."""
+    work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    use_owner_calendar()   # DLG-001 expires on a day in the owner's calendar, as for a delegated decision
+    report = start_pass(open_job_store(), work, os.environ.get("CLOUD_RUN_EXECUTION", "local"))
+    print(f"sdd-cloud start:\n{report.text()}")
+    return 0
+
+
+def requeue_job() -> int:
+    """The retry check (retries.py), which the dispatcher starts while `retry` is on (phase 6,
+    FR-73). A run not retried is a result and exits 0; only a fault of the job itself exits 1, for
+    Cloud Run's one retry, which finds the lease already moved if this attempt queued the retry."""
+    run_id, feature_id = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"]
+    work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
+    print(f"sdd-cloud requeue: {requeue(open_job_store(), feature_id, run_id, work, execution, driver_path)}")
+    return 0
 
 
 def gate_suite_job() -> int:
@@ -115,7 +148,7 @@ def gate_suite_job() -> int:
     runs one part of the suite. A failed test is a result and exits 0; only a fault of the job itself
     exits 1, for Cloud Run's one retry of that task."""
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
-    print(f"sdd-cloud gate suite: {run_task(open_store(), work, dict(os.environ))}")
+    print(f"sdd-cloud gate suite: {run_task(open_job_store(), work, dict(os.environ))}")
     return 0
 
 
@@ -127,7 +160,7 @@ def coordinate_job() -> int:
     run_id, feature_id, gate = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"], os.environ["SDD_GATE"]
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
-    store = open_store()
+    store = open_job_store()
     drafted = write_draft(store, feature_id, run_id, gate, work, dict(os.environ), execution)
     print(f"sdd-cloud coordinate: {drafted.line}")
     if drafted.repo is not None:   # a draft written now; delegated mode may act on it (spec FR-50)
@@ -150,8 +183,18 @@ def dispatch_job() -> int:
     if runner is None:
         print("sdd-cloud dispatch: no Cloud Run here (a folder store), so nothing can be started", file=sys.stderr)
         return 1
-    run_dispatch(open_store(), runner)
+    run_every_dispatch(open_store(), runner)
     return 0
+
+
+def run_every_dispatch(store, runner, now: dt.datetime | None = None) -> str:
+    """Phase 6, SC-11: one pass over the bucket's own queue, then one over each registered repository's.
+    Slots are shared: every pass counts the step jobs' running executions, whichever repository started them."""
+    reports = [run_dispatch(store, runner, now=now)]
+    for name in registered_repositories(store):
+        print(f"sdd-cloud dispatch: repository {name}")
+        reports.append(run_dispatch(repository_store(store, name), runner, now=now))
+    return "\n".join(reports)
 
 
 def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
@@ -162,7 +205,8 @@ def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
     except NotFound:
         settings = {}
     report = dispatch(store, runner, settings.get("slots") or DEFAULT_SLOTS, now=now,
-                      coordinate_features=settings.get("coordinate") or []).text()
+                      coordinate_features=settings.get("coordinate") or [],
+                      auto_start=settings.get("auto_start"), retry=settings.get("retry")).text()
     print("sdd-cloud dispatch:")
     print(report)
     return report
@@ -175,7 +219,7 @@ def step_job() -> int:
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
     attempt = int(os.environ.get("CLOUD_RUN_TASK_ATTEMPT", "0")) + 1   # Cloud Run counts retries from 0
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
-    store = open_store()
+    store = open_job_store()
     # For a crash: whether the job held the feature, where its log is, and the watch that checkpoints it.
     lease, repo, watch = None, None, None
     try:
@@ -188,7 +232,8 @@ def step_job() -> int:
             hold_finished_run(store, lease, feature_id, run_id)
             return 0
         inputs = download_with_manifest(store, input_folder(feature_id, run_id), work / "inputs")
-        repo = restore(inputs, work / "inputs", work / "repo")
+        intake = inputs["action"] == "intake"   # phase 6, FR-65: drafts from an intent, no driver stage
+        repo = (restore_for_intake if intake else restore)(inputs, work / "inputs", work / "repo")
         env = job_environment(repo, inputs, execution)
         deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
         apply_repository_settings(repo, env)
@@ -197,7 +242,10 @@ def step_job() -> int:
         publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
         watch = start_watch(store, repo, inputs, env, execution, attempt)
         try:
-            outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
+            if intake:
+                outcome, retry_used = draft_from_intent(repo, inputs, env, driver, stage_log(repo, feature_id)), False
+            else:
+                outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
         finally:   # however the stage ends, the rest of its log and a last record go out first
             watch.stop()
         finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, retry_used)
@@ -481,7 +529,8 @@ def put_back_as_it_arrived(repo: Path, inputs: dict, downloads: Path) -> None:
 
 def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str,
               watch: StopWatch | None) -> PersonNeeded | None:
-    """Step 8 (and step 9's `retry`): one driver action. Its own log goes to .sdd/logs/<F-NNN>.log
+    """Step 8 (and step 9's `retry`): one driver action; `constitution` names no feature (FR-68).
+    Its own log goes to .sdd/logs/<F-NNN>.log
     as on the laptop, and step 6 copies that to Cloud Logging as it grows. The driver's few lines
     of its own are printed when it ends, without the credential (FR-34).
 
@@ -489,7 +538,7 @@ def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str,
     needed, the job presses Ctrl-C on the driver and everything it started, as a person would on the
     laptop, and returns why. Spec Kit then records the run as paused at its step."""
     # The driver leads its own process group, so Ctrl-C reaches Spec Kit and the agent below it.
-    running = subprocess.Popen([sys.executable, str(driver), action, feature_id], cwd=repo, env=env,
+    running = subprocess.Popen([sys.executable, str(driver), *driver_arguments(action, feature_id)], cwd=repo, env=env,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     needed, interrupted_at = None, None
     while True:
@@ -606,6 +655,7 @@ def finish(store, lease, repo: Path, inputs: dict, env: dict, driver: Path, exec
             "action": inputs["action"], "stage": inputs["stage"],
             "result": outcome.result, "detail": outcome.detail, "result_text": outcome.text(),
             "stop_note": outcome.stop_note, "conflicting_files": list(outcome.conflicting_files),
+            "resets_at": outcome.resets_at,   # a usage limit's reset time, which the dispatcher waits for (Q19)
             "findings": [finding.as_dict() for finding in findings],
             "laptop_steps_pending": laptop_steps(inputs["settings"]["laptop_only"], feature.worktree),
             "stage_retry_used": retry_used, "feature_head": run_git(feature.worktree, "rev-parse", "HEAD"),

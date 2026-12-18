@@ -22,22 +22,23 @@ for (const profile of ["lead", "retailEngager"]) {
   test(`fr_031 the card shows the 25 counts and bands of the ${profile}'s own open risks`, async ({ page }) => {
     const matrix = await openHome(page, profile);
     expect(matrix.total).toBeGreaterThan(0);
-    await expect(card(page).getByRole("listitem")).toHaveCount(25);
+    await expect(card(page).locator(".risk-cell")).toHaveCount(25);
     for (const cell of matrix.cells) {
       const risks = cell.count === 0 ? "No risks" : cell.count === 1 ? "1 risk" : `${cell.count} risks`;
       const words = `Likelihood ${cell.likelihood}, consequence ${cell.consequence}: ${risks}, ${cell.band?.name ?? "No band set"}`;
       await expect(card(page).getByText(words, { exact: true })).toHaveCount(1);
     }
-    await expect(card(page).locator(".kind-chip")).toHaveText("Risk");
+    // The panel leads with the total of open risks (owner, 15 Dec 2026: the band chips replaced the "Risk" kind chip).
+    await expect(card(page).locator(".risk-total")).toHaveText(`${matrix.total} open ${matrix.total === 1 ? "risk" : "risks"}`);
   });
 }
 
 test("fr_030 on a phone no band word is broken across two lines", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openHome(page, "lead");
-  await expect(card(page).getByRole("listitem")).toHaveCount(25);
+  await expect(card(page).locator(".risk-cell")).toHaveCount(25);
   // One box for each line the word is drawn on.
-  const lines = await card(page).locator(".risk-cell-band").evaluateAll((words) => words.map((word) => {
+  const lines = await card(page).locator(".risk-key li").evaluateAll((words) => words.map((word) => {
     const text = document.createRange();
     text.selectNodeContents(word);
     return text.getClientRects().length;

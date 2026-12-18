@@ -71,7 +71,12 @@ h4.register-panel-title { font-size: var(--component-type-heading-size); }
 .register-name a { color: var(--component-title-text); font-weight: var(--font-weight-medium); }
 .register-table tbody th, .register-table tbody td { height: var(--density-list); }
 .register-table tbody tr { cursor: pointer; }
-.register-table tbody tr:hover { background: var(--component-table-header); }
+.register-table tbody tr:hover {
+  background: var(--component-table-header);
+  /* Muted words in a hovered row read as body text: muted text is under 4.5:1 on the row's tint. */
+  --color-text-muted: var(--color-text);
+  --component-text-muted: var(--color-text);
+}
 .register-table tbody tr:focus-visible, .people-grid-card:focus-visible { outline: var(--component-focus-width) solid var(--component-focus-ring); outline-offset: var(--component-focus-offset); }
 /* The table's card scrolls and so clips; this leaves room for a row's ring outside the row. */
 .list-table-wrap:has(.register-table) { padding: var(--space-xs); }
@@ -217,4 +222,280 @@ h4.register-panel-title { font-size: var(--component-type-heading-size); }
 
 @media (max-width: 1023px) {
   .register-columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ===== The look of Home and the capture inbox on the stakeholder and organisation lists (owner, 15 Dec 2026) ===== */
+
+/* The body sits on the same darker grey as Home, so the white panels stand out; the menu and header keep theirs. */
+.shell-page-area:has(.register-list-page),
+.shell:has(.register-list-page) > .shell-footer {
+  background: var(--color-surface-alt);
+}
+
+.register-list-page .theme-page {
+  gap: var(--space-2);
+}
+
+/* The page's own buttons are no taller than the controls under them. */
+.register-list-page .page-actions button {
+  min-height: var(--size-select-natural);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ----- The controls panel: the band (kind pills and view switch), then search, the archived switch and the filters ----- */
+.register-controls .register-toolbar {
+  gap: var(--space-2) var(--space-sm);
+  padding: var(--space-2) var(--density-pad);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The search box and its button are one control: the button sits flush against the box, the same height. */
+.register-controls .list-search {
+  gap: 0;
+  align-items: stretch;
+}
+
+.register-controls .list-search .search-field input {
+  min-height: var(--size-select-natural);
+  height: var(--size-select-natural);
+  width: calc(var(--space-unit) * 40);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+  font-size: var(--component-type-meta-size);
+}
+
+.register-controls .list-search button {
+  min-height: var(--size-select-natural);
+  height: var(--size-select-natural);
+  padding: 0 var(--space-2);
+  border-left-width: 0;
+  border-radius: 0 var(--radius-small) var(--radius-small) 0;
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.register-controls .list-search button:hover {
+  background: var(--component-table-header);
+}
+
+/* "Clear search" stands apart from the joined pair. */
+.register-controls .list-search button[data-button="secondary"] {
+  margin-left: var(--space-sm);
+  border-left-width: 1px;
+  border-radius: var(--radius-small);
+}
+
+.register-controls .register-list-controls {
+  min-height: var(--size-select-natural);
+}
+
+.register-archived {
+  min-height: var(--size-select-natural);
+  color: var(--component-title-text);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The filters: labels in small muted type over controls of one height, the Views button level with them. */
+.register-controls .list-filter-row {
+  gap: var(--space-sm);
+}
+
+.register-controls .list-filter-row label {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-label-weight);
+  line-height: var(--line-box-chip);
+}
+
+.register-controls .list-filter-row select,
+.register-controls .list-filter-row > button,
+.register-controls .list-filter-row > * > button {
+  min-height: var(--size-select-natural);
+  height: var(--size-select-natural);
+  font-size: var(--component-type-meta-size);
+}
+
+.register-controls .list-filter-row > button,
+.register-controls .list-filter-row > * > button {
+  padding: 0 var(--space-2);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ----- The list: the count, then the rows in one panel with a plain header line ----- */
+.register-list-page .register-count {
+  margin: 0 0 var(--space-sm);
+  color: var(--component-title-text);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--font-weight-medium);
+}
+
+.register-list-page .list-table-wrap,
+.list-table-wrap:has(.register-table) {
+  padding: 0;
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+  box-shadow: none;
+}
+
+.register-list-page .register-table thead th {
+  padding-block: var(--space-sm);
+  color: var(--color-text-muted);
+  background: var(--component-canvas-background);
+  font-size: var(--component-type-label-size);
+}
+
+.register-list-page .register-table thead th:first-child,
+.register-list-page .register-table tbody th {
+  padding-left: var(--density-pad);
+}
+
+.register-list-page .register-table tbody th,
+.register-list-page .register-table tbody td {
+  height: auto;
+  padding-block: var(--space-sm);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+  vertical-align: middle;
+}
+
+/* The name keeps the body size and weight; the other cells are quieter. */
+.register-list-page .register-table tbody th {
+  font-size: var(--component-type-body-size);
+}
+
+.register-list-page .register-table tbody td {
+  color: var(--color-text-muted);
+}
+
+.register-list-page .register-table td[data-none="true"] {
+  font-style: italic;
+}
+
+.register-list-page .register-name {
+  gap: var(--space-1);
+}
+
+.register-list-page .register-name .avatar {
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+  font-size: var(--component-type-chip-size);
+  line-height: var(--line-box-chip);
+}
+
+.register-list-page .register-name a {
+  text-decoration: none;
+}
+
+.register-list-page .register-name a:hover {
+  text-decoration: underline;
+}
+
+/* The chosen row keeps its tint and bar; the focus ring sits inside the row, as the panel has no margin now. */
+.register-list-page .register-table tbody tr:focus-visible {
+  outline-offset: calc(var(--component-focus-width) * -1);
+}
+
+.register-list-page .list-pager {
+  margin-top: var(--space-1);
+  font-size: var(--component-type-meta-size);
+}
+
+.register-list-page .list-pager .button-secondary {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* ----- The detail panel beside the list: a band with who it is, then the facts, figures and actions ----- */
+.register-list-page aside.detail-panel {
+  padding: 0;
+}
+
+.register-list-page .detail-panel .panel-body {
+  gap: 0;
+}
+
+.register-list-page .detail-panel .panel-header {
+  gap: var(--space-1);
+  padding: var(--space-2) calc(var(--size-target-min) + var(--space-2)) var(--space-2) var(--density-pad);
+  background: var(--component-canvas-background);
+  border-bottom: 1px solid var(--component-card-border);
+}
+
+.register-list-page .detail-panel .panel-name {
+  font-size: var(--component-type-heading-size);
+}
+
+.register-list-page .detail-panel .panel-marks {
+  margin-top: var(--space-xs);
+}
+
+.register-list-page .detail-panel .panel-body > :not(.panel-header) {
+  margin: var(--space-2) var(--density-pad) 0;
+}
+
+.register-list-page .detail-panel .panel-body > :last-child {
+  margin-bottom: var(--space-2);
+}
+
+/* The trust facts read as one quiet line under the band, not as a ruled strip. */
+.register-list-page .detail-panel .trust-strip {
+  gap: var(--space-xs) var(--space-2);
+  padding: 0;
+  border-top: 0;
+}
+
+.register-list-page .detail-panel .panel-facts {
+  padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--component-divider-border);
+}
+
+.register-list-page .detail-panel .panel-facts dd {
+  color: var(--component-title-text);
+  font-size: var(--component-type-meta-size);
+}
+
+.register-list-page .detail-panel .kpi-strip {
+  padding: var(--space-1) 0;
+  border-block: 1px solid var(--component-divider-border);
+}
+
+.register-list-page .detail-panel .panel-actions {
+  gap: var(--space-sm);
+}
+
+.register-list-page .detail-panel .panel-actions .button-secondary {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The cross sits in the band's corner. */
+.register-list-page aside.detail-panel .detail-panel-close {
+  top: var(--space-1);
+  right: var(--space-1);
+}
+
+/* A phone: the search fills the row, and every control keeps the full touch size. */
+@media (max-width: 767px) {
+  .register-controls .list-search { flex: 1 1 100%; }
+  .register-controls .list-search > div { flex: 1 1 auto; }
+  .register-controls .list-search .search-field input { width: 100%; }
+  .register-controls .list-search .search-field input,
+  .register-controls .list-search button,
+  .register-controls .list-filter-row select,
+  .register-controls .list-filter-row > button,
+  .register-controls .list-filter-row > * > button,
+  .register-list-page .page-actions button {
+    min-height: var(--size-touch);
+    height: var(--size-touch);
+  }
 }

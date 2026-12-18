@@ -339,6 +339,7 @@ export interface components {
             /** @description Default from the setting records.listPageSize (25). */
             pageSize?: number;
             cursor?: components["schemas"]["Cursor"];
+            lens?: components["schemas"]["RoleLensChoice"];
         };
         EntryPerson: {
             id: components["schemas"]["Uuid"];
@@ -399,6 +400,11 @@ export interface components {
         LinkInput: {
             person: components["schemas"]["Uuid"];
             role: components["schemas"]["Uuid"];
+            /**
+             * Format: uuid
+             * @description F-015 FR-014. The shown role suggestion this row came from (listRoleSuggestions). Only on updateInteraction of a draft; anywhere else, or for an id that is not a shown pending suggestion of this draft, 400 suggestion_not_shown.
+             */
+            suggestion?: string;
         };
         SourceInput: {
             sourceType: components["schemas"]["SourceType"];
@@ -439,6 +445,8 @@ export interface components {
             /** @description The whole new list. */
             topics?: components["schemas"]["Uuid"][];
             source?: components["schemas"]["SourceInput"] | null;
+            /** @description F-015 FR-014. The shown suggestions the user removed. Only on updateInteraction of a draft; each is recorded as rejected in the same change set as the links. */
+            rejectedSuggestions?: string[];
         };
         InteractionActions: {
             mayEdit: boolean;
@@ -533,6 +541,13 @@ export interface components {
             documents: components["schemas"]["SourceDocument"][];
             complete: boolean;
         };
+        /** @description The lens as a list read receives it (data-model §3, §4). Both absent is "All contexts". Used in a request body by getTimeline (CR-F015-01 part A) and searchRecords (CR-F015-02 part A). */
+        RoleLensChoice: {
+            /** Format: uuid */
+            internalRole?: string;
+            /** Format: uuid */
+            externalRole?: string;
+        };
         WriteResult: {
             /** Format: uuid */
             id: string;
@@ -540,7 +555,7 @@ export interface components {
         };
     };
     responses: {
-        /** @description Input outside its limits, an unknown field, a required field empty (required), a value outside its list (not_on_list) or retired (retired_value), a role on the wrong side (role_side_mismatch), a person unknown or not openable (person_not_found, one body), a source that cannot be opened now (source_not_openable), a confirmation rule not met (confirm_rule_role_missing, confirm_rule_no_internal, confirm_rule_no_external), remove twice or restore an active record. `field` names the field, never its value. Type urn:srih:problem:bad_request. */
+        /** @description Input outside its limits, an unknown field, a required field empty (required), a value outside its list (not_on_list) or retired (retired_value), a role on the wrong side (role_side_mismatch), a person unknown or not openable (person_not_found, one body), a source that cannot be opened now (source_not_openable), a confirmation rule not met (confirm_rule_role_missing, confirm_rule_no_internal, confirm_rule_no_external), a shown role suggestion left undecided (suggestion_not_decided, on people; detail "Every person needs a role. Choose a role or remove: (names)."), a suggestion that is not a shown pending one of this draft (suggestion_not_shown, on people; one body, names nothing), remove twice or restore an active record. `field` names the field, never its value. Type urn:srih:problem:bad_request. */
         BadRequest: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -630,6 +645,10 @@ export interface components {
         /** @description 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009). */
         PageSize: number;
         Cursor: components["schemas"]["Cursor"];
+        /** @description The chosen role of the "Internal role" group: a client-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming internalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+        InternalRole: string;
+        /** @description The chosen role of the "External role" group: a stakeholder-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming externalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+        ExternalRole: string;
         /** @description The record's version as last read (RecordView.version, F-013). First definition here, for every later feature's write door. A version other than the stored one is 412 conflict and nothing changes (RS-11). */
         IfMatch: string;
     };
@@ -754,6 +773,10 @@ export interface operations {
                 /** @description 1 to 100 (F-005 port). Absent, the list page size setting (25 by default, FR-009). */
                 pageSize?: components["parameters"]["PageSize"];
                 cursor?: components["parameters"]["Cursor"];
+                /** @description The chosen role of the "Internal role" group: a client-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming internalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+                internalRole?: components["parameters"]["InternalRole"];
+                /** @description The chosen role of the "External role" group: a stakeholder-side role id, active or retired. A role of the other side is 400 role_side_mismatch naming externalRole; an id that is no role is 400 not_on_list. Absent means "Any". */
+                externalRole?: components["parameters"]["ExternalRole"];
             };
             header?: {
                 "X-Request-Id"?: components["parameters"]["RequestId"];

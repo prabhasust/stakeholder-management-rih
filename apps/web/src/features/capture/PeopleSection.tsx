@@ -8,6 +8,7 @@ import { ModalCard } from "../../shared/theme-components/ModalCard";
 import { PeopleGrid, type PersonRow } from "../interactions/PeopleGrid";
 import { PersonForm } from "../register/PersonForm";
 import type { ReferenceChoice } from "../register/useRegisterChoices";
+import { AI_WORDS } from "./ai/ai-capture-messages";
 import type { CaptureReviewView, ProposedPerson } from "./capture-client";
 import { REVIEW_WORDS } from "./capture-messages";
 
@@ -17,6 +18,8 @@ interface PeopleSectionProps {
   onChange: (rows: PersonRow[]) => void;
   roles: readonly ReferenceChoice[] | undefined;
   error?: string;
+  /** F-020 AIC-13: names the AI found that match no person the user may open. Plain text, no action. */
+  aiNotKnownNames?: readonly string[];
 }
 
 /** The first word as the given name and the rest as the family name. A name that is only an address starts empty. */
@@ -26,7 +29,7 @@ function formStartOf(person: ProposedPerson) {
   return { givenName, familyName: words.slice(givenName === "" ? 0 : 1).join(" "), workEmail: person.address };
 }
 
-export function PeopleSection({ review, rows, onChange, roles, error }: PeopleSectionProps) {
+export function PeopleSection({ review, rows, onChange, roles, error, aiNotKnownNames = [] }: PeopleSectionProps) {
   const mayAddPeople = useMayCreate();
   const [adding, setAdding] = useState<ProposedPerson | undefined>(undefined);
   const [added, setAdded] = useState<readonly string[]>([]);
@@ -59,6 +62,15 @@ export function PeopleSection({ review, rows, onChange, roles, error }: PeopleSe
             </li>
           ))}
         </ul>
+      )}
+      {aiNotKnownNames.length > 0 && (
+        <div>
+          <p className="capture-note">{AI_WORDS.notKnownHeading}</p>
+          <ul className="capture-unmatched" aria-label={AI_WORDS.notKnownHeading}>
+            {/* Names only, as text: no record is made from them (FR-005). */}
+            {aiNotKnownNames.map((name) => <li key={name}>{name}</li>)}
+          </ul>
+        </div>
       )}
       {notListed > 0 && <p role="status">{REVIEW_WORDS.peopleNotListed(notListed)}</p>}
       {adding !== undefined && (

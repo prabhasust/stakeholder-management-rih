@@ -13,6 +13,8 @@ import { interactionEntryKind } from "../interactions/interaction-entry-kind";
 import { INTERACTION_VIEW_FIELDS, interactionViewOf, isRemoved } from "../interactions/interaction-view";
 import { TimelineReadFailure, kindsFor, registerTimelineEntryKind, type TimelineFilterName, type TimelineFilterValues } from "../timeline/entry-kinds";
 import { mergeTimeline } from "../timeline/timeline-merge";
+import { readLensInput, type RoleLensChoice } from "../role-lens/lens-input";
+import { readRoles } from "../role-lens/lens-choices";
 import { problemOfStoreFailure } from "./register-problems";
 
 // F-016 registers its kind with the block when this file is loaded (FR-003).
@@ -40,7 +42,7 @@ const MAX_PAGE_SIZE = 100;
 /** The roll-up covers an organisation's first 100 visible units, as the organisation page does (F-014 NFR-001). */
 const ROLL_UP_UNIT_PAGES = 1;
 
-const BODY_FIELDS = ["recordType", "recordId", "filters", "pageSize", "cursor"];
+const BODY_FIELDS = ["recordType", "recordId", "filters", "pageSize", "cursor", "lens"];
 /** Each filter and what its value must look like. */
 const FILTER_CHECKS: Record<TimelineFilterName, (value: string) => boolean> = {
   from: isCalendarDate,
@@ -66,6 +68,8 @@ interface CheckedQuery {
   filters: TimelineFilterValues;
   pageSize?: number;
   cursor?: string;
+  /** The lens as sent, its roles not yet checked against the role list. */
+  lens?: Record<string, string>;
 }
 
 /** The body of the filter-choices door, the contract's TimelineSubject: the two fields and no other. */
@@ -85,11 +89,25 @@ function checkedQueryOf(body: unknown): CheckedQuery | { field: string } {
   const fields = body as Record<string, unknown>;
   const unknownField = Object.keys(fields).find((name) => !BODY_FIELDS.includes(name));
   if (unknownField !== undefined) return { field: unknownField.slice(0, 60) };
-  const { recordType, recordId, filters, pageSize, cursor } = fields;
+  const { recordType, recordId, filters, pageSize, cursor, lens } = fields;
   if (recordType !== "person" && recordType !== "organisation") return { field: "recordType" };
   if (typeof recordId !== "string" || !UUID.test(recordId)) return { field: "recordId" };
   if (pageSize !== undefined && (!Number.isInteger(pageSize) || (pageSize as number) < MIN_PAGE_SIZE || (pageSize as number) > MAX_PAGE_SIZE)) return { field: "pageSize" };
   if (cursor !== undefined && (typeof cursor !== "string" || !CURSOR.test(cursor))) return { field: "cursor" };
+
+  // The lens is an object of at most the two role ids; that they are roles of the right side is checked against the role list.
+  let checkedLens: Record<string, string> | undefined;
+  if (lens !== undefined) {
+    if (typeof lens !== "object" || lens === null || Array.isArray(lens)) return { field: "lens" };
+    const sent = lens as Record<string, unknown>;
+    if (Object.keys(sent).some((name) => name !== "internalRole" && name !== "externalRole")) return { field: "lens" };
+    checkedLens = {};
+    for (const name of ["internalRole", "externalRole"]) {
+      if (sent[name] === undefined) continue;
+      if (typeof sent[name] !== "string" || !UUID.test(sent[name] as string)) return { field: `lens.${name}` };
+      checkedLens[name] = (sent[name] as string).toLowerCase();
+    }
+  }
 
   const checkedFilters: TimelineFilterValues = {};
   if (filters !== undefined) {
@@ -102,7 +120,7 @@ function checkedQueryOf(body: unknown): CheckedQuery | { field: string } {
       checkedFilters[name as TimelineFilterName] = ID_FILTERS.includes(name as TimelineFilterName) ? value.toLowerCase() : value;
     }
   }
-  return { recordType, recordId, filters: checkedFilters, pageSize: pageSize as number | undefined, cursor: cursor as string | undefined };
+  return { recordType, recordId, filters: checkedFilters, pageSize: pageSize as number | undefined, cursor: cursor as string | undefined, lens: checkedLens };
 }
 
 /**
@@ -245,11 +263,19 @@ async function timelinePage(services: RegisterDoorServices, reader: RegisterRead
       if (!found.ok) return problemOf(found.failure, "many");
       if (found.value.length === 0) return refused("filters.person");
     }
+    // A lens names roles of the right side only: the role list says which (400 naming the field, before any page is read).
+    let lens: RoleLensChoice | undefined;
+    if (query.lens !== undefined) {
+      const checked = readLensInput(query.lens, await readRoles(reader));
+      if (!checked.ok) return refused(checked.field === "internalRole" || checked.field === "externalRole" ? `lens.${checked.field}` : "lens");
+      lens = checked.lens;
+    }
     const pageSize = query.pageSize ?? await reader.defaultPageSize();
     const outcome = await mergeTimeline({
       call: {
         reader, subject: { recordType: query.recordType, recordId: query.recordId }, subjectPeople,
         filters: query.filters, now: (services.now ?? (() => new Date()))(),
+        ...(lens === undefined ? {} : { lens }),
       },
       pageSize,
       cursor: query.cursor,

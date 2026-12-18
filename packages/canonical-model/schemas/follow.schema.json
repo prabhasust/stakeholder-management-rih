@@ -1,0 +1,19 @@
+{
+  "$id": "srih:canonical/follow",
+  "title": "Follow (one user following one person, organisation or issue; only that user reads it)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_follow",
+  "x-scope-rule": "child-of:<record>",
+  "x-party-columns": ["follower"],
+  "x-includes": ["common"],
+  "x-required-on-create": ["follower", "recordTable", "record", "following", "since"],
+  "properties": {
+    "follower": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "recordTable": { "type": "string", "enum": ["person", "organisation", "issue"], "x-data-class": "general" },
+    "record": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "following": { "type": "boolean", "x-data-class": "general" },
+    "since": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "stoppedOn": { "type": ["string", "null"], "format": "date-time", "x-data-class": "general" }
+  }
+}

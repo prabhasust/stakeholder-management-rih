@@ -42,6 +42,30 @@ export function isRunHeld(user: string): boolean {
   return lastInLine.has(runKey(user));
 }
 
+const proposalKey = (itemId: string): string => JSON.stringify(["proposal", itemId]);
+
+/**
+ * F-020 (FR-002, NFR-SEC-A11): one proposal request for one item at a time. The caller who finds the item's proposal
+ * being asked for now is not made to wait: it gets `"held"` at once and the door answers `preparing`. The check and the
+ * taking of the lock happen in one step, so two calls at once can never both ask the assistant.
+ */
+export function withProposalLock<T>(itemId: string, work: () => Promise<T>): Promise<T | "held"> {
+  if (lastInLine.has(proposalKey(itemId))) return Promise.resolve("held");
+  return withLock(proposalKey(itemId), work);
+}
+
+const followUpKey = (user: string): string => JSON.stringify(["follow-up", user]);
+
+/** F-020 (ADR-F020-04): one user's second phase of confirm, so a commitment is never made by two runs at once. */
+export function withFollowUpLock<T>(user: string, work: () => Promise<T>): Promise<T> {
+  return withLock(followUpKey(user), work);
+}
+
+/** Whether a second phase of this user is running now. A second request is then answered `running` rather than made to wait. */
+export function isFollowUpHeld(user: string): boolean {
+  return lastInLine.has(followUpKey(user));
+}
+
 const attachmentKey = (user: string): string => JSON.stringify(["attachment", user]);
 
 /** One user's waiting attachments. */

@@ -11,8 +11,11 @@ export type FieldKind = "text" | "date";
 export const NOT_SET = "Not set";
 
 /** The value of `field` in `record` as the screen shows it. */
-export function FieldValue({ record, field, kind = "text" }: { record: Pick<RecordView, "fields" | "maskedFields">; field: string; kind?: FieldKind }) {
+export function FieldValue({ record, field, kind = "text" }: { record: Pick<RecordView, "fields" | "maskedFields" | "referenceNames">; field: string; kind?: FieldKind }) {
   if (record.maskedFields.includes(field)) return <MaskedValue />;
+  // F-034 CR-15: the current name of a code or lookup, marked when the value is retired. Without an entry the stored value shows.
+  const named = record.referenceNames?.[field as keyof NonNullable<RecordView["referenceNames"]>];
+  if (named !== undefined) return <span>{named.retired ? `${named.name} (Retired)` : named.name}</span>;
   const value = record.fields[field];
   if (value === null || value === undefined || value === "") return <span>{NOT_SET}</span>;
   if (kind === "date" && typeof value === "string") return <span>{dateOrText(value)}</span>;

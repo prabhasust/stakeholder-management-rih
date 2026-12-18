@@ -13,10 +13,10 @@ const START_FILE = "scripts/simulated-access-services.ts";
 const ELSEWHERE = { environment: "developer", mode: "simulated", simulatedUrl: "https://127.0.0.1:1", processingLocation: "Singapore" } as const;
 
 describe("TS-44 where capture's components process data", () => {
-  it("nfr_002 each of the four connectors the start builds for capture is recorded in Australia", () => {
+  it("nfr_002 each of the connectors the start builds is recorded in Australia: capture's four, and F-033's workbooks and notes", () => {
     const recorded = [...readFileSync(START_FILE, "utf8").matchAll(/processingLocation: "([^"]*)"/g)].map((found) => found[1]);
 
-    expect(recorded).toEqual(["Australia", "Australia", "Australia", "Australia"]);
+    expect(recorded).toEqual(Array(6).fill("Australia"));
   });
 
   it("nfr_002 the record store that holds capture's tables is recorded in Australia", () => {

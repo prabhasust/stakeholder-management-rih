@@ -16,12 +16,25 @@ export function ownerFieldOf(storeTable: string): string | undefined {
   return ownerFields.get(storeTable);
 }
 
+// The party fields of each party-only table (F-035), read once like the owner fields.
+let partyFields: Map<string, string[]> | undefined;
+
+/** F-035 CR-F035-02 A: the fields naming every user a row belongs to, or nothing for a table that is not party-only. */
+export function partyColumnsOf(storeTable: string): readonly string[] | undefined {
+  partyFields ??= new Map(ALL_TABLE_NAMES.map(loadTableSchema)
+    .flatMap((schema) => (schema["x-party-columns"] ? [[schema["x-table"], schema["x-party-columns"]] as const] : [])));
+  return partyFields.get(storeTable);
+}
+
 /**
- * F-018 FR-041: a row of an owner-only table that belongs to someone else. A row with no owner belongs to nobody, so
- * it counts as another's (fail closed). The rule only narrows: the owner is still judged by role, scope and level.
+ * F-018 FR-041, F-035 CR-F035-02 A: a row of an owner-only or party-only table that does not belong to this user. A row
+ * with no owner, or naming no party, belongs to nobody, so it counts as another's (fail closed). The rule only narrows:
+ * the user is still judged by role, scope and level.
  */
-export function isAnotherUsersRow(user: UserAccess, record: { table: string; owner?: string }): boolean {
-  return ownerFieldOf(record.table) !== undefined && record.owner !== user.hubUserId;
+export function isAnotherUsersRow(user: UserAccess, record: { table: string; owner?: string; parties?: readonly string[] }): boolean {
+  if (ownerFieldOf(record.table) !== undefined) return record.owner !== user.hubUserId;
+  if (partyColumnsOf(record.table) !== undefined) return record.parties?.includes(user.hubUserId) !== true;
+  return false;
 }
 
 /**

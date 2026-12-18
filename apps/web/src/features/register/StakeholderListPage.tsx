@@ -11,8 +11,11 @@
 // 3. The filter choices come from the register itself: organisations the user may open, internal people with a hub
 //    user (the owners), and the three person statuses.
 // 4. The selected row is screen state only. The panel is beside the list where there is room, and over it below 1280px.
+// 5. Owner, 15 Dec 2026: the look of Home and the capture inbox. The kind pills, the view switch, the search and the
+//    filters sit in one panel under a header band; "Include archived" is drawn as the hub's switch.
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { Icon } from "../../shared/components/Icon";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { RELATIONSHIP_STATUS_TONES } from "../../shared/components/status-tones";
@@ -33,6 +36,7 @@ import type { CardPage, RegisterClient, StakeholderQuery } from "./register-clie
 import { NEW_ORGANISATION_PATH, NEW_PERSON_PATH } from "./register-paths";
 import { useRegisterClient } from "./register-session";
 import { ReadStateView } from "./ReadStateView";
+import { ListExport } from "../migration/ListExport";
 import { StakeholderCards } from "./StakeholderCards";
 import { StakeholderPanel } from "./StakeholderPanel";
 import { useRegisterRead } from "./useRegisterRead";
@@ -74,13 +78,15 @@ const WAITING_FILTERS: ListFilter[] = [
 
 /**
  * The filter choices: organisations the user may open, the owners (internal people paired with a hub user), the
- * roles (FR-017: people seen in a role; a retired role is offered too, as it still shows on records) and the statuses.
+ * active roles (FR-017: people seen in a role) and the statuses. A retired role is added from the shown page
+ * (`withRetiredRoles`), since it still shows on records but the role list no longer gives it to this user (F-034 CR-13).
  */
 async function filterChoices(client: RegisterClient): Promise<ListFilter[]> {
   const [organisations, owners, roles] = await Promise.all([
     client.listStakeholders({ kind: "organisation", pageSize: 100 }),
     client.listStakeholders({ personType: "internal", pageSize: 100 }),
-    client.listReferenceValues("role", { includeRetired: true, pageSize: 100 }),
+    // F-034 CR-13: only the active roles. The retired ones are the administrator's to ask for; the page brings the ones it saw.
+    client.listReferenceValues("role", { pageSize: 100 }),
   ]);
   return [
     { field: "organisation", label: "organisation", options: organisations.cards.map((card) => ({ value: card.id, label: card.displayName })) },
@@ -96,6 +102,17 @@ async function filterChoices(client: RegisterClient): Promise<ListFilter[]> {
     },
     { field: RELATIONSHIP_FIELD, label: "relationship status", options: STATUS_OPTIONS },
   ];
+}
+
+/** The role filter with the retired roles the shown page reports added, marked in words (F-034 CR-13, D-13 item 3). */
+function withRetiredRoles(filters: ListFilter[], retiredRolesSeen: CardPage["retiredRolesSeen"]): ListFilter[] {
+  if (retiredRolesSeen === undefined || retiredRolesSeen.length === 0) return filters;
+  return filters.map((filter) => {
+    if (filter.field !== "roleSeen") return filter;
+    const known = new Set(filter.options.map((option) => option.value));
+    const retired = retiredRolesSeen.filter((role) => !known.has(role.id)).map((role) => ({ value: role.id, label: `${role.name} (no longer in use)` }));
+    return { ...filter, options: [...filter.options, ...retired] };
+  });
 }
 
 /** One page of the view: search when there is a keyword, otherwise the list with its filters. */
@@ -212,7 +229,8 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
   if (!holder && (view.filter[RELATIONSHIP_FIELD] !== undefined || (state.status === "ready" && state.value.cards.some((card) => card.relationshipStatus != null)))) {
     setHolder(true);
   }
-  const forCaller = knownChoices.filter((filter) => filter.field !== RELATIONSHIP_FIELD || holder);
+  const retiredSeen = state.status === "ready" ? state.value.retiredRolesSeen : undefined;
+  const forCaller = withRetiredRoles(knownChoices, retiredSeen).filter((filter) => filter.field !== RELATIONSHIP_FIELD || holder);
   const offered = chosenKind === "organisation" ? forCaller.filter((filter) => !PERSON_ONLY_FILTERS.includes(filter.field)) : forCaller;
   const filters = kind === "organisation" ? [] : offered;
   // F-027: saved views and their chart, on the full stakeholder list.
@@ -231,19 +249,34 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
   const openNewForm = () => navigate(kind === "organisation" ? NEW_ORGANISATION_PATH : NEW_PERSON_PATH);
 
   return (
-    <section data-testid="stakeholder-list" aria-label={kind === "organisation" ? "Organisations" : "Stakeholders"}>
+    <section data-testid="stakeholder-list" className="register-list-page" aria-label={kind === "organisation" ? "Organisations" : "Stakeholders"}>
       <Page
         description={kind === "organisation" ? "Organisations you can open" : "People and organisations you can open"}
-        actions={mayCreate ? <PrimaryButton label={newLabel} onClick={openNewForm} /> : undefined}
-        filters={kind === undefined && (
-          <FilterPills
-            label="Show"
-            value={view.filter.kind ?? "all"}
-            options={KIND_OPTIONS}
-            onChange={(value) => setFilter("kind", value === "all" ? undefined : value)}
-          />
+        actions={(
+          <>
+            {mayCreate && <PrimaryButton label={newLabel} onClick={openNewForm} />}
+            {/* F-033 CR-F033-04 B: the export is of people; it shows only when the backend lists `stakeholders` for this user. */}
+            {kind !== "organisation" && <ListExport listId="stakeholders" />}
+          </>
         )}
       >
+        <div className="theme-card band-card register-controls">
+        <div className="panel-band">
+          <span className="panel-band-tile" aria-hidden="true"><Icon name={kind === "organisation" ? "organisations" : "people"} /></span>
+          <div className="panel-band-heading">
+            <p className="panel-band-area">{kind === "organisation" ? "Organisations" : "Stakeholders"}</p>
+            <h2 className="panel-band-title">{kind === "organisation" ? "Find organisations" : "Find people and organisations"}</h2>
+          </div>
+          {kind === undefined && (
+            <FilterPills
+              label="Show"
+              value={view.filter.kind ?? "all"}
+              options={KIND_OPTIONS}
+              onChange={(value) => setFilter("kind", value === "all" ? undefined : value)}
+            />
+          )}
+          <ViewToggle view={view.view} onChange={(choice) => changeView({ ...view, view: choice })} />
+        </div>
         <div className="register-toolbar">
           <ListSearch
             key={searchReset}
@@ -264,18 +297,18 @@ export function StakeholderListPage({ kind }: { kind?: "organisation" }) {
           )}
           <div className="register-list-controls">
             {view.keyword === undefined && (
-              <span>
+              <span className="switch register-archived">
                 <input
                   id={archivedId}
                   type="checkbox"
                   checked={view.includeArchived}
                   onChange={(event) => changeView(fromPageOne({ ...view, includeArchived: event.target.checked }))}
                 />
-                <label htmlFor={archivedId}> Include archived</label>
+                <label htmlFor={archivedId}>Include archived</label>
               </span>
             )}
-            <ViewToggle view={view.view} onChange={(choice) => changeView({ ...view, view: choice })} />
           </div>
+        </div>
         </div>
         {view.keyword !== undefined && <p data-testid="search-words">Showing records that match “{view.keyword}”.</p>}
         {view.keyword === undefined && personalViews.views !== undefined && (

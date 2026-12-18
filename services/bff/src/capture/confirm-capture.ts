@@ -8,6 +8,7 @@ import type { ChangeSetResult, StoredRecord } from "../../../../connectors/recor
 import { decideAction, refusal } from "../../../../packages/access-model";
 import { withChangeLogged, withQuestionLogged } from "../access/access-logging-steps";
 import { factsOf, storeTableOf } from "../access/record-facts";
+import { confirmedEntryWrites, planEntrySets, writeSetsOneByOne } from "../activity/interaction-entries";
 import { ALREADY_RECORDED, ITEM_CLOSED, NOTE_MASKED } from "../api/capture-refusals";
 import { confirmRuleProblem, linkedRowsOf, peopleProblem, topicsProblem, typeProblem } from "../api/interaction-references";
 import { idFromKey, noteSent, wasSent, type Send } from "../api/interaction-retries";
@@ -17,17 +18,22 @@ import { confirmedInteractionWrites, writesHiddenText } from "../interactions/co
 import { CONFIRM_RULE_SENTENCES } from "../interactions/confirm-rules";
 import { proposedAccessOf, type InteractionInput } from "../interactions/interaction-write-input";
 import type { UserDocuments } from "../documents/documents-gateway";
+import type { UserNotes } from "../onenote/notes-gateway";
 import type { UserMail } from "../outlook/mail-gateway";
 import type { RegisterReader } from "../register/register-reads";
 import { recordedInteractions } from "./already-recorded";
 import { captureAccessOf, type CaptureAccess } from "./capture-access";
+import { confirmAiPart, type AiConfirmation } from "./ai/confirm-ai-part";
+import { runFollowUps } from "./ai/follow-ups";
+import { isCurrentVersion } from "./ai/proposal-state";
 import { withIdentityLock } from "./capture-locks";
 import { withCaptureChangeRecorded, type CaptureRecording } from "./capture-logging";
 import { ownRateRecords, ownWaitingAttachments } from "./capture-records";
 import { confirmRequestOf, type ConfirmRequest } from "./confirm-request";
 import { confirmedSourceOf, type ConfirmedSource } from "./confirm-source";
 import { confirmChangeSets, idsTriedAtConfirm, type ConfirmChangeSets } from "./confirm-writes";
-import { EMPTIED_VALUES } from "./inbox-items";
+import { emptiedValuesOf } from "./inbox-items";
+import { ONENOTE_PAGE, storePageDocument, titleOf } from "./onenote-page";
 import { readItemToChange } from "./item-to-change";
 import { storeAtConfirm } from "./waiting-attachments";
 
@@ -35,11 +41,16 @@ const OPERATION = "confirmCaptureItem";
 // The note text is hidden by the access layer from a user without the column profile.
 const ITEM_FIELDS = [
   "sourceType", "status", "sourceReference", "sharedIdentity", "interaction", "scope", "sensitivity", "noteText",
+  // F-020: the proposal's state, and the item's people, which the checks of the AI suggestions are made against.
+  "aiProposal", "proposedMatches", "proposedSummaryAndFields",
 ];
 const MOST_NAME = 255;
 
 export interface ConfirmContext extends CaptureRecording {
+  /** The user's sign-in address, which F-020 needs to find the source's people again when it checks the AI suggestions. */
+  userAddress: string;
   mail?: UserMail;
+  notes?: UserNotes;
   documents?: UserDocuments;
 }
 
@@ -65,8 +76,9 @@ export async function decideConfirm(reader: RegisterReader, itemId: string, body
   if ("refusal" in found) return found;
   const user = await reader.user();
 
-  // A note's text goes into the interaction's notes, which this user could not see (FR-042).
-  if (found.item.sourceType === "note" && !user.holdsColumnProfile) {
+  // A note's text goes into the interaction's notes, which this user could not see (FR-042). A OneNote page's text is
+  // opinion text too, and it is stored as a document, so it is the same refusal.
+  if ((found.item.sourceType === "note" || found.item.sourceType === ONENOTE_PAGE) && !user.holdsColumnProfile) {
     const logged = await refusedAndLogged(reader, OPERATION, "create", "capture-item", refusal("action_not_allowed"), itemId);
     const logFailed = logged.kind === "problem" && logged.problem.kind === "log_unavailable";
     return { refusal: logFailed ? logged : NOTE_MASKED };
@@ -119,7 +131,7 @@ async function namedRecordsProblem(reader: RegisterReader, input: InteractionInp
 }
 
 async function changeSetsFor(
-  context: ConfirmContext, { item, request }: DecidedConfirm, source: ConfirmedSource, send: Send,
+  context: ConfirmContext, { item, request }: DecidedConfirm, source: ConfirmedSource, send: Send, ai?: AiConfirmation,
 ): Promise<ConfirmChangeSets | Refused> {
   const { reader } = context;
   const user = await reader.user();
@@ -132,10 +144,11 @@ async function changeSetsFor(
   const sharedIdentity = item.sharedIdentity ? String(item.sharedIdentity) : null;
   return confirmChangeSets(
     {
-      interactionWrites: confirmedInteractionWrites(request.input, user.hubUserId, source.acceptance, sharedIdentity, idOf),
+      interactionWrites: confirmedInteractionWrites(request.input, user.hubUserId, source.acceptance, sharedIdentity, idOf, ai?.decisions),
       itemUpdate: {
         action: "update", table: "capture-item", id: item.id, version: item.version,
-        changes: { status: "confirmed", interaction: interactionId, ...EMPTIED_VALUES },
+        // F-020 (CR-F020-03 b): the outcomes wait on the item until the second phase writes them to the log.
+        changes: { status: "confirmed", interaction: interactionId, ...emptiedValuesOf(item.sourceType), ...(ai && { aiProposal: JSON.stringify(ai.confirming) }) },
       },
       waiting: {
         itemId: item.id, interactionId, messageRef: String(item.sourceReference), user: user.hubUserId,
@@ -187,6 +200,10 @@ interface Saved {
   sets: ConfirmChangeSets;
   written: ChangeSetResult;
   keptFiles: ConfirmedSource["keptFiles"];
+  /** The item was left `confirming`: the second phase of confirm has outcomes to record. */
+  hasFollowUps: boolean;
+  /** A OneNote page to store as a document now the interaction is saved. */
+  page?: ConfirmedSource["page"];
 }
 
 /** Checks everything, then writes the confirm change set: all of it or none. */
@@ -197,12 +214,22 @@ async function saveInteraction(
   const { item, request } = decided;
   const refusedAsRecorded = await recordedProblem(reader, item);
   if (refusedAsRecorded) return { refusal: refusedAsRecorded };
-  const source = await confirmedSourceOf(context.mail, item, request.attachments);
+  const source = await confirmedSourceOf({ mail: context.mail, notes: context.notes }, item, request.attachments);
   if ("refusal" in source) return source;
+  // F-020: the user's decisions on the AI suggestions are checked before F-016's checks of the people and roles they changed.
+  const ai = await confirmAiPart({ ...context, groupsOfNamedUser: services.groupsOfNamedUser }, item, request, idFromKey(send, "interaction"));
+  if ("refusal" in ai) return ai;
   const refusedReference = await namedRecordsProblem(reader, request.input);
   if (refusedReference) return { refusal: refusedReference };
-  const sets = await changeSetsFor(context, decided, source, send);
+  const sets = await changeSetsFor(context, decided, source, send, ai.confirmation);
   if ("refusal" in sets) return sets;
+
+  // F-035 (CR-F035-03 C): the same `interaction-confirmed` entries as F-016's confirm. Their ids come from the confirmation (the
+  // capture item), so a second call writes nothing twice. Those that fit join the confirm set; the rest are written first.
+  const entryWrites = await confirmedEntryWrites(reader, idFromKey(send, "interaction"), item.id, (request.input.people ?? []).map((entry) => entry.person), context.now);
+  if ("failure" in entryWrites) return { refusal: problemOfWrite(reader, entryWrites.failure) };
+  const planned = planEntrySets(entryWrites.entries, sets.confirm.length);
+  sets.confirm.push(...planned.beside);
 
   noteSent(services, send);
   const written = await withCaptureChangeRecorded(context, {
@@ -211,11 +238,12 @@ async function saveInteraction(
     // The new interaction has its own entry in the access log, beside the item's.
     call: () => withChangeLogged(reader.request, {
       operation: OPERATION, action: "create", storeTable: storeTableOf("interaction"), id: undefined,
-      newIdOf: () => idFromKey(send, "interaction"), call: () => reader.applyChangeSet(sets.confirm),
+      newIdOf: () => idFromKey(send, "interaction"),
+      call: async () => await writeSetsOneByOne((set) => reader.applyChangeSet(set), planned.before) ?? reader.applyChangeSet(sets.confirm),
     }),
   });
   if (written.status === "failure") return { refusal: problemOfWrite(reader, written) };
-  return { sets, written: written.value, keptFiles: source.keptFiles };
+  return { sets, written: written.value, keptFiles: source.keptFiles, page: source.page, hasFollowUps: ai.confirmation !== undefined };
 }
 
 export async function confirmCapture(
@@ -228,7 +256,8 @@ export async function confirmCapture(
     const isOwnRepeat = item.status === "confirmed" && wasSent(services, send);
     return isOwnRepeat ? confirmedEarlier(reader, String(item.interaction)) : ITEM_CLOSED;
   }
-  if (item.version !== version) return problem("conflict");
+  // F-020: the version before a proposal request's claim is still the item's (the claim wrote it while the screen was open).
+  if (!isCurrentVersion(item, version)) return problem("conflict");
 
   const interactionId = idFromKey(send, "interaction");
   const closedHere = await confirmClosedHere(reader, interactionId);
@@ -238,7 +267,24 @@ export async function confirmCapture(
   const saved = await withIdentityLock(lockedOn, () => saveInteraction(context, decided, confirmSend));
   if ("refusal" in saved) return saved.refusal;
 
-  return confirmed(reader, interactionId, await storeKeptFiles(context, item.id, saved));
+  // F-033: a OneNote page's one document is made after the interaction it belongs to. The reply names it, as it names a stored file.
+  const attachments = saved.page
+    ? [{ name: titleOf(saved.page).slice(0, MOST_NAME), state: await storePageDocument({ ...context, operation: OPERATION }, { itemId: item.id, interactionId, page: saved.page }) }]
+    : await storeKeptFiles(context, item.id, saved);
+  if (saved.hasFollowUps) await finishFollowUpsNow(context, services, item.id);
+  return confirmed(reader, interactionId, attachments);
+}
+
+/**
+ * The second phase of confirm, straight after the interaction is saved (ADR-F020-04). Whatever happens here the confirm has
+ * succeeded: an item it could not finish is finished by a later run. A run that is already going for this user is left alone.
+ */
+async function finishFollowUpsNow(context: ConfirmContext, services: RegisterDoorServices, itemId: string): Promise<void> {
+  try {
+    await runFollowUps({ reader: context.reader, securityEvents: context.securityEvents, now: context.now, services }, itemId);
+  } catch {
+    // Left for the next run: the item still says `confirming`.
+  }
 }
 
 /** Stores what it can of the kept files now. The interaction is saved whatever happens here (FR-024). */

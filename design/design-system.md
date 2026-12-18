@@ -365,6 +365,8 @@ Dark and contrast values are worked out in the plan and proved by the contrast r
 | `ListRow` | icon tile, title and secondary line, chips, avatar and name, status pill, chevron; the whole row is the link |
 | `IconTile` | pale slate rounded square holding an outline icon |
 | `FilterPills` | single-select pills ("All", then values); the selected pill is pale blue |
+| `RoleLens` | the role lens (Built by F-015): "All contexts", then two labelled groups, "Internal role" and "External role", each "Any" and one `FilterPills` pill per role; shows under the record tabs and above a list of the six record types |
+| `AiSuggestedMark` | "AI suggested" text chip beside a role the hub filled in from a suggestion (Built by F-015); the words carry the meaning, never colour alone |
 | `PrimaryButton` (navy, white label), `SecondaryButton` (white, outlined), `GhostButton`, `IconButton` | buttons; one primary per view |
 | `Select` | white outlined select with a chevron (for example a period) |
 | `Toolbar`, `SearchField`, `FilterSelect`, `FilterChips` | list search and filters, with "Clear filters" |
@@ -429,7 +431,8 @@ reaches any other screen.
   - Title: the greeting, by Canberra time ("Good morning, <first name>").
   - Subtitle: the app name and "Your overview".
   - Controls on the right: the period select and the primary action where the role allows it.
-- **Filter pills:** role filter pills arrive with F-015 (Role lens). Until then there are none.
+- **Filter pills:** the role lens (`RoleLens`, F-015) is not on Home. Home and its cards stay out of the lens until a card of
+  one of the six record types exists to filter (OI-F015-02; F-023's Home card is the first that may fill one).
 - **KPI strip:** only the figures whose features are merged, for example "Active stakeholders" now; "Recent interactions",
   "Open commitments" and "Due this week" when F-016 and F-021 supply them.
 - **Left column:** "Needs your attention" (`ListRow`s registered by features) and "Recent interactions" (a table, from F-016).
@@ -557,8 +560,28 @@ screen is built. F-051 builds the parts its own screens use, and the owning feat
 | `Timeline`, `TimelineItem`, `SelectedItemPanel` | F-016 |
 | `Stepper`, `SourceCard`, `HighlightedText` | F-018 |
 | `DocSectionNav`, `CitationLink`, `AiDraftRow`, `CompareBoxes`, `Banner` | F-019 / F-030 |
+| `RoleLens`, `AiSuggestedMark` | F-015 |
 
 Each is added to §8 when it is built, and reviewed in the browser like the first screen.
+
+**Feed and light social patterns (F-035; CR-F035-06, accepted as written by the product owner delegate, DEC-F035-04).**
+All four use existing tokens in light, dark and contrast, except the one component token named in item 2. None shows a
+count, a score, a rank or an opinion.
+
+1. **Feed card** (`FeedCard`, built by F-035). A §8 `Card` holding, in this order: the actor (`Avatar` and name, "You"
+   for the signed-in user, or "System"), one sentence with a link to the record, the sensitivity badge (lock icon and
+   level name), the relative time (the exact date and time show on hover and on keyboard focus), the trust strip (the
+   same facts as the record page), an actions row, and "Noted by" when it applies. There is no summary text: the sentence
+   comes from `feed-words.ts` and never from the record's own words.
+2. **System entry.** The same card with the surface `component.feed.system.background` (→ `color.surface.alt`), the
+   system icon and the word "System", and no avatar. This is the one new component token
+   (`packages/design-tokens/component-tokens.ts`).
+3. **Noted toggle and Follow.** Toggle buttons with an icon and a word, and `aria-pressed`. "Noted" shows a tick and the
+   word; "Follow" shows the follow icon, and "Following" after it is on. No toast, no count and no other
+   acknowledgement. State is never by colour alone.
+4. **Colleague picker** (`ColleaguePicker`). A combobox with a search field and removable chips (`RemovableChip`); at
+   most 10 colleagues. Arrow keys move through the list, Enter picks, Backspace and the chip's remove button take one
+   away; the list is announced to a screen reader.
 
 ### 12.6 Scatter map and count grid (F-025; CR-F025-06, accepted for build at G3 on 9 Dec 2026)
 

@@ -9,10 +9,14 @@ import type { ServerResponse } from "node:http";
 export type ProblemKind = "not_signed_in" | "not_allowed" | "bad_request" | "throttled" | "identity_unavailable"
   | "not_found" | "unavailable" | "log_unavailable" | "conflict" | "incomplete_settings" | "outcome_unknown"
   | "token_predates_change" | "timeout" | "bad_data" | "auto_not_available" | "count_limit_reached"
+  // F-020 (CR-F020-02 c): sentiment suggestions cannot be switched on outside a simulation in this build.
+  | "privacy_sign_off_required"
   // F-041 (CR-F041-03): a send that sent nothing, and the webhook entry point's two input refusals.
   | "not_sent" | "payload_too_large" | "unsupported_media_type"
   // F-018: Outlook throttled the hub. The contract's `throttled` type, but 503: the caller did not send too much.
-  | "source_throttled";
+  | "source_throttled"
+  // F-022 (CR-F022-01 G): a business rule refused the change; the optional `reason` says which.
+  | "refused";
 
 interface ProblemText {
   status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 429 | 502 | 503 | 504;
@@ -29,6 +33,7 @@ const PROBLEMS: Record<ProblemKind, ProblemText> = {
     status: 503, title: "The hub could not confirm the change: the outcome is unknown.",
     detail: "Open the record again to see whether it changed before you try again.",
   },
+  refused: { status: 409, title: "The change was not made.", detail: "Nothing was changed." },
   conflict: { status: 409, title: "Someone changed this first.", detail: "Nothing was changed. Reload and try again." },
   // The change would leave the access settings unusable (AM-08); `field` names the setting key, never its value.
   incomplete_settings: { status: 422, title: "The access settings would be incomplete.", detail: "Nothing was changed." },
@@ -59,6 +64,10 @@ const PROBLEMS: Record<ProblemKind, ProblemText> = {
   unsupported_media_type: { status: 415, title: "The request is not in a format the hub reads.", detail: "Nothing was kept." },
   // F-019 (CR-F019-04; manifest decision 1): the Auto field mode is held as a value but never set in this build.
   auto_not_available: { status: 422, title: "This mode cannot be set.", detail: "Auto is not available in this build." },
+  // F-020 (CR-F020-02 c; data-model SM-03): the words of the contract, which say nothing of what the caller entered.
+  privacy_sign_off_required: {
+    status: 422, title: "The privacy review must be signed before sentiment suggestions can be switched on.", detail: "Nothing was changed.",
+  },
   // F-051 (CR-F051-04): more records than the count read walks, so no count is given rather than a partial one.
   count_limit_reached: { status: 503, title: "There are too many records to count.", detail: "Open the list to see them." },
 };
@@ -74,6 +83,10 @@ export interface ProblemOptions {
   conflictStatus?: 412;
   /** A fixed sentence in place of the usual `detail` (F-016 CR-F016-07). Never a value or anything a caller sent. */
   detail?: string;
+  /** F-022: why a `refused` change was refused, one of the contract's reasons. Never a value or anything a caller sent. */
+  reason?: string;
+  /** F-022: only ever true, and only with the reason `change_in_progress`. */
+  discardPossible?: true;
 }
 
 /**
@@ -93,5 +106,8 @@ export function sendProblem(response: ServerResponse, kind: ProblemKind, request
   if (retryAfterSeconds !== undefined) response.setHeader("retry-after", String(retryAfterSeconds));
   const body: Record<string, unknown> = { type: `urn:srih:problem:${type ?? kind}`, title, status, detail, requestId };
   if (field !== undefined) body.field = field;
+  // F-022 CR-F022-01 G: a refusal names its reason, and an S&E Lead who may set a hidden Draft aside is told so. Nothing else.
+  if (kind === "refused" && options.reason !== undefined) body.reason = options.reason;
+  if (kind === "refused" && options.discardPossible === true) body.discardPossible = true;
   response.end(JSON.stringify(body));
 }

@@ -7,6 +7,7 @@ import type { MockSeed } from "../shared/seed-loader";
 import type { RowAccess } from "./access-rules";
 import { idColumnOf, scopeKeyOf, sensitivityKeyOf } from "./columns";
 import { canberraDateOf } from "../../packages/commitment-rules/canberra-date";
+import { weekShiftBetween, weekStartOf } from "../../packages/canonical-model/weeks";
 import { owningTeamOf } from "./owning-team";
 
 export type AuditAction = "create" | "change" | "archive" | "delete";
@@ -27,6 +28,9 @@ const COMMITMENT_PEOPLE_MARKERS: ReadonlyArray<{ marker: string; navigation: str
 ];
 const PACK_FILE = "data/synthetic/generated/pack.json";
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+const DAYS_PER_WEEK = 7;
+/** The tables F-034 counts by week; their seed moves by whole weeks so a row stays in the week the pack gave it. */
+const WEEK_SHIFTED_ENTITY_SETS: readonly string[] = ["srih_weeklyactivities", "srih_captureitems", "srih_aisuggestions"];
 const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z)?$/;
 const BIND_SUFFIX = "@odata.bind";
 const RECORD_URI = /^\/[a-z_]+\(([0-9a-f-]{36})\)$/;
@@ -183,13 +187,38 @@ export class RecordStore {
   private readonly faultFixtures: ColumnValues[] = [];
   private readonly unwritableTables = new Set<FailableTable>();
   private readonly seededIds = new Set<string>();
+  private readonly actionReplies = new Map<string, { status: number; body: unknown }>();
+  // F-020 (RS-28e): the security events the log rules raised. Kept outside `snapshot`, so a refused write's event
+  // stays when the change set it was in is put back.
+  private readonly securityEventList: Array<{ rowId: string; ruleId: string; time: string }> = [];
   // One counter serves as row version and as the position in the change feed.
   private sequence = 0;
 
+  private readonly daysFromAnchor: number;
+  // F-034 CR-14: how far the usage tables move, in whole weeks (as days).
+  private readonly weekShiftDays: number;
+  private readonly seededOn: string;
+
   public constructor(seed: MockSeed, simulationNow: Date) {
-    const days = daysFromPackAnchor(simulationNow);
-    const createdOn = simulationNow.toISOString();
-    for (const record of (seed.records ?? []) as SeedRow[]) {
+    this.daysFromAnchor = daysFromPackAnchor(simulationNow);
+    this.weekShiftDays = weekShiftBetween(weekStartOf(new Date(packAnchorMilliseconds())), weekStartOf(simulationNow)) * DAYS_PER_WEEK;
+    this.seededOn = simulationNow.toISOString();
+    this.loadSeedRecords((seed.records ?? []) as SeedRow[]);
+  }
+
+  /**
+   * Test hook (F-015 TS-06): adds seed rows after the start, as the pack's own rows are added, so a test can hold more rows
+   * than the Local pack does (101 records of one role, more than 1,000 links) without a bigger seed. A reset removes them.
+   */
+  public addSeedRecordsForTest(records: readonly SeedRow[]): void {
+    this.loadSeedRecords(records);
+  }
+
+  private loadSeedRecords(records: readonly SeedRow[]): void {
+    const days = this.daysFromAnchor;
+    const weekShiftDays = this.weekShiftDays;
+    const createdOn = this.seededOn;
+    for (const record of records) {
       const form = record.mockSeedForm;
       // The fault fixtures are not records: they are used only when a fault asks for them.
       if (form.faultFixtureId !== undefined) {
@@ -200,8 +229,11 @@ export class RecordStore {
       const markers = [ENTITY_SET_MARKER, TOPICS_MARKER, ...COMMITMENT_PEOPLE_MARKERS.map((one) => one.marker)];
       const columns = Object.fromEntries(Object.entries(form).filter(([name]) => !markers.includes(name)));
       // The store sets every record's owning team, seeded rows included (FR-009, record owner = owning team).
+      // F-034 CR-14 (data-model.md 5.1a): the usage tables move by whole weeks, every other table by whole days. A seeded
+      // `createdon` or `modifiedon` is kept (shifted with the rest); a row without them gets the start time.
+      const rowDays = WEEK_SHIFTED_ENTITY_SETS.includes(entitySet) ? weekShiftDays : days;
       const seeded = this.addRow(entitySet, {
-        statecode: ACTIVE_STATE, _ownerid_value: owningTeamOf(columns), ...rebaseDates(columns, days), createdon: createdOn, modifiedon: createdOn,
+        statecode: ACTIVE_STATE, _ownerid_value: owningTeamOf(columns), createdon: createdOn, modifiedon: createdOn, ...rebaseDates(columns, rowDays),
       });
       this.seededIds.add(seeded.id);
       // F-016: an interaction's topics are many-to-many rows, which a seed row cannot hold as a column, so the seed names
@@ -246,13 +278,38 @@ export class RecordStore {
     const associations = this.associations.map((entry) => ({ ...entry }));
     const sequence = this.sequence;
     return () => {
+      // F-022: the access log is append-only, so an entry written inside the change set (the `refused` entry of a refused
+      // write, RS-39 and RS-41 to RS-44) stays when the change set is put back.
+      const log = this.tables.get(ACCESS_LOG_ENTITY_SET);
       this.tables.clear();
       for (const [name, rows] of tables) this.tables.set(name, rows);
+      if (log) this.tables.set(ACCESS_LOG_ENTITY_SET, log);
       this.deletions.length = lengths.deletions;
       this.auditTrail.length = lengths.auditTrail;
       this.associations.splice(0, this.associations.length, ...associations);
       this.sequence = sequence;
     };
+  }
+
+  /**
+   * F-022 (RS-40): the reply a store action gave to an accepted call, kept by the caller, the action and the LogRequestId, so a
+   * repeat of the same call gets the first reply and writes nothing more. Only an accepted call is kept.
+   */
+  public rememberActionReply(key: string, reply: { status: number; body: unknown }): void {
+    this.actionReplies.set(key, reply);
+  }
+
+  public actionReplyOf(key: string): { status: number; body: unknown } | undefined {
+    return this.actionReplies.get(key);
+  }
+
+  /** F-020 (RS-28e): one security event for a refused write. It holds the row id, the rule id and the time, never a value. */
+  public raiseSecurityEvent(rowId: string, ruleId: string): void {
+    this.securityEventList.push({ rowId, ruleId, time: new Date().toISOString() });
+  }
+
+  public securityEvents(): ReadonlyArray<{ rowId: string; ruleId: string; time: string }> {
+    return this.securityEventList.map((event) => ({ ...event }));
   }
 
   /** F-016 (RS-20): whether the row came from the pack's seed, not from a call to the mock. */

@@ -2,7 +2,10 @@
 // "Overdue" group first and then "Due soon", or as a board of four columns, under the same filters. "Show as table" keeps the
 // order. There is no saved-views menu, quick-view drawer or inline editing; the place for the saved-views menu is kept, empty,
 // so a later feature can fill it without moving the toolbar (FR-022). Nothing is offered that the user's rights do not allow.
+// Owner, 15 Dec 2026: the look of Home and the capture inbox. The view switch and every filter sit in one panel under a header
+// band, and each group of rows is a panel of its own with its name in the band, so the columns of every group line up.
 import { useEffect, useState } from "react";
+import { Icon } from "../../shared/components/Icon";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
@@ -13,6 +16,7 @@ import { EmptyState } from "../../shared/shell/EmptyState";
 import { navigate } from "../../shared/shell/routing";
 import { FilterPills } from "../../shared/theme-components/FilterPills";
 import { Page } from "../../shared/theme-components/Page";
+import { ListExport } from "../migration/ListExport";
 import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
 import type { BoardColumnName, CommitmentPage } from "./commitment-client";
@@ -33,13 +37,20 @@ function Rows({ page }: { page: CommitmentPage }) {
   const overdue = page.rows.filter((row) => row.pinnedGroup === "overdue");
   const dueSoon = page.rows.filter((row) => row.pinnedGroup === "due-soon");
   const rest = page.rows.filter((row) => row.pinnedGroup === null);
+  // The same test PinnedGroups makes: a group is drawn when it holds any commitment.
+  const hasGroups = page.groupTotals.overdue > 0 || page.groupTotals.dueSoon > 0;
   return (
     <>
       <PinnedGroups groups={[
         { id: "overdue", title: "Overdue", count: page.groupTotals.overdue, children: <CommitmentTable rows={overdue} label="Overdue commitments" /> },
         { id: "due-soon", title: "Due soon", count: page.groupTotals.dueSoon, children: <CommitmentTable rows={dueSoon} label="Commitments due soon" /> },
       ]} />
-      {rest.length > 0 && <CommitmentTable rows={rest} label="Commitments" />}
+      {rest.length > 0 && (
+        <section className="pinned-group commitment-other">
+          {hasGroups && <h3 className="pinned-group-heading"><Icon name="commitments" />Other commitments</h3>}
+          <CommitmentTable rows={rest} label="Commitments" />
+        </section>
+      )}
     </>
   );
 }
@@ -99,16 +110,30 @@ export function CommitmentsPage() {
   const hasRemoved = useHasRemoved();
   const showColumn = (column: BoardColumnName) => state.setFilters({ view: undefined, column });
   return (
-    <section data-testid="commitments-page" aria-label="Commitments">
+    <section data-testid="commitments-page" className="commitments-page" aria-label="Commitments">
       <Page
         description="Commitments you can open. Overdue ones come first."
-        actions={mayCreate ? <PrimaryButton label="New commitment" onClick={() => navigate(NEW_COMMITMENT_PATH)} /> : undefined}
-        filters={<FilterPills label="View" value={mode} options={MODES} onChange={(value) => state.setFilters({ view: value === "table" ? undefined : value })} />}
+        actions={(
+          <>
+            {mayCreate && <PrimaryButton label="New commitment" onClick={() => navigate(NEW_COMMITMENT_PATH)} />}
+            <ListExport listId="commitments" />
+          </>
+        )}
       >
-        {/* The place for a saved-views menu (FR-022): kept, and empty. */}
-        <div data-testid="saved-views-slot" className="commitment-saved-views" />
-        {hasRemoved && <InAppLink path={REMOVED_COMMITMENTS_PATH}>See removed commitments</InAppLink>}
-        <CommitmentFilterBar state={state} />
+        <div className="theme-card commitment-controls">
+          <div className="commitment-band">
+            <span className="commitment-band-tile" aria-hidden="true"><Icon name="commitments" /></span>
+            <div className="commitment-band-heading">
+              <p className="commitment-band-area">Commitments</p>
+              <h2 className="commitment-band-title">Find commitments</h2>
+            </div>
+            {/* The place for a saved-views menu (FR-022): kept, and empty. */}
+            <div data-testid="saved-views-slot" className="commitment-saved-views" />
+            {hasRemoved && <InAppLink path={REMOVED_COMMITMENTS_PATH} className="commitment-removed-link">See removed commitments</InAppLink>}
+            <FilterPills label="View" value={mode} options={MODES} onChange={(value) => state.setFilters({ view: value === "table" ? undefined : value })} />
+          </div>
+          <CommitmentFilterBar state={state} />
+        </div>
         {mode === "table"
           ? <ListTable state={state} mayCreate={mayCreate} />
           : <CommitmentBoardView filters={filtersOf(state.view)} onShowAll={showColumn} />}

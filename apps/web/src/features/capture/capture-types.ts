@@ -342,13 +342,18 @@ export interface components {
         LinkInput: {
             person: components["schemas"]["Uuid"];
             role: components["schemas"]["Uuid"];
+            /**
+             * Format: uuid
+             * @description F-015 FR-014. The shown role suggestion this row came from (listRoleSuggestions). Only on updateInteraction of a draft; anywhere else, or for an id that is not a shown pending suggestion of this draft, 400 suggestion_not_shown.
+             */
+            suggestion?: string;
         };
         /** Format: uuid */
         Uuid: string;
         /** @description A message or event id as Outlook gives it to the add-in (letters, digits, =, +, /, _, -). Never a link, path or mailbox. */
         ItemReference: string;
         /** @enum {string} */
-        CaptureSourceType: "email" | "calendar-event" | "note";
+        CaptureSourceType: "email" | "calendar-event" | "note" | "onenote-page";
         /** @enum {string} */
         ReviewMark: "automatic_reply" | "no_known_stakeholder" | "meeting_cancelled" | "source_gone" | "already_recorded_needs_owner" | "note_masked";
         /** @enum {string} */

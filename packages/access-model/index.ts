@@ -8,8 +8,8 @@ export {
   type SettingsProblem, type SettingsRead,
 } from "./settings";
 export { accessOf, rolesOfGroups, type UserAccess } from "./user-access";
-export { canSee, isAnotherUsersRow, linkScopeOf, ownerFieldOf } from "./visibility";
-export { decideAction, isAnotherUsersDraft, refusal, type Decision, type RecordFacts } from "./decide-action";
+export { canSee, isAnotherUsersRow, linkScopeOf, ownerFieldOf, partyColumnsOf } from "./visibility";
+export { decideAction, decideChildWrite, decideReturn, isAnotherUsersDraft, refusal, type Decision, type RecordFacts } from "./decide-action";
 export {
   checkInteractionTypes, INTERACTION_TYPES_KEY, MAX_INTERACTION_TYPES, type InteractionTypesCheck, type InteractionTypesProblem,
 } from "./interaction-types";

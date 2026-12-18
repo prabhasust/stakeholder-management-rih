@@ -37,12 +37,25 @@ resource "google_cloud_run_v2_job" "step" {
   # Stated rather than left to the provider's default, so a provider change cannot turn it off.
   # Terraform therefore never deletes the job: create_jobs = false works only before the job exists,
   # and switching auth_mode follows docs/runbook.md instead (tasks T070).
-  deletion_protection = true
+  # protect_jobs = false is only for tearing everything down (docs/runbook.md, tasks T057).
+  deletion_protection = var.protect_jobs
 
   template {
     task_count = 1
 
     template {
+      # T056: with the egress allow list on, all of the job's traffic goes through the sdd-egress network.
+      dynamic "vpc_access" {
+        for_each = var.enable_egress_allow_list ? [1] : []
+        content {
+          egress = "ALL_TRAFFIC"
+          network_interfaces {
+            network    = google_compute_network.egress[0].id
+            subnetwork = google_compute_subnetwork.egress[0].id
+          }
+        }
+      }
+
       max_retries     = 1
       timeout         = each.value.timeout
       service_account = google_service_account.agent.email
@@ -121,12 +134,24 @@ resource "google_cloud_run_v2_job" "dispatch" {
   location = var.region
   labels   = var.labels
 
-  deletion_protection = true # as for the step jobs (tasks T070)
+  deletion_protection = var.protect_jobs # as for the step jobs (tasks T070)
 
   template {
     task_count = 1
 
     template {
+      # T056: with the egress allow list on, all of the job's traffic goes through the sdd-egress network.
+      dynamic "vpc_access" {
+        for_each = var.enable_egress_allow_list ? [1] : []
+        content {
+          egress = "ALL_TRAFFIC"
+          network_interfaces {
+            network    = google_compute_network.egress[0].id
+            subnetwork = google_compute_subnetwork.egress[0].id
+          }
+        }
+      }
+
       max_retries     = 1
       timeout         = local.dispatch_size.timeout
       service_account = google_service_account.dispatch.email
@@ -174,12 +199,24 @@ resource "google_cloud_run_v2_job" "nightly" {
   location = var.region
   labels   = var.labels
 
-  deletion_protection = true
+  deletion_protection = var.protect_jobs
 
   template {
     task_count = 1
 
     template {
+      # T056: with the egress allow list on, all of the job's traffic goes through the sdd-egress network.
+      dynamic "vpc_access" {
+        for_each = var.enable_egress_allow_list ? [1] : []
+        content {
+          egress = "ALL_TRAFFIC"
+          network_interfaces {
+            network    = google_compute_network.egress[0].id
+            subnetwork = google_compute_subnetwork.egress[0].id
+          }
+        }
+      }
+
       # A failed suite is a result and exits 0, so this retry is only for a fault of the job.
       max_retries     = 1
       timeout         = var.nightly_timeout
@@ -228,12 +265,24 @@ resource "google_cloud_run_v2_job" "coordinate" {
   location = var.region
   labels   = var.labels
 
-  deletion_protection = true
+  deletion_protection = var.protect_jobs
 
   template {
     task_count = 1
 
     template {
+      # T056: with the egress allow list on, all of the job's traffic goes through the sdd-egress network.
+      dynamic "vpc_access" {
+        for_each = var.enable_egress_allow_list ? [1] : []
+        content {
+          egress = "ALL_TRAFFIC"
+          network_interfaces {
+            network    = google_compute_network.egress[0].id
+            subnetwork = google_compute_subnetwork.egress[0].id
+          }
+        }
+      }
+
       # A retry keeps any draft the first attempt wrote.
       max_retries     = 1
       timeout         = var.coordinate_timeout
@@ -305,13 +354,25 @@ resource "google_cloud_run_v2_job" "gate_suite" {
   location = var.region
   labels   = var.labels
 
-  deletion_protection = true
+  deletion_protection = var.protect_jobs
 
   template {
     task_count  = var.gate_suite_shards + 1
     parallelism = var.gate_suite_shards + 1
 
     template {
+      # T056: with the egress allow list on, all of the job's traffic goes through the sdd-egress network.
+      dynamic "vpc_access" {
+        for_each = var.enable_egress_allow_list ? [1] : []
+        content {
+          egress = "ALL_TRAFFIC"
+          network_interfaces {
+            network    = google_compute_network.egress[0].id
+            subnetwork = google_compute_subnetwork.egress[0].id
+          }
+        }
+      }
+
       # A failed test is a result and exits 0, so this retry is only for a fault of the task itself.
       max_retries     = 1
       timeout         = var.gate_suite_timeout

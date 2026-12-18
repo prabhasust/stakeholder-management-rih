@@ -8,8 +8,9 @@
 // order (subject, then id) here, so a page that ends inside such a group still continues exactly where it stopped.
 import type { ListQuery, StoredRecord } from "../../../../connectors/record-store/port";
 import { listRecords, rememberDraftOwners } from "../access/access-reads";
+import { recordMatchesLens } from "../role-lens/lens-match";
 import {
-  TimelineReadFailure, type KindPage, type SortKey, type TimelineEntry, type TimelineEntryKind, type TimelineFilterValues, type TimelineGroup,
+  lensIsSet, TimelineReadFailure, type KindPage, type SortKey, type TimelineEntry, type TimelineEntryKind, type TimelineFilterValues, type TimelineGroup,
   type TimelineKindCall,
 } from "../timeline/entry-kinds";
 import { compareSortKeys, earliestKey, sortKeyOf } from "../timeline/timeline-merge";
@@ -101,18 +102,26 @@ async function peopleOfRows(call: TimelineKindCall, rows: readonly StoredRecord[
   return known;
 }
 
+/** True when rows are dropped after they are read (role, person or lens), so a page may need more reads to fill. */
+const isPostFiltered = (call: TimelineKindCall): boolean => call.filters.role !== undefined || call.filters.person !== undefined || lensIsSet(call.lens);
+
 /**
- * Keeps the interactions that meet the role and person filters over the links the user may open. A role the user cannot
- * see on any link, and a person the user may not open, never count, so a filter cannot tell that they exist (FS-ACC-03).
+ * Keeps the interactions that meet the role and person filters and the role lens over the links the user may open. A role
+ * the user cannot see on any link, and a person the user may not open, never count, so a filter cannot tell that they
+ * exist (FS-ACC-03). The lens is F-015's rule I-LENS-1: the people shown are the links the user may open, and a link with
+ * no role holds none, so the filters and the lens read the same links.
  */
 async function meetingVisiblePeopleFilters(call: TimelineKindCall, rows: readonly StoredRecord[]): Promise<StoredRecord[]> {
   const { role, person } = call.filters;
-  if (role === undefined && person === undefined) return [...rows];
+  const lens = lensIsSet(call.lens) ? call.lens : undefined;
+  if (!isPostFiltered(call)) return [...rows];
   const people = await peopleOfRows(call, rows);
   return rows.filter((row) => {
     const shown = people.get(row.id) ?? [];
+    const links = shown.flatMap((one) => one.roles.map((held) => ({ role: held.id, userMayOpen: true, pendingSuggestion: false })));
     return (role === undefined || shown.some((one) => one.roles.some((held) => held.id === role)))
-      && (person === undefined || shown.some((one) => one.id === person));
+      && (person === undefined || shown.some((one) => one.id === person))
+      && (lens === undefined || recordMatchesLens(links, lens));
   });
 }
 
@@ -141,7 +150,7 @@ async function readChunk(
   let cursor: string | undefined;
   let storeHasMore = true;
   // A role or person filter drops rows after they are read, so it reads full pages and at most 3 of them (T026).
-  const postFiltered = call.filters.role !== undefined || call.filters.person !== undefined;
+  const postFiltered = isPostFiltered(call);
   const mostPages = postFiltered ? MAX_POST_FILTERED_PAGES : MAX_STORE_PAGES;
   /** The found ones that belong on this page or after it, in the block's order. */
   const inOrderAfter = () =>
@@ -204,7 +213,7 @@ async function readGroup(call: TimelineKindCall, group: "upcoming" | "history", 
  * the page (more upcoming than a page, or an instant still open at its end): the two groups are then read.
  */
 async function firstPageInOneRead(call: TimelineKindCall, limit: number): Promise<ReadRows | undefined> {
-  const postFiltered = call.filters.role !== undefined || call.filters.person !== undefined;
+  const postFiltered = isPostFiltered(call);
   if (postFiltered || call.subjectPeople.length > PEOPLE_PER_QUERY) return undefined;
   const days = dayWindowOf(call.filters);
   const from = Math.max(Date.parse(EARLIEST), days.from);
@@ -276,6 +285,7 @@ export const interactionEntryKind: TimelineEntryKind = {
   id: "interaction",
   recordTypes: ["person", "organisation"],
   supportedFilters: ["from", "to", "type", "role", "topic", "person", "owner", "q"],
+  supportsLens: true,
   choices: (call, scanLimit) => interactionChoicesOf(call, scanLimit),
   async page(call, after, limit): Promise<KindPage> {
     const types = await interactionTypesOf(call.reader);

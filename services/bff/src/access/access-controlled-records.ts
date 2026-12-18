@@ -30,7 +30,7 @@ export interface AccessControlledRecords {
   read(table: TableName, id: string, fields?: string[]): Promise<ConnectorResult<StoredRecord>>;
   list(table: TableName, query: ListQuery): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>>;
   /** Keyword search across the business record kinds. */
-  search(keyword: string, options?: SearchOptions): Promise<ConnectorResult<{ hits: SearchHit[]; count: number; nextCursor?: string }>>;
+  search(keyword: string, options?: SearchOptions): Promise<ConnectorResult<{ hits: SearchHit[]; count: number; nextCursor?: string; droppedAHit?: boolean }>>;
   changesSince(table: TableName, changeToken?: string): Promise<ConnectorResult<{ changed: StoredRecord[]; nextChangeToken: string }>>;
   readChangeHistory(table: TableName, id: string): Promise<ConnectorResult<ChangeHistoryEntry[]>>;
   exportRows(table: TableName, query: ListQuery): Promise<ConnectorResult<{ rows: StoredRecord[]; count: number }>>;

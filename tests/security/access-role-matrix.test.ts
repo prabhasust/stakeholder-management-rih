@@ -44,12 +44,22 @@ function recordFor(row: Row, user: SeededHubUserEntry) {
   };
 }
 
+function putVersionUnderParent(world: AccessWorld, row: Row, user: SeededHubUserEntry): string {
+  const shaped = recordFor(row, user);
+  const parentId = world.store.put("position", { ...shaped, status: "approved", approver: row.action === "approve" ? user.hubUserId : OTHER_USER });
+  // `status: "draft"` is an open version, seen by its audience, so the user is in it: the matrix is about the role's right.
+  return world.store.put("position-version", { ...shaped, position: parentId, authors: [row.qualifier === "own-draft" ? user.hubUserId : OTHER_USER], audience: [user.hubUserId] });
+}
+
 async function outcomeOf(world: AccessWorld, row: Row): Promise<{ succeeded: boolean; rows?: number }> {
   const user = userOf.get(row.hubUserId)!;
   const table = tableOf(row.kind);
   const records = world.recordsFor(accessCallerFor(user));
   if (!table) return { succeeded: (await records.decideWithoutRecord(row.action as never, row.kindClass as never)).allowed };
-  const id = world.store.put(table, recordFor(row, user));
+  // F-022 CR-F022-01 H: a version has no owner of its own. Its parent position holds the owner and the named approver, so the
+  // version is stored under a parent shaped for the row: owned by the user for an `own` row, naming the user for an approve row.
+  // Every author is barred from approving, so the own-draft row names the user among the version's authors.
+  const id = table === "position-version" ? putVersionUnderParent(world, row, user) : world.store.put(table, recordFor(row, user));
   const version = "1";
   switch (row.action) {
     case "view": return { succeeded: (await records.read(table, id)).status === "success" };
@@ -89,7 +99,8 @@ describe("T-ACT-02 the role matrix (SC-001)", () => {
   }, 300_000);
 
   it("returns no rows for a refused export, and writes one refused entry (Story 1 scenario 5)", async () => {
-    const row = key.accessExpectations.actionOutcomes.find((candidate) => candidate.action === "export" && candidate.kindClass === "business" && candidate.expected === "refused" && candidate.qualifier === "colleague")!;
+    const row = key.accessExpectations.actionOutcomes.find((candidate) => candidate.action === "export" && candidate.kindClass === "business" && candidate.expected === "refused")!;
+    // F-033 CR-F033-02 E: the engager's export is a blank cell now, so the refused export row has no "colleague" qualifier.
     expect(row).toBeDefined();
     const world = new AccessWorld();
     const result = await outcomeOf(world, row);

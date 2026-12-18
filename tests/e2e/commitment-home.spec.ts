@@ -3,7 +3,7 @@
 // checks what is drawn against it (the numbers against the key are proved by tests/system/commitment-home.test.ts).
 // Written after the screens, so it was not seen to fail first; see the notes.
 import { expect, test, type Page } from "@playwright/test";
-import { resetRecords } from "./framework-support";
+import { resetRecords, showAllHomeEntries } from "./framework-support";
 import { openAs } from "./commitment-support";
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -32,9 +32,10 @@ test("fr_031 the hero line says the week's count, and the card lists the rows ov
   await expect(page.getByTestId("home-hero-line")).toHaveText(words);
 
   expect(summary.dueSoon.length).toBeGreaterThan(0);
-  await expect(card(page).getByRole("listitem")).toHaveCount(summary.dueSoon.length);
+  const entries = await showAllHomeEntries(card(page));
+  await expect(entries).toHaveCount(summary.dueSoon.length);
   for (const [index, row] of summary.dueSoon.entries()) {
-    const item = card(page).getByRole("listitem").nth(index);
+    const item = entries.nth(index);
     await expect(item).toContainText(row.title);
     await expect(item.locator(row.dueState === "overdue" ? ".status-pill-overdue" : ".home-status")).toHaveText(row.dueState === "overdue" ? "Overdue" : "Due soon");
     await expect(item.locator(".kind-chip")).toHaveText("Commitment");
@@ -61,5 +62,6 @@ test("fr_031 a user with no commitment due this week sees no hero part and the e
   await expect(card(page)).toContainText("Commitments due in the next 7 days will appear here.");
   // The sentence says "7 days"; nothing else in the card is a number, and no row is drawn.
   await expect(card(page).getByRole("listitem")).toHaveCount(0);
-  await expect(card(page)).toHaveText("Due soonCommitments due in the next 7 days will appear here.");
+  // The band reads its area, "Commitments", over its title (owner, 15 Dec 2026).
+  await expect(card(page)).toHaveText("CommitmentsDue soonCommitments due in the next 7 days will appear here.");
 });

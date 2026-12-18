@@ -1,5 +1,5 @@
-// The session tick (F-018 FR-009; TS-47): while a capture user is signed in, the app asks for a matching run and then
-// for a retry of waiting attachments, at once and again after each interval. The calendar is only ever read on such a
+// The session tick (F-018 FR-009; TS-47): while a capture user is signed in, the app asks for a matching run, then
+// for a retry of waiting attachments, then (F-020) for the second phase of any confirm still to finish, at once and again after each interval. The calendar is only ever read on such a
 // request, with the user's own token. A tick that fails says nothing: the next one tries again.
 import type { CaptureClient } from "./capture-client";
 
@@ -18,6 +18,8 @@ export function startSessionTick(client: CaptureClient, onOffered: () => void): 
     const run = await client.runMatching().catch(() => undefined);
     if (run !== undefined && run.offered > 0) onOffered();
     await client.retryWaitingAttachments().catch(() => undefined);
+    // F-020 (CR-F020-03 d): after the attachment retries, the second phase of any confirm that did not finish.
+    await client.finishFollowUps().catch(() => undefined);
   }
 
   void client.getSettings()

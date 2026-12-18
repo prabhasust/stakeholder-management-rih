@@ -15,9 +15,18 @@ while the laptop is off. One pass:
    plan says "for each new gate event": a waiting gate is what such an event leaves, and reading
    it from the lease needs no record of which events were seen. This comes before step 5, so a
    draft can start in the same pass.
+4b. With automatic starts on (`auto_start`, phase 6, FR-71) and a total slot free, queue one
+   `start` entry, unless one is still waiting. It starts the coordinator job as the starter (T118),
+   which chooses the features; the entry names none.
+4c. With retries on (`retry`, phase 6, FR-73), queue one `requeue` entry for each held run whose
+   result a retry may clear: `failed` at a step, or `usage-limit` once the reset time the CLI
+   reported has passed (Q19: B). A request marker, created only once, queues each run once. The
+   entry starts the coordinator job, which decides the retry (T120); the dispatcher never moves
+   the lease.
 5. Start queue entries while a slot fits: the highest priority first, then the earliest queued
-   (FR-36). A heavy run needs a heavy slot and a total slot; a light run or a draft needs a total
-   slot. An entry whose run is no longer queued, or whose gate no longer waits, is removed.
+   (FR-36). A heavy run needs a heavy slot and a total slot; a light run, a draft, the starter or a
+   retry check needs a total slot. An entry whose run is no longer queued, whose gate no longer
+   waits, or (for the starter and a retry check) once its setting is off, is removed.
 6. Release the lock.
 """
 from __future__ import annotations
@@ -27,10 +36,13 @@ import json
 from dataclasses import dataclass, field
 
 from sdd_cloud.backends.base import AlreadyExists, GenerationMismatch, NotFound, ObjectStore
-from sdd_cloud.coordinate import waiting_gate
+from sdd_cloud.coordinate import read_json, waiting_gate
 from sdd_cloud.events import publish
-from sdd_cloud.layout import draft_request_key, queue_key, result_key
+from sdd_cloud.intake import INTAKE_PREFIX
+from sdd_cloud.layout import draft_request_key, queue_key, requeue_request_key, result_key
 from sdd_cloud.lease import LeaseMoved, Lease, move_lease, read_lease
+from sdd_cloud.outcome import STATUS_CHECK
+from sdd_cloud.repositories import prefix_overrides
 
 # The step jobs for each class, as terraform/jobs.tf names them (local.step_jobs).
 STEP_JOBS = {"heavy": "sdd-step", "light": "sdd-step-light"}
@@ -42,6 +54,12 @@ LOCK_KEY = "locks/dispatch.json"
 LOCK_SECONDS = 600
 
 QUEUE_PREFIX = "queue/"
+# A start entry names no feature: the starter chooses them (T118). This stands in its place in reports.
+START_ENTRY = "auto-start"
+
+# Phase 6, FR-73: the results a retry may clear. `secret-found`, `stopped` and `merge-conflict` need a
+# person, and an infrastructure fault has Cloud Run's own retry, so none of those is queued again.
+RETRIED_RESULTS = ("failed", "usage-limit")
 
 
 @dataclass
@@ -54,6 +72,10 @@ class DispatchReport:
     removed: list = field(default_factory=list)   # queue entries whose run was no longer queued
     drafts_queued: list = field(default_factory=list)   # (feature, gate)
     drafting: list = field(default_factory=list)        # (feature, gate, execution)
+    starter_queued: bool = False                         # a start entry was queued this pass
+    starting: list = field(default_factory=list)        # executions started as the starter
+    requeues_queued: list = field(default_factory=list)  # (feature, result as status says it)
+    requeuing: list = field(default_factory=list)       # (feature, execution)
     errors: list = field(default_factory=list)
     locked_out: bool = False
 
@@ -63,6 +85,10 @@ class DispatchReport:
         lines = [f"{feature}: started run {run_id} as execution {execution}" for feature, run_id, execution in self.started]
         lines += [f"{feature}: the {gate} gate waits; queued a coordinator draft" for feature, gate in self.drafts_queued]
         lines += [f"{feature}: drafting the {gate} gate as execution {execution}" for feature, gate, execution in self.drafting]
+        lines += [f"{START_ENTRY}: queued the starter"] if self.starter_queued else []
+        lines += [f"{START_ENTRY}: the starter runs as execution {execution}" for execution in self.starting]
+        lines += [f"{feature}: its run ended {result}; queued a retry check" for feature, result in self.requeues_queued]
+        lines += [f"{feature}: checking the retry as execution {execution}" for feature, execution in self.requeuing]
         lines += [f"{feature}: queued, waiting for a free slot" for feature in self.waiting]
         lines += [f"{feature}: lease marked failed ({reason}). Give it back with: sdd-cloud lease break {feature}"
                   for feature, reason in self.failed]
@@ -84,9 +110,11 @@ def enqueue(store: ObjectStore, lease_data: dict) -> str:
 
 
 def dispatch(store: ObjectStore, runner, slots: dict, now: dt.datetime | None = None,
-             jobs: dict = STEP_JOBS, coordinate_features: list | tuple = ()) -> DispatchReport:
+             jobs: dict = STEP_JOBS, coordinate_features: list | tuple = (),
+             auto_start: dict | None = None, retry: dict | None = None) -> DispatchReport:
     """One pass of the dispatcher (steps 1 to 6 of the module docstring). `coordinate_features`
-    are the features open to coordination, as `run` recorded them."""
+    are the features open to coordination, `auto_start` the automatic-start setting and `retry`
+    the retry setting, as `run` recorded them."""
     now = now or dt.datetime.now(dt.timezone.utc)
     report = DispatchReport()
     lock = take_lock(store, now)
@@ -98,10 +126,17 @@ def dispatch(store: ObjectStore, runner, slots: dict, now: dt.datetime | None = 
         in_use = {stage_class: count_running(listed[job]) for stage_class, job in jobs.items()}
         check_running_leases(store, runner, listed, report, now)
         jobs = dict(jobs)
-        if coordinate_features and coordinator_listed(runner, in_use, report):
+        starting = bool(auto_start and auto_start.get("enabled"))
+        retrying = bool(retry and (retry.get("failed") or retry.get("usage_limit")))
+        if (coordinate_features or starting or retrying) and coordinator_listed(runner, in_use, report):
             jobs["coordinate"] = COORDINATE_JOB
-            queue_drafts(store, coordinate_features, report, now)
-        start_queued(store, runner, slots, jobs, in_use, report, now)
+            if coordinate_features:
+                queue_drafts(store, coordinate_features, report, now)
+            if starting:
+                queue_start(store, slots, in_use, report, now)
+            if retrying:
+                queue_requeues(store, retry, report, now)
+        start_queued(store, runner, slots, jobs, in_use, report, now, starting, retry)
     finally:
         release_lock(store, lock)
     return report
@@ -206,14 +241,79 @@ def queue_drafts(store: ObjectStore, features: list | tuple, report: DispatchRep
         report.drafts_queued.append((feature, gate))
 
 
+def queue_start(store: ObjectStore, slots: dict, in_use: dict, report: DispatchReport, now: dt.datetime) -> None:
+    """Step 4b, phase 6, FR-71: one start entry while a total slot is free and none is waiting, so
+    automatic starts never queue beyond the free slots (SC-14)."""
+    if sum(in_use.values()) >= slots["total"]:
+        return
+    if any(entry.get("kind") == "start" for _, _, entry in queue_entries(store)):
+        return
+    run_id = f"start-{compact(iso(now))}"
+    entry = {"kind": "start", "feature": START_ENTRY, "run_id": run_id, "class": "coordinate", "priority": 0,
+             "queued_at": iso(now)}
+    store.put_bytes(queue_key(0, compact(iso(now)), run_id), json.dumps(entry, sort_keys=True).encode())
+    report.starter_queued = True
+
+
+def queue_requeues(store: ObjectStore, retry: dict, report: DispatchReport, now: dt.datetime) -> None:
+    """Step 4c, phase 6, FR-73: one retry check per held run that `retry` sends again. The request
+    marker is created only once, so a run is queued once however many passes see it."""
+    for lease in leases_in(store, "held"):
+        feature, run_id = lease.data["feature"], lease.data["run_id"]
+        result = retry_due(store, lease.data, retry, now)
+        if result is None:
+            continue
+        try:
+            store.create(requeue_request_key(feature, run_id), json.dumps({"queued_at": iso(now)}).encode())
+        except AlreadyExists:
+            continue
+        entry = {"kind": "requeue", "feature": feature, "run_id": run_id, "class": "coordinate",
+                 "priority": lease.data["priority"], "queued_at": iso(now)}
+        store.put_bytes(queue_key(lease.data["priority"], compact(iso(now)), f"{run_id}-requeue"),
+                        json.dumps(entry, sort_keys=True).encode())
+        report.requeues_queued.append((feature, result))
+
+
+def retry_due(store: ObjectStore, lease_data: dict, retry: dict | None, now: dt.datetime) -> str | None:
+    """The held run's result, as `status` says it, if `retry` sends it again now; else None.
+    - A failed step only when `retry.failed` is 1, and never when only the status check after the
+      stage failed: the stage may have finished (T036 finding, as for the job's own stage retry).
+    - A usage limit only when `retry.usage_limit` is on and the reset time the job recorded from the
+      CLI has passed (Q19: B). With none recorded, a person decides (spec Q19's ASSUMPTION).
+    - Never an intake (T125): its retry is the owner's, who sends the intent again."""
+    if not retry or lease_data["state"] != "held" or lease_data["feature"].startswith(INTAKE_PREFIX):
+        return None
+    result = read_json(store, result_key(lease_data["feature"], lease_data["run_id"]))
+    if not result or result["result"] not in RETRIED_RESULTS:
+        return None   # no result means the run was cancelled: a person chose to stop it
+    manifest = read_json(store, f"{result['outputs']}/manifest.json") or {}
+    said = manifest.get("result_text") or result["result"]
+    if result["result"] == "failed":
+        step = manifest.get("detail") or said.removeprefix("failed at ")
+        return said if retry.get("failed") and not step.startswith(STATUS_CHECK) else None
+    resets_at = reset_time(manifest.get("resets_at"))
+    return said if retry.get("usage_limit") and resets_at is not None and resets_at <= now else None
+
+
+def reset_time(text) -> dt.datetime | None:
+    """A usage limit's reset time as the job recorded it: an ISO 8601 time with its time zone. Anything
+    else ("9pm" as the CLI prints it, or a time with no zone) cannot be compared, so it reads as none."""
+    try:
+        when = dt.datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return when if when.tzinfo is not None else None
+
+
 def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: dict, report: DispatchReport,
-                 now: dt.datetime) -> None:
-    """Step 5, spec FR-36. A draft (`kind` coordinate) leaves the lease as it is (FR-49)."""
+                 now: dt.datetime, starting: bool = False, retry: dict | None = None) -> None:
+    """Step 5, spec FR-36. A draft (`kind` coordinate) and a retry check (`kind` requeue) leave the
+    lease as it is (FR-49, FR-73); the starter (`kind` start) has none. `starting` says whether
+    automatic starts are on, and `retry` is the retry setting."""
     for key, generation, entry in queue_entries(store):
-        feature, run_id, stage_class = entry["feature"], entry["run_id"], entry["class"]
-        drafting = entry.get("kind") == "coordinate"
-        lease = read_lease(store, feature)
-        if not still_wanted(store, entry, lease):
+        feature, run_id, stage_class, kind = entry["feature"], entry["run_id"], entry["class"], entry.get("kind")
+        lease = None if kind == "start" else read_lease(store, feature)
+        if not still_wanted(store, entry, lease, starting, retry, now):
             remove_entry(store, key, generation)
             report.removed.append(key)
             continue
@@ -221,18 +321,21 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
             report.waiting.append(feature)
             continue
         job = jobs[stage_class]
-        overrides = {"SDD_RUN_ID": run_id, "SDD_FEATURE": feature, "SDD_JOB_KIND": "step"}
-        if drafting:
-            overrides.update(SDD_JOB_KIND="coordinate", SDD_GATE=entry["gate"])
         try:
-            execution = short_name(runner.run(job, overrides))
+            execution = short_name(runner.run(job, execution_overrides(store, entry)))
         except Exception as error:   # any Cloud Run refusal: keep the entry for the next pass
             report.errors.append(f"{feature}: Cloud Run did not start {job}: {error}")
             return
         in_use[stage_class] += 1
         remove_entry(store, key, generation)
-        if drafting:
+        if kind == "start":
+            report.starting.append(execution)
+            continue
+        if kind == "coordinate":
             report.drafting.append((feature, entry["gate"], execution))
+            continue
+        if kind == "requeue":
+            report.requeuing.append((feature, execution))
             continue
         try:
             move_lease(store, lease, "running", now=iso(now), execution=execution, job=job, attempt=1)
@@ -241,12 +344,32 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
         report.started.append((feature, run_id, execution))
 
 
-def still_wanted(store: ObjectStore, entry: dict, lease: Lease | None) -> bool:
-    """A run is wanted while its lease is still queued; a draft while its gate still waits."""
+def execution_overrides(store: ObjectStore, entry: dict) -> dict:
+    """The environment a queue entry's job reads: its run, its feature and its kind, and the
+    repository's prefix (phase 6, SC-11), so the job opens the store the entry was queued in."""
+    if entry.get("kind") == "start":   # the starter chooses its features (T118)
+        overrides = {"SDD_RUN_ID": entry["run_id"], "SDD_JOB_KIND": "start"}
+    elif entry.get("kind") == "coordinate":
+        overrides = {"SDD_RUN_ID": entry["run_id"], "SDD_FEATURE": entry["feature"], "SDD_JOB_KIND": "coordinate",
+                     "SDD_GATE": entry["gate"]}
+    else:   # a stage, or a retry check (phase 6, FR-73)
+        overrides = {"SDD_RUN_ID": entry["run_id"], "SDD_FEATURE": entry["feature"],
+                     "SDD_JOB_KIND": "requeue" if entry.get("kind") == "requeue" else "step"}
+    return {**overrides, **prefix_overrides(store)}
+
+
+def still_wanted(store: ObjectStore, entry: dict, lease: Lease | None, starting: bool = False,
+                 retry: dict | None = None, now: dt.datetime | None = None) -> bool:
+    """A run is wanted while its lease is still queued; a draft while its gate still waits; the
+    starter while automatic starts are on; a retry check while `retry` still sends its run again."""
+    if entry.get("kind") == "start":
+        return starting
     if lease is None or lease.data["run_id"] != entry["run_id"]:
         return False
     if entry.get("kind") == "coordinate":
         return waiting_gate(store, lease.data) == entry["gate"]
+    if entry.get("kind") == "requeue":
+        return retry_due(store, lease.data, retry, now) is not None
     return lease.data["state"] == "queued"
 
 

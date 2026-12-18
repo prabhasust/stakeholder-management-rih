@@ -87,13 +87,16 @@ export const peopleText = (rows: readonly PersonRow[]) => JSON.stringify(rows.ma
 export const idsText = (ids: readonly string[]) => JSON.stringify([...ids].sort());
 
 /** The people as the doors take them. The form does not save while a row has no role. */
-const peopleOf = (rows: readonly PersonRow[]) => rows.map((row) => ({ person: row.personId, role: row.roleId }));
+// A row that came from a shown suggestion says which one (F-015 FR-014); the form never sends a role source, the backend works it out.
+const peopleOf = (rows: readonly PersonRow[]) => rows.map((row) => ({
+  person: row.personId, role: row.roleId, ...(row.suggestionId === undefined ? {} : { suggestion: row.suggestionId }),
+}));
 
 /**
  * What changed since the page was read, as the change door takes it: only the properties that differ. So a date and time
  * the user did not touch is never sent, and a text field hidden from the user (`masked`) is never named.
  */
-export function changeOf(before: Values, after: Values, masked: readonly string[]): InteractionChange {
+export function changeOf(before: Values, after: Values, masked: readonly string[], rejectedSuggestions: readonly string[] = []): InteractionChange {
   const fields: Record<string, string> = {};
   for (const name of TEXT_FIELDS) if (!masked.includes(name) && after.texts[name] !== before.texts[name]) fields[name] = after.texts[name];
   return {
@@ -102,6 +105,8 @@ export function changeOf(before: Values, after: Values, masked: readonly string[
     ...(after.subject !== before.subject ? { subject: after.subject.trim() } : {}),
     ...(Object.keys(fields).length > 0 ? { fields } : {}),
     ...(peopleText(before.rows) === peopleText(after.rows) ? {} : { people: peopleOf(after.rows) }),
+    // The shown suggestions the user removed, recorded as rejected with the same save (F-015 FR-014).
+    ...(rejectedSuggestions.length === 0 ? {} : { rejectedSuggestions: [...rejectedSuggestions] }),
     // The whole new list, as the door takes it; nothing when the topics are as they were.
     ...(idsText(before.topics) === idsText(after.topics) ? {} : { topics: after.topics }),
     ...sourceChangeOf(before.source, after.source),

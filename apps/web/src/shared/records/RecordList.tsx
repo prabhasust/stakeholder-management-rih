@@ -22,6 +22,13 @@ import { SecondaryButton } from "../components/SecondaryButton";
 import { navigate } from "../shell/routing";
 import { Card } from "../theme-components/Card";
 import { FieldValue, type FieldKind } from "./FieldValue";
+import { RoleLens } from "../role-lens/RoleLens";
+import { RoleLensBusy } from "../role-lens/RoleLensBusy";
+import { RoleLensEmpty } from "../role-lens/RoleLensEmpty";
+import { RoleLensSummary } from "../role-lens/RoleLensSummary";
+import { lensQueryOf, isBusyProblem } from "../role-lens/role-lens-client";
+import { useOptionalRoleLens } from "../role-lens/role-lens-session";
+import { W15_MAY_BE_SHORT } from "../role-lens/role-lens-words";
 import { ListFilterBar, type ListFilter } from "./ListFilterBar";
 import { ListPager, showingWords } from "./ListPager";
 import { ListSearch } from "./ListSearch";
@@ -38,6 +45,9 @@ import { ViewToggle } from "./ViewToggle";
 import "./records.css";
 
 export type { ListFilter };
+
+/** The six record types a role lens applies to (F-015 FR-004); any other list shows no lens. */
+const LENS_TABLES: readonly string[] = ["interaction", "issue", "commitment", "risk", "document", "position"];
 
 export interface ListColumn {
   field: string;
@@ -80,7 +90,7 @@ export interface RecordListProps {
 type Loaded =
   | { status: "loading" }
   | { status: "failed"; forView: string; kind: ProblemKind }
-  | { status: "ready"; forView: string; records: RecordView[]; pageSize: number; nextCursor?: string };
+  | { status: "ready"; forView: string; records: RecordView[]; pageSize: number; nextCursor?: string; lensComplete?: boolean };
 
 const SORT_WORDS: Record<SortOrder, string> = { asc: "ascending", desc: "descending" };
 
@@ -122,15 +132,31 @@ export function RecordList(props: RecordListProps) {
   const filterKey = JSON.stringify(view.filter);
 
   // What makes one view different from another for the backend, plus the page and Try again count.
-  const viewKey = JSON.stringify([table, fieldsKey, view.keyword, filterKey, view.sort, view.includeArchived, view.page, cursor, attempt]);
+  // The lens is part of the view: a new choice asks again from page 1 (the cursor is bound to the lens).
+  const roleLens = useOptionalRoleLens();
+  const lensOn = roleLens !== undefined && LENS_TABLES.includes(table);
+  const lens = lensOn ? lensQueryOf(roleLens.choice) : undefined;
+  const lensKey = JSON.stringify(lens ?? {});
+  const lensSet = lensOn && Object.keys(lens ?? {}).length > 0;
+  const viewKey = JSON.stringify([table, fieldsKey, view.keyword, filterKey, view.sort, view.includeArchived, view.page, cursor, attempt, lensKey]);
+
+  // A new lens choice goes back to page 1, as any change other than paging does (FR-010).
+  const lastLens = useRef(lensKey);
+  useEffect(() => {
+    if (lastLens.current === lensKey) return;
+    lastLens.current = lensKey;
+    if (view.page !== 1) changeView(fromPageOne(view));
+  }, [lensKey, view, changeView]);
 
   // One request per view; a reply to an older view is dropped.
   useEffect(() => {
     let current = true;
     const asked = fieldsKey.split(",");
+    const lensParts = JSON.parse(lensKey) as { internalRole?: string; externalRole?: string };
     const request = view.keyword !== undefined
-      ? client.searchRecords(table, { keyword: view.keyword, fields: asked, cursor })
+      ? client.searchRecords(table, { keyword: view.keyword, fields: asked, cursor, lens: lensParts })
       : client.listRecords(table, {
+        lens: lensParts,
         fields: asked,
         filter: JSON.parse(filterKey) as Record<string, string>,
         sort: view.sort?.field,
@@ -143,7 +169,7 @@ export function RecordList(props: RecordListProps) {
         if (!current) return;
         // The cursor no longer fitted and the client fetched page 1: the view goes back to page 1, which asks again.
         if (startedAgain) changeView(fromPageOne(view));
-        setLastReply({ status: "ready", forView: viewKey, records: onceEach(page.records), pageSize: page.pageSize, nextCursor: page.nextCursor });
+        setLastReply({ status: "ready", forView: viewKey, records: onceEach(page.records), pageSize: page.pageSize, nextCursor: page.nextCursor, lensComplete: page.lensComplete });
       },
       (problem: unknown) => {
         if (!current) return;
@@ -207,6 +233,7 @@ export function RecordList(props: RecordListProps) {
   const { personalViews, readChartRows } = useRecordViews(props, view, changeView);
   const filled = {
     ...slots,
+    roleFilter: slots.roleFilter ?? (lensOn ? <><RoleLens /><RoleLensSummary /></> : undefined),
     personalFilters: slots.personalFilters ?? (personalViews && <PersonalViewsMenu views={personalViews} />),
     charts: slots.charts ?? (personalViews && !searching && (
       <PersonalViewChart views={personalViews} rowsKey={JSON.stringify([table, view.filter, view.includeArchived])} readRows={readChartRows} />
@@ -261,8 +288,12 @@ export function RecordList(props: RecordListProps) {
         onSort={sortBy}
         recordPath={recordPath}
         emptyState={emptyState}
+        lensSet={lensSet}
         onTryAgain={() => setAttempt((count) => count + 1)}
       />
+      {lensSet && loaded.status === "ready" && loaded.records.length > 0 && loaded.lensComplete === false && (
+        <p data-testid="role-lens-may-be-short" className="list-words">{W15_MAY_BE_SHORT}</p>
+      )}
       {loaded.status === "ready" && loaded.records.length > 0 && (
         <ListPager
           words={shown ?? ""}
@@ -315,16 +346,21 @@ interface ListBodyProps {
   onSort: (field: string) => void;
   recordPath: (id: string) => string;
   emptyState: RecordListProps["emptyState"];
+  /** True when a role is chosen on a list the lens applies to: the busy and empty words are the lens's. */
+  lensSet: boolean;
   onTryAgain: () => void;
 }
 
 /** The four states, then the records as a table or as cards. */
-function ListBody({ loaded, view, columns, sort, sortWords, onSort, recordPath, emptyState, onTryAgain }: ListBodyProps) {
+function ListBody({ loaded, view, columns, sort, sortWords, onSort, recordPath, emptyState, lensSet, onTryAgain }: ListBodyProps) {
   if (loaded.status === "loading") return <LoadingState />;
+  // The hub could not filter (503, 429 or no answer): W-10 and Try again, and nothing is shown as filtered (NFR-UX-09).
+  if (loaded.status === "failed" && lensSet && isBusyProblem(new RecordsProblem(loaded.kind))) return <RoleLensBusy onTryAgain={onTryAgain} />;
   if (loaded.status === "failed") {
     const message = problemMessage(loaded.kind, "read");
     return <ErrorState message={message.lines.join(" ")} onTryAgain={message.action === "try_again" ? onTryAgain : undefined} />;
   }
+  if (loaded.records.length === 0 && lensSet) return <RoleLensEmpty />;
   if (loaded.records.length === 0) {
     // An empty result and a match on hidden records only look the same: no count (FR-012).
     const action = emptyState.action;

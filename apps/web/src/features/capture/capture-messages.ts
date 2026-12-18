@@ -35,7 +35,12 @@ export const INBOX_WORDS = {
   emptyWithMatching: "Nothing to confirm. Add notes, or wait for calendar matching.",
   emptyWithoutMatching: "Nothing to confirm. Add notes to start.",
   loadFailed: "The hub could not read your capture inbox.",
+  importOneNote: "Import from OneNote",
   listName: "Items to confirm",
+  /** The small word over the list panel title, as on Home's blocks. */
+  listArea: "Capture",
+  /** The count in the list panel band: "19 items", or "25+ items" while more can be shown. */
+  countWords: (shown: number, more: boolean) => `${shown}${more ? "+" : ""} ${shown === 1 && !more ? "item" : "items"}`,
   more: "Show more",
   back: "Back to the capture inbox",
   chooseOne: "Choose an item to review it.",
@@ -58,6 +63,8 @@ export const SOURCE_WORDS = {
   email: "Original email",
   "calendar-event": "Original meeting",
   note: "Your notes",
+  // F-033 added OneNote pages as a capture source; the link under an AI summary names it like the others.
+  "onenote-page": "Original OneNote page",
 } as const;
 
 export const MARK_WORDS: Record<string, string> = {
@@ -74,6 +81,10 @@ export const NOT_SAVED_REASONS: Record<string, string> = {
 };
 
 export const REVIEW_WORDS = {
+  /** The section titles of the record form (owner, 15 Dec 2026). */
+  sectionDetails: "Details",
+  sectionDiscussed: "What was discussed",
+  sectionAccess: "Who can see it",
   notSaved: "Not saved",
   sourceLinked: "Source remains linked to the saved record",
   sourceChip: "Source",
@@ -167,6 +178,8 @@ export const ITEM_CHANGED = "This item changed. What you entered is kept. Check 
 export function refusalWords(kind: ProblemKind, field: string | undefined, detail: string | undefined): string | undefined {
   if (field === undefined) return undefined;
   if (REFUSALS[field] !== undefined) return REFUSALS[field];
+  // F-020: a refusal of the AI part (values waiting, a value that changed). The hub's sentence names only values the person was shown.
+  if (field === "ai") return detail;
   const saysItself = field === "people" || field === "attachments" || field.startsWith("confirm_rule_");
   return kind === "bad_request" && saysItself ? detail : undefined;
 }

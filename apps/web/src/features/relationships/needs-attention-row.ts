@@ -3,7 +3,7 @@
 // rule: an item without trust facts is not drawn. The hook that registers it when Home is drawn is `use-needs-attention-row.tsx`.
 import { registerHomeCard, type HomeCardItem } from "../../shared/records/home-card-registry";
 import type { TrustFacts } from "../../shared/records/records-client";
-import { reasonWordsOf } from "./attention-words";
+import { homeReasonOf } from "./attention-words";
 import type { RelationshipClient } from "./relationship-client";
 import { NEEDS_ATTENTION_PATH, stakeholderPathOf } from "./relationship-paths";
 
@@ -31,7 +31,7 @@ export async function loadNeedsAttentionItems(client: RelationshipClient): Promi
     title: item.stakeholder.name,
     href: stakeholderPathOf(item.stakeholder),
     sensitivity: item.stakeholder.sensitivity,
-    reasonWords: item.reasons.map(reasonWordsOf),
+    reasonWords: item.reasons.map(homeReasonOf),
     trust: TRUST_OF_A_STAKEHOLDER,
   }));
 }

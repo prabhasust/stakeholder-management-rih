@@ -18,7 +18,7 @@ export interface CaptureRecording {
 
 /** One step in the life of a capture item. Each happens once. */
 export interface CaptureChange<T> {
-  step: "created" | "marked_cancelled" | "confirmed" | "closed" | "dismissed";
+  step: "created" | "marked_cancelled" | "confirmed" | "closed" | "dismissed" | "proposal_claimed" | "proposal_stored" | "proposal_released" | "followups_finished";
   action: "create" | "edit";
   itemId: string;
   scope: string;

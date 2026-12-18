@@ -45,6 +45,8 @@ function clients(view?: InteractionView) {
   } as unknown as RegisterClient;
   const interaction = {
     getInteraction: vi.fn(async () => view),
+    // F-015: a draft's form asks for role suggestions; these tests are about topics, so none are shown.
+    listRoleSuggestions: vi.fn(async () => ({ suggestions: [], more: false })),
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: send,
     getTimeline: vi.fn(),

@@ -17,6 +17,17 @@ export function loadAccessContracts(): RecordStoreContract {
   return loadMergedOpenApiContract(RECORD_STORE_CONTRACT_PATH, ACCESS_OVERLAY_CONTRACT_PATH);
 }
 
+/** F-022's additions: the three position actions and the refusal reasons of a 409 (CR-F022-03). */
+export const POSITION_OVERLAY_CONTRACT_PATH = "specs/022-issues-positions-and-message/contracts/record-store-f022.openapi.yaml";
+
+let refusalReasonsRead: readonly string[] | undefined;
+
+/** The refusal reasons a 409 may carry, read once from `x-srih-refusal-reasons` of F-022's overlay. */
+export function refusalReasons(): readonly string[] {
+  refusalReasonsRead ??= (loadOpenApiContract(POSITION_OVERLAY_CONTRACT_PATH).document as unknown as Record<string, string[]>)["x-srih-refusal-reasons"] ?? [];
+  return refusalReasonsRead;
+}
+
 export type RecordStoreContract = OpenApiContract;
 
 /** Loads the record store contract; the connector refuses to start without it. */

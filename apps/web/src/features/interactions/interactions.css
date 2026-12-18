@@ -192,3 +192,186 @@ a.button-secondary {
   align-items: center;
   text-decoration: none;
 }
+
+/* ----- The Interactions list (owner, 16 Dec 2026): the look of the commitments list ----- */
+.interactions-page .theme-page {
+  gap: var(--space-2);
+}
+
+/* The restore-list links sit at the end of the panel's band, as the commitments page's removed link does. */
+.interaction-restore-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm) var(--space-2);
+  margin: 0 0 0 auto;
+  padding: 0;
+  font-size: var(--component-type-meta-size);
+  list-style: none;
+}
+
+.interaction-controls .interaction-toolbar {
+  margin: 0;
+  padding: var(--space-1) var(--density-pad);
+}
+
+.interaction-controls .filter-chips {
+  padding: 0 var(--density-pad) var(--space-1);
+}
+
+.interaction-search-words {
+  margin: 0;
+  padding: 0 var(--density-pad) var(--space-1);
+  color: var(--color-text);
+  font-size: var(--component-type-meta-size);
+}
+
+/* The table sits flush in its card; the card draws the frame. */
+.interaction-list-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.interaction-list-card .list-table-wrap {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.interaction-table {
+  min-width: calc(var(--space-unit) * 80);
+  table-layout: fixed;
+}
+
+.interaction-col-subject { width: 50%; }
+.interaction-col-type { width: 14%; }
+.interaction-col-when { width: 22%; }
+.interaction-col-status { width: 14%; }
+
+.interaction-table thead th {
+  padding: var(--space-sm) var(--space-1);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  font-size: var(--component-type-label-size);
+}
+
+.interaction-table thead th:first-child,
+.interaction-table tbody th {
+  padding-left: var(--density-pad);
+}
+
+.interaction-table tbody th,
+.interaction-table tbody td {
+  height: auto;
+  padding-block: var(--space-sm);
+  font-size: var(--component-type-meta-size);
+  vertical-align: middle;
+}
+
+.interaction-table .interaction-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.interaction-table .icon-tile {
+  flex: none;
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+}
+
+.interaction-table .icon-tile .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+.interaction-table .interaction-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  min-width: 0;
+  font-size: var(--component-type-body-size);
+  line-height: var(--line-box-small);
+  overflow-wrap: anywhere;
+}
+
+.interaction-when {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+/* "Upcoming" in the brand's tint, with a calendar, so it reads apart from the status. */
+.interaction-upcoming {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: transparent;
+}
+
+.interaction-upcoming .icon {
+  width: var(--size-icon);
+  height: var(--size-icon);
+}
+
+@media (max-width: 767px) {
+  .interaction-restore-links {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+}
+
+/* A phone: each row stacks, its title on one line and its type, date and status under it, so nothing scrolls sideways.
+   The column headings stay for a screen reader, out of sight. */
+@media (max-width: 767px) {
+  .interaction-table,
+  .interaction-table tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .interaction-table colgroup {
+    display: none;
+  }
+
+  .interaction-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .interaction-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-1) var(--density-pad);
+    border-bottom: 1px solid var(--component-card-border);
+  }
+
+  .interaction-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .interaction-table tbody th,
+  .interaction-table tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .interaction-table tbody th {
+    flex-basis: 100%;
+  }
+
+  /* The details line up under the title, past the icon. */
+  .interaction-table tbody td:first-of-type {
+    padding-left: calc(var(--size-target-min) + var(--space-1));
+  }
+}

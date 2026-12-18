@@ -11,9 +11,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { canonicalJson, hashCanonicalJson } from "../../data/synthetic/canonical-json";
 import { layoutDocuments, type LaidDocument } from "../../data/synthetic/document-layout";
+import { loadPhraseBanks } from "../../data/synthetic/local-interactions";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { PUBLIC_SOURCE_KINDS } from "../helpers/public-sources-data";
+import { withoutF022Changes } from "../support/f022-earlier-rows";
+import { withoutF033HiddenField } from "../support/f033-earlier-rows";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, type Row, type SeedRecord } from "../support/register-pack";
 
 const GENERATED = "data/synthetic/generated";
@@ -34,6 +37,91 @@ const EARLIER_ITEMS_DIGEST = "9922cd38e153aa29dce656ef5a4bef61a67b0591c26976886a
 const F027_REPOINTED_ITEM = "PLANT-ACCESS-018";
 const F027_MARKER = " OPINION-MARKER-CON10-014";
 const EARLIER_ITEMS_DIGEST_WITHOUT_F027 = "4c4e0a76fc3e979a314890c7d00ddcf849b9960bbb3f9023ce0501977c52814b";
+/**
+ * F-020, merged with the base after F-037, changes earlier items of its own, accepted by DEC-F020-MERGE-01 (coordinator
+ * under DLG-001, synthetic-data owner role; F-027 precedent):
+ * - it places 25 items in the F-018 capture block: the mails and the meeting of its capture plan cases and their 14
+ *   capture items (F020_PLACED_ITEMS). They are left out by id, so the earlier items keep their order;
+ * - it moves 13 hard cases and 1 trap to sources a seeded engager can capture (its T015 placement), so 14 source items
+ *   gained a phrase (F020_GAINED_PHRASE: 13 hard cases and the trap on the meeting SRC-001) and 14 lost one
+ *   (F020_LOST_PHRASE: 13 hard cases and the trap on SRC-024). The phrase each gained is taken back before the hash.
+ * The digest below is taken from the base pack (F-037 merged, before F-020) the same way, with the phrase each of the 14
+ * lost taken back there, so a lost item is checked byte for byte too, and every other earlier item is unchanged.
+ */
+const F020_PLACED_ITEMS = [
+  "CAP-MAIL-B3", "CAP-MAIL-C38", "CAP-MAIL-C40", "CAP-MAIL-F5", "CAP-MAIL-F6", "CAP-MAIL-F7", "CAP-MAIL-F8", "CAP-MAIL-F10A",
+  "CAP-MAIL-F10B", "CAP-MAIL-F10C", "CAP-CAL-F9",
+  "PACK-CAI-8022", "PACK-CAI-8023", "PACK-CAI-8024", "PACK-CAI-8025", "PACK-CAI-8026", "PACK-CAI-8027", "PACK-CAI-8028",
+  "PACK-CAI-8029", "PACK-CAI-8030", "PACK-CAI-8031", "PACK-CAI-8032", "PACK-CAI-8033", "PACK-CAI-8034", "PACK-CAI-8035",
+];
+const F020_GAINED_PHRASE = [
+  "SRC-001", "SRC-004", "SRC-011", "SRC-023", "SRC-029", "SRC-045", "SRC-050", "SRC-053", "SRC-065", "SRC-072", "SRC-097",
+  "SRC-100", "SRC-113", "SRC-123",
+];
+const F020_LOST_PHRASE = [
+  "SRC-024", "SRC-036", "SRC-037", "SRC-042", "SRC-052", "SRC-056", "SRC-057", "SRC-058", "SRC-073", "SRC-083", "SRC-086",
+  "SRC-088", "SRC-099", "SRC-112",
+];
+const EARLIER_ITEMS_DIGEST_WITHOUT_F027_AND_F020 = "e83f7daf81ea9f7d7c11c98f4a5f2cc2734b3bbaa7bd032b0ebf38de46479328";
+
+type SourceItem = { itemId: string; realInterfaceForm?: Record<string, unknown>; mockSeedForm?: Record<string, unknown> };
+
+/** The item with the last hard-case or trap phrase of its body taken back (the plants append one with a space). */
+function withLastPhraseTakenBack(item: SourceItem): SourceItem {
+  const phrases = [
+    ...Object.values(loadPhraseBanks().hardCases).flat(),
+    ...(JSON.parse(readFileSync("data/synthetic/plants/injection-traps.json", "utf8")) as { traps: string[] }).traps,
+  ];
+  const copy = JSON.parse(JSON.stringify(item)) as SourceItem;
+  for (const form of [copy.realInterfaceForm, copy.mockSeedForm]) {
+    const body = String(form?.body ?? "");
+    const phrase = phrases.find((candidate) => body.endsWith(` ${candidate}`));
+    expect(phrase, `${item.itemId} holds the phrase F-020 placed on it`).toBeDefined();
+    if (form && phrase) form.body = body.slice(0, -(phrase.length + 1));
+  }
+  return copy;
+}
+
+/**
+ * F-033, merged with the base after F-020, changes five earlier items by design, and nothing else among them:
+ * - it replaces the two access plants of the notes and workbooks mocks (T024, CR-F033-06 B and C): PLANT-ACCESS-011 and
+ *   PLANT-ACCESS-012 become a notes page and a workbook naming seeded hub users. They are left out by id;
+ * - it marks the one unverified person and organisation as brought in from ARIA (`srih_source` "aria-extract",
+ *   CR-F033-06 E) and adds its one opinion field to the setting `access.hiddenFields` (CR-F033-01 D;
+ *   tests/support/f033-earlier-rows.ts). Both are taken back before the hash, so those three items are still checked
+ *   byte for byte.
+ * The digest below is taken from the base pack (F-020 merged, before F-033) the same way, with the two plants left out.
+ */
+const F033_REPLACED_PLANTS = ["PLANT-ACCESS-011", "PLANT-ACCESS-012"];
+const F033_MIGRATED_SOURCE = "aria-extract";
+const EARLIER_SOURCE = "synthetic pack";
+// (Its digest before F-022, 32e127fa…, held the 13 rows below as F-015 left them; F-022's digest replaces it.)
+
+/** The item with F-033's two value changes taken back: the earlier source of an unverified row, the setting's own list. */
+function withF033ChangesTakenBack(item: SourceItem): SourceItem {
+  const copy = JSON.parse(JSON.stringify(item)) as SourceItem;
+  for (const key of ["realInterfaceForm", "mockSeedForm"] as const) {
+    const form = withoutF033HiddenField(copy[key]);
+    if (form?.srih_verified === false && form.srih_source === F033_MIGRATED_SOURCE) form.srih_source = EARLIER_SOURCE;
+    copy[key] = form;
+  }
+  return copy;
+}
+
+/**
+ * F-022, merged with the base after F-015, changes the type and status of the six placeholder positions PACK-POS-001 to 006
+ * and nothing else (pr feedback 4, ruling 1; the seven versions PACK-PVR-001 to 007 are as they were). The digest below is
+ * the one the earlier items give with those two columns of those six rows taken back; it was recomputed at pr feedback 4
+ * because the versions are no longer taken back.
+ */
+const EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_F033_AND_F022 = "8d3603a315fa2a613527ae87856513c9edc56911bf6b016de0f4bbd28195f5a2";
+
+/** The item with F-022's changed columns taken back from both forms. */
+function withF022ChangesTakenBack(item: SourceItem): SourceItem {
+  const copy = JSON.parse(JSON.stringify(item)) as SourceItem;
+  for (const key of ["realInterfaceForm", "mockSeedForm"] as const) copy[key] = withoutF022Changes(copy[key]);
+  return copy;
+}
 
 const UPLOAD_CASES = [
   "UPL-DOCX-OK", "UPL-XLSX-OK", "UPL-PPTX-OK", "UPL-PDF-OK", "UPL-TXT-OK", "UPL-EXACT-4MB", "UPL-OVER-4MB", "UPL-EMPTY",
@@ -287,16 +375,28 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
   });
 
   it("syn_chk_02 every earlier pack item is as it was, in order: 2,071 items and their hashes", () => {
-    const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: Array<{ itemId: string }> };
+    const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: SourceItem[] };
     expect(pack.items.length).toBeGreaterThan(EARLIER_ITEM_COUNT);
-    const earlier = pack.items.slice(0, EARLIER_ITEM_COUNT);
+    // DEC-F020-MERGE-01: the 25 items F-020 places among the earlier ones are left out by id, each of them present.
+    for (const itemId of F020_PLACED_ITEMS) expect(pack.items.some((item) => item.itemId === itemId), itemId).toBe(true);
+    const earlier = pack.items.filter((item) => !F020_PLACED_ITEMS.includes(item.itemId)).slice(0, EARLIER_ITEM_COUNT);
+    // F-033 replaces two earlier plants: each is still in its place among the earlier items, and is left out by id.
+    for (const itemId of F033_REPLACED_PLANTS) expect(earlier.some((item) => item.itemId === itemId), itemId).toBe(true);
+    for (const itemId of [...F020_GAINED_PHRASE, ...F020_LOST_PHRASE]) expect(earlier.some((item) => item.itemId === itemId), itemId).toBe(true);
     // The re-pointed item keeps its place; only its viewers changed (F-027).
     expect(earlier.some((item) => item.itemId === F027_REPOINTED_ITEM)).toBe(true);
     const withoutF027 = earlier
       .filter((item) => item.itemId !== F027_REPOINTED_ITEM)
-      .map((item) => JSON.parse(JSON.stringify(item).replaceAll(F027_MARKER, "")) as { itemId: string });
-    const lines = withoutF027.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
-    expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027);
+      .map((item) => JSON.parse(JSON.stringify(item).replaceAll(F027_MARKER, "")) as SourceItem);
+    // DEC-F020-MERGE-01: the phrase F-020 moved onto each of the 14 sources is taken back; the 14 it moved off are
+    // compared as they are, against the base digest with their phrase taken back.
+    const withoutF020 = withoutF027.map((item) => (F020_GAINED_PHRASE.includes(item.itemId) ? withLastPhraseTakenBack(item) : item));
+    const withoutF033 = withoutF020.filter((item) => !F033_REPLACED_PLANTS.includes(item.itemId)).map(withF033ChangesTakenBack);
+    // F-022 (pack 2.31.0, T086): the type and status it changes on F-014's six placeholder positions (no version is changed);
+    // those two columns are taken back (tests/support/f022-earlier-rows.ts); every other column of those rows is still hashed.
+    const withoutF022 = withoutF033.map(withF022ChangesTakenBack);
+    const lines = withoutF022.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
+    expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_F033_AND_F022);
   });
 
   it("syn_chk_11 the pack stays within the schema item limit and the Local pack counts reconcile (npm run reconcile)", () => {
@@ -316,9 +416,16 @@ describe("TS-31 safety and the writing audit (FR-030; SYN-SAF-01, SYN-SAF-06, SY
   // F-037, merged with the base after F-024, appends its public-feed and consultation items after F-024's. They are not
   // F-024's new items: they carry the simulation-domain addresses of F-037's officials, and F-037's own tests check them
   // (public-sources-privacy, public-sources-content). So F-024's new items are the ones after the base's, without them.
+  // F-020, merged with the base after F-037, appends its AI capture items last. They are capture items, which F-024 never
+  // makes; they carry the simulation-domain addresses of the mail they were captured from, and F-020's own tests check
+  // them (ai-capture-pack-safety). So they are left out the same way.
+  // F-033, merged with the base after F-020, appends its notes pages and workbooks last. F-024 never makes either; the S&E
+  // master spreadsheet and the earlier export workbook hold simulation-domain work emails by design (F-033 data-model.md,
+  // `se-contacts` "Work email"), and F-033's own tests check them (migration-pack-safety). So they are left out too.
+  const F033_KINDS = ["notes-page", "workbook"];
   const newItems = () => (JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: Array<{ itemId: string; kind: string }>; syntheticPersons: never[] })
     .items.slice(EARLIER_ITEM_COUNT)
-    .filter((item) => !(PUBLIC_SOURCE_KINDS as readonly string[]).includes(item.kind));
+    .filter((item) => !(PUBLIC_SOURCE_KINDS as readonly string[]).includes(item.kind) && item.kind !== "capture-item" && !F033_KINDS.includes(item.kind));
 
   it("fr_030 every new item is marked simulated, safe, free of addresses and barred identifiers", () => {
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { syntheticPersons: never[] };

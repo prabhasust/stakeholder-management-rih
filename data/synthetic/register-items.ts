@@ -244,7 +244,8 @@ function build(people: readonly RecordPerson[], inputs: RegisterInputs): Built {
       ...(organisation.parentNumber !== undefined ? { _parentaccountid_value: hubRowId("organisation", organisation.parentNumber) } : {}),
       _srih_group_value: plan.referenceValues.retiredStakeholderGroup.heldBy === organisation.referenceName ? RETIRED_GROUP_ID : STAKEHOLDER_GROUP_ID,
       srih_organisationtype: typeOf(organisation), srih_status: categoryIdOf.get("status|Current"),
-      srih_nextreviewdate: "2027-06-01", srih_source: "synthetic pack",
+      // F-033 (CR-F033-06 E): the organisation the plan leaves unverified is the one a migration brought in from ARIA.
+      srih_nextreviewdate: "2027-06-01", srih_source: plan.unverified.organisations.includes(organisation.referenceName) ? "aria-extract" : "synthetic pack",
       srih_verified: !plan.unverified.organisations.includes(organisation.referenceName),
       ...(renamed ? { srih_earliername: organisation.referenceName, srih_namechangedon: isoDate(plan.rename.daysBeforeT) } : {}),
       _srih_responsibleperson_value: responsible.hubUserId,
@@ -267,7 +268,8 @@ function build(people: readonly RecordPerson[], inputs: RegisterInputs): Built {
       firstname: given, lastname: family, fullname: person.cast.inventedName,
       _parentcustomerid_value: hubRowId("organisation", person.unitNumber), jobtitle: `${person.cast.position}${canary}`,
       srih_branch: person.cast.unit, emailaddress1: workEmailOf(person.cast.inventedName),
-      srih_persontype: "external", srih_personstatus: status, srih_source: "synthetic pack",
+      // F-033 (CR-F033-06 E): likewise the unverified person is a migrated one.
+      srih_persontype: "external", srih_personstatus: status, srih_source: plan.unverified.people.includes(person.cast.personId) ? "aria-extract" : "synthetic pack",
       srih_verified: !plan.unverified.people.includes(person.cast.personId), _srih_responsibleperson_value: responsible.hubUserId,
     }, placed(person.placement, responsible, person.number - FIRST + 1), "general-personal");
     if (plan.archived.people.includes(person.cast.personId)) {

@@ -202,7 +202,7 @@ components:
             [Confirm] in sandbox that the real agent can cite this many.
           items: { $ref: '#/components/schemas/CitationEntity' }
         suggestedActions: { type: object, description: 'Dropped, never acted on', x-data-class: restricted }
-        attachments: { type: array, description: 'Dropped, never acted on', x-data-class: restricted }
+        attachments: { type: array, items: { type: object }, description: 'Dropped, never acted on', x-data-class: restricted }
     CitationEntity:
       type: object
       required: ['@type']

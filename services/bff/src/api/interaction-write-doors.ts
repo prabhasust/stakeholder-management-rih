@@ -24,16 +24,22 @@ import { withChangeLogged, withQuestionLogged } from "../access/access-logging-s
 import { factsOf, storeTableOf } from "../access/record-facts";
 import { newInteractionWrites, sourceFieldsOf, writesHiddenText } from "../interactions/confirmed-write";
 import { idFromKey, noteSent, wasSent, type Send } from "./interaction-retries";
-import { createFailureResult } from "../../../../connectors/shared/result";
+import { createFailureResult, type ConnectorResult } from "../../../../connectors/shared/result";
+import { confirmedEntryWrites, planEntrySets, writeSetsOneByOne } from "../activity/interaction-entries";
 import { isRemoval, removalFacts, REMOVAL_FIELDS, type Removal } from "../interactions/removal";
 import { interactionChangeOf, interactionCreateOf, proposedAccessOf, type InteractionInput, type PersonOnInteraction } from "../interactions/interaction-write-input";
 import { isRemoved } from "../interactions/interaction-view";
 import type { RegisterReader } from "../register/register-reads";
 import { checkSource } from "../interactions/source-view";
-import { confirmRuleProblem, linkedRowsOf, peopleProblem, topicsProblem, typeProblem, type LinkedPair } from "./interaction-references";
+import { SettingsUnavailable, shownRoleSuggestions } from "../role-lens/role-suggestions";
+import { lostOutcomesOf, suggestionPlanOf } from "../role-lens/suggestion-outcomes";
+import { writeOutcomes } from "../capture/ai/ai-suggestion-log";
+import { TimelineReadFailure } from "../timeline/entry-kinds";
+import { CONFIRM_RULE_SENTENCES } from "../interactions/confirm-rules";
+import { confirmRuleProblem, linkedRowsOf, peopleProblem, problemOfInteractionWrite, topicsProblem, typeProblem, type LinkedPair } from "./interaction-references";
 import type { InteractionDoorCall } from "./interaction-doors";
 import type { RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
-import { keyOf, once, problem, problemOfWrite, readyReader, refused, refusedAndLogged, unavailable, versionOf } from "./register-write-doors";
+import { clock, keyOf, once, problem, problemOfWrite, readyReader, refused, refusedAndLogged, unavailable, versionOf } from "./register-write-doors";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The most writes one change set holds (record store contract). */
@@ -61,6 +67,16 @@ const refusedPeopleWith = (detail: string): RegisterDoorOutcome => ({ kind: "pro
  * access log (CR-F016-09 condition 2).
  */
 export async function hiddenLinkProblem(reader: RegisterReader, id: string): Promise<RegisterDoorOutcome | undefined> {
+  const asked = await hiddenLinksAsked(reader, id);
+  if ("kind" in asked) return asked;
+  return asked.hidden ? refusedPeopleWith(HIDDEN_PEOPLE) : undefined;
+}
+
+/**
+ * The one question to the store about links the user may not read (logged once): whether there are any, and whether one of them has
+ * no role (F-015 CR-F015-03 B). The answer is two yes or no values; no name, id or count of a hidden link comes back.
+ */
+async function hiddenLinksAsked(reader: RegisterReader, id: string): Promise<{ hidden: boolean; hiddenWithoutRole: boolean } | RegisterDoorOutcome> {
   const { store } = reader.request;
   if (store.hasHiddenLinks === undefined) return unavailable;
   const asked = await withQuestionLogged(reader.request, {
@@ -68,7 +84,7 @@ export async function hiddenLinkProblem(reader: RegisterReader, id: string): Pro
     ask: () => store.hasHiddenLinks!(id),
   });
   if (asked.status === "failure") return problemOfWrite(reader, asked);
-  return asked.value.hidden ? refusedPeopleWith(HIDDEN_PEOPLE) : undefined;
+  return asked.value;
 }
 
 /** The version an interaction is at now, read as the user; the reply to a change. Unknown if it cannot be read back. */
@@ -82,32 +98,39 @@ async function versionNow(reader: RegisterReader, id: string): Promise<{ version
  * 60), so it is sent as the single create or update it is.
  */
 async function applyLogged(
-  reader: RegisterReader, operation: string, writes: ChangeSetWrite[],
+  reader: RegisterReader, operation: string, writes: ChangeSetWrite[], entrySets: readonly ChangeSetWrite[][] = [],
 ): Promise<{ id: string } | RegisterDoorOutcome> {
   if (writes.length > MOST_WRITES) return refusedPeopleWith(TOO_MANY_CHANGES);
   const storeTable = storeTableOf("interaction");
   const [first] = writes;
+  // F-035 (CR-F035-03 C): the activity entries that did not fit beside the change are written first, each set alone, and the
+  // change itself last, so no entry is listed before the interaction is confirmed. All of it is one logged change.
+  const withEntrySets = <T>(call: () => Promise<ConnectorResult<T>>) => entrySets.length === 0 ? call : async (): Promise<ConnectorResult<T>> =>
+    await writeSetsOneByOne((set) => reader.applyChangeSet(set), entrySets) ?? call();
+  // The type the interaction write sends, if any: a store refusal of a retired type is answered as one (F-034 FR-026).
+  const sent = first.action === "create" ? first.fields : first.action === "update" ? first.changes : {};
+  const typeCode = typeof sent.interactionType === "string" ? sent.interactionType : undefined;
   if (writes.length === 1 && first.action === "create") {
     const created = await withChangeLogged(reader.request, {
       operation, action: "create", storeTable, id: undefined,
       call: () => reader.request.store.createRecord(first.table, first.fields, first.id), newIdOf: (made) => made.id,
     });
-    return created.status === "success" ? { id: created.value.id } : problemOfWrite(reader, created);
+    return created.status === "success" ? { id: created.value.id } : problemOfInteractionWrite(reader, created, typeCode);
   }
   if (writes.length === 1 && first.action === "update") {
     const changed = await withChangeLogged(reader.request, {
-      operation, action: "edit", storeTable, id: first.id, call: () => reader.request.store.updateRecord(first.table, first.id, first.version, first.changes),
+      operation, action: "edit", storeTable, id: first.id, call: withEntrySets(() => reader.request.store.updateRecord(first.table, first.id, first.version, first.changes)),
     });
-    return changed.status === "success" ? { id: first.id } : problemOfWrite(reader, changed);
+    return changed.status === "success" ? { id: first.id } : problemOfInteractionWrite(reader, changed, typeCode);
   }
   // The interaction is the first write of every change set; a create names it once the store has made it.
   const interactionId = "id" in first ? first.id : undefined;
   const isCreate = first.action === "create";
   const written = await withChangeLogged(reader.request, {
     operation, action: isCreate ? "create" : "edit", storeTable, id: isCreate ? undefined : interactionId,
-    call: () => reader.applyChangeSet(writes), newIdOf: isCreate ? () => interactionId! : undefined,
+    call: withEntrySets(() => reader.applyChangeSet(writes)), newIdOf: isCreate ? () => interactionId! : undefined,
   });
-  return written.status === "success" ? { id: interactionId! } : problemOfWrite(reader, written);
+  return written.status === "success" ? { id: interactionId! } : problemOfInteractionWrite(reader, written, typeCode);
 }
 
 /** POST /interactions. */
@@ -305,9 +328,35 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
       ?? await sourceProblem(services, call, input.value.source);
     if (refusedReference) return refusedReference;
 
+    // F-015 FR-014: the role suggestions the form showed are decided with this save, and their outcomes go in the same change set.
+    const token = services.access.storeTokenFor(call.claims);
+    if (token === undefined) return unavailable;
+    const plan = await suggestionPlanOf(services, call, reader, token, id, stored, input.value, (await reader.user()).hubUserId, clock(services));
+    // A save sent again after its reply was lost finds its suggestions already decided, so the plan refuses them. The hub cannot tell
+    // that from a wrong request, so after an earlier send it says what it says for a moved version: it could not confirm.
+    if ("kind" in plan) {
+      if (!(wasSent(services, send) && plan.kind === "problem" && plan.problem.kind === "bad_request")) return plan;
+      // The links may have been saved while the outcomes were not: the same body finishes them, and the reply is still the lost-reply one.
+      const current = await currentLinksOf(reader, id);
+      if (current !== undefined && services.access.aiLogWriter !== undefined) {
+        const lost = await lostOutcomesOf(reader, id, input.value, current.map(pairOfLink), (await reader.user()).hubUserId, clock(services));
+        if (lost.length > 0) await writeOutcomes(services.access, reader.request.caller.requestId, lost);
+      }
+      return problem("outcome_unknown");
+    }
+
     // A new date moves every link of the interaction with it (data-model: a link's date is the interaction's).
     const writes = await changedLinkWrites(reader, id, stored, input.value);
     if ("kind" in writes) return writes;
+    // A new link is `ai-confirmed` only when a kept row took the suggested role; the body never says so (I-SUG-3).
+    for (const write of writes) {
+      if (write.action === "create" && write.table === "link" && plan.confirmedPairs.has(`${String(write.fields.person)} ${String(write.fields.role)}`)) {
+        write.fields.roleSource = "ai-confirmed";
+      }
+    }
+    // The outcomes are not in this change set: only the log writer writes the log (RS-28a), so they follow the links. Without a
+    // writer nothing is saved (fail closed).
+    if (plan.outcomes.length > 0 && services.access.aiLogWriter === undefined) return unavailable;
     if (topics !== undefined) writes.push(...topicWrites(id, heldTopics, topics));
     // The interaction's own row goes first, on the version the form read: a stale version stops the whole change set.
     writes.unshift({ action: "update", table: "interaction", id, version, changes: rowChangesOf(input.value) });
@@ -318,16 +367,49 @@ export async function updateInteractionDoor(services: RegisterDoorServices, call
     // After an earlier send of this change, a moved version may be our own work: the hub says it cannot tell, and never
     // that someone else changed it.
     if ("kind" in applied) return sentBefore && applied.kind === "problem" && applied.problem.kind === "conflict" ? problem("outcome_unknown") : applied;
+    // The links are saved; now the writer records what the user decided about each suggestion, all or none. If that fails the
+    // links stand and the hub says it could not confirm the outcome, as it does for a lost reply; it never says the save failed.
+    if (plan.outcomes.length > 0) {
+      const recorded = await writeOutcomes(services.access, reader.request.caller.requestId, plan.outcomes);
+      if (recorded === "no_writer" || recorded.status === "failure") return problem("outcome_unknown");
+    }
     const now = await versionNow(reader, id);
     return "version" in now ? { kind: "ok", body: { id, version: now.version } } : now;
   });
 }
 
-/** The confirm rule over the interaction's stored links, as a draft is about to be confirmed. */
-async function storedLinksProblem(reader: RegisterReader, id: string, typeCode: string): Promise<RegisterDoorOutcome | undefined> {
+/**
+ * The confirm rule over the interaction's stored links, as a draft is about to be confirmed (F-016 FR-021; F-015 FR-011, FR-012;
+ * data-model section 6). Checked in this order, each refusal one fixed sentence that names, counts and identifies nobody:
+ *   C1 a person with no role: a link the user can see with none, a role suggestion the form would show (the owner has not decided it),
+ *      or a link the user cannot see with none (answered yes or no by the store). All three give the one sentence, word for word, so
+ *      the sentence does not tell the owner that a hidden person exists;
+ *   then any other link the user cannot see: F-016's own sentence (the owner cannot judge what they cannot see);
+ *   C2 and C3 an internal person and an external one (unless the type is internal only).
+ * The settings are read only when a pending suggestion exists (W3), so a draft with none makes no settings read.
+ */
+async function confirmProblem(
+  services: RegisterDoorServices, call: InteractionWriteCall, reader: RegisterReader, id: string, typeCode: string,
+): Promise<RegisterDoorOutcome | undefined> {
+  const asked = await hiddenLinksAsked(reader, id);
+  if ("kind" in asked) return asked;
   const current = await currentLinksOf(reader, id);
   if (current === undefined) return problem("unavailable");
   const links = current.map(pairOfLink);
+  const roleMissing = refusedPeopleWith(CONFIRM_RULE_SENTENCES.confirm_rule_role_missing);
+  if (links.some((link) => link.role === null) || asked.hiddenWithoutRole) return roleMissing;
+
+  const token = services.access.storeTokenFor(call.claims);
+  if (token === undefined) return unavailable;
+  try {
+    if ((await shownRoleSuggestions(services, call, reader, token, id)).rows.length > 0) return roleMissing;
+  } catch (error) {
+    if (error instanceof SettingsUnavailable) return unavailable;
+    if (error instanceof TimelineReadFailure) return problemOfWrite(reader, error.failure);
+    throw error;
+  }
+  if (asked.hidden) return refusedPeopleWith(HIDDEN_PEOPLE);
+
   const rows = await linkedRowsOf(reader, links);
   return "kind" in rows ? rows : confirmRuleProblem(reader, rows.roles, links, typeCode);
 }
@@ -367,11 +449,20 @@ export async function confirmInteractionDoor(services: RegisterDoorServices, cal
       // Confirmed by an earlier send of this key whose reply was lost.
       return wasSent(services, send) ? { kind: "ok", body: { id, version: String(stored.version) } } : refused("status");
     }
-    const broken = await hiddenLinkProblem(reader, id) ?? await storedLinksProblem(reader, id, String(stored.interactionType));
+    const broken = await confirmProblem(services, call, reader, id, String(stored.interactionType));
     if (broken) return broken;
 
+    // F-035 (CR-F035-03 C): one `interaction-confirmed` entry per linked person and per distinct organisation. The id of each
+    // comes from the change (the interaction and the version it is confirmed from), so a second call writes nothing twice.
+    const links = await currentLinksOf(reader, id);
+    if (links === undefined) return unavailable;
+    const entryWrites = await confirmedEntryWrites(reader, id, version, links.map((link) => String(link.person)), (services.now ?? (() => new Date()))());
+    if ("failure" in entryWrites) return problemOfWrite(reader, entryWrites.failure);
+    const confirmWrite: ChangeSetWrite = { action: "update", table: "interaction", id, version, changes: { status: "confirmed" } };
+    const planned = planEntrySets(entryWrites.entries, 1);
+
     noteSent(services, send);
-    const applied = await applyLogged(reader, "confirmInteraction", [{ action: "update", table: "interaction", id, version, changes: { status: "confirmed" } }]);
+    const applied = await applyLogged(reader, "confirmInteraction", [confirmWrite, ...planned.beside], planned.before);
     if ("kind" in applied) return applied;
     const now = await versionNow(reader, id);
     return "version" in now ? { kind: "ok", body: { id, version: now.version } } : now;

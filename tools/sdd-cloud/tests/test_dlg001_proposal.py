@@ -38,8 +38,17 @@ def records(tmp_path_factory) -> tuple[dict, str]:
     return yaml.safe_load((REPO_ROOT / RECORD).read_text()), (folder / RECORD).read_text()
 
 
-def test_fr50_the_dlg001_patch_applies_to_this_branch_or_is_already_applied():
-    assert patch_applies() or patch_applies("--reverse")
+def on_the_base() -> bool:
+    """Whether the base has this proposal: the record has the two fields the patch adds. The owner
+    applied it on 10 Dec 2026 (9b0cd8284c), then changed the same lines (the expiry, on 16 Dec), so
+    the patch text matches the record neither forward nor in reverse. The `records` fixture then
+    reads the real record, as T104's proposal tests do (T109)."""
+    record = yaml.safe_load((REPO_ROOT / RECORD).read_text())
+    return "cloud_job_approvals" in record and "sdd_cloud" in record
+
+
+def test_fr50_the_dlg001_patch_applies_to_this_branch_or_is_on_the_base():
+    assert on_the_base() or patch_applies() or patch_applies("--reverse")
 
 
 def test_fr50_the_patched_record_keeps_every_field_code_reads(records):

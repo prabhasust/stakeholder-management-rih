@@ -35,6 +35,7 @@ paths:
   /api/v1/relationships/{kind}/{id}/assessments:
     get:
       operationId: getStakeholderAssessments
+      x-srih-role-lens: no-six-type-records
       summary: A stakeholder's relationship status, latest assessment, history and trend (FR-017, FR-007)
       description: >
         For a column-profile holder: relationshipStatus (not-assessed when none), the latest assessment, the history
@@ -145,6 +146,7 @@ paths:
   /api/v1/relationships/priority:
     get:
       operationId: listPriority
+      x-srih-role-lens: no-six-type-records
       summary: One page of the priority list - assessed stakeholders the user may open, highest priority first (FR-011)
       description: >
         Order: the weighted sum of the four scores of each stakeholder's latest assessment with the weights in force
@@ -183,6 +185,7 @@ paths:
   /api/v1/relationships/priority/map:
     get:
       operationId: getPriorityMap
+      x-srih-role-lens: no-six-type-records
       summary: The map - power against interest, one point per place, sized by urgency (FR-012)
       description: >
         Same stakeholders and filters as listPriority (power and interest excepted). One point per (power, interest)
@@ -214,6 +217,7 @@ paths:
   /api/v1/relationships/heat-map:
     get:
       operationId: getHeatMap
+      x-srih-role-lens: no-six-type-records
       summary: The heat map - organisations by relationship status, counting people (FR-013)
       description: >
         One row per organisation the user may open that has at least one person the user may open whose current
@@ -245,6 +249,7 @@ paths:
   /api/v1/relationships/heat-map/cell:
     get:
       operationId: listHeatMapCell
+      x-srih-role-lens: no-six-type-records
       summary: The people one heat-map cell counts (FR-013 "choosing a cell lists the people it counts")
       description: >
         organisation and column are required; the filters are getHeatMap's. People in name order, then id. total
@@ -277,6 +282,7 @@ paths:
   /api/v1/relationships/needs-attention:
     get:
       operationId: listNeedsAttention
+      x-srih-role-lens: no-six-type-records
       summary: Stakeholders the user may open who need attention, those the user owns first (FR-014 to FR-016)
       description: >
         A stakeholder needs attention when its relationship status is in relationships.attentionStatuses (column-profile
@@ -309,6 +315,7 @@ paths:
   /api/v1/relationships/settings:
     get:
       operationId: getRelationshipSettings
+      x-srih-role-lens: no-six-type-records
       summary: The priority weights, attention statuses and stale days, with their versions (FR-010, FR-014)
       description: >
         Readable by every role with view on configuration (F-006). Each setting and its version is null when its row is

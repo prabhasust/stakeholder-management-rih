@@ -126,7 +126,8 @@ describe("TS-F009-GEN-02 the build is repeatable (FR-023, SYN-SEED-05)", () => {
     const text = (value: unknown) => `${canonicalJson(value)}\n`;
     expect(text(first.changeRecords)).toBe(readFileSync(CHANGES_PATH, "utf8"));
     expect(text(first.answerKey)).toBe(readFileSync(ANSWER_KEY_PATH, "utf8"));
-  });
+    // This test runs the first full pack build of the file, which takes about 6 s, so it gets a longer limit than the 5 s default.
+  }, 30_000);
 });
 
 describe("TS-F009-GEN-03 the answer key (FR-021, SYN-KEY-01, SYN-KEY-04, SYN-KEY-06)", () => {

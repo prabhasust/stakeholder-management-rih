@@ -38,6 +38,8 @@ function clients(overrides: { send?: ReturnType<typeof vi.fn>; view?: Interactio
   } as unknown as RegisterClient;
   const interaction = {
     getInteraction: vi.fn(async () => overrides.view),
+    // F-015: a draft's form asks for role suggestions; these tests are about the form's other behaviour, so none are shown.
+    listRoleSuggestions: vi.fn(async () => ({ suggestions: [], more: false })),
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: send,
     getTimeline: vi.fn(),

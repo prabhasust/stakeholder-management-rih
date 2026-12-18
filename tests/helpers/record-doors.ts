@@ -6,7 +6,15 @@ import addFormats from "ajv-formats";
 import { seededUsers, type SeededUser } from "../../data/synthetic/seeded-users";
 import { dereference, followRef, type Json } from "./openapi-refs";
 import { sendRequest } from "./identity-mock-harness";
-import type { StartedSystem } from "./started-system";
+
+/**
+ * What a call to the backend needs of a started system. Named here, not imported from started-system.ts, so this file does
+ * not import the file that imports it back (dependency-cruiser rule no-circular-dependencies); a StartedSystem fits it.
+ */
+export interface StartedBackend {
+  certificate: Buffer;
+  addresses: Record<string, string>;
+}
 
 export const RECORDS_CONTRACT = "specs/013-record-screens-framework/contracts/records-bff.openapi.yaml";
 
@@ -71,7 +79,7 @@ export function listQuery(parameters: ListParameters): string {
 
 /** One call to the started backend. A new request id is sent unless the test gives one. */
 export async function callBackend(
-  system: StartedSystem, token: string | undefined, method: string, pathAndQuery: string,
+  system: StartedBackend, token: string | undefined, method: string, pathAndQuery: string,
   options: { body?: unknown; rawBody?: string; requestId?: string; headers?: Record<string, string> } = {},
 ): Promise<DoorReply> {
   const requestId = options.requestId ?? randomUUID();
@@ -85,19 +93,19 @@ export async function callBackend(
   return { status: reply.status, headers: reply.headers, text: reply.text, body: parsed, requestId };
 }
 
-export const listDoor = (system: StartedSystem, token: string, table: string, parameters: ListParameters, requestId?: string) =>
+export const listDoor = (system: StartedBackend, token: string, table: string, parameters: ListParameters, requestId?: string) =>
   callBackend(system, token, "GET", `/api/v1/records/${table}?${listQuery(parameters)}`, { requestId });
 
-export const recordDoor = (system: StartedSystem, token: string, table: string, id: string, fields: string[], requestId?: string) =>
+export const recordDoor = (system: StartedBackend, token: string, table: string, id: string, fields: string[], requestId?: string) =>
   callBackend(system, token, "GET", `/api/v1/records/${table}/${id}?fields=${fields.join(",")}`, { requestId });
 
 export const searchDoor = (
-  system: StartedSystem, token: string, table: string,
+  system: StartedBackend, token: string, table: string,
   body: { keyword: string; fields: string[]; pageSize?: number; cursor?: string }, requestId?: string,
 ) => callBackend(system, token, "POST", `/api/v1/records/${table}/search`, { body, requestId });
 
 /** Every page of a list, in order, following nextCursor. Fails the test if a page is not 200. */
-export async function allListPages(system: StartedSystem, token: string, table: string, parameters: ListParameters): Promise<RecordView[][]> {
+export async function allListPages(system: StartedBackend, token: string, table: string, parameters: ListParameters): Promise<RecordView[][]> {
   const pages: RecordView[][] = [];
   let cursor: string | undefined;
   do {

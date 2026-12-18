@@ -63,11 +63,17 @@ export async function startSimulatedAssistantMock(input: {
   identityUrl: string;
   port: number;
   harness?: AssistantHarness;
+  /** The start's one simulated "now", shared with the Outlook mocks (F-020: a capture source is found by its moved time). */
+  simulationNow?: Date;
 }): Promise<StartedAssistantMock> {
   const identity = identityOfIdentityMock(input.identity, input.identityUrl);
-  const mock = createAssistantMock({ manager: input.manager, identity, retryAfterSeconds: input.harness?.retryAfterSeconds });
+  const mock = createAssistantMock({
+    manager: input.manager, identity, retryAfterSeconds: input.harness?.retryAfterSeconds,
+    // The Outlook mocks of this start move the seeded times by the same amount as this run does (system-definition.ts).
+    matchMovedSourceTimes: input.simulationNow !== undefined,
+  });
   // Making the run loads and checks the seed, so a seed of another pack version stops the start (AST-10).
-  const run = mock.createRun();
+  const run = mock.createRun(input.simulationNow);
   const listening = await mock.listen(input.port);
   return { mock, runId: run.runId, runCredential: run.runCredential, url: listening.url, certificatePem: listening.certificatePem, identity, close: listening.close };
 }

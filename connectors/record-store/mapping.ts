@@ -2,7 +2,7 @@
 // store's column names meet the hub's canonical names. Every other file in this folder uses canonical
 // names. The rules are read from the contract file (`x-canonical` names the canonical field of each
 // column), so this file holds no second list of columns. mapping.md says the same in words.
-import { ALL_TABLE_NAMES, type AccessLogEntryRow, type TableName } from "../../packages/canonical-model/types";
+import { ALL_TABLE_NAMES, POSITION_RETURN_TABLE_NAMES, type AccessLogEntryRow, type TableName } from "../../packages/canonical-model/types";
 import { loadContract } from "./contract";
 
 type Json = Record<string, unknown>;
@@ -42,6 +42,10 @@ const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const USER_LOOKUPS = [
   "responsiblePerson", "steward", "hubUser", "approver", "submittedBy", "approvedBy", "assessedBy",
   "escalatedBy", "actedBy", "flaggedBy", "closedBy", "facilitator", "generatedBy", "internalUser", "user", "participant",
+  // F-033 (CR-F033-01): who started and signed off a batch, who acted on a row, who spot-checked and who decided.
+  "startedBy", "signedOffBy", "stewardActionBy", "spotCheckBy", "decidedBy",
+  // F-022 CR-F022-02, CR-F022-11: who retired a position, returned a version, or discarded one.
+  "retiredBy", "returnedBy", "discardedBy",
 ];
 const LOOKUP_TARGETS: Record<string, string> = {
   group: "srih_stakeholdergroups", parentGroup: "srih_stakeholdergroups", parentOrganisation: "accounts",
@@ -49,6 +53,11 @@ const LOOKUP_TARGETS: Record<string, string> = {
   issue: "srih_issues", currentApprovedVersion: "srih_positionversions", position: "srih_positions",
   sourceInteraction: "srih_interactions", briefingPack: "srih_briefingpacks", migrationBatch: "srih_migrationbatches",
   risk: "srih_risks", interaction: "srih_interactions", commitment: "srih_commitments", document: "srih_documents",
+  knowledgeSession: "srih_knowledgesessions",
+  // F-022: a draft's proposed issue, and the version a return record is about.
+  proposedIssue: "srih_issues", positionVersion: "srih_positionversions",
+  // F-015 CR-F015-03 A: the person a role suggestion is about.
+  suggestedPerson: "contacts",
 };
 // A polymorphic lookup says which table it points at, as `<table>:<id>`.
 const POLYMORPHIC_LOOKUPS = ["artefact", "stakeholder"];
@@ -163,7 +172,7 @@ const LOG_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 /** The canonical fields of an entry; each is stored as `srih_` and its name in lower case (as accessLogBodyOf writes it). */
 const LOG_ENTRY_FIELDS: ReadonlyArray<keyof AccessLogEntryRow> = [
   "actingUser", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds", "recordCount", "partNumber",
-  "partCount", "page", "documentsHeld", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope", "newScope",
+  "partCount", "page", "documentsHeld", "fieldNames", "settingKey", "oldValue", "newValue", "oldValueHash", "newValueHash", "oldScope", "newScope",
   "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "queryRecord", "queryFrom", "queryTo",
   "entriesReturned", "detail",
 ];
@@ -231,13 +240,39 @@ export function countFilterOf(scope: string, sensitivity: string): string {
 /** The bound action that moves a no-parent record, its children and its links in one step (RS-14). */
 export const SCOPE_CHANGE_ACTION = "Microsoft.Dynamics.CRM.srih_ChangeScopeAndSensitivity";
 
+/** F-022's three actions bound to a position (contracts/record-store-f022.openapi.yaml). */
+export const POSITION_ACTION_PREFIX = "Microsoft.Dynamics.CRM";
+export const POSITION_ACTIONS = {
+  openVersionState: `${POSITION_ACTION_PREFIX}.srih_PositionOpenVersionState`,
+  discardOpenDraft: `${POSITION_ACTION_PREFIX}.srih_DiscardOpenDraft`,
+  changePositionState: `${POSITION_ACTION_PREFIX}.srih_ChangePositionState`,
+} as const;
+
+/**
+ * The tables whose rules (RS-38 to RS-44 in the mock; the plan's RS-20 to RS-26) exist in the records mock only. Outside simulated
+ * mode every port operation on one of them is `unavailable` with no store call (record-store-delta.md section 4, P18, IA-19).
+ */
+const SIMULATED_ONLY_TABLES: readonly TableName[] = ["position", "position-version", "position-return", "issue-interaction"];
+
+export function isSimulatedOnlyTable(table: unknown): boolean {
+  return SIMULATED_ONLY_TABLES.includes(table as TableName);
+}
+
+/**
+ * Whether a filter value points at a position: a polymorphic lookup is written `<table>:<id>`, so a person's link list for a
+ * position names it as `position:<id>`.
+ */
+export function pointsAtPosition(value: unknown): boolean {
+  return typeof value === "string" && value.startsWith("position:");
+}
+
 /** The Web API address word of a table, such as `srih_interactions`. */
 export function entitySetOf(table: TableName): string {
   return mappingOf(table).entitySet;
 }
 
 export function tableOfEntitySet(entitySet: string): TableName {
-  const table = ALL_TABLE_NAMES.find((name) => mappingOf(name).entitySet === entitySet);
+  const table = [...ALL_TABLE_NAMES, ...POSITION_RETURN_TABLE_NAMES].find((name) => mappingOf(name).entitySet === entitySet);
   if (!table) throw new Error(`No table is held in ${entitySet}`);
   return table;
 }
@@ -255,6 +290,30 @@ export function classOf(table: TableName, field: string): string {
 /** The class of a field the table declares, or undefined for a name it does not know (such a field has no class). */
 export function knownClassOf(table: TableName, field: string): string | undefined {
   return mappingOf(table).fields.get(field)?.dataClass;
+}
+
+// F-020 CR-F020-01 (data-model 3.1): the class of an AI suggestion's value, fixed for each target field. Every capture-item
+// field the AI proposes is restricted (as `proposedSummaryAndFields` is) except sentiment, which is an opinion.
+const SUGGESTED_VALUE_CLASSES: Record<string, string> = {
+  "capture-item:sentiment": "opinion",
+  "interaction:sentiment": "opinion",
+  "interaction:summary": "sensitive",
+  "interaction:topics": "general-personal",
+  "interaction:organisations": "general-personal",
+  "link:people": "general-personal",
+  "link:roles": "general-personal",
+  "commitment:deadlines": "general",
+};
+const CAPTURE_ITEM_FIELDS = ["summary", "topics", "people", "organisations", "roles", "deadlines"];
+
+/**
+ * The class of the value of an AI suggestion about `field` of a record in `targetTable`, or nothing for a pair the
+ * model does not list. A caller that gets nothing must not store the value: it has no class to be filtered by.
+ */
+export function suggestedValueClassOf(targetTable: string, field: string): string | undefined {
+  const listed = SUGGESTED_VALUE_CLASSES[`${targetTable}:${field}`];
+  if (listed) return listed;
+  return targetTable === "capture-item" && CAPTURE_ITEM_FIELDS.includes(field) ? "restricted" : undefined;
 }
 
 /** True when the table has the field and a caller may send it. */

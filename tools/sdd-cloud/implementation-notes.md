@@ -3,6 +3,139 @@
 Anything the builder needs to record that is not a ticked box in `docs/tasks.md` goes here
 (tasks.md, "Rules for every task"). Newest phase first.
 
+## Phase 5: portability, hardening and part E (11 Dec 2026)
+
+The owner's go-ahead on 11 Dec 2026, after T105, covered part E, T053, T054, T055 and T056. T057 (the runbook) and T058 (the owner's final checks) are still open.
+
+### T102 to T105: fixes after the base's driver changed (11 Dec 2026)
+
+- **Why:** bringing `chore/sdd-cloud` up to the base (`003dc1b424`) left 9 failures. They came from the owner's PR80, DLG-001 and seed-record patches.
+- **The fixes:**
+  - T102: PR80's 12 stages are heavy.
+  - T103: DLG-001 is read where the driver reads it, and the tests commit it.
+  - T104: the proposal tests check the base's real files.
+  - T105: the gitleaks test's random keys no longer contain a word that gitleaks skips.
+- **Where the detail is:** each commit message.
+- **Image:** none of the four needs a rebuild. T103 changes `delegated.py`, but in the cloud the run's clone has no uncommitted DLG-001, so its behaviour there is the same.
+
+### T106: part E, the slow-test report
+
+- `docs/phase5-slow-tests.md` is proposals only. No test file changed, because the files belong to features.
+- The numbers are from the per-file Vitest reports of the F-040 and F-020 gate suites. I made read-only copies of the coordinator's report folders under `.sdd/coordinator/gate-suite/`.
+- F-037's suite had no per-file reports, so it is not counted.
+- Which proposals to take, and through which feature, is a person's call. P1 spans 14 features' offline tests and `vitest.config.ts`.
+
+### T053: what the sample repository showed
+
+- **No code change was needed.** The round trip took every repository value from the sample's own `sdd-cloud.yaml` and passed at its first run.
+- **Proof the test can fail:** two deliberate breaks, each undone straight after:
+  - the job ignoring the repository's driver: 1 failed;
+  - `run` ignoring the manifest setting: 2 failed.
+- **One test held a repository value:** `test_stage_classes.py` read the driver at `tools/sdd.py`. It now reads `CONFIG.driver`.
+- **Fixed values, not settings:**
+  - Stop notes stay at `governance/stops/`, because the driver reads that folder itself (`cmd_expect`).
+  - **Known limit, closed on 16 Dec 2026:** `delegated.py` kept its own copies of the approvals folder and the constitution draft path, which `sdd_governed.py` also defines (`APPROVALS`, `DRAFT`). It now reads them from the driver; see T107 below.
+
+### T054: what is not yet known about Azure
+
+- `docs/azure-adapter.md` marks these **Unverified**:
+  - the upper limit of `replicaTimeout`, against 24 h heavy stages;
+  - whether 8 vCPU and 16 GiB fit a consumption-plan replica;
+  - Container Apps in Australia Southeast;
+  - Claude through Azure in an Australian region.
+- **Gaps an Azure build must design for:**
+  - no documented replica index or attempt number;
+  - a start template that replaces the job's whole template;
+  - `config.py`'s `australia-` region rule, which is Google's naming.
+
+### T055: the build trigger
+
+- **Off by default.** `sdd-cloud image build` stays the way the owner builds.
+- **Only a pushed tag starts a build**, never a pushed branch, so a person decides when to build.
+- **The build only pushes an image.** The jobs run what `image_digest` says until the owner changes it and applies, so a build can never change a running setup by itself.
+- **Not in the Terraform:** the GitHub connection. Cloud Build's 2nd-gen connection needs the GitHub app installed and a token. The owner sets that up in the console, where the token stays in Google's hands.
+
+### T056: the egress allow list
+
+- **Off by default.** While on, it costs money: Cloud NAT, a private DNS zone, and a Cloud NGFW Standard rule billed per GiB it evaluates. `network.tf` says so; no price is written anywhere, so check the current pricing pages first.
+- **Residual risk (Inferred):** the allow list narrows where a leaked credential can go, but does not close it. The npm registry accepts uploads, and the Anthropic API accepts any account's key. It stops a token being sent to any other site.
+- **Watch the first run:**
+  - Cloud NGFW resolves each named host itself. Google's FQDN documentation warns that a host reached through a CNAME needs every alias named.
+  - If a run fails to reach a host, its log names the host. Add it to `egress_allowed_domains` and apply.
+  - Claude Code runs with `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, so it should need only `api.anthropic.com` (Inferred, not yet seen in a run).
+- **Google APIs** go to the `private.googleapis.com` addresses through a private DNS zone. So the dispatcher's Cloud Run calls, the bucket, and Vertex AI in vertex mode keep working. The secret, the image pull and the logs are the platform's own, outside the job's network.
+
+### T057: the runbook (16 Dec 2026)
+
+- `docs/runbook.md` now has eight procedures: set up; add or rotate the credential's value; build and deploy the image; break a lease; recover a failed run; restore an object from an earlier version; tear down; and the earlier credential mode switch.
+- Every command was checked against the code it drives:
+  - the CLI's subcommands and refusals (`cli.py`, `lease_commands.py`);
+  - the next commands `status` and `watch` print (`monitoring.py`);
+  - the bucket's layout and lifecycle (`layout.py`, `terraform/storage.tf`);
+  - the Dockerfile's `COPY` lines, and the jobs' secret version (`latest`).
+- **Corrected while checking:** an outcome does not record the image digest, so the image check reads the job with `gcloud run jobs describe` instead.
+- **One Terraform change:** `protect_jobs` (default true) now holds the six jobs' deletion protection, which was written as `true` five times. Tearing down then takes one setting, not five hand edits.
+  - Tests first: two runs in `tests/phase5.tftest.hcl`. The new one failed, then passed.
+  - With the default, nothing changes: every earlier test that asserts protection still passes.
+- **A real secret in quarantine:** the runbook says to delete `quarantine/<run ID>/` with every version. Breaking the lease alone would leave the secret in the bucket for `run_retention_days` plus `noncurrent_days`.
+- **T057 stays unticked.** Its check is the owner following the runbook once on the probe clone.
+- **Found while testing (Observed, 16 Dec 2026):** `terraform test` in this worktree's Terraform folder stopped. The provider cached in its working folder "does not match any" checksum in `.terraform.lock.hcl`, and the lock file has not changed since 11 Dec. I did not read or change that folder: it may hold the owner's backend settings. The tests ran instead in a scratch copy of the `.tf` files and tests, with its own provider.
+  - **Owner:** before the next `terraform plan` from that folder, run `terraform init` there. It reinstalls the provider from the lock file and keeps the saved backend.
+
+### T107: delegated mode reads the driver's paths (16 Dec 2026; follows T053)
+
+- **What changed:** before approving a gate in the cloud, `gate_refusal` in `sdd_cloud/delegated.py` checks two paths:
+  - the approval records folder, which is not a human-owned change because the driver writes it;
+  - the constitution draft, which the cloud never approves.
+  It now takes both from the driver's `sdd_governed.py` (`APPROVALS`, `DRAFT`), loaded as T103 loads it for DLG-001. Before, it kept its own copies.
+- **The same values for this repository:** the driver defines `governance/approvals` and `governance/packs/constitution/constitution.draft.md`, as the copies did, so nothing changes here.
+  - Both values have been in the driver since 30 Nov 2026, so every driver a run can check out has them.
+- **One detail:** the driver names the folder without a closing slash. `gate_refusal` adds one, so a folder such as `governance/approvals-archive/` does not count as approval records.
+- **Tests first:** three new tests in `tests/test_delegated.py` use a driver with other values (`records/gates`, `records/constitution.draft.md`), plus the folder-name case. The eight earlier `gate_refusal` tests now pass this repository's driver. All failed before the change, with the old signature.
+- **The wiring is tested:** a deliberate break (loading a driver that does not exist) failed the end-to-end approval test. It was undone straight after.
+- **Image:** `delegated.py` is copied into the image, so the coordinator job uses this from the next image build. Until then the old copies apply, with the same values.
+
+### T108: the fake bucket and the 600 s upload (18 Dec 2026)
+
+- **Found by:** the owner's T019 run. The real-bucket tests all passed, and one fake-bucket test failed.
+- **Cause:** commit `5743f84540` (15 Dec, on the base) passes `timeout=600` to `upload_from_filename`. The fake bucket in `tests/fake_gcs.py` did not take a timeout. So the full suite on the base has had this one failure since it reached `chore/sdd-cloud` on 17 Dec.
+  - My status of 16 Dec said the merged suite would pass (Inferred), because only `gcp.py` had changed. That missed that `gcp.py` itself is under test.
+- **Fix:** the fake takes `timeout`, as the real library does, and records it. A new test checks that `put_file` asks for 600 s, so the setting is not lost by accident.
+- **T019 closed:** the owner's run passed all 9 real-bucket tests (`phase1-evidence.md`, part D).
+
+### T109: the DLG-001 proposal test after the record moved on (18 Dec 2026)
+
+- **Found by:** the full suite after T108: 1 failed, 650 passed.
+- **Cause:** the test asked whether the proposal patch applies, or applies in reverse. The owner applied it on 10 Dec 2026 (`9b0cd8284c`), then extended DLG-001's expiry to 31 Dec on 16 Dec (`c5f5634533`), which changed a line in the patch's context. So the patch matches neither way, though its content is in the record. T104 fixed the same fault in two other proposal tests on 11 Dec; this one still passed then, because the record had not yet changed.
+- **Fix:** the test first asks whether the record has the two fields the patch adds (`cloud_job_approvals`, `sdd_cloud`), as T104's tests do. The `records` fixture already reads the real record when the patch does not apply, so the other two tests check the real wording.
+
+### Owner steps for phase 5 (none is needed to keep running as today)
+
+To merge this work into the base (from the main checkout):
+
+1. `git -C /Users/karansai/code/stakeholder-management-rih merge --no-edit chore/sdd-cloud`
+2. `git -C /Users/karansai/code/stakeholder-management-rih push origin chore/sdd-factory-setup`
+
+No image rebuild and no apply is needed. T055 and T056 are off by default, and with both off they add nothing: the Terraform tests show no new resource and no change to the jobs (Inferred for a real `terraform plan`, which I cannot run).
+
+To turn on the build trigger (T055), only if wanted:
+
+1. In the Google Cloud console, Cloud Build, Repositories (2nd gen): connect the GitHub repository in `australia-southeast1`.
+2. In `owner.tfvars`, set `enable_build_trigger = true` and `build_trigger_repository` to that repository's name, `projects/<project>/locations/australia-southeast1/connections/<connection>/repositories/<repository>`.
+3. Run `terraform plan`, read it, then `terraform apply`.
+4. Push a tag such as `sdd-cloud-image-20261212`. When the build ends, put its digest in `image_digest` and apply.
+
+To undo it: set `enable_build_trigger` back to false and apply. That removes the trigger and the builder identity.
+
+To turn on the egress allow list (T056), only if wanted:
+
+1. Check the current prices of Cloud NAT, Cloud DNS private zones and Cloud NGFW Standard.
+2. In `owner.tfvars`, set `enable_egress_allow_list = true`.
+3. Run `terraform plan`, read it, then `terraform apply`.
+4. Run one light stage and one gate suite, and check that both finish.
+
+To undo it: set `enable_egress_allow_list` back to false and apply. The jobs go back to Cloud Run's own egress, and the network is removed.
+
 ## Phase 4: coordination (started 10 Dec 2026)
 
 - **The owner's words** (in the sdd-cloud session, 10 Dec): "ok start phase 4".

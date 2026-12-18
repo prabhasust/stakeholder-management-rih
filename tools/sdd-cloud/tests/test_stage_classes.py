@@ -13,7 +13,8 @@ import pytest
 import yaml
 from driver import REPO_ROOT
 
-from sdd_cloud.actions import ActionRefused, choose_action, class_of, stage_after
+from sdd_cloud.actions import (CONSTITUTION_STAGE, INTAKE_STAGE, REPLAN_STAGE, ActionRefused, choose_action,
+                               class_of, stage_after)
 from sdd_cloud.config import load_config
 
 CONFIG = load_config(REPO_ROOT / "sdd-cloud.yaml")
@@ -21,7 +22,7 @@ CONFIG = load_config(REPO_ROOT / "sdd-cloud.yaml")
 
 def launched_workflows() -> list[str]:
     """The workflow files the driver starts as a feature's (or pseudo-feature's) run."""
-    lines = [line for line in (REPO_ROOT / "tools" / "sdd.py").read_text().splitlines() if "launch(" in line]
+    lines = [line for line in (REPO_ROOT / CONFIG.driver).read_text().splitlines() if "launch(" in line]
     return sorted({name for line in lines for name in re.findall(r'"(sdd-[a-z-]+\.yml)"', line)})
 
 
@@ -48,7 +49,9 @@ def possible_stages() -> set[str]:
     ids = all_step_ids()
     gates = {step[len("gate-"):] for step in ids if step.startswith("gate-")}
     steps = {step for step in ids if not step.startswith("gate-")}
-    return ({stage_after("ready", "")}
+    # The starter queues C-0 (T118) and each replanning run after a land (T123) itself, and
+    # `sdd-cloud intake` queues an intake run (T124).
+    return ({stage_after("ready", ""), CONSTITUTION_STAGE, REPLAN_STAGE, INTAKE_STAGE}
             | {stage_after("approved", gate) for gate in gates}
             | {stage_after("rejected", gate) for gate in gates}
             | {stage_after("failed", step) for step in steps})

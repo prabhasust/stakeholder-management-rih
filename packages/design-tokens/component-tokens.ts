@@ -141,6 +141,8 @@ export const COMPONENT_TOKENS: Record<string, ComponentToken> = {
   "component.mark.text": to("color.sidebar.text"),
   "component.home.tile.background": to("color.surface"),
   "component.home.tile.border": to("color.border.hairline"),
+  // A feed entry the hub wrote itself, drawn on the alternate surface (F-035 CR-F035-06; no avatar, the word "System").
+  "component.feed.system.background": to("color.surface.alt"),
   // Skeleton and motion
   "component.skeleton.background": to("color.avatar.background"),
   "component.motion.short": to("motion.duration.short"),

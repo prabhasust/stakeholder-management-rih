@@ -91,10 +91,11 @@ describe("TS-34 a change set is applied whole or not at all", () => {
     expect(harness.running.mock.readRow(harness.running.run.runId, "srih_relationshipassignments", created[1].id)).toBeUndefined();
   });
 
-  // F-016 CR-F016-01 F raised the most writes of a change set from 10 to 60, so the upper edge is now 61.
-  it("fr_028 one write or sixty-one writes are refused bad_data before anything is sent", async () => {
+  // F-016 CR-F016-01 F raised the most writes of a change set from 10 to 60; F-034 CR-06 raises it to 200, so the upper edge is now 201.
+  it("fr_028 one write or 201 writes are refused bad_data before anything is sent", async () => {
     const one = createPersonWithOwner(newId(), FIRST_OWNER).slice(0, 1);
-    const tooMany = Array.from({ length: 61 }, () => createPersonWithOwner(newId(), FIRST_OWNER)[0]);
+    // The count is checked before any write is read, so one write repeated is enough to make 201.
+    const tooMany = Array.from({ length: 201 }, () => one[0]);
     for (const writes of [one, tooMany]) {
       const result = await harness.connector.applyChangeSet(harness.as(LEAD), writes);
       expect(result.status === "failure" && result.error.category).toBe("bad_data");

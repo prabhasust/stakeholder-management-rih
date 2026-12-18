@@ -1,0 +1,9 @@
+# pr gate feedback #3
+
+G5 (code) returned for F-033 Migration import and knowledge by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-033), 11 Dec 2026. 96 of 107 ticked (90 percent); pr review pass 3: 4 blocking. Decisions and build order:
+1. Required values (B1). Decision: CR-F033-06 part F covers the F-048 required-values schema too: extend the schema that tests/contract/required-values.test.ts reads so it accepts the five new values V-NOTES-PAGES, V-WORKBOOKS, V-ARIA-FILES, V-SESSION-TRANSCRIPTS, V-UNVERIFIED-AT-T, additive only (as CR-F024-07 did for F-048). Record it as CR-F033-06 part G in change-requests.md. The test must pass with no other value change.
+2. Store-call budgets (B2, NFR-PERF-10): do not accept the miss and do not change budgets. Batch or cache the per-row duplicate search so the check step stays within 18, 18 and 39 calls for 5, 5 and 12 rows; then turn the it.fails test back into a plain test that passes. These are call counts, not a speed test.
+3. Navigation and screens (B4). Decision: CR-F033-04 part A is approved: add the migration navigation items to F-010 contract and fixtures as the CR says, and update the F-010 tests that list the navigation items to expect the new items for the roles that hold them (expected values change; every other check stays). Then T053, T047, T055, T087, T097, T098, T099, T100 in order.
+4. T082, then T101 (map every threat row; the security suite green), then T107 last (the five checks).
+5. Part E (B3): keep the narrower export rule as built (most restrictive interim). The security lead decides it at this code gate; do not change it in this round. CR-F033-05 body limits likewise stay as built.
+Run single test files with npm test -- <file>; never npx vitest run or npm ci. Test first, one task per commit, tick each task as it passes.

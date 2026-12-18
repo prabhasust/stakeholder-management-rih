@@ -9,6 +9,7 @@
 // - the confirm rule over an interaction's links, for a confirm and for a change of a confirmed interaction
 //   (confirm_rule_*).
 import type { StoredRecord } from "../../../../connectors/record-store/port";
+import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
 import { CONFIRM_RULE_SENTENCES, confirmRuleBroken } from "../interactions/confirm-rules";
 import type { PersonOnInteraction } from "../interactions/interaction-write-input";
 import { interactionTypesOf } from "../interactions/interaction-types";
@@ -30,6 +31,26 @@ export async function typeProblem(reader: RegisterReader, code: string): Promise
     if (error instanceof TimelineReadFailure) return problemOfWrite(reader, error.failure);
     throw error;
   }
+}
+
+/**
+ * The problem for a failed interaction write that sent the type `typeCode` (undefined when the write sent no type).
+ * F-034 FR-026 (DEC-F034-COORD-10): the interaction type rows are the one source of truth. The store refuses a type its
+ * row retires (RS-33, with the RS-07 retired-value wording) even when the setting `typeProblem` reads still offers it.
+ * A change set's refusal names the rule but not the field, and RS-07 also covers roles and topics, so the type's row is
+ * read to be sure: a retired row is the 400 retired_value naming `type`, not a 503. The row is read only after such a
+ * refusal, so a write that succeeds keeps its store-call budget (NFR-PERF-10).
+ */
+export async function problemOfInteractionWrite(
+  reader: RegisterReader, failure: ConnectorFailureResult, typeCode: string | undefined,
+): Promise<RegisterDoorOutcome> {
+  const { category, ruleId, fieldName } = failure.error;
+  const retiredValueRefused = category === "bad_data" && ruleId === "RS-07" && (fieldName === undefined || fieldName === "interactionType");
+  if (retiredValueRefused && typeCode !== undefined) {
+    const rows = await reader.listIn("interaction-type", "code", [typeCode], { fields: ["active"] });
+    if (rows.ok && rows.value.some((row) => row.active === false)) return retired("type");
+  }
+  return problemOfWrite(reader, failure);
 }
 
 /** One person on one role, as a link holds it. A draft's link may have no role yet. */

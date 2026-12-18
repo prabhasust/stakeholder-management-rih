@@ -341,8 +341,8 @@ laptop's at the pr gate and each difference listed. **STOP for owner review.**
 |---|---|---|
 | T036 | the pictures check record at F-021's pr gate (part D); the phase 2 review (STOP) | owner |
 | T072 | its last check, "the owner runs it once at T036's pr gate", is not recorded. A check after the merge failed (finding 5, fixed). F-025 reached its pr gate on 10 Dec and could be the one. | owner |
-| T062 | the in-image check that an agent's call to a laptop-only script is refused was never run (part A). The `laptop_only` list has been empty since Q13, so nothing is denied today. | owner: run it or waive it |
-| T019 (phase 1) | the object store contract suite against the real bucket is not recorded (`phase1-evidence.md`, part C step 7). The bucket backend has served every T036 run since (Inferred). | owner |
+| T062 | the in-image check that an agent's call to a laptop-only script is refused was never run (part A). The `laptop_only` list has been empty since Q13, so nothing is denied today. | owner: run it or waive it **Closed 18 Dec 2026: waived by the owner** ("waive T062"); the in-image check runs if a script is ever added to `laptop_only`. |
+| T019 (phase 1) | the object store contract suite against the real bucket is not recorded (`phase1-evidence.md`, part C step 7). The bucket backend has served every T036 run since (Inferred). **Closed 18 Dec 2026:** the owner ran it; all 9 real-bucket tests passed (`phase1-evidence.md`, part D). | owner |
 
 **Open items that do not block phase 3:**
 - Finding 1: other post-stage faults still re-run the whole stage.

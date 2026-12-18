@@ -3,12 +3,15 @@
 // that. It is read as this user: an interaction they may not open is not returned, and nothing here can say it exists.
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
+import { failure } from "../access/access-request";
+import type { BackendAccessServices } from "../api/me-access-route";
 import { isRemoved } from "../interactions/interaction-view";
 import { hubUserNamesOf } from "../register/register-facts";
 import type { RegisterReader } from "../register/register-reads";
 import type { HubUserRef } from "../register/register-views";
 import type { ReadResult } from "../register/visible-organisation";
 import type { CaptureAccess } from "./capture-access";
+import { closeOpenRows } from "./ai/ai-suggestion-log";
 import { withCaptureChangeRecorded, type CaptureRecording } from "./capture-logging";
 import { ownRateRecords } from "./capture-records";
 import { EMPTIED_VALUES } from "./inbox-items";
@@ -47,11 +50,18 @@ async function linkingEveryone(
  * Closes an item whose source is already recorded with everyone on it: it points to that interaction, keeps none of its
  * values, and its meeting counts as confirmed in the capture rate (FR-020, FR-027, FR-043). The interaction itself is
  * not touched.
+ *
+ * F-020 (FR-016): the item's AI suggestion log rows are recorded `rejected` and emptied first, by the log writer, because the item
+ * no longer holds a proposal for them to belong to. If they cannot be closed the item is left as it was, and this answers
+ * `unavailable`, so the next opening tries again.
  */
 export async function closeAsRecorded(
-  recording: CaptureRecording, item: StoredRecord, interactionId: string,
+  recording: CaptureRecording, item: StoredRecord, interactionId: string, access: Pick<BackendAccessServices, "aiLogWriter">,
 ): Promise<ConnectorResult<unknown>> {
   const { reader } = recording;
+  const closedRows = await closeOpenRows(reader, access, item.id);
+  if (closedRows === "no_writer") return failure("closeAsRecorded", "unavailable");
+  if (closedRows !== undefined) return closedRows;
   const rates = await ownRateRecords(reader.request, { where: { captureItem: item.id }, fields: ["confirmed"], pageSize: 1 });
   if (rates.status === "failure") return rates;
   const [rate] = rates.value.records;

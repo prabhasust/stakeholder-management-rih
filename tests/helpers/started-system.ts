@@ -22,7 +22,7 @@ import type { SendRequest, WebhookOutcome } from "../../packages/saas-domain/typ
 import type { SupportAlert } from "../../services/background/src/domain/ports/support-alert-sink";
 import type { WebhookDoorPlan } from "../../mocks/ring-fence-probe/webhook-door-run";
 import { createWebhookStateDoor } from "../stand-ins/saas-webhook-state-door";
-import { createSimulatedAccessServices, type StartedLabelsRun, type StartedOutlookMocks, type StartedRecordsMock } from "../../scripts/simulated-access-services";
+import { createSimulatedAccessServices, type StartedLabelsRun, type StartedNotesWorkbooksMocks, type StartedOutlookMocks, type StartedRecordsMock } from "../../scripts/simulated-access-services";
 import type { BackendAccessServices } from "../../services/bff/src/api/me-access-route";
 import type { SecurityEventOutbox } from "../../packages/security-domain/src/ports";
 import type { SimulationEnvironment } from "../../mocks/scenario-engine/local-environment";
@@ -95,12 +95,19 @@ export interface StartedSystem {
   controlCredential: string;
   /** F-043's simulation environment (mock control, engine, proxy) and the folder its credential file is in. */
   simulation: { environment: SimulationEnvironment; engineUrl: string; outputFolder: string };
+  /**
+   * The one instant the mail, calendar and assistant mocks of this start were started at. The Outlook mocks move every seeded
+   * time by this instant less the pack's anchor T, so a test that sends the assistant a request as the hub would moves its times too.
+   */
+  simulationNow: Date;
   /** The records mock's address, certificate and run, for tests that call the store directly. */
   recordsMock: StartedRecordsMock;
   /** Test controls of the records mock's run: a fault mode, the access log's writability, its rows and its request log. */
   records: RecordsMockControls;
   /** F-017: the mail and calendar mocks, their runs and one delegated token per seeded hub user. */
   outlook: StartedOutlookMocks;
+  /** F-033: the notes and workbooks mocks, their runs and one delegated token per seeded hub user. */
+  notesWorkbooks: StartedNotesWorkbooksMocks;
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
@@ -159,6 +166,8 @@ export interface StartedSystem {
    * internal-people sync, so a test that compares internal people with the seed alone must stop it.
    */
   stopScheduledPickup(): void;
+  /** F-034 (T030): one directory pick-up run now, as the `directory-pickup` job trigger does. Listeners are not waited for. */
+  runDirectoryPickup(): Promise<void>;
   /** F-014 (T030): sets a hub user's job title in the identity mock's default run, as a directory change. `resetMocks()` undoes it. */
   changeDirectoryJobTitle(hubUserId: string, jobTitle: string): void;
   /** Sets an F-002 fault mode on any run of the one manager (`default` is the identity mock's run). */
@@ -205,8 +214,12 @@ export interface RecordsMockControls {
   readRows(entitySet: string): ColumnValues[];
   /** F-023: removes one stored row, to show a store without it; `reset()` puts it back. */
   removeRow(entitySet: string, id: string): void;
+  /** F-015: adds seed rows (the `mockSeedForm` of pack items) to the run, as the pack's own rows; `reset()` removes them. */
+  addSeedRows(forms: ReadonlyArray<ColumnValues>): void;
   /** F-027: changes columns of one stored row in place, with no door or rule; `reset()` puts it back. */
   changeRow(entitySet: string, id: string, columns: ColumnValues): void;
+  /** F-033: adds rows as stored (for an export of hundreds of rows); `reset()` removes them. */
+  addRows(entitySet: string, rows: ColumnValues[], idOf: (row: ColumnValues, position: number) => string): void;
   /** Changes a seeded user's access in the records mock for the rest of the run; `reset()` undoes it. */
   changeUserAccess(hubUserId: string, changes: UserAccessChanges): void;
   /**
@@ -329,7 +342,9 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     readVersion: (entitySet, id) => mock.readVersion(runId, entitySet, id),
     readRows: (entitySet) => mock.readRows(runId, entitySet),
     removeRow: (entitySet, id) => { mock.removeRow(runId, entitySet, id); },
+    addSeedRows: (forms) => { mock.addSeedRows(runId, forms); },
     changeRow: (entitySet, id, columns) => { mock.changeRow(runId, entitySet, id, columns); },
+    addRows: (entitySet, rows, idOf) => { mock.addRows(runId, entitySet, rows, idOf); },
     changeUserAccess: (hubUserId, changes) => { mock.changeUserAccess(runId, hubUserId, changes); },
     reset: () => {
       if (!mock.resetRun(runId)) throw new Error(`The records run ${runId} could not be reset.`);
@@ -500,9 +515,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     partNames: result.system.parts.map((part) => part.name),
     controlCredential,
     simulation: { environment: context.environment as SimulationEnvironment, engineUrl: context.engineUrl ?? "", outputFolder: context.outputFolder },
+    simulationNow: context.simulationNow as Date,
     recordsMock: context.recordsMock as StartedRecordsMock,
     records: recordsControls(manager, recordStore),
     outlook: context.outlook as StartedOutlookMocks,
+    notesWorkbooks: context.notesWorkbooks as StartedNotesWorkbooksMocks,
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     reports: reportsControls(context.reportsMock as StartedReportsMock),
@@ -518,7 +535,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       const outlook = context.outlook as StartedOutlookMocks;
       const access = createSimulatedAccessServices("simulated", context.recordsMock as StartedRecordsMock, undefined, {
         outlook, documents: context.documentsMock as StartedDocumentsMock, labels: context.labelsRun,
-      });
+      }, context.notesWorkbooks?.workbooks);
       if (access === undefined || context.hub === undefined) throw new Error("The system started no backend.");
       return { access, securityEvents: context.hub.securityEvents };
     },
@@ -564,6 +581,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       const sync = context.hub?.internalPeopleSync;
       if (sync === undefined) throw new Error("The system started no internal-people sync.");
       return sync.runNow();
+    },
+    async runDirectoryPickup() {
+      const pickup = context.hub?.directoryPickup;
+      if (pickup === undefined) throw new Error("The system started no directory pick-up.");
+      await pickup.runNow();
     },
     stopScheduledPickup() {
       const pickup = context.hub?.directoryPickup;

@@ -9,7 +9,8 @@
 // answer as "the tool could not be reached" (ASSUMPTION A-T013-1 in implementation-notes.md).
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { PrivilegedAccessPort } from "../packages/security-domain/src/ports";
+import type { PrivilegedAccessPort, SecurityEventOutbox } from "../packages/security-domain/src/ports";
+import { elevationSeedOf } from "./elevation-seed";
 import { loadSecuritySettings } from "../packages/security-domain/src/settings";
 import type { ElevationRouteDependencies } from "../services/bff/src/api/elevation-routes";
 import type { EnvironmentProfile } from "../services/bff/src/config/environment-profile";
@@ -35,13 +36,20 @@ function unreachableTool(): PrivilegedAccessPort {
   return { createRequest: refuse, readRequest: refuse, listChangedAfter: refuse, endElevation: refuse, listRefusedApprovalAttempts: refuse };
 }
 
-/** Builds F-008's elevation services for the backend, or undefined for any mode other than `simulated`. */
-export function createSimulatedElevationServices(mode: EnvironmentProfile["mode"]): Omit<ElevationRouteDependencies, "authenticator"> | undefined {
+/**
+ * Builds F-008's elevation services for the backend, or undefined for any mode other than `simulated`.
+ * F-034 CR-08: the store starts with the pack's elevation inputs, in simulated mode only, so the access report has requests to show.
+ * `outbox` is the hub's own, so an `access.denied` from the elevation door is queued where the hub's other events are (T-AREP-04).
+ */
+export function createSimulatedElevationServices(
+  mode: EnvironmentProfile["mode"], outbox: SecurityEventOutbox = createInMemorySecurityEventOutbox(),
+): Omit<ElevationRouteDependencies, "authenticator"> | undefined {
   if (mode !== "simulated") return undefined;
   const settings = loadSecuritySettings({ ...readJson(SECURITY_PROFILE), ...readJson(LABEL_PROFILE) });
+  const rightsOf = (roleId: string) => settings.supportRoles.find((role) => role.roleId === roleId) ?? { scopes: [], levels: [] };
   return {
-    store: createInMemoryElevationRecordStore(),
-    outbox: createInMemorySecurityEventOutbox(),
+    store: createInMemoryElevationRecordStore(elevationSeedOf(rightsOf)),
+    outbox,
     clock: { now: () => new Date() },
     newId: randomUUID,
     port: unreachableTool(),

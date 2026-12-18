@@ -16,6 +16,7 @@ export const ERROR_CODES = {
   forbidden: "0x80040220",
   notFound: "0x80040217",
   preconditionFailed: "0x80060882",
+  conflict: "0x80060884",
   throttled: "0x80072321",
   unavailable: "0x80072322",
 } as const;
@@ -32,6 +33,11 @@ export function badRequestReply(message: string): Reply {
 /** The caller lacks the privilege for this change on this table (RS-14); the message never names a value. */
 export function forbiddenReply(message: string): Reply {
   return errorReply(403, ERROR_CODES.forbidden, message);
+}
+
+/** The row already holds what the change would set once (F-020 RS-28b: an outcome is recorded once). */
+export function conflictReply(message: string): Reply {
+  return errorReply(409, ERROR_CODES.conflict, message);
 }
 
 export function preconditionFailedReply(message: string): Reply {

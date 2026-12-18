@@ -59,9 +59,28 @@ export const linkRows = (): Row[] => {
   // Worked out once: a test asks for the links of every interaction in turn, and the seed does not change while it runs.
   // F-026 adds issues with their own links, so an issue id is another artefact too.
   otherArtefactIds ??= new Set([...rowsOf("srih_risks").map((risk) => risk.srih_riskid), ...rowsOf("srih_issues").map((issue) => issue.srih_issueid),...rowsOf("srih_commitments").map((commitment) => commitment.srih_commitmentid)]);
-  return rowsOf("srih_links").filter((link) => !otherArtefactIds!.has(link._srih_artefact_value));
+  // F-015 adds role links on existing records of all six types, and on the interactions with hub fixture people; its own pack
+  // tests check them (tests/unit/role-lens-pack.test.ts), so they are left out here as F-026's issue links are.
+  roleLensLinkIds ??= roleLensStepLinkIds();
+  return rowsOf("srih_links").filter((link) => !otherArtefactIds!.has(link._srih_artefact_value) && !roleLensLinkIds!.has(String(link.srih_linkid)));
 };
 let otherArtefactIds: Set<unknown> | undefined;
+let roleLensLinkIds: Set<string> | undefined;
+
+/**
+ * The ids of the links F-015's seed step adds to records that already existed: the pack's items from its placeholder role (the
+ * first item that step makes) to the end, less the links of the interactions the step creates, which stay in the history's
+ * checks (a confirmed one must still meet FR-021).
+ */
+function roleLensStepLinkIds(): Set<string> {
+  const { firstNumber } = JSON.parse(readFileSync("data/synthetic/config/role-lens-plan.json", "utf8")) as { firstNumber: number };
+  const items = (JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: Array<{ itemId: string; mockSeedForm: Row }> }).items;
+  const first = items.findIndex((item) => item.itemId === `PACK-ROL-${firstNumber}`);
+  if (first < 0) return new Set();
+  const step = items.slice(first);
+  const own = new Set(step.filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_interactions").map((item) => String(item.mockSeedForm.srih_interactionid)));
+  return new Set(step.filter((item) => item.mockSeedForm["@srih.entitySet"] === "srih_links" && !own.has(String(item.mockSeedForm._srih_artefact_value))).map((item) => String(item.mockSeedForm.srih_linkid)));
+}
 
 /** The types the seeded setting `interaction.types` holds. */
 export function seededTypes(): PlanType[] {

@@ -6,12 +6,17 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { isActivityRow } from "../../data/synthetic/activity-items";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { layoutAccountability, type LaidCase } from "../../data/synthetic/accountability-layout";
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
-import { hubUsers, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
+import { withoutF022Changes } from "../support/f022-earlier-rows";
+import { withoutF033Changes } from "../support/f033-earlier-rows";
+import { isF022AddedRow } from "../support/f022-added-rows";
+import { isF034Row } from "../support/f034-admin-rows";
+import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
  * The base F-026 was last merged with (chore/sdd-factory-setup at 9b0cd8284, the second parent of the merge before the
@@ -49,9 +54,14 @@ describe("TS-16 the accountability cases of the pack (FR-018)", () => {
   });
 
   it("fr_018 the seed holds 138 issues, 108 commitments and 65 risks: the earlier ones and the 22 new", () => {
-    expect(rowsOf("srih_issues")).toHaveLength(EARLIER.srih_issues + 6);
-    expect(rowsOf("srih_commitments")).toHaveLength(EARLIER.srih_commitments + 10);
-    expect(rowsOf("srih_risks")).toHaveLength(EARLIER.srih_risks + 6);
+    // F-034, merged after F-026, adds one issue and one commitment of its own (data-model.md section 11, FR-033); they are
+    // left out by id (tests/support/f034-admin-rows.ts), so the count is still the earlier rows and F-026's.
+    // F-022, merged with the base after F-026, adds issues of its own (PACK-ISS-6nnnn); they are left out by id too
+    // (tests/support/f022-added-rows.ts, which lists only what F-022 adds).
+    const rowsWithoutLater = (entitySet: string) => recordsOf(entitySet).filter((record) => !isF034Row(record.itemId) && !isF022AddedRow(record.itemId));
+    expect(rowsWithoutLater("srih_issues")).toHaveLength(EARLIER.srih_issues + 6);
+    expect(rowsWithoutLater("srih_commitments")).toHaveLength(EARLIER.srih_commitments + 10);
+    expect(rowsWithoutLater("srih_risks")).toHaveLength(EARLIER.srih_risks + 6);
   });
 
   it("fr_018 each case is in the seed as the layout says: status, owner, scope, level and due date from T", () => {
@@ -125,13 +135,28 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // F-027, merged with the base after F-026, appends the FILTER-014 marker to one interaction's private note
     // (DEC-F027-01); that change is its own, so the marker is dropped before the comparison.
     const withoutF027Marker = (form: unknown): string => canonicalJson(form).replaceAll(" OPINION-MARKER-CON10-014", "");
-    const changed = before.filter((record) => withoutF027Marker(now.get(record.itemId)?.mockSeedForm) !== withoutF027Marker(record.mockSeedForm)).map((record) => record.itemId);
+    // F-033, merged with the base after F-026, changes two values and nothing else (tests/support/f033-earlier-rows.ts:
+    // CR-F033-06 E and CR-F033-01 D); both sides leave them out, as commitment-pack fr_032 does.
+    const comparable = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>): string =>
+      // F-022 changes the type and status of the six placeholder positions and nothing else (pr feedback 4, ruling 2).
+      withoutF027Marker(withoutF022Changes(withoutF033Changes(form, earlierForm)));
+    const changed = before
+      .filter((record) => comparable(now.get(record.itemId)?.mockSeedForm, record.mockSeedForm) !== comparable(record.mockSeedForm, record.mockSeedForm))
+      .map((record) => record.itemId);
     expect(changed).toEqual([]);
     const newIds = new Set(createAccountabilityItems(hubUsers() as never).map((item) => item.itemId));
     // F-024, merged with the base after F-026, adds its own documents, their links and history rows and its settings, all
     // numbered from 10001 (document-layout.ts). They are left out here, so F-026's rows are still the only other new ones.
     const isF024Row = (itemId: string): boolean => /^PACK-[A-Z]{3}-1\d{4}$/.test(itemId);
-    const added = recordsSeed().records.filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId))
+    // F-020, merged with the base after F-026, adds capture items of its own (the AI capture cases and its capture plan
+    // cases, PACK-CAI-8022 onward; F-018's own capture items are in the base seed). F-026 adds no capture item, so they are
+    // left out here too, and F-026's rows are still the only other new ones.
+    const isF020Row = (itemId: string): boolean => itemId.startsWith("PACK-CAI-");
+    // F-035, merged with the base after F-026, adds its activity, follow, mention and noted-mark rows and a few history rows
+    // and one interaction of its own (isActivityRow names them). They are left out too. F-034, merged after F-035, adds its
+    // administration items (PACK-ADM-nnnn, FR-033) and changes no earlier row; its rows are left out by id as well.
+    const added = recordsSeed().records
+      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isActivityRow(record) && !isF034Row(record.itemId) && !isF022AddedRow(record.itemId))
       .map((record) => record.itemId);
     expect(new Set(added)).toEqual(newIds);
   });

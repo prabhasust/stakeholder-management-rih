@@ -62,6 +62,8 @@ function clients() {
   };
   const interaction = {
     getInteraction: vi.fn(async () => VIEW),
+    // F-015: a draft's form asks for role suggestions; these tests are about the form's recovery, so none are shown.
+    listRoleSuggestions: vi.fn(async () => ({ suggestions: [], more: false })),
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: vi.fn(async () => ({ id: VIEW.id, version: "W/\"9\"" })),
     listInteractionTypes: vi.fn(async (): Promise<InteractionTypeList> => TYPE_LIST),

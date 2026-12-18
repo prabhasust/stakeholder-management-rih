@@ -12,7 +12,8 @@ import { registerContractErrors, sweepProfilePath } from "../support/register-do
 let system: StartedSystem;
 /**
  * How many store calls carried each door's request id, counted the moment the reply came. The mock keeps only its latest 100
- * calls, and the later doors of this run (which read tables of more than 100 rows in pages) push the first doors' calls out.
+ * calls, and the later doors of this run (which read tables of more than 100 rows in pages, and the doors that write, to
+ * which F-035 adds an activity entry each) push the first doors' calls out.
  */
 const storeCallCounts = new Map<string, number>();
 class Replies extends Map<string, DoorReply> {

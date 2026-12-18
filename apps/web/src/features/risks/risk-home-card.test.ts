@@ -21,7 +21,7 @@ describe("the open risks grid", () => {
     expect(doors.getRiskMatrix).toHaveBeenCalledWith({ status: "open" });
     expect(grid.cells).toHaveLength(25);
     expect(grid.cells.find((cell) => cell.likelihood === 5 && cell.consequence === 4))
-      .toEqual({ likelihood: 5, consequence: 4, count: 2, bandWord: "High", tone: "risk" });
+      .toEqual({ likelihood: 5, consequence: 4, count: 2, bandWord: "High", tone: "risk", bandId: "high" });
     expect(grid.href).toBe("/risks");
     expect(grid.notes).toEqual([]);
     expect(doors.getRiskSettings).not.toHaveBeenCalled();

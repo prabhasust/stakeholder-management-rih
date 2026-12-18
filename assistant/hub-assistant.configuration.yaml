@@ -6,7 +6,7 @@
 #
 # What this file never holds: a client value, an address, a person's name or any record data. Synthetic or real.
 # Change it only with a new version and a new entry in CHANGELOG.md (T-CONF-03).
-version: 1.0.0
+version: 1.1.0
 
 presentation:
   # PROPOSAL: "Hub assistant". The client's own wording is a later setting (data-model section 8).
@@ -80,12 +80,15 @@ knowledge:
     - table: srih_issues
       excludedColumns: [srih_description]
       recordFilter: Confirmed records only. No draft and no unconfirmed record.
+    # F-022 (CR-F022-12): only wording a person has approved. A position that is not approved (never approved, or retired) is not a source,
+    # and a version is a source only when it is the current approved version of an approved position. The comments a version was returned
+    # with (srih_positionreturns) and the issue-to-interaction relation (srih_issueinteractions) are left out on purpose.
     - table: srih_positions
       excludedColumns: []
-      recordFilter: Confirmed records only. No draft and no unconfirmed record.
+      recordFilter: Confirmed records only, and only approved positions. No draft, no never-approved and no retired position.
     - table: srih_positionversions
       excludedColumns: []
-      recordFilter: Current position versions only.
+      recordFilter: The current approved version of an approved position only. No draft, in-review, discarded or earlier version.
     - table: srih_commitments
       excludedColumns: []
       recordFilter: Confirmed records only. No draft and no unconfirmed record.

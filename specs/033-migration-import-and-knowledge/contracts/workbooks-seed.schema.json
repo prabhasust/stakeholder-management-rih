@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/workbooks-seed",
+  "title": "Workbooks seed (sys-022) - a profile of F-003's mock-seed schema for the workbooks mock (F-033, data-model section 6)",
+  "description": "Built by script from pack content type 18 (the S&E master spreadsheet) and the spreadsheets of content type 14, plus one earlier export workbook for the refresh tests (SYN-SEED-01, SYN-SEED-02, SYN 8.4). realInterfaceForm is the workbook as the Graph slice in contracts/excel-graph.openapi.yaml returns it (drive item, tables, columns, rows); mockSeedForm holds the same content in hub-side fields. Every cell is general or general-personal (SYS-022 classes; Q4, FR-049); the spreadsheet's comments and colour status are general process text (DEC-F033-05).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "packId", "packVersion", "seedName", "targetSysId", "targetConId", "records"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "seedName": { "const": "sys-022" },
+    "targetSysId": { "const": "SYS-022" },
+    "targetConId": { "const": "CON-07" },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "oneOf": [ { "$ref": "#/$defs/workbookItem" }, { "$ref": "#/$defs/faultFixture" } ] }
+    }
+  },
+  "$defs": {
+    "scope": { "enum": ["network"] },
+    "dataClass": { "description": "SYS-022 classes only (catalogue 2.7.0)", "enum": ["general", "general-personal"] },
+    "sensitivity": { "enum": ["general"] },
+    "userId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "A seeded hub user id (never a mock persona)" },
+    "cell": { "type": ["string", "number", "boolean", "null"], "maxLength": 4000 },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sheet", "name", "columns", "rows"],
+      "properties": {
+        "sheet": { "type": "string", "minLength": 1, "maxLength": 31 },
+        "name": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,99}$" },
+        "columns": {
+          "type": "array", "minItems": 1, "maxItems": 60,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["header", "dataClass"],
+            "properties": { "header": { "type": "string", "minLength": 1, "maxLength": 100 }, "dataClass": { "$ref": "#/$defs/dataClass" } }
+          }
+        },
+        "rows": { "type": "array", "maxItems": 2000, "items": { "type": "array", "maxItems": 60, "items": { "$ref": "#/$defs/cell" } } }
+      }
+    },
+    "mockSeedForm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contentType", "workbookPath", "purpose", "tables", "simulatedNote"],
+      "properties": {
+        "contentType": { "enum": [14, 18, "earlier-export"] },
+        "workbookPath": { "type": "string", "minLength": 1, "maxLength": 400, "pattern": "^[^\\\\:*?\"<>|]+\\.xlsx$" },
+        "purpose": { "enum": ["se-master-spreadsheet", "technical-spreadsheet", "earlier-export", "access-plant"] },
+        "tables": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "$ref": "#/$defs/table" } },
+        "simulatedNote": { "const": "SIMULATED DATA – not real records" },
+        "castPeople": { "type": "array", "maxItems": 200, "items": { "type": "string", "pattern": "^(EVO|GOV)-[0-9]{3}$" } }
+      }
+    },
+    "workbookItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "itemId", "ownerUserId", "scope", "sensitivity", "dataClass", "responsiblePersonId", "permittedViewers",
+        "dateOffset", "rebasingRuleId", "simulatedMarking", "sentiment", "mockSeedForm", "realInterfaceForm"
+      ],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^[A-Z0-9-]{3,48}$" },
+        "ownerUserId": { "$ref": "#/$defs/userId" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "sensitivity": { "$ref": "#/$defs/sensitivity" },
+        "dataClass": { "$ref": "#/$defs/dataClass" },
+        "responsiblePersonId": { "$ref": "#/$defs/userId" },
+        "permittedViewers": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/userId" }, "description": "Exactly the owner: each workbook is in its owner's own drive (DEC-F033-04)" },
+        "dateOffset": { "type": "integer", "minimum": -3650, "maximum": 0 },
+        "rebasingRuleId": { "type": "string", "maxLength": 40 },
+        "simulatedMarking": { "const": true },
+        "sentiment": { "type": "null" },
+        "plant": {
+          "type": "object", "additionalProperties": false, "required": ["kind", "id"],
+          "properties": {
+            "kind": { "enum": ["access-plant"] },
+            "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "hiddenFromUserId": { "$ref": "#/$defs/userId" }
+          }
+        },
+        "mockSeedForm": { "$ref": "#/$defs/mockSeedForm" },
+        "realInterfaceForm": { "type": "object", "description": "DriveItem plus tables with columns and rows as excel-graph.openapi.yaml returns them; validated by TS-29" }
+      }
+    },
+    "faultFixture": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["itemId", "mockSeedForm", "simulatedMarking"],
+      "properties": {
+        "itemId": { "enum": ["FAULT-SYS-022-DUPLICATE", "FAULT-SYS-022-MALFORMED"] },
+        "simulatedMarking": { "const": true },
+        "mockSeedForm": {
+          "type": "object",
+          "required": ["fault", "faultFixtureId"],
+          "properties": {
+            "fault": { "enum": ["duplicate", "malformed"] },
+            "faultFixtureId": { "enum": ["FAULT-SYS-022-DUPLICATE", "FAULT-SYS-022-MALFORMED"] }
+          }
+        }
+      },
+      "description": "The two fault fixtures (SYN 9.6), left out of the volume counts; additionalProperties true here only."
+    }
+  }
+}

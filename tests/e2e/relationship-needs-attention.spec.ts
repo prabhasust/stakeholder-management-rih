@@ -8,7 +8,7 @@
 // Expected values come from the relationship answer key (default configuration).
 import { expect, test, type Page } from "@playwright/test";
 import { RELATIONSHIP_WORDS } from "../../apps/web/src/features/relationships/relationship-messages";
-import { moveTo } from "./framework-support";
+import { moveTo, showAllHomeEntries } from "./framework-support";
 import { relationshipKey, expectedOf, holders, nonHolders, openAs } from "./relationship-support";
 
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -33,7 +33,7 @@ test("fr_016 Home's row is the first 5 of the key's list, owned first, each with
   const calls: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/api/v1/relationships/")) calls.push(new URL(request.url()).pathname); });
   await openAs(page, mine.user, "/");
-  const rows = homeCard(page).locator(".home-row");
+  const rows = await showAllHomeEntries(homeCard(page));
   await expect(rows.first()).toBeVisible({ timeout: 20_000 });
   const wanted = mine.items.slice(0, ROW_SIZE);
   await expect(rows).toHaveCount(wanted.length);

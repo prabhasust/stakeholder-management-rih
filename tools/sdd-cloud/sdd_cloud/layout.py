@@ -42,6 +42,18 @@ def result_key(feature_id: str, run_id: str) -> str:
     return f"{run_folder(feature_id, run_id)}/result.json"
 
 
+def requeue_request_key(feature_id: str, run_id: str) -> str:
+    """Written once when the dispatcher queues a retry check for the run, so it is queued only once
+    (phase 6, FR-73)."""
+    return f"{run_folder(feature_id, run_id)}/requeue.requested.json"
+
+
+def retry_record_key(feature_id: str, run_id: str) -> str:
+    """Written once by the coordinator when `run_id` is a retry: the run it retries and the step,
+    so failed attempts at a step can be counted back along the retries (phase 6, FR-73, G04)."""
+    return f"{run_folder(feature_id, run_id)}/retry-of.json"
+
+
 def queue_key(priority: int, queued_at: str, run_id: str) -> str:
     """A run waiting for a slot (written by `run`, removed by the dispatcher when it starts it).
     `queued_at` is compact UTC, for example 20261210T104200."""
@@ -56,11 +68,21 @@ def dispatch_settings_key() -> str:
 
 # The newest base `sync-base` uploaded: its commit and branch (spec FR-40).
 BASE_LATEST_KEY = "base/latest.json"
+# Phase 6, FR-70 (ADR-SDDC-17): the laptop's driver state, and which snapshot is the newest.
+STATE_LATEST_KEY = "state/latest.json"
+# Phase 6, SC-14: one starter at a time; FR-72: what its newest pass started, and why not the rest.
+STARTER_LOCK_KEY = "starter/lock.json"
+STARTER_REPORT_KEY = "starter/latest.json"
 
 
 def base_bundle_key(commit: str) -> str:
     """The base branch at `commit`, for the nightly suite."""
     return f"base/{commit}.bundle"
+
+
+def state_snapshot_key(commit: str) -> str:
+    """The laptop's `.sdd/state/` for the base at `commit` (phase 6, FR-70)."""
+    return f"state/{commit}.tar.gz"
 
 
 def nightly_folder(commit: str) -> str:

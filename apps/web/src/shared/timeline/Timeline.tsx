@@ -15,13 +15,19 @@ import { SecondaryButton, SECONDARY_BUTTON_CLASS } from "../components/Secondary
 import { problemMessage, type ProblemKind } from "../records/problem-messages";
 import type { MyAccessActions } from "../records/records-client";
 import { RecordsProblem } from "../records/records-client";
+import { RoleLens } from "../role-lens/RoleLens";
+import { RoleLensBusy } from "../role-lens/RoleLensBusy";
+import { RoleLensEmpty } from "../role-lens/RoleLensEmpty";
+import { RoleLensSummary } from "../role-lens/RoleLensSummary";
+import { isBusyProblem, lensQueryOf } from "../role-lens/role-lens-client";
+import { useLensShownAbove, useOptionalRoleLens } from "../role-lens/role-lens-session";
 import { EmptyState } from "../shell/EmptyState";
 import "../theme-components/theme-components.css";
 import { HistoryListener } from "./history-listener";
 import { SelectedItemPanel } from "./SelectedItemPanel";
 import { TimelineEntryRow } from "./TimelineEntry";
 import { filterSummaryOf, TimelineFilters } from "./TimelineFilters";
-import type { FilterChoices, TimelineClient, TimelineEntryView, TimelineFilterValues, TimelineSubject } from "./timeline-client";
+import type { FilterChoices, TimelineClient, TimelineQuery,TimelineEntryView, TimelineFilterValues, TimelineSubject } from "./timeline-client";
 import { LOG_INTERACTION_ACTION_KEY } from "./timeline-place";
 import { useSessionTimelineClient } from "./timeline-session";
 import { useAllowedTimelineActions } from "./useAllowedTimelineActions";
@@ -70,7 +76,7 @@ function isCursorRefused(problem: unknown): boolean {
 }
 
 /** Loads the first page, and the next ones on request, for one subject and one set of filters. */
-function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filtersKey: string) {
+function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filtersKey: string, lensKey: string) {
   const [state, setState] = useState<PagesState>(LOADING_STATE);
   // An answer that arrives after the subject or filters changed is for a timeline no longer shown, so it is dropped.
   const currentLoad = useRef(0);
@@ -81,14 +87,14 @@ function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filt
     setState(LOADING_STATE);
     try {
       const filters = JSON.parse(filtersKey) as TimelineFilterValues;
-      const page = await client.getTimeline({ subject: { recordType, recordId }, filters });
+      const page = await client.getTimeline({ subject: { recordType, recordId }, lens: JSON.parse(lensKey) as TimelineQuery["lens"], filters });
       if (thisLoad !== currentLoad.current) return;
       setState({ filtersKey, entries: page.entries, nextCursor: page.nextCursor, rollUpComplete: page.rollUpComplete, firstPage: "done", morePage: "idle" });
     } catch (problem) {
       if (thisLoad !== currentLoad.current) return;
       setState({ ...LOADING_STATE, firstPage: { failed: kindOfFailure(problem) } });
     }
-  }, [client, recordType, recordId, filtersKey]);
+  }, [client, recordType, recordId, filtersKey, lensKey]);
 
   const loadNextPage = useCallback(
     async (cursor: string) => {
@@ -96,7 +102,7 @@ function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filt
       setState((shown) => ({ ...shown, morePage: "loading" }));
       try {
         const filters = JSON.parse(filtersKey) as TimelineFilterValues;
-        const page = await client.getTimeline({ subject: { recordType, recordId }, filters, cursor });
+        const page = await client.getTimeline({ subject: { recordType, recordId }, lens: JSON.parse(lensKey) as TimelineQuery["lens"], filters, cursor });
         if (thisLoad !== currentLoad.current) return;
         setState((shown) => ({
           filtersKey,
@@ -116,7 +122,7 @@ function useTimelinePages(client: TimelineClient, subject: TimelineSubject, filt
         setState((shown) => ({ ...shown, morePage: { failed: kindOfFailure(problem) } }));
       }
     },
-    [client, recordType, recordId, filtersKey, loadFirstPage],
+    [client, recordType, recordId, filtersKey, lensKey, loadFirstPage],
   );
 
   useEffect(() => {
@@ -316,7 +322,13 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
   const [chosen, setChosen] = useState<TimelineFilterValues>(filters ?? {});
   const filterChoices = useFilterChoices(timelineClient, subject);
   const { choices } = filterChoices;
-  const { state, loadFirstPage, loadNextPage } = useTimelinePages(timelineClient, subject, JSON.stringify(chosen));
+  // F-015: the session's role lens goes with every page; a new choice starts the history again from its first page.
+  const roleLens = useOptionalRoleLens();
+  // A page that already shows the lens (a person's or organisation's page) has one lens, not two.
+  const lensShownAbove = useLensShownAbove();
+  const lensKey = JSON.stringify(roleLens === undefined ? {} : lensQueryOf(roleLens.choice));
+  const lensSet = lensKey !== "{}";
+  const { state, loadFirstPage, loadNextPage } = useTimelinePages(timelineClient, subject, JSON.stringify(chosen), lensKey);
   const { block, noteMoreAsked } = useFocusKeptAfterMore(state);
   const showMore = (cursor: string) => {
     noteMoreAsked();
@@ -329,17 +341,20 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
   const { selected, panel, choose } = useSelectedEntry(state.entries);
   const listener = useContext(HistoryListener);
   useEffect(() => {
-    if (state.firstPage !== "done" || state.filtersKey !== "{}") return;
+    if (state.firstPage !== "done" || state.filtersKey !== "{}" || lensSet) return;
     listener?.({ recordId: subject.recordId, entries: state.entries, hasMore: state.nextCursor !== undefined });
     // The subject's id is not a trigger of its own: its entries arrive as a new state.
   }, [state, listener]);
   const backToEntry = () => block.current?.querySelector<HTMLElement>("[data-testid='entry-details'][aria-pressed='true']")?.focus();
   // The filter controls stay in place while a page loads, so a user who has just chosen a filter keeps their place.
   const controls = (
-    <TimelineFilters
-      choices={choices} values={chosen} onChange={setChosen} onClearAll={clearAll}
-      summary={filterSummary ?? filterSummaryOf(chosen, choices)}
-    />
+    <>
+      {roleLens !== undefined && !lensShownAbove && <><RoleLens /><RoleLensSummary /></>}
+      <TimelineFilters
+        choices={choices} values={chosen} onChange={setChosen} onClearAll={clearAll}
+        summary={filterSummary ?? filterSummaryOf(chosen, choices)}
+      />
+    </>
   );
 
   if (state.firstPage === "loading") {
@@ -362,7 +377,9 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
     return (
       <HistoryFrame heading={heading}>
         {controls}
-        <ErrorState message={failure.message} onTryAgain={failure.canTryAgain ? tryBoth : undefined} />
+        {lensSet && isBusyProblem(new RecordsProblem(state.firstPage.failed))
+          ? <RoleLensBusy onTryAgain={tryBoth} />
+          : <ErrorState message={failure.message} onTryAgain={failure.canTryAgain ? tryBoth : undefined} />}
       </HistoryFrame>
     );
   }
@@ -381,7 +398,9 @@ export function Timeline({ subject, client, filters, getMyAccess, filterSummary,
         </div>
       )}
       {!state.rollUpComplete && <p>{ROLL_UP_MESSAGE}</p>}
-      {state.entries.length === 0 ? (
+      {state.entries.length === 0 && lensSet && state.nextCursor === undefined ? (
+        <RoleLensEmpty />
+      ) : state.entries.length === 0 ? (
         <NoEntries
           subject={subject} getMyAccess={getMyAccess} hasMore={state.nextCursor !== undefined}
           isFiltered={filterSummaryOf(chosen, choices) !== undefined}

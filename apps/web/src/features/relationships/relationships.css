@@ -69,3 +69,387 @@
 .assessment-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-sm) var(--space-2); margin: 0; }
 .assessment-facts dt { color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
 .assessment-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* ===== The look of Home and the capture inbox on the priority screens (owner, 15 Dec 2026) ===== */
+
+/* The darker body, compact filters, the icon chip and the flush table are opt-in parts of the shared theme layer
+   (the theme components stylesheet, "Opt-in parts of the Home look"): this file restyles no shared part (FR-024, UI-01). */
+
+/* ----- The views: one joined switch in the band; the view showing is tinted and named by aria-current ----- */
+.relationship-controls .relationship-tabs {
+  flex-wrap: nowrap;
+  gap: 0;
+  margin: 0;
+}
+
+.relationship-controls .relationship-tabs a,
+.relationship-controls .relationship-tabs span[aria-current] {
+  min-height: var(--size-target-min);
+  padding: 0 var(--space-2);
+  color: var(--component-title-text);
+  background: var(--color-surface);
+  border: 1px solid var(--component-button-secondary-border);
+  border-radius: 0;
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.relationship-controls .relationship-tabs > * + * {
+  border-left-width: 0;
+}
+
+.relationship-controls .relationship-tabs > :first-child {
+  border-start-start-radius: var(--radius-small);
+  border-end-start-radius: var(--radius-small);
+}
+
+.relationship-controls .relationship-tabs > :last-child {
+  border-start-end-radius: var(--radius-small);
+  border-end-end-radius: var(--radius-small);
+}
+
+.relationship-controls .relationship-tabs a:hover {
+  background: var(--component-table-header);
+}
+
+.relationship-controls .relationship-tabs span[aria-current="page"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  font-weight: var(--font-weight-medium);
+}
+
+.relationship-controls .relationship-tabs a:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+/* ----- The filters under the band: labels in small muted type over controls of one height (compact-controls) ----- */
+.relationship-controls .relationship-filters {
+  gap: var(--space-sm);
+  align-items: flex-end;
+  margin: 0;
+  padding: var(--space-2) var(--density-pad) var(--space-1);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.relationship-filter-label {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-label-weight);
+  line-height: var(--line-box-chip);
+}
+
+.relationship-owner-filter {
+  display: flex;
+  flex-direction: column;
+}
+
+.relationship-owner-buttons {
+  display: inline-flex;
+  gap: var(--space-sm);
+}
+
+/* The filters in words, a quiet line at the foot of the panel. */
+.relationship-controls .relationship-filter-words {
+  margin: 0;
+  padding: 0 var(--density-pad) var(--space-2);
+}
+
+/* ----- The priority list: a panel with its name in a band, then compact rows ----- */
+section.relationship-list {
+  margin: 0;
+}
+
+.relationship-list-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-1) var(--density-pad);
+  color: var(--component-title-text);
+  background: var(--component-canvas-background);
+  border-bottom: 1px solid var(--component-card-border);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-heading-weight);
+  line-height: var(--line-box-heading);
+}
+
+.relationship-list-note {
+  margin: 0;
+  padding: var(--space-2) var(--density-pad);
+  color: var(--color-text-muted);
+}
+
+.relationship-table thead th {
+  padding: var(--space-sm) var(--space-1);
+  color: var(--color-text-muted);
+  background: var(--color-surface);
+  font-size: var(--component-type-label-size);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.relationship-table thead th:first-child,
+.relationship-table tbody td:first-child {
+  width: calc(var(--space-unit) * 9);
+  padding-left: var(--density-pad);
+}
+
+.relationship-table tbody th,
+.relationship-table tbody td {
+  height: auto;
+  padding: var(--space-sm) var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+  line-height: var(--line-box-small);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.relationship-table tbody th {
+  color: var(--color-text);
+  font-weight: var(--font-weight-regular);
+}
+
+.relationship-table tbody tr:hover {
+  background: var(--component-table-header);
+  /* Muted words in a hovered row read as body text: muted text is under 4.5:1 on the row's tint. */
+  --color-text-muted: var(--color-text);
+  --component-text-muted: var(--color-text);
+}
+
+.relationship-table td[data-none="true"] {
+  font-style: italic;
+}
+
+.relationship-table tbody td a {
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.relationship-table tbody td a:hover {
+  color: var(--component-link-text);
+  text-decoration: underline;
+}
+
+/* The position: a small round number, the only number beside a person (Q3). */
+.relationship-table .relationship-position {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-target-min);
+  height: calc(var(--size-icon) + var(--space-1));
+  padding: 0 var(--space-xs);
+  color: var(--component-title-text);
+  background: var(--component-chip-tint-neutral);
+  border-radius: var(--radius-pill);
+  font-size: var(--component-type-chip-size);
+  font-weight: var(--font-weight-medium);
+}
+
+/* The name: its type's tile, then the name over the type in small muted words. */
+.relationship-name {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+}
+
+.relationship-name-tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-target-min);
+  height: var(--size-target-min);
+  color: var(--component-tile-icon);
+  background: var(--component-tile-background);
+  border-radius: var(--component-tile-radius);
+}
+
+/* The type follows the name on the same line, so a row stays one line high. */
+.relationship-name-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-sm);
+  min-width: 0;
+}
+
+.relationship-name-words a {
+  color: var(--component-title-text);
+  font-size: var(--component-type-body-size);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-box-small);
+  text-decoration: none;
+}
+
+.relationship-name-words a:hover {
+  text-decoration: underline;
+}
+
+.relationship-kind {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-chip-size);
+  line-height: var(--line-box-chip);
+}
+
+/* "Show more" sits in the panel's foot, sized to its words (compact-buttons). */
+.relationship-more {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: var(--space-1) var(--density-pad);
+  border-top: 1px solid var(--component-divider-border);
+}
+
+/* A phone: the table scrolls inside its panel, and every control keeps the full touch size. */
+@media (max-width: 767px) {
+  section.relationship-list { overflow-x: auto; }
+  .relationship-table { min-width: calc(var(--space-unit) * 90); }
+  .relationship-owner-filter { flex: 1 1 calc(50% - var(--space-sm)); min-width: 0; }
+  .relationship-controls .relationship-tabs a,
+  .relationship-controls .relationship-tabs span[aria-current] {
+    min-height: var(--size-touch);
+    height: var(--size-touch);
+  }
+}
+
+/* ----- The map view: the band holds the table switch; the plot, with the key beside it on a wide screen ----- */
+/* The name takes the free room, so the table switch (compact-buttons) sits at the right of the band. */
+.relationship-list-head .relationship-list-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font: inherit;
+}
+
+.relationship-map-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--density-pad) var(--space-2);
+}
+
+.relationship-map-plot {
+  flex: 1 1 calc(var(--space-unit) * 60);
+  max-width: calc(var(--space-unit) * 80);
+  min-width: 0;
+}
+
+/* Faint lines at each step of power and interest, so a point can be read against its numbers: 25 empty cells behind the
+   points, each with a left and a bottom border (the design bans gradients). */
+.relationship-map-plot .priority-map {
+  margin: 0 0 var(--space-sm);
+  border-color: var(--component-button-secondary-border);
+}
+
+.priority-map-cells {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  pointer-events: none;
+}
+
+.priority-map-cells > span {
+  border-left: 1px solid var(--component-divider-border);
+  border-bottom: 1px solid var(--component-divider-border);
+}
+
+.relationship-map-key {
+  display: flex;
+  flex: 0 1 calc(var(--space-unit) * 30);
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background: var(--component-canvas-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--radius-small);
+}
+
+.relationship-map-key .priority-map-axis {
+  margin: 0;
+}
+
+.relationship-map-key .priority-map-legend {
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  font-size: var(--component-type-meta-size);
+}
+
+/* The table in the map view sits flush in the panel (a wrapped table: flush-table). */
+.relationship-list > table {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* ----- Heat map and Needs attention: the same panel with its name in a band (owner, 15 Dec 2026) ----- */
+[data-testid="heat-map"],
+[data-testid="needs-attention"] {
+  overflow: hidden;
+  background: var(--component-card-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--component-card-radius);
+}
+
+[data-testid="heat-map"] > h2,
+[data-testid="needs-attention"] > h2 {
+  margin: 0;
+  padding: var(--space-1) var(--density-pad);
+  color: var(--component-title-text);
+  background: var(--component-canvas-background);
+  border-bottom: 1px solid var(--component-card-border);
+  font-size: var(--component-type-label-size);
+  font-weight: var(--component-type-heading-weight);
+  line-height: var(--line-box-heading);
+}
+
+[data-testid="heat-map"] > :not(h2) {
+  margin: var(--space-2) var(--density-pad);
+}
+
+/* The buttons are compact-buttons; here they only take their place. */
+[data-testid="needs-attention"] > button {
+  margin: var(--space-1) var(--density-pad) var(--space-2);
+}
+
+/* The grid's cells are as tall as their words need, so the whole grid fits on a laptop screen. */
+[data-testid="heat-map"] .heat-cell {
+  min-height: calc(var(--size-target-min) + var(--space-1));
+  padding: var(--space-xs) var(--space-sm);
+  font-size: var(--component-type-meta-size);
+}
+
+[data-testid="heat-map"] .heat-grid-organisation {
+  color: var(--component-title-text);
+  font-size: var(--component-type-meta-size);
+  font-weight: var(--font-weight-medium);
+}
+
+[data-testid="needs-attention"] .relationship-row {
+  padding: var(--space-sm) var(--density-pad);
+  border-bottom-color: var(--component-divider-border);
+}
+
+[data-testid="needs-attention"] .relationship-row:last-child {
+  border-bottom: 0;
+}
+
+[data-testid="needs-attention"] .relationship-row:hover {
+  background: var(--component-table-header);
+  /* Muted words in a hovered row read as body text: muted text is under 4.5:1 on the row's tint. */
+  --color-text-muted: var(--color-text);
+  --component-text-muted: var(--color-text);
+}
+
+[data-testid="needs-attention"] .relationship-aside {
+  color: var(--color-text-muted);
+  font-size: var(--component-type-meta-size);
+}

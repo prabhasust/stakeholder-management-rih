@@ -61,3 +61,19 @@ def test_nfr05_a_location_outside_australia_or_missing_fails(tmp_path, name, pro
 
     assert result.returncode == 1
     assert problem in result.stdout
+
+
+@pytest.mark.parametrize("address, kind", [
+    ("google_cloudbuild_trigger.image[0]", "google_cloudbuild_trigger"),    # T055: a global trigger
+    ("google_compute_subnetwork.egress[0]", "google_compute_subnetwork"),  # T056: the egress network
+    ("google_compute_router_nat.egress[0]", "google_compute_router_nat"),
+])
+def test_nfr05_a_phase_5_resource_with_no_location_fails(tmp_path, address, kind):
+    # Each of these has a region or location when made right; one without may be outside Australia.
+    state = {"values": {"root_module": {"resources": [
+        {"address": address, "mode": "managed", "type": kind, "values": {"name": "sdd-synthetic"}}]}}}
+
+    result = run_check(tmp_path, state)
+
+    assert result.returncode == 1
+    assert f"{address} has no location" in result.stdout

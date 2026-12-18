@@ -137,6 +137,12 @@ export function ownerColumnOf(entitySet: string): string | undefined {
   return name ? (schemas()[name] as { "x-owner-column"?: string })["x-owner-column"] : undefined;
 }
 
+/** F-035 (RS-37): the columns naming every user a row belongs to, first the one who wrote it; none for any other table. */
+export function partyColumnsOfEntitySet(entitySet: string): string[] {
+  const name = schemaNameOfEntitySet(entitySet);
+  return name ? ((schemas()[name] as { "x-party-columns"?: string[] })["x-party-columns"] ?? []) : [];
+}
+
 /**
  * The interaction types the contract names as the defaults (`x-default-types` on `srih_interactiontype`): the list in
  * force while the setting `interaction.types` does not exist (F-016 CR-F016-01 part A).
@@ -168,6 +174,11 @@ export function tableNameOfEntitySet(entitySet: string): string | undefined {
   const schemaName = schemaNameOfEntitySet(entitySet);
   // `PositionVersion` becomes `position-version`: a hyphen before each capital but the first, then lower case.
   return schemaName?.replace(/(?<!^)([A-Z])/g, "-$1").toLowerCase();
+}
+
+/** The store's own table name of an entity set (`srih_positions` is `srih_position`), as an access log entry names the table. */
+export function logicalNameOfEntitySet(entitySet: string): string {
+  return entitySet.endsWith("ies") ? `${entitySet.slice(0, -3)}y` : entitySet.slice(0, -1);
 }
 
 /**

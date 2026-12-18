@@ -280,3 +280,31 @@ The log has no assertion text, so none of these causes is confirmed.
 **Not fixed:** the review record is under `governance/approvals/**`, which is human-owned, so I wrote none. I changed no code or test.
 
 **Next human action:** review seed GEN-025 and write the record, or discard the uncommitted `data/synthetic/` regeneration. Then re-run the failed files.
+
+## Fix-failures round (verify log, 3372 s full run)
+
+- Fixed: `tests/unit/design-words.test.ts` named `HomeBoard.tsx` for the "Your next meetings..." words. They now live in `HomeRowCards.tsx` (not touched by F-033). One-path test fix.
+- Not fixed, not confirmed: about 45 other failures are 5 s timeouts in a 3372 s full run under load (start-up, seed build, generator and offline tests). Others (f009-pack byte-identity, supplied-list leak, directory-safety) sit in areas F-033 does not change.
+- I could not re-run any test in this session: the sandbox refused `npx vitest` for lack of approval. Nothing here is confirmed by a re-run.
+- Next human action: re-run the failed files alone with a longer timeout (`npx vitest run --testTimeout=60000 <file>`); anything still failing is a real fault.
+
+## Fix-failures round (3 Dec 2026 verify log: 27 tests in 18 files, 2599 s full run)
+
+- I changed no code or test. `npx vitest` is refused in this session (needs approval), so I could not re-run anything or confirm a cause.
+- **Observed in the log:** the failures are in F-043 start-up (`start-token`, `local-start*`, `start-command`, `start-background`), the `*-offline` suites, `f009-pack` byte-identity, `timeline-block` focus, `supplied-list-leak`, `identity-seed-review` and the access started-backend file. None is in an area F-033 changes.
+- **Inferred, not confirmed:** most are 5 s timeouts or port/start-up contention in a 2599 s run under load. `f009-pack` and `identity-seed-review` compare generated files with committed ones and may be a real mismatch from the uncommitted `data/synthetic/` changes.
+- **Next human action:** re-run each failed file alone with `npx vitest run --testTimeout=60000 <file>`. Anything that still fails is a real fault. Then decide on the `data/synthetic/` changes.
+## Update (fix-failures, this attempt)
+
+I could not re-run any test: `npx vitest` needs approval in this session and I did not bypass it. I changed no code or test.
+
+**Observed in `.sdd-verify/verify.log`:** lint and type-check pass. The `test` step shows no assertion text and no summary line. Many system, integration and security files (for example `register-move`, `register-person-page`, `capture-opt-in`, `capture-scenarios`, `saas-webhook-refusals`) show every test skipped, which points to a shared start-up failure, probably the regenerated `data/synthetic/` files (about 50 uncommitted modifications).
+
+**Next human action:** decide whether to keep the uncommitted `data/synthetic/` changes, then re-run one all-skipped file on its own to read its start-up error.
+
+## Fix-failures round (16 Dec 2026, lint)
+
+- I changed no code or test. `.sdd-verify/verify.exit` is 1 and `verify.log` holds only the `lint` step: `token-use: 0 findings`, with no eslint output.
+- **Observed:** `npm run lint` exits non-zero in this session while printing nothing from eslint. The token-use check passes, so the non-zero status comes from the eslint step in `scripts/run-quality-checks.ts` (`eslintStatus`). A spawn that is killed or refused returns a null status, and the script turns that into 1.
+- I could not read the real eslint error: running `./node_modules/.bin/eslint` directly needs approval here and I did not bypass it.
+- **Next human action:** run `./node_modules/.bin/eslint apps services connectors mocks packages scripts tests data/synthetic --ext .ts,.tsx,.js,.jsx` and read its output. If it prints nothing and exits 0, the failure is in how the verify run spawns it, not in the code.

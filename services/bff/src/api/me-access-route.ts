@@ -4,7 +4,7 @@
 // every request is decided again on the server (FR-003). A user whose groups give no role is refused 403, and the
 // refusal is logged by the service identity like every other (AM-01, AM-13).
 import type { ServerResponse } from "node:http";
-import type { AccessLogListPort, CountCell, RegisterStorePort, ScopeChangePort } from "../../../../connectors/record-store/port";
+import type { AccessLogListPort, AiLogWriterCallContext, AiLogWriterPort, CountCell, CountQuery, PositionStorePort, RegisterStorePort, ScopeChangePort, UsageMark } from "../../../../connectors/record-store/port";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import { accessOf, areasFor, type AllowedAreas } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
@@ -12,6 +12,8 @@ import type { AccessSettingsReader } from "../access/access-settings-reader";
 import { logRefusal, type RefusalLogDependencies } from "../access/refusal-log";
 import type { VerifiedClaims } from "../auth/token-verifier";
 import type { SourceGateways } from "../interactions/source-gateways";
+import type { UserWorkbooks } from "../exports/workbooks-gateway";
+import type { UserNotes } from "../onenote/notes-gateway";
 import type { UserCalendar } from "../outlook/calendar-gateway";
 import type { RecordsGateway } from "../records/records-gateway";
 
@@ -28,6 +30,16 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * row (R-12, DEC-F006-12, constitution 1.2.0 P6). Used by the impact preview alone.
    */
   countRecords(table: TableName, cell: CountCell): Promise<ConnectorResult<number>>;
+  /**
+   * F-034 (CR-04): a count-only read of one table by a CountQuery, as the backend service identity: a number, never a row.
+   * `requestId` is the door call's own, so the store's request log shows which page asked. Absent, the usage report answers 503.
+   */
+  countWhere?(table: TableName, query: CountQuery, requestId?: string): Promise<ConnectorResult<number>>;
+  /**
+   * F-034 (CR-04, CR-09, CR-10): creates one usage mark as the backend service identity. Create only: a mark already there is
+   * counted as success and nothing is changed. Absent, no mark is written and the hub works as before.
+   */
+  markWeeklyActivity?(mark: UsageMark): Promise<ConnectorResult<{ id: string }>>;
   /** The users the impact preview counts: the seeded users in simulated mode; null elsewhere (not built yet). */
   impactUsers: readonly { groupIds: string[] }[] | null;
   /** CON-08's bound scope-change action (T077). Absent, a scope change replies 503 (fail closed). */
@@ -39,6 +51,11 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * register doors that need them answer 503 (fail closed, CR-F014-01).
    */
   registerStore?: RegisterStorePort;
+  /**
+   * F-022: CON-08's three position actions, called as the signed-in user. Absent, a door that needs one (the check for a
+   * version the caller cannot see) answers 503 (fail closed).
+   */
+  positionStore?: PositionStorePort;
   /**
    * F-016: the mail and document gateways "View source" and the source chooser read through, as the signed-in user.
    * Absent, those doors answer 503 (fail closed).
@@ -64,6 +81,22 @@ export interface BackendAccessServices extends RefusalLogDependencies {
    * reads no meeting (fail closed).
    */
   calendarFor?: (claims: VerifiedClaims, requestId: string) => UserCalendar;
+  /**
+   * F-020 (CR-F020-01): the one identity that creates AI Suggestion log rows, and the port it does it through. The
+   * context is made for each request so the rows carry that request's id. Absent, a proposal cannot be stored and the
+   * capture proposal door answers `not_available` (fail closed).
+   */
+  aiLogWriter?: { port: AiLogWriterPort; contextFor(requestId: string): AiLogWriterCallContext };
+  /**
+   * F-033: the signed-in user's own workbooks (CON-07), for the S&E master spreadsheet stage. Absent, a workbook stage
+   * answers 503 (fail closed).
+   */
+  workbooksFor?: (claims: VerifiedClaims, requestId: string) => UserWorkbooks;
+  /**
+   * F-033: the signed-in user's own notebooks (CON-06), for the OneNote import and its page reads. Absent, the notebook
+   * doors answer 503 (fail closed).
+   */
+  notesFor?: (claims: VerifiedClaims, requestId: string) => UserNotes;
 }
 
 /** The reply body (contract schema MyAccess): roles, menu areas, and per record-kind class the actions held somewhere. */

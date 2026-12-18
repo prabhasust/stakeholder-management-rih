@@ -68,7 +68,9 @@ export type MergeOutcome =
 
 /** The cursor is bound to everything that decides which entries come next. */
 function boundQueryOf(call: TimelineKindCall, pageSize: number) {
-  return { recordType: call.subject.recordType, recordId: call.subject.recordId, filters: call.filters, pageSize };
+  // The lens is part of what a cursor is for: one made with one lens is refused with another (F-015 FR-004).
+  const lens = { internalRole: call.lens?.internalRole ?? null, externalRole: call.lens?.externalRole ?? null };
+  return { recordType: call.subject.recordType, recordId: call.subject.recordId, filters: call.filters, lens, pageSize };
 }
 
 /**
@@ -119,7 +121,7 @@ export async function mergeTimeline(request: MergeRequest): Promise<MergeOutcome
 
   // Each kind may be asked for a whole page: the first `pageSize` entries overall cannot come from further down
   // any one kind's own list than that.
-  const kinds = kindsFor(call.subject.recordType, call.filters);
+  const kinds = kindsFor(call.subject.recordType, call.filters, call.lens);
   const pages = await Promise.all(kinds.map((kind) => kind.page(call, after, pageSize)));
 
   // Beyond the first place a kind stopped at, that kind may still hold earlier entries than another kind's.

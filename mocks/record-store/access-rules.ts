@@ -91,7 +91,12 @@ function isClosureNoteOfHistory(entitySet: string, column: string): boolean {
 // The field an AI suggestion is about: `srih_targetrecord` is `<table>:<id>` and `srih_field` a canonical field name.
 function isSuggestionAboutHiddenField(values: ColumnValues): boolean {
   const table = String(values.srih_targetrecord ?? "").split(":")[0];
-  return hiddenFields().includes(`${table}.${String(values.srih_field ?? "")}`);
+  const field = String(values.srih_field ?? "");
+  // F-020 (data-model 3.1): sentiment stays an opinion and is secured, whatever the settings list (the most restrictive reading).
+  if (field === "sentiment") return true;
+  // The setting writes the table in camel case (`captureItem.noteText`), the log in kebab case (`capture-item`).
+  const camelTable = table.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  return hiddenFields().includes(`${camelTable}.${field}`);
 }
 
 /**

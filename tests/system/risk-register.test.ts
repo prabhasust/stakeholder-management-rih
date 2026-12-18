@@ -6,6 +6,7 @@ import type { RiskMatrixView, RiskPage } from "../../apps/web/src/features/risks
 import { profileWithBackendRateLimit } from "../helpers/assistant-ask";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { riskContractErrors, riskDoors, riskKey, riskLayout } from "../support/risk-doors";
+import { removeRoleLensRows } from "../support/f015-role-lens-rows";
 
 let system: StartedSystem;
 // The key's filters are several hundred requests from one address, more than the local limit allows (it has its own tests).
@@ -52,6 +53,9 @@ async function putMatrix(configurationId: "cell-moved" | "colour-changed" | "cel
 
 describe("T047 the register against the answer key (FR-017, FR-019, FR-020)", () => {
   it("fr_020 every filter of the named, cell and link cases gives the key's ids in order and its total, per user", async () => {
+    // F-015 (FR-018) puts role links on two risks this key lists (RL-ROLES-ON-TYPES, RL-SCOPE-SPREAD), so a role filter finds
+    // them. The key is of F-023's own links: F-015's rows are taken out of the run first (tests/support/f015-role-lens-rows.ts).
+    removeRoleLensRows(system.records);
     const done = new Set<string>();
     for (const entry of riskKey().entries.filter((each) => !each.caseId.startsWith("RSK-1-"))) {
       for (const expected of entry.register) {

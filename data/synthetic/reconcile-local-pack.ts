@@ -104,8 +104,12 @@ export function reconcile(inputs: Inputs, table: RequiredValuesTable): Reconcili
   };
 }
 
+const FILES_OUTSIDE_THE_PACK: readonly string[] = ["aria-files", "session-transcripts"];
+
 function evaluate(row: RequiredValue, inputs: Inputs): Outcome {
   if (row.kind === "volume") return checkVolume(row, inputs);
+  // The ARIA files and the transcript live outside the pack, so the reconciliation cannot count them (F-033, FR-052).
+  if (row.kind === "report" && FILES_OUTSIDE_THE_PACK.includes(row.population)) return { found: null, outcome: "reported", reason: "counted by tests/unit/migration-pack-counts.test.ts" };
   if (row.kind === "report") return { found: countPeople(inputs.pack, row.population), outcome: "reported", reason: null };
   if (row.kind === "share") return checkShare(row, inputs.pack);
   if (row.kind === "shape") return checkShape(row, inputs.pack);
@@ -120,6 +124,11 @@ function countPeople(pack: SyntheticDataPack, population: string): number {
   if (population === "government-people") return pack.syntheticPersons.filter((person) => person.personKind === "government").length;
   if (population === "evoenergy-accounts") return pack.syntheticPersons.filter((person) => person.personKind === "evoenergy").length;
   if (population === "engagers") return pack.syntheticPersons.filter((person) => person.isEngager).length;
+  // F-033 (FR-052): the notes, workbooks and unverified records. The ARIA files and the transcript are not pack items and this
+  // code reads no other file, so evaluate() reports no count for them; tests/unit/migration-pack-counts.test.ts counts them.
+  if (population === "notes-pages") return pack.items.filter((item) => item.kind === "notes-page" && item.plant === undefined).length;
+  if (population === "workbooks") return pack.items.filter((item) => item.kind === "workbook" && item.plant === undefined).length;
+  if (population === "unverified-at-t") return pack.items.filter((item) => item.hubRecord !== undefined && item.mockSeedForm.srih_verified === false).length;
   return pack.items.filter((item) => item.kind === "interaction").length;
 }
 

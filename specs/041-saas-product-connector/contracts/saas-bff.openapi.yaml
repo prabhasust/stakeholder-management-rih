@@ -18,6 +18,7 @@ paths:
   /api/v1/saas/send-requests:
     post:
       operationId: requestSaasSend
+      x-srih-role-lens: no-six-type-records
       summary: A named user asks for one record to be sent to SYS-017.
       description: >-
         The request is recorded with the caller's identity and the request identifier (FR-012). With SYS-017's approved
@@ -63,6 +64,7 @@ paths:
   /api/v1/saas/changes:
     get:
       operationId: readSaasChanges
+      x-srih-role-lens: no-six-type-records
       summary: Product ids and change times of records changed at or after a time. No record content.
       parameters:
         - $ref: "#/components/parameters/RequestId"
@@ -99,6 +101,7 @@ paths:
   /api/v1/saas/health:
     get:
       operationId: readSaasHealth
+      x-srih-role-lens: no-six-type-records
       summary: The connector's health and the function affected when it is not available (FR-014).
       parameters:
         - $ref: "#/components/parameters/RequestId"

@@ -32,7 +32,20 @@ export type InteractionWrite =
   | { method: "POST"; body: InteractionCreate }
   | { method: "PATCH"; id: string; ifMatch: string; body: InteractionChange };
 
+/** F-015 `listRoleSuggestions`' reply (role-lens contract RoleSuggestionList): the suggestions shown to a draft's owner. */
+export interface RoleSuggestionList {
+  suggestions: Array<{
+    suggestionId: string;
+    person: { id: string; displayName: string; organisationName: string | null; personType: "external" | "internal" };
+    /** The suggested role, or null when F-016 FR-015 would not allow it for this person. */
+    role: { id: string; name: string; retired: boolean } | null;
+  }>;
+  more: boolean;
+}
+
 export interface InteractionClient extends TimelineClient {
+  /** F-015: the role suggestions shown in the form of a draft. */
+  listRoleSuggestions: (id: string) => Promise<RoleSuggestionList>;
   getInteraction: (id: string) => Promise<InteractionView>;
   /** A new user action: every retry of it sends the same Idempotency-Key. */
   newWriteAction: () => WriteAction;
@@ -55,7 +68,7 @@ export interface InteractionClient extends TimelineClient {
    */
   restoreInteraction: (action: WriteAction, id: string) => Promise<{ id: string; version: string }>;
   /** One page of the removed interactions of one kind, for the holder of that kind's right. */
-  listRemovedInteractions: (removal: Removal, cursor?: string) => Promise<RemovedInteractionPage>;
+  listRemovedInteractions: (removal: Removal, cursor?: string, lens?: { internalRole?: string; externalRole?: string }) => Promise<RemovedInteractionPage>;
 }
 
 export type InteractionClientOptions = TimelineClientOptions;
@@ -94,6 +107,7 @@ export function createInteractionClient(options: InteractionClientOptions): Inte
 
   return {
     ...createTimelineClient(options),
+    listRoleSuggestions: async (id) => (await send(`/${encodeURIComponent(id)}/role-suggestions`, { method: "GET" })) as RoleSuggestionList,
     getInteraction: async (id) => (await send(`/${encodeURIComponent(id)}`, { method: "GET" })) as InteractionView,
     newWriteAction: () => ({ idempotencyKey: crypto.randomUUID() }),
     sendWrite: async (action, write) => {
@@ -111,8 +125,10 @@ export function createInteractionClient(options: InteractionClientOptions): Inte
       (await send(`/${encodeURIComponent(id)}/removal`, { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey, "If-Match": ifMatch }, body: { removal } })) as { id: string; version: string },
     restoreInteraction: async (action, id) =>
       (await send(`/${encodeURIComponent(id)}/restore`, { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey } })) as { id: string; version: string },
-    listRemovedInteractions: async (removal, cursor) =>
-      (await send(`/removed?removal=${removal}&pageSize=100${cursor === undefined ? "" : `&cursor=${encodeURIComponent(cursor)}`}`, { method: "GET" })) as RemovedInteractionPage,
+    listRemovedInteractions: async (removal, cursor, lens) => {
+      const roles = Object.entries(lens ?? {}).map(([name, id]) => `&${name}=${encodeURIComponent(id)}`).join("");
+      return (await send(`/removed?removal=${removal}&pageSize=100${cursor === undefined ? "" : `&cursor=${encodeURIComponent(cursor)}`}${roles}`, { method: "GET" })) as RemovedInteractionPage;
+    },
     confirmInteraction: async (action, id, ifMatch) =>
       (await send(`/${encodeURIComponent(id)}/confirm`, { method: "POST", headers: { "Idempotency-Key": action.idempotencyKey, "If-Match": ifMatch } })) as { id: string; version: string },
   };

@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-016" | "F-018" | "F-019" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -257,6 +257,52 @@ export const REPORT_SURFACES: readonly RingFencingSurface[] = [
 ];
 
 /**
+ * F-033's surfaces (FR-005, FR-030; CR-F033-02 part F), as `ring-fencing-residency.md` lists them. In their own list, as
+ * F-014's are. The tests named are written by the story tasks that build each door (T036, T043, T044, T058, T069, T078).
+ */
+export const MIGRATION_SURFACES: readonly RingFencingSurface[] = [
+  { id: "migration-review", builtBy: "F-033", checkedBy: "tests/system/migration-review-scope.test.ts",
+    roleRule: "The data steward reads batches of a scope they hold only; a batch of another scope is the missing-record reply (404)" },
+  { id: "migration-rows", builtBy: "F-033", checkedBy: "tests/system/migration-review-scope.test.ts",
+    roleRule: "Rows of a batch in the steward's scope only; row data is restricted and shown with the column profile; a hidden batch gives 404" },
+  { id: "migration-conflict-report", builtBy: "F-033", checkedBy: "tests/system/migration-match-results.test.ts",
+    roleRule: "Match results and conflicts are worked out over records the steward may open; no hidden id, name or count appears" },
+  { id: "migration-reconciliation", builtBy: "F-033", checkedBy: "tests/system/migration-reconciliation.test.ts",
+    roleRule: "Counts per batch only, for a batch in the steward's scope" },
+  { id: "knowledge-sessions", builtBy: "F-033", checkedBy: "tests/system/knowledge-session-scope.test.ts",
+    roleRule: "Sessions in the facilitator's own scope; the data steward and S&E lead create; a session of another scope is a 404" },
+  { id: "session-proposals", builtBy: "F-033", checkedBy: "tests/system/session-proposal-decision.test.ts",
+    roleRule: "Proposals carry the session's scope; only the session's participant decides one; a proposal is read as the user first" },
+  { id: "excel-export", builtBy: "F-033", checkedBy: "tests/system/export-rights.test.ts",
+    roleRule: "The export right of F-006 on the list's class; the list's scoped query; general and general-personal columns; no sensitive, restricted or retail-facing row" },
+  { id: "workbook-refresh", builtBy: "F-033", checkedBy: "tests/system/export-refresh.test.ts",
+    roleRule: "The user's own workbook only; the same query and columns as the export, decided again at refresh" },
+  { id: "onenote-import", builtBy: "F-033", checkedBy: "tests/system/onenote-import-scope.test.ts",
+    roleRule: "The importer's own notebooks and pages only; a capture item takes the importer's scope and chosen sensitivity" },
+];
+
+/**
+ * F-035's activity surfaces (FR-008, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; CR-F035-02 part C). In their
+ * own list, as F-025's are. The tests named are written by later F-035 tasks (T027, T035, T044, T052, T057, T062, T066).
+ */
+export const ACTIVITY_SURFACES: readonly RingFencingSurface[] = [
+  { id: "activity-feed", builtBy: "F-035", checkedBy: "tests/system/activity-feed.test.ts",
+    roleRule: "The record set and every record an item names are read as the user; an item whose record or related record the user may not open is left out; no counts" },
+  { id: "activity-record", builtBy: "F-035", checkedBy: "tests/system/activity-record.test.ts",
+    roleRule: "The record is read as the user first (one 404 for hidden and missing); related records are read as the user" },
+  { id: "activity-following", builtBy: "F-035", checkedBy: "tests/system/activity-follow.test.ts",
+    roleRule: "Follows are party-only; each is listed only while the user may open its record now" },
+  { id: "activity-social", builtBy: "F-035", checkedBy: "tests/system/activity-follow.test.ts",
+    roleRule: "The record is read as the user first (one 404 for hidden and missing)" },
+  { id: "activity-colleagues", builtBy: "F-035", checkedBy: "tests/system/activity-mention.test.ts",
+    roleRule: "Active internal hub users only, never the caller and never a stakeholder record" },
+  { id: "activity-mention", builtBy: "F-035", checkedBy: "tests/system/activity-mention.test.ts",
+    roleRule: "The record is read as the caller; each colleague's access is checked; a colleague who may not open it is reported as not sent, without a reason" },
+  { id: "activity-noted", builtBy: "F-035", checkedBy: "tests/system/activity-noted.test.ts",
+    roleRule: "The item's records are read as the caller; marks are party-only; 'Noted by' lists only noters who may still open the record" },
+];
+
+/**
  * F-016's interaction surfaces (FR-011, NFR-RF-01; ring-fencing-residency.md "Surfaces added"; T008). In their own list,
  * as F-014's are, so F-006's pack stays as F-006 built it.
  */
@@ -324,13 +370,100 @@ export const CAPTURE_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "Request ids and outcomes only; no content and no note text" },
 ];
 
+/**
+ * F-020's AI capture surfaces (FR-028, NFR-RF-01; ring-fencing-residency.md section 1; CR-F020-06; T065). In their own list,
+ * as F-014's and F-018's are. Each is run by `tests/security/ai-capture-ring-fence.test.ts` (the probe and the canary sweep).
+ */
+export const AI_CAPTURE_SURFACES: readonly RingFencingSurface[] = [
+  { id: "ai-proposal", builtBy: "F-020", checkedBy: "tests/security/ai-capture-ring-fence.test.ts",
+    roleRule: "The item's owner only, with a capture role; every proposed person, organisation, topic and owner is checked as the user and dropped without a trace when they may not open it; sentiment only with the column profile" },
+  { id: "ai-suggestion-log", builtBy: "F-020", checkedBy: "tests/security/ai-capture-no-leak.test.ts",
+    roleRule: "No reading screen; the store reads rows as the user, so while the item is open they are its owner's alone; only the log writer writes, and a sentiment read is logged" },
+  { id: "draft-commitments", builtBy: "F-020", checkedBy: "tests/security/ai-capture-checks-access.test.ts",
+    roleRule: "Only for a user with the capture role and the right to create commitments; an owner is proposed only if the user may open that person; until confirm the draft is as private as the item" },
+];
+
+/**
+ * F-034's administration surfaces (FR-032, NFR-RF-01, NFR-RF-04; CR-11). In their own list, as F-014's are. Each is checked
+ * by the door-outcome matrix (every seeded user against every door) and the reply sweep (no business record in a reply).
+ */
+export const ADMIN_SURFACES: readonly RingFencingSurface[] = [
+  { id: "admin-reference-lists", builtBy: "F-034", checkedBy: "tests/security/admin-retired-values.test.ts",
+    roleRule: "Every role holder reads the active values; retired values, add, change and reorder need configuration edit, which only the hub administrator holds; a refusal is logged with access.denied" },
+  { id: "admin-settings", builtBy: "F-034", checkedBy: "tests/security/admin-door-outcomes.test.ts",
+    roleRule: "Only the hub administrator lists or changes settings; an access setting is refused for every caller and is never in a reply; a read-only setting is refused" },
+  { id: "admin-usage", builtBy: "F-034", checkedBy: "tests/security/admin-usage-marks.test.ts",
+    roleRule: "Only the hub administrator reads usage; figures are whole-hub counts and name no user" },
+  { id: "admin-success-measures", builtBy: "F-034", checkedBy: "tests/security/admin-reply-sweep.test.ts",
+    roleRule: "Only the hub administrator reads the measures or adds a manual result; figures are whole-hub counts and name no record" },
+  { id: "access-report-page", builtBy: "F-034", checkedBy: "tests/integration/admin-access-report.test.ts",
+    roleRule: "The page shows what F-008's door returns for the signed-in user; a user without the right is refused by the door, and the page is not offered to them" },
+];
+
 /** What happens to a surface built after this list (FR-036). */
 export const LATER_SURFACES_RULE =
-  "Each later surface (AI context, documents, reports, the activity feed, notifications) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
+  "Each later surface (AI context, documents, reports, notifications; the activity feed is in ACTIVITY_SURFACES, F-035) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
 
 interface SeededUser { hubUserId: string; scopes: string[] }
 
 /** The seeded users per team scope who hold that scope alone, read from the generated pack (FR-019). */
+/**
+ * F-015's role lens surfaces (FR-009, FR-010, NFR-RF-01; ring-fencing-residency.md "Surfaces"; CR-F015-04 A to C). In their
+ * own list, as F-014's and F-016's are, so F-006's pack stays as F-006 built it. A row whose test a later task writes names the
+ * file with "(T0nn, not yet built)"; the row is then changed when that task is done (T047 checks none is left).
+ */
+export const ROLE_LENS_SURFACES: readonly RingFencingSurface[] = [
+  { id: "lens-linked-records", builtBy: "F-015", checkedBy: "tests/system/role-lens-linked-records.test.ts",
+    roleRule: "Linked commitments, issues, risks and documents of a person or organisation, by role: links and records read as the user, a link as strict as both its ends, counts after the lens over rows the user may open" },
+  { id: "lens-timeline", builtBy: "F-015", checkedBy: "tests/system/role-lens-timeline.test.ts",
+    roleRule: "The timeline with a lens holds only interactions, links and people the user may open; another user's draft never appears; the lens is applied before paging" },
+  { id: "lens-removed-list", builtBy: "F-015", checkedBy: "tests/system/role-lens-lists.test.ts",
+    roleRule: "Removed interactions by role, for the holder of the removal kind's right only, in scope and level" },
+  { id: "lens-record-lists", builtBy: "F-015", checkedBy: "tests/system/role-lens-lists.test.ts",
+    roleRule: "Issues and commitments by role through the shared record list and search: rows the user may open, counted after the lens" },
+  { id: "lens-choices", builtBy: "F-015", checkedBy: "tests/system/role-lens-choices.test.ts",
+    roleRule: "Role names are reference data; a retired role is offered only when a link the user may open holds it" },
+  { id: "lens-answer-key-sweep", builtBy: "F-015", checkedBy: "tests/system/role-lens-answer-key.test.ts",
+    roleRule: "Every answer-key surface for every seeded user lists the key's records, none of its canaries, and a subset of All contexts" },
+  { id: "role-suggestions", builtBy: "F-015", checkedBy: "tests/security/rs21-suggestion-access.test.ts",
+    roleRule: "A suggested person and role is read only by the draft's owner, only when the person may be opened, and is hidden again when the person or draft moves out of reach (RS-31)" },
+  { id: "confirm-refusal", builtBy: "F-015", checkedBy: "tests/system/role-lens-confirm.test.ts",
+    roleRule: "One sentence that names, counts and identifies nobody hidden; one yes or no from the store; an access log entry per question" },
+];
+
+/**
+ * F-022's issue and message library surfaces (FR-007; ring-fencing-residency.md section 1; CR-F022-09). In their own list, as F-014's, F-015's and
+ * F-021's are, so earlier lists stay as their features built them. `tests/security/f022-ring-fence.test.ts` checks the list and the sweep.
+ */
+export const MESSAGE_LIBRARY_SURFACES: readonly RingFencingSurface[] = [
+  { id: "issue-list", builtBy: "F-022", checkedBy: "tests/system/f022-issue-reads.test.ts",
+    roleRule: "F-006 read as the user: only issues the user may open are listed and counted; a filter value or role filter naming a hidden record gives an empty page" },
+  { id: "issue-search", builtBy: "F-022", checkedBy: "tests/system/f022-issue-reads.test.ts",
+    roleRule: "A keyword matches the titles of issues already read as the user; the keyword is never logged" },
+  { id: "issue-page", builtBy: "F-022", checkedBy: "tests/system/f022-issue-reads.test.ts",
+    roleRule: "An issue the user may not open is the same 404 as a missing id; each linked record is read as the user and a hidden one is not listed, named or counted" },
+  { id: "issue-prefill", builtBy: "F-022", checkedBy: "tests/system/f022-issue-reads.test.ts",
+    roleRule: "The people and roles of an interaction the user may open, each person read as the user" },
+  { id: "library", builtBy: "F-022", checkedBy: "tests/system/f022-library-reads.test.ts",
+    roleRule: "F-006 plus the audience rule: a Draft, In review or Discarded version, or a never-approved position, is listed only to its audience" },
+  { id: "library-search", builtBy: "F-022", checkedBy: "tests/system/f022-library-reads.test.ts",
+    roleRule: "A keyword matches titles and wording the user may read, and never that of a version outside their audience; the keyword is never logged" },
+  { id: "position-page", builtBy: "F-022", checkedBy: "tests/security/f022-draft-privacy.test.ts",
+    roleRule: "A position the user may not open is the same 404 as a missing id; the open version is shown only to its audience; linked people are read as the user" },
+  { id: "eligible-approvers", builtBy: "F-022", checkedBy: "tests/system/f022-decisions.test.ts",
+    roleRule: "Only the position's owner is told which users may approve; names of eligible users only" },
+  { id: "record-page-state-of-play", builtBy: "F-022", checkedBy: "tests/system/f022-record-pages.test.ts",
+    roleRule: "The state of play of an issue on a person or organisation page is read as the user (scope, clearance, role) and is not masked" },
+  { id: "issue-interaction-rows", builtBy: "F-022", checkedBy: "tests/security/f022-issue-relation.test.ts",
+    roleRule: "An issue-interaction relation is seen only with both ends, at the stricter level (RS-25)" },
+  { id: "return-reason-records", builtBy: "F-022", checkedBy: "tests/security/f022-return-records.test.ts",
+    roleRule: "The text of a return reaches no signed-in read (RS-26)" },
+  { id: "discard-possible-reply", builtBy: "F-022", checkedBy: "tests/system/f022-blocked-and-discard.test.ts",
+    roleRule: "The blocked reply says only that a change is in progress, and offers the blind discard to an S&E Lead with scope and clearance only" },
+  { id: "wording-to-use", builtBy: "F-022", checkedBy: "tests/unit/f022-wording-to-use.test.ts",
+    roleRule: "A function for later features, not a route: the current approved version, read as the user" },
+];
+
 export function seededUsersPerScope(): Record<TeamScope, string[]> {
   const users = (JSON.parse(readFileSync("data/synthetic/generated/seeded-hub-users.json", "utf8")) as { seededHubUsers: SeededUser[] }).seededHubUsers;
   const holding = (scope: TeamScope) => users.filter((user) => user.scopes.length === 1 && user.scopes[0] === scope).map((user) => user.hubUserId);

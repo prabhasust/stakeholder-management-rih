@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
+import { usersWithRole } from "../support/admin-doors";
 import { PATHS } from "../support/register-pack";
 import {
   allReferenceValues, keyUsers, REFERENCE_LISTS, registerContractErrors, registerDoors, seedTable, type ReferenceList, type SeedRow,
@@ -60,8 +61,9 @@ describe("FR-026 listReferenceValues", () => {
     }
   }, 120_000);
 
+  // F-034 CR-13 (D-13 item 5): retired values are the hub administrator's, so these reads are made as the administrator.
   it("fr_026 with includeRetired each list gives every value, retired ones marked active false", async () => {
-    const token = await system.tokenFor(keyUsers()[0]);
+    const token = await system.tokenFor(usersWithRole("hub_administrator")[0]);
     for (const list of REFERENCE_LISTS) {
       const values = await allReferenceValues(system, token, list, true);
       expect(byId(values.map(({ id, name, active }) => ({ id, name, active }))), list).toEqual(byId(seedValues(list)));
@@ -70,7 +72,7 @@ describe("FR-026 listReferenceValues", () => {
 
   // F-016 CR-F016-07 (FR-015): the interaction form offers a person only the roles of their side.
   it("fr_015 each role carries the side the seed gives it, and no other list carries a side", async () => {
-    const token = await system.tokenFor(keyUsers()[0]);
+    const token = await system.tokenFor(usersWithRole("hub_administrator")[0]);
     const seededSides = new Map(seedTable("srih_roles").map((row) => [row.id, row.row.srih_side]));
     const roles = await allReferenceValues(system, token, "role", true);
     expect(roles.map((role) => (role as { side?: string }).side)).toEqual(roles.map((role) => seededSides.get(role.id)));
@@ -80,7 +82,7 @@ describe("FR-026 listReferenceValues", () => {
   }, 60_000);
 
   it("fr_026 each page is valid against the contract", async () => {
-    const token = await system.tokenFor(keyUsers()[0]);
+    const token = await system.tokenFor(usersWithRole("hub_administrator")[0]);
     for (const list of REFERENCE_LISTS) {
       const reply = await registerDoors.listReferenceValues(system, token, list, { includeRetired: true });
       expect(reply.status, list).toBe(200);

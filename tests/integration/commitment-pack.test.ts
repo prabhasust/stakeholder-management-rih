@@ -11,6 +11,8 @@ import { layoutCommitments, type LaidCommitment } from "../../data/synthetic/com
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { withoutF022Changes } from "../support/f022-earlier-rows";
+import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -47,8 +49,9 @@ describe("TS-30 the commitments of the pack (FR-032 items 1 to 10a)", () => {
     expect(counts).toEqual(COUNTS);
     expect(layout().commitments).toHaveLength(64);
     expect(newRecords()).toHaveLength(64);
-    // F-026 adds 10 commitments of its own (accountability-plan.json): 108 = 98 + 10 at pack 2.17.0.
-    expect(rowsOf("srih_commitments")).toHaveLength(108);
+    // F-026 adds 10 commitments of its own (accountability-plan.json): 108 = 98 + 10 at pack 2.17.0;
+    // F-034 adds 1 more (the migrated commitment with no due date, admin-items.ts): 109.
+    expect(rowsOf("srih_commitments")).toHaveLength(109);
     expect(new Set(layout().commitments.map((one) => one.caseId)).size).toBe(64);
   });
 
@@ -194,8 +197,11 @@ describe("TS-38 the earlier commitments are as they were, except the stored word
       // F-018 (merged first) adds one hidden field to one setting; that change is its own (capture-pack.test.ts).
       // F-027 (merged with the base later) appends the FILTER-014 marker to one interaction's private note (DEC-F027-01);
       // that change is its own too, so the marker is dropped from both sides.
-      const comparable = (form: Record<string, unknown>): string => canonicalJson(withoutCaptureNoteField(form)).replaceAll(" OPINION-MARKER-CON10-014", "");
-      if (was && comparable(was.mockSeedForm) !== comparable(record.mockSeedForm)) changed.push(record.itemId);
+      // F-033 (merged after F-027) changes two values and nothing else (tests/support/f033-earlier-rows.ts); both sides leave them out.
+      const comparable = (form: Record<string, unknown>, earlierForm: Record<string, unknown>): string =>
+        // F-022 changes the type and status of the six placeholder positions and nothing else (pr feedback 4, ruling 2).
+        canonicalJson(withoutF022Changes(withoutCaptureNoteField(withoutF033Changes(form, earlierForm)))).replaceAll(" OPINION-MARKER-CON10-014", "");
+      if (was && comparable(was.mockSeedForm, was.mockSeedForm) !== comparable(record.mockSeedForm, was.mockSeedForm)) changed.push(record.itemId);
     }
     // The setting `commitment.reminders` held a sentence, not a schedule the reminder rule can read (FR-013, ADR-F021-07):
     // F-021 gives it the default schedule as JSON, which is the one change beyond the three stored words.

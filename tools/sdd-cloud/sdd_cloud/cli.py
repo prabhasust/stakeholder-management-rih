@@ -22,20 +22,22 @@ import fnmatch
 import json
 import os
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from sdd_cloud.actions import ActionRefused, choose_action, ready_features, row_for
-from sdd_cloud.agent_context import delegation_refusal, in_agent_session
+from sdd_cloud.actions import ActionRefused, choose_action, intake_choice, ready_features, row_for
+from sdd_cloud.agent_context import delegation_refusal, in_agent_session, load_sdd_governed
 from sdd_cloud.audit_trail import AuditReadError, log_owner_event, merged_audit
-from sdd_cloud.backends import open_runner, open_store
+from sdd_cloud.backends import open_runner
 from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
 from sdd_cloud.coordinate import coordination_features, draft_feedback, newest_draft
 from sdd_cloud.dispatch import STEP_JOBS, dispatch as dispatch_queue, enqueue
 from sdd_cloud.gate_suite import SuiteRefused, show_report, start_suite
+from sdd_cloud.repositories import open_repository_store
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
 from sdd_cloud.backends.base import NotFound
@@ -43,8 +45,10 @@ from sdd_cloud.cloud_logs import LogsRefused, logs, read_with_gcloud
 from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix, dispatch_settings_key,
                               feature_branch, input_folder, local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
+from sdd_cloud.intake import INTAKE_PREFIX, INTENT_NAME, intent_problems, new_intake_id, pull_report
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
-from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
+from sdd_cloud.lease_commands import (break_lease, cancel_run, copy_missing_leases, give_back_to_laptop, hold,
+                                      lift_hold, on_hold)
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
 from sdd_cloud.merge_step import MergeStepStopped, merge_step
@@ -143,16 +147,34 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
     sync_base(repo, config, store)   # the nightly suite's base, once per base commit (spec FR-40)
     lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=priority, started_by=started_by)
     enqueue(store, lease.data)
-    # The dispatch job has no checkout, so it reads the slot limits and the features open to
-    # coordination from here (spec FR-36, FR-37, FR-49).
-    store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
-                                                         "coordinate": coordination_features(repo, config)}).encode())
-    copy = local_lease_copy(repo, feature_id)
-    copy.parent.mkdir(parents=True, exist_ok=True)
-    copy.write_text(json.dumps(lease.data, indent=2))
+    save_dispatch_settings(repo, config, store)
+    keep_local_lease_copy(repo, feature_id, lease.data)
     if feature.worktree.exists():   # before `start`, the laptop has no worktree yet
         set_commit_guard(feature.worktree)
     return run_id
+
+
+def save_dispatch_settings(repo: Path, config: CloudConfig, store) -> None:
+    """The dispatch job has no checkout, so it reads the slot limits and the features open to
+    coordination from here (spec FR-36, FR-37, FR-49). Each run and intake writes them."""
+    store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
+                                                         "coordinate": coordination_features(repo, config),
+                                                         "auto_start": config.auto_start,
+                                                         "retry": config.retry}).encode())
+
+
+def keep_local_lease_copy(repo: Path, feature_id: str, lease_data: dict) -> None:
+    """The laptop's copy of a lease it has just taken (adapter A3), so that the next command does not
+    report it as one the cloud started."""
+    copy = local_lease_copy(repo, feature_id)
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    copy.write_text(json.dumps(lease_data, indent=2))
+
+
+def run_settings(config: CloudConfig) -> dict:
+    """The repository settings a job needs, recorded in each run's input manifest."""
+    return {"driver": config.driver, "manifest": config.manifest, "snapshot_exclude": config.snapshot_exclude,
+            "worktree_ignored_keep": config.worktree_ignored_keep, "laptop_only": config.laptop_only}
 
 
 def upload_run_inputs(repo: Path, feature: FeatureState, run_id: str, choice, config: CloudConfig, store,
@@ -182,11 +204,7 @@ def upload_run_inputs(repo: Path, feature: FeatureState, run_id: str, choice, co
             "tree_hash": tree_hash(feature.worktree, config.snapshot_exclude) if feature_head else None,
             "merge_refs": list(merge_refs), "merge_on_conflict": on_conflict,
             "started_by": started_by, "git_identity": identity or git_identity(repo),
-            "sdd_cloud_version": SDD_CLOUD_VERSION,
-            "settings": {"driver": config.driver, "manifest": config.manifest,
-                         "snapshot_exclude": config.snapshot_exclude,
-                         "worktree_ignored_keep": config.worktree_ignored_keep,
-                         "laptop_only": config.laptop_only},
+            "sdd_cloud_version": SDD_CLOUD_VERSION, "settings": run_settings(config),
         })
 
 
@@ -198,12 +216,61 @@ def send(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, 
     run_id = run(repo, feature_id, config, store, driver, started_by=started_by, merge_refs=merge_refs,
                  on_conflict=on_conflict, priority=priority)
     lines = [f"{feature_id}: queued as run {run_id}. Bring it back with: sdd-cloud pull {feature_id}"]
+    return "\n".join(lines + [dispatch_now(repo, config, store, runner)])
+
+
+def dispatch_now(repo: Path, config: CloudConfig, store, runner) -> str:
+    """One dispatcher pass, so a queued run starts now if a slot is free (spec FR-37). Without Cloud
+    Run here (`runner` is None) the run waits for the scheduled dispatcher."""
     if runner is None:
-        lines.append("No Cloud Run here, so the run stays queued until the scheduled dispatcher starts it.")
-    else:
-        lines.append(dispatch_queue(store, runner, config.slots,
-                                    coordinate_features=coordination_features(repo, config)).text())
-    return "\n".join(lines)
+        return "No Cloud Run here, so the run stays queued until the scheduled dispatcher starts it."
+    return dispatch_queue(store, runner, config.slots, coordinate_features=coordination_features(repo, config),
+                          auto_start=config.auto_start, retry=config.retry).text()
+
+
+def intake(repo: Path, intent: Path, config: CloudConfig, store, runner) -> str:
+    """Spec FR-64, FR-66: send an intent file to the cloud, where an intake run drafts the baseline,
+    features.yml, the DLG-001 change and a G0 pack (T125). The file is copied first, so what is
+    checked is what is sent. A file that fails the real-data check or the secret scan is refused
+    with every reason (intake.py). Returns a short report."""
+    repo, intent = Path(repo), Path(intent)
+    if not intent.is_file():
+        raise CliRefusal(f"no intent file at {intent}.")
+    refuse_dirty_driver_inputs(repo, config)   # the job checks the drafted features.yml with the base's driver
+    base_commit = run_git(repo, "rev-parse", config.base_branch)
+    intake_id = new_intake_id()
+    run_id, choice = new_run_id(intake_id), intake_choice(config)
+    with tempfile.TemporaryDirectory() as folder:
+        sent = Path(folder) / INTENT_NAME
+        shutil.copyfile(intent, sent)
+        problems = intent_problems(sent, repo, base_commit)
+        if problems:
+            raise CliRefusal(f"{intent} is not sent:\n" + "\n".join(f"- {problem}" for problem in problems))
+        upload_intake_inputs(repo, sent, intake_id, run_id, choice, config, store, base_commit)
+    lease = create_lease(store, intake_id, run_id, choice.stage_class, priority=0, started_by="owner")
+    enqueue(store, lease.data)
+    save_dispatch_settings(repo, config, store)   # an intake may be a new repository's first run
+    keep_local_lease_copy(repo, intake_id, lease.data)
+    lines = [f"{intake_id}: queued as run {run_id}. Its drafts come back with: sdd-cloud pull {intake_id}"]
+    return "\n".join(lines + [dispatch_now(repo, config, store, runner)])
+
+
+def upload_intake_inputs(repo: Path, intent: Path, intake_id: str, run_id: str, choice, config: CloudConfig, store,
+                         base_commit: str) -> None:
+    """The intake run's inputs: the base branch as a bundle, the intent, and the manifest the job
+    checks them against (spec FR-13). The manifest has upload_run_inputs' fields; an intake has no
+    worktree, driver state or merges, so those are empty."""
+    with tempfile.TemporaryDirectory() as folder:
+        bundle = Path(folder) / "repo.bundle"
+        create_bundle(repo, bundle, [config.base_branch])
+        upload_with_manifest(store, input_folder(intake_id, run_id), {"repo.bundle": bundle, INTENT_NAME: intent}, {
+            "run_id": run_id, "feature": intake_id, "action": choice.action, "stage": choice.stage,
+            "class": choice.stage_class, "base_branch": config.base_branch, "base_commit": base_commit,
+            "feature_head": None, "tree_hash": None, "merge_refs": [], "merge_on_conflict": "stop",
+            "started_by": "owner", "git_identity": git_identity(repo), "sdd_cloud_version": SDD_CLOUD_VERSION,
+            # Its outputs are its drafts and its log: no git-ignored file travels back (T125).
+            "settings": {**run_settings(config), "worktree_ignored_keep": []},
+        })
 
 
 def draft(feature_id: str, gate: str, store, feedback: bool = False) -> str:
@@ -236,7 +303,8 @@ def run_ready(repo: Path, config: CloudConfig, store, driver: Path, runner) -> s
         return "nothing is ready to queue: sdd status shows no ready feature."
     if queued and runner is not None:
         lines.append(dispatch_queue(store, runner, config.slots,
-                                    coordinate_features=coordination_features(repo, config)).text())
+                                    coordinate_features=coordination_features(repo, config),
+                                    auto_start=config.auto_start, retry=config.retry).text())
     return "\n".join(lines)
 
 
@@ -289,6 +357,9 @@ def bring_back(repo: Path, feature_id: str, config: CloudConfig, store, driver: 
     give_back_to_laptop(repo, feature_id)
     if lease is not None:   # none after a lease break
         release_lease(store, lease)
+    if feature_id.startswith(INTAKE_PREFIX):   # phase 6, FR-67: the driver has no row for an intake
+        return pull_report(feature_id, outputs.get("result_text", "not recorded"), feature.worktree, repo, config,
+                           load_sdd_governed(driver))
     row = row_for(driver_status(repo, config, driver), feature_id)
     # Printed only: the review pack already states the environment, and pull never edits a pack (R17).
     environment = outputs.get("run_environment", {})
@@ -546,7 +617,11 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return check_pictures(repo, args.feature_id, config, scripts=args.scripts)
     if args.command == "merge-step":   # on the laptop only: no bucket, no job
         return merge_step(repo, args.feature_id, config)
-    store, driver = open_store(), repo / config.driver
+    store, driver = open_repository_store(config), repo / config.driver   # phase 6, SC-11: its prefix if set
+    for feature_id in copy_missing_leases(repo, store):   # phase 6, FR-72: before any other step
+        # On stderr, so the output of status --json stays JSON.
+        print(f"{feature_id}: the cloud started it, so this laptop now shows it as cloud "
+              f"(sdd-cloud status {feature_id}).", file=sys.stderr)
     if args.command == "train" and args.report is not None:
         statuses = {row["id"]: row for row in driver_status(repo, config, driver)}
         return train_report(repo, args.report or None, config, store, statuses)
@@ -563,6 +638,8 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
             raise CliRefusal("run needs a feature (run F-NNN), or --ready for every ready feature.")
         return send(repo, args.feature_id, config, store, driver, open_runner(config.region),
                     merge_refs=args.merge_refs, on_conflict=args.on_conflict, priority=args.priority)
+    if args.command == "intake":
+        return intake(repo, Path(args.intent), config, store, open_runner(config.region))
     if args.command == "pull" and args.nightly:
         return pull_nightly(repo, store)
     if args.command == "pull":
@@ -627,6 +704,8 @@ def command_line() -> argparse.ArgumentParser:
                                   "resolves the conflict")
     run_command.add_argument("--priority", type=int, default=0,
                              help="0 to 999 (default 0); a higher priority starts first when slots are short")
+    commands.add_parser("intake", help="send an intent file to the cloud, where an intake run drafts the "
+                        "baseline, features.yml, the DLG-001 change and a G0 pack").add_argument("intent")
     pull_command = commands.add_parser("pull", help="bring a finished stage back")
     pull_command.add_argument("feature_id", nargs="?")
     pull_command.add_argument("--nightly", action="store_true",

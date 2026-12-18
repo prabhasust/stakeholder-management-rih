@@ -14,6 +14,7 @@ import type { FaultMode } from "../../mocks/shared/fault-modes";
 import { ok, refusalOf, seedPersonId, seedRoleId } from "../support/records-model-fixtures";
 import { sample } from "../support/records-samples";
 import { LEAD, newId, seedRowsOf, startRegisterStoreHarness, type RegisterStoreHarness } from "../support/register-store-harness";
+import { isRoleLensItem, removeRoleLensRows } from "../support/f015-role-lens-rows";
 
 // ASSUMPTION (T003): the port shapes CR-F016-01 adds are not written down yet, so they are named here, in the style
 // of the port's existing `associate`, `archiveRecord` and `ListQuery`. T006 builds the real ones; this local type is
@@ -156,7 +157,10 @@ describe("TS-34 part C: the new ListQuery options (FR-001, FR-004, FR-009, FR-01
     const people = [...new Set(seededLinks().filter((link) => !/^PACK-LNK-5\d{3}$/.test(link.itemId)).map((link) => idOf(link, "_srih_person_value")).filter((id) => external.has(id)))].slice(0, 3);
     // T006 correction: a link may name another table's record (a Document); only an interaction is listed here.
     const interactionIds = new Set(seededInteractions().map((row) => idOf(row, "srih_interactionid")));
-    const expected = new Set(seededLinks().filter((link) => people.includes(idOf(link, "_srih_person_value")) && link.mockSeedForm.statecode === 0)
+    // F-015 (FR-018) links these same people to its drafts, which only their owner may list (RS-20), a rule the expected list below
+    // does not model. Its rows are taken out of the run and left out by id here (tests/support/f015-role-lens-rows.ts).
+    removeRoleLensRows({ removeRow: (entitySet, id) => mock().removeRow(harness.running.run.runId, entitySet, id) });
+    const expected = new Set(seededLinks().filter((link) => !isRoleLensItem(link.itemId) && people.includes(idOf(link, "_srih_person_value")) && link.mockSeedForm.statecode === 0)
       .map((link) => idOf(link, "_srih_artefact_value")).filter((artefact) => interactionIds.has(artefact)));
     expect(idsOf(await list({ linkedPersonIn: people }))).toEqual([...expected].sort());
   });
@@ -326,14 +330,16 @@ describe("TS-34 and TS-07 (mock part) part E: RS-20, a draft is its owner's alon
 describe("TS-34 part F: a change set of 2 to 60 writes with associate and disassociate (FR-017)", () => {
   const createWrite = (id: string) => ({ action: "create", table: "interaction", id, fields: sample.interaction() });
 
-  it("fr_017 2 and 60 writes are accepted, and 1 or 61 are bad_data before any call", async () => {
+  // F-034 CR-06 raised the most writes of a change set from 60 to 200. Whole interactions are large and the mock reads at
+  // most 64 KB of body, so 200 of them are not sent here; 200 small writes are tested in admin-record-store-connector.test.ts.
+  it("fr_017 2 and 60 writes are accepted, and 1 or 201 are bad_data before any call", async () => {
     for (const count of [2, 60]) {
       const writes = Array.from({ length: count }, () => createWrite(newId()));
       const result = await store.applyChangeSet(lead(), writes);
       expect(result.status, `${count} writes`).toBe("success");
     }
     const before = harness.running.manager.status(runId())?.requestLog?.length ?? 0;
-    for (const count of [1, 61]) {
+    for (const count of [1, 201]) {
       const result = await store.applyChangeSet(lead(), Array.from({ length: count }, () => createWrite(newId())));
       expect(refusalOf(result).category, `${count} writes`).toBe("bad_data");
     }

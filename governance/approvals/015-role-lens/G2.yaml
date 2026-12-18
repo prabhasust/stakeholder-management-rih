@@ -1,0 +1,12 @@
+gate: G2
+feature: 015-role-lens
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-08"
+conditions: []
+artifacts:
+  - path: specs/015-role-lens/spec.md
+    sha256: "f6ce17843085fe0127385148f779349dbd1d990e24ac8b7d9a4a19cd7fec085a"
+notes: "G2 (spec) approved for F-015 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001, 8 Dec 2026. F-016 merged into the base at 12:45 (9a1d42d), which meets OI-F015-01's condition for this approval.\n\nPass 4 review: 0 blocking. The coordinator decided Q1 to Q5 in spec feedback 1 to 3, taking the more restrictive option each time.\n\nCarry to the plan stage: add an entry to FR-018 item 7 for an outcome whose person a named seeded user may not open even though that user may open the interaction. Record that user's expected result in FR-019 (Story 5 scenario 11, SC-004).\n\nOpen items for the owner, recorded and not blocking: OI-F015-01 (add F-016 to depends_on in features.yml) and OI-F015-02 to OI-F015-07."

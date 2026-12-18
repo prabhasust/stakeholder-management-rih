@@ -10,6 +10,7 @@ import { withChangeLogged } from "../access/access-logging-steps";
 import { mayOwnRecord } from "../access/may-own";
 import { factsOf, hiddenFieldsOf, storeTableOf } from "../access/record-facts";
 import { checkPersonLink, linkFieldsOf } from "../commitments/commitment-links";
+import type { IdOf } from "../interactions/confirmed-write";
 import { isRemovedRow, statusOf } from "../commitments/commitment-page";
 import { firstHistory, historyWrite, statusFieldsOf, statusProblem, type HistoryChange } from "../commitments/commitment-status";
 import { newCommitmentOf, commitmentChangeOf, namesChangeOf, ownerChangeOf, statusChangeOf, type NewCommitment } from "../commitments/commitment-write-input";
@@ -38,7 +39,7 @@ function ownerProblem(services: CommitmentDoorServices, reader: RegisterReader, 
  * The writes of one change, applied together or not at all. One write alone is not a change set (the store takes 2 to 60),
  * so it is sent as the single create or update it is. The commitment is the first write of every change set.
  */
-async function applyLogged(reader: RegisterReader, operation: string, writes: ChangeSetWrite[]): Promise<{ id: string } | CommitmentDoorOutcome> {
+export async function applyLogged(reader: RegisterReader, operation: string, writes: ChangeSetWrite[]): Promise<{ id: string } | CommitmentDoorOutcome> {
   const [first] = writes;
   const isCreate = first.action === "create";
   const id = "id" in first ? first.id : "";
@@ -93,6 +94,90 @@ async function namesProblem(
 const writesHiddenDescription = (user: UserAccess, body: unknown): boolean =>
   typeof body === "object" && body !== null && "description" in body && hiddenFieldsOf(user, "commitment").includes("description");
 
+/** The facts F-006 decides a new commitment on: the team and level chosen, and the owner as its responsible person. */
+const proposedFactsOf = (commitment: NewCommitment) =>
+  factsOf("commitment", { scope: commitment.scope, sensitivity: commitment.sensitivity, responsiblePerson: commitment.owner });
+
+/**
+ * Step 1 of a new commitment, for the door to run before it keeps any reply (P7): may this user create it, and may they write
+ * the description. A refusal is logged by F-006. Nothing is read from the store here, so a repeat of a send is decided again.
+ */
+export async function decideNewCommitment(reader: RegisterReader, operation: string, commitment: NewCommitment, body: unknown): Promise<CommitmentDoorOutcome | undefined> {
+  const user = await reader.user();
+  const decision = decideAction(user, "create", proposedFactsOf(commitment));
+  if (!decision.allowed) return refusedAndLogged(reader, operation, "create", "commitment", decision);
+  if (writesHiddenDescription(user, body)) return refusedAndLogged(reader, operation, "create", "commitment", refusal("action_not_allowed"));
+  return undefined;
+}
+
+/** What `buildNewCommitment` makes: the commitment's id and the writes of its one change set. */
+export interface NewCommitmentBuilt {
+  id: string;
+  writes: ChangeSetWrite[];
+}
+
+/**
+ * Step 2: F-021's rules for a commitment that is about to be created (the owner rule, the source interaction, each person with
+ * their role, the consulted and informed names), then the writes: the commitment first, a link for each person, the
+ * associations and the three first history rows. `idOf` names every new row, so the same ids always give the same writes.
+ */
+export async function buildNewCommitment(
+  services: CommitmentDoorServices, reader: RegisterReader, commitment: NewCommitment, idOf: IdOf, now: Date,
+): Promise<NewCommitmentBuilt | CommitmentDoorOutcome> {
+  const user = await reader.user();
+  const facts = proposedFactsOf(commitment);
+  const ownerRefusal = ownerProblem(services, reader, user, commitment.owner, facts);
+  if (ownerRefusal) return ownerRefusal;
+  const refusedReference = await sourceProblem(reader, commitment.sourceInteraction) ?? await peopleProblem(reader, commitment.people);
+  if (refusedReference) return refusedReference;
+  const names = await namesProblem(services, reader, facts, { consulted: commitment.consulted ?? [], informed: commitment.informed ?? [] });
+  if ("outcome" in names) return names.outcome;
+
+  const id = idOf("commitment");
+  const today = canberraDateOf(now);
+  const { owner, consulted = [], informed = [], people = [], sourceInteraction, description, ...rest } = commitment;
+  const writes: ChangeSetWrite[] = [
+    {
+      action: "create", table: "commitment", id,
+      fields: {
+        ...rest, responsiblePerson: owner, dueDateSetOn: today,
+        ...(description === undefined ? {} : { description }), ...(typeof sourceInteraction === "string" ? { sourceInteraction } : {}),
+      },
+    },
+    ...people.map((entry): ChangeSetWrite => ({ action: "create", table: "link", id: idOf(`link ${entry.person} ${entry.role}`), fields: linkFieldsOf(id, entry.person, entry.role, today) })),
+    ...relationshipWrites(id, "consulted", [], consulted, names.personOf), ...relationshipWrites(id, "informed", [], informed, names.personOf),
+    ...firstHistory({ dueDate: commitment.dueDate, owner, status: commitment.status }, user.hubUserId, now)
+      .map((change) => historyWrite(idOf(`history ${change.field}`), id, change)),
+  ];
+  return { id, writes };
+}
+
+/** What `checkAndBuildNewCommitment` is asked (CR-F020-05). */
+export interface NewCommitmentAsked {
+  /** The name the refusals are logged under: the door that asked. */
+  operation: string;
+  /** The body of the contract's create, as a browser would send it. */
+  body: unknown;
+  /** Names each new row from a part (`commitment`, `link <person> <role>`, `history <field>`), so a caller may fix every id. */
+  idOf: IdOf;
+  now: Date;
+}
+
+/**
+ * CR-F020-05, F-020 FR-021: the whole of F-021's create in one call, for a caller that has no Idempotency-Key of its own
+ * (F-020's second phase of confirm, which names each row from the commitment's fixed id). The body is checked, the user's right to
+ * create it decided and any refusal logged, then the writes are built. Applying them is `applyLogged`. The door runs
+ * the same two steps itself, one on each side of its kept reply, so its behaviour is the same.
+ */
+export async function checkAndBuildNewCommitment(
+  services: CommitmentDoorServices, reader: RegisterReader, { operation, body, idOf, now }: NewCommitmentAsked,
+): Promise<NewCommitmentBuilt | CommitmentDoorOutcome> {
+  const input = newCommitmentOf(body);
+  if (!input.ok) return refused(input.field);
+  const refusedNow = await decideNewCommitment(reader, operation, input.value, body);
+  return refusedNow ?? buildNewCommitment(services, reader, input.value, idOf, now);
+}
+
 /** POST /api/v1/commitments */
 export async function createCommitmentDoor(services: CommitmentDoorServices, call: CommitmentDoorCall): Promise<CommitmentDoorOutcome> {
   for (const parameter of call.query.keys()) return refused(parameter.slice(0, 60));
@@ -102,46 +187,24 @@ export async function createCommitmentDoor(services: CommitmentDoorServices, cal
   if (!input.ok) return refused(input.field);
   const reader = await readyReader(services, call);
   if (!reader) return unavailable;
-  const user = await reader.user();
+  // The settings are read by the first question about the user; a store that failed there is the cause, not a refusal.
+  await reader.user();
   const storeFailure = reader.settingsStoreFailure();
   if (storeFailure !== undefined) return problemOfWrite(reader, storeFailure);
-  const commitment = input.value;
-  const proposed = { scope: commitment.scope, sensitivity: commitment.sensitivity, responsiblePerson: commitment.owner };
-  const decision = decideAction(user, "create", factsOf("commitment", proposed));
-  if (!decision.allowed) return refusedAndLogged(reader, call.route.operation, "create", "commitment", decision);
-  if (writesHiddenDescription(user, call.body)) return refusedAndLogged(reader, call.route.operation, "create", "commitment", refusal("action_not_allowed"));
+  const refusedNow = await decideNewCommitment(reader, call.route.operation, input.value, call.body);
+  if (refusedNow) return refusedNow;
   const send = sendOf(call, idempotency.key);
+  const idOf: IdOf = (part) => idFromKey(send, part);
   return once(services, call, idempotency.key, async () => {
     // An earlier send of this key may have made the commitment and lost its reply: it is then the answer.
-    const id = idFromKey(send, "commitment");
+    const id = idOf("commitment");
     const made = await reader.request.store.readRecord("commitment", id, ["status"]);
     if (made.status === "success") return pageAfter(services, call, id, 201);
     if (made.error.category !== "not_found") return problemOfWrite(reader, made);
 
-    const ownerRefusal = ownerProblem(services, reader, user, commitment.owner, factsOf("commitment", proposed));
-    if (ownerRefusal) return ownerRefusal;
-    const refusedReference = await sourceProblem(reader, commitment.sourceInteraction) ?? await peopleProblem(reader, commitment.people);
-    if (refusedReference) return refusedReference;
-    const names = await namesProblem(services, reader, factsOf("commitment", proposed), { consulted: commitment.consulted ?? [], informed: commitment.informed ?? [] });
-    if ("outcome" in names) return names.outcome;
-
-    const now = clockOf(services);
-    const today = canberraDateOf(now);
-    const { owner, consulted = [], informed = [], people = [], sourceInteraction, description, ...rest } = commitment;
-    const writes: ChangeSetWrite[] = [
-      {
-        action: "create", table: "commitment", id,
-        fields: {
-          ...rest, responsiblePerson: owner, dueDateSetOn: today,
-          ...(description === undefined ? {} : { description }), ...(typeof sourceInteraction === "string" ? { sourceInteraction } : {}),
-        },
-      },
-      ...people.map((entry): ChangeSetWrite => ({ action: "create", table: "link", id: idFromKey(send, `link ${entry.person} ${entry.role}`), fields: linkFieldsOf(id, entry.person, entry.role, today) })),
-      ...relationshipWrites(id, "consulted", [], consulted, names.personOf), ...relationshipWrites(id, "informed", [], informed, names.personOf),
-      ...firstHistory({ dueDate: commitment.dueDate, owner, status: commitment.status }, user.hubUserId, now)
-        .map((change) => historyWrite(idFromKey(send, `history ${change.field}`), id, change)),
-    ];
-    const applied = await applyLogged(reader, call.route.operation, writes);
+    const built = await buildNewCommitment(services, reader, input.value, idOf, clockOf(services));
+    if (!("writes" in built)) return built;
+    const applied = await applyLogged(reader, call.route.operation, built.writes);
     return "id" in applied ? pageAfter(services, call, applied.id, 201) : applied;
   });
 }

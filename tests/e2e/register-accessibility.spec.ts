@@ -75,6 +75,12 @@ async function expectKeyboardReachesEveryAction(page: Page, regionTestId: string
   // F-050's role chip takes focus to show when the role was last seen; seeded interactions now give this person one.
   const actions = region.locator("a[href], button:not([disabled]):not([role='tab'][tabindex='-1']), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [role='treeitem'][tabindex='0'], [data-stakeholder-id][tabindex='0'], [role='option'][tabindex='0'], [data-testid='chip'][tabindex='0']")
     .filter({ visible: true });
+  // F-035 locator change: a person's or organisation's header gets a Follow control once the backend has said Follow is offered,
+  // a moment after the page itself. It is waited for before the actions are counted; counted earlier, Tab would reach one more
+  // action than was counted.
+  if (regionTestId === "person-page" || regionTestId === "organisation-page") {
+    await expect(region.getByRole("button", { name: /^(Follow|Following)$/ })).toBeVisible({ timeout: 20_000 });
+  }
   const total = await actions.count();
   expect(total, `${label}: actions`).toBeGreaterThan(0);
   const reached = new Set<string>();

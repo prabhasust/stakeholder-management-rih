@@ -108,6 +108,10 @@ test("nfr_ux_04 arrow keys move between map points in priority order with a visi
     await points.nth(sharedAt).focus();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("priority-map-panel").locator("a").first()).toBeVisible();
+    // The panel is a dialog over the map, so the map waits behind it until Escape closes it and focus returns.
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("priority-map-panel")).toHaveCount(0);
+    await expect(points.nth(sharedAt)).toBeFocused();
   }
   const singleAt = names.findIndex((name) => !/^\d+ stakeholders at/.test(name));
   if (singleAt >= 0) {

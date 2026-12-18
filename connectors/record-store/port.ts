@@ -24,8 +24,9 @@ export interface CallContext {
 const SERVICE_MARK: unique symbol = Symbol("record-store-service-call");
 
 /**
- * The BFF's backend service identity calling (F-006 constitution 1.2.0 P6). It is used for exactly two operations:
- * appending an access log entry and counting records by scope and sensitivity. It never reads record content.
+ * The BFF's backend service identity calling (F-006 constitution 1.2.0 P6). It is used for exactly three operations:
+ * appending an access log entry, counting records (by scope and sensitivity, or by a CountQuery, F-034 CR-04), and
+ * creating a usage mark (F-034 CR-04, create only). It never reads record content and never changes or deletes a row.
  */
 export interface ServiceCallContext {
   readonly [SERVICE_MARK]: true;
@@ -96,6 +97,68 @@ export function createReminderCheckCallContext(reference: string, reminderCheckT
 export function isReminderCheckCallContext(context: unknown): context is ReminderCheckCallContext {
   return typeof context === "object" && context !== null && (context as ReminderCheckCallContext)[REMINDER_CHECK_MARK] === true
     && (context as ReminderCheckCallContext).identity?.kind === "service";
+}
+
+// ----- F-020 CR-F020-01 / RS-28: the AI Suggestion log writer's context (DEC-F020-02, ADR-F020-05) -----
+
+const AI_LOG_WRITER_MARK: unique symbol = Symbol("record-store-ai-log-writer-call");
+
+/**
+ * The `ai-suggestion-log-writer` calling. It writes rows of the AI Suggestion log and nothing else: a user's token never
+ * writes that log, and this identity reads no record (RS-28a to RS-28d). Like the other service contexts it has a private
+ * mark, so a user's context cannot be passed where this is asked for.
+ */
+export interface AiLogWriterCallContext {
+  readonly [AI_LOG_WRITER_MARK]: true;
+  identity: ConnectorIdentity & { kind: "service" };
+  /** The writer identity's own token (a run-bound mock token in simulated mode). Never logged. */
+  aiLogWriterToken: string;
+  requestContext: RequestContext;
+}
+
+export function createAiLogWriterCallContext(reference: string, aiLogWriterToken: string, requestContext: RequestContext): AiLogWriterCallContext {
+  return { [AI_LOG_WRITER_MARK]: true, identity: { kind: "service", reference }, aiLogWriterToken, requestContext };
+}
+
+/** Whether a context was made by createAiLogWriterCallContext (a cast is not). */
+export function isAiLogWriterCallContext(context: unknown): context is AiLogWriterCallContext {
+  return typeof context === "object" && context !== null && (context as AiLogWriterCallContext)[AI_LOG_WRITER_MARK] === true
+    && (context as AiLogWriterCallContext).identity?.kind === "service";
+}
+
+/** One row of the AI Suggestion log as the writer creates it: no outcome, and no scope or level (the store copies the item's). */
+export interface NewAiSuggestionRow {
+  /** Made by the caller from the item, the request and the row's place, so a retried write never doubles a row. */
+  id: string;
+  targetRecord: string;
+  field: string;
+  suggestedValue: string;
+  sources: string;
+  time: string;
+  user: string;
+  /** F-015 (DEC-F015-COORD-02): set only on a role suggestion, whose target is `interaction:<id>` and whose field is `roles`. */
+  suggestedPerson?: string;
+}
+
+/**
+ * What the writer sets on one row when the item is closed (RS-28b): its outcome, once. `targetRecord` moves the row to the
+ * record the same confirm made, and `emptied` clears the value and the sources; the store allows that only with `rejected`.
+ */
+export interface AiSuggestionOutcome {
+  id: string;
+  action: "accepted" | "edited" | "rejected";
+  targetRecord?: string;
+  emptied?: boolean;
+  /** F-015: who decided a role suggestion and when. The hub sets both; the store accepts them only on a role suggestion. */
+  user?: string;
+  time?: string;
+}
+
+/** The writer's operations of CON-08. The rows of one call are written together, all or none. */
+export interface AiLogWriterPort {
+  createAiSuggestionRows(context: AiLogWriterCallContext, rows: NewAiSuggestionRow[]): Promise<ConnectorResult<{ written: number }>>;
+  /** The outcome set of a confirm, and the dismissal set of a dismiss (at most 52 rows). */
+  setAiSuggestionOutcomes(context: AiLogWriterCallContext, outcomes: AiSuggestionOutcome[]): Promise<ConnectorResult<{ written: number }>>;
 }
 
 /** What step 1 of the reminder read gives for one commitment: facts only, never a title, description, note, link or history. */
@@ -182,7 +245,7 @@ export interface HierarchyPageQuery {
  * features use stay as they are.
  */
 export interface RegisterStorePort {
-  /** 2 to 60 writes (F-016 CR-F016-01 F; F-014 allowed 10), all or none, as the signed-in user. */
+  /** 2 to 200 writes (F-034 CR-06; F-016 allowed 60 and F-014 10), all or none, as the signed-in user. */
   applyChangeSet(context: CallContext, writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>>;
   /** The organisations above one that the user may see, in no promised order; no count of the rest. */
   listAbove(context: CallContext, table: "organisation", id: string, fields: string[]): Promise<ConnectorResult<{ records: StoredRecord[] }>>;
@@ -201,6 +264,30 @@ export type AccessLogEntryInput = Omit<AccessLogEntryRow, "time" | "writer"> & {
 export interface CountCell {
   scope: Scope;
   sensitivity: Sensitivity;
+}
+
+/**
+ * F-034 CR-04: what a count-only read asks for, beyond a scope cell. Every part narrows the count; none returns a row.
+ * At least one part is needed, and `isSet` takes at most 3 fields. The table must be one of COUNTABLE_TABLES.
+ */
+export interface CountQuery {
+  /** Each canonical field equals its value. */
+  where?: Record<string, string | number | boolean>;
+  /** The field is one of these 1 to 100 values, as `ListQuery.whereIn`. */
+  whereIn?: { field: string; values: string[] };
+  /** These fields (at most 3) are not empty. */
+  isSet?: string[];
+  /** One date or date-time field from `from` (included) to `to` (not included); dates `YYYY-MM-DD` or UTC date-times. */
+  range?: { field: string; from: string; to: string };
+  /** Count archived rows as well as active ones. */
+  includeArchived?: boolean;
+}
+
+/** F-034 CR-04: one usage mark. A week is named by its Monday; the user is the directory object id. */
+export interface UsageMark {
+  weekStart: string;
+  user: string;
+  mark: "held-business-role" | "opened";
 }
 
 /** A record as the port returns it: canonical fields, with the row version the next change must send. */
@@ -291,8 +378,10 @@ export interface InteractionStorePort {
   /**
    * F-016 CR-F016-09: whether the interaction has a link in use that the caller may not read. It says yes or no and
    * nothing else: no name and no count. F-021 CR-F021-13: `table` may also be `commitment`; it is `interaction` when left out.
+   * F-015 CR-F015-03 B: `hiddenWithoutRole` is true only when a link the caller may not read has no role; it is always
+   * false for a commitment, which has no such question.
    */
-  hasHiddenLinks(context: CallContext, id: string, table?: "interaction" | "commitment"): Promise<ConnectorResult<{ hidden: boolean }>>;
+  hasHiddenLinks(context: CallContext, id: string, table?: "interaction" | "commitment"): Promise<ConnectorResult<{ hidden: boolean; hiddenWithoutRole: boolean }>>;
 }
 
 export interface RelatedQuery {
@@ -335,6 +424,55 @@ export interface ScopeChangePort {
     context: CallContext, table: TableName, id: string, version: string,
     target: ScopeChangeTarget, log: { requestId: string; detail?: string },
   ): Promise<ConnectorResult<ScopeChangeResult>>;
+}
+
+/** What every one of F-022's three actions carries so the store can write its own access log entry (`LogRequestId`, `LogDetail`). */
+export interface PositionActionLog {
+  /** The request id of the door's call; 1 to 64 characters. */
+  requestId: string;
+  /** `key=value` pairs joined by `;`. It may not hold `positionEvent`: the store sets that. */
+  detail?: string;
+}
+
+/** What `openVersionState` says: whether a version is open, whether the caller can see it, and whether it may be set aside. */
+export interface OpenVersionState {
+  open: boolean;
+  visibleToCaller: boolean;
+  /** Present only when the caller can see the open version. */
+  openStatus?: "draft" | "in-review";
+  /** True only for an S&E Lead with the position's scope and clearance, when the open version is a Draft on an approved position. */
+  canDiscardUnseen: boolean;
+}
+
+/** One lifecycle change `changePositionState` can make, with the inputs it needs (record-store-f022.openapi.yaml x-srih-inputs-by-change). */
+export type PositionStateRequest =
+  | { change: "submit" | "discard"; versionId: string }
+  | { change: "approve"; versionId: string; submissionNumber: number }
+  | { change: "return" | "return-to-draft"; versionId: string; comment: string }
+  | { change: "retire" }
+  | { change: "name-approver"; approver: string };
+
+/** The new row versions after a change. `version` is absent for `retire` and `name-approver`, which change the position row alone. */
+export interface PositionStateResult {
+  version?: string;
+  positionVersion: string;
+  logEntryId: string;
+}
+
+/**
+ * F-022's addition to CON-08 (CR-F022-03): the three actions bound to a position, called as the signed-in user with the
+ * correlation id. Its own interface, beside RecordStorePort, so the stand-ins of RecordStorePort stay as they are.
+ * Outside simulated mode every operation answers `unavailable` with no store call (record-store-delta.md section 4).
+ */
+export interface PositionStorePort {
+  /** A read: retried like F-005's reads. Gives nothing to a caller who may not change the position. */
+  openVersionState(context: CallContext, positionId: string, log: PositionActionLog): Promise<ConnectorResult<OpenVersionState>>;
+  /** A write: resent once when the store did not apply it, never after a timeout. `version` is the position row's version (If-Match). */
+  discardOpenDraft(context: CallContext, positionId: string, version: string, log: PositionActionLog): Promise<ConnectorResult<{ discarded: true }>>;
+  /** A write, all or nothing. `ifMatch` is the version row's version for a version change, the position row's for `retire` and `name-approver`. */
+  changePositionState(
+    context: CallContext, positionId: string, request: PositionStateRequest, ifMatch: string, log: PositionActionLog,
+  ): Promise<ConnectorResult<PositionStateResult>>;
 }
 
 /**

@@ -91,7 +91,8 @@ export interface Interaction extends RecordBase, Responsible {
   outcomes?: string;
   notes?: string | null;
   stakeholderViews?: string | null;
-  sentiment?: "positive" | "neutral" | "negative" | null;
+  /** F-034 CR-03: a code of an active `rating-value` row of scale `sentiment` (RS-21), no longer a fixed three. */
+  sentiment?: string | null;
   /** Why the interaction is out of the default lists; empty while it is active (FR-035). Written with `state`. */
   removal?: "archived" | "soft-deleted" | null;
   /** F-018: a SHA-256 of the meeting's or email's own identity, so a second capture of it is recognised. */
@@ -113,29 +114,69 @@ export interface Issue extends RecordBase, Responsible {
   category?: string;
   stateOfPlay?: string;
   description?: string;
-  status?: string;
+  /** F-022 CR-F022-02: open or closed (an "open issue" is `status === "open"`). */
+  status?: "open" | "closed";
 }
+
+/** F-022 FR-010: the four kinds of library item. */
+export type PositionType = "position-statement" | "key-message" | "template" | "question-handling-note";
 
 export interface Position extends RecordBase, Responsible {
   title?: string;
-  positionType?: string;
+  positionType?: PositionType;
   issue?: string;
   currentApprovedVersion?: string;
-  status?: string;
+  /** F-022 FR-014: the stored lifecycle; the status a viewer sees is worked out from the versions. */
+  status?: "never-approved" | "approved" | "retired";
   approver?: string;
   nextReviewDate?: string;
+  /** F-022 R-01: the hub users who may see a never-approved position's draft; set by the store only. */
+  audience?: string[];
+  retiredBy?: string;
+  retiredOn?: string;
 }
 
 export interface PositionVersion extends RecordBase {
   position?: string;
   versionNumber?: number;
   body?: string;
-  status?: string;
+  proposedTitle?: string;
+  proposedType?: PositionType;
+  proposedIssue?: string;
+  status?: "draft" | "in-review" | "approved" | "discarded";
   locked?: boolean;
+  /** F-022 A-04: every hub user who changed the content; set by the store. */
+  authors?: string[];
+  audience?: string[];
   submittedBy?: string;
   submittedOn?: string;
+  submittedFingerprint?: string;
+  submissionNumber?: number;
   approvedBy?: string;
   approvedOn?: string;
+  returnComment?: string;
+  returnedBy?: string;
+  returnedOn?: string;
+  returnKind?: "approver-return" | "owner-return";
+  discardedBy?: string;
+  discardedOn?: string;
+}
+
+/** F-022 CR-F022-11: one row per issue and interaction pair. */
+export interface IssueInteraction extends RecordBase {
+  issue?: string;
+  interaction?: string;
+}
+
+/** F-022 CR-F022-11: the audited record of one return; no signed-in user reads it. */
+export interface PositionReturn extends RecordBase {
+  position?: string;
+  positionVersion?: string;
+  submissionNumber?: number;
+  returnKind?: "approver-return" | "owner-return";
+  comment?: string;
+  returnedBy?: string;
+  returnedOn?: string;
 }
 
 /** The four statuses a commitment may hold (F-021 FR-007). "Overdue" is worked out from the due date and never stored. */
@@ -168,6 +209,60 @@ export interface CommitmentHistory extends RecordBase {
   closureNote?: string | null;
   actedBy?: string;
   actedOn?: string;
+}
+
+/** The tables a feed item, a follow, a mention or a noted mark can be about (F-035 data-model §1). */
+export type ActivityRecordTable = "person" | "organisation" | "issue" | "commitment";
+
+/** One change to a record, as the hub wrote it. Created and read, never changed (RS-36). No value of any field is kept. */
+export interface Activity extends RecordBase {
+  recordTable?: ActivityRecordTable;
+  record?: string;
+  change?: "created" | "owner-added" | "owner-removed" | "moved-organisation" | "interaction-confirmed" | "details-updated"
+    | "status-changed" | "due-date-changed" | "owner-changed" | "text-updated" | "stakeholder-linked" | "archived";
+  occurredOn?: string;
+  /** The hub user who made the change; null for an entry the hub wrote itself. */
+  actor?: string | null;
+  actorName?: string | null;
+  fieldNames?: string | null;
+  newValue?: string | null;
+  person?: string | null;
+  ownerRole?: "primary" | "secondary" | null;
+  relatedTable?: "organisation" | "interaction" | "person" | null;
+  related?: string | null;
+}
+
+/** A user following a record. Only that user reads it (RS-37). */
+export interface Follow extends RecordBase {
+  follower?: string;
+  recordTable?: "person" | "organisation" | "issue";
+  record?: string;
+  following?: boolean;
+  since?: string;
+  stoppedOn?: string | null;
+}
+
+/** One notice to one colleague. No free text. Created and read, never changed (RS-36); read only by its two parties (RS-37). */
+export interface Mention extends RecordBase {
+  mentionKey?: string;
+  author?: string;
+  authorName?: string;
+  recipient?: string;
+  recordTable?: ActivityRecordTable;
+  record?: string;
+  sentOn?: string;
+}
+
+/** A user's "Noted" on a feed item. Read by the one who noted and by the item's author (RS-37). */
+export interface NotedMark extends RecordBase {
+  notedBy?: string;
+  itemAuthor?: string | null;
+  itemKind?: "change" | "commitment-change" | "overdue" | "mention";
+  itemId?: string;
+  recordTable?: ActivityRecordTable;
+  record?: string;
+  noted?: boolean;
+  notedOn?: string;
 }
 
 export interface Risk extends RecordBase, Responsible {
@@ -280,7 +375,8 @@ export interface RelationshipAssignment extends RecordBase {
 export interface Assessment extends RecordBase {
   stakeholder?: string;
   statusRating?: "strong" | "steady" | "cooling" | "at-risk" | null;
-  sentiment?: "positive" | "neutral" | "negative" | null;
+  /** F-034 CR-03: a code of an active `rating-value` row of scale `sentiment` (RS-21), no longer a fixed three. */
+  sentiment?: string | null;
   power?: number | null;
   proximity?: number | null;
   interest?: number | null;
@@ -295,6 +391,10 @@ export interface Assessment extends RecordBase {
 export interface CaptureItem extends RecordBase {
   sourceType?: string;
   sourceReference?: string;
+  /** A OneNote page's title (F-033 CR-F033-03): sensitive; emptied at dismiss and confirm. Absent for other sources. */
+  sourceTitle?: string | null;
+  /** A OneNote page's last-changed time (F-033 CR-F033-03). Absent for other sources. */
+  sourceChangedAt?: string | null;
   proposedMatches?: string;
   proposedSummaryAndFields?: string;
   status?: "new" | "confirmed" | "dismissed";
@@ -305,6 +405,8 @@ export interface CaptureItem extends RecordBase {
   sharedIdentity?: string | null;
   /** The user's typed note: opinion text, hidden from a user without the column profile. */
   noteText?: string | null;
+  /** F-020: the state of the AI proposal as JSON (`AiProposalState`); never a suggested value. Empty when there is none. */
+  aiProposal?: string | null;
 }
 
 // The four tables F-018 adds beside the capture item (data-model §3 to §6). Each row belongs to one user.
@@ -382,6 +484,8 @@ export interface BriefingSource extends RecordBase {
 export interface AiSuggestion extends RecordBase {
   targetRecord?: string;
   field?: string;
+  /** F-015 RS-31: the person a role suggestion is about. Needed when `field` is "roles"; never changed after create. */
+  suggestedPerson?: string;
   /** Takes the data class of the target field named by targetRecord and field. */
   suggestedValue?: string | null;
   sources?: string;
@@ -397,19 +501,85 @@ export interface KnowledgeSession extends RecordBase {
   recordsProposed?: number;
   recordsConfirmed?: number;
   transcriptLink?: string;
+  /** F-033 CR-F033-01 part C (data-model 3.1). */
+  title?: string;
+  heldOn?: string;
+  status?: SessionStatus;
+  spotCheckBy?: string | null;
+  spotCheckAt?: string | null;
+  spotCheckNote?: string | null;
 }
 
+/** The states of a knowledge session, in order (data-model 3.1). */
+export type SessionStatus = "planned" | "held" | "proposed" | "confirmed" | "closed";
+
+export type MigrationSource = "aria-extract" | "se-master-spreadsheet";
+export type MigrationFileKind = "organisations" | "people" | "history" | "contacts";
+export type MigrationBatchStatus = "staged" | "checking" | "checked" | "loading" | "loaded" | "signed-off";
+
+/** One import of one file or workbook table (data-model 1.1). F-033 CR-F033-01 part A. */
 export interface MigrationBatch extends RecordBase {
-  source?: string;
-  status?: string;
+  source?: MigrationSource;
+  status?: MigrationBatchStatus;
+  templateCode?: string;
+  fileKind?: MigrationFileKind;
+  sourceName?: string;
+  startedBy?: string;
+  rowCount?: number;
+  /** A JSON list of the names of the columns left out; never a value (FR-003). */
+  discardedColumns?: string;
+  signedOffBy?: string | null;
+  signedOffAt?: string | null;
+  /** A JSON `ReconciliationReport`, written once at sign-off. */
+  reconciliation?: string | null;
 }
 
+export type MigrationCheckResult = "unchecked" | "passed" | "exception";
+export type MigrationExceptionReason = "organisation-not-matched" | "duplicate-ambiguous";
+export type MigrationOutcome = "loaded" | "merged" | "rejected";
+export type MigrationRejectReason =
+  | "person-has-left" | "outside-your-scope" | "required-field-missing" | "organisation-not-matched"
+  | "duplicate-ambiguous" | "interaction-incomplete" | "rejected-by-steward";
+export type StewardAction = "accept" | "merge" | "reject";
+
+/** One row of a batch (data-model 1.2). F-033 CR-F033-01 part B. */
 export interface MigrationRow extends RecordBase {
   migrationBatch?: string;
+  /** Kept for compatibility with the table as F-005 made it; F-033 does not use it. */
   status?: string;
   matchResult?: string;
   verified?: boolean;
   rowData?: string;
+  rowNumber?: number;
+  sourceKey?: string;
+  checkResult?: MigrationCheckResult;
+  exceptionReason?: MigrationExceptionReason | null;
+  outcome?: MigrationOutcome | null;
+  reason?: MigrationRejectReason | null;
+  stewardAction?: StewardAction | null;
+  stewardActionBy?: string | null;
+  stewardActionAt?: string | null;
+  stewardNote?: string | null;
+  chosenOrganisation?: string | null;
+  mergeTarget?: string | null;
+  loadedRecord?: string | null;
+  conflicts?: string | null;
+}
+
+export type SessionProposalKind = "person" | "interaction" | "issue" | "state-of-play";
+export type SessionProposalStatus = "open" | "accepted" | "edited" | "rejected";
+
+/** One thing the AI proposes from a session transcript (data-model 3.2). F-033 CR-F033-01 part D. */
+export interface SessionProposal extends RecordBase {
+  knowledgeSession?: string;
+  proposalKind?: SessionProposalKind;
+  proposedValues?: string;
+  sourcePassage?: string | null;
+  linkTo?: string | null;
+  status?: SessionProposalStatus;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  createdRecord?: string | null;
 }
 
 export interface Topic extends RecordBase {
@@ -422,6 +592,39 @@ export interface Category extends RecordBase {
   name?: string;
   parent?: string;
   active?: boolean;
+}
+
+/** F-034 CR-03 (data-model 2.1): the code is what an interaction holds, the name is what a person reads. */
+export interface InteractionType extends RecordBase {
+  code?: string;
+  name?: string;
+  internalOnly?: boolean;
+  active?: boolean;
+}
+
+/** F-034 CR-03 (data-model 2.2): one value of the status-rating scale or the sentiment scale. */
+export interface RatingValue extends RecordBase {
+  scale?: "status-rating" | "sentiment";
+  code?: string;
+  name?: string;
+  order?: number;
+  active?: boolean;
+}
+
+/** F-034 CR-04 (data-model 6): a manual success measure result; create only (RS-22). */
+export interface MeasureResult extends RecordBase {
+  measure?: "six-week-question" | "ai-trust-permission-tests";
+  met?: boolean;
+  checkedOn?: string;
+  checkedBy?: string;
+  note?: string;
+}
+
+/** F-034 CR-04 (data-model 5.2): one mark per week, user and kind; created only by the service identity (RS-23). */
+export interface WeeklyActivity extends RecordBase {
+  weekStart?: string;
+  user?: string;
+  mark?: "held-business-role" | "opened";
 }
 
 export interface Setting extends RecordBase {
@@ -437,6 +640,10 @@ export interface AiFieldMode extends RecordBase {
   mode?: "off" | "suggest" | "auto";
   approvedBy?: string;
   approvedOn?: string;
+  /** F-020: the privacy sign-off a sentiment field mode needs (who, when, and the record that shows it). */
+  privacySignOffSigner?: string;
+  privacySignOffDate?: string;
+  privacySignOffReference?: string;
 }
 
 // The four tables of F-008 (CR-F008-03, data-model.md section 2 of that feature). Lists are held as JSON text.
@@ -500,6 +707,9 @@ export interface AccessLogEntryRow {
   partCount?: number;
   fieldNames?: string;
   settingKey?: string;
+  /** F-034 CR-05: the values of a configuration or totals change, cut at 4,000 characters (data-model 8). */
+  oldValue?: string;
+  newValue?: string;
   oldValueHash?: string;
   newValueHash?: string;
   oldScope?: Scope;
@@ -540,8 +750,14 @@ export interface TableTypes {
   issue: Issue;
   position: Position;
   "position-version": PositionVersion;
+  "issue-interaction": IssueInteraction;
+  "position-return": PositionReturn;
   commitment: Commitment;
   "commitment-history": CommitmentHistory;
+  activity: Activity;
+  follow: Follow;
+  mention: Mention;
+  "noted-mark": NotedMark;
   risk: Risk;
   "risk-escalation": RiskEscalation;
   "escalation-event": EscalationEvent;
@@ -556,10 +772,15 @@ export interface TableTypes {
   "briefing-source": BriefingSource;
   "ai-suggestion": AiSuggestion;
   "knowledge-session": KnowledgeSession;
+  "session-proposal": SessionProposal;
   "migration-batch": MigrationBatch;
   "migration-row": MigrationRow;
   topic: Topic;
   category: Category;
+  "interaction-type": InteractionType;
+  "rating-value": RatingValue;
+  "measure-result": MeasureResult;
+  "weekly-activity": WeeklyActivity;
   setting: Setting;
   "ai-field-mode": AiFieldMode;
   "elevation-request": ElevationRequestRow;
@@ -582,6 +803,8 @@ export const TABLE_NAMES = [
   "position-version", "commitment", "risk", "document", "relationship-assignment", "assessment",
   "capture-item", "briefing-pack", "briefing-source", "ai-suggestion", "knowledge-session",
   "migration-batch", "migration-row", "topic", "category", "setting", "ai-field-mode",
+  // F-034 CR-03: the two reference tables that replace the fixed lists of interaction types, status ratings and sentiments.
+  "interaction-type", "rating-value",
   // F-023 CR-F023-01: three business tables that hang from a risk.
   "risk-escalation", "escalation-event", "risk-relation",
   // F-021 CR-F021-01 part C: one table that hangs from a commitment.
@@ -590,7 +813,19 @@ export const TABLE_NAMES = [
   "document-link", "document-history",
   // F-027 CR-F027-01: a user's saved list filters.
   "personal-view",
+  // F-033 CR-F033-01 part D: one table that hangs from a knowledge session.
+  "session-proposal",
+  // F-035 CR-F035-01: four tables that hang from a person, an organisation, an issue or a commitment.
+  "activity", "follow", "mention", "noted-mark",
+  // F-022 CR-F022-11: the many-to-many relation between an issue and an interaction.
+  "issue-interaction",
 ] as const satisfies readonly TableName[];
+
+/**
+ * F-022 CR-F022-11: the audited record of each return of a position version. It is written only inside the store's
+ * change action and no signed-in user reads it, so it is not in `TABLE_NAMES` (nothing lists, searches or exports it).
+ */
+export const POSITION_RETURN_TABLE_NAMES = ["position-return"] as const satisfies readonly TableName[];
 
 /** The four tables F-008 adds (CR-F008-03). They are not business records, so they are not in `TABLE_NAMES`. */
 export const SECURITY_TABLE_NAMES = [
@@ -602,8 +837,11 @@ export const CAPTURE_TABLE_NAMES = [
   "calendar-opt-in", "calendar-read-point", "capture-rate", "waiting-attachment",
 ] as const satisfies readonly TableName[];
 
-/** Every table the record store port knows: the 30, the four security tables and F-018's four. */
-export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES];
+/** The two tables F-034 adds for usage and manual results (CR-04). They are not business records, so they are not in `TABLE_NAMES`. */
+export const ADMIN_TABLE_NAMES = ["measure-result", "weekly-activity"] as const satisfies readonly TableName[];
+
+/** Every table the record store port knows: the business tables, the four security tables, F-018's four and F-034's two. */
+export const ALL_TABLE_NAMES: readonly TableName[] = [...TABLE_NAMES, ...SECURITY_TABLE_NAMES, ...CAPTURE_TABLE_NAMES, ...ADMIN_TABLE_NAMES];
 
 /**
  * The two tables F-006 adds (data-model sections 8 and 13). They are not in `ALL_TABLE_NAMES`: no user operation of
@@ -632,10 +870,16 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   interaction: fieldsOf<Interaction>()([...BASE_FIELDS, "responsiblePerson", "subject", "interactionType", "occurredAt", "sourceType", "sourceLink", "status", "summary", "decisions", "outcomes", "notes", "stakeholderViews", "sentiment", "removal", "sharedIdentity"]),
   link: fieldsOf<Link>()([...BASE_FIELDS, "person", "artefact", "linkType", "role", "roleSource", "linkDate"]),
   issue: fieldsOf<Issue>()([...BASE_FIELDS, "responsiblePerson", "title", "issueType", "category", "stateOfPlay", "description", "status"]),
-  position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate"]),
-  "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "status", "locked", "submittedBy", "submittedOn", "approvedBy", "approvedOn"]),
+  position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate", "audience", "retiredBy", "retiredOn"]),
+  "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "proposedTitle", "proposedType", "proposedIssue", "status", "locked", "authors", "audience", "submittedBy", "submittedOn", "submittedFingerprint", "submissionNumber", "approvedBy", "approvedOn", "returnComment", "returnedBy", "returnedOn", "returnKind", "discardedBy", "discardedOn"]),
+  "issue-interaction": fieldsOf<IssueInteraction>()([...BASE_FIELDS, "issue", "interaction"]),
+  "position-return": fieldsOf<PositionReturn>()([...BASE_FIELDS, "position", "positionVersion", "submissionNumber", "returnKind", "comment", "returnedBy", "returnedOn"]),
   commitment: fieldsOf<Commitment>()([...BASE_FIELDS, "responsiblePerson", "title", "madeBy", "description", "closureNote", "dueDate", "status", "sourceInteraction", "removal", "dueDateSetOn", "closedBy", "closedOn"]),
   "commitment-history": fieldsOf<CommitmentHistory>()([...BASE_FIELDS, "commitment", "field", "fromValue", "toValue", "closureNote", "actedBy", "actedOn"]),
+  activity: fieldsOf<Activity>()([...BASE_FIELDS, "recordTable", "record", "change", "occurredOn", "actor", "actorName", "fieldNames", "newValue", "person", "ownerRole", "relatedTable", "related"]),
+  follow: fieldsOf<Follow>()([...BASE_FIELDS, "follower", "recordTable", "record", "following", "since", "stoppedOn"]),
+  mention: fieldsOf<Mention>()([...BASE_FIELDS, "mentionKey", "author", "authorName", "recipient", "recordTable", "record", "sentOn"]),
+  "noted-mark": fieldsOf<NotedMark>()([...BASE_FIELDS, "notedBy", "itemAuthor", "itemKind", "itemId", "recordTable", "record", "noted", "notedOn"]),
   risk: fieldsOf<Risk>()([...BASE_FIELDS, "responsiblePerson", "title", "category", "description", "actions", "likelihood", "consequence", "rating", "status", "escalated", "escalatedTo", "escalatedBy", "escalatedOn"]),
   "risk-escalation": fieldsOf<RiskEscalation>()([...BASE_FIELDS, "risk", "entryType", "level", "actedBy", "actedOn", "note"]),
   "escalation-event": fieldsOf<EscalationEvent>()([...BASE_FIELDS, "risk", "riskTitle", "riskRating", "level", "flaggedBy", "flaggedOn", "recipients", "notNotifiedCount"]),
@@ -645,24 +889,29 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "document-history": fieldsOf<DocumentHistory>()([...BASE_FIELDS, "document", "action", "field", "fromValue", "toValue", "linkedTable", "linkedRecord", "actedBy", "actedOn"]),
   "relationship-assignment": fieldsOf<RelationshipAssignment>()([...BASE_FIELDS, "stakeholder", "internalUser", "assignmentType", "start", "end"]),
   assessment: fieldsOf<Assessment>()([...BASE_FIELDS, "stakeholder", "statusRating", "sentiment", "power", "proximity", "interest", "urgency", "priorityScore", "comment", "assessedBy", "assessedOn"]),
-  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText"]),
+  "capture-item": fieldsOf<CaptureItem>()([...BASE_FIELDS, "sourceType", "sourceReference", "sourceTitle", "sourceChangedAt", "proposedMatches", "proposedSummaryAndFields", "status", "user", "interaction", "sharedIdentity", "noteText", "aiProposal"]),
   "briefing-pack": fieldsOf<BriefingPack>()([...BASE_FIELDS, "subject", "timeFrame", "roleFilter", "status", "generatedBy", "generatedOn", "exportLink", "body"]),
   "briefing-source": fieldsOf<BriefingSource>()([...BASE_FIELDS, "briefingPack", "sourceRecord", "quotedLineReference"]),
-  "ai-suggestion": fieldsOf<AiSuggestion>()([...BASE_FIELDS, "targetRecord", "field", "suggestedValue", "sources", "action", "user", "time"]),
-  "knowledge-session": fieldsOf<KnowledgeSession>()([...BASE_FIELDS, "participant", "facilitator", "date", "recordsProposed", "recordsConfirmed", "transcriptLink"]),
-  "migration-batch": fieldsOf<MigrationBatch>()([...BASE_FIELDS, "source", "status"]),
-  "migration-row": fieldsOf<MigrationRow>()([...BASE_FIELDS, "migrationBatch", "status", "matchResult", "verified", "rowData"]),
+  "ai-suggestion": fieldsOf<AiSuggestion>()([...BASE_FIELDS, "targetRecord", "field", "suggestedPerson", "suggestedValue", "sources", "action", "user", "time"]),
+  "knowledge-session": fieldsOf<KnowledgeSession>()([...BASE_FIELDS, "participant", "facilitator", "date", "recordsProposed", "recordsConfirmed", "transcriptLink", "title", "heldOn", "status", "spotCheckBy", "spotCheckAt", "spotCheckNote"]),
+  "session-proposal": fieldsOf<SessionProposal>()([...BASE_FIELDS, "knowledgeSession", "proposalKind", "proposedValues", "sourcePassage", "linkTo", "status", "decidedBy", "decidedAt", "createdRecord"]),
+  "migration-batch": fieldsOf<MigrationBatch>()([...BASE_FIELDS, "source", "status", "templateCode", "fileKind", "sourceName", "startedBy", "rowCount", "discardedColumns", "signedOffBy", "signedOffAt", "reconciliation"]),
+  "migration-row": fieldsOf<MigrationRow>()([...BASE_FIELDS, "migrationBatch", "status", "matchResult", "verified", "rowData", "rowNumber", "sourceKey", "checkResult", "exceptionReason", "outcome", "reason", "stewardAction", "stewardActionBy", "stewardActionAt", "stewardNote", "chosenOrganisation", "mergeTarget", "loadedRecord", "conflicts"]),
   topic: fieldsOf<Topic>()([...BASE_FIELDS, "name", "parent", "active"]),
   category: fieldsOf<Category>()([...BASE_FIELDS, "name", "parent", "active"]),
+  "interaction-type": fieldsOf<InteractionType>()([...BASE_FIELDS, "code", "name", "internalOnly", "active"]),
+  "rating-value": fieldsOf<RatingValue>()([...BASE_FIELDS, "scale", "code", "name", "order", "active"]),
+  "measure-result": fieldsOf<MeasureResult>()([...BASE_FIELDS, "measure", "met", "checkedOn", "checkedBy", "note"]),
+  "weekly-activity": fieldsOf<WeeklyActivity>()([...BASE_FIELDS, "weekStart", "user", "mark"]),
   setting: fieldsOf<Setting>()([...BASE_FIELDS, "key", "value", "description"]),
-  "ai-field-mode": fieldsOf<AiFieldMode>()([...BASE_FIELDS, "table", "column", "mode", "approvedBy", "approvedOn"]),
+  "ai-field-mode": fieldsOf<AiFieldMode>()([...BASE_FIELDS, "table", "column", "mode", "approvedBy", "approvedOn", "privacySignOffSigner", "privacySignOffDate", "privacySignOffReference"]),
   "elevation-request": fieldsOf<ElevationRequestRow>()([...BASE_FIELDS, "requestId", "requesterId", "role", "scopesOpened", "levelsOpened", "reason", "requestedMinutes", "submittedAt"]),
   "elevation-step": fieldsOf<ElevationStepRow>()([...BASE_FIELDS, "stepId", "requestId", "step", "at", "actorId", "detailCode", "toolRequestId", "toolDecidedAt"]),
   "security-event-outbox": fieldsOf<SecurityEventOutboxRow>()([...BASE_FIELDS, "eventKey", "event", "status", "attempts", "nextAttemptAt", "lastErrorCategory"]),
   "read-cursor": fieldsOf<ReadCursorRow>()([...BASE_FIELDS, "feed", "cursor", "updatedAt"]),
   "access-log-entry": fieldsOf<AccessLogEntryRow>()([
     "id", "time", "writer", "actingUser", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds",
-    "recordCount", "partNumber", "partCount", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope",
+    "recordCount", "partNumber", "partCount", "fieldNames", "settingKey", "oldValue", "newValue", "oldValueHash", "newValueHash", "oldScope",
     "newScope", "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "documentsHeld", "queryRecord",
     "queryFrom", "queryTo", "entriesReturned", "detail", "page",
   ]),

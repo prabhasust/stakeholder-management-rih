@@ -167,6 +167,7 @@ paths:
   /api/v1/risks/settings:
     get:
       operationId: getRiskSettings
+      x-srih-role-lens: no-six-type-records
       summary: The matrix, the risk categories and roles (active and retired) and the escalation levels the screens need (FR-004, FR-015, FR-023)
       description: >
         Readable by every role with view on configuration. matrix and matrixVersion are both null when no matrix row
@@ -192,6 +193,7 @@ paths:
   /api/v1/risks/settings/escalation-contacts/{level}:
     get:
       operationId: getEscalationContacts
+      x-srih-role-lens: no-six-type-records
       summary: The escalation contacts of one level - hub administrator only (FR-023)
       x-srih-door-kind: read
       x-srih-access-probe: records-interface
@@ -281,6 +283,8 @@ paths:
   /api/v1/risks/{id}:
     get:
       operationId: getRisk
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one record, not a list"
       summary: One risk page - header facts, details, actions, people, related records, escalation history (FR-008)
       description: >
         A risk the user may not open is 404 with the same body as a missing id. A restricted risk's read is logged

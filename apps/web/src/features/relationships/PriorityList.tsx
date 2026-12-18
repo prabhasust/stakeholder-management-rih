@@ -2,6 +2,8 @@
 // name with its type, organisation, relationship status, primary owner and latest assessment date, in the order the backend
 // gave. The backend never sends a score (Q3) and this part works none out: the position is the only number beside a person.
 // A caller without the profile sees M-07 and nothing else; a missing setting M-12; no match M-09; a cut read M-10.
+// Owner, 15 Dec 2026: the list is a panel with its name in a band, the position a small round number, the name with its
+// type's tile, and quieter cells after it, as on Home and the commitments list.
 import { Icon } from "../../shared/components/Icon";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
@@ -28,9 +30,11 @@ export function StakeholderName({ stakeholder }: { stakeholder: PriorityRow["sta
   const person = stakeholder.kind === "person";
   return (
     <span className="relationship-name">
-      <Icon name={person ? "people" : "organisations"} />
-      <InAppLink path={recordPathOf(stakeholder.kind, stakeholder.id)}>{stakeholder.name}</InAppLink>
-      <span>{person ? "Person" : "Organisation"}</span>
+      <span className="relationship-name-tile icon-alone" aria-hidden="true"><Icon name={person ? "people" : "organisations"} /></span>
+      <span className="relationship-name-words">
+        <InAppLink path={recordPathOf(stakeholder.kind, stakeholder.id)}>{stakeholder.name}</InAppLink>
+        <span className="relationship-kind">{person ? "Person" : "Organisation"}</span>
+      </span>
     </span>
   );
 }
@@ -39,13 +43,13 @@ export function PriorityList({ view, onShowMore }: { view: PriorityListView; onS
   if (!view.assessmentAccess) return <RelationshipMasked />;
   if (!view.settingsReady) return <RelationshipSettingsMissing />;
   return (
-    <section aria-labelledby="priority-list-heading" data-testid="priority-list">
-      <h2 id="priority-list-heading">Priority list ({view.total ?? view.rows.length})</h2>
-      {view.complete === false && <p role="status">{RELATIONSHIP_WORDS.M10}</p>}
+    <section aria-labelledby="priority-list-heading" data-testid="priority-list" className="theme-card band-card relationship-list flush-table">
+      <h2 id="priority-list-heading" className="relationship-list-head"><span className="icon-chip icon-alone" aria-hidden="true"><Icon name="list" /></span>Priority list ({view.total ?? view.rows.length})</h2>
+      {view.complete === false && <p role="status" className="relationship-list-note">{RELATIONSHIP_WORDS.M10}</p>}
       {view.rows.length === 0 ? (
-        <p>{RELATIONSHIP_WORDS.M09}</p>
+        <p className="relationship-list-note">{RELATIONSHIP_WORDS.M09}</p>
       ) : (
-        <table>
+        <table className="list-table relationship-table">
           <caption className="visually-hidden">Stakeholders in priority order</caption>
           <thead>
             <tr>
@@ -56,18 +60,18 @@ export function PriorityList({ view, onShowMore }: { view: PriorityListView; onS
           <tbody>
             {view.rows.map((row) => (
               <tr key={`${row.stakeholder.kind}-${row.stakeholder.id}`} data-testid="priority-row">
-                <td>{row.position}</td>
+                <td><span className="relationship-position">{row.position}</span></td>
                 <th scope="row"><StakeholderName stakeholder={row.stakeholder} /></th>
                 <td>{row.organisation === null ? "" : <InAppLink path={recordPathOf("organisation", row.organisation.id)}>{row.organisation.name}</InAppLink>}</td>
                 <td><RelationshipStatusChip status={row.relationshipStatus} /></td>
-                <td>{row.primaryOwner?.displayName ?? "No owner"}</td>
+                <td data-none={row.primaryOwner == null ? "true" : undefined}>{row.primaryOwner?.displayName ?? "No owner"}</td>
                 <td>{formatDate(row.latestAssessedOn)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {view.hasMore && onShowMore !== undefined && <SecondaryButton label="Show more" onClick={onShowMore} />}
+      {view.hasMore && onShowMore !== undefined && <p className="relationship-more compact-buttons"><SecondaryButton label="Show more" onClick={onShowMore} /></p>}
     </section>
   );
 }

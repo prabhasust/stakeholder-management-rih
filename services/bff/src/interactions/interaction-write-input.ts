@@ -24,6 +24,11 @@ const refused = (field: string): { ok: false; field: string } => ({ ok: false, f
 export interface PersonOnInteraction {
   person: string;
   role: string;
+  /**
+   * F-015 FR-014: the shown role suggestions this row came from (lower case ids). Two rows with the same person and role are one link
+   * and keep each of their suggestions. Only a change of a draft may name one; the door checks that against what is shown.
+   */
+  suggestions?: string[];
 }
 
 /** What a create or a change carries, in the store's names. A property that was not sent is absent. */
@@ -34,6 +39,8 @@ export interface InteractionInput {
   /** The text fields sent; `null` clears one. */
   texts: Record<string, string | null>;
   people?: PersonOnInteraction[];
+  /** F-015 FR-014: the shown suggestions the user removed (lower case ids). Recorded as rejected with the links. */
+  rejectedSuggestions?: string[];
   topics?: string[];
   /** A change may clear the source with `null`. A source is the one item its reference names, not yet read (FR-024). */
   source?: null | ParsedSource;
@@ -74,12 +81,28 @@ function textsOf(fields: unknown): InputCheck<Record<string, string | null>> {
 function peopleOf(value: unknown): PersonOnInteraction[] | undefined {
   if (!Array.isArray(value) || value.length > MOST_PEOPLE) return undefined;
   const pairs = new Map<string, PersonOnInteraction>();
+  const seenSuggestions = new Set<string>();
   for (const member of value) {
-    if (!isObject(member) || Object.keys(member).some((name) => name !== "person" && name !== "role")) return undefined;
+    if (!isObject(member) || Object.keys(member).some((name) => name !== "person" && name !== "role" && name !== "suggestion")) return undefined;
     if (!isUuid(member.person) || !isUuid(member.role)) return undefined;
-    pairs.set(`${member.person.toLowerCase()} ${member.role.toLowerCase()}`, { person: member.person.toLowerCase(), role: member.role.toLowerCase() });
+    const pair = `${member.person.toLowerCase()} ${member.role.toLowerCase()}`;
+    const held = pairs.get(pair) ?? { person: member.person.toLowerCase(), role: member.role.toLowerCase() };
+    if (member.suggestion !== undefined) {
+      // One suggestion is one decision: the same id on two rows is refused like an id that is not shown (one body).
+      if (!isUuid(member.suggestion) || seenSuggestions.has(member.suggestion.toLowerCase())) return undefined;
+      seenSuggestions.add(member.suggestion.toLowerCase());
+      held.suggestions = [...(held.suggestions ?? []), member.suggestion.toLowerCase()];
+    }
+    pairs.set(pair, held);
   }
   return [...pairs.values()];
+}
+
+/** The removed suggestions: at most 19 distinct uuids (contract `rejectedSuggestions`). */
+function rejectedSuggestionsOf(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length > 19 || !value.every(isUuid)) return undefined;
+  const ids = value.map((id) => id.toLowerCase());
+  return new Set(ids).size === ids.length ? ids : undefined;
 }
 
 function topicsOf(value: unknown): string[] | undefined {
@@ -99,7 +122,7 @@ function sourceOf(value: unknown): ParsedSource | undefined {
 /** Checks each property that is there; `required` properties must be there. */
 function checkedInput(body: unknown, required: readonly string[], forChange: boolean): InputCheck<InteractionInput> {
   if (!isObject(body)) return refused("body");
-  const allowed = ["type", "occurredAt", "subject", "fields", "people", "topics", "source", ...(forChange ? [] : ["scope", "sensitivity"])];
+  const allowed = ["type", "occurredAt", "subject", "fields", "people", "topics", "source", ...(forChange ? ["rejectedSuggestions"] : ["scope", "sensitivity"])];
   const unknown = Object.keys(body).find((name) => !allowed.includes(name));
   if (unknown !== undefined) return refused(unknown);
   for (const name of required) if (body[name] === undefined) return refused(name);
@@ -127,7 +150,17 @@ function checkedInput(body: unknown, required: readonly string[], forChange: boo
   if (body.people !== undefined) {
     const people = peopleOf(body.people);
     if (people === undefined) return refused("people");
+    // A create has no suggestion to decide: naming one is the same refusal as naming one that is not shown (FR-014).
+    if (!forChange && people.some((member) => member.suggestions !== undefined)) return refused("people");
     input.people = people;
+  }
+  if (body.rejectedSuggestions !== undefined) {
+    const rejected = rejectedSuggestionsOf(body.rejectedSuggestions);
+    if (rejected === undefined) return refused("rejectedSuggestions");
+    // A suggestion both kept on a row and removed is refused, with the one body of a suggestion that is not shown.
+    const kept = new Set((input.people ?? []).flatMap((member) => member.suggestions ?? []));
+    if (rejected.some((id) => kept.has(id))) return refused("people");
+    input.rejectedSuggestions = rejected;
   }
   if (body.topics !== undefined) {
     const topics = topicsOf(body.topics);

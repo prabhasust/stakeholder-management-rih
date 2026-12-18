@@ -8,6 +8,7 @@ import {
   alertReasonsFor, belowHttp, letterMessageId, MINUTE, openedLetterEmail, waitingRowsOf, type Row,
 } from "../support/capture-attachments";
 import { confirmBodyOf, firstOf } from "../support/capture-calls";
+import { f034RowIdsOf } from "../support/f034-admin-rows";
 import { activeRole, externalPersonOf, internalPersonOf, seededTopics } from "../support/interaction-writes";
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -38,16 +39,20 @@ async function startAgain(): Promise<void> {
   system.changeMailMessage(owner(), letterMessageId(), (message) => { message.attachments = structuredClone(seededFiles); });
 }
 
-/** 27 links and every active topic (the pack has 6; the door takes 10). */
+/**
+ * 27 links and every active topic of the earlier pack (it has 6; the door takes 10). F-034, merged after F-018, adds four
+ * topics of its own (FR-033, data-model.md section 11); they are left out by id, so the set sizes below stay the same.
+ */
 function mostLinks() {
   const others: string[] = [];
   for (let index = 0; index < 26; index += 1) others.push(externalPersonOf(owner(), others).id);
+  const f034Topics = f034RowIdsOf("srih_topics", "srih_topicid");
   return {
     people: [
       ...others.map((person) => ({ person, role: activeRole("stakeholder").id })),
       { person: internalPersonOf(owner()).id, role: activeRole("client").id },
     ],
-    topics: seededTopics().filter((topic) => topic.active).slice(0, 10).map((topic) => topic.id),
+    topics: seededTopics().filter((topic) => topic.active && !f034Topics.has(topic.id)).slice(0, 10).map((topic) => topic.id),
   };
 }
 
@@ -89,7 +94,10 @@ describe("TS-49 250 files, 27 links and every topic", () => {
     const confirmed = await confirmEmail(250, { changes: mostLinks() });
 
     // An email has no rate record. With 6 topics, 24 references fit beside the interaction (data-model §9.2).
-    expect(confirmed.sizes.slice(0, 5)).toEqual([60, 60, 60, 60, 50]);
+    // F-035 (DEC-F035-09 option a, interaction-entries.ts) writes the activity entries of a confirmed interaction in sets of
+    // their own BEFORE the interaction's set: here 43, one for each of the 27 linked people and 16 organisations. The sets of
+    // references follow, and each still holds at most 60 writes.
+    expect(confirmed.sizes.slice(0, 5)).toEqual([43, 60, 60, 60, 60]);
     expect(confirmed.references()).toHaveLength(250);
     expect(new Set(confirmed.references().map((row) => row.id)).size).toBe(250);
     expect(confirmed.remainder()).toMatchObject({ state: "archived" });

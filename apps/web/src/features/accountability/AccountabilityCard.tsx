@@ -14,11 +14,11 @@ export function AccountabilityCard({ row }: { row: AccountabilityRowData }) {
   return (
     <>
       <KindLabel kind={row.type} />
-      <p className="list-row-title">{path === undefined ? row.title : <InAppLink path={path}>{row.title}</InAppLink>}</p>
+      <p className="accountability-card-title">{path === undefined ? row.title : <InAppLink path={path}>{row.title}</InAppLink>}</p>
       <ItemOwner row={row} />
-      <ItemDue row={row} />
-      {/* The board card is a column that stretches each part; held in one line of marks, the pills keep their own width. */}
-      <span className="register-marks"><ItemStatus row={row} /><ItemSensitivity row={row} /></span>
+      {/* The due date, its mark and the status on one line of facts. The board card is a column that stretches each part;
+          held in one line, the pills keep their own width. */}
+      <span className="accountability-card-facts"><ItemDue row={row} /><ItemStatus row={row} /><ItemSensitivity row={row} /></span>
     </>
   );
 }

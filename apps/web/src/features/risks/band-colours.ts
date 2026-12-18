@@ -20,4 +20,5 @@ export function bandWordsOf(band: RatingBand): string {
 /** A cell of the matrix door's reply as the register's matrix and Home's card draw it. */
 export const gridCellOf = (cell: components["schemas"]["MatrixCell"]): HomeRiskCell => ({
   likelihood: cell.likelihood, consequence: cell.consequence, count: cell.count, bandWord: bandWordsOf(cell.band), tone: bandToneOf(cell.band),
+  ...(cell.band === null ? {} : { bandId: cell.band.id }),
 });

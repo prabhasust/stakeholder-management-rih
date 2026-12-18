@@ -10,11 +10,16 @@ import { useShellSession } from "../features/shell/hooks/useShellSession";
 import { SignInPage } from "../features/sign-in/components/SignInPage";
 import { createInteractionClient } from "../features/interactions/interaction-client";
 import { InteractionSessionProvider } from "../features/interactions/interaction-session";
+import { createAdminClient } from "../features/admin/api/admin-client";
+import { AdminSessionProvider } from "../features/admin/api/admin-session";
 import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
 import { RelationshipSessionProvider } from "../features/relationships/relationship-session-provider";
+import { ActivitySessionProvider } from "../features/activity/activity-session-provider";
 import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
 import { DocumentSessionProvider } from "../features/documents/document-session-provider";
+import { MigrationSessionProvider } from "../features/migration/migration-session-provider";
+import { IssueSessionProvider } from "../features/issues/issues-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { AccountabilitySessionProvider } from "../features/accountability/accountability-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
@@ -22,6 +27,8 @@ import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
 import type { SignedInUser } from "../shared/api/bff-client";
 import { clearListViewStates } from "../shared/records/list-view-state";
+import { createRoleLensClient } from "../shared/role-lens/role-lens-client";
+import { RoleLensProvider } from "../shared/role-lens/role-lens-session";
 import { createRecordsClient } from "../shared/records/records-client";
 import { RecordsSessionProvider } from "../shared/records/records-context";
 import type { Situation } from "../shared/situation";
@@ -52,11 +59,21 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
     () => createRegisterClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
+  // F-034: the admin area's client, over the same sign-in client, so the admin calls only the BFF too.
+  const admin = useMemo(
+    () => createAdminClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    [deps.client],
+  );
   // F-023: the risk screens sign in the same way; their client is built when one of them is opened.
   const riskSignIn = useMemo(() => ({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }), [deps.client]);
   // F-016: the timeline building block's client, over the same sign-in client, so a timeline calls only the BFF too.
   const timeline = useMemo(
     () => createTimelineClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    [deps.client],
+  );
+  // F-015: the role lens's client; one lens choice serves every screen of the session.
+  const roleLens = useMemo(
+    () => createRoleLensClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
   // F-016: the interaction screens' client (the page, the form), over the same sign-in client.
@@ -86,24 +103,37 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   return (
     <RecordsSessionProvider session={records}>
       <RegisterSessionProvider client={register} user={{ id: user.objectId, displayName: user.displayName }}>
+        <RoleLensProvider client={roleLens}>
         <TimelineSessionProvider client={timeline}>
           <InteractionSessionProvider client={interactions}>
             <RiskSessionProvider signIn={riskSignIn}>
+              {/* F-022: the issue and message library screens sign in the same way; their client is built when one is opened. */}
+              <IssueSessionProvider signIn={riskSignIn}>
               {/* F-025: the relationship screens sign in the same way; their client is built when one of them is opened. */}
               <RelationshipSessionProvider signIn={riskSignIn}>
                 <CaptureSignInProvider signIn={captureSignIn}>
                   <CommitmentSessionProvider signIn={riskSignIn}>
                     <AccountabilitySessionProvider signIn={riskSignIn}>
                       <DocumentSessionProvider signIn={riskSignIn}>
-                        <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                        {/* F-033: the Migration review screens sign in the same way; their client is built when one is opened. */}
+                        <MigrationSessionProvider signIn={riskSignIn}>
+                          {/* F-035: the activity screens sign in the same way; their client is built when one of them is opened. */}
+                          <ActivitySessionProvider signIn={riskSignIn}>
+                            <AdminSessionProvider client={admin}>
+                              <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                            </AdminSessionProvider>
+                          </ActivitySessionProvider>
+                        </MigrationSessionProvider>
                       </DocumentSessionProvider>
                     </AccountabilitySessionProvider>
                   </CommitmentSessionProvider>
                 </CaptureSignInProvider>
               </RelationshipSessionProvider>
+              </IssueSessionProvider>
             </RiskSessionProvider>
           </InteractionSessionProvider>
         </TimelineSessionProvider>
+        </RoleLensProvider>
       </RegisterSessionProvider>
     </RecordsSessionProvider>
   );

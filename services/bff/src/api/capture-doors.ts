@@ -7,6 +7,7 @@ import { endsBeforeItStarts, isTooLong, periodAsked, rateOf } from "../capture/c
 import { sessionTickMinutes } from "../capture/capture-settings";
 import { countNewItems, readInboxPage } from "../capture/inbox-list";
 import { attachmentStatusOf, documentsOf } from "../capture/interaction-attachments";
+import { proposalFor } from "../capture/ai/proposal-door";
 import { openItem } from "../capture/item-review";
 import { viewItemSource } from "../capture/item-source";
 import { isRemoved } from "../interactions/interaction-view";
@@ -17,14 +18,14 @@ import {
   type CaptureRoute,
 } from "./capture-door-call";
 import {
-  addNotesToCaptureInboxDoor, confirmCaptureItemDoor, dismissCaptureItemDoor, retryWaitingAttachmentsDoor,
+  addNotesToCaptureInboxDoor, confirmCaptureItemDoor, dismissCaptureItemDoor, finishCaptureFollowUpsDoor, retryWaitingAttachmentsDoor,
   matchingContextOf, replyOfDecision, runCalendarMatchingDoor, saveContextOf, saveToCaptureInboxDoor, setCalendarMatchingDoor,
 } from "./capture-write-doors";
 import { ITEM_CLOSED, RANGE_TOO_LONG } from "./capture-refusals";
 import { issueCursor, readCursor } from "./record-cursor";
 import type { RegisterDoorOutcome } from "./register-door-call";
 import { problemOfStoreFailure } from "./register-problems";
-import { refused, unavailable } from "./register-write-doors";
+import { keyOf, refused, unavailable } from "./register-write-doors";
 
 /** The body limit of every door that has no limit of its own. */
 const USUAL_BODY_LIMIT = 4_000;
@@ -56,6 +57,9 @@ const ROUTES: readonly RouteRow[] = [
   row("GET", `${ITEM}/source`, "getCaptureItemSource"),
   row("POST", `${ITEM}/confirm`, "confirmCaptureItem", { kind: "write", bodyLimit: CONFIRM_BODY_LIMIT }),
   row("POST", `${ITEM}/dismiss`, "dismissCaptureItem", { kind: "write" }),
+  // F-020: asked for after the review is open, so the review never waits for the assistant. No body limit: the body is empty.
+  row("POST", `${ITEM}/proposal`, "requestCaptureProposal", { kind: "write" }),
+  row("POST", "/api/v1/capture/ai-follow-ups/runs", "finishCaptureFollowUps", { kind: "write" }),
   row("GET", "/api/v1/capture/calendar-matching", "getCalendarMatching"),
   row("PUT", "/api/v1/capture/calendar-matching", "setCalendarMatching", { kind: "write", bodyLimit: USUAL_BODY_LIMIT }),
   row("POST", "/api/v1/capture/calendar-matching/runs", "runCalendarMatching", { kind: "write" }),
@@ -199,6 +203,21 @@ const getCalendarMatchingDoor: CaptureDoor = async (services, _call, reader) => 
   return decision.status === "failure" ? problemOfRead(reader, decision) : replyOfDecision(decision.value);
 };
 
+/**
+ * POST /capture/items/{id}/proposal (F-020). The key is checked, the body must be empty, and the item is the user's own.
+ * The reply is never kept for a repeat of the key: every call is decided and checked again as the user (P7).
+ */
+const requestCaptureProposalDoor: CaptureDoor = async (services, call, reader) => {
+  const badId = idProblem(call);
+  if (badId) return badId;
+  const key = keyOf(call);
+  if ("refusal" in key) return key.refusal;
+  const bodyIsEmpty = call.body === undefined || (typeof call.body === "object" && call.body !== null && Object.keys(call.body).length === 0);
+  if (!bodyIsEmpty) return refused("body");
+  const context = saveContextOf(services, call, reader);
+  return proposalFor({ services, claims: call.claims, requestId: call.requestId, context }, call.route.id!.toLowerCase());
+};
+
 /** The doors behind the capture check: every one but the interaction's document list. */
 const CAPTURE_DOORS: Record<Exclude<CaptureOperation, "listInteractionDocuments">, CaptureDoor> = {
   getCaptureSettings: getCaptureSettingsDoor,
@@ -216,6 +235,8 @@ const CAPTURE_DOORS: Record<Exclude<CaptureOperation, "listInteractionDocuments"
   retryWaitingAttachments: retryWaitingAttachmentsDoor,
   getMyAttachmentStatus: getMyAttachmentStatusDoor,
   getMyCaptureRate: getMyCaptureRateDoor,
+  requestCaptureProposal: requestCaptureProposalDoor,
+  finishCaptureFollowUps: finishCaptureFollowUpsDoor,
 };
 
 export function serveCaptureDoor(services: CaptureDoorServices, call: CaptureDoorCall): Promise<RegisterDoorOutcome> {

@@ -45,6 +45,8 @@ import { SourceChooser } from "./SourceChooser";
 import { TopicChooser } from "./TopicChooser";
 import { useEditedInteraction } from "./useEditedInteraction";
 import { usePreLinkedPerson } from "./usePreLinkedPerson";
+import { useRoleSuggestions } from "./useRoleSuggestions";
+import { W18_SUGGESTIONS_FAILED, W21_MORE_SUGGESTED } from "../../shared/role-lens/role-lens-words";
 import { useTypeChoices } from "./useTypeChoices";
 
 const INTERACTIONS_PATH = "/interactions";
@@ -135,6 +137,11 @@ export function InteractionForm({ editId }: { editId?: string }) {
   const [sourceNeeded, setSourceNeeded] = useState(false);
   const [rolesChecked, setRolesChecked] = useState(false);
   const [changedMeanwhile, setChangedMeanwhile] = useState<readonly string[]>([]);
+  // F-015 FR-014: the suggestions shown to the owner of a draft become rows; a removed one is sent as rejected with the save.
+  const [removedSuggestions, setRemovedSuggestions] = useState<readonly string[]>([]);
+  const suggestions = useRoleSuggestions(editId, edited.held?.view.status === "draft", (rows) => setValues((current) => ({
+    ...current, rows: [...current.rows, ...rows.filter((row) => !current.rows.some((held) => held.suggestionId === row.suggestionId))],
+  })));
   const controls = useRef<Partial<Record<FormFieldName, HTMLInputElement | HTMLSelectElement | null>>>({});
   const notice = useRef<HTMLDivElement>(null);
   // The values as they are now, for a reply that arrives after the user has typed more.
@@ -171,11 +178,15 @@ export function InteractionForm({ editId }: { editId?: string }) {
     : types.choices;
 
   /** Who is on a row with no role, each once. */
-  const needingRole = [...new Set(values.rows.filter((row) => row.roleId === "").map((row) => row.displayName))];
+  // A suggested row the person has not confirmed, changed or removed has no role of its own yet (F-015 W-19).
+  const needingRole = [...new Set(values.rows.filter((row) => row.roleId === "" || row.undecided === true).map((row) => row.displayName))];
+  // A draft's suggestions that could not be loaded stop the save: it would be refused (W-18).
+  const suggestionsBlock = suggestions.state.status === "failed" || suggestions.state.status === "loading";
 
   async function onSave() {
     // The person the form was opened for is still on the way: saving now would leave them out.
     if (preLinked.status === "loading") return;
+    if (suggestionsBlock) return;
     setRolesChecked(true);
     setChangedMeanwhile([]);
     const problems = formProblemsOf(values, editing);
@@ -192,7 +203,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
     if (namesNothing || needingRole.length > 0) return;
     let savedId: string | undefined;
     if (editId !== undefined && held !== undefined) {
-      const change = changeOf(held.before, values, masked);
+      const change = changeOf(held.before, values, masked, removedSuggestions);
       // Nothing changed: there is nothing to save, so the page opens as it is.
       if (Object.keys(change).length === 0) return navigate(`${INTERACTIONS_PATH}/${editId}`);
       await save([{
@@ -273,11 +284,17 @@ export function InteractionForm({ editId }: { editId?: string }) {
           isLoading={roles.state.status === "loading"} isFailed={roles.state.status === "failed"} loadingWords={FORM_WORDS.rolesLoading}
           failedWords={FORM_WORDS.rolesFailed} retryLabel="Try the roles again" onTryAgain={roles.tryAgain}
         />
+        <LoadStatus
+          isLoading={false} isFailed={suggestions.state.status === "failed"} failedWords={W18_SUGGESTIONS_FAILED}
+          retryLabel="Try again" onTryAgain={suggestions.tryAgain}
+        />
         <PeopleGrid
           rows={values.rows} onChange={(rows) => setValues((current) => ({ ...current, rows }))}
+          onSuggestionRemoved={(id) => setRemovedSuggestions((current) => [...current, id])}
           roles={roles.state.status === "ready" ? roles.state.choices : undefined}
           error={rolesChecked && needingRole.length > 0 ? FORM_WORDS.roleNeeded(needingRole) : errorBeside("people")}
         />
+        {suggestions.state.status === "ready" && suggestions.state.more && <p role="status" data-testid="more-suggested">{W21_MORE_SUGGESTED}</p>}
         {offeredTexts.length > 0 && (
           <FormSection title="What happened">
             <FieldGrid narrow={narrow}>
@@ -312,7 +329,7 @@ export function InteractionForm({ editId }: { editId?: string }) {
         )}
         <ActionBar
           secondary={<SecondaryButton label="Cancel" onClick={() => (editing ? navigate(`${INTERACTIONS_PATH}/${editId}`) : goBackOr(INTERACTIONS_PATH))} disabled={state.saving} />}
-          primary={<SaveButton saving={state.saving} />}
+          primary={<SaveButton saving={state.saving} disabled={suggestions.state.status === "failed"} />}
         />
       </form>
     </div>

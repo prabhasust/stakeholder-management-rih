@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { AiSuggestedMark } from "../../shared/components/AiSuggestedMark";
 import { Icon } from "../../shared/components/Icon";
 import type { StakeholderCard } from "../register/register-client";
 import { SelectField, TextInput, type Choice } from "../../shared/theme-components/form-fields";
@@ -25,15 +26,24 @@ export interface PersonRow {
   heldRoleName?: string;
   /** Shown under the person's role (F-018: the organisation on the date of a captured email or meeting). */
   organisationName?: string;
+  /** F-015 FR-014: the shown role suggestion this row came from. It is sent with the row and never says a role source. */
+  suggestionId?: string;
+  /**
+   * F-015: a suggested row is undecided until the person confirms the role, picks one or removes the row. An undecided row does not
+   * count as having a role, so a save is stopped with W-19. The "AI suggested" mark shows while it is undecided and has a role.
+   */
+  undecided?: boolean;
 }
 
 type Found = { status: "none" } | { status: "found"; cards: readonly StakeholderCard[] } | { status: "failed" };
 
 const MIN_SEARCH = 2;
 
-export function PeopleGrid({ rows, onChange, roles, error, title = "People", searchLabel = "Find a person" }: {
+export function PeopleGrid({ rows, onChange, roles, error, title = "People", searchLabel = "Find a person", onSuggestionRemoved }: {
   rows: readonly PersonRow[];
   onChange: (rows: PersonRow[]) => void;
+  /** F-015: told when a suggested row is removed, so the form can send it as rejected. */
+  onSuggestionRemoved?: (suggestionId: string) => void;
   /** The active roles; undefined while they are loading or could not be listed. */
   roles: readonly ReferenceChoice[] | undefined;
   error?: string;
@@ -61,13 +71,19 @@ export function PeopleGrid({ rows, onChange, roles, error, title = "People", sea
     onChange([...rows, { key: crypto.randomUUID(), personId: card.id, displayName: card.displayName, personType: card.personType ?? "external", roleId: "" }]);
   }
 
-  const setRole = (key: string, roleId: string) => onChange(rows.map((row) => (row.key === key ? { ...row, roleId } : row)));
+  // Picking a role decides a suggested row: the role is then the person's own, not the AI's.
+  const setRole = (key: string, roleId: string) => onChange(rows.map((row) => (row.key === key ? { ...row, roleId, undecided: false } : row)));
+  const confirm = (key: string) => onChange(rows.map((row) => (row.key === key ? { ...row, undecided: false } : row)));
   const addAnotherRole = (row: PersonRow) => {
     const at = rows.findIndex((candidate) => candidate.key === row.key);
     const another: PersonRow = { key: crypto.randomUUID(), personId: row.personId, displayName: row.displayName, personType: row.personType, roleId: "" };
     onChange([...rows.slice(0, at + 1), another, ...rows.slice(at + 1)]);
   };
-  const remove = (key: string) => onChange(rows.filter((row) => row.key !== key));
+  const remove = (key: string) => {
+    const gone = rows.find((row) => row.key === key);
+    if (gone?.suggestionId !== undefined) onSuggestionRemoved?.(gone.suggestionId);
+    onChange(rows.filter((row) => row.key !== key));
+  };
 
   /** The roles of the person's side. A role the row holds that the list no longer offers is still shown, marked retired. */
   const choicesFor = (row: PersonRow): readonly Choice[] => {
@@ -109,6 +125,12 @@ export function PeopleGrid({ rows, onChange, roles, error, title = "People", sea
                 label={`Role for ${row.displayName}`} value={row.roleId} onChange={(roleId) => setRole(row.key, roleId)}
                 choices={choicesFor(row)} placeholder="Choose a role" hint={row.organisationName}
               />
+              {row.undecided === true && row.roleId !== "" && (
+                <>
+                  <AiSuggestedMark id={`ai-suggested-${row.key}`} />
+                  <SecondaryButton label="Confirm" name={`Confirm the suggested role for ${row.displayName}`} onClick={() => confirm(row.key)} />
+                </>
+              )}
               <SecondaryButton label="Add another role" name={`Add another role for ${row.displayName}`} onClick={() => addAnotherRole(row)} />
               <SecondaryButton label="Remove" name={`Remove ${row.displayName}`} onClick={() => remove(row.key)} />
             </li>

@@ -70,12 +70,15 @@ export function PriorityFilterBar({ value, onChange, fields = ALL_FIELDS }: Prio
 
   return (
     <>
-      <div className="relationship-filters" role="group" aria-label="Filters" data-testid="priority-filters">
+      <div className="relationship-filters compact-controls" role="group" aria-label="Filters" data-testid="priority-filters">
         {fields.includes("owner") && (
-          <div>
-            <span>Owner</span>{" "}
-            <SecondaryButton label={value.owner === undefined ? "Owner: Any" : `Owner: ${value.owner.name}`} onClick={() => setChoosingOwner(true)} />
-            {value.owner !== undefined && <SecondaryButton label="Clear owner" onClick={() => set({ owner: undefined })} />}
+          // Owner, 15 Dec 2026: the word over the button, as the selects have their labels, so the row lines up.
+          <div className="relationship-owner-filter">
+            <span className="relationship-filter-label">Owner</span>
+            <span className="relationship-owner-buttons filter-value-button">
+              <SecondaryButton label={value.owner === undefined ? "Owner: Any" : `Owner: ${value.owner.name}`} onClick={() => setChoosingOwner(true)} />
+              {value.owner !== undefined && <SecondaryButton label="Clear owner" onClick={() => set({ owner: undefined })} />}
+            </span>
           </div>
         )}
         {fields.includes("role") && <FilterSelect label="Role" value={value.role} options={choicesOf(roles)} onChange={(role) => set({ role })} />}

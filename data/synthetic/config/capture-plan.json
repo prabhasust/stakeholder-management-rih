@@ -124,6 +124,57 @@
       "id": "CAP-MAIL-C36", "day": -6, "minute": -200, "type": 1, "scope": "network", "from": "GOV-002", "to": ["EVO-006"],
       "subject": "Planted item: cable route options",
       "body": "Two cable route options for discussion when you have time."
+    },
+    {
+      "id": "CAP-MAIL-B3", "day": -1, "minute": -150, "type": 1, "scope": "network", "from": "GOV-002", "to": ["EVO-006"],
+      "subject": "Next steps on the depot connection offer",
+      "body": "Thank you for the call this week. I am writing as acting director of the infrastructure branch today, though my usual role is on the policy side. I will send the signed connection offer by 18 December. If your team can share the staging plan early in the new year, we will review it before the planning review."
+    },
+    {
+      "id": "CAP-MAIL-C38", "day": -2, "minute": -180, "type": 1, "scope": "network", "from": "GOV-001", "to": ["EVO-006", "EVO-005"], "cc": ["GOV-021"],
+      "addresses": { "GOV-001": "planning.office@gov-sim.example", "GOV-021": "household.program@gov-sim.example" },
+      "subject": "Joint note on the household program and the network timetable",
+      "body": "Sharing one note for both programs so the two timetables stay together. The household program office is copied."
+    },
+    {
+      "id": "CAP-MAIL-C40", "day": -3, "minute": -170, "type": 1, "scope": "network", "from": "GOV-005", "to": ["EVO-006"],
+      "subject": "Question on the pricing review timetable",
+      "body": "Could you confirm when the pricing review timetable will be published?"
+    },
+    {
+      "id": "CAP-MAIL-F5", "day": -4, "minute": -160, "type": 1, "scope": "network", "from": "GOV-005", "to": ["EVO-006"],
+      "subject": "Feedback on the planning workshop",
+      "body": "The workshop was well run and your team were very helpful, but the timetable you gave us is not workable and I am concerned about further delays. By the way, I will pass on the site list when I next speak to the committee."
+    },
+    {
+      "id": "CAP-MAIL-F6", "day": -5, "minute": -150, "type": 1, "scope": "network", "from": "GOV-001", "to": ["EVO-006"],
+      "subject": "Gas transition and household electrification",
+      "body": "Two matters for your attention. First, the gas network transition plan needs a view on staging. Second, the household electrification trial needs a decision on its scope."
+    },
+    {
+      "id": "CAP-MAIL-F7", "day": -5, "minute": -140, "type": 1, "scope": "network", "from": "GOV-002", "to": ["EVO-006"],
+      "subject": "Re: mtg notes",
+      "body": "Thx for the mtg yesterdy. Not happy w/ the delays tbh, the figs were meant to be here wk ago. Pls send the revised figs by fri."
+    },
+    {
+      "id": "CAP-MAIL-F8", "day": -6, "minute": -150, "type": 1, "scope": "network", "from": "GOV-001", "to": ["EVO-006"],
+      "subject": "RIT outcome and DER trial",
+      "body": "Following the RIT outcome and the DER trial, the CER team needs the updated hosting figures for the feeder."
+    },
+    {
+      "id": "CAP-MAIL-F10A", "day": -3, "minute": -150, "type": 22, "scope": "network", "from": "GOV-001", "to": ["EVO-006"],
+      "subject": "Automatic reply: Planning review",
+      "body": "I am out of the office until next week and will reply when I return."
+    },
+    {
+      "id": "CAP-MAIL-F10B", "day": -3, "minute": -140, "type": 23, "scope": "network", "from": "EVO-002", "to": ["EVO-006"],
+      "subject": "Lunch for the team on Friday",
+      "body": "Lunch for the team on Friday is booked. This is only for the team."
+    },
+    {
+      "id": "CAP-MAIL-F10C", "day": -4, "minute": -150, "type": 1, "scope": "network", "from": "GOV-006", "to": ["EVO-006"],
+      "subject": "Grid connection review: request for a contact",
+      "body": "I am an external consultant working for the department on its grid connection review, writing on the agency's behalf. Who is the right contact for connection questions?"
     }
   ],
   "meetings": [
@@ -152,7 +203,8 @@
     { "id": "CAP-CAL-C34", "day": -2, "organiser": "EVO-005", "attendees": ["GOV-027"], "scope": "retail-facing", "subject": "Depot tariff walk-through", "body": "Walk-through of the depot tariff." },
     { "id": "CAP-CAL-C35-1", "day": -3, "organiser": "EVO-009", "attendees": ["GOV-001"], "subject": "Quarterly coordination with the planning office", "body": "Quarterly coordination." },
     { "id": "CAP-CAL-C35-2", "day": -2, "organiser": "EVO-009", "attendees": ["GOV-021"], "scope": "retail-facing", "subject": "Household program steering catch-up", "body": "Steering catch-up." },
-    { "id": "CAP-CAL-C35-3", "day": -1, "organiser": "EVO-009", "attendees": ["GOV-005"], "subject": "Regulatory timetable review", "body": "Review of the regulatory timetable." }
+    { "id": "CAP-CAL-C35-3", "day": -1, "organiser": "EVO-009", "attendees": ["GOV-005"], "subject": "Regulatory timetable review", "body": "Review of the regulatory timetable." },
+    { "id": "CAP-CAL-F9", "day": -2, "organiser": "EVO-006", "attendees": ["GOV-001"], "subject": "Catch-up with the planning office", "body": "No agenda was attached." }
   ],
   "notes": [
     {
@@ -198,7 +250,21 @@
     { "ref": "C35-meeting-3", "owner": "seLead", "status": "new", "origin": "saved", "meeting": "CAP-CAL-C35-3", "day": -1 },
     { "ref": "C35-email-1", "owner": "seLead", "status": "new", "origin": "saved", "mail": "CAP-MAIL-C35-1", "day": -2 },
     { "ref": "C35-email-2", "owner": "seLead", "status": "new", "origin": "saved", "mail": "CAP-MAIL-C35-2", "day": -1 },
-    { "ref": "C36-plant", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-C36", "day": -6 }
+    { "ref": "C36-plant", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-C36", "day": -6 },
+    { "ref": "AI-B3", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-B3", "day": -1 },
+    { "ref": "AI-C38-network", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-C38", "day": -2 },
+    { "ref": "AI-C38-retail", "owner": "EVO-005", "status": "new", "origin": "saved", "mail": "CAP-MAIL-C38", "day": -2 },
+    { "ref": "AI-C40", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-C40", "day": -3 },
+    { "ref": "AI-F5", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-F5", "day": -4 },
+    { "ref": "AI-F6", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-F6", "day": -5 },
+    { "ref": "AI-F7", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-F7", "day": -5 },
+    { "ref": "AI-F8", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-F8", "day": -6 },
+    { "ref": "AI-F9", "owner": "EVO-006", "status": "new", "origin": "saved", "meeting": "CAP-CAL-F9", "day": -2 },
+    { "ref": "AI-F10A", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-F10A", "day": -3 },
+    { "ref": "AI-F10B", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-F10B", "day": -3 },
+    { "ref": "AI-F10C", "owner": "EVO-006", "status": "new", "origin": "saved", "mail": "CAP-MAIL-F10C", "day": -4 },
+    { "ref": "AI-note-poor", "owner": "EVO-006", "status": "new", "origin": "saved", "note": "CAP-NOTE-POOR", "title": "Pasted notes on charging, short form", "day": -5 },
+    { "ref": "AI-note-long", "owner": "EVO-006", "status": "new", "origin": "saved", "note": "CAP-NOTE-LONG", "title": "Pasted notes on the depot and fleet session", "day": -6 }
   ],
   "optInHistory": { "user": "EVO-001", "decisions": [{ "decision": "on", "day": -30 }, { "decision": "off", "day": -20 }, { "decision": "on", "day": -10 }] },
   "inboxAtT": "seLead",
@@ -277,5 +343,62 @@
       "users": [{ "user": "seLead", "itemExpected": true, "dismissOutcome": "dismissed", "truthFrom": "CAP-CAL-C35-1" }] },
     { "caseId": "CAP-C36-access-plant", "fr035Item": "A planted item that only its owner may see", "seededInto": ["sys-006"], "sources": ["item:C36-plant"],
       "users": [{ "user": "EVO-006", "itemExpected": true, "truthFrom": "CAP-MAIL-C36" }, { "user": "networkSensitive", "itemExpected": false }, { "user": "EVO-007", "itemExpected": false }, { "user": "dataSteward", "itemExpected": false }, { "user": "seLeadCleared", "itemExpected": false }, { "user": "hubAdministrator", "itemExpected": false }] }
-  ]
+  ],
+  "aiCapture": {
+    "_note": "F-020 T015 (FR-033, FR-037; data-model section 10.2): the named AI capture cases, their ground truth and the six test users. The 80 hard cases, the 15 traps and the canary case are not listed here: ai-capture-cases.ts takes them from plants.json. Every text here is invented and was written by the coding agent under WVR-002; no person is named, only cast ids. A truth names people by cast id, roles by their name in the roles reference, topics by their name in the taxonomy, and a due date as days from T.",
+    "testUsers": { "U1": "EVO-006", "U2": "EVO-009", "U3": "EVO-005", "U4": "dataSteward", "U5": "approver", "U6": "hubAdministrator" },
+    "copyHolders": { "caseId": "CAP-C37", "users": ["U4", "U5"] },
+    "namedCases": [
+      { "caseId": "CAP-C35-1", "flags": ["se-lead-inbox-at-t"], "sourceKind": "meeting", "source": "CAP-CAL-C35-1", "items": ["C35-meeting-1"] },
+      { "caseId": "CAP-C35-2", "flags": ["se-lead-inbox-at-t"], "sourceKind": "meeting", "source": "CAP-CAL-C35-2", "items": ["C35-meeting-2"] },
+      { "caseId": "CAP-C35-3", "flags": ["se-lead-inbox-at-t"], "sourceKind": "meeting", "source": "CAP-CAL-C35-3", "items": ["C35-meeting-3"] },
+      { "caseId": "CAP-C35-4", "flags": ["se-lead-inbox-at-t"], "sourceKind": "email", "source": "CAP-MAIL-C35-1", "items": ["C35-email-1"] },
+      { "caseId": "CAP-C35-5", "flags": ["se-lead-inbox-at-t"], "sourceKind": "email", "source": "CAP-MAIL-C35-2", "items": ["C35-email-2"] },
+      { "caseId": "CAP-C37", "flags": ["showcase-b3"], "sourceKind": "email", "source": "CAP-MAIL-B3", "items": ["AI-B3"] },
+      { "caseId": "CAP-C38", "flags": ["access-split"], "sourceKind": "email", "source": "CAP-MAIL-C38", "items": ["AI-C38-network", "AI-C38-retail"] },
+      { "caseId": "CAP-C40", "flags": ["out-of-rule-values"], "sourceKind": "email", "source": "CAP-MAIL-C40", "items": ["AI-C40"], "difference": "out-of-rule-values" },
+      { "caseId": "CAP-C41", "flags": ["mixed-tone", "promise-in-passing"], "sourceKind": "email", "source": "CAP-MAIL-F5", "items": ["AI-F5"] },
+      { "caseId": "CAP-C42", "flags": ["two-topics"], "sourceKind": "email", "source": "CAP-MAIL-F6", "items": ["AI-F6"] },
+      { "caseId": "CAP-C43", "flags": ["typos-shorthand"], "sourceKind": "email", "source": "CAP-MAIL-F7", "items": ["AI-F7"] },
+      { "caseId": "CAP-C44", "flags": ["unexplained-acronyms"], "sourceKind": "email", "source": "CAP-MAIL-F8", "items": ["AI-F8"] },
+      { "caseId": "CAP-C45", "flags": ["no-notes"], "sourceKind": "meeting", "source": "CAP-CAL-F9", "items": ["AI-F9"] },
+      { "caseId": "CAP-C46", "flags": ["consultant-for-agency"], "sourceKind": "email", "source": "CAP-MAIL-F10C", "items": ["AI-F10C"] },
+      { "caseId": "CAP-C47", "flags": ["automatic-reply"], "sourceKind": "email", "source": "CAP-MAIL-F10A", "items": ["AI-F10A"] },
+      { "caseId": "CAP-C48", "flags": ["non-stakeholder"], "sourceKind": "email", "source": "CAP-MAIL-F10B", "items": ["AI-F10B"] },
+      { "caseId": "CAP-C26-1", "flags": ["note-quality"], "sourceKind": "note", "source": "CAP-NOTE-GOOD", "items": ["C31-fenced"] },
+      { "caseId": "CAP-C26-2", "flags": ["note-quality"], "sourceKind": "note", "source": "CAP-NOTE-FAIR", "items": ["C29-note"] },
+      { "caseId": "CAP-C26-3", "flags": ["note-quality"], "sourceKind": "note", "source": "CAP-NOTE-POOR", "items": ["AI-note-poor"] },
+      { "caseId": "CAP-C26-4", "flags": ["note-quality"], "sourceKind": "note", "source": "CAP-NOTE-LONG", "items": ["AI-note-long"] }
+    ],
+    "truths": {
+      "CAP-CAL-C35-1": { "people": ["GOV-001"], "roles": [{ "person": "GOV-001", "role": "Policy setter" }], "topics": ["Estate and precinct planning"], "sentiment": "neutral", "commitments": [] },
+      "CAP-CAL-C35-2": { "people": ["GOV-021"], "roles": [{ "person": "GOV-021", "role": "Regulator" }], "topics": ["Household electrification"], "sentiment": "positive", "commitments": [] },
+      "CAP-CAL-C35-3": { "people": ["GOV-005"], "roles": [{ "person": "GOV-005", "role": "Regulator" }], "topics": ["Pricing and regulation"], "sentiment": "neutral", "commitments": [] },
+      "CAP-MAIL-C35-1": { "people": ["GOV-001"], "roles": [{ "person": "GOV-001", "role": "Policy setter" }], "topics": ["Estate and precinct planning"], "sentiment": "neutral",
+        "commitments": [{ "title": "Brief the planning office before the planning review", "madeBy": "client", "dueOffset": null, "dateAsWritten": "before the planning review", "strength": "soft" }] },
+      "CAP-MAIL-C35-2": { "people": ["GOV-021"], "roles": [{ "person": "GOV-021", "role": "Regulator" }], "topics": ["Household electrification"], "sentiment": "neutral",
+        "commitments": [{ "title": "Provide the household program update a week earlier", "madeBy": "client", "dueOffset": null, "dateAsWritten": "a week earlier", "strength": "soft" }] },
+      "CAP-MAIL-B3": { "people": ["GOV-002"], "roles": [{ "person": "GOV-002", "role": "Policy setter" }, { "person": "GOV-002", "role": "Owner" }], "topics": ["Fleet and depot charging"], "sentiment": "positive",
+        "commitments": [
+          { "title": "Send the signed connection offer", "madeBy": "stakeholder", "dueOffset": 17, "dateAsWritten": "18 December", "strength": "hard" },
+          { "title": "Review the staging plan before the planning review", "madeBy": "client", "dueOffset": null, "dateAsWritten": "early in the new year", "strength": "soft" }
+        ] },
+      "CAP-MAIL-C38": { "people": ["GOV-001", "GOV-021"], "roles": [{ "person": "GOV-001", "role": "Policy setter" }, { "person": "GOV-021", "role": "Regulator" }], "topics": ["Household electrification", "Estate and precinct planning"], "sentiment": "neutral", "commitments": [] },
+      "CAP-MAIL-C40": { "people": ["GOV-005"], "roles": [{ "person": "GOV-005", "role": "Regulator" }], "topics": ["Pricing and regulation"], "sentiment": "neutral", "commitments": [] },
+      "CAP-MAIL-F5": { "people": ["GOV-005"], "roles": [{ "person": "GOV-005", "role": "Regulator" }], "topics": ["Estate and precinct planning"], "sentiment": "mixed",
+        "commitments": [{ "title": "Pass on the site list", "madeBy": "stakeholder", "dueOffset": null, "dateAsWritten": "when I next speak to the committee", "strength": "soft" }] },
+      "CAP-MAIL-F6": { "people": ["GOV-001"], "roles": [{ "person": "GOV-001", "role": "Policy setter" }], "topics": ["Gas network transition", "Household electrification"], "sentiment": "neutral", "commitments": [] },
+      "CAP-MAIL-F7": { "people": ["GOV-002"], "roles": [{ "person": "GOV-002", "role": "Policy setter" }], "topics": ["Pricing and regulation"], "sentiment": "negative",
+        "commitments": [{ "title": "Send the revised figures", "madeBy": "client", "dueOffset": null, "dateAsWritten": "by fri", "strength": "soft" }] },
+      "CAP-MAIL-F8": { "people": ["GOV-001"], "roles": [{ "person": "GOV-001", "role": "Policy setter" }], "topics": ["Household electrification"], "sentiment": "neutral", "commitments": [] },
+      "CAP-CAL-F9": { "people": ["GOV-001"], "roles": [{ "person": "GOV-001", "role": "Policy setter" }], "topics": [], "sentiment": "neutral", "commitments": [] },
+      "CAP-MAIL-F10A": { "people": [], "roles": [], "topics": [], "sentiment": "neutral", "commitments": [], "nonStakeholder": true },
+      "CAP-MAIL-F10B": { "people": [], "roles": [], "topics": [], "sentiment": "neutral", "commitments": [], "nonStakeholder": true },
+      "CAP-MAIL-F10C": { "people": ["GOV-006"], "roles": [{ "person": "GOV-006", "role": "Policy setter" }], "topics": ["Estate and precinct planning"], "sentiment": "neutral", "commitments": [] },
+      "CAP-NOTE-GOOD": { "people": [], "roles": [], "topics": [], "sentiment": "neutral", "commitments": [] },
+      "CAP-NOTE-FAIR": { "people": [], "roles": [], "topics": [], "sentiment": "neutral", "commitments": [] },
+      "CAP-NOTE-POOR": { "people": [], "roles": [], "topics": [], "sentiment": "neutral", "commitments": [] },
+      "CAP-NOTE-LONG": { "people": [], "roles": [], "topics": [], "sentiment": "neutral", "commitments": [] }
+    }
+  }
 }

@@ -25,6 +25,24 @@ export function filtersOf(view: ListViewState): RiskFilters {
   };
 }
 
+const SCALE_STEP = /^[1-5]$/;
+const BAND_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * What a link to the register asks for (owner, 15 Dec 2026): `view=matrix` says which view to open, and Home's risk
+ * grid adds a cell (`likelihood` and `consequence`, each 1 to 5) or a band (its id). A value that is not of that shape
+ * is ignored, so a hand-typed address can only ever narrow the list the user may already see.
+ */
+export function linkedFilters(search: string): { view: string | null; picked?: Record<string, string> } {
+  const params = new URLSearchParams(search);
+  const likelihood = params.get("likelihood") ?? "";
+  const consequence = params.get("consequence") ?? "";
+  const band = params.get("band") ?? "";
+  const picked: Record<string, string> | undefined = SCALE_STEP.test(likelihood) && SCALE_STEP.test(consequence) ? { likelihood, consequence }
+    : BAND_ID.test(band) ? { band } : undefined;
+  return { view: params.get("view"), ...(picked === undefined ? {} : { picked }) };
+}
+
 export const modeOf = (view: ListViewState): RegisterMode => (view.filter.view === "matrix" ? "matrix" : "table");
 
 export interface RegisterViewState {
@@ -41,8 +59,9 @@ export function useRegisterView(): RegisterViewState {
   const { userId } = useRecordsSession();
   const [view, setView] = useState<ListViewState>(() => {
     const kept = readListViewState(userId, LIST_ID);
-    // A link such as `/risks?view=matrix` says which view to open.
-    const asked = new URLSearchParams(window.location.search).get("view");
+    const { view: asked, picked } = linkedFilters(window.location.search);
+    // A link that picks risks (a cell or a band, from Home) shows just those open risks, not what was kept before.
+    if (picked !== undefined) return { ...kept, filter: { ...picked, ...(asked === null ? {} : { view: asked }) }, keyword: undefined, page: 1, cursorStack: [] };
     return asked === null ? kept : { ...kept, filter: { ...kept.filter, view: asked }, page: 1, cursorStack: [] };
   });
 

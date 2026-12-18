@@ -17,11 +17,19 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   "document-link": "business", "document-history": "business",
   // F-027 CR-F027-01: a user's saved list filters.
   "personal-view": "business",
+  // F-035 CR-F035-02 part B: the four tables of the feed, follows, mentions and noted marks are class `business`.
+  activity: "business", follow: "business", mention: "business", "noted-mark": "business",
   "relationship-assignment": "business", assessment: "business", "capture-item": "business", "briefing-pack": "business",
   "briefing-source": "business", "ai-suggestion": "business", "knowledge-session": "business", "migration-batch": "business",
   "migration-row": "business",
+  // F-033 CR-F033-01 part D: a session's proposals are of the class `business`.
+  "session-proposal": "business",
+  // F-022 CR-F022-11: the issue-to-interaction relation is class `business`.
+  "issue-interaction": "business",
   "stakeholder-group": "configuration", role: "configuration", topic: "configuration", category: "configuration",
   setting: "configuration", "ai-field-mode": "configuration",
+  // F-034 CR-03 (D-01 item 2): the two new reference tables are configuration.
+  "interaction-type": "configuration", "rating-value": "configuration",
 };
 
 function storeTableOf(table: TableName): string {

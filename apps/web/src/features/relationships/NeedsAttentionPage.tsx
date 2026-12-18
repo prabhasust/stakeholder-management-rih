@@ -12,7 +12,7 @@ import { ReadStateView } from "../register/ReadStateView";
 import { useRegisterRead } from "../register/useRegisterRead";
 import { StakeholderName } from "./PriorityList";
 import { RelationshipSettingsMissing } from "./RelationshipMasked";
-import { RelationshipTabs } from "./RelationshipTabs";
+import { RelationshipControls } from "./RelationshipTabs";
 import { reasonWordsOf, type AttentionItem } from "./attention-words";
 import type { NeedsAttentionPage as NeedsAttentionRead } from "./relationship-client";
 import { RELATIONSHIP_WORDS } from "./relationship-messages";
@@ -32,7 +32,7 @@ export interface NeedsAttentionView {
 export function NeedsAttentionList({ view, onShowMore }: { view: NeedsAttentionView; onShowMore?: () => void }) {
   if (!view.settingsReady) return <RelationshipSettingsMissing />;
   return (
-    <section aria-labelledby="needs-attention-heading" data-testid="needs-attention">
+    <section aria-labelledby="needs-attention-heading" data-testid="needs-attention" className="compact-buttons">
       <h2 id="needs-attention-heading">Needs attention ({view.total ?? view.items.length})</h2>
       {view.items.length === 0 ? <p>{RELATIONSHIP_WORDS.M11}</p> : (
         <ul className="relationship-rows">
@@ -70,7 +70,8 @@ export function NeedsAttentionPage() {
   }
 
   return (
-    <Page description="Stakeholders whose relationship status or lack of contact needs a look." filters={<RelationshipTabs current="needs-attention" />}>
+    <Page description="Stakeholders whose relationship status or lack of contact needs a look.">
+      <RelationshipControls current="needs-attention" />
       <ReadStateView state={first.state} tryAgain={first.tryAgain}>
         {(head) => {
           const pages = [head, ...more];
