@@ -39,9 +39,9 @@
     { "key": "p13", "given": "Evander", "family": "Plimsoll", "title": "Unit Coordinator", "scope": "network", "sensitivity": "general", "verified": true, "email": "planning.unit@gov-sim.example" }
   ],
   "issues": [
-    { "key": "i1", "title": "Feeder constraint reporting for the Tessellate Valley", "issueType": "issue", "status": "open", "stateOfPlay": "The planning office has asked for a quarterly constraint report.", "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "policySetter" }, { "person": "p3", "role": "regulator" } ] },
-    { "key": "i2", "title": "Connection queue timetable", "issueType": "issue", "status": "open", "stateOfPlay": "A revised timetable is with the planning office.", "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "policySetter" } ] },
-    { "key": "i3", "title": "Hosting capacity map refresh", "issueType": "issue", "status": "closed", "stateOfPlay": "The refreshed map was published.", "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "policySetter" } ] }
+    { "key": "i1", "title": "Zone feeder constraint reporting for the Tessellate Valley", "issueType": "issue", "status": "open", "stateOfPlay": "The planning office has asked for a quarterly constraint report.", "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "policySetter" }, { "person": "p3", "role": "regulator" } ] },
+    { "key": "i2", "title": "Zone connection queue timetable", "issueType": "issue", "status": "open", "stateOfPlay": "A revised timetable is with the planning office.", "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "policySetter" } ] },
+    { "key": "i3", "title": "Zone hosting capacity map refresh", "issueType": "issue", "status": "closed", "stateOfPlay": "The refreshed map was published.", "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "policySetter" } ] }
   ],
   "positions": [
     {
@@ -66,15 +66,15 @@
   ],
   "commitments": [
     { "key": "c1", "title": "Share the revised feeder constraint map", "status": "open", "dueDaysBeforeT": 20, "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "policySetter" } ] },
-    { "key": "c2", "title": "Confirm the date of the planning workshop", "status": "open", "dueDaysBeforeT": -30, "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "regulator" } ] },
+    { "key": "c2", "title": "Confirm the date of the planning workshop", "status": "in-progress", "dueDaysBeforeT": -30, "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "regulator" } ] },
     { "key": "c3", "title": "Send the hosting capacity summary", "status": "done", "dueDaysBeforeT": 60, "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "policySetter" } ] },
     { "key": "c4", "title": "Provide the grid unit reporting template", "status": "open", "dueDaysBeforeT": 12, "scope": "network", "sensitivity": "general", "links": [ { "person": "p3", "role": "regulator" } ] },
     { "key": "c5", "title": "Return the signed data sharing note", "status": "open", "dueDaysBeforeT": 9, "scope": "retail-facing", "sensitivity": "sensitive", "links": [ { "person": "p5", "role": "regulator" } ] },
-    { "key": "c6", "title": "Confirm the briefing room booking", "status": "open", "dueDaysBeforeT": -10, "scope": "network", "sensitivity": "general", "owner": "fiona-network-engager", "links": [ { "person": "p7", "role": "policySetter" } ] }
+    { "key": "c6", "title": "Confirm the briefing room booking", "status": "in-progress", "dueDaysBeforeT": -20, "scope": "network", "sensitivity": "general", "links": [ { "person": "p7", "role": "policySetter" } ] }
   ],
   "risks": [
-    { "key": "r1", "title": "Constraint reports may reach the office late", "likelihood": 4, "consequence": 4, "status": "open", "escalatedTo": "elt", "scope": "network", "sensitivity": "sensitive", "links": [ { "person": "p1", "role": "policySetter" } ] },
-    { "key": "r2", "title": "Hosting capacity data may be out of date", "likelihood": 2, "consequence": 3, "status": "closed", "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "policySetter" } ] }
+    { "key": "r1", "title": "Zone constraint reports may reach the office late", "likelihood": 4, "consequence": 4, "status": "open", "escalatedTo": "elt", "scope": "network", "sensitivity": "sensitive", "links": [ { "person": "p1", "role": "policySetter" } ] },
+    { "key": "r2", "title": "Zone hosting capacity data may be out of date", "likelihood": 2, "consequence": 3, "status": "closed", "scope": "network", "sensitivity": "general", "links": [ { "person": "p1", "role": "policySetter" } ] }
   ],
   "assessments": [
     { "key": "a1", "stakeholder": "p1", "status": "steady", "daysBeforeT": 120 },
@@ -112,7 +112,7 @@
     { "key": "s9", "person": "p9", "role": "policySetter", "type": "meeting", "scope": "network", "sensitivity": "general", "subject": "Connections working session", "daysBeforeT": [12, 48, 80, 125, 170, 230, 290, 350, 410, 470, 530, 590, 650, 700] },
     { "key": "s10", "person": "p10", "role": "policySetter", "type": "call", "scope": "network", "sensitivity": "general", "subject": "Planning lead check-in", "daysBeforeT": [20, 100, 240] }
   ],
-  "volume": { "person": "p8", "scope": "network", "sensitivity": "general", "interactions": 400, "commitments": 200, "risks": 200, "firstDay": 5, "dayStep": 1.8 },
+  "volume": { "person": "p8", "scope": "network", "riskScope": "retail-facing", "sensitivity": "general", "interactions": 400, "commitments": 200, "risks": 200, "firstDay": 5, "dayStep": 1.8 },
   "subjects": [
     { "subjectKey": "BRF-PERSON-01", "kind": "person", "record": "p1", "nonDefault": { "timeFrame": "last-3-months", "roles": ["regulator"] } },
     { "subjectKey": "BRF-ORG-01", "kind": "organisation", "record": "o1", "nonDefault": { "timeFrame": "last-3-months", "roles": ["regulator"] } },

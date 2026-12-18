@@ -277,10 +277,15 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     // change the risk key, so it is compared with F-026's key just before the base merge (the first parent of the merge
     // commit), which holds every earlier risk and F-026's.
     const beforeCommitOf = (name: string) => (name === "risk-answer-key" ? F026_BEFORE_BASE_MERGE : BASE_COMMIT);
+    // F-030's risks (rows 30001 and up, 200 of them for the very long pack) also change the risk key's `counts` and `total`, which no row filter can
+    // undo. Those two number fields are left out of both sides of the risk key only; every other value of every earlier entry is still compared.
+    // tests/contract/earlier-keys-only-gain-briefing-ids.test.ts checks the counts' place by name.
+    const withoutRiskCounts = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (name, inner) => (name === "counts" || name === "total" ? undefined : inner)));
     for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
       const before = JSON.parse(execFileSync("git", ["show", `${beforeCommitOf(name)}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;
-      expect(plain(readJsonIfThere(path)), name).toEqual(plain(before));
+      const comparable = (value: unknown): unknown => (name === "risk-answer-key" ? withoutRiskCounts(plain(value)) : plain(value));
+      expect(comparable(readJsonIfThere(path)), name).toEqual(comparable(before));
     }
   });
 

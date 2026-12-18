@@ -15,9 +15,9 @@ import {
   assistantSeed, BRIEFING_KEY_PATH, BRIEFING_LOG_PATH, briefingKey, briefingPlan, briefingSeed, counted, isBriefingItem, SEEDS_FOLDER, SUBJECT_KEYS,
 } from "../support/briefing-pack";
 
-/** The commit the feature was built on: pack 2.30.0, none of F-030's rows. Every earlier row must still be what it holds. */
-const BASE_COMMIT = "3c8af098";
-const BASE_VERSION = "2.30.0";
+/** The merged base the feature sits on (second parent of the 18 Dec 2026 merge): pack 2.31.0 with F-022's rows, none of F-030's. Every earlier row must still be what it holds. */
+const BASE_COMMIT = "33bc90b5";
+const BASE_VERSION = "2.31.0";
 const USERS = ["fiona-network-engager", "satoshi-executive", "asha-retail-engager", "thuy-hub-admin", "yumi-se-lead"];
 const CAUSES = ["executive", "ai-off", "mode-off", "assistant-down", "log-rule"];
 const plan = briefingPlan();
@@ -112,7 +112,7 @@ describe("T-PACK-02 the answer key has an entry for every subject, user and filt
 
 describe("T-PACK-03 the version, the seeds and the assistant seed (FR-028, FR-029)", () => {
   it("syn_seed_04 the pack takes the next minor after the base version, and the helper agrees", () => {
-    expect(BASE_VERSION).toBe("2.30.0");
+    expect(BASE_VERSION).toBe("2.31.0");
     expect(packVersion()).toBe(nextMinorVersion(BASE_VERSION));
     expect(PACK_VERSION).toBe(packVersion());
     expect(BASE_PACK_VERSION).toBe(BASE_VERSION);

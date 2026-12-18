@@ -34,7 +34,7 @@ function recordItems(layout: BriefingLayout): PackItem[] {
 
   const positions = layout.positions.flatMap((one) => [
     makeHubRecordItem("position", one.number, present({
-      srih_title: one.title, srih_positiontype: "policy", srih_status: one.currentVersionId ? "approved" : "draft", srih_nextreviewdate: one.nextReviewDate,
+      srih_title: one.title, srih_positiontype: "position-statement",srih_status: one.currentVersionId ? "approved" : "never-approved", srih_nextreviewdate: one.nextReviewDate,
       _srih_issue_value: one.issueId, _srih_currentapprovedversion_value: one.currentVersionId, ...responsible(one),
     }), placementOf(one), "general"),
     ...one.versions.map((version) => makeHubRecordItem("position-version", version.number, present({
@@ -86,7 +86,7 @@ function meetingItems(layout: BriefingLayout): PackItem[] {
     return {
       itemId: meeting.itemId, kind: "meeting", scope: "network", sensitivity: "general", dataClass: "general", realInterfaceForm: form, mockSeedForm: form, simulatedMarking: true, sentiment: null,
       // `daysBeforeT` is negative for a meeting after T; the seed's day offset runs the other way (as `placementOf` does for records).
-      // OPEN (PR feedback 3 pack note): the F-048 pack schema allows no offset above 0, but spec FR-030 / US2-s3 fixes "3 days after T"; the owner decides which gives way.
+      // DEC-F030-LOCAL-PACK: F-048's schema allows a meeting (a calendar event) after T, so FR-030's "3 days after T" stands (CR-F048-CAL).
       rebasingRuleId: "rebasing-t", dateOffsetDays: -meeting.daysBeforeT, seedTargets: [CALENDAR_TARGET], permittedViewers: ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"],
     } satisfies PackItem;
   });

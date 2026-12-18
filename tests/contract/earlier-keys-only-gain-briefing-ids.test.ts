@@ -1,71 +1,102 @@
 // DEC-F031-PACK-01 guard (F-030): an earlier feature's answer key may gain F-030's records and nothing else.
-// Each regenerated key is compared with the copy of the base key in tests/fixtures/base-keys/. The only differences allowed are
-// F-030's ids added to a list, and the counts that follow from them. Nothing earlier is removed, edited or reordered.
+// Each regenerated key is compared with the copy of the base key in tests/fixtures/base-keys/. No earlier record is removed, edited or
+// reordered, and no earlier record changes. The only differences allowed are:
+//   - an F-030 record added (an element or a key that IS an F-030 id, or whose own `id` is one);
+//   - a number in a named count field (COUNT_FIELDS), a sha256 in a named seed-hash field (SEED_HASH_FIELDS), the `packVersion` string.
+// A capped list (a board column of 25) gets no allowance: an F-030 record that would push an earlier row off the end is changed instead.
 import { readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
-/** F-030's records are numbered from 30001 (`PACK-RSK-30001`, `…-30001`); no earlier feature numbers a row that high. */
-const BRIEFING_ROW_ID = /(PACK|RPT)-[A-Z]+-3\d{4}\b|-0{7}3\d{4}\b|\bBRF-|config\/briefing-plan\.json/;
+/** F-030's records are numbered from 30001 (`PACK-RSK-30001`, `…-000000030001`); no earlier feature numbers a row that high. */
+const BRIEFING_ID_PATTERNS = [/^(PACK|RPT)-[A-Z]+-3\d{4}$/, /-0{7}3\d{4}$/, /^BRF-/, /(^|\/)config\/briefing-plan\.json$/];
 
-/** The seeded users F-030's records are owned by: a key that lists record owners gains them when the records are added. */
-const briefingUserIds = Object.values((JSON.parse(readFileSync("data/synthetic/config/briefing-plan.json", "utf8")) as { users: Record<string, string> }).users);
-const BRIEFING_ID = { test: (text: string): boolean => BRIEFING_ROW_ID.test(text) || briefingUserIds.some((id) => text.includes(id)) };
+/** Whole-value test: an id merely mentioned inside other text is not an F-030 id. The seeded users F-030's records belong to are earlier users, not F-030 ids. */
+const isBriefingId = (text: string): boolean => BRIEFING_ID_PATTERNS.some((pattern) => pattern.test(text));
 
-const readJson = (path: string): Json => JSON.parse(readFileSync(path, "utf8")) as Json;
 const isObject = (value: Json | undefined): value is { [key: string]: Json } => typeof value === "object" && value !== null && !Array.isArray(value);
-const holdsBriefingId = (value: Json): boolean => BRIEFING_ID.test(JSON.stringify(value));
 
-/**
- * Every difference between the base key and the regenerated key that DEC-F031-PACK-01 does not allow, as a path and a reason.
- * Allowed: an element added to a list, or a key added to an object, that holds an F-030 id; a number that changed (a count that follows from added records);
- * the pack version string, which is renumbered at merge.
- */
+/** The field that names an element of a list in the earlier keys (`id`; the main key says `itemId`, the board and filter keys `viewId` and `filterCaseId`). */
+const IDENTITY_FIELDS = ["id", "itemId", "viewId", "filterCaseId", "recordId", "seedItemId"];
+
+/** A key such as `org:<id>:commitments` is F-030's when the id in it is (the whole segment between the colons, not a mention in text). */
+const isBriefingKey = (key: string): boolean => isBriefingId(key) || key.split(":").some(isBriefingId);
+
+/** An element is F-030's when it is an F-030 id, or an object whose own identity field is one (not one merely mentioned in its text). */
+const isBriefingElement = (value: Json): boolean =>
+  typeof value === "string" ? isBriefingId(value) : isObject(value) && IDENTITY_FIELDS.some((field) => typeof value[field] === "string" && isBriefingId(value[field] as string));
+
+/** Paths (array positions written `[]`) where a number may change because it counts rows. */
+const COUNT_FIELDS: RegExp[] = [
+  /^\/accessExpectations\/expectedLogEntries\[\]\/recordCount$/,
+  /^\/views\[\]\/expected\/(columns\[\]\/)?total$/,
+  /^\/codeCounts\[\]\/records$/,
+  /^\/measures\[\]\/value\/(complete|counted)$/,
+  /^\/figures\[\]\/figures\/[a-z-]+\/[^/]+$/,
+  /^\/figures\[\]\/leftOut$/,
+  /^\/entries\[\]\/matrix\[\]\/counts\[\]$/,
+  /^\/entries\[\]\/register\[\]\/total$/,
+];
+/** Paths where a sha256 may change because the seed it names gained F-030's rows. */
+const SEED_HASH_FIELDS: RegExp[] = [/^\/generatedFrom\/[A-Za-z]+Seed\/sha256$/, /^\/generatedFrom\/[A-Za-z]+SeedSha256$/];
+/** The pack version moves with the merge renumbering. */
+const PACK_VERSION_FIELDS: RegExp[] = [/\/packVersion$/];
+
+const shapeOf = (path: string): string => path.replace(/\[\d+\]/g, "[]");
+const matches = (patterns: RegExp[], path: string): boolean => patterns.some((pattern) => pattern.test(shapeOf(path)));
+
+/** Every difference between the base key and the regenerated key that DEC-F031-PACK-01 does not allow, as a path and a reason. */
 export function disallowedDifferences(base: Json, now: Json, path = ""): string[] {
   if (JSON.stringify(base) === JSON.stringify(now)) return [];
-  if (typeof base === "number" && typeof now === "number") return [];
-  if (path.endsWith("/packVersion") && typeof base === "string" && typeof now === "string") return [];
-  // The hash of a seed file the key was built from: the seed gained F-030's rows, so its hash moves with them.
-  if (/sha256$/i.test(path) && typeof base === "string" && typeof now === "string") return [];
+  if (typeof base === "number" && typeof now === "number") return matches(COUNT_FIELDS, path) ? [] : [`${path}: number changed outside a named count field`];
+  if (typeof base === "string" && typeof now === "string") {
+    if (matches(SEED_HASH_FIELDS, path) || matches(PACK_VERSION_FIELDS, path)) return [];
+    return [`${path}: changed`];
+  }
   if (Array.isArray(base) && Array.isArray(now)) return arrayDifferences(base, now, path);
   if (isObject(base) && isObject(now)) {
     const found: string[] = [];
     for (const key of Object.keys(base)) {
       if (!(key in now)) found.push(`${path}/${key}: removed`);
-      else found.push(...disallowedDifferences(base[key], now[key], `${path}/${key}`));
+      else for (const difference of disallowedDifferences(base[key], now[key], `${path}/${key}`)) found.push(difference);
     }
-    for (const key of Object.keys(now)) if (!(key in base) && !holdsBriefingId(key) && !holdsBriefingId(now[key])) found.push(`${path}/${key}: added key without an F-030 id`);
+    for (const key of Object.keys(now)) if (!(key in base) && !isBriefingKey(key) && !isBriefingElement(now[key])) found.push(`${path}/${key}: added key that is not an F-030 id`);
     return found;
   }
   return [`${path}: changed`];
 }
 
-/** The name a list element goes by, when it has one; `undefined` otherwise, so two nameless elements never count as the same. */
-function nameOf(element: Json): string | undefined {
-  if (!isObject(element)) return undefined;
-  const name = element.itemId ?? element.viewId ?? element.filterCaseId ?? element.column;
-  return typeof name === "string" ? name : undefined;
+/** A framework list shows 25 rows to a page. */
+const FRAMEWORK_PAGE_SIZE = 25;
+
+/**
+ * The one derived number: a row of a framework list's `visible` array says which page it is on (`{ id, page }`). When F-030's rows are added
+ * ahead of it, an earlier row may land on the next page. That is allowed only when `page` equals the page its new place implies, and nothing else
+ * in the row changed. ASSUMPTION (OI-F030-PAGE-FIELD): DEC-F031-PACK-01 reads "a number may change only in a named count field"; this field is named
+ * here because it is the position the row already has, not a new fact about the earlier record. The coordinator confirms or refuses it.
+ */
+function withoutPage(row: Json, newPlace: number, path: string): { stripped: Json; pageOk: boolean } {
+  if (!path.endsWith("/visible") || !isObject(row) || typeof row.page !== "number") return { stripped: row, pageOk: true };
+  const { page, ...rest } = row;
+  return { stripped: rest, pageOk: page === Math.floor(newPlace / FRAMEWORK_PAGE_SIZE) + 1 };
 }
 
-/** The earlier elements must all be there, in the same order; the elements between them must hold an F-030 id. */
+/** Every earlier element must still be there, in order and unchanged; only F-030 elements may sit between them or after them. */
 function arrayDifferences(base: Json[], now: Json[], path: string): string[] {
   const found: string[] = [];
   let at = 0;
   base.forEach((earlier, index) => {
-    // Skip the added elements in front of the next earlier one: an element that holds an F-030 id and is not the earlier element
-    // (itself, or itself with only counts changed) is an added one. Then compare the earlier element with its place in the new list.
-    // An element with the same name (item id, view id) as the earlier one is that element, whatever changed inside it.
-    while (at < now.length && holdsBriefingId(now[at]) && !(nameOf(earlier) !== undefined && nameOf(now[at]) === nameOf(earlier)) &&disallowedDifferences(earlier, now[at], path).length > 0) at += 1;
-    // A page that holds a fixed number of rows (a board column of 25) keeps that number: F-030's rows added to it push the last
-    // earlier rows off the end. The earlier rows that stay are in their old order (checked above), so only the tail may go.
-    const pageIsFull = base.length === now.length;
-    if (at >= now.length) { if (!pageIsFull) found.push(`${path}[${index}]: earlier element removed`); return; }
-    found.push(...disallowedDifferences(earlier, now[at], `${path}[${index}]`));
+    while (at < now.length && isBriefingElement(now[at])) at += 1; // an added F-030 element: step over it
+    if (at >= now.length) { found.push(`${path}[${index}]: earlier element removed`); return; }
+    const before = withoutPage(earlier, index, path);
+    const after = withoutPage(now[at], at, path);
+    if (!after.pageOk) found.push(`${path}[${index}]: page is not the page of its new place`);
+    for (const difference of disallowedDifferences(before.stripped, after.stripped, `${path}[${index}]`)) found.push(difference);
     at += 1;
   });
-  for (const extra of now.slice(at)) if (!holdsBriefingId(extra)) found.push(`${path}: added element without an F-030 id`);
+  for (const extra of now.slice(at)) if (!isBriefingElement(extra)) found.push(`${path}: added element that is not an F-030 record`);
   return found;
 }
 
@@ -84,16 +115,50 @@ describe("DEC-F031-PACK-01: an earlier key gains only F-030's ids and the counts
   for (const key of keys) {
     it(`${key.file} differs from the base only by F-030's ids and counts`, () => {
       const base = JSON.parse(gunzipSync(readFileSync(`${FOLDER}/${key.file}.gz`)).toString("utf8")) as Json;
-      expect(disallowedDifferences(base, readJson(key.now)).slice(0, 20)).toEqual([]);
+      const now = JSON.parse(readFileSync(key.now, "utf8")) as Json;
+      expect(disallowedDifferences(base, now).slice(0, 20)).toEqual([]);
     }, 60000);
   }
 
-  it("the guard itself refuses an earlier element that was removed, edited or reordered, and an added element without an F-030 id", () => {
+  describe("the guard itself", () => {
     const base: Json = { items: [{ id: "A" }, { id: "B" }], count: 2 };
-    expect(disallowedDifferences(base, { items: [{ id: "A" }, { id: "PACK-RSK-30001" }, { id: "B" }], count: 3 })).toEqual([]);
-    expect(disallowedDifferences(base, { items: [{ id: "A" }], count: 1 })).not.toEqual([]);
-    expect(disallowedDifferences(base, { items: [{ id: "A" }, { id: "C" }], count: 2 })).not.toEqual([]);
-    expect(disallowedDifferences(base, { items: [{ id: "B" }, { id: "A" }], count: 2 })).not.toEqual([]);
-    expect(disallowedDifferences(base, { items: [{ id: "A" }, { id: "B" }, { id: "Z" }], count: 3 })).not.toEqual([]);
+    const added: Json = { id: "PACK-RSK-30001" };
+
+    it("accepts an F-030 record added anywhere in a list, and a changed count only where named", () => {
+      expect(disallowedDifferences(base, { items: [{ id: "A" }, added, { id: "B" }], count: 3 })).toEqual(["/count: number changed outside a named count field"]);
+      expect(disallowedDifferences({ total: 2, ids: ["A", "B"] }, { total: 3, ids: ["A", "B", "PACK-RSK-30001"] })).toEqual(["/total: number changed outside a named count field"]);
+      expect(disallowedDifferences({ views: [{ expected: { total: 2, rows: ["A"] } }] }, { views: [{ expected: { total: 3, rows: ["A", "PACK-RSK-30001"] } }] })).toEqual([]);
+    });
+
+    it("fails a dropped earlier row, also when the list stays the same length (a capped list)", () => {
+      expect(disallowedDifferences({ rows: ["A", "B"] }, { rows: ["A"] })).not.toEqual([]);
+      expect(disallowedDifferences({ rows: ["A", "B"] }, { rows: ["A", "PACK-RSK-30001"] })).not.toEqual([]);
+    });
+
+    it("fails a changed earlier value and a reordered earlier row", () => {
+      expect(disallowedDifferences({ rows: [{ id: "A", note: "x" }] }, { rows: [{ id: "A", note: "y" }] })).not.toEqual([]);
+      expect(disallowedDifferences({ rows: ["A", "B"] }, { rows: ["B", "A"] })).not.toEqual([]);
+    });
+
+    it("fails an added element that is not an F-030 record, also one that only mentions an F-030 id in its text", () => {
+      expect(disallowedDifferences(base, { items: [{ id: "A" }, { id: "B" }, { id: "Z" }], count: 2 })).not.toEqual([]);
+      expect(disallowedDifferences(base, { items: [{ id: "A" }, { id: "B" }, { id: "Z", note: "see PACK-RSK-30001" }], count: 2 })).not.toEqual([]);
+      expect(disallowedDifferences({ rows: ["A"] }, { rows: ["A", "see PACK-RSK-30001"] })).not.toEqual([]);
+    });
+
+    it("lets an earlier list row move to the next page only to the page its new place implies", () => {
+      const rows = (extra: number, wrongPage = false): Json[] => Array.from({ length: 26 + extra }, (_, place) => {
+        const ours = extra > 0 && place === 0;
+        const id = ours ? "PACK-ISS-30001" : `A${place - extra}`;
+        return { id, page: Math.floor(place / 25) + 1 - (wrongPage && place === 25 ? 1 : 0) };
+      });
+      expect(disallowedDifferences({ visible: rows(0) }, { visible: rows(1) })).toEqual([]);
+      expect(disallowedDifferences({ visible: rows(0) }, { visible: rows(1, true) })).not.toEqual([]);
+    });
+
+    it("fails a sha256 or a number outside the named fields", () => {
+      expect(disallowedDifferences({ other: { sha256: "a" } }, { other: { sha256: "b" } })).not.toEqual([]);
+      expect(disallowedDifferences({ generatedFrom: { recordsSeed: { sha256: "a" } } }, { generatedFrom: { recordsSeed: { sha256: "b" } } })).toEqual([]);
+    });
   });
 });

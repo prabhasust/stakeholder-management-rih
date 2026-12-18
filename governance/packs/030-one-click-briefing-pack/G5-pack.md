@@ -1,5 +1,47 @@
 Blocked
 
+```
+STATUS: partial
+STAGE: implement (PR feedback round 5)  FEATURE: 030-one-click-briefing-pack
+CHANGED: data/synthetic/{briefing-items.ts,briefing-layout.ts,config/briefing-plan.json} and the regenerated pack, seeds and answer keys; tests/contract/{earlier-keys-only-gain-briefing-ids,local-pack}.test.ts; tests/fixtures/{base-keys/*.gz,messaging-seed/seeds-before.json,briefing-web/replies.json}; tests/integration/{briefing-pack-seeds,relationship-pack,activity-pack}.test.ts; specs/048-local-data-pack-at/{contracts/local-pack.schema.json,data-model.md}; specs/030-…/{implementation-notes.md,tasks.md (T040 comma only)}; this pack
+TRACE: FR-030, FR-029, FS-COM-03, DEC-F030-LOCAL-PACK, DEC-F031-PACK-01, CR-F048-CAL, T-SEAL-03
+CHECKS: build ✔ (Observed) test partial (briefing, guard, pack and seed tests pass; 5 of 9 sweeps fail alone on time limits; full npm test not run) lint ✔ typecheck ✘ (1 error, on the base too) scan not run (gitleaks) residency not run graph-scopes not run (both need `uv run`, which needed approval here) validate ✔ reconcile ✔ bundle-size not run (no script of that name)
+MODE: simulated
+DELEGATIONS: none
+ASSUMPTIONS: OI-F030-PAGE-FIELD (the guard lets a framework list row's `page` follow its new place; needs the coordinator); base-key copies refreshed from merge parent 33bc90b5; "the element's own id" read as its identity field (id, itemId, viewId, filterCaseId, recordId, seedItemId)
+OPEN QUESTIONS: OI-F030-SWEEP-VOLUME (below); OI-F030-PAGE-FIELD
+INJECTION-SUSPECT: none
+NEXT HUMAN ACTION: decide OI-F030-SWEEP-VOLUME and OI-F030-PAGE-FIELD, then review this pack and approve or reject gate G5.
+```
+
+# G5 pack — F-030 One-click Briefing Pack — PR feedback round 5 (partial)
+
+**Blocked** on one decision: Ruling 4 (all nine sweeps pass alone) is **not met**.
+
+- **Stale gates (carried on, a person re-approves):** G3 for `plan.md`, `quickstart.md`, `briefing-bff.openapi.yaml`; G4 for `tasks.md`. Caused by earlier rounds and the driver's renumber, not this job.
+- **Ruling 1 done.** Calendar events may be after T (meeting kind only, CR-F048-CAL); other kinds refused, with a test. **For F-048's owner to accept at merge:** `local-pack.schema.json`, `data-model.md`.
+- **Ruling 2 done.** Strict guard, no `pageIsFull`; three self-tests; 35 pass. Earlier rows keep their place; F-030's own records were changed for it (titles sort last, owners, statuses, retail scope for the 200 volume risks: all in `implementation-notes.md` round 5). One derived number is allowed, `visible[].page` (OI-F030-PAGE-FIELD).
+- **Ruling 3 partly met.** `fr_040`, `fr_041` and `risk-ring-fence` `fs_acc_03` pass inside their limits alone (29.42 s for the risk file). No limit raised, no test weakened. FR-030 volume figures re-counted: 400 interactions, 200 commitments, 200 risks, 800 links, 4 meetings (unchanged).
+- **Ruling 4 not met.** Each alone, Observed:
+
+| Sweep | Result | Time |
+|---|---|---|
+| risk-ring-fence | pass 6/6 | 29.42 s |
+| access-ring-fencing-pack | pass 13/13 | 333.68 s |
+| activity-ring-fence | pass 6/6 | 118.89 s |
+| interaction-canary-sweep | pass 10/10 | 829.44 s |
+| access-canary-sweep | fail, 600 s limit | 606.37 s |
+| access-probe-accountability | fail, 600 s limit | 620.33 s |
+| reports-ring-fence | fail, 4 tests at 300 s | 1496.60 s |
+| reports-live-recheck | fail, 2 tests at 300 s and 180 s | 501.44 s |
+| reports-export-ring-fence | fail, V6-SEL-RES 300 s | 1064.34 s |
+
+  No leak found; all five failures are time-outs. Measured cause: access-canary-sweep passes in 385.20 s with F-030's volume cut to 4/2/2 and exceeds 600 s with 400/200/200. **OI-F030-SWEEP-VOLUME**, options for the owner: (a) reduce BRF-LONG-01 (weakens T-SEAL-03 (a) and `fr_030 BRF-LONG-01`); (b) build the volume rows only for briefing tests (undoes the round-4 "in every run" ruling); (c) raise the five tests' limits (refused by Ruling 3). I recommend (b) or (c) be a product-owner decision; I made none of them.
+- **Found and fixed (not in feedback):** after the merge F-030's briefing positions broke F-022's contract (`policy`, `draft`), which turned about 45 briefing tests red. Fixed in `briefing-items.ts`.
+- **Re-checks (a) to (c) done:** seed fingerprints re-recorded for 2.32.0; `framework-pack-items` passes; the activity and relationship pack tests pass (risk-key counts left out on both sides, nothing else).
+- **Worth fixing:** `test-results/` unchanged; A6 block above; `check_residency` and `check_graph_scopes` **not run** (`uv run` needed approval), `bundle-size` **not run** (no such script); T001, T036, T040 stay open (full suite and probe), T040's comma fixed.
+- **Other owners' files changed (accepted at merge):** F-048 (above); `tests/integration/{relationship-pack,activity-pack}.test.ts` (F-025, F-035 owners, risk-key counts only).
+
 # G5 pack — F-030 One-click Briefing Pack — PR feedback round 4 (partial)
 
 Round 4 (`pr-feedback-4.md`): the `briefingRows` switch is removed; DEC-F031-PACK-01 applied with a guard test (30 pass). Four sweeps pass alone; `risk-ring-fence` `fs_acc_03` and `access-canary-sweep` time out and `reports-export-ring-fence` did not finish (slowness, no leak seen); five named files and the 31 earlier files were not run. `local-pack` stays red (OI-F030-LOCAL-PACK: `BRF-CAL-01` to `-04` at +3 to +5 days, F-048 schema maximum 0). Details: `implementation-notes.md`, "PR feedback round 4". The round 3 block below is history where it mentions `briefingRows`.

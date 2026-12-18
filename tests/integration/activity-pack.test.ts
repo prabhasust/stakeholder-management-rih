@@ -216,10 +216,15 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
       return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item) && !isBriefingId(item)) : inner;
     })));
+    // F-030's risks (rows 30001 and up, 200 of them for the very long pack) also change the risk key's `counts` and `total`, which no row filter can
+    // undo. Those two number fields are left out of both sides of the risk key only; every other value of every earlier entry is still compared.
+    // tests/contract/earlier-keys-only-gain-briefing-ids.test.ts checks the counts' place by name.
+    const withoutRiskCounts = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (name, inner) => (name === "counts" || name === "total" ? undefined : inner)));
     for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key", "commitment-answer-key", "relationship-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
       const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;
-      expect(plain(readJsonIfThere(path)), name).toEqual(plain(before));
+      const comparable = (value: unknown): unknown => (name === "risk-answer-key" ? withoutRiskCounts(plain(value)) : plain(value));
+      expect(comparable(readJsonIfThere(path)), name).toEqual(comparable(before));
     }
   });
 

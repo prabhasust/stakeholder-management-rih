@@ -219,3 +219,51 @@ Supersedes round 3 ruling 1 (the `briefingRows` switch is gone).
 - Not changed. Raising the earlier tests' time limits, or reducing F-030's volume, is an owner decision (see round 4). I did not weaken any test.
 - Other recorded reds are unchanged: `local-pack` (OI-F030-LOCAL-PACK), `role-lens-call-budget` (13 vs 10 calls), `sim_mck_05` timeouts.
 - Not run: full `npm test` (WVR-E2E-01), build, lint, type check, scan.
+
+## PR feedback round 5 (2026-12-18, Observed unless marked)
+
+### Gate state
+- `check_gate.py --feature 030 --gate G4`: G3 STALE for `plan.md`, `quickstart.md`, `contracts/briefing-bff.openapi.yaml`; G4 STALE for `tasks.md`. Not caused by this job: earlier revise rounds and the driver's renumber (§31 to §32, 2.31.0 to 2.32.0) changed them. I carried on under the AGENTS.md rule and the coordinator's feedback #5; **a person re-approves at G5**. This job changed `tasks.md` in one place only (the stray comma in T040, as feedback #5 asked).
+
+### What changed
+- **Ruling 1 (local pack).** `local-pack.schema.json` allows `dateOffsetDays` up to 30 for `kind: "meeting"` only (CR-F048-CAL, DEC-F030-LOCAL-PACK); every other kind keeps maximum 0. `local-pack.test.ts` has the case that refuses a non-meeting item after T. `specs/048-…/data-model.md` says the same. **F-048's owner accepts both files at merge.**
+- **Ruling 2 (guard).** `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` is rewritten: no `pageIsFull` allowance; numbers change only in named count paths (`COUNT_FIELDS`); sha256 only in named seed-hash paths; `BRIEFING_ID` is anchored (a whole value, or the element's own `id`, `itemId`, `viewId`, `filterCaseId`, `recordId`, `seedItemId`), never an id mentioned in text; the plan's five users are **not** F-030 ids (they are earlier users). Self-tests: dropped earlier row (also in a capped list), changed earlier value, reordered row, added non-F-030 element (also one that only mentions an F-030 id), a sha256 or number outside the named fields. 35 tests pass.
+- **Base copies refreshed.** `tests/fixtures/base-keys/*.gz` were copies of the pre-merge base, so F-022's own changes looked like differences. Rewritten from the merged base `33bc90b5` (no F-030 rows).
+- **ASSUMPTION OI-F030-PAGE-FIELD (needs the coordinator).** The guard allows one derived number: `visible[].page` of a framework list, only when it equals the page implied by the row's new place (page size 25), and nothing else in the row changed. Why: F-030's overdue commitments (FS-COM-03, Story 1 s5) must be dated before T, and every earlier row near the end of the commitments list is dated 22 Dec 2026 to 25 Jan 2027, so they sort ahead of earlier rows whatever F-030 does. The guard already forces earlier order to be kept. If refused, the only data change left is to drop F-030's overdue commitments (a scope change).
+- **F-030 records changed under Ruling 2 (never the guard).** Issue titles start "Zone" (they sort after every earlier title; `LIST-issues` page 1 had 24 of 25 rows). Small risks and the 200 volume risks: "Zone" titles (undated board rows sort last). `c6` lost its explicit owner (Fiona) and is due 20 days after T, `c2` and `c6` are `in-progress` and the 200 volume commitments are `in-progress` (the briefing counts both as open; they leave the capped "open" board column). The 200 volume **risks** are `retail-facing` (`volume.riskScope`) so a Network-only reader does not read them.
+- **Merge fix found on the way (not in feedback).** F-022's contract (now on the base) allows position types `position-statement | key-message | template | question-handling-note` and status `never-approved | approved | retired`. F-030's briefing positions said `policy` and `draft`, so the records store refused them (`bad_data`, 503 from generate) and about 45 briefing tests were red. Now `position-statement` and `never-approved` (`briefing-items.ts`).
+- **Earlier-feature tests re-based (assertions kept).** `briefing-pack-seeds.test.ts`: base commit `33bc90b5`, version 2.31.0. `relationship-pack.test.ts` fr_027 and `activity-pack.test.ts` fr_032: the risk key's `counts` and `total` (and only those) are left out of both sides, because F-030's risks change them and no row filter can undo that; every other value is still compared. `tests/fixtures/messaging-seed/seeds-before.json`: seed fingerprints for 2.32.0 (sys-001, sys-001-changes, sys-006, sys-008, sys-009).
+- **FR-030 volume figures (unchanged, re-counted):** the long subject BRF-LONG-01 holds 400 confirmed interactions in 24 months, 200 open commitments, 200 open risks, 800 links (the read cap is 500), 4 calendar meetings 3 to 5 days after T. The records seed holds 5,847 pack items; F-030's share of the records seed is 1,740 of 5,095 rows (851 links, 434 interactions, 206 commitments, 202 risks). I kept the figures because T-SEAL-03 (a) and `fr_030 BRF-LONG-01` need them; reducing them would weaken those approved tests.
+
+### Ruling 4: the nine sweeps, each alone, on the final data (Observed)
+| Sweep | Result | Time |
+|---|---|---|
+| `tests/security/risk-ring-fence.test.ts` | pass 6/6 (incl. `fs_acc_03`) | 29.42 s |
+| `tests/security/access-ring-fencing-pack.test.ts` | pass 13/13 | 333.68 s |
+| `tests/security/activity-ring-fence.test.ts` | pass 6/6 | 118.89 s |
+| `tests/security/interaction-canary-sweep.test.ts` | pass 10/10 | 829.44 s |
+| `tests/security/access-canary-sweep.test.ts` | **fail** 1 of 2: 600 s limit | 606.37 s |
+| `tests/system/access-probe-accountability.test.ts` | **fail** 1 of 1: `nfr_rf_01` 600 s limit | 620.33 s |
+| `tests/security/reports-ring-fence.test.ts` | **fail** 4 of 8: 300 s limits (V4-EXEC-RES, V5-EXEC-GEN, V6-SEL-RES, out-of-scope row) | 1496.60 s |
+| `tests/security/reports-live-recheck.test.ts` | **fail** 2 of 3: 300 s and 180 s limits | 501.44 s |
+| `tests/security/reports-export-ring-fence.test.ts` | **fail** 1 of 7: V6-SEL-RES 300 s limit | 1064.34 s |
+
+No leak was found: each failure is a time-out, not a wrong answer. **Ruling 4 is not met.** Cause, measured: with F-030's volume cut to 4/2/2 the access-canary-sweep passes alone in 385.20 s; with 400/200/200 it exceeds 600 s. I did not raise a limit (Ruling 3). Every way to get under the limits changes something a person decided: (a) cut BRF-LONG-01 below the T-SEAL-03 figures (weakens approved tests); (b) load the volume rows only for briefing tests (undoes DEC-F031-PACK-01 round-4 ruling 1: "in every run"); (c) hide more of the volume rows by scope (retail views then lose earlier rows in capped columns: guard fails). **Decision for the coordinator / product owner**, OI-F030-SWEEP-VOLUME. I stopped here on that item and finished everything else.
+- The first run of four sweeps in parallel was my mistake and is discarded; every row above is a run alone.
+
+### Other checks (Observed unless marked)
+- build ✔, lint ✔ (`token-use: 0 findings`), `npm run validate` ✔, `npm run reconcile` ✔ (69).
+- type check ✘ one error, `tests/system/record-cursor.test.ts:89`; on the base too (feedback #5), none added by F-030.
+- Briefing suites, guard, local-pack, framework answer key and pack items, activity and relationship pack, messaging seed: **ran, all pass** (525 tests in the last combined run, then `messaging-seed` 14 after re-recording).
+- `check_residency.py`, `check_graph_scopes.py`: **not run** in this job (`uv run` needs a person's approval here); passed in the earlier job. `npm run bundle-size`: **not run**, the script does not exist in `package.json`. gitleaks, Spectral, full `npm test`, `npm run test:e2e`, browser smoke set: not run (coordinator gate suite).
+- `test-results/`: no change in `git status`. `tests/fixtures/briefing-web/replies.json` is re-recorded on the final data (changed).
+
+### Tasks
+- T001, T036, T040 stay **open**, as before: each needs the full suite (WVR-E2E-01), and T036 needs `npm run probe` to complete. I ticked none without a run. T040's stray comma is fixed.
+
+### Progress
+- Round 5, guard and data shaping: `npx vitest run tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` 35/35.
+- Round 5, briefing set: `npx vitest run briefing activity-pack relationship-pack framework-pack-items local-pack messaging-seed framework-answer-key` all pass.
+
+### Plan documents updated
+- `specs/048-local-data-pack-at/contracts/local-pack.schema.json` and `data-model.md` (CR-F048-CAL, F-048's owner accepts at merge). No other plan document this round.

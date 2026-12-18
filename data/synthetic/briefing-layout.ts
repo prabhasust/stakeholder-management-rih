@@ -50,7 +50,8 @@ export interface BriefingPlan {
     key: string; subject: string; type: string; daysBeforeT: number; status: string; summary: string; notes?: string; stakeholderViews?: string; owner?: string; links: PlanLink[];
   }>;
   series: Array<PlanPlace & { key: string; person: string; role: string; type: string; subject: string; daysBeforeT: number[] }>;
-  volume: PlanPlace & { person: string; interactions: number; commitments: number; risks: number; firstDay: number; dayStep: number };
+  /** `riskScope`: the volume risks are retail-facing, so a Network-only reader's risk doors do not read 200 more rows (earlier sweeps stay inside their limits). */
+  volume: PlanPlace & { person: string; riskScope: string; interactions: number; commitments: number; risks: number; firstDay: number; dayStep: number };
   subjects: PlanSubject[];
   meetings: PlanMeeting[];
 }
@@ -241,10 +242,13 @@ export function layoutBriefing(people: readonly RecordPerson[], plan: BriefingPl
   }, volume));
   interactions.push(...volumeInteractions);
   const volumeCommitments = Array.from({ length: volume.commitments }, (_, index) =>
-    commitmentOf(`vol-com-${index + 1}`, `Volume action ${String(index + 1).padStart(3, "0")}`, "open", -(600 + index), volume)); // due long after every earlier commitment, so a board column lists the earlier ones first (DEC-F031-PACK-01)
+    // Due long after every earlier commitment, and "in-progress" (the briefing counts it as open like "open"), so no capped "open" board column
+    // of an earlier view has a volume row ahead of an earlier undated row (DEC-F031-PACK-01).
+    commitmentOf(`vol-com-${index + 1}`, `Volume action ${String(index + 1).padStart(3, "0")}`, "in-progress", -(600 + index), volume));
   commitments.push(...volumeCommitments);
   const volumeRisks = Array.from({ length: volume.risks }, (_, index) =>
-    riskOf(`vol-risk-${index + 1}`, `Volume risk ${String(index + 1).padStart(3, "0")}`, 1, 1, "open", null, volume)); // the lowest rating, so a register lists the earlier risks first (DEC-F031-PACK-01)
+    // The lowest rating, so a register lists the earlier risks first; "Zone" first, so an undated board row sorts after every earlier title (DEC-F031-PACK-01).
+    riskOf(`vol-risk-${index + 1}`, `Zone volume risk ${String(index + 1).padStart(3, "0")}`, 1, 1, "open", null, { ...volume, scope: volume.riskScope }));
   risks.push(...volumeRisks);
 
   const assessments = plan.assessments.map((planned): LaidAssessment => {
