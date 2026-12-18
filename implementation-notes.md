@@ -301,3 +301,10 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 **Observed in `.sdd-verify/verify.log`:** lint and type-check pass. The `test` step shows no assertion text and no summary line. Many system, integration and security files (for example `register-move`, `register-person-page`, `capture-opt-in`, `capture-scenarios`, `saas-webhook-refusals`) show every test skipped, which points to a shared start-up failure, probably the regenerated `data/synthetic/` files (about 50 uncommitted modifications).
 
 **Next human action:** decide whether to keep the uncommitted `data/synthetic/` changes, then re-run one all-skipped file on its own to read its start-up error.
+
+## Fix-failures round (9457 s full run: 180 tests in 112 files)
+
+- I changed no code or test.
+- **Observed (re-run this session):** `shell-answer-key.test.ts` (with `--testTimeout=60000`), then `f009-pack`, `supplied-list-leak` and `identity-seed-review` (with `--testTimeout=120000`), all pass when run alone. Single tests take 6 to 25 s, so they pass the 5 s limit only on an idle machine.
+- **Inferred:** the 180 failures are 5 s timeouts and worker exits (3 "Worker exited unexpectedly" errors) in a 9457 s run under load. They are not code faults. I did not re-run all 112 files.
+- **Next human action:** re-run the verify step with a longer `testTimeout` or fewer workers. Re-run any file that still fails on its own.

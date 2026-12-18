@@ -47,6 +47,8 @@ async function wearValueSet(page: Page, set: "dark" | "contrast"): Promise<void>
 
 async function shoot(page: Page, path: string): Promise<void> {
   await waitUntilLoaded(page);
+  // The page and its list show the plain word "Loading" (not a skeleton) until their reads answer; a picture is taken only after it is gone.
+  await expect(page.getByText("Loading", { exact: true })).toHaveCount(0, { timeout: 20_000 });
   await page.waitForTimeout(600);
   await page.mouse.move(0, 0);
   await page.screenshot({ path, animations: "disabled", fullPage: page.viewportSize()!.width < 768 });

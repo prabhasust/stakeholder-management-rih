@@ -1,42 +1,39 @@
 # Independent review: pr gate
 
-Pass: 5
+Pass: 6
 
-Blocking findings: 3
+Blocking findings: 0
 
-First item (expected, not a finding): G3 is STALE for plan documents the approved tasks told the implementer to update (`plan.md`, `threat-model.md`, `contracts/`), and G4 is STALE for `tasks.md`. A person re-approves them at this gate, together with the other features' files changed under the approved CRs (F-005, F-006, F-034 contracts and schemas; F-009 directory config; `access-reads.ts`, `register-facts.ts`, `stakeholder-cards.ts`) and the one earlier test assertion changed in `tests/integration/record-model-behaviour.test.ts`.
+First item (expected, not a finding): G3 is STALE for plan documents the approved tasks told the implementer to update (`plan.md`, `threat-model.md`, `contracts/`), and G4 is STALE for `tasks.md` (ticks, T115). A person re-approves them at this gate, together with the other features' files changed under the approved CRs and under DEC-F031-PACK-01 (earlier tests with a comment naming it: `activity-pack`, `relationship-pack`, `role-lens-earlier-filters`, `records-seed-counts`, timeouts on `relationship-priority` fr_020 and `framework-pack-items` fr_041, and the `messaging-seed` fixture).
 
-Evidence is **Observed** (run this session) unless marked **Inferred**. I ran six files in one call with `--testTimeout=60000`: `record-model-behaviour`, `export-lists`, `relationship-needs-attention`, `role-lens-answer-key`, `data-quality-budgets`, `data-quality-pack`. Result: 5 files failed, 11 tests failed, 37 passed. I did not run build, lint, type check, the scan or the browser specs; I rely on the notes for those (**Inferred**).
+Evidence is **Observed** (run this session) unless marked **Inferred**. Files run, each in its own call because one call with many system files timed out on this machine: `data-quality-pack` (19 of 19), `data-quality-earlier-keys` and `relationship-pack` and `activity-pack` (74 of 75 tests in one call, then the worker of one file exited; see worth fixing), `record-model-behaviour` (14 of 14), `role-lens-answer-key` (1 of 1), `export-lists` (8 of 8), `relationship-needs-attention` and `export-log-alert` (8 of 8 together). I did not run build, lint, type check, the scan, the browser specs, `data-quality-budgets`, `export-refresh` or `role-lens-earlier-filters`; I rely on the notes for those (**Inferred**).
 
-## Earlier findings (pass 4)
-| Pass 4 finding | State |
+## Earlier findings (pass 5)
+| Pass 5 finding | State |
 |---|---|
-| 3. T-DM-08 vs CR-F031-02 | **Fixed.** `record-model-behaviour` passes. Only the steward assertion changed, a comment names CR-F031-02, and the `owningTeam` refusal is kept. The notes name it for the shared-code owner. |
-| 1. FR-025 counts red | **Not fixed, as ruled.** Six tests stay red pending OI-F031-PACK-01. The notes now give spec against built for each count. See blocking 1. |
-| 2. Earlier features' keys red | **Not fixed.** See blocking 2. |
-| 4. T115 over budget; tree not clean | **Partly fixed.** Store calls 27 to 24 (budget 40); cold `view=all` is 3.07 to 3.10 s against 3000 ms (notes); the budget test is still red in my run. Tree: see blocking 3. |
+| 1. FR-025 counts red | **Fixed.** Owner ruling A (DEC-F031-PACK-01): counts taken over PACK-DQ rows (`ownForms`), spec numbers unchanged, layout adds the rows needed. `data-quality-pack` 19 of 19 pass. |
+| 2. Earlier keys red | **Fixed.** Ruling B: keys regenerated from earlier plus PACK-DQ rows; `export-lists`, `relationship-needs-attention`, `role-lens-answer-key`, `export-log-alert`, `relationship-pack`, `activity-pack` pass. |
+| 3. T115 budget / tree | **Partly fixed.** T115 is ticked on the coordinator's quiet-machine runs (2226 and 2241 ms, 40-call budget) as the ruling allows; I did not re-run it (**Inferred**). Tree clean-up: not done, see worth fixing. |
 
 ## Blocking
-- `tests/integration/data-quality-pack.test.ts` (TS-39, six tests red): FR-025's counts are not met (notes table: 243 with no steward for 12; 3 unverified for 14; 142 with no primary owner for 6; 50 of 172 without a review date for 0). Approving would ship a requirement whose acceptance test is red. The coordinator ruled this waits for the owner; it is blocking until the owner decides. Fix: the owner rules on OI-F031-PACK-01 (grant earlier-row changes with a CR per affected guard, or relax FR-025 by a CR), recorded before approval.
-- Earlier features' keys are red from F-031's new rows (`export-lists` 2, `relationship-needs-attention` 1 (list shows more rows than the key's 26), `role-lens-answer-key` 1 (`RL-ROLES-ON-TYPES` shows `…020002` and `…020003` beyond the key's 23); the notes add `export-log-alert` 3, `export-refresh` 1, `role-lens-earlier-filters` 1, `activity-pack`, `relationship-pack`, `relationship-priority` `fr_020` (**Inferred** from the notes)). The coordinator's rule is that F-031 may add rows but may not move an earlier list or key. The notes argue that no placement hides an open general Network person from a Network user, so this cannot be met without breaking FR-025. I think that argument holds for people in scope, but it is the builder's claim, and "red on the base too" was never run. Fix: the same owner ruling (OI-F031-PACK-01) must cover these files, either by CR to their keys or by giving F-031's added people a marker the earlier lists read past. Leaving them red is not a decision. The notes' explanation of "15 against 11" as `leftOutRowCount`, not a column, is plausible and matches `export-lists.test.ts` (**Inferred**); the G5 pack should say so.
-- T115 (NFR-002 / NFR-PERF-02): `data-quality-budgets` cold `view=all` is still red (notes: 3.07 to 3.10 s on this machine against 3000 ms; red in my run too). The notes leave T115 open and ask the tech lead to confirm on a quiet machine. The ruling was "one cold call under 3000 ms". Fix: show one cold call under 3000 ms on a quiet machine, or the owner records a CR for the budget. Unproven, so not tickable. Also the tree is not clean: `test-results/` has 7 deleted and 2 modified tracked files, `.f031-tmp/` is untracked, `scratch-f031/` is tracked (committed in `a51d3416`), and the T-DM-08, `register-facts.ts`, notes and `impact.md` edits are uncommitted. Fix: a person restores `test-results/`, removes `.f031-tmp/` and `scratch-f031/`, and commits by task.
+None.
 
 ## Worth fixing
-- The notice scope is DEC-F031-01 option A (recorded). The G5 pack must say "not met, OI-F031-DEC01" for FR-016, FR-020, FR-022, SC-008, SC-009.
-- The `register-facts.ts` change (`datesOnly` skips the by-person interaction read) now relies on `artefactsReadAgainAsTheUser` for draft filtering; the notes say another user's draft is still left out by F-006's `draftOwner`. `data-quality-stale` and `-stale-hidden-contact` are reported passing (**Inferred**); the security reviewer should read this diff at merge with CR-F031-03.
-- The T139 lens leaves people and organisations unfiltered: an assumed reading of F-015 FR-004. The approver confirms.
-- `RS-39` may be renumbered at merge (F-022 uses RS-38 to RS-44).
-- Fail-first was not shown for T007, T008, T043 to T047, T061, T139.
-- Security scan, residency and graph-scopes were **not run** this round (commands are still `<cmd>` in `AGENTS.md`); the smoke set and `--changed` run were not re-run. State this in the G5 pack, not as passed.
-- `framework-pack-items` `fr_041` needs a 60 s timeout; not a finding by itself.
-- `impact.md` says `docs/release-notes/f-031.md` was not checked; it must not claim T115 met or earlier rows changed.
+- **Tree is not clean (person's action; the run's tools were refused).** `scratch-f031/build.test.ts` and nine files under `.f031-tmp/` are tracked (committed in `a51d3416`); `test-results/` has 5 tracked files deleted and 2 modified; all other work of this round is uncommitted. Fix: a person removes `.f031-tmp/` and `scratch-f031/`, runs `git restore test-results`, and commits by task before the PR. Do not merge with the scratch files tracked.
+- **Guard strength.** `tests/integration/data-quality-earlier-keys.test.ts` ruling B guard is real (it fails on a removed, edited or reordered earlier entry or a fallen number) but permits two named exceptions (`rolesOffered.externalRoles` order; the access key's `recertify` refused to allowed) and treats any `N ids` text growth as a followed count. The approver should accept those two exceptions knowingly.
+- **DEC-F031-PACK-01 is recorded only in `pr-feedback-6.md` and the notes** ("in chat"). A person should write it under `governance/decisions/` before merge; FR-025's wording in `spec.md` also stays unrevised until the next spec revision.
+- **Worker crash.** In one multi-file run a vitest worker exited unexpectedly (load, not a test failure); the same files passed on their own. Run the gate suite on a quiet machine, as the coordinator plans.
+- The notice scope is DEC-F031-01 option A. The G5 pack must say "not met, OI-F031-DEC01" for FR-016, FR-020, FR-022, SC-008, SC-009.
+- `register-facts.ts` `datesOnly` change and the CR-F031-03 diff: the security reviewer reads these at merge.
+- The T139 lens leaves people and organisations unfiltered (assumed F-015 FR-004 reading); fail-first not shown for T007, T008, T043 to T047, T061, T139; `RS-39` may be renumbered at merge.
+- Security scan, smoke set and the `--changed` run were not re-run by me; the G5 pack states them as `not run` unless the coordinator's gate suite shows otherwise.
 
 ## Checked and found sound
-- Stale text in `implementation-notes.md` is gone; the "How to read this change" matches the pack and rulings steps (RD-29).
-- The pack adds only `PACK-DQ-*` rows and writes no column on an earlier row (`data-quality-earlier-keys` per notes).
-- The notes record spec-against-built per FR-025 count honestly, with the reason for each gap.
-- No secret, credential-like test value, region change, Graph scope, connector set to live, or edit to `AGENTS.md`, `CLAUDE.md`, `.github/**` or `governance/baseline/**` was found in the diff I read.
-- The T-DM-08 change is narrow and keeps the `owningTeam` refusal.
+- FR-025 counts: the built PACK-DQ rows meet the spec numbers (12 no steward, 14 unverified, 6 without a primary owner, 3 Moved, 3 Left, the 60/61 pair), with the pack at 256 items; `data-quality-pack` asserts them.
+- Earlier rows are unchanged (`fr_027 every earlier row of the records seed is unchanged` passes); keys differ only by PACK-DQ additions, per the guard.
+- Security thresholds kept: the 500-row export alert, access filtering, sensitivity and rows left out are untouched per the diff.
+- T-DM-08 change is narrow and names CR-F031-02; `record-model-behaviour` 14 of 14.
+- No secret, credential-like value, region change, Graph scope, connector set to live, or edit to `AGENTS.md`, `CLAUDE.md`, `.github/**` or `governance/baseline/**` seen in the diff I read.
 
 ## Assumed defaults for the approver
 | Item | Default | Note |
@@ -47,4 +44,4 @@ Evidence is **Observed** (run this session) unless marked **Inferred**. I ran si
 | Review state from the stored date only | no dependence on `review.months.*` | T061 |
 | Lens keeps role-linked issues and positions, leaves people and organisations | F-015 FR-004 reading | T139 |
 
-Verdict: Not ready, 3 blocking. The builder work asked for in feedback 5 is largely done (T-DM-08, the speed cut, notes). What remains is an owner decision on OI-F031-PACK-01 covering both the FR-025 counts and the earlier keys, and proof or a CR for the T115 budget, plus clean-up and commits by a person.
+Verdict: Ready for human decision. 0 blocking; the owner's ruling closed the two main findings. Before merge a person must clean the tree, commit by task and record DEC-F031-PACK-01.

@@ -24,6 +24,11 @@ const key = (): Key => {
 
 const seed = recordsSeed();
 const counted = seed.records.filter((record) => !record.itemId.startsWith("FAULT-"));
+// DEC-F031-PACK-01 (ruling A, 18 Dec 2026): every FR-025 count is taken over F-031's own records (PACK-DQ-*) only. Earlier features'
+// records are not counted, whatever their steward, date or status. `ownForms` feeds the counts; `forms` still reads every record
+// for lookups (links, interactions, assignments, settings) and for the checks that earlier records exist.
+const ownForms = (entitySet: string): Row[] => seed.records.filter((record) => record.itemId.startsWith("PACK-DQ-"))
+  .map((record) => record.mockSeedForm).filter((form) => form["@srih.entitySet"] === entitySet);
 const forms = (entitySet: string): Row[] => counted.map((record) => record.mockSeedForm).filter((form) => form["@srih.entitySet"] === entitySet);
 const inTwoScopes = (form: Row) => ["network", "retail-facing"].includes(scopeOf(form));
 const live = (form: Row) => form.statecode === 0 && form.srih_removal === undefined;
@@ -32,10 +37,10 @@ const dayOf = (iso: unknown) => Math.round((Date.parse(String(iso).slice(0, 10))
 
 /** The four stewarded types, not archived, in the two scopes; an internal person is never one. */
 const stewarded = (): Array<{ type: string; form: Row }> => [
-  ...forms("contacts").filter((form) => form.srih_persontype === "external").map((form) => ({ type: "person", form })),
-  ...forms("accounts").map((form) => ({ type: "organisation", form })),
-  ...forms("srih_issues").map((form) => ({ type: "issue", form })),
-  ...forms("srih_positions").map((form) => ({ type: "position", form })),
+  ...ownForms("contacts").filter((form) => form.srih_persontype === "external").map((form) => ({ type: "person", form })),
+  ...ownForms("accounts").map((form) => ({ type: "organisation", form })),
+  ...ownForms("srih_issues").map((form) => ({ type: "issue", form })),
+  ...ownForms("srih_positions").map((form) => ({ type: "position", form })),
 ].filter(({ form }) => live(form) && inTwoScopes(form));
 const people = () => stewarded().filter((one) => one.type === "person" || one.type === "organisation");
 

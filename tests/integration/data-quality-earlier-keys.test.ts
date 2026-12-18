@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { f031RowIds, withoutF031Rows } from "../support/f031-earlier-keys";
 import { PATHS, readJsonIfThere, recordsSeed, type Row } from "../support/register-pack";
 
 /** The commit whose generated files are pack 2.30.0 (F-015's regeneration after the F-034 base merge), before any F-031 pack change. */
@@ -34,6 +35,8 @@ const REGENERATED_KEYS = new Set([
   "identity-answer-key.json", "question-set.json", "admin-answer-key.json", "access-change-answer-key.json",
   // The accountability list gains F-031's own issues (PACK-DQ rows); its key is made from the final seed.
   "accountability-answer-key.json",
+  // DEC-F031-PACK-01 (ruling B): the keys that list records gain F-031's PACK-DQ records, made from the final rows by the same script.
+  "migration-answer-key.json", "activity-answer-key.json",
 ]);
 
 const atBase = (path: string): string => execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 });
@@ -95,4 +98,78 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
       for (const version of versions) expect(version, path).toBe(PACK_VERSION);
     }
   });
+
+  it("fr_026 DEC-F031-PACK-01 ruling B: against the base key, the only differences are F-031's PACK-DQ ids added and the counts that follow", () => {
+    const ids = f031RowIds();
+    expect(ids.size, "F-031's rows are in the records seed").toBeGreaterThan(200);
+    const dir = "data/synthetic/answer-key";
+    const names = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name));
+    const problems: string[] = [];
+    let grewBy = 0;
+    for (const name of names) {
+      const before = withoutF031Rows(JSON.parse(withoutVersion(JSON.parse(atBase(`${dir}/${name}`)))), ids);
+      const after = withoutF031Rows(JSON.parse(withoutVersion(JSON.parse(readFileSync(`${dir}/${name}`, "utf8")))), ids);
+      for (const difference of differencesOf(before, after, name)) {
+        if (difference.kind === "count-grew") grewBy += 1;
+        else problems.push(difference.text);
+      }
+    }
+    // A removed, edited or reordered earlier entry, or a count that fell, is a failure; the first few say where.
+    expect(problems.slice(0, 10)).toEqual([]);
+    expect(grewBy, "at least one count followed from F-031's records").toBeGreaterThan(0);
+  }, 120_000);
 });
+
+type Difference = { kind: "count-grew" | "problem"; text: string };
+
+/**
+ * What may differ between a base key and the regenerated one once F-031's own entries are set aside (DEC-F031-PACK-01, ruling B):
+ * a number or an "N ids" text may rise (a count that follows from F-031's records), a list may gain entries with every base entry still
+ * there and in the same order, and a seed file's hash moves with its file. A number that falls, an entry removed, edited or reordered,
+ * and any other changed value is a problem.
+ */
+function differencesOf(before: unknown, after: unknown, path: string): Difference[] {
+  if (/sha256$/i.test(path)) return [];
+  if (typeof before === "number" && typeof after === "number") {
+    if (before === after) return [];
+    return after > before ? [{ kind: "count-grew", text: path }] : [{ kind: "problem", text: `${path}: ${before} to ${after}` }];
+  }
+  // The roles a user is offered are listed in the order they are first met in the links the user may see; F-031's links can meet a role
+  // earlier, so for this one list every base role must still be there, in any order.
+  if (path.endsWith("rolesOffered.externalRoles") && Array.isArray(before) && Array.isArray(after) && after.length >= before.length) {
+    return before.every((role) => after.includes(role)) ? (after.length > before.length ? [{ kind: "count-grew", text: path }] : []) : [{ kind: "problem", text: `${path}: a role is gone` }];
+  }
+  if (Array.isArray(before) && Array.isArray(after) && after.length > before.length) {
+    // Every base entry is still there, in order; the extra ones are what F-031's records add.
+    let next = 0;
+    for (const [index, item] of before.entries()) {
+      while (next < after.length && differencesOf(item, after[next], `${path}[${index}]`).some((one) => one.kind === "problem")) next += 1;
+      if (next >= after.length) return [{ kind: "problem", text: `${path}: entry ${index} is gone or changed` }];
+      next += 1;
+    }
+    return [{ kind: "count-grew", text: path }];
+  }
+  // The recertify right on a record kind is "allowed" once F-031's stewarded records exist; with none it was "refused" (access key).
+  if (path.includes("actionOutcomes[") && typeof before === "object" && before !== null && typeof after === "object" && after !== null
+    && (before as Row).expected === "refused" && (after as Row).expected === "allowed" && (after as Row).qualifier === "recertify") {
+    return [{ kind: "count-grew", text: path }];
+  }
+  return differencesOfPlain(before, after, path);
+}
+
+function differencesOfPlain(before: unknown, after: unknown, path: string): Difference[] {
+  // Text that only carries a count, such as "104 ids in one request", may carry a bigger one.
+  if (typeof before === "string" && typeof after === "string" && before !== after && before.replace(/\d+/g, "#") === after.replace(/\d+/g, "#")) {
+    const grew = (after.match(/\d+/g) ?? []).every((digits, index) => Number(digits) >= Number((before.match(/\d+/g) ?? [])[index]));
+    return [{ kind: grew ? "count-grew" : "problem", text: `${path}: ${before} to ${after}` }];
+  }
+  if (Array.isArray(before) && Array.isArray(after)) {
+    if (before.length !== after.length) return [{ kind: "problem", text: `${path}: ${before.length} entries to ${after.length}` }];
+    return before.flatMap((item, index) => differencesOf(item, after[index], `${path}[${index}]`));
+  }
+  if (typeof before === "object" && before !== null && typeof after === "object" && after !== null) {
+    const names = new Set([...Object.keys(before), ...Object.keys(after)]);
+    return [...names].flatMap((name) => differencesOf((before as Row)[name], (after as Row)[name], `${path}.${name}`));
+  }
+  return canonicalJson(before ?? null) === canonicalJson(after ?? null) ? [] : [{ kind: "problem", text: `${path}: ${JSON.stringify(before)?.slice(0, 80)} to ${JSON.stringify(after)?.slice(0, 80)}` }];
+}

@@ -110,7 +110,8 @@ describe("F-031 the counts the data quality key holds are the seed's (T026)", ()
   // Read inside each test, so a missing key fails these two tests and no earlier one.
   const readKey = () => JSON.parse(readFileSync("data/synthetic/answer-key/data-quality-answer-key.json", "utf8")) as { counts: Record<string, number> };
   const inScope = (record: SeedRecord) => record.mockSeedForm.statecode === 0 && record.mockSeedForm.srih_removal === undefined && ["network", "retail-facing"].includes(record.scope);
-  const forms = (entitySet: string) => counted.filter((record) => entitySetOf(record) === entitySet).filter(inScope).map((record) => record.mockSeedForm);
+  // DEC-F031-PACK-01 (ruling A): the key's counts are taken over F-031's own records (PACK-DQ-*) only.
+  const forms = (entitySet: string) => counted.filter((record) => record.itemId.startsWith("PACK-DQ-") && entitySetOf(record) === entitySet).filter(inScope).map((record) => record.mockSeedForm);
 
   it("holds the key's unverified count: external people and organisations with verified false", () => {
     const unverified = [...forms("contacts").filter((form) => form.srih_persontype === "external"), ...forms("accounts")].filter((form) => form.srih_verified === false);

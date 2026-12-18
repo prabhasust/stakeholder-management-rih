@@ -124,16 +124,6 @@ export function layoutDataQuality(users: readonly RecordPerson[], world: readonl
     cases.push({ caseId, recordType, recordId, scope, sensitivity, backends, usedBy });
   };
 
-  // ---- the earlier rows are only read: how many unverified, Moved and Left people and organisations they already hold
-  const earlierStakeholders = world.filter((row) => !row.itemId.startsWith("FAULT-") && ["contacts", "accounts"].includes(entitySetOf(row))
-    && (TWO_SCOPES as readonly string[]).includes(row.scope) && row.mockSeedForm.statecode === 0 && row.mockSeedForm.srih_removal === undefined
-    && row.mockSeedForm.srih_persontype !== "internal");
-  const alreadyUnverified = earlierStakeholders.filter((row) => row.mockSeedForm.srih_verified === false);
-  const alreadyMoved = earlierStakeholders.filter((row) => entitySetOf(row) === "contacts" && row.mockSeedForm.srih_personstatus === "moved");
-  const alreadyLeft = earlierStakeholders.filter((row) => entitySetOf(row) === "contacts" && row.mockSeedForm.srih_personstatus === "left");
-  const earlierCase = (row: WorldRow): { id: string; type: StewardType; scope: string; sensitivity: Sensitivity } =>
-    ({ id: String(rowIdOf(row.mockSeedForm)), type: TYPE_OF_SET[entitySetOf(row)], scope: row.scope, sensitivity: row.sensitivity });
-
   // ---- the new records
   const recs: Rec[] = [];
   let serial = 0;
@@ -225,20 +215,26 @@ export function layoutDataQuality(users: readonly RecordPerson[], world: readonl
   const soon = [...many(1, "organisation", "network"), ...many(1, "person", "retail-facing"), ...many(1, "organisation", "retail-facing")];
   soon.forEach((rec, index) => { reviewDate.set(rec.id, offsets.soon[index]); setCase(`DQ-REVIEW-SOON-${index + 1}`, rec, ["TS-14", "TS-39"]); });
 
-  // ---- unverified: the earlier ones only. FR-025 asks for 14 in all, but the pack's unverified count at T (SYN section 9, V-UNVERIFIED-AT-T = 3)
-  // is an earlier feature's pinned volume (tests/fixtures/messaging-seed), and a new unverified row would change it, so this step adds none
-  // (pr feedback 4, ruling 1). The count FR-025 asks for is left unmet and listed for the owner (OI-F031-PACK-01).
-  alreadyUnverified.map(earlierCase).forEach((rec, index) => setCase(`DQ-UNVERIFIED-${index + 1}`, rec, ["TS-04", "TS-18", "TS-39"]));
+  // ---- unverified: 14 new external people and organisations, in both scopes (FR-025). DEC-F031-PACK-01 (ruling A): FR-025's counts are
+  // taken over F-031's own records, so the earlier unverified ones are not part of the 14.
+  const unverified = [
+    ...many(5, "person", "network"), ...many(3, "organisation", "network"),
+    ...many(3, "person", "retail-facing"), ...many(3, "organisation", "retail-facing"),
+  ];
+  unverified.forEach((rec, index) => { rec.write({ srih_verified: false }); setCase(`DQ-UNVERIFIED-${index + 1}`, rec, ["TS-04", "TS-18", "TS-39"]); });
 
-  // ---- Moved and Left external people: at least 3 of each (the earlier ones count, the rest are new rows)
-  const moved = Array.from({ length: Math.max(0, 3 - alreadyMoved.length) }, (_, index) => record("person", { srih_personstatus: "moved" }, TWO_SCOPES[index % 2], "general"));
-  const left = Array.from({ length: Math.max(0, 3 - alreadyLeft.length) }, (_, index) => record("person", { srih_personstatus: "left" }, TWO_SCOPES[index % 2], "general"));
-  [...alreadyMoved.map(earlierCase), ...moved].forEach((rec, index) => setCase(`DQ-EXTERNAL-MOVED-${index + 1}`, rec, ["TS-15", "TS-39"]));
-  [...alreadyLeft.map(earlierCase), ...left].forEach((rec, index) => setCase(`DQ-EXTERNAL-LEFT-${index + 1}`, rec, ["TS-15", "TS-39"]));
+  // ---- Moved and Left external people: three of each, all new rows (same ruling)
+  const moved = Array.from({ length: 3 }, (_, index) => record("person", { srih_personstatus: "moved" }, TWO_SCOPES[index % 2], "general"));
+  const left = Array.from({ length: 3 }, (_, index) => record("person", { srih_personstatus: "left" }, TWO_SCOPES[index % 2], "general"));
+  moved.forEach((rec, index) => setCase(`DQ-EXTERNAL-MOVED-${index + 1}`, rec, ["TS-15", "TS-39"]));
+  left.forEach((rec, index) => setCase(`DQ-EXTERNAL-LEFT-${index + 1}`, rec, ["TS-15", "TS-39"]));
 
   // ---- primary owners: a new record has none unless a case below gives it one; six of the overdue ones stand for "no primary owner"
-  overduePeople.slice(0, 6).forEach((rec, index) => setCase(`DQ-NO-PRIMARY-OWNER-${index + 1}`, rec, ["TS-39"]));
+  const withoutOwner = overduePeople.slice(0, 6);
+  withoutOwner.forEach((rec, index) => setCase(`DQ-NO-PRIMARY-OWNER-${index + 1}`, rec, ["TS-39"]));
+  const hasPrimary = new Set<string>();
   const assign = (rec: { id: string; scope: string; sensitivity: Sensitivity }, user: string, type: "primary-owner" | "secondary", startDaysBeforeT: number) => {
+    if (type === "primary-owner") hasPrimary.add(rec.id);
     addRow("relationship-assignment", {
       _srih_internaluser_value: user, _srih_stakeholder_value: rec.id, srih_assignmenttype: type, srih_start: dateAfterT(-startDaysBeforeT),
     }, rec.scope, rec.sensitivity, startDaysBeforeT, "general-personal");
@@ -267,35 +263,22 @@ export function layoutDataQuality(users: readonly RecordPerson[], world: readonl
   }, row.scope, row.sensitivity, row.daysBeforeT, "general");
   const confirmedAt = (daysBeforeT: number) => ({ srih_status: "confirmed", srih_confirmedon: momentOf(daysBeforeT, "03:00") });
   const [draftOnlyName] = plan.names.people;
-  // The earlier pack already holds the 60 and 61 day pair and the person whose only recent contact is restricted (earlier features planted
-  // them); they are only read here, and named as cases. It holds no person whose only recent interaction is a draft, so one new external
-  // person (the invented name the plan holds) is that case.
-  const interactionsById = new Map(world.filter((row) => entitySetOf(row) === "srih_interactions").map((row) => [String(row.mockSeedForm.srih_interactionid), row]));
-  const contactDayOf = (personId: string): number | undefined => {
-    const days = world.filter((row) => entitySetOf(row) === "srih_links" && row.mockSeedForm._srih_person_value === personId).flatMap((one) => {
-      const meeting = interactionsById.get(String(one.mockSeedForm._srih_artefact_value));
-      return meeting?.mockSeedForm.srih_status === "confirmed" && meeting.mockSeedForm.srih_removal === undefined
-        ? [Math.round((Date.parse(String(meeting.mockSeedForm.srih_occurredat)) - Date.UTC(T_YEAR, T_MONTH, 1)) / 86_400_000)] : [];
-    });
-    return days.length === 0 ? undefined : Math.max(...days);
-  };
-  const livePeople = earlierStakeholders.filter((row) => entitySetOf(row) === "contacts");
-  const onlyOf = (need: string, matching: WorldRow[]) => {
-    if (matching.length !== 1) throw new Error(`data-quality-plan-pack-holds ${matching.length} ${need}, not 1`);
-    return earlierCase(matching[0]);
-  };
-  const stale60 = onlyOf("people at 60 days", livePeople.filter((row) => contactDayOf(String(rowIdOf(row.mockSeedForm))) === -60));
-  const stale61 = onlyOf("people at 61 days", livePeople.filter((row) => contactDayOf(String(rowIdOf(row.mockSeedForm))) === -61));
-  const hiddenContact = onlyOf("people with only a restricted recent contact", livePeople.filter((row) => {
-    const id = String(rowIdOf(row.mockSeedForm));
-    const meetings = world.filter((one) => entitySetOf(one) === "srih_links" && one.mockSeedForm._srih_person_value === id)
-      .map((one) => interactionsById.get(String(one.mockSeedForm._srih_artefact_value)));
-    return meetings.length > 0 && meetings.every((meeting) => meeting?.sensitivity === "restricted" && meeting.mockSeedForm.srih_status === "confirmed" && (contactDayOf(id) ?? -999) >= -60);
-  }));
+  // DEC-F031-PACK-01 (ruling A): FR-025 counts F-031's own records only, so the 60 and 61 day pair, the person whose only recent contact is
+  // restricted, and the person whose only recent interaction is a draft are all new people (the draft one has the invented name the plan holds).
+  const stale60 = record("person", {}, "network", "general", 30);
+  const stale61 = record("person", {}, "network", "general", 30);
+  const hiddenContact = record("person", {}, "network", "general", 30);
   const draftOnly = record("person", {
     firstname: draftOnlyName.split(" ")[0], lastname: draftOnlyName.split(" ").slice(1).join(" "), fullname: draftOnlyName,
   }, "network", "general", 30);
   const draft = interaction("network", "general", 5, { srih_status: "draft" }); link(draftOnly.id, draft, POLICY_SETTER_ROLE_ID);
+  // A confirmed meeting 60 days before T, one 61 days before T, and one restricted meeting inside the 60 days.
+  link(stale60.id, interaction("network", "general", 60, confirmedAt(59)), POLICY_SETTER_ROLE_ID);
+  link(stale61.id, interaction("network", "general", 61, confirmedAt(59)), POLICY_SETTER_ROLE_ID);
+  link(hiddenContact.id, interaction("network", "restricted", 12, confirmedAt(11)), POLICY_SETTER_ROLE_ID);
+  // A Moved or Left person is flagged for that reason alone when a confirmed contact is recent; the third Left person has none, so the
+  // flag holds two reasons (FR-007).
+  [...moved, ...left.slice(0, 2)].forEach((rec, index) => link(rec.id, interaction(rec.scope, "general", 8 + index, confirmedAt(7)), POLICY_SETTER_ROLE_ID));
   setCase("DQ-STALE-BOUNDARY-60", stale60, ["TS-15", "TS-39"]);
   setCase("DQ-STALE-BOUNDARY-61", stale61, ["TS-15", "TS-39"]);
   setCase("DQ-STALE-DRAFT-ONLY", draftOnly, ["TS-15", "TS-39"]);
@@ -396,6 +379,12 @@ export function layoutDataQuality(users: readonly RecordPerson[], world: readonl
   const archived = digestRecord("person", "retail-facing", ["general"], { statecode: 1 });
   archived.write({ modifiedon: momentOf(inWindow.daysBeforeT, inWindow.time) });
   setCase("DQ-DIGEST-ARCHIVED", archived, ["TS-24"]);
+
+  // ---- a current primary owner for every new live person and organisation, except the six of FR-025 (DEC-F031-PACK-01, ruling A: 6 of
+  // F-031's own records have none, so every other one has one). The owner is the scope's record owner, who holds no digest case.
+  for (const rec of recs.filter((one) => (one.type === "person" || one.type === "organisation") && !one.archived)) {
+    if (!hasPrimary.has(rec.id) && !withoutOwner.includes(rec)) assign(rec, owners(rec.scope), "primary-owner", 60);
+  }
 
   // ---- steward and review date on every new record that no case above decided, and the baseline last-changed date on every person and organisation
   const baseline = momentOf(plan.digestDates.baselineDaysBeforeT, "02:00");

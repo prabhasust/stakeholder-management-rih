@@ -343,7 +343,8 @@ export function createDataQualityAnswerKey(inputs: DataQualityKeyInputs): DataQu
   ];
 
   // ---- FR-025 counts: two scopes alone, internal people excluded, no viewer (the lead who opens everything reads contact)
-  const counted = stewarded.filter((row) => TWO_SCOPES.includes(row.scope));
+  // DEC-F031-PACK-01 (ruling A): the counts are taken over F-031's own records (PACK-DQ-*) only.
+  const counted = stewarded.filter((row) => TWO_SCOPES.includes(row.scope) && row.itemId.startsWith("PACK-DQ-"));
   const countedPeople = counted.filter((row) => ["contacts", "accounts"].includes(entitySetOf(row)));
   const dateOf = (row: WorldRow) => reviewDateOf(row) ?? "";
   const networkSteward = plan.users.networkSteward;
