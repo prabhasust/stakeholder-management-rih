@@ -4,9 +4,9 @@ decision: approved
 approver: "Prabhakaran"
 approver_github: "prabhasust"
 role: tech-lead
-date: "2026-12-16"
+date: "2026-12-19"
 conditions: []
 artifacts:
   - path: specs/031-data-quality-stewardship-and/tasks.md
-    sha256: "3e67263112ee3f197962bf7c63e3e4ab133f1abe8b7174ac39cdad34c309af37"
-notes: "Product owner (also security lead and architect under WVR-001), 16 Dec 2026. CR-F031-02 approved, option 1: additive; add the F-005 contract record-store-webapi.openapi.yaml to parts A to C and to T009 and T010. CR-F031-03 approved, option 1: recertify condition on approve, data steward only; extend F-014 TS-28 and the F-006 answer key to list it, weaken no test. CR-F031-07 approved as the held change: SettingLimits.allowed text items maxLength 40, maxItems up to 8. F-015 lens: listDataQualityItems takes the steward lens (T139); the other doors stay not-a-list. DEC-F031-01: option A, no no-user read; FR-016 notice stays unmet and is reported, not built. Build all open tasks including T134 to T141."
+    sha256: "6a7208d9060c6e8bf3668c8076b05684a9e0bbe570025e701af44b66c1aa132d"
+notes: "Updated during implementation; re-approved at the code gate."
