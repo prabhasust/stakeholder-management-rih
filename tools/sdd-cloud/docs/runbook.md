@@ -9,7 +9,7 @@ How to set up, run, repair and remove sdd-cloud (tasks T057; spec NFR-15). Each 
   - building and deploying the image (section 3, 18 Dec 2026);
   - restoring an earlier version (section 6, 18 Dec 2026), on a scratch object: the restore gave back `version one`, and the scratch object was then removed with its versions.
 - **Section 5:** its release step was tried on 18 Dec 2026, and correctly refused because the run was still going.
-- **Read, not followed:** sections 2, 4 and 7. Following them would change the live setup. The owner checks them by reading (T057, as changed by the owner on 18 Dec 2026); section 4 is followed in T134, under the sample repository's own prefix.
+- **Read, not followed:** sections 2, 4 and 7. Following them would change the live setup. The owner read them on 18 Dec 2026, which closed T057 as the owner changed it that day. Section 4 is followed in T134, under the sample repository's own prefix.
 
 ## Before any procedure
 

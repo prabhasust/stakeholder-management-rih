@@ -130,7 +130,7 @@ Five rules keep the goal from shrinking as the phase is planned and built:
 | T058 final checks | the phase starts | **Closed 18 Dec 2026:** plan exit 0; secret scans clean (the run sample's input findings are false positives); residency passed. |
 | T080 CPU quota | automatic starts are turned on (FR-71) | The quota value is awaited. The worst case is 296 vCPU: 10 heavy slots, plus 3 gate suites at once. |
 | T047 overnight run, then Q7 | automatic starts are turned on | Not run. |
-| T057 runbook on the probe clone | the phase starts | Written; not yet followed. |
+| T057 runbook | the phase starts | **Closed 18 Dec 2026,** as changed by the owner: section 6 followed on a scratch object; sections 2, 4 and 7 read; the probe run moved to T134. |
 | T036 and T072 pictures check | the end-to-end acceptance (SC-11) | One check at a pr gate not yet recorded. |
 | T062 deny rules in the image | the phase starts | **Waived by the owner, 18 Dec 2026.** |
 
