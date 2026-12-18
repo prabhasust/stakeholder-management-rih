@@ -139,12 +139,12 @@ Five rules keep the goal from shrinking as the phase is planned and built:
 | # | Question | Options |
 |---|---|---|
 | Q15 | How does the cloud get the base after a merge? | **A:** GitHub read-only. **B:** `sdd-cloud land` (PROPOSAL). |
-| Q16 | How is "no real data" in an intent file checked? | **A:** an attestation line in the intent file. **B:** an agent check that stops on names, addresses or domains. **C:** both. |
-| Q17 | Synthetic identifiers that gitleaks' generic rule flags | **A:** `.gitleaks.toml` passes values that are exactly UUIDs. **B:** the tests stop printing whole rows. **C:** release each one by hand. |
-| Q18 | How does DLG-001 name features? | **A:** each feature, as now. **B:** by wave, which is a policy change. |
-| Q19 | How long does a `usage-limit` retry wait? | **A:** a fixed wait, such as 5 hours. **B:** read the reset time, if the CLI reports it. |
-| Q20 | The state of record in the bucket (FR-70) | ADR-SDDC-17. Possible driver changes need the owner's own OK first: `tools/sdd.py` and `tools/sdd_governed.py` are protected. |
-| Q21 | Cost | Intake, C-0 and R-\* add Claude usage, and automatic starts fill slots. Is a cap per intake wanted, beyond `max_running`? |
+| Q16 | How is "no real data" in an intent file checked? | **A:** an attestation line in the intent file. **B:** an agent check that stops on names, addresses or domains. **C:** both. **Answered 18 Dec 2026 ("Q16 - A"): A.** |
+| Q17 | Synthetic identifiers that gitleaks' generic rule flags | **A:** `.gitleaks.toml` passes values that are exactly UUIDs. **B:** the tests stop printing whole rows. **C:** release each one by hand. **Answered 18 Dec 2026 ("Q17: A"): A.** |
+| Q18 | How does DLG-001 name features? | **A:** each feature, as now. **B:** by wave, which is a policy change. **Answered 18 Dec 2026 ("Q18: B"): B;** no waves named yet ("None yet"). |
+| Q19 | How long does a `usage-limit` retry wait? | **A:** a fixed wait, such as 5 hours. **B:** read the reset time, if the CLI reports it. **Answered 18 Dec 2026 ("Q19: B"): B.** |
+| Q20 | The state of record in the bucket (FR-70) | ADR-SDDC-17. Possible driver changes need the owner's own OK first: `tools/sdd.py` and `tools/sdd_governed.py` are protected. **DR1 answered 18 Dec 2026 ("DR1 -OK").** |
+| Q21 | Cost | Intake, C-0 and R-\* add Claude usage, and automatic starts fill slots. Is a cap per intake wanted, beyond `max_running`? **Answered 18 Dec 2026 ("Q21: no cap"): no cap.** |
 
 ## 8. Traceability: the owner's list → phase 6
 

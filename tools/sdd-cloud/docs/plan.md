@@ -746,7 +746,7 @@ Each is built tests first, with the stub Claude and the folder store the suite a
 
 | # | Change | Why | Size |
 |---|---|---|---|
-| DR1 | `sdd merge` defers replanning when `SDD_DEFER_REPLAN=1`: it records R-F-NNN as ready instead of launching it. A new `sdd replan F-NNN` starts it. Without the variable, the laptop behaves as today. | So replanning runs in the cloud (FR-69). Today `cmd_merge` calls `start_replan` at once (`tools/sdd.py`). | About 15 lines and their tests, in one commit |
+| DR1 (OK by the owner, 18 Dec 2026: "DR1 -OK") | `sdd merge` defers replanning when `SDD_DEFER_REPLAN=1`: it records R-F-NNN as ready instead of launching it. A new `sdd replan F-NNN` starts it. Without the variable, the laptop behaves as today. | So replanning runs in the cloud (FR-69). Today `cmd_merge` calls `start_replan` at once (`tools/sdd.py`). | About 15 lines and their tests, in one commit |
 
 - **None other expected.** C-0 in a job should need no change: `cmd_constitution` launches its workflow, and `reconcile()` already returns nothing in a job (A2). P5's tests confirm it. If one is needed, it is raised the same way.
 - **If DR1 is refused,** R-\* stays on the laptop, and SC-11 records it as a sixth human act.
