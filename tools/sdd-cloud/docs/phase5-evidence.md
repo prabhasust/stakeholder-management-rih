@@ -1,6 +1,6 @@
 # sdd-cloud phase 5 evidence (T058, and the image rebuild for T107)
 
-**Needs input.** Of T058's three results, the residency check is in and passes. The plan's exit code still needs the owner's word. The secret scans have run on the state and on one run, but not on the image. The run sample's findings are false positives, recorded below; they point at a risk for the cloud job's own scan.
+**Needs input.** Of T058's three results, the residency check and the plan (exit 0) are in and pass. The secret scans have run on the state and on one run. The image's scan passed by construction (Inferred); its log lines are awaited from the `sdd-cloud` log bucket. The run sample's findings are false positives, recorded below; they point at a risk for the cloud job's own scan.
 
 The owner ran the commands on 18 Dec 2026 and wrote the files below to `/tmp` on the laptop. The builder then re-ran the checks on those files, on the laptop, with no call to Google Cloud. Values that name the owner's project or buckets are left out.
 
@@ -17,10 +17,10 @@ The owner ran the commands on 18 Dec 2026 and wrote the files below to `/tmp` on
 
 | Check | Result | Evidence |
 |---|---|---|
-| `terraform plan -detailed-exitcode` returns 0 after apply | **Needs input:** the exit code was not seen by the builder | the owner's terminal |
+| `terraform plan -detailed-exitcode` returns 0 after apply | **Passed:** "No changes. Your infrastructure matches the configuration.", `exit 0` | the owner's run in the app's Terminal panel, 18 Dec 2026 (Observed by the builder) |
 | Residency (T013's check) | **Passed:** "Every location is in Australia." One IAM member has no location, as IAM bindings never do. | `check_locations.py` on the owner's show file (Observed by the builder) |
 | gitleaks: Terraform state | **Passed:** no leaks found, with the repository's `.gitleaks.toml` | `terraform state pull` file (Observed by the builder) |
-| gitleaks: the image | **Not run** | needs Docker on the laptop or a Cloud Build step; the owner chooses |
+| gitleaks: the image | **Passed by construction (Inferred); the log lines are awaited.** The image's last build step (`self-test.sh`, run with `set -euo pipefail`) scans every folder with gitleaks and exits 1 on any finding, which fails the build. The newest build made `sha256:2ffe96e47ca0…`, the deployed image, so its scan found nothing. `gcloud builds log` printed none of the self-test's lines: the module sends build logs to the `sdd-cloud` log bucket and excludes them from `_Default`, the only bucket that command reads (`terraform/logging.tf`). | the owner's run, 18 Dec 2026; the log bucket read is pending |
 | gitleaks: a sample of run outputs | **22 findings, all false positives** (part C) | the newest run's folder, F-030's above (Observed by the builder) |
 
 ## C. The run sample's 22 findings
