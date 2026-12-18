@@ -92,7 +92,7 @@ Spec feedback 2 (`review/spec-feedback-2.md`) repeats feedback 1's decision word
 
 ## Open items for people (not questions for the spec)
 
-- **OI-01**: approve data classes for SYS-016, SYS-025 and SYS-026 in `integration-catalogue.yaml`, and record their processing locations (architect, compliance owner). Dependency of F-047 (integration console). The agent does not edit that file.
+- **OI-01**: **Decided: DEC-F042-OI01** (2026-12-08). Nothing is approved yet: SYS-016, SYS-025 and SYS-026 keep `data_classes: []` and a placeholder location in `integration-catalogue.yaml`. Due before any sandbox run (architect, compliance owner records the classes and an Australian location). Sandbox and live stay refused until then. Dependency of F-047 (integration console). The agent does not edit that file.
 - **OI-02**: name a vendor test system for CON-26 if one exists (SIM Q11).
 - **OI-03**: decide the identity for work with no user present for CON-24 to CON-26 (SIM 3.2 against SIM-CON-06 and NFR-SEC-A11) (architect; before any feature runs a read or load with no user present).
 - **OI-04**: product owner accepts that manifest decision 3 is not met for CON-24, CON-25 and CON-26 until OI-01.

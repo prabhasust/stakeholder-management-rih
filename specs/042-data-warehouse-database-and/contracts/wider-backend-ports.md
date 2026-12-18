@@ -109,7 +109,8 @@ readReportStatus(context: CallContext, reportId: string, limits?: CallLimits): P
 ```ts
 // services/bff/src/access/access-exports.ts (new; F-006's access path, CR-F042-03)
 readChangesForExport(request: AccessRequest, table: TableName, changeToken?: string): Promise<ConnectorResult<ExportRead>>;
-readSnapshotForExport(request: AccessRequest, table: TableName): Promise<ConnectorResult<ExportRead>>;
+readSnapshotForExport(request: AccessRequest, table: TableName, audience: ReportAudience): Promise<ConnectorResult<ExportRead>>;
+  // audience only fills notExportableInAudienceCount (PF3, N2); it removes no record itself
 logExport(request: AccessRequest, table: TableName, rows: StoredRecord[], totalRows: number,
   refusedRest?: Receipt): Promise<boolean>;   // false: the log could not be written (never held; data-model §2)
 
@@ -149,7 +150,7 @@ createReferenceDataGateway(parts: { database: ReferenceDatabasePort; settingsRea
   1. Check readiness; look up the report (unknown `reportId` gives `not_found`).
   2. May the requester see the whole audience, with a role that grants `export`? If not: log the refusal, return `not_allowed` / `AUDIENCE-ACCESS`, no call (US3-7).
   3. `readSnapshotForExport` for the report's tables. A failed page ends the push; nothing is sent.
-  4. Keep the records in the audience. If the requester can see some but the export right allows none, return the refusal, no call.
+  4. Keep the records in the audience. Add `notExportableInAudienceCount` over the report's tables. **If it is above 0** (the export right removes any record inside the audience, whether it leaves some or none), log one refusal, return `not_allowed` / `EXPORT-PARTIAL`, and make **no call**: the report keeps its last full load (PF3, N2). A narrower export right never replaces the report.
   5. Call `reporting.pushRows` with the snapshot, **even when it is empty**, with `beforeSend` calling `logExport` (an empty push writes an entry with count 0).
 
   On `bad_data` or `BREAKER-OPENED`, send `flow.failed`.

@@ -7966,8 +7966,11 @@ Push gateway -> Push gateway: audience from report-audiences.json (missing/inval
 Push gateway -> CON-26: readiness()             [blocked -> not_allowed OI-01; see S4]
 Push gateway -> Push gateway: user may see the whole audience and has an export role, else not_allowed AUDIENCE-ACCESS
                               (logged; no read, no call: US3-7)
-Push gateway -> Access path: readSnapshotForExport(user, commitment|risk): every page of listRecords (full snapshot)
+Push gateway -> Access path: readSnapshotForExport(user, commitment|risk, audience): every page of listRecords (full snapshot);
+                              notExportableInAudienceCount = records inside the audience that the export right removes
 Push gateway -> Push gateway: keep records inside the audience
+Push gateway -> Push gateway: sum of notExportableInAudienceCount above 0 -> not_allowed EXPORT-PARTIAL
+                              (one refusal entry, no call; the dataset keeps its last full load: US3-8)
 Push gateway -> CON-26: pushRows(ctx as user, {datasetId, pushId, records, rules, beforeSend})
 CON-26 -> CON-26: row rules; map; class filter (as CON-24); no access rule
 CON-26 -> Push gateway: beforeSend(rows) -> Access path: logExport (count may be 0)
@@ -7980,6 +7983,7 @@ Failure paths:
 Malformed reply (bad-data mode) -> bad_data; nothing passed on; flow.failed (flowId=report-push); other requests still served
 Unknown reportId -> not_found; nothing read
 A page read fails -> the push fails; the dataset is left as it was
+The export right removes any record inside the audience (an "own" engager) -> not_allowed EXPORT-PARTIAL; logged; no call; the dataset is left as it was
 Export entry cannot be written -> log_unavailable; nothing sent
 More than 5,000 rows -> refused; nothing sent
 Throttled / slow / down -> throttled / timeout / unavailable (breaker; flow.failed); a repeated push replaces -> one row per report row

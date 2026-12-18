@@ -7,7 +7,7 @@
 | Surface | Kind | Who | What crosses | Door (probe) |
 |---|---|---|---|---|
 | Warehouse load | **Export** to the client's own system (SYS-016) | The signed-in person who asks, with the export right | Interaction, commitment and risk rows the person may see and export, outside any ring-fenced scope; approved classes only | `connector-endpoints` / `warehouse-load` |
-| Report push | **Export** to the client's reporting tool (SYS-026) | The signed-in person who asks, who may see the whole audience | A full snapshot of commitment and risk rows in the audience and exportable by the person | `connector-endpoints` / `report-push` |
+| Report push | **Export** to the client's reporting tool (SYS-026) | The signed-in person who asks, who may see the whole audience | A full snapshot of commitment and risk rows in the audience and exportable by the person; refused (`EXPORT-PARTIAL`, no call) if the export right removes any record inside the audience | `connector-endpoints` / `report-push` |
 | Reference read | Read through the backend (SYS-025) | The signed-in user | Project and site rows the user may see | `backend-for-frontend` / `reference-read` |
 | Connector logs and diagnostics | Log | UST support | Ids, counts, classes and field names; never values | Not a door (T-WH-07, T-DB-05) |
 | Access log entries (export, read) | Append-only hub log | Compliance reviewer | Who, when, record ids, counts | F-006's door |
@@ -41,9 +41,9 @@ A catalogue `residency` counts as Australia only when it matches `^Australia( ge
 | Id | Finding or risk | Owner | By |
 |---|---|---|---|
 | RF-F042-01 | Row-level security in the client warehouse and reporting tool, for their readers, is not provable in simulation (DS-12, DS-17) | Compliance owner; architect | Before any live use |
-| RF-F042-02 | SYS-016, SYS-025 and SYS-026 have no approved class and no recorded location (OI-01). All three connectors are blocked until both are recorded. **Decided (PF1)**: due before G3; the gate does not pass until it is recorded | Architect; compliance owner | **Before G3** |
+| RF-F042-02 | SYS-016, SYS-025 and SYS-026 have no approved class and no recorded location (OI-01). All three connectors are blocked until both are recorded. **Decided: DEC-F042-OI01** (2026-12-08): nothing approved yet; due before any sandbox run; sandbox and live stay refused | Architect; compliance owner | **Before any sandbox run** |
 | RF-F042-03 | Reference data is ring-fenced (Q6). The compliance owner may later decide that some is hub-wide (by change request) | Compliance owner | Any time |
-| RF-F042-04 | **Residual**: a record that is later archived, made restricted or moved into a ring-fenced scope **stays in the warehouse from earlier loads**. A load never recalls rows, and a re-run with nothing to send leaves them. (A report push replaces the whole dataset, so a report catches up at its next push, not before.) Recall or a full reload is a design for the named product | Compliance owner; architect | Before any live use |
+| RF-F042-04 | **Residual**: a record that is later archived, made restricted, moved into a ring-fenced scope, or that later gains an opinion value (so a later load would leave it out whole) **stays in the warehouse from earlier loads**. A load never recalls rows, and a re-run with nothing to send leaves them. (A report push replaces the whole dataset, so a report catches up at its next push, not before.) Recall or a full reload is a design for the named product | Compliance owner; architect | Before any live use |
 | RF-F042-05 | **Residual**: a commitment's `sourceInteraction` id can point to an interaction that the requester, or the report's audience, may not see (or that was never sent). Only the id leaves; it reveals that a source interaction exists | Compliance owner | Before any live use |
 
 ## Sources used

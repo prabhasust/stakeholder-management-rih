@@ -12,7 +12,7 @@ The spec was approved at G2 on 2026-12-05 at SHA-256 `497fee7cf753…` (`governa
 
 ## After plan feedback 1 and 2 (2026-12-08): for the product owner at G2
 
-Rows 6 to 12 apply the product owner's plan-gate decisions. Every one narrows what is sent or adds a check.
+Rows 6 to 13 apply the product owner's plan-gate decisions (row 13 is from plan feedback 3). Every one narrows what is sent or adds a check.
 
 | # | Where | Change | Why |
 |---|---|---|---|
@@ -23,5 +23,6 @@ Rows 6 to 12 apply the product owner's plan-gate decisions. Every one narrows wh
 | 10 | FR-012, US1-3 | A record holding an opinion value is left out whole | **Decided (PF1)** B6 |
 | 11 | FR-029, US5-2 | The answer key holds a checksum over values that do not change between runs | **Decided (PF1)** B5 |
 | 12 | Scope coverage table | Adds FS-ACC-02, FS-ACC-08, NFR-SEC-L01, NFR-SEC-D05 | **Decided (PF1)** B2 |
+| 13 | FR-009, new US3-8; open items table (OI-01 row) | A push is refused, logged, with no call, when the export right removes any record inside the report's audience. The open-items row for OI-01 records DEC-F042-OI01 (nothing approved yet; due before any sandbox run) | **Decided (PF3)** N2; **DEC-F042-OI01** (N1) |
 
 No requirement, acceptance outcome or success criterion is widened. No `[NEEDS CLARIFICATION]` marker is added.

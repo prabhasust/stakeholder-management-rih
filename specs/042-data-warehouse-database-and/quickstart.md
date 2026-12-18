@@ -17,7 +17,7 @@
 | 7a. Export right and logging | `npm test -- tests/integration/wider-backends-export-logging.test.ts` | T-EXP-01 to 05 pass: no export right or no log means nothing is sent |
 | 8. Ring-fence probe | `npm run probe` | Doors `warehouse-load`, `report-push` and `reference-read` run for every probe identity, with 0 findings (T-RFP-01) |
 | 9. All checks | `npm run build && npm run lint && npm run type-check && npm test` | All pass |
-| 9a. Contract lint | `npx --yes @stoplight/spectral-cli@6.17.1 lint specs/042-data-warehouse-database-and/contracts/*.openapi.yaml --ruleset .spectral.yaml` | No error (needs the npm registry; not run at plan stage) |
+| 9a. Contract lint | `npx --yes @stoplight/spectral-cli@6.17.1 lint specs/042-data-warehouse-database-and/contracts/*.openapi.yaml --ruleset .spectral.yaml` | No `srih-operation-declares-security` error. A vendor contract's `srih-errors-use-problem-details` errors are recorded as exceptions pending the owner's ruleset decision. Needs the npm registry; **not run at plan stage** (a person runs it before the gate is approved) |
 | 10. Governance scripts | `python3 governance/scripts/check_residency.py && python3 governance/scripts/check_graph_scopes.py` | PASSED (no Graph scope added) |
 
 The contracts are in `contracts/`, and the data shapes are in `data-model.md`. The test file names above are proposals; `tasks.md` fixes them.

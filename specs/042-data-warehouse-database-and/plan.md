@@ -2,7 +2,7 @@
 
 **Branch**: `sdd/F-042` | **Date**: 2026-12-08 | **Spec**: [spec.md](./spec.md). Approved at G2 at `497fee7cf753`. Changed at this stage to apply the G2 approval note, to correct one observed version, and to apply the plan-gate decisions (`checklists/spec-changes.md`). The Q4 and FR-026 change goes to the product owner at **G2** with this plan.
 
-**Gate state**: revised after plan feedback 1 and 2. **This gate cannot pass until OI-01 is recorded** (**Decided (PF1)**).
+**Gate state**: revised after plan feedback 1, 2 and 3. OI-01 is **decided as "nothing approved yet"** (**DEC-F042-OI01**, 2026-12-08): the catalogue keeps `data_classes: []` and a placeholder location for SYS-016, SYS-025 and SYS-026, the due gate is "before any sandbox run", and the three connectors stay `blocked`. A push is refused when the export right removes any record inside the report's audience (PF3, N2; DEC-F042-26).
 
 **Input**: Feature specification from `specs/042-data-warehouse-database-and/spec.md`. Depends on: none in `features.yml`. Consumes merged F-002, F-003, F-004, F-005, F-006, F-008, F-013, F-019 and F-043 (see "Cross-feature dependencies").
 
@@ -120,7 +120,7 @@ There is no database or warehouse driver (**Observed**: no `pg` or `mssql`). **F
 |---|---|
 | (1) Restate US1-3 and SC-003 for A-07, and add a case run as a user who can see the restricted plants | `spec.md` US1-3, US3-2 and SC-003 (`checklists/spec-changes.md` rows 2 to 4). Tests T-WH-03 (`exec-R` = `executive` `1c38d549135e`, restricted in both scopes, plus the plants given directly) and T-RP-02 |
 | (2) Correct the hub-wide clearance line | `spec.md` Clarifications (spec-changes row 1) |
-| "Catalogue data-class and residency open items ... due before G3; the connectors send nothing and fail closed until then" | **Observed**: the catalogue is unchanged (`1b2e5801a998`), so OI-01 is **still open**. **Decided (PF1)**: it stays due before G3, as for F-041, and **this gate will not pass until it is recorded**. The connectors stay fail-closed meanwhile (DEC-F042-10). The catalogue is human-owned, so the agent cannot record it (`checklists/open-items.md`) |
+| "Catalogue data-class and residency open items ... due before G3; the connectors send nothing and fail closed until then" | **Observed**: the catalogue is unchanged (`1b2e5801a998`). **Decided: DEC-F042-OI01** (`governance/decisions/DECISIONS.md`, as DEC-F041-OI02): nothing is approved yet; the due gate moves to **before any sandbox run**; sandbox and live stay refused until a person records the classes and an Australian location. The connectors stay `blocked` in the started system (DEC-F042-10), so T-BLK-01, T-DB-08, T-RP-06 and quickstart step 5 read the real catalogue. The catalogue is human-owned (`checklists/open-items.md`) |
 
 ## Plan-gate feedback: how it is applied
 
@@ -130,7 +130,8 @@ There is no database or warehouse driver (**Observed**: no `pg` or `mssql`). **F
 | Ring-fenced rows not sent | data-model §3.3 rule 3; R-22; WM-03; spec Q4, FR-026 (`spec-changes.md` rows 6 to 12) |
 | B6 whole row excluded for opinion | data-model §3.3 rules 5 and 6; WM-03; T-WH-03, T-RP-02 |
 | B7 full snapshot | data-model §5; ports §5; R-10; T-RP-07, T-RP-08 |
-| OI-01 due before G3 | "Decisions and waivers"; `open-items.md` |
+| OI-01 (DEC-F042-OI01: due before any sandbox run) | "Decisions and waivers"; `open-items.md` |
+| N2 narrower export right | data-model §5 step 3; ports §5 "Push"; ADR-F042-02; threat T-05; T-RP-09; DEC-F042-26 |
 | B1 second read | data-model §2; R-01; architecture S1, S3; T-WH-11 |
 | B3 routing ids | data-model §8; R-12; ADR-F042-04; CR-F042-01 |
 | B4 types | Both export contracts; data-model §3.2; T-MAP-01 |
@@ -410,7 +411,7 @@ Owners are roles. Under WVR-001, the product owner holds the tech lead, architec
 | DEC-F042-07 | Reconciliation is one `warehouse.load.reconciliation` log line, plus `flow.failed` on mismatch; no store | Architect | G3 | Proposed |
 | DEC-F042-08 | Limits (research R-16) | Architect | G3 | Proposed |
 | DEC-F042-09 | Ports 3448, 3449, 3450 (T001 confirms they are free) | Tech lead | G3 | Proposed |
-| DEC-F042-10 | Readiness from the catalogue; `not_allowed`/`OI-01`; test-only record only in tests | Architect; security lead | G3 | Proposed |
+| DEC-F042-10 | Readiness from the catalogue; `not_allowed`/`OI-01`; test-only record only in tests. The catalogue stays at `data_classes: []` and a placeholder location per **DEC-F042-OI01**, so the started system is `blocked` for all three connectors until a person records both | Architect; security lead | G3 | Proposed; its catalogue premise is **Decided: DEC-F042-OI01** |
 | DEC-F042-11 | Reference tables (60 projects, 240 sites), two named queries, page size 50 | Product owner | G3 | Proposed |
 | DEC-F042-13 | Report audience setting `report-audiences.json` 1.0.0; `RPT-EXEC-001` covers commitments and risks | Architect; compliance owner | G3 | Proposed |
 | DEC-F042-15 | Mocks accept identity-mock person tokens for their own audience only | Security lead | G3 | Proposed (accepted at PF1) |
@@ -420,14 +421,15 @@ Owners are roles. Under WVR-001, the product owner holds the tech lead, architec
 | DEC-F042-19 | Test requesters (research R-14); re-read at T001 | Tech lead | G3 | Proposed |
 | DEC-F042-20 | CON-26 sandbox refused until `CON26_SANDBOX_SYSTEM` is named | Product owner | OI-02 | Proposed |
 | DEC-F042-21 | `readiness()` on each port for F-047 | Architect | G3 | Proposed |
-| DEC-F042-22 | Speed: a quick check here (T-DB-04). Load, soak and capacity runs go to the end-to-end pass before F-036. **Decided (PF1)**: WVR-PERF-01 is an owner decision of 2026-12-07, **record pending** in `governance/decisions/` | Product owner | WVR-PERF-01 to be recorded by a person | **Decided**; record pending |
+| DEC-F042-22 | Speed: a quick check here (T-DB-04). Load, soak and capacity runs go to the end-to-end pass before F-036. **Decided (PF1)**: WVR-PERF-01 is an owner decision of 2026-12-07, **recorded 2026-12-09** in `governance/decisions/WVR-PERF-01-speed-tests-end-to-end.md` and `DECISIONS.md` (**Observed**) | Product owner | None | **Decided and recorded** |
 | DEC-F042-23 | `madeBy` (enum `client`/`stakeholder`) not mapped (most restrictive) | Compliance owner | G3 | Proposed |
 | DEC-F042-24 | The reconciliation line is kept seven years once hosted | Architect | F-011 | Proposed |
 | DEC-F042-25 | Row rules: restricted, ring-fenced, opinion-holding or opinion-unreadable records never leave | Compliance owner | G3 | **Decided (PF1)** (`opinion_unreadable` is how it is applied: Proposal) |
 | A-02, A-03, P-01 to P-06, DEC-F042-02 to -22 | Spec assumptions, proposals and this register | Product owner | 2026-12-08 | **Accepted at PF1, "as changed above"** |
-| OI-01 | Catalogue classes and locations for SYS-016, SYS-025, SYS-026 | Architect; compliance owner | **Before G3** | **Open: blocks this gate** |
+| OI-01 | Catalogue classes and locations for SYS-016, SYS-025, SYS-026: nothing approved yet (**DEC-F042-OI01**) | Architect; compliance owner | **Before any sandbox run** | **Decided: DEC-F042-OI01** (does not block this gate; sandbox and live stay refused) |
+| DEC-F042-26 | A push is refused (`not_allowed` / `EXPORT-PARTIAL`, logged, no call) when the export right removes any record inside the report's audience; the report keeps its last full load | Architect; security lead | G3 | **Decided (PF3)** |
 | OI-02, OI-03, OI-04 | As spec | As spec | As spec | Open |
-| Contract lint | Parse passed at plan; lint not run | Tech lead | By G5 | Open |
+| Contract lint | Parse passed; Spectral **not run** (this session cannot approve the `npx` call). A person runs quickstart 9a and records the result in the G3 pack: vendor-contract `srih-errors-use-problem-details` errors are exceptions pending the owner's ruleset decision; `srih-operation-declares-security` errors are fixed | Tech lead | Before approving this gate | Open |
 | WVR-001 | Single approver (to 2027-03-31) | — | — | In force |
 | WVR-002 | Build-time writing of synthetic content by the coding agent | — | — | In force |
 

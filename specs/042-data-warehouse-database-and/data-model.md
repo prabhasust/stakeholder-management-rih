@@ -13,7 +13,7 @@
 | `DroppedFieldLogEntry` | `fieldName`, `dataClass`, `recordId`, `requestIdentifier` | Never a value (FR-012, DC-08). A record left out whole is logged with `fieldName: "(record)"`; a record left out for an opinion value also has one entry per opinion field that holds a value |
 | `RefusedRow` | `sourceRecordId`, `reason` | `reason` is one of section 3.3's values. Named in the load or push result (FR-001, US1-2) |
 
-**Rule ids a failure may carry** (`ConnectorError.ruleId`): `OI-01`, `NFR-ARC-02`, `LOAD-SIZE`, `AUDIENCE-ACCESS`, `CURSOR-UNKNOWN`, `BREAKER-OPENED` (the one call whose failure opened the breaker) and `BREAKER-OPEN` (a call refused, with no request, while it is open).
+**Rule ids a failure may carry** (`ConnectorError.ruleId`): `OI-01`, `NFR-ARC-02`, `LOAD-SIZE`, `AUDIENCE-ACCESS`, `EXPORT-PARTIAL` (a push refused because the export right removes a record inside the audience, section 5), `CURSOR-UNKNOWN`, `BREAKER-OPENED` (the one call whose failure opened the breaker) and `BREAKER-OPEN` (a call refused, with no request, while it is open).
 
 ## 2. Hub-side reads (F-006's access path over F-005; nothing stored)
 
@@ -23,7 +23,7 @@
 |---|---|---|
 | `ExportRecord` | `table: "interaction" \| "commitment" \| "risk"`, `record: StoredRecord` (every readable field, **not masked**) | The connector needs the stored values to apply section 3.3. A hidden field never leaves: no opinion field is mapped as sendable |
 | `ChangePoint` | `{interaction?, commitment?, risk?}`: one change token per table | Loads only (FR-001). A table with no token is read from the start |
-| `ExportRead` | `records: ExportRecord[]`, `removedCount`, `notReadableCount`, `notExportableCount`, `refusedRest?` (F-006 `Receipt` of the first record the export right removed), `nextChangeToken?` | One table's result |
+| `ExportRead` | `records: ExportRecord[]`, `removedCount`, `notReadableCount`, `notExportableCount`, `notExportableInAudienceCount`, `refusedRest?` (F-006 `Receipt` of the first record the export right removed), `nextChangeToken?` | One table's result. `notExportableCount` is counted before any audience filter. `notExportableInAudienceCount` (**Decided (PF3)**, N2) counts only the records the export right removed that are inside the report's audience (section 5 step 3); it is 0 for a change read, which has no audience |
 
 **How a load reads** (the second read): `listChangesSince` names each changed record by id and version only (**Observed**: `selectOf(table, [])`). Then:
 - an entry with version `""` (removed or archived) is counted in `removedCount`, is not read and is not sent;
@@ -132,7 +132,7 @@ Both take an optional `after` cursor. On the mock wire, CON-25 adds `queryName` 
 | `PushInput` | `datasetId`, `pushId` (`^PUSH-…`), `records: ExportRecord[]`, `rules: ExportRowRules`, `beforeSend` |
 | `ReportRow` | `rowId` (the record store id, a uuid), `sourceTable`, `scope`, `sensitivity`, `fields` (mapping as section 3.2 for commitment and risk) |
 | `PushSent` | `datasetId`, `pushId`, `sentRowCount`, `refusedRows` |
-| `PushOutcome` | `reportId`, `datasetId`, `pushId`, `sentRowCount`, `refusedRows`, `notExportableCount` |
+| `PushOutcome` | `reportId`, `datasetId`, `pushId`, `sentRowCount`, `refusedRows`, `notExportableCount`, `notExportableInAudienceCount` (always 0 on a push that was sent) |
 | `ReportStatus` | `reportId`, `status: "no_data" \| "ready" \| "refreshing" \| "failed"`, `link` |
 
 **Seeded report**: `RPT-EXEC-001`, dataset `DS-EXEC-001`, tables `commitment` and `risk`, audience `{scopes: ["network"], highestSensitivity: "general"}` (Q2).
@@ -140,8 +140,8 @@ Both take an optional `after` cursor. On the mock wire, CON-25 adds `queryName` 
 **A push is always a full snapshot** (**Decided (PF1)**); it takes no change point:
 1. **May this person see the audience?** For every audience scope, `canSee(requester, scope, audience.highestSensitivity)` must be true, and a role must grant `export`. If not, the push is refused (`not_allowed` / `AUDIENCE-ACCESS`), logged, and **no call is made** (US3-7).
 2. A record is in the snapshot when its scope is in `audience.scopes`, `canSee(audienceAccess, scope, sensitivity)` and `canSee(requester, scope, sensitivity)` are true (FR-009, A-07), and the export right allows it. `audienceAccess` is a `UserAccess` built from the audience: its scopes, `clearance[scope] = highestSensitivity`, `hubWideClearance: "general"`, role `executive`.
-3. If the audience has records the person can see but the export right allows none of them, the push is refused as `exportRows` refuses, and no call is made.
-4. Otherwise the snapshot is sent, **even when it is empty**: an empty snapshot empties the dataset. `beforeSend` runs first, so an emptying push is logged too.
+3. **A narrower export right must not replace the report** (**Decided (PF3)**, N2). `readSnapshotForExport` is given the audience and counts, in `notExportableInAudienceCount`, each record that is inside the audience (its scope is in `audience.scopes` and `canSee(audienceAccess, scope, sensitivity)` is true), that the requester may see, and that the export right removes. If the sum over the report's tables is above 0, the push is **refused**: `not_allowed` / `EXPORT-PARTIAL`, text `refused: your export right does not cover every record in this report (EXPORT-PARTIAL); nothing was sent`. One refusal entry is written to the access log (the count, never record content), **no call is made**, and the dataset keeps its last full load. The count in the refusal is the in-audience count, not `notExportableCount`, which also counts records outside the audience. An engager with the "own" right who is cleared to the audience is the case this closes.
+4. Otherwise (the count is 0) the snapshot is sent, **even when it is empty**: an empty snapshot empties the dataset. `beforeSend` runs first, so an emptying push is logged too.
 
 More than 5,000 rows is refused as in section 3.1 (`LOAD-SIZE`).
 

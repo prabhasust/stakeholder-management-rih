@@ -43,3 +43,15 @@ Outside this feature:
 - **F-006 Access model**: CR-F042-03 adds export read functions and two optional logging inputs.
 - **F-047 Integration console**: OI-01 is now a named dependency; until it is done, the console shows CON-24, CON-25 and CON-26 as "blocked: no approved data class (OI-01)". Manifest decision 3 is not met for them (OI-04, product owner).
 - **`governance/harness/glossary.yaml`** (human-owned): eight proposed terms listed in the spec's Key Entities, owner product owner.
+
+## Plan feedback 3 (2026-12-08): what it changes and what it invalidates
+
+**Observed**: `tasks.md` and `analysis.md` do not exist, so nothing later is invalidated. The spec changed again (`checklists/spec-changes.md` row 13), so the product owner re-approves it at **G2** with this plan.
+
+| Change | Files updated |
+|---|---|
+| N1: OI-01 decided as "nothing approved yet" (DEC-F042-OI01); the connectors stay `blocked`; due before any sandbox run | `checklists/open-items.md` (OI-01, OI-04), `plan.md` (DEC-F042-10, OI-01 row, gate state), `spec.md` (OI-01 row), `clarifications-pending.md`, `ring-fencing-residency.md` RF-F042-02, the G3 pack. T-BLK-01, T-DB-08, T-RP-06, T-BLK-03 and quickstart step 5 are unchanged |
+| N2: a push is refused when the export right removes any record inside the audience (`EXPORT-PARTIAL`, DEC-F042-26) | `spec.md` FR-009 and US3-8, `data-model.md` sections 1, 2 and 5, `contracts/wider-backend-ports.md` section 5, ADR-F042-02, `threat-model.md` T-05, `test-strategy.md` T-RP-09, `research.md`, `ring-fencing-residency.md`, `docs/architecture/architecture.md` section 32 (S3), `plan.md` |
+| Worth fixing: T-WH-11 injection, T-EXP-02 and T-KEY-02 exemption, RF-F042-04 omission, WVR-PERF-01 recorded, lint wording | `test-strategy.md`, `research.md`, `ring-fencing-residency.md`, `plan.md`, `checklists/open-items.md`, `quickstart.md` |
+
+Outside this feature: F-006's `access-exports.ts` (CR-F042-03) now also takes the audience in `readSnapshotForExport`. F-047 reads `readiness()` and shows the blocked text until a person records the catalogue.

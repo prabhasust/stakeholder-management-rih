@@ -14,7 +14,8 @@ FR-001 builds a load from "hub interactions, commitments and risks changed since
 2. Records are read through F-006's access path, in new functions in `services/bff/src/access/access-exports.ts`: role step for `export`, store read as the user, second check with `canSee`, read logging, `decideAction` per record. A load uses the change feed plus one `readRecord` per changed id; a push reads a **full snapshot** with paged `listRecords` (data-model §2).
 3. The connector applies the row rules (restricted, ring-fenced and opinion-holding records never leave; data-model §3.3), maps and filters by class. It holds no access rule (CF-04): the ring-fenced scopes and hidden tables are given to it as values.
 4. Before the first request the gateway writes the export entries (`beforeSend`). If any entry cannot be written, nothing is sent. The entry carries the whole load's row count, so the bulk alert works on the total.
-5. A load is reconciled by count and `loadChecksum`; the result is one log line, and a mismatch sends `flow.failed`. No table, queue or cache is added (DS-04 not triggered).
+5. **A narrower export right never replaces a report** (**Decided (PF3)**, N2). `readSnapshotForExport` takes the report's audience and counts, in `notExportableInAudienceCount`, the records inside the audience that the export right removes (`notExportableCount` is counted before the audience filter, so it cannot be used). When the count is above 0 the push gateway refuses the push (`not_allowed` / `EXPORT-PARTIAL`), writes one refusal entry and makes no call; the dataset keeps its last full load. Options: refuse (chosen, the more restrictive); send the partial report and mark it partial (rejected: the other rows are deleted).
+6. A load is reconciled by count and `loadChecksum`; the result is one log line, and a mismatch sends `flow.failed`. No table, queue or cache is added (DS-04 not triggered).
 
 ## Options considered
 

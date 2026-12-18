@@ -108,6 +108,7 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 
 - **Decision**: `POST /reporting/datasets/{id}/rows` with `{pushId, rows}` replaces the dataset's rows. Rows are keyed by `rowId` (= source record id). A repeated push, or the duplicate mode, leaves one row per report row (US6-5).
 - **Always a full snapshot** (**Decided (PF1)**): the push takes no change point. A person who may see the whole audience but finds no row sends an empty snapshot, which empties the dataset. A person who may not see the audience is refused (`not_allowed` / `AUDIENCE-ACCESS`), logged, and no call is made (US3-7).
+- **A narrower export right never replaces the report** (**Decided (PF3)**, N2): if the export right removes any record inside the audience, the push is refused (`not_allowed` / `EXPORT-PARTIAL`), logged, and no call is made; the dataset keeps its last full load. **Alternative**: accept a partial report and say so in it. Rejected: the report's other rows would be deleted with no sign that the report is partial.
 - **Alternative**: append, or upsert with explicit removals. Rejected: more state for the same result.
 
 ## R-11 Reference data: tables, named queries, paging (DEC-F042-11, DEC-F042-12)
@@ -166,7 +167,7 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 | Network user (US2-9) | `engager` `879eb0247763` | engager, relationship_owner | network general |
 | "Own" export right only (T-EXP-02) | `engager` `e0c390ef7dae` | engager | network general |
 
-**Observed**: no seeded person whose only role is `engager` is responsible for a Network interaction, commitment or risk. So T-EXP-02 first creates one commitment for that person through the record store, then loads.
+**Observed**: no seeded person whose only role is `engager` is responsible for a Network interaction, commitment or risk. So T-EXP-02 and T-RP-09 first create one Network General commitment for that person through the record store at run time, then load or push. The generator cannot know that record's id or checksum, so these two tests are **exempt** from `export-expectations.json` (T-KEY-02); they assert the refusal or the single row they created.
 
 ## R-15 Backend-for-frontend reference routes (DEC-F042-14, ADR-F042-03, CR-F042-02)
 
