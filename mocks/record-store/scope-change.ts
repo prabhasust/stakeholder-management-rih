@@ -8,12 +8,13 @@
 import { randomUUID } from "node:crypto";
 import { canUserSee } from "./access-rules";
 import { isOwnerOnlyTable } from "./capture-owner-rule";
-import { entitySetOfTable, scopeOptionOf, scopeRuleOf, sensitivityOptionOf, type Sensitivity } from "./columns";
+import { entitySetOfTable, logicalNameOfEntitySet, scopeOptionOf, scopeRuleOf, sensitivityOptionOf, type Sensitivity } from "./columns";
 import { etagOf, findVisibleRow, headerText, type OperationContext } from "./operation-context";
 import {
   checkAccessLogCreate, checkVersion, PARENT_COLUMN, ruleRefusal, sharedScope, stricterOf,
 } from "./record-rules";
 import { owningTeamOf } from "./owning-team";
+import { refuseOutsideOpenAudience } from "./position-rules";
 import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, type Reply } from "./reply";
 import { rolesOfGroups } from "./role-rights-copy";
 import { RECORDS_SERVICE_WRITER_ID } from "../shared/persona";
@@ -28,6 +29,7 @@ const MAX_REQUEST_ID_CHARACTERS = 64;
 const MAX_DETAIL_CHARACTERS = 500;
 const BIND_SUFFIX = "@odata.bind";
 const LINKS = "srih_links";
+const ISSUE_INTERACTIONS = "srih_issueinteractions";
 const SUGGESTIONS = "srih_aisuggestions";
 const DOCUMENTS = "srih_documents";
 /**
@@ -65,7 +67,8 @@ export function changeScopeAndSensitivity(context: OperationContext, entitySet: 
   if (!record) return notFoundReply();
   // RS-21 (F-018): a capture row keeps the scope and level it was made with, even for its owner.
   if (isOwnerOnlyTable(entitySet)) return ruleRefusal("RS-21", "srih_scope", "The scope of this row does not change.");
-  const refusal = refuseByLeadRule(context, target) ?? checkVersion(context, record);
+  // F-022 RS-41: a position with an open version is changed by that version's audience alone, a scope change included.
+  const refusal = refuseByLeadRule(context, target) ?? refuseOutsideOpenAudience(context, record) ?? checkVersion(context, record);
   if (refusal) return refusal;
 
   const plan = planOf(context.store, record);
@@ -120,7 +123,10 @@ function refuseByLeadRule(context: OperationContext, target: ScopeTarget): Reply
 }
 
 function planOf(store: RecordStore, record: StoredRow): MovePlan {
-  const links = store.rowsOf(LINKS).filter((link) => link.columns._srih_artefact_value === record.id || link.columns._srih_person_value === record.id);
+  const personLinks = store.rowsOf(LINKS).filter((link) => link.columns._srih_artefact_value === record.id || link.columns._srih_person_value === record.id);
+  // F-022 CR-F022-11: an issue-interaction row is re-set from its two ends as a person link is, and counts with the links.
+  const pairs = store.rowsOf(ISSUE_INTERACTIONS).filter((pair) => pair.columns._srih_issue_value === record.id || pair.columns._srih_interaction_value === record.id);
+  const links = [...personLinks, ...pairs];
   return { record, children: childrenOf(store, record.id), links, documentIds: linkedDocumentIdsOf(store, record.id, links) };
 }
 
@@ -162,16 +168,11 @@ function entryOf(context: OperationContext, plan: MovePlan, target: ScopeTarget)
   return {
     srih_accesslogentryid: randomUUID(), srih_requestid: target.requestId, srih_actinguser: context.userId,
     srih_action: "scope-change", srih_outcome: "allowed", srih_receipt: "action",
-    srih_recordtable: logicalNameOf(plan.record.entitySet), srih_recordids: plan.record.id, srih_recordcount: 1,
+    srih_recordtable: logicalNameOfEntitySet(plan.record.entitySet), srih_recordids: plan.record.id, srih_recordcount: 1,
     srih_oldscope: old.scope, srih_newscope: target.scope, srih_oldsensitivity: old.sensitivity, srih_newsensitivity: target.sensitivity,
     srih_childrenreset: plan.children.length, srih_linksreset: plan.links.length, srih_documentsheld: plan.documentIds.length,
     ...(target.detail === undefined ? {} : { srih_detail: target.detail }),
   };
-}
-
-/** The store's own table name of an entity set (`srih_positions` is `srih_position`), as the BFF writes it. */
-function logicalNameOf(entitySet: string): string {
-  return entitySet.endsWith("ies") ? `${entitySet.slice(0, -3)}y` : entitySet.slice(0, -1);
 }
 
 /** 503 when the entry or a held move could not be written; the message names which, so the BFF can tell the log apart. */
@@ -224,8 +225,20 @@ function suggestionAccessOf(store: RecordStore, suggestion: StoredRow): ColumnVa
   return accessColumnsOf(sharedScope(String(target.scope), String(person.scope)), stricterOf(String(target.sensitivity), String(person.sensitivity)));
 }
 
+/** RS-43: an issue-interaction row spans the scopes of its issue and its interaction and takes the stricter level. */
+function pairAccessOf(store: RecordStore, pair: StoredRow): ColumnValues {
+  const issueRow = store.find("srih_issues", String(pair.columns._srih_issue_value));
+  const interactionRow = store.find("srih_interactions", String(pair.columns._srih_interaction_value));
+  // A row whose other end is not in this run cannot be judged, so it keeps the values it has.
+  if (!issueRow || !interactionRow) return {};
+  const issue = accessOf(issueRow);
+  const interaction = accessOf(interactionRow);
+  return accessColumnsOf(sharedScope(String(issue.scope), String(interaction.scope)), stricterOf(String(issue.sensitivity), String(interaction.sensitivity)));
+}
+
 /** RS-03: a link spans the scopes of its person and its artefact and takes the stricter level of the two. */
 function linkAccessOf(store: RecordStore, link: StoredRow): ColumnValues {
+  if (link.entitySet === ISSUE_INTERACTIONS) return pairAccessOf(store, link);
   const personRow = store.find("contacts", String(link.columns._srih_person_value));
   const artefactRow = store.findById(String(link.columns._srih_artefact_value));
   // A link whose other end is not in this run cannot be judged, so it keeps the values it has.

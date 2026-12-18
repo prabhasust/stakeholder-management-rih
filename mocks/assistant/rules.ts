@@ -101,6 +101,9 @@ export function partsFor(question: AssistantQuestion, userId: string): Assistant
 }
 
 function maySee(user: SeededUser, source: AssistantSource): boolean {
+  // F-022 CR-F022-04 (the draft-audience rule): a Draft, an In review version and a never-approved position are for their audience alone, and a
+  // Discarded version has none. Whoever else may open the table is told nothing of them, as if the question were not known.
+  if (source.audience !== undefined && !source.audience.includes(user.hubUserId.toLowerCase())) return false;
   // A record's table decides whether a business role is needed (F-006 D5); a document has no table.
   const entitySet = source.table === undefined ? undefined : entitySetOf(source.table);
   return userMaySee(user, source.scope, source.sensitivity, entitySet);

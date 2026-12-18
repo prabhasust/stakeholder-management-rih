@@ -91,8 +91,10 @@ export function adminRoleOf(user: UserAccess | undefined): "hub_administrator" |
 }
 
 /** A failed reply in the shape of the connector results, with no retry and no time spent. */
-export function failure(operation: string, category: SharedErrorCategory, fieldName?: string): ConnectorFailureResult {
-  return { status: "failure", operation, error: { category, retryable: false, fieldName }, durationMilliseconds: 0, retryCount: 0 };
+export function failure(operation: string, category: SharedErrorCategory, fieldName?: string, reason?: string): ConnectorFailureResult {
+  // F-022: a `refused` failure carries its reason (here `change_in_progress`); the key is absent for every other failure.
+  const carried = category === "refused" && reason ? { reason } : {};
+  return { status: "failure", operation, error: { category, retryable: false, fieldName, ...carried }, durationMilliseconds: 0, retryCount: 0 };
 }
 
 /**

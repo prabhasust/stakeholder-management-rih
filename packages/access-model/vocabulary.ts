@@ -34,7 +34,10 @@ export type RefusalReason =
   | "no_role" | "action_not_allowed" | "own_draft" | "out_of_scope" | "below_clearance" | "not_found"
   | "hidden_field" | "settings_unusable" | "log_not_writable" | "scope_change_refused" | "self_grant_refused"
   // F-014 CR-F014-04: an internal person is owned by the directory; no role creates, edits or deletes one.
-  | "directory_owned";
+  | "directory_owned"
+  // F-022 CR-F022-01 D and E: an open version or a never-approved position outside the user's audience is missing to them (receipt
+  // `scope`, as `not_found`); a change while a version the user cannot see is open is a business refusal (receipt `action`).
+  | "draft_audience" | "change_in_progress";
 
 /**
  * What an access log entry records (FR-015, FR-016, FR-025, FR-030; `repair` is AM-16; `ai-query` is one question
@@ -57,6 +60,8 @@ const RECEIPT_OF_REASON: Record<RefusalReason, Receipt | undefined> = {
   scope_change_refused: "action",
   self_grant_refused: "action",
   directory_owned: "action",
+  change_in_progress: "action",
+  draft_audience: "scope",
   out_of_scope: "scope",
   below_clearance: "scope",
   not_found: "scope",

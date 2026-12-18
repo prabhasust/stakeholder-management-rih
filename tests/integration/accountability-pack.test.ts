@@ -12,9 +12,11 @@ import { layoutAccountability, type LaidCase } from "../../data/synthetic/accoun
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { withoutF022Changes } from "../support/f022-earlier-rows";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
-import { isF034Row, rowsWithoutF034 } from "../support/f034-admin-rows";
-import { hubUsers, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
+import { isF022AddedRow } from "../support/f022-added-rows";
+import { isF034Row } from "../support/f034-admin-rows";
+import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
  * The base F-026 was last merged with (chore/sdd-factory-setup at 9b0cd8284, the second parent of the merge before the
@@ -54,9 +56,12 @@ describe("TS-16 the accountability cases of the pack (FR-018)", () => {
   it("fr_018 the seed holds 138 issues, 108 commitments and 65 risks: the earlier ones and the 22 new", () => {
     // F-034, merged after F-026, adds one issue and one commitment of its own (data-model.md section 11, FR-033); they are
     // left out by id (tests/support/f034-admin-rows.ts), so the count is still the earlier rows and F-026's.
-    expect(rowsWithoutF034("srih_issues")).toHaveLength(EARLIER.srih_issues + 6);
-    expect(rowsWithoutF034("srih_commitments")).toHaveLength(EARLIER.srih_commitments + 10);
-    expect(rowsWithoutF034("srih_risks")).toHaveLength(EARLIER.srih_risks + 6);
+    // F-022, merged with the base after F-026, adds issues of its own (PACK-ISS-6nnnn); they are left out by id too
+    // (tests/support/f022-added-rows.ts, which lists only what F-022 adds).
+    const rowsWithoutLater = (entitySet: string) => recordsOf(entitySet).filter((record) => !isF034Row(record.itemId) && !isF022AddedRow(record.itemId));
+    expect(rowsWithoutLater("srih_issues")).toHaveLength(EARLIER.srih_issues + 6);
+    expect(rowsWithoutLater("srih_commitments")).toHaveLength(EARLIER.srih_commitments + 10);
+    expect(rowsWithoutLater("srih_risks")).toHaveLength(EARLIER.srih_risks + 6);
   });
 
   it("fr_018 each case is in the seed as the layout says: status, owner, scope, level and due date from T", () => {
@@ -133,7 +138,8 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // F-033, merged with the base after F-026, changes two values and nothing else (tests/support/f033-earlier-rows.ts:
     // CR-F033-06 E and CR-F033-01 D); both sides leave them out, as commitment-pack fr_032 does.
     const comparable = (form: Record<string, unknown> | undefined, earlierForm: Record<string, unknown>): string =>
-      withoutF027Marker(withoutF033Changes(form, earlierForm));
+      // F-022 changes the type and status of the six placeholder positions and nothing else (pr feedback 4, ruling 2).
+      withoutF027Marker(withoutF022Changes(withoutF033Changes(form, earlierForm)));
     const changed = before
       .filter((record) => comparable(now.get(record.itemId)?.mockSeedForm, record.mockSeedForm) !== comparable(record.mockSeedForm, record.mockSeedForm))
       .map((record) => record.itemId);
@@ -150,7 +156,7 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // and one interaction of its own (isActivityRow names them). They are left out too. F-034, merged after F-035, adds its
     // administration items (PACK-ADM-nnnn, FR-033) and changes no earlier row; its rows are left out by id as well.
     const added = recordsSeed().records
-      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isActivityRow(record) && !isF034Row(record.itemId))
+      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isActivityRow(record) && !isF034Row(record.itemId) && !isF022AddedRow(record.itemId))
       .map((record) => record.itemId);
     expect(new Set(added)).toEqual(newIds);
   });

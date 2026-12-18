@@ -81,7 +81,11 @@ export function lastContactByPerson(contact: ContactRows): Map<string, string | 
 /** The artefact tables a linked list shows, in the order they are read, with the fields each row needs. */
 const ARTEFACT_TABLES: ReadonlyArray<{ table: TableName; list: keyof ArtefactRows; fields: string[]; rowOf: (row: StoredRecord) => ArtefactRow }> = [
   { table: "commitment", list: "commitments", fields: ["title", "status", "dueDate"], rowOf: (row) => ({ id: row.id, title: text(row.title), status: text(row.status), date: dateOf(row.dueDate) }) },
-  { table: "issue", list: "issues", fields: ["title", "status", "modifiedOn"], rowOf: (row) => ({ id: row.id, title: text(row.title), status: text(row.status), date: dateOf(row.modifiedOn) }) },
+  // F-022 CR-F022-05: an issue row also gives its type and state of play, from the same read (no extra store call).
+  {
+    table: "issue", list: "issues", fields: ["title", "status", "modifiedOn", "issueType", "stateOfPlay"],
+    rowOf: (row) => ({ id: row.id, title: text(row.title), status: text(row.status), issueType: text(row.issueType), stateOfPlay: text(row.stateOfPlay), date: dateOf(row.modifiedOn) }),
+  },
   { table: "risk", list: "risks", fields: ["title", "status", "modifiedOn"], rowOf: (row) => ({ id: row.id, title: text(row.title), status: text(row.status), date: dateOf(row.modifiedOn) }) },
   {
     table: "document", list: "documents", fields: ["title", "documentType", "documentDate", "driveId", "driveItemId"],

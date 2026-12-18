@@ -14,7 +14,9 @@ export type SharedErrorCategory =
   // F-006: the hub's own access rules refused the call (a role, action, scope, sensitivity or field rule), as
   // distinct from the store's "forbidden"; and the access log could not be written, so the request is not served.
   | "not_allowed"
-  | "log_unavailable";
+  | "log_unavailable"
+  // F-022: a business rule refused the change (a 409 with a reason). It is a decision, not a fault, so it is never retried.
+  | "refused";
 
 /** The environment context used to choose a connector mode. */
 export type ConnectorEnvironment = "developer" | "simulation" | "sandbox" | "client";

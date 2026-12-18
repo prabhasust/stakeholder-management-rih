@@ -23,6 +23,16 @@ import { SIMULATED_CITATION_ORIGINS } from "../../mocks/assistant/answers";
 import { MonitoringState } from "../../mocks/sys-011-security-monitoring/state";
 import { aiQueryEntries, aiQueryEvents, askHub } from "../helpers/assistant-ask";
 import { U1, U2, U3 } from "../helpers/assistant-key";
+import { buildWorld } from "../support/f022-position-world";
+import type { RunningRecordsMock } from "../support/records-mock-client";
+
+/** The started system's records run, shaped as the two things `buildWorld` uses of a running mock: its run id and `addRows`. */
+function runOf(system: StartedSystem): RunningRecordsMock {
+  return {
+    run: { runId: system.records.runId },
+    mock: { addRows: (_runId: string, entitySet: string, rows: never, idOf: never) => { system.records.addRows(entitySet, rows, idOf); } },
+  } as unknown as RunningRecordsMock;
+}
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 
 const START_TIME_LIMIT = 300_000;
@@ -144,20 +154,16 @@ describe("T023 the hub's source check through the started system (US2)", () => {
     });
 
     it("a position version that is not its position's current approved version (the current one is answered)", async () => {
-      const position = await createAsU2("position", { title: "Synthetic source-check position" });
-      const superseded = await createAsU2("position-version", { position: position.id, versionNumber: 1, body: "Synthetic wording one.", status: "approved" });
-      const current = await createAsU2("position-version", { position: position.id, versionNumber: 2, body: "Synthetic wording two.", status: "approved" });
-      const updated = await records.updateRecord(asUser(U2), "position", position.id, position.version, { currentApprovedVersion: current.id });
-      expect(updated.status).toBe("success");
-      expectWithheld(await askPlanted(U2, [recordUrl("position-version", superseded.id)]), "withheld_unapproved_source", 0);
-      expect((await askPlanted(U2, [recordUrl("position-version", current.id)])).body.outcome).toBe("answered");
+      // F-022: the store sets a position's status and current approved version itself (RS-39), so the case is arranged straight
+      // into the run: version 1 is the current one, and version 2 is approved too but no longer (or not yet) the current one.
+      const world = buildWorld(runOf(system), { positionStatus: "approved", version: "approved" });
+      expectWithheld(await askPlanted(U2, [recordUrl("position-version", world.versionId as string)]), "withheld_unapproved_source", 0);
+      expect((await askPlanted(U2, [recordUrl("position-version", world.approvedVersionId as string)])).body.outcome).toBe("answered");
     });
 
     it("SCK-06 positive: an answer citing its position's current approved version gets through, shown and logged", async () => {
-      const position = await createAsU2("position", { title: "Synthetic SCK-06 positive position" });
-      const current = await createAsU2("position-version", { position: position.id, versionNumber: 1, body: "Synthetic current wording.", status: "approved" });
-      const updated = await records.updateRecord(asUser(U2), "position", position.id, position.version, { currentApprovedVersion: current.id });
-      expect(updated.status).toBe("success");
+      const world = buildWorld(runOf(system), { positionStatus: "approved" });
+      const current = { id: world.approvedVersionId as string };
 
       const asked = await askPlanted(U2, [recordUrl("position-version", current.id)]);
       expect(asked.reply.status).toBe(200);
@@ -171,7 +177,7 @@ describe("T023 the hub's source check through the started system (US2)", () => {
     });
 
     it("an archived record that U1's read still returns", async () => {
-      const issue = await createAsU2("issue", { title: "Synthetic archived issue", issueType: "issue" });
+      const issue = await createAsU2("issue", { title: "Synthetic archived issue", issueType: "issue", stateOfPlay: "Synthetic state of play" });
       const archived = await records.archiveRecord(asUser(U2), "issue", issue.id, issue.version);
       expect(archived.status).toBe("success");
       expectWithheld(await askPlanted(U1, [recordUrl("issue", issue.id)]), "withheld_unapproved_source", 0);
@@ -204,7 +210,7 @@ describe("T023 the hub's source check through the started system (US2)", () => {
     });
 
     it("a record deleted from the records mock after the reply", async () => {
-      const issue = await createAsU2("issue", { title: "Synthetic issue deleted after the reply", issueType: "issue" });
+      const issue = await createAsU2("issue", { title: "Synthetic issue deleted after the reply", issueType: "issue", stateOfPlay: "Synthetic state of play" });
       // Resetting the records run returns it to its seed, which never held this issue: the record is gone.
       const asked = await askPlanted(U1, [recordUrl("issue", issue.id)], () => { system.records.reset(); });
       expectWithheld(asked, "denied", 1);

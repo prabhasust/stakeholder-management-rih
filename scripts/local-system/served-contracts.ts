@@ -48,6 +48,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/024-documents-and-correspondence/contracts/document-bff.openapi.yaml", servedBy: "backend", feature: "F-024" },
   // F-026 T026 (CR-F026-04): the accountability view's three read doors (each answers 501 until its door task, T032, T042, T048).
   { path: "specs/026-accountability-view/contracts/accountability-bff.openapi.yaml", servedBy: "backend", feature: "F-026" },
+  // F-022 T064: the 25 doors of the issues and message library (issue and position doors, built in Phases 4 to 8 of its tasks).
+  { path: "specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml", servedBy: "backend", feature: "F-022" },
   // F-027: the dashboard, export, board pack and personal view doors.
   { path: "specs/027-dashboards-and-role-based/contracts/reports-bff.openapi.yaml", servedBy: "backend", feature: "F-027" },
   // F-015 T016 (CR-F015-04 D): the role lens doors (getRoleLensChoices built; the other two answer 501 until their tasks).
@@ -80,6 +82,7 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml", reason: "Vendor interface: the Dataverse Web API slice that the record store connector calls." },
   { path: "specs/006-access-model/contracts/record-store-access.openapi.yaml", reason: "Vendor interface: F-006's overlay on the Dataverse Web API slice, called by the connector." },
   { path: "specs/016-interaction-history/contracts/record-store-hidden-links.openapi.yaml", reason: "Vendor interface: F-016's overlay on the Dataverse Web API slice, called by the connector (CR-F016-09)." },
+  { path: "specs/022-issues-positions-and-message/contracts/record-store-f022.openapi.yaml", reason: "Vendor interface: F-022's overlay on the Dataverse Web API slice (the three position actions), called by the connector and copied by the records mock." },
   { path: "specs/007-document-store-connector/contracts/document-store-graph.openapi.yaml", reason: "Vendor interface: the Microsoft Graph slice that the document store connector calls." },
   { path: "specs/019-assistant-connector-and-ai/contracts/assistant-copilot-studio.openapi.yaml", reason: "Vendor interface: the Copilot Studio conversation slice that the assistant connector calls; the assistant mock copies it." },
   { path: "specs/008-audit-labels-security-monitoring/contracts/audit-labels-mock.openapi.yaml", reason: "Mock contract: stands in for the audit and labels service." },

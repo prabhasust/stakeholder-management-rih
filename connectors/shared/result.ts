@@ -22,6 +22,8 @@ export interface ConnectorError {
   fieldName?: string;
   /** The rule that refused the call, for example RS-01. */
   ruleId?: string;
+  /** F-022: why a `refused` call was refused, one of the store's refusal reasons; set only with `refused`. */
+  reason?: string;
 }
 
 export interface ConnectorSuccessResult<T> {
@@ -68,6 +70,7 @@ export function createFailureResult(input: {
   omittedFieldNames?: string[];
   fieldName?: string;
   ruleId?: string;
+  reason?: string;
 }): ConnectorFailureResult {
   return {
     status: "failure",
@@ -79,6 +82,8 @@ export function createFailureResult(input: {
       omittedFieldNames: input.omittedFieldNames,
       fieldName: input.fieldName,
       ruleId: input.ruleId,
+      // The key is left out unless a reason is carried, so every earlier failure keeps its exact shape.
+      ...(input.category === "refused" && input.reason ? { reason: input.reason } : {}),
     },
     durationMilliseconds: input.durationMilliseconds,
     retryCount: input.retryCount,

@@ -24,6 +24,15 @@ export interface HubBackend {
   send(token: string, call: HubCall, requestIdentifier: string): Promise<number>;
   /** The email or meeting a pack item id stands for in that user's mailbox or calendar. */
   sourceOf(itemId: string, address: string): { sourceType: "email" | "calendar-event"; reference: string } | undefined;
+  /** F-022: the position a step names and its open version as that user sees it now, with the row version the next write must send. */
+  positionTarget?(slug: string, token: string): Promise<PositionTarget | undefined>;
+}
+
+export interface PositionTarget {
+  positionId: string;
+  versionId: string;
+  ifMatch: string;
+  submissionNumber?: number;
 }
 
 export interface UserActionDefinition {
@@ -31,7 +40,23 @@ export interface UserActionDefinition {
   /** `intake`: sent to a target's engine intake as that user. `proxy`: a direct call as that user. */
   route: UserActionRoute;
   /** For an action that calls the hub: its requests, in order. */
-  hubCalls?: (step: ScenarioStep, hub: HubBackend, requestIdentifier: string) => HubCall[] | undefined;
+  hubCalls?: (step: ScenarioStep, hub: HubBackend, requestIdentifier: string, token: string) => HubCall[] | undefined | Promise<HubCall[] | undefined>;
+}
+
+/** One lifecycle change of the position's open version, sent with the row version the page last showed. */
+function positionChange(change: "submit" | "return" | "approve"): NonNullable<UserActionDefinition["hubCalls"]> {
+  return async (step, hub, requestIdentifier, token) => {
+    const target = await hub.positionTarget?.(String(step.service), token);
+    if (!target) return undefined;
+    // A return carries the comment; an approval carries the submission number the approver read; a submit carries nothing.
+    const body = change === "return" ? { comment: step.reason } : change === "approve" ? { submissionNumber: target.submissionNumber } : undefined;
+    return [{
+      method: "POST",
+      path: `/api/v1/positions/${target.positionId}/versions/${target.versionId}/${change}`,
+      body,
+      headers: { "idempotency-key": requestIdentifier, "if-match": target.ifMatch },
+    }];
+  };
 }
 
 function saveCalls(step: ScenarioStep, hub: HubBackend, requestIdentifier: string): HubCall[] | undefined {
@@ -52,6 +77,9 @@ const REGISTERED: readonly UserActionDefinition[] = [
   { name: "test-action", route: "intake" },
   { name: "save-to-hub", route: "proxy", hubCalls: saveCalls },
   { name: "capture-session-tick", route: "proxy", hubCalls: tickCalls },
+  { name: "submit-position-version", route: "proxy", hubCalls: positionChange("submit") },
+  { name: "return-position-version", route: "proxy", hubCalls: positionChange("return") },
+  { name: "approve-position-version", route: "proxy", hubCalls: positionChange("approve") },
 ];
 
 export function findUserAction(name: string | undefined): UserActionDefinition | undefined {
@@ -71,7 +99,7 @@ export async function playHubAction(step: ScenarioStep, requestIdentifier: strin
   if (!hub) return { outcome: "target-not-present", reason: "hub-not-running" };
   const token = await hub.tokenFor(String(step.user));
   if (!token) return { outcome: "target-error", reason: "no-token" };
-  const calls = findUserAction(step.action)?.hubCalls?.(step, hub, requestIdentifier);
+  const calls = await findUserAction(step.action)?.hubCalls?.(step, hub, requestIdentifier, token);
   if (!calls) return { outcome: "target-error", reason: "unknown-source" };
   for (const call of calls) {
     const status = await hub.send(token, call, requestIdentifier);
