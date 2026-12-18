@@ -307,3 +307,15 @@ How to read this round: `briefing-items.ts` (`briefingVolumeItemsOf`), `tests/su
 - `python3 governance/scripts/check_residency.py`: PASSED, 0 region problems, 12 unrecorded locations (warnings). `python3 governance/scripts/check_graph_scopes.py`: PASSED, 0 problems. These replace the "not run" above (they run without uv).
 - Ruling 2 stays open: every option (allow page, or drop the three overdue commitments) changes a rule or scope. Left for the coordinator.
 - G3 STALE (plan, data-model, quickstart, contract) and G4 STALE (tasks.md ticks) come from earlier rounds allowed edits; a person re-approves at G5.
+
+## PR feedback round 7: overdue commitments c1, c4, c5 (stopped, for the coordinator to rule)
+**Observed:** `npx vitest run tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` still fails 1 test (the guard on `framework-answer-key.json`: `/lists[1]/users[0..3]/visible[...]/page`). Nothing was changed in the data. The guard was not widened. The order of fixes in `pr-feedback-7.md` was tried in turn; each fails:
+
+- **List key:** `lists[1]` = `LIST-commitments`; users `SEED-USER-001`, `-002`, `-003`, `-004` (indexes 0 to 3; `-005` also sees c1 and c4).
+- **(a) Sort.** The rule is `defaultSort` `dueDate` ascending, then id ascending (`data/synthetic/framework-answer-key.ts:99`, `sortRows`). The only sortable columns are `title` and `dueDate`; no field sorts before the due date. Nothing to set.
+- **(b) Who sees them.** `commitment` is not an owner-only table (`ownerFieldOf` gives nothing), so an owner changes nothing. Scope: c1 and c4 are `network/general`, c5 is `retail-facing/sensitive`. `SEED-USER-004` holds both scopes and `restricted` clearance in both (`seeded-users.ts:39`), so it opens every row whatever scope or sensitivity is set; `SEED-USER-001` and `-002` hold `network` and `-003` holds `retail-facing`. The only scopes are `network`, `retail-facing`, `hub-wide` and the two together, so no scope hides c1, c4 or c5 from `-004` and still shows it to a briefing requester. Archiving would remove the rows from the briefing too.
+- **(c) Due date.** The answer key puts c1 (`30001`) in an overdue point for BRF-PERSON-01 (6 cases) and c5 (`30005`) for BRF-GENERAL-01 (4 cases); both are needed. c4 (`30004`) appears in no overdue point, so it could move after T, but c1 and c5 still sort ahead of earlier rows (T is 2026-12-01 and the latest earlier due date is 2027-01-25, so a due date before T always sorts among earlier rows), so the guard still fails for `-001`, `-002`, `-004`, and `-003` for c5. Moving c4 alone does not fix it, and I did not move it.
+
+**Options for the coordinator (not taken here):** (1) move c1 and c5 after T and drop Story 1 step 5 / FS-COM-03 for BRF-PERSON-01 and BRF-GENERAL-01; (2) change the answer-key anchor T to after 2027-01-25 (changes every briefing key); (3) allow `page` in the guard (refused by ruling 2 of `pr-feedback-6.md`).
+
+**Other items done:** `test-results/` has no change in `git status` (nothing to restore). The G5 pack is tidied (round 5 block removed, one status block, sweep table).
