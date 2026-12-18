@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/notification-settings",
+  "title": "F-032 notification settings: the JSON text held in srih_setting.value for the new keys of data-model section 6",
+  "description": "Added to F-034's settings catalogue (packages/settings-catalogue/definitions/notifications.ts) by CR-F032-07, changed through F-034's changeSetting (audited with old and new value). Reused, not redefined: notification.default.<kind> (F-034), risks.escalationContacts.<level> (F-023), commitment.reminders (F-021). Each value is checked on save; a value that cannot be read at run time fails closed as stated per key (constitution P7). Every value is under the 4,000-character setting limit.",
+  "$defs": {
+    "time": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+    "reminderTimes": {
+      "description": "Key notification.reminderTimes. Canberra time per step (FR-016, P-07). Default each 09:00. Unreadable: the built-in 09:00 for each step. A reminder whose kind is null (commitment above general) uses the earliest step time (research R-05).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dueInDays", "dueTomorrow", "dueToday", "overdue"],
+      "properties": {
+        "dueInDays": { "$ref": "#/$defs/time" },
+        "dueTomorrow": { "$ref": "#/$defs/time" },
+        "dueToday": { "$ref": "#/$defs/time" },
+        "overdue": { "$ref": "#/$defs/time" }
+      },
+      "default": { "dueInDays": "09:00", "dueTomorrow": "09:00", "dueToday": "09:00", "overdue": "09:00" }
+    },
+    "ringFencedScopes": {
+      "description": "Key notification.ringFencedScopes. Scopes whose records get an in-hub entry only and no Teams message (FR-010, A-07). Default ['retail-facing'] is a Proposal for the compliance owner (OI-F032-RESTRICTED). Unreadable: every scope is treated as ring-fenced.",
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 20,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,49}$" },
+      "default": ["retail-facing"]
+    },
+    "wording": {
+      "description": "Key notification.wording.<kind>, kind one of commitment-reminder, position-submitted, position-approved, position-returned, risk-escalated, owner-changed. In-hub text only, built of approved placeholders separated by single spaces; any other text is refused on save (FR-013). Teams text is never taken from it (fixed kind words). Unreadable: the built-in template for the kind.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^\\{(whatHappened|recordKind|date|title)\\}( \\{(whatHappened|recordKind|date|title)\\})*$",
+      "default": "{whatHappened} {recordKind} {date}"
+    },
+    "listRetentionDays": {
+      "description": "Key notification.listRetentionDays. How many days the in-hub list shows (P-01; Proposal 30, the F-035 feed window; the compliance owner confirms). Unreadable: 1.",
+      "type": "integer", "minimum": 1, "maximum": 90, "default": 30
+    },
+    "countReadLimit": {
+      "description": "Key notification.countReadLimit. Most unread rows read for the count and for mark-all-read. Unreadable: 1.",
+      "type": "integer", "minimum": 1, "maximum": 200, "default": 200
+    }
+  }
+}

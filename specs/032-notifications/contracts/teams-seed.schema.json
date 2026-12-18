@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/teams-seed",
+  "title": "Teams seed (sys-003) - a profile of F-003's mock-seed schema for the Teams mock (F-032, data-model section 8)",
+  "description": "Every record also satisfies specs/003-synthetic-data-pack-and/contracts/mock-seed.schema.json (allOf). Field names are F-003's: responsiblePersonId is the spec's 'responsible person', permittedViewers is 'who may see it', dateOffset is the offset from T in minutes, mockSeedForm is the seed form, simulatedMarking with the file-level marker is the SIMULATED DATA mark. The F-032 fields (itemKind, contentType, recipient) sit inside mockSeedForm, which F-003 leaves open, so the profile adds no column to F-003's record. realInterfaceForm of an activity notification is the ActivityNotification body of contracts/teams-activity-graph.openapi.yaml. Every item is at or below general (FR-035, SYS-003 data_classes).",
+  "allOf": [ { "$ref": "../../003-synthetic-data-pack-and/contracts/mock-seed.schema.json" } ],
+  "type": "object",
+  "required": ["marker", "packId", "packVersion", "seedName", "targetSysId", "targetConId", "records"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "seedName": { "const": "sys-003" },
+    "targetSysId": { "const": "SYS-003" },
+    "targetConId": { "const": "CON-04" },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/teamsItem" }
+    }
+  },
+  "$defs": {
+    "scope": { "enum": ["network", "retail-facing"] },
+    "sensitivity": { "const": "general" },
+    "userId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "A seeded hub user id from data/synthetic/generated/seeded-hub-users.json; never a mock persona (Story 8 scenario 9)" },
+    "kindWords": { "enum": ["Commitment reminder", "Position waiting for approval", "Position approved", "Position returned", "Risk escalation", "Relationship owner changed"] },
+    "activityNotification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["topic", "activityType", "previewText", "templateParameters"],
+      "properties": {
+        "topic": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "value", "webUrl"],
+          "properties": {
+            "source": { "const": "text" },
+            "value": { "const": "SRIH notifications" },
+            "webUrl": { "type": "string", "maxLength": 2048, "pattern": "^https://" }
+          }
+        },
+        "activityType": { "const": "srihNotification" },
+        "previewText": { "type": "object", "additionalProperties": false, "required": ["content"], "properties": { "content": { "$ref": "#/$defs/kindWords" } } },
+        "templateParameters": {
+          "type": "array", "minItems": 1, "maxItems": 1,
+          "items": { "type": "object", "additionalProperties": false, "required": ["name", "value"], "properties": { "name": { "const": "kind" }, "value": { "$ref": "#/$defs/kindWords" } } }
+        }
+      }
+    },
+    "teamsItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "scope", "sensitivity", "responsiblePersonId", "permittedViewers", "dateOffset", "realInterfaceForm", "mockSeedForm", "rebasingRuleId", "simulatedMarking", "dataClass"],
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "scope": { "$ref": "#/$defs/scope" },
+        "sensitivity": { "$ref": "#/$defs/sensitivity" },
+        "responsiblePersonId": { "$ref": "#/$defs/userId" },
+        "permittedViewers": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/$defs/userId" } },
+        "dateOffset": { "type": "integer", "description": "Minutes from T (SYN-SEED-03, SYN-TIM-01)" },
+        "realInterfaceForm": { "type": "object" },
+        "mockSeedForm": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["itemKind", "contentType", "recipient"],
+          "properties": {
+            "itemKind": { "enum": ["activity-notification", "meeting", "plant", "fault-fixture"] },
+            "contentType": { "enum": [5, 6, 28] },
+            "recipient": { "anyOf": [ { "$ref": "#/$defs/userId" }, { "type": "null" } ], "description": "The recipient of a notification or plant; null for a meeting" },
+            "notificationKind": { "enum": ["commitment-reminder", "position-submitted", "position-approved", "position-returned", "risk-escalated", "owner-changed", "capture-waiting"] },
+            "matchesPackRecord": { "type": "string", "minLength": 1, "maxLength": 100, "description": "The pack item (commitment, position, risk, stakeholder or capture items) the notification matches (FR-034)" },
+            "meeting": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["host", "transcript"],
+              "properties": {
+                "host": { "enum": ["government", "client"] },
+                "transcript": { "type": "string", "maxLength": 4000 }
+              }
+            },
+            "fault": { "enum": ["duplicate", "malformed"] }
+          }
+        },
+        "rebasingRuleId": { "type": "string", "minLength": 1 },
+        "simulatedMarking": { "const": true },
+        "dataClass": { "const": "general" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mockSeedForm": { "properties": { "itemKind": { "const": "activity-notification" } } } } },
+          "then": { "properties": { "realInterfaceForm": { "$ref": "#/$defs/activityNotification" }, "mockSeedForm": { "required": ["notificationKind", "matchesPackRecord"] } } }
+        },
+        {
+          "if": { "properties": { "mockSeedForm": { "properties": { "itemKind": { "const": "meeting" } } } } },
+          "then": { "properties": { "mockSeedForm": { "required": ["meeting"], "properties": { "contentType": { "enum": [5, 6] } } } } }
+        },
+        {
+          "if": { "properties": { "mockSeedForm": { "properties": { "itemKind": { "const": "fault-fixture" } } } } },
+          "then": { "properties": { "mockSeedForm": { "required": ["fault"] } } }
+        }
+      ]
+    }
+  }
+}

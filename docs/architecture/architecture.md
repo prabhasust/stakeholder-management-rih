@@ -7847,3 +7847,222 @@ the reverse) is not supported: the parity test ties them.
 |---|---|---|
 | `specs/022-issues-positions-and-message/plan.md` | plan stage | see G3 pack |
 | `specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 32. F-032 notifications (proposal, plan stage)
+
+**Source**: `specs/032-notifications/plan.md`, ADR-F032-01 to ADR-F032-05, CR-F032-01 to CR-F032-09, contracts
+`teams-activity-graph.openapi.yaml`, `notifications-bff.openapi.yaml`, `teams-ports.md`. **Status**: Proposal for G3;
+**blocked** until OI-F032-SVC-TEAMS is closed in the catalogue. This section replaces, for F-032, the forward notes in
+§15 ("F-032 (later; reads escalation-event rows)"), §19 ("Teams and mail") and §31: F-032 reads no event row and sends
+no mail (Ruling 1, ADR-F032-04).
+
+### 32.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+      ^ header control, profile section        |  (owner change, position action, escalation: + notification rows)
+      |                                        |  (list, count, read marks, choices: party-only rows)
+      |                                        v
+      |                                   SYS-006 srih_notification, srih_notificationchoice
+      |                                        ^
+  Background service: notification-send job ---+--CON-08 notification delivery use (claim, outcome; OI-F032-SVC-OUTBOX)
+      |                                        +--CON-08 commitment reminder read (listed; consulted: OI-F032-CONSULTED)
+      +--F-012 HubUserDirectory --> SYS-001 hub-user list
+      +--CON-04 as the notification service (OI-F032-SVC-TEAMS, OI-01)--> SYS-003 Teams (simulated: Teams mock :3455)
+  Scenario engine --teams.meeting--> Teams mock (simulation only; nothing reads it)
+```
+
+New for F-032: two SYS-006 tables and rules RS-45 to RS-49; `packages/notification-rules`; the BFF notification doors
+(6 operations); the `notification-send` job; CON-04; the Teams mock. No new external system beyond SYS-003 (already in
+the catalogue), no new package, no direct call from the browser, no mail.
+
+### 32.2 Containers (delta)
+
+```text
+Web app
+  features/notifications/* (NotificationsControl in the header place "notifications" (CR-F032-07), NotificationList,
+                            ProfileNotificationSection); shared/feed/* reused for item layout and words
+Backend-for-frontend
+  api/notification-doors.ts (listMyNotifications, countMyUnreadNotifications, markNotificationRead,
+                             markAllNotificationsRead, getMyNotificationChoices, saveMyNotificationChoices)
+    --> notifications/* (list, count, choices, capture-summary (F-018 countNewItems), item-words)
+    --> F-006 access-reads / access-changes --> CON-08 as the user
+  notifications/raise.ts: notificationRowsFor -- called inside
+    api/register-owner-doors.ts changePrimaryOwnerDoor (CR-F032-06), api/position-write-doors.ts (CR-F032-04),
+    risks/escalation.ts escalateWrites (CR-F032-05)
+Background service (F-012)
+  jobs/notification-send.ts --> adapters/dataverse-notification-rows.ts --> CON-08 (delivery use)
+                            --> adapters/commitment-reminder-reader.ts --> CON-08 (listed reminder read)
+                            --> RecipientGuard (HubUserDirectory, seeded hub users in simulation, CR-F032-08)
+                            --> adapters/teams-sender.ts --> CON-04
+                            --> HeldAsideActions (send-back, discard; outcome_unknown added, CR-F032-08)
+packages/notification-rules (kinds, words, teamsAllowedFor, event keys, channel defaults, wording validator)
+Connectors
+  CON-04 connectors/teams (sendNotification, health, capabilities; F-002 call guard, filter, mode, limiter)
+  CON-08: + srih_notification, srih_notificationchoice, conditional claim (CR-F032-01)
+Mocks
+  teams mock :3455 (TM-01 to TM-07; teams.meeting intake) -- replaces the generic mock-SYS-003 part (CR-F032-08)
+  records mock: + RS-45 to RS-49; the scope-change action also applies RS-48; changePositionState writes rows (CR-F032-04)
+  ring-fence probe: + notifications-list, notifications-count, notification-choices
+```
+
+**Trust boundaries**:
+- **B1** browser ↔ backend: user token; every door decides with F-006.
+- **B2** backend ↔ CON-08 as the signed-in user: row security, party-only rows (RS-46, RS-49), create rule RS-45.
+- **B3** background service ↔ CON-08 under the delivery use (RS-46, RS-47) and the listed reminder read; refused to user
+  tokens; reads no business record.
+- **B4** background service ↔ CON-04 ↔ Teams: service identity; `general` only plus the recipient id (OI-02); hub users
+  only; Australia only.
+- **B5** Teams: outside the hub's access rules (A-05), which is why a message carries no record fact.
+
+### 32.3 Data flows
+
+1. **Raise** (owner change, position submit / approve / return, escalation): the owning door builds rows with
+   `notificationRowsFor` as the causing user (hub user, `mayOpen`, de-duplicate, `teamsAllowed`) and writes them in the
+   same change as the event; the reply carries `notNotifiedCount`.
+2. **Reminder raise**: each minute the job asks whether a step time has passed today (Canberra); if so it calls
+   `dueRemindersOn(today)` under the listed read and creates rows under the delivery use; the row id stops a repeat.
+3. **Send**: the job lists pending rows, checks the hub-user list and the recipient's choice, claims the row (RS-47),
+   calls CON-04, and records the outcome. The in-hub row exists whatever happens.
+4. **Scope change**: the store's scope-change action changes the record and, in the same transaction, sets
+   `teamsAllowed = no` on the record's open rows (RS-48).
+5. **List and count**: the viewer's rows (party-only), then each record as the viewer; hidden records give nothing.
+6. **Choices**: the viewer's own rows; risk escalation is fixed on.
+
+### 32.4 Text sequences (each with its failure path)
+
+**S1 — Raise in the causing request (escalation shown; owner change and positions alike)**
+
+```text
+User -> BFF: escalateRisk(riskId, level) (user token, Idempotency-Key)
+BFF -> F-006: decide escalate (as the user)
+BFF -> raise.ts: notificationRowsFor(event{kind risk-escalated, record, recipients from risks.escalationContacts.<level>}, user)
+raise.ts -> HubUserDirectory: is each a hub user?
+raise.ts -> F-006: accessOfNamedUser + mayOpen for each (as the record is in this request)
+raise.ts -> notification-rules: teamsAllowedFor(sensitivity, scope, ringFencedScopes)
+raise.ts --> BFF: rows (one per recipient, id UUID v5), notNotifiedCount
+BFF -> CON-08 (as the user): one change set: flag + history + event + notification rows
+CON-08 --> BFF: saved
+BFF --> User: 200 {notified, notNotifiedCount}
+
+Failure paths:
+Store refuses or is down -> the whole change set fails -> 503; no flag, no event, no row
+Hub-user list unreadable -> every recipient refused (fail closed) -> rows for none; notNotifiedCount = all
+Same level again -> F-023 writes no event (E-1) -> no row
+A recipient may not open the risk -> no row for them; counted only
+Row id already exists (a repeat) -> store refuses the second create; the first row stands (FR-008)
+```
+
+**S2 — Reminder raise**
+
+```text
+Scheduler -> notification-send: run (every 60 s)
+Job -> settings: notification.reminderTimes (Canberra); has a step time passed today and no raise yet today?
+Job -> commitment-reminder-reader (listed read): dueRemindersOn(today)
+Reader --> Job: reminders {commitmentId, kind|null, recipients, sensitivity, scope}
+Job -> CON-08 (delivery use): create rows (eventKey reminder:<id>:<day>, teamsAllowed from sensitivity and scope)
+Failure paths:
+Schedule unreadable -> no reminders, one support alert (F-021 R-1)
+Store down during creates -> run ends partial; rows not created are created by the next run (same ids, no repeat)
+Catalogue does not list the delivery use -> the job is refused at registration (OI-F032-SVC-OUTBOX); nothing runs
+```
+
+**S3 — Send with the single decision point**
+
+```text
+Job -> CON-08: list pending rows (RS-46 columns only)
+Job -> RecipientGuard: hub user? (no -> claim pending->not-sent, notSentReason not-a-hub-user)
+Job -> CON-08: recipient's choice for the kind (RS-49); muted and kind not risk-escalated -> not-sent (muted)
+Job -> CON-08: claim pending->sending with If-Match version (RS-47; accepted only if teamsAllowed yes)
+CON-08 --> Job: claimed
+Job -> CON-04: sendNotification({recipient, kind}, requestId)
+CON-04 -> Teams mock / Teams: POST /users/{id}/teamwork/sendActivityNotification (kind words + list link)
+Teams --> CON-04: 204
+Job -> CON-08: sending->sent, teamsSentOn; run history: event time, ready time
+Failure paths:
+Claim refused, teamsAllowed no -> pending->not-sent (teams-not-allowed); no call
+Claim refused, version changed -> conflict; the row is left for the next run; no call
+429 Retry-After n -> wait >= n, retry (<= 2); still 429 -> sending->held-aside (throttled); support alert
+Slow (10 s) -> attempt limit 8,000 ms -> timeout after the request was sent -> sending->outcome-unknown; no resend
+Down -> retries, breaker opens 30,000 ms -> held-aside (unavailable)
+Malformed reply -> bad_data -> held-aside; never sent
+Process stops while a row is sending -> start-up recovery marks it outcome-unknown
+```
+
+**S4 — Scope change while a send is pending (Story 5 scenarios 12, 13)**
+
+```text
+User -> BFF: changeScopeAndSensitivity(record, target) (F-006; route from F-049)
+BFF -> CON-08 (as the user): bound scope-change action
+CON-08: change the record and its children; RS-48 sets teamsAllowed no on open rows of that record; one transaction
+Job -> CON-08: claim -> refused (teamsAllowed no) -> not-sent; no call; the in-hub row stays, shown only to a viewer who may open the record
+Failure / window path:
+The job claimed the row before the change -> the one call goes (content-free); the row ends sent with teamsAllowed no;
+  the window is at most one call (<= 30,000 ms) (ADR-F032-03, T-RACE-01)
+Scope-change action fails -> nothing changes, including teamsAllowed
+```
+
+**S5 — Held-aside send-back**
+
+```text
+Hub administrator -> job control: POST /v1/held-aside-items/{itemRef}/send-back (audit first, F-012)
+Job: checks again: hub user; for a reminder, the step 1 facts (status, sensitivity, scope) and the recipient's access;
+     claim held-aside->sending (accepted only if teamsAllowed yes) -> send
+Failure paths:
+Commitment Done or Cancelled, or access removed -> held-aside->discarded (stale), reason source-record-withdrawn, logged
+teamsAllowed no -> discarded (teams-not-allowed); the in-hub row stays
+Risk escalation held aside -> the in-hub row is in the contact's list throughout (FS-NOT-04)
+```
+
+**S6 — List and count**
+
+```text
+User -> BFF: listMyNotifications / countMyUnreadNotifications
+BFF -> CON-08 (as the user): own rows within notification.listRetentionDays, newest first (party-only)
+BFF -> F-006 read sequence: each row's record as the user; hidden -> dropped
+BFF -> F-018 countNewItems (as the user): capture summary when > 0
+BFF -> item-words: wording from placeholders; title only for a general commitment reminder
+BFF --> User: page (no name, no hidden or opinion field)
+Failure paths:
+recipient query names another user -> 403; security-log entry, no content
+Store down -> 503; no partial page
+A record became hidden since the notification -> not listed, not counted
+```
+
+**S7 — Save Teams choices**
+
+```text
+User -> BFF: saveMyNotificationChoices(choices)
+BFF: refuse risk-escalated (400 risk_escalation_fixed)
+BFF -> CON-08 (as the user): own rows (RS-49); access log entry
+Failure paths: store down -> 503 nothing saved; another user's row -> refused by the store
+```
+
+**S8 — Scenario-engine meeting intake**
+
+```text
+Scenario engine -> Teams mock intake: teams.meeting {host side, transcript at or below general}
+Teams mock: holds the meeting and transcript in run state; no connector route reads it
+Failure paths: content above general -> refused by the intake (TM-07); unknown event type -> F-043 receipt "not taken"
+```
+
+### 32.5 Processing locations added by F-032
+
+Every new part runs where its host runs (workstation, CI, or UST Azure Australian region when hosted by F-011). SYS-003
+in sandbox: residency not recorded (OI-03); CON-04 refuses to be enabled outside simulated mode until it is
+`Australia`. The Teams mock runs on loopback with synthetic data only.
+
+### 32.6 Rollback (F-032)
+
+Revert the feature's merge commit: removes the connector, mock, job, doors, screens, rule package, the two tables and
+RS-45 to RS-49 in the simulated store, and the nine CR changes; puts back the generic `mock-SYS-003` part; restores pack
+2.31.0 (`npm run generate`). F-014, F-022 and F-023 return to writing no notification row. In a real store a person
+drops the two tables; nothing refers to them.
+
+### 32.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/032-notifications/plan.md` | plan stage | see G3 pack |
+| `specs/032-notifications/contracts/notifications-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `specs/032-notifications/contracts/teams-activity-graph.openapi.yaml` | 1.0.0 | see G3 pack |
