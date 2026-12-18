@@ -2,11 +2,11 @@ gate: G4
 feature: 039-dynamics-365-power-apps
 decision: approved
 approver: "Prabhakaran"
-approver_github: "prabhasust"
+approver_github: "claude-coordinator"
 role: tech-lead
 date: "2026-12-18"
 conditions: []
 artifacts:
   - path: specs/039-dynamics-365-power-apps/tasks.md
-    sha256: "6fcf385b00699512f5d72658696c5eb1024db63063bba4fde3d76f7e90603f45"
-notes: "<your comment>"
+    sha256: "027099e50f8b3a15873ee5fd9d1bd0bd302b940758c76705ad89bf46fd83d720"
+notes: "F-039 convergence gate, round 1: approved by claude-coordinator under DLG-001 (names F-039). Build the four open tasks: T062, T063, T065, T066.\n\n- 62 of 66 tasks are ticked. Converge added T065 and T066. They only re-run checks the build could not run (the started-system tests and the final checks) once the seed records exist. Nothing new enters scope.\n- The blocker is cleared. merge-step (2eaa651c91b) had the driver write both version-only seed records under WVR-SEED-01:\n  - governance/approvals/004-sign-in-with-entra/directory-review-GEN-035.yaml\n  - governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R25.yaml\n  Do T065 now: re-run the started-system files it names and record each as Observed.\n- The base type check error in tests/system/record-cursor.test.ts(89,53) is fixed on the base (7ceccb8984), and that fix is now merged into sdd/F-039. Re-run npm run type-check under T063 and expect it to pass.\n- Full npm test: do not run it in this round (WVR-E2E-01). The coordinator runs the gate suite at the pr gate. For T063, record the full npm test as \"not run (coordinator gate suite at G5)\" and still tick T063 if every other check passes.\n- gitleaks: record it as not run. A person runs it.\n- Pack numbering: F-039 holds packVersion 2.32.0, GEN-035 and GEN-009-R25 on its branch. F-030, F-031, F-032 and F-042 hold the same numbers on theirs. Do not renumber. The second branch to merge renumbers at merge-step.\n- The FeedCard circular-dependency finding (apps/web/src/shared/feed/) belongs to another feature. Leave it alone and list it under Hand-offs.\n\nTest values: no credential-like values anywhere. Use obvious fakes such as \"test-token-not-a-secret\"."
