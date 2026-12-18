@@ -144,7 +144,11 @@ probe executions (the owner's to read in the Cloud Run console). Phase 2 may sta
 - [x] T054 [FR-54, NFR-13] Write the Azure adapter notes: how `ObjectStore`, `JobRunner` and `EventBus` map to Azure Blob Storage (leases and conditional writes), Container Apps jobs (manual trigger with overrides) and Event Grid; what stays the same. No code. — `tools/sdd-cloud/docs/azure-adapter.md` — verified by: every interface method has a named Azure counterpart or a stated gap
 - [x] T055 [FR-07] Optional, off by default: a Cloud Build trigger behind `enable_build_trigger` (tests first). — `terraform/build.tf`, `terraform/tests/phase5.tftest.hcl` — verified by: `terraform test` with the variable on and off
 - [x] T056 [NFR-02] Optional, off by default and only if the owner asks: an egress allow list behind a variable (tests first). — `terraform/network.tf`, `terraform/tests/phase5.tftest.hcl` — verified by: `terraform test`
-- [ ] T057 [NFR-15] Write the runbook: set up, add and rotate secret values, build the image, break a lease, recover a failed run, restore an object from a bucket version, tear down. — `tools/sdd-cloud/docs/runbook.md` — verified by: the owner follows it once on the probe clone
+- [ ] T057 [NFR-15] Write the runbook: set up, add and rotate secret values, build the image, break a lease, recover a failed run, restore an object from a bucket version, tear down. — `tools/sdd-cloud/docs/runbook.md` — verified by: ~~the owner follows it once on the probe clone~~ **changed by the owner, 18 Dec 2026 ("Yes, close it that way"):** a probe run on the shared bucket would point the live nightly at the probe's base (the fault fixed in T114). Instead:
+  - **already followed for real:** sections 1 (8 Dec), 3 (18 Dec), 5's release step (18 Dec, correctly refused) and 8 (8 Dec);
+  - **to follow:** section 6 on a scratch object under `runbook-check/`;
+  - **to read:** sections 2, 4 and 7, whose steps would change the live setup;
+  - **the probe run moves to T134,** under the sample repository's own prefix.
 - [ ] T058 [SC-06, SC-07, SC-08] **(owner)** Final checks: `terraform plan -detailed-exitcode` returns 0 after apply; gitleaks finds nothing in the Terraform state, the image and a sample of run outputs; the T013 residency check passes. — `tools/sdd-cloud/docs/phase5-evidence.md` — verified by: the three results recorded
 
 ## Parallel code gates, part A (T075 to T080)
@@ -270,7 +274,7 @@ The owner approved the spec (G2) and the plan (G3) on 18 Dec 2026. Each task is 
 - [ ] T131 [FR-70] Terraform: a lifecycle rule deletes `state/` objects after `run_retention_days`, and a check that the coordinator can read `state/` and `base/` and write leases and queue entries. — `terraform/storage.tf`, `terraform/tests/` — verified by: `terraform test`
 - [ ] T132 [NFR-15] The runbook gains intake, `land`, automatic starts, retries and `pull --at-pr-gate`, and the README its commands. — `docs/runbook.md`, `README.md` — verified by: the owner follows them in T134
 - [ ] T133 [SC-11 to SC-14] P10, simulated: the whole flow on the sample repository with the folder store and the stub Claude, as one test: intake, G0 and the drafts committed by a stand-in for the owner, C-0, the first wave to its pr gates, `land`, replanning. It counts the human acts. — `tests/test_phase6_end_to_end.py` — verified by: the test
-- [ ] T134 [SC-11] **(owner)** The real end-to-end run: a synthetic intent file on the sample repository, under its own prefix (T113), on the real bucket. Every human act and every stop is recorded. — `docs/phase6-evidence.md` — verified by: SC-11 to SC-14 met, recorded by the owner. **STOP for owner review.**
+- [ ] T134 [SC-11] **(owner)** The real end-to-end run: a synthetic intent file on the sample repository, under its own prefix (T113), on the real bucket. Every human act and every stop is recorded. It also follows runbook section 4 (break a lease) there, the part of T057's probe run moved here on 18 Dec 2026. — `docs/phase6-evidence.md` — verified by: SC-11 to SC-14 met, recorded by the owner. **STOP for owner review.**
 
 | Requirement | Tasks |
 |---|---|
