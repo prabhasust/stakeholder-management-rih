@@ -78,7 +78,7 @@ Playwright, `--config tests/e2e/playwright.config.ts`: `data-quality-page` 9 pas
 - OI-F031-DEC01 (owner): notices not built, DEC-F031-01 option A.
 - For the person at G5: the T139 lens reading (F-015 FR-004): `listDataQualityItems` keeps the issues and positions that hold the role on a link and leaves people and organisations unfiltered; I found no text that says it outright (**ASSUMPTION**). Fail-first is not shown for T007, T008, T043 to T047, T061 and T139 (the code was built before its test file; see "Order of work").
 - For the security reviewer at merge: the CR-F031-03 diff (the data steward may approve a verified record for recertify; `confirmStakeholderDoor` and `registerActionsOf` ask `facts.verified === false`).
-- `RS-46` is on the T-MCK-03 list in `tests/unit/records-mock-rules.test.ts`; F-022 uses RS-45 to RS-44 (not yet on this base), so the merge step may renumber it.
+- `RS-46` is on the T-MCK-03 list in `tests/unit/records-mock-rules.test.ts`; F-022 holds RS-38 to RS-44 (on the base since the 18 Dec merge), so the merge step may renumber it.
 - `tests/e2e/shell-frame.spec.ts` "opening an allowed item's address" expects `/interactions` to be a placeholder but an earlier feature built it; F-031 does not touch it (**Inferred** from the diff).
 
 ## Earlier-test edits (the named list and F-031's own facts only)
@@ -87,7 +87,7 @@ Playwright, `--config tests/e2e/playwright.config.ts`: `data-quality-page` 9 pas
 
 ## Other features' files and tests changed (re-approval list for the code gate)
 
-- Contracts and schemas: F-005 record store contract 1.7.0 and `records-seed.schema.json` (CR-F031-02), F-006 `access-answer-key.schema.json` (qualifier `recertify`, CR-F031-03), F-009's three `packVersion` pins and change-record counts, F-034 `admin-bff.openapi.yaml` and `setting-definition.schema.json` (`SettingLimits.allowed`, CR-F031-07).
+- Contracts and schemas: F-005 record store contract 1.8.0 (after F-022's 1.7.0, base merge 18 Dec) and `records-seed.schema.json` (CR-F031-02), F-006 `access-answer-key.schema.json` (qualifier `recertify`, CR-F031-03), F-009's three `packVersion` pins and change-record counts, F-034 `admin-bff.openapi.yaml` and `setting-definition.schema.json` (`SettingLimits.allowed`, CR-F031-07).
 - Code: `services/bff/src/access/access-reads.ts` (new `artefactsReadAgainAsTheUser` option), `register/register-facts.ts` (`contactOf` `datesOnly`), `register/stakeholder-cards.ts` (`rollUpsOf` `unitsInOneRead`, exported), `packages/access-model` (`recertify`), `mocks/record-store` (`RS-46`, role-rights copy), `scripts/list-routes.ts`. Defaults are unchanged, so every other caller reads as before.
 - Tests: T140 list: `tests/system/door-inventory.test.ts`, `activity-no-digest.test.ts`, `role-lens-coverage.test.ts` and `tests/unit/shell/navigation-catalogue.test.ts` (each takes in the nine doors, the digest page and the menu entries); `tests/e2e/global-setup.ts` (syncs people for named data-quality specs; kept beside the base's activity-spec sync).
 

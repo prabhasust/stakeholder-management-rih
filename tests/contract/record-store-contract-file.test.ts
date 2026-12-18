@@ -33,7 +33,7 @@ describe("T-CTR-01 one contract file for the connector and the mock", () => {
 
   it("reads the file the plan names, not a copy", () => {
     expect(RECORD_STORE_CONTRACT_PATH).toBe("specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml");
-    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.7.0");
+    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.8.0");
   });
 
   it("ADR-002: srih_document declares srih_driveid, the drive half of a document's identity", () => {
