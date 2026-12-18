@@ -4,7 +4,9 @@ Written by the implementer. `tasks.md` is changed only by ticking boxes; everyth
 
 ## How to read this change
 
-**Partial: T001 to T028 and T129 to T134 are done (34 of 134).** Phases 1 and 2 (rule package, settings, the two tables with RS-45 to RS-49, the RS-48 hook, the enum and the raise builder) are complete. Phase 3 onward (Teams mock and pack, connector, job, doors, screens, polish) is not started. The final note (T120) is not written, because most of the feature is not built.
+**Partial: T001 to T028, T129 to T134 and T135 to T138 are done, plus the pack work of T029, T030, T031, T036, T037 and T038 (see "Pack version 2.32.0" below). Of the 138 tasks in `tasks.md`, 44 are ticked.** Phases 1 and 2 (rule package, settings, the two tables with RS-45 to RS-49, the RS-48 hook, the enum and the raise builder) are complete, and the pack carries the Teams seed. The Teams mock, connector, send job, doors, screens and polish (T032 to T035, T039 to T126 and T109 to T125 except what is listed here) are **not built**: this round stopped at the blocker below. The final note (T120) is not written, because most of the feature is not built.
+
+**BLOCKER (Observed, this round): every test that starts the system fails at start-up.** The pack at 2.32.0 adds a directory generation, `GEN-035`, and `startSystem` refuses to start without a person's review record at `governance/approvals/004-sign-in-with-entra/directory-review-GEN-035.yaml` (the error: "The seed GEN-035 has no review record yet"). That folder is human-owned, so it is not written here. Earlier pack versions each have such a record (GEN-002 to GEN-034). `tests/security/teams-plants.test.ts` and `tests/system/notifications-scope-change.test.ts` both fail at `startSystem` for this reason (the second passed before the pack bump). Until a person writes the record, the system, integration and browser tests of T049 onward cannot run, so the Teams mock and the tasks behind it were not started rather than built unchecked. **Next human action: review `GEN-035` and write the record (or tell the implementer to revert the pack to 2.31.0, which makes T029 and T031 fail).**
 
 6. (This run) T017 to T028, in this order:
    - `tests/security/notifications-store-rules.test.ts` (T017, 24 tests): what the records mock lets a user and the job identity do with the two tables. Read this first; it is the best statement of RS-45 to RS-49.
@@ -25,7 +27,7 @@ Nothing so far changes behaviour a user can see: the new settings are listed in 
 
 ## Where the work stopped, and what is next
 
-**Update (latest run):** T017 to T024, T027 and T028 are done, so the Phase 2 checkpoint is met (tables, RS-45 to RS-49, the RS-48 hook, the enum and the raise builder pass their tests). **Next: T029 (Phase 3, the Teams mock and the pack).** Phase 3 is large: it re-derives all 25 seed files (T038, `npm run generate`), adds a new mock on port 3455 and changes the local system definition. It was not started in this run because the run's time and context were used up, not because anything blocks it. Remaining: T029 to T124 and T121 to T128 (100 tasks).
+**Update (latest run):** T017 to T024, T027 and T028 are done, so the Phase 2 checkpoint is met (tables, RS-45 to RS-49, the RS-48 hook, the enum and the raise builder pass their tests). **Next: T029 (Phase 3, the Teams mock and the pack).** Phase 3 is large: it re-derives all 25 seed files (T038, `npm run generate`), adds a new mock on port 3455 and changes the local system definition. The pack part (T029, T030, T031, T036, T037, T038) is now done; the mock and everything after it is blocked by the `GEN-035` review record (see the BLOCKER at the top). Remaining unticked: 94 of 138 tasks (T032 to T035, T039 to T128 except the pack tasks above).
 
 Earlier update: the two blockers below were cleared by T129 and T130.
 
@@ -39,7 +41,7 @@ Earlier note: the next block is **T017 to T028** (record-store tables and rules 
 
 - `npm run build` ✔ (foundation: all placeholders build-accepted)
 - `npm run lint` ✔ (token-use: 0 findings)
-- `npm run type-check` ✘ **1 error, the same one as before any F-032 change** (`tests/system/record-cursor.test.ts(89,53)`, see Baseline). F-032 adds 0.
+- `npm run type-check` ✔ 0 errors (this round, after T135). The 1 error recorded under "Baseline" no longer exists: T131 found the base already fixed it, and 0 errors has held since T130.
 - `python3 governance/scripts/check_residency.py` ✔ (0 region problems, 12 unrecorded locations, as before)
 - `python3 governance/scripts/check_graph_scopes.py` ✔ (0 problems)
 - Security scan (`gitleaks`): **not run** — the command needs an approval this session does not have.
@@ -82,7 +84,7 @@ Earlier run:
 
 ## Baseline (T003, Observed)
 
-- `npm run type-check` reports 1 error before any F-032 change: `tests/system/record-cursor.test.ts(89,53)` — TS2345, `keptUser` lacks `simulated`, required by `SeededHubUserEntry`. It is in another feature's test and no F-032 task touches it. **Not fixed here**; a person decides whether to fix it on the base. Every F-032 change must add 0 new type errors.
+- (Superseded by T131: the base already fixed this; type check reports 0 errors.) `npm run type-check` reported 1 error before any F-032 change: `tests/system/record-cursor.test.ts(89,53)` — TS2345, `keptUser` lacks `simulated`, required by `SeededHubUserEntry`. It is in another feature's test and no F-032 task touches it. **Not fixed here**; a person decides whether to fix it on the base. Every F-032 change must add 0 new type errors.
 
 ## Decisions taken by default
 
@@ -134,3 +136,31 @@ For re-approval at G5 (the gate check will report these as STALE; that is expect
 
 - **BLOCKED T017–T024 (record-store tables and rules RS-45 to RS-49).** The records mock and CON-08 read every table and column from one file, `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` (`mocks/shared/contract-loader.ts:14`, `mocks/record-store/columns.ts`). `srih_notification` and `srih_notificationchoice` do not exist in it, and no task names that file. The guardrails forbid editing another feature's `specs/`. A person should either allow the edit (CR-F032-01 lists "F-005 artefacts" among the gates to re-approve) or add a task that names the file. T017 is left unwritten so no red test remains in the tree. The same applies to T025/T026 (F-012's contract files, see "Where the work stopped").
 - Tasks that depend on those rows (T027, T028, T061 and later) wait behind them; independent tasks were taken first.
+
+## Round of pr-feedback 1 (2026-12-18)
+
+### Stray files (T135, T136)
+
+- T135: `tests/unit/zz-probe.test.ts` deleted (it printed seed rows and asserted nothing).
+- T136 (Observed): `git diff chore/sdd-factory-setup -- test-results` is empty, so `register-duplicate-timing.json` and `interaction-store-calls.json` already equal the base. No test pins new call counts. Nothing under `test-results/` is committed by this feature.
+- `governance/packs/032-notifications/G6-pack.md` is not modified in the working tree. It was written by the convergence stage in commit `8b397d0b`; it is that stage's output, not a stray edit, and is left as it is.
+
+### Pack version 2.32.0 (T137; T029, T030, T031, T036, T037, T038)
+
+- Done (Observed): `packVersion` is **2.32.0** in `data/synthetic/config/pack.json` (the coordinator's number; F-030 and F-031 also hold 2.32.0 on their branches, so the second to merge renumbers at merge-step). `npm run validate` passes ("Pack validation passed; showcase remains pending"). The Teams items are built (`data/synthetic/teams-items.ts`, merged in `generate-pack.ts` and `derive-seeds.ts`), the plants are `general` (`test-plants.ts`), and all 25 seed files record 2.32.0.
+- Counts, checked against Synthetic Data Specification v1.3 (`dcb73641ab2f`) Story 8 scenario 8 by `tests/contract/teams-seed-counts.test.ts` (13 tests pass): the Teams seed `data/synthetic/seeds/sys-003.json` holds **13 records**: 10 activity notifications (5 commitment-reminder; 1 each of position-submitted, position-approved, position-returned, risk-escalated, owner-changed, capture-waiting; the spec asks for at least 4 reminder steps and 1 of each), **1 CON-04 plant** (the pack holds 1 today) and **2 fault fixtures** (one duplicate, one malformed).
+- Passing (Observed): `tests/contract/teams-seed.test.ts` (18), `teams-seed-counts.test.ts` (13), `pack-version-seeds.test.ts` (5).
+- Not done: the Teams answer-key entries (T047, `data/synthetic/teams-answer-key.ts`) and the Teams mock that reads the seed (T039).
+- Other-feature files changed by the bump (for their owners at G5): `tests/helpers/pack-version.ts` (`BASE_PACK_VERSION` 2.31.0; the next minor is derived), `tests/scenarios/f009/every-change-kind.yaml` (pack version).
+- Pack-version pins in other features' contract files, each for its owner to re-approve at G5 (F-032 changed only the pinned version): F-006 `specs/006-access-model/contracts/access-answer-key.schema.json`; F-009 `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json` and `directory-change-records.schema.json`; from the earlier round, F-005 `record-store-webapi.openapi.yaml` (1.8.0) and F-012 `job-control.openapi.yaml` and `job-events.schema.json`. The F-005 and F-012 pins are the contract changes of T129 and T130.- **BLOCKER:** the bump adds the directory generation `GEN-035`, which needs a person's review record (see the top of this file).
+
+### Assumptions recorded here, not in `tasks.md`
+
+- T022 says `general-personal`; the code uses kind class `business` for both tables (ASSUMPTION T022 above). The plan owner confirms at G5; `packages/access-model/kind-classes.ts` is listed in the G5 pack. `tasks.md` T022 and T130 text is unchanged.
+- T130 lists `dispatch-security-events.ts`; it is **not** changed. Its lists are typed with the connector's `ErrorCategory`, which no connector returns `outcome_unknown` for; the job decides that value. Widening the shared type would touch every connector (most restrictive: no change).
+
+### Checks this round
+
+- Observed: `npm run build` ✔; `npm run lint` ✔ (0 findings); `npm run type-check` ✔ (0 errors); `check_residency.py` ✔ (0 region problems, 12 unrecorded locations); `check_graph_scopes.py` ✔ (0 problems).
+- Security scan (`gitleaks`): **not run** (needs an approval this session does not have). Not ✔.
+- Tests (Observed): `npx vitest run --changed chore/sdd-factory-setup` ran to the end this time and **failed** (exit 1). The failing files (admin, reports, activity, accountability, interaction and other started-system tests, and more) fail because the system will not start: `local-start: ... The seed GEN-035 has no review record yet`. This is the BLOCKER above, not a defect in those tests. The smoke set was not run (it also starts the system). The full `npm test` was not run, as the coordinator said.
