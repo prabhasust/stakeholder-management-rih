@@ -136,14 +136,15 @@ def test_fr71_the_dispatch_job_uses_the_auto_start_run_recorded(tmp_path):
     assert len(starts(runner)) == 1
 
 
-def test_fr71_until_the_starter_is_built_a_start_execution_starts_nothing(tmp_path):
+def test_fr71_a_start_execution_runs_the_starter_which_says_why_it_started_nothing(tmp_path):
     env = {"PATH": "/usr/bin:/bin", "SDD_JOB_KIND": "start", "SDD_RUN_ID": "start-20261218T040000",
-           "SDD_CLOUD_FOLDER": str(tmp_path / "bucket"), "HOME": str(tmp_path)}
+           "SDD_CLOUD_FOLDER": str(tmp_path / "bucket"), "HOME": str(tmp_path),
+           "SDD_CLOUD_WORK": str(tmp_path / "work")}
 
     job = subprocess.run([sys.executable, str(ENTRYPOINT)], capture_output=True, text=True, env=env)
 
     assert job.returncode == 0, job.stderr
-    assert "nothing started" in job.stdout
+    assert "nothing started: the bucket has no base yet" in job.stdout   # starter.py, T118
     assert FolderObjectStore(tmp_path / "bucket").list("features/") == []
 
 
