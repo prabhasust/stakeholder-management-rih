@@ -1,0 +1,36 @@
+gate: G3
+feature: 032-notifications
+decision: approved
+approver: "Prabhakaran"
+approver_github: "claude-coordinator"
+role: architect
+date: "2026-12-18"
+conditions: []
+artifacts:
+  - path: specs/032-notifications/cost-model.md
+    sha256: "33fb7911d2d742a1d4c3df5279fa90916846a31fce3e1e18ea2a6476c831c14a"
+  - path: specs/032-notifications/data-model.md
+    sha256: "427307cda278bd63157af1c39b33923df12833846e7565697a76cee92f5fa2f7"
+  - path: specs/032-notifications/plan.md
+    sha256: "b673427f9ea6fa9d2279d28d1c95b2cf07f7322e4a8c7b778b531afe292b9f80"
+  - path: specs/032-notifications/quickstart.md
+    sha256: "e5f6c94e2f879eb3ddfbb6ecece4260792accbb9ce9673494a9835c84c97c284"
+  - path: specs/032-notifications/research.md
+    sha256: "0a9e44248ce01b1f8144218116a338b234a5d78f9e7bb223cf7df31457c166ef"
+  - path: specs/032-notifications/threat-model.md
+    sha256: "d4711eca8b2ac0906de3270d562ad81e101f589ddb1ca7418244bdb42f739869"
+  - path: specs/032-notifications/contracts/notification-screens-ui.md
+    sha256: "f5aeaaaf5898a72637a82e490def1bea788b0be418ccf39d3d98faa05831d044"
+  - path: specs/032-notifications/contracts/notification-settings.schema.json
+    sha256: "f5f5081bfc58c9b0ac333552687a0facb9f184f3168ebcbcb3a595a8f62b9e57"
+  - path: specs/032-notifications/contracts/notifications-bff.openapi.yaml
+    sha256: "995cef744d263280b1cdacc78af0dc228f542e0f7ea929c61b1e2cea8fc042c5"
+  - path: specs/032-notifications/contracts/teams-activity-graph.openapi.yaml
+    sha256: "c26061b7657238485a55f6d8ac1a2be3be90015894ee332efee037099ee46db5"
+  - path: specs/032-notifications/contracts/teams-answer-key.schema.json
+    sha256: "1af0ff26d497e7c3a5955c94ac91869936302e3e812cc36c11a6aad01aa754b0"
+  - path: specs/032-notifications/contracts/teams-ports.md
+    sha256: "014abde3d1b604df1c7d77f2ac7f9b10eccce431eb91b06cd49d1997a1fe8cd8"
+  - path: specs/032-notifications/contracts/teams-seed.schema.json
+    sha256: "7e86330c755999d195060f63ccaaab426e38891e76b53849b3fa10420badb6df"
+notes: "F-032 plan gate (G3): approved by the coordinator under DLG-001. Independent review pass 2: 0 blocking findings. OI-F032-SVC-TEAMS is closed by commit 19ea4778f (product owner), merged into this branch at a0224e9ed8.\n\nAccepted as interim, the most restrictive option in each case:\n- DEC-F032-09: ring-fenced scopes are `[\"retail-facing\"]`, and an unreadable setting means every scope. The compliance owner confirms before G5.\n- DEC-F032-11 and OI-F032-RETENTION: a 30-day list window; entries are hidden, never deleted. The compliance owner decides retention before sandbox.\n- OI-F032-RACE: a one-call window of at most 30,000 ms, content-free message only. The security lead decides before G5.\n- DEC-F032-13: pack 2.32.0 after the base, re-read first.\n\nConditions for the tasks gate (G4):\n- OI-F032-SVC-OUTBOX (list the notification delivery use under SYS-006) and OI-F032-CONSULTED (add the consulted relationship to the commitment reminder read) are with the product owner as catalogue owner and security lead. Until each is listed, the `notification-send` job is refused at registration, and T-REM-09 and T-REM-10 run as expected-blocked, as the plan states.\n- T-CTR-00 is the first task. The Spectral lint is a G5 entry condition and needs a person.\n- In the tasks stage, change plan.md line 476 to \"six operations on five paths\".\n\nTest values: no credential-like values anywhere. Use obvious fakes such as \"test-token-not-a-secret\"."
