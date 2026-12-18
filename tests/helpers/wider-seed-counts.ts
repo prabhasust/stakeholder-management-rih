@@ -20,14 +20,14 @@ export interface SeedLike {
 }
 
 /** Test items are seeded through the generator for the answer key (data-model section 8). They are named, never counted. */
-export const TEST_ITEM_PREFIX = "TESTITEM-";
-export const OWN_G_COMMITMENT_ID = "TESTITEM-OWN-G-COMMITMENT";
-export const eightClassItemId = (sysId: string): string => `TESTITEM-EIGHT-CLASS-${sysId}`;
+export const TEST_ITEM_ID = /^PACK-REF-9\d{4}$/;
+export const OWN_G_COMMITMENT_ID = "PACK-REF-90001";
+export const eightClassItemId = (sysId: string): string => `PACK-REF-90${sysId.slice(-3)}`;
 
 const HUB_KINDS = ["interaction", "commitment", "risk"];
 const SEED_SCOPES = ["network", "retail-facing"];
 
-export const isTestItem = (itemId: string): boolean => itemId.startsWith(TEST_ITEM_PREFIX);
+export const isTestItem = (itemId: string): boolean => TEST_ITEM_ID.test(itemId);
 export const isFixture = (record: SeedRecordLike): boolean => typeof record.mockSeedForm.faultFixtureId === "string";
 
 /** The records of a seed that FR-026 counts: no fault fixture and no named test item. */

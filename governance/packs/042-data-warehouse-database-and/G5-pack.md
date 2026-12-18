@@ -2,9 +2,41 @@
 
 **Needs input.** Every task is ticked (T019 and T038 after pr-feedback-2). Two open items need the product owner (section 5): **OI-F042-EXPORT** and **OI-F042-ESCALATEDTO**. The G3 re-approval for **CR-F042-04** is also needed. Not "ready": the full `npm test` is **not run (coordinator gate suite at G5)**, the browser smoke set is not run, and Spectral and gitleaks are `not run` (a person's).
 
+**Round 3 (pr-feedback-3):** see the table below the round-2 paragraph. The contract `reference-data-bff.openapi.yaml` also changed (role lens markers), so G3 is stale for it too.
+
 **Change request CR-F042-04** (`plan.md`): `data-warehouse.openapi.yaml` (`interactionType` enum to pattern; commitment `status` enum open, in-progress, done, cancelled; risk `escalatedOn` nullable) and `reporting-tool.openapi.yaml` (commitment `status`, `escalatedOn`). No other contract change. Plan documents updated: those two contracts and `plan.md`; G3 STALE for them is expected, and the product owner re-approves G3 at the code gate. Pack numbering: 2.32.0, GEN-035 and GEN-009-R25 are held; the coordinator renumbers at merge-step if F-031 merges first.
 
 **This round (pr-feedback-2), Observed:** own-G fails closed. `export-expectations.json` was regenerated: `CT-WH-LOAD-OWN` has 0 rows (notExportableCount 272) and `CT-RP-PUSH-OWN-NARROWER` is `EXPORT-PARTIAL` with count 126. T-EXP-02 and T-RP-09's count are real tests (34 pass with the key tests); `warehouse-load`, `wider-backends-blocked`, `warehouse-load-security` 16 pass; 11 other key-reader files 94 pass; lint, type-check, build, residency, graph-scopes and traceability pass.
+
+**This round (pr-feedback-3), one row per file of the gate suite report (Observed 18 December 2026, simulated mode; each run alone or in small groups; nothing committed, because this run may not commit):**
+
+| File | Cause | What changed | Result |
+|---|---|---|---|
+| `foundation-scan` | F-042's. The scan flags a name containing `token` followed by a quoted value, unless the value starts `test-only`. | `tests/unit/access-exports.test.ts`: `nextChangeToken` value is now `test-only-change-marker-after`. The scan then also flagged `test-token-not-a-secret` in four F-042 connector tests (`wider-backends-modes`, `warehouse-connector`, `reporting-connector`, `reference-database-connector`): now `test-only-token-not-a-secret`. The scan is not changed. | pass |
+| `records-seed-forms` | F-042's. Test item ids `TESTITEM-…` broke the records-seed pattern. | Ids are now `PACK-REF-90001` (own-G commitment) and `PACK-REF-90016`, `-90025`, `-90026` (eight-class items). Pack regenerated (`npm run generate`); seeds and keys differ only by these ids. The F-005 schema is not changed. Helpers and tests that named the old ids follow (`wider-backend-forms.ts`, `tests/helpers/wider-seed-counts.ts`, `tests/support/f042-added-rows.ts`, `f015-role-lens-rows.ts`, four tests). `messaging-seed` fingerprints of sys-006, 016, 025, 026 re-recorded (only F-042's four seeds differ). | pass |
+| `role-lens-coverage` | F-042's. | F-015 names `no-six-type-records` for a door that returns none of the six record types. `readReferencePage` and `runReferenceQuery` return project and site reference rows only, so both carry `x-srih-role-lens: no-six-type-records` and a `x-srih-role-lens-reason` in `reference-data-bff.openapi.yaml`. No lens is applied and no CR-F042-05 is needed; **G3 is stale for this contract, to be re-approved with CR-F042-04**. F-015's test and rule are not changed. | pass (10 of 10) |
+| `role-lens-answer-key` (LS-07, 102 against 101) and `role-lens-lists` | F-042's row (the own-G commitment) is a commitment the hub lists. | Under DEC-F031-PACK-01 the key gains that one id: `generate-pack.ts` puts the own-G item in the key's world. New guard `tests/unit/role-lens-key-f042-guard.test.ts`: with that id taken out of every list, the key hashes to the base key (`00843d21cdec…`). So the only difference is F-042's id (Observed). | pass (13 of 13), guard 2 of 2 |
+| `timeline-merge` (100 against 101) | F-042's row makes 101 entries; one page holds at most 100. | The test joins the pages of 100 ("page follows position"); the guard case checks F-042 adds exactly one commitment and the key lists the same set. Nothing else changed. | pass (21 of 21) |
+| `f022-offline` (nested run) | F-042's rows in the earlier lists. | Settled by the three rows above. | pass (5 of 5) |
+| `f022-pack-seed` | F-042's pack version. | Expects 2.32.0; nothing else in the file. | pass |
+| `assistant-offline`, `assistant-outside-send` | **Not F-042's (Inferred from Observed diff).** Run alone on `sdd/F-042`, both fail. A snapshot of every record table before and after the questions differs in one table only, `srih_weeklyactivities`: 3 new rows for week 2026-12-14 (the current week; F-034's usage marks written on first use). F-042 touches no usage-mark code or row. The pack has no row for this week, so the test fails on any branch when run in this week. Left alone. | none | fail (base) |
+| Own-G export test (review pass 3) | F-042's. | `wider-backends-export-logging.test.ts` pins the one outcome (`failure` with `not_allowed`), counts the mock requests in both cases (now unconditional), and the stale "named skip" comment is gone. | pass (4 of 4) |
+
+Also run and passing: `records-seed-forms`, `wider-backend-seeds`, `wider-answer-key`, `wider-backends-data-classes`, `access-exports`, `commitment-pack`, `activity-pack`, `accountability-pack`, `relationship-pack`, `document-pack`, `local-pack`, `capture-pack`, `framework-pack-items`, `role-lens-pack`, `admin-pack`, `seed-routing`, `test-plants`, `answer-key-isolation`, `mock-seed-loader`, `wider-backends-*`. `ai-capture-pack-safety` timed out at 5,000 ms in a group and passed alone (12 of 12). `build`, `lint`, `type-check` pass. Full `npm test` **not run**, as the feedback says; gitleaks, Spectral and the browser smoke set **not run**. The base failures named in the feedback are left alone.
+
+```
+STATUS: partial
+STAGE: implement (pr-feedback-3)  FEATURE: 042-data-warehouse-database-and
+CHANGED: tests/unit/{access-exports,wider-backends-modes,warehouse-connector,reporting-connector,reference-database-connector,f022-pack-seed,timeline-merge,wider-answer-key,wider-backends-data-classes,role-lens-key-f042-guard}.test.ts, tests/integration/{wider-backends-export-logging,commitment-pack,activity-pack}.test.ts, tests/{helpers,support}/*, tests/fixtures/messaging-seed/seeds-before.json, data/synthetic/{wider-backend-forms,generate-pack}.ts and regenerated data/synthetic/{answer-key,generated,seeds}/*, specs/042-.../contracts/reference-data-bff.openapi.yaml, this pack
+TRACE: FR-007a, FR-026, FR-019 (T008, T019); NFR-RF-01
+CHECKS: build ✔ test ✔ (targeted, see table; assistant-offline and assistant-outside-send fail on the base) lint ✔ typecheck ✔ scan not run (gitleaks); foundation-scan ✔ residency not run graph-scopes not run
+MODE: simulated
+DELEGATIONS: none
+ASSUMPTIONS: the assistant failures come from the current calendar week (Inferred)
+OPEN QUESTIONS: OI-F042-EXPORT; OI-F042-ESCALATEDTO
+INJECTION-SUSPECT: none
+NEXT HUMAN ACTION: commit one cause per commit (nothing under test-results/); re-approve G3 for the three contract changes; coordinator runs the gate suite
+```
 
 ```
 STATUS: done

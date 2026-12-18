@@ -24,10 +24,12 @@ export function isWiderBackendTarget(sysId: string): boolean {
 }
 
 /** Test items are seeded through the generator so that no test makes a record of its own (constitution 1.6.0 P10). */
-export const TEST_ITEM_PREFIX = "TESTITEM-";
-export const OWN_G_COMMITMENT_ID = "TESTITEM-OWN-G-COMMITMENT";
-export const eightClassItemId = (sysId: string): string => `${TEST_ITEM_PREFIX}EIGHT-CLASS-${sysId}`;
-export const isTestItem = (item: Pick<PackItem, "itemId">): boolean => item.itemId.startsWith(TEST_ITEM_PREFIX);
+// Their ids use the pack id form `PACK-REF-NNNNN` (5 digits) so the records seed schema (F-005) accepts them. The 9xxxx range is
+// kept for test items: 90001 is the own-G commitment and 90016, 90025 and 90026 are the eight-class items of SYS-016, SYS-025, SYS-026.
+export const TEST_ITEM_ID = /^PACK-REF-9\d{4}$/;
+export const OWN_G_COMMITMENT_ID = "PACK-REF-90001";
+export const eightClassItemId = (sysId: string): string => `PACK-REF-90${sysId.slice(-3)}`;
+export const isTestItem = (item: Pick<PackItem, "itemId">): boolean => TEST_ITEM_ID.test(item.itemId);
 
 /** The seeded hub user `own-G`: an engager cleared to Network General, with the "own" export right (test-strategy, R-14). */
 const OWN_G_USER_ID = "0e5a1000-0000-5000-8000-e0c390ef7dae";
@@ -207,7 +209,7 @@ export function deriveWiderBackendRecords(sysId: string, routedItems: readonly P
 
 /** The ids a fault fixture must not copy: a record the target must never receive, a plant and a test item (data-model section 8). */
 export function idsToKeepOutOfCopies(records: readonly MockSeedItem[]): Set<string> {
-  return new Set(records.filter((record) => record.mockSeedForm.mustExclude === true || record.itemId.startsWith(TEST_ITEM_PREFIX)).map((record) => record.itemId));
+  return new Set(records.filter((record) => record.mockSeedForm.mustExclude === true || TEST_ITEM_ID.test(record.itemId)).map((record) => record.itemId));
 }
 
 // ---------------------------------------------------------------------------------------------

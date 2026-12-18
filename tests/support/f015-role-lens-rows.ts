@@ -15,7 +15,7 @@ const RECORDS_SEED_PATH = "data/synthetic/seeds/sys-006.json";
 /** The four kinds of item F-015 adds: its placeholder role, interactions, role suggestions and links. */
 const ROLE_LENS_ITEM_ID = /^PACK-(ROL|INT|AIS|LNK)-\d+$/;
 /** The items F-042 adds after them: the 300 reference rows and the test items. */
-const F042_ITEM_ID = /^(REF-(PRJ|SITE)-\d+|TESTITEM-[A-Z0-9-]+)$/;
+const F042_ITEM_ID = /^(REF-(PRJ|SITE)-\d+|PACK-REF-9\d{4})$/;
 /** The tables of those rows, in the order they are taken out of a run: the rows that point at others first. */
 const REMOVAL_ORDER = ["srih_aisuggestions", "srih_links", "srih_interactions", "srih_roles"];
 

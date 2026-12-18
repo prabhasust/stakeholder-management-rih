@@ -26,6 +26,8 @@ paths:
   /api/v1/reference-data/{table}:
     get:
       operationId: readReferencePage
+      x-srih-role-lens: no-six-type-records
+      x-srih-role-lens-reason: "rows of the project and site reference tables (CON-25); none is a stakeholder, organisation, interaction, commitment, risk or issue record, so F-015's role lens has nothing to filter. The ring-fence and sensitivity rule (FR-007a) still applies to every row."
       summary: Read one page of a reference table as the signed-in user
       parameters:
         - $ref: '#/components/parameters/RequestId'
@@ -58,6 +60,8 @@ paths:
   /api/v1/reference-data/queries/{name}:
     post:
       operationId: runReferenceQuery
+      x-srih-role-lens: no-six-type-records
+      x-srih-role-lens-reason: "named queries over the project and site reference tables (CON-25); none returns a stakeholder, organisation, interaction, commitment, risk or issue record, so F-015's role lens has nothing to filter. The ring-fence and sensitivity rule (FR-007a) still applies to every row."
       summary: Run one named query with parameters, as the signed-in user
       parameters:
         - $ref: '#/components/parameters/RequestId'

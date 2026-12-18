@@ -50,11 +50,9 @@ describe("T-EXP-01 a role with no export right is refused, and the refusal is lo
 });
 
 describe("T-EXP-02 CT-WH-LOAD-OWN: an engager exports only what they are responsible for", () => {
-  // OPEN QUESTION (implementation-notes.md, "Engager export right"): F-042's spec and the answer key give an engager an "own"
-  // export right, but the base role table (F-033 CR-F033-02 E) gives them `own-saved-view`, which allows no record until F-027.
-  // Two approved sources disagree, so a person decides (G02) before this runs through the hub. The case is written as the key
-  // states it and held as a named skip with its reason, not removed and not changed to match the code.
-  it("sends own-G nothing: the engager has no export right, so the key lists no row and counts every row they see as not exportable", async () => {
+  // The base role table (F-033 CR-F033-02 E) gives an engager `own-saved-view`, which allows no record until F-027, so the hub
+  // refuses the load (CR-F042-04, question A: fail closed). OI-F042-EXPORT stays open for the product owner.
+  it("sends own-G nothing: the engager has no export right, so the hub refuses with not_allowed and the key lists no row", async () => {
     const expected = entryOf("CT-WH-LOAD-OWN", "own-G");
     const { gateway, userFor } = warehouseLoads(system);
     const before = (await system.wider.warehouse.requests()).length;
@@ -64,10 +62,11 @@ describe("T-EXP-02 CT-WH-LOAD-OWN: an engager exports only what they are respons
     expect(expected.rowCount).toBe(0);
     expectRanAtLeastOne(runAnswerKeyCases([{ name: "CT-WH-LOAD-OWN", expected }], ({ expected: entry }) => {
       expect(heldRows("LOAD-OWN-G").map((row) => row.sourceRecordId).sort()).toEqual([...(entry.sourceRecordIds ?? [])].sort());
-      if (answer.status === "success") expect(answer.value.notExportableCount).toBe(entry.notExportableCount);
-      else expect(["not_allowed", "not_found"], JSON.stringify(answer)).toContain(answer.error.category);
+      // The one outcome the hub gives: a refusal, not an empty load. A change to an empty success fails here.
+      expect(answer.status === "failure" && answer.error.category, JSON.stringify(answer)).toBe("not_allowed");
     }));
-    if (answer.status === "failure") expect((await system.wider.warehouse.requests()).length).toBe(before);
+    // A refusal is made before any call: the mock received nothing.
+    expect((await system.wider.warehouse.requests()).length).toBe(before);
     expect(logRowsOf("export", requesterId("own-G")).some((row) => row.srih_outcome === "allowed")).toBe(false);
   });
 });

@@ -1,39 +1,46 @@
 # Independent review: pr gate
 
-Pass: 2
+Pass: 3
 
 Blocking findings: 0
 
-Reviewed against E06 and `tasks.md`. Relied on the G4 approval record (G4 stale by `tasks.md` is expected here). The pass-1 review was written when only T001 to T007, T035 and T039 were built; the branch has moved on, so each pass-1 finding is re-checked below.
-
-## Earlier findings (pass 1)
-- Tasks open (about 30): **fixed.** `tasks.md` has no open `- [ ]` box now; T019 and T038 were the last two and are ticked in the working tree (uncommitted).
-- No connectors, mocks or gateways: **fixed.** `connectors/data-warehouse`, `connectors/reference-database`, `connectors/reporting-tool`, the three mocks under `mocks/`, `services/bff/src/exports/warehouse-load-gateway.ts` and `report-push-gateway.ts` exist (Observed by listing).
-- Seeds below the specified count (T008): **fixed on the evidence I ran.** `tests/unit/wider-backend-seeds.test.ts` and `tests/unit/wider-answer-key.test.ts` pass. I did not count the 60 projects and 240 sites by hand; I rely on that test, which counts through the answer-key helper.
-- No tests: **fixed.** Test files exist for the warehouse load, connector, mapping, row rules, reference read, report push and mocks.
+Reviewed against E06, `review/pr-feedback-3.md` and `tasks.md`. Relied on the G4 record. Round-3 changes are uncommitted in the working tree.
 
 ## First item: files the person must know about
-- G3 stale is expected for plan documents the tasks or the coordinator told the implementer to update: `plan.md` (CR-F042-04) and, per ruling 1, `contracts/data-warehouse.openapi.yaml` and `contracts/reporting-tool.openapi.yaml`. The person re-approves G3 at this gate.
-- G4 stale: `tasks.md` is changed (ticks only in the working diff; I saw no other change).
-- Cross-feature schema edits allowed by `review/coordinator-g10-decision.md`: F-006, F-009 and F-048 contracts (one-line changes). Owners accept at merge.
-- Pack bump (packVersion 2.32.0, GEN-035, GEN-009-R25) touches many earlier answer keys and seeds under `data/synthetic/`. Not renumbered, by ruling 6.
-- The round-2 changes are uncommitted in the working tree: `data/synthetic/answer-key/*`, `wider-answer-key.ts`, three test files, `G5-pack.md`, `implementation-notes.md`, `plan.md`, `tasks.md`. They need committing, one task per commit (ruling 5).
+- G3 stale is expected: `contracts/reference-data-bff.openapi.yaml` (new role lens markers) joins `plan.md`, `data-warehouse.openapi.yaml` and `reporting-tool.openapi.yaml` (CR-F042-04). The person re-approves G3 at this gate.
+- G4 stale: `tasks.md` (ticks only, as far as I saw).
+- Working tree is uncommitted (36 files changed plus `pr-feedback-3.md` and `tests/unit/role-lens-key-f042-guard.test.ts` new). Feedback item 8 asks for one cause per commit.
+- No change to `AGENTS.md`, `CLAUDE.md`, `.github/**`, `.claude/**`, `governance/baseline/**` or `test-results/` in the diff (Observed by `git diff --stat`).
+
+## Earlier findings (pass 2), all fixed
+- Own-G test accepted success or failure: **fixed.** It now asserts `failure` with `not_allowed` (`wider-backends-export-logging.test.ts`).
+- Mock request count checked only on failure: **fixed.** Now unconditional.
+- Stale "named skip" comment: **fixed.** Replaced.
+
+## Feedback items 1 to 7
+1. foundation-scan: **fixed.** Fake values `test-only-change-marker-after` and `test-only-token-not-a-secret`; scan not changed. Observed: the file passes.
+2. records-seed-forms: **fixed.** Ids are `PACK-REF-9NNNN`, which fit the pattern; schema unchanged. Observed: the test passes.
+3. role-lens-coverage: **fixed.** Both doors use F-015's named marker `no-six-type-records` and give a reason. F-015's test and helper are unchanged. Observed: 10 of 10 pass with records-seed-forms (17 tests in all).
+4. LS-07 / timeline-merge: **fixed.** `generate-pack.ts` adds only the own-G id to the key's world; the new guard proves it. Observed: guard and `timeline-merge` pass.
+5. f022-pack-seed: **fixed.** Only the version string changed.
+6. assistant-offline / assistant-outside-send: **recorded.** The pack gives a credible cause (the current week's usage marks), which is Inferred. I did not rerun them.
+7. Own-G export test pinned: **fixed** (see above).
 
 ## Blocking
 None.
 
 ## Worth fixing
-- Ruling 2 is applied consistently: `wider-answer-key.ts` drops the engager override, so own-G has no export right; `T-EXP-02` and `T-RP-09` are real tests (the `it.skip` is gone); `wider-answer-key.test.ts` expects `not-loaded` and 0 rows. In `wider-backends-export-logging.test.ts` the own-G test accepts either `success` or a `not_allowed`/`not_found` failure. It is looser than it should be: pin the one outcome the hub gives, so a change from refusal to an empty load fails the test. Stale comment lines above that test still say the case is "held as a named skip"; delete them.
-- The same test only checks the mock request count when the answer is a failure. Assert the count in both branches.
-- Confirm the G5 pack lists CR-F042-04, OI-F042-EXPORT and OI-F042-ESCALATEDTO and the A6 status block with each check Observed or `not run` (ruling 5). I did not re-read the whole pack.
-- Spectral, gitleaks and the full `npm test` are `not run` by decision (rulings 4); the coordinator runs the gate suite at G5.
+- `tests/unit/role-lens-key-f042-guard.test.ts` lines 1-3 and 11: the header and the `BASE_KEY_SHA256` comment say the hash is the key "as F-022 left it (pack 2.31.0)". It is not. F-022's committed key (`c494f504`) hashes to `38477ba8…`. `00843d21…` is the key at this branch's HEAD, which already carries the 2.32.0 pack version bump from an earlier F-042 round (Observed by hashing both). The guard still proves this round added only the own-G id, which is what DEC-F031-PACK-01 allows. Fix: reword the comments to say "the key at the last F-042 commit", or pin the F-022 hash and state the version-bump difference.
+- `tests/unit/timeline-merge.test.ts`: the added guard asserts the pack has one F-042 commitment, which is useful. The page-size cases now join pages with `.flat()`. That is correct under "page follows position", but the one-page assumption in the old comments is gone, so check no other comment still says "fewer than 100".
+- The G5 pack status block says `CHECKS … test ✔` for targeted runs only. This is honest in the text, but the next human should read it as `partial`, which the block already says.
+- Full `npm test`, gitleaks, Spectral and the browser smoke set were not run, by the coordinator's decision. The gate suite covers them.
 
 ## Checked and found sound
-- Observed this pass: `npm run type-check` and `npm run lint` finished with no errors. `npx vitest run` on `report-push`, `wider-backends-export-logging`, `wider-answer-key`, `wider-backend-seeds` and `warehouse-load`: 5 files, 62 tests passed. Build, scan, residency, graph-scopes and the smoke set: not run by me.
-- The contract edits match the written decision (enum to pattern, commitment status enum, nullable `escalatedOn`) and appear under CR-F042-04 in `plan.md`. No other contract change seen in the diff I read.
-- `escalatedTo` is left undecided, as ruling 3 says.
-- Real catalogue stays blocked (`OI-01`): tests assert `not_allowed` with 0 mock requests. No connector set to live. No secrets or real data seen in the diffs I read.
-- Protected files: no run change to `AGENTS.md`, `CLAUDE.md`, `.github/**`, `.claude/**`, the constitution or the baseline in what I looked at.
-- Tests count cases through the answer-key helper and fail on 0 (`expectRanAtLeastOne`), so they would fail if the behaviour or the seed were missing.
+- Observed this pass: 8 files passed (6 files, 57 tests, plus `role-lens-coverage` and `records-seed-forms`, 17 tests): guard, timeline-merge, f022-pack-seed, access-exports, wider-backends-export-logging, foundation-scan, role-lens-coverage and records-seed-forms. I did not run build, lint, type-check or the security scan this pass, and rely on the pack's claim for them.
+- The guard test would fail if any other id were added, removed or moved (hash comparison), so it proves something.
+- The own-G test fails if the hub changes from refusal to an empty load.
+- Test id helpers use the `PACK-REF-9NNNN` pattern consistently across the helpers, support files and tests I read.
+- Fake credential values are obvious fakes. No real data found. No connector set to live.
+- CR-F042-04, OI-F042-EXPORT and OI-F042-ESCALATEDTO remain carried for the product owner.
 
 Verdict: Ready for human decision. 0 blocking.

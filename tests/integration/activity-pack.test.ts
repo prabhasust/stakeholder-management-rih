@@ -212,7 +212,7 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     const isF022Row = (inner: unknown): boolean => F022_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
     const plain = (value: unknown): unknown => withoutF022InteractionEffects(JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
-      // F-042 (T008) adds one hub-only commitment, TESTITEM-OWN-G-COMMITMENT, which the interaction key lists in `commitmentOrder`.
+      // F-042 (T008) adds one hub-only commitment, PACK-REF-90001, which the interaction key lists in `commitmentOrder`.
       // It is dropped from both sides, so every earlier entry still has to be equal.
       return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item) && item !== F042_OWN_G_COMMITMENT_ID) : inner;
     })));

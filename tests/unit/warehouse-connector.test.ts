@@ -10,7 +10,7 @@ import { BLOCKED_LOCATION_NOT_RECORDED, BLOCKED_NO_APPROVED_DATA_CLASS } from ".
 import type { WiderResponse } from "../../connectors/shared/wider-backend";
 import type { ExportableRecord } from "../../connectors/shared/wider-backend";
 
-const SIGNED_IN = { identity: { kind: "signed-in" as const, reference: "user-1" }, userToken: "test-token-not-a-secret", requestContext: { requestIdentifier: "6f1c1f0e-2d5a-4a53-9b0e-7a1f6d3c9a11" } };
+const SIGNED_IN = { identity: { kind: "signed-in" as const, reference: "user-1" }, userToken: "test-only-token-not-a-secret", requestContext: { requestIdentifier: "6f1c1f0e-2d5a-4a53-9b0e-7a1f6d3c9a11" } };
 const LOAD_ID = "LOAD-UNIT-1";
 
 let counter = 0;

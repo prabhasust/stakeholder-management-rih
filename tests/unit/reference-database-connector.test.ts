@@ -8,7 +8,7 @@ import { REFERENCE_DATABASE_OPERATIONS } from "../../connectors/reference-databa
 import { BLOCKED_LOCATION_NOT_RECORDED, BLOCKED_NO_APPROVED_DATA_CLASS } from "../../connectors/shared/readiness";
 import type { WiderResponse } from "../../connectors/shared/wider-backend";
 
-const SIGNED_IN = { identity: { kind: "signed-in" as const, reference: "user-1" }, userToken: "test-token-not-a-secret", requestContext: { requestIdentifier: "6f1c1f0e-2d5a-4a53-9b0e-7a1f6d3c9a11" } };
+const SIGNED_IN = { identity: { kind: "signed-in" as const, reference: "user-1" }, userToken: "test-only-token-not-a-secret", requestContext: { requestIdentifier: "6f1c1f0e-2d5a-4a53-9b0e-7a1f6d3c9a11" } };
 const row = (n: number, overrides: Record<string, unknown> = {}) => ({
   rowId: `PRJ-${String(n).padStart(3, "0")}`, table: "projects", name: `Synthetic project ${n}`, storyline: "C", scope: "network", sensitivity: "general", retired: false, locality: "Synthetic Town", ...overrides,
 });

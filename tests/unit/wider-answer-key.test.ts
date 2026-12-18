@@ -30,7 +30,7 @@ const REPORTING_TESTS = ["CT-RP-PUSH-EXEC-SENSITIVE", "CT-RP-PUSH-RETAIL-ONLY", 
 const REFERENCE_TESTS = ["CT-DB-PAGES-net-G", "CT-DB-PAGES-retail-G"];
 const TESTS_OF: Record<string, string[]> = { "sys-016": WAREHOUSE_TESTS, "sys-026": REPORTING_TESTS, "sys-025": REFERENCE_TESTS };
 const BACKEND_OF: Record<string, string> = { "sys-016": "SYS-016", "sys-025": "SYS-025", "sys-026": "SYS-026" };
-const OWN_G_ITEM = "TESTITEM-OWN-G-COMMITMENT";
+const OWN_G_ITEM = "PACK-REF-90001";
 const EIGHT_CLASSES = ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security", "prohibited"];
 
 /** The result an item's key entry holds for one test, or undefined when it holds none. */
@@ -67,7 +67,7 @@ describe("T-KEY-01 every item of the three seeds has its answer-key entry", () =
     const cases: Array<AnswerKeyCase<string>> = [
       { name: `${OWN_G_ITEM} CT-WH-LOAD-OWN`, expected: resultOf(OWN_G_ITEM, "CT-WH-LOAD-OWN") },
       { name: `${OWN_G_ITEM} CT-RP-PUSH-OWN-NARROWER`, expected: resultOf(OWN_G_ITEM, "CT-RP-PUSH-OWN-NARROWER") },
-      ...["SYS-016", "SYS-025", "SYS-026"].map((sys) => ({ name: `eight-class ${sys} T-DCF-01`, expected: resultOf(`TESTITEM-EIGHT-CLASS-${sys}`, "T-DCF-01") })),
+      ...["SYS-016", "SYS-025", "SYS-026"].map((sys) => ({ name: `eight-class ${sys} T-DCF-01`, expected: resultOf(`PACK-REF-90${sys.slice(-3)}`, "T-DCF-01") })),
     ];
     expectRanAtLeastOne(runAnswerKeyCases(cases, ({ name, expected }) => expect(expected, name).toBeTruthy()));
     // Fail closed (OI-F042-EXPORT): own-G has no export right, so even their own commitment is not loaded.

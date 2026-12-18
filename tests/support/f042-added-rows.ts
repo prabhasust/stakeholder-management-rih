@@ -3,13 +3,13 @@
 // hub-only commitment, the own-G test item of data-model section 8; it changes no earlier row.
 
 /** The item id of the one record F-042 adds to the records seed. */
-export const F042_OWN_G_ITEM_ID = "TESTITEM-OWN-G-COMMITMENT";
+export const F042_OWN_G_ITEM_ID = "PACK-REF-90001";
 
 /** The row id of that commitment; the interaction answer key lists it in `commitmentOrder`. */
 export const F042_OWN_G_ROW_ID = "5eed0005-0000-4000-8000-00000f042001";
 
 /** The pack items F-042 adds, last of all: 300 reference rows (60 projects, 240 sites) and the test items. */
-const F042_PACK_ITEM_ID = /^(REF-(PRJ|SITE)-\d+|TESTITEM-[A-Z0-9-]+)$/;
+const F042_PACK_ITEM_ID = /^(REF-(PRJ|SITE)-\d+|PACK-REF-9\d{4})$/;
 
 /** `items` without the pack items F-042 adds, which sit at the very end of the pack (generate-pack.ts). */
 export function withoutF042PackItems<T extends { itemId: string }>(items: readonly T[]): T[] {

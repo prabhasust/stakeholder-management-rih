@@ -46,7 +46,7 @@ const commitment = (fields: Record<string, unknown> = {}): string => world.store
 /** A change feed that names these entries by id and version only, as F-005's feed does. */
 const feedOf = (entries: Array<{ id: string; version: string }>): PortOverrides => ({
   listChangesSince: async () => createSuccessResult({
-    operation: "listChangesSince", value: { changed: entries as StoredRecord[], nextChangeToken: "token-after" },
+    operation: "listChangesSince", value: { changed: entries as StoredRecord[], nextChangeToken: "test-only-change-marker-after" },
   }),
 });
 
@@ -58,7 +58,7 @@ describe("readChangesForExport (T-WH-11, read part)", () => {
     const id = commitment();
     const read = await readChangesForExport(requestFor(executive, feedOf([{ id, version: "1" }])), "commitment");
     expect(read.status === "success" && read.value.records.map((entry) => entry.record.id)).toEqual([id]);
-    expect(read.status === "success" && read.value.nextChangeToken).toBe("token-after");
+    expect(read.status === "success" && read.value.nextChangeToken).toBe("test-only-change-marker-after");
   });
 
   it("counts an entry with version '' in removedCount and does not read it", async () => {
@@ -89,7 +89,7 @@ describe("readChangesForExport (T-WH-11, read part)", () => {
     }), "commitment");
     expect(read.status).toBe("failure");
     expect(read.status === "failure" && read.error.category).toBe(category);
-    expect(JSON.stringify(read)).not.toContain("token-after");
+    expect(JSON.stringify(read)).not.toContain("test-only-change-marker-after");
   });
 });
 

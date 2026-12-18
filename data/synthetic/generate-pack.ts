@@ -640,8 +640,18 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     note: messageLibraryLayout.plan.review.note, reviewedOn: null, textItemIds: messageLibraryItems.map((item) => item.itemId),
   };
   const itemsBeforeRoleLensInPack: PackItem[] = [...itemsBeforeMessageLibrary, ...messageLibraryItems];
+  // F-042: the reference rows route by rule R17. The own-G commitment is a hub-only row (SYS-006, rule R10) that the warehouse and
+  // the reporting seeds also hold as a test row; each eight-class item names its one seed.
+  const widerBackendItems = [...referenceRowItems(), ...widerBackendTestItems()].map((item) => ({
+    ...item,
+    seedTargets: item.itemId === OWN_G_COMMITMENT_ID ? [...routeItem(item, routing), WAREHOUSE_TARGET, REPORTING_TARGET]
+      : item.seedTargets.length > 0 ? item.seedTargets : routeItem(item, routing),
+  }));
+  // The hub lists the own-G commitment as it lists any commitment, so the role lens key's world holds it too (DEC-F031-PACK-01: an
+  // earlier key gains F-042's id and nothing else). Its place in the pack stays after F-015's items, so no earlier item moves.
+  const ownGCommitmentItem = widerBackendItems.filter((item) => item.itemId === OWN_G_COMMITMENT_ID);
   const roleLensKey = createRoleLensAnswerKey({
-    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf(itemsBeforeRoleLensInPack),
+    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf([...itemsBeforeRoleLensInPack, ...ownGCommitmentItem]),
   });
   const roleLensItems = createRoleLensItems(roleLensLayout.inputs, roleLensLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   const roleLensGenerationLog: RoleLensGenerationLog = {
@@ -651,13 +661,6 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       { step: "role-lens-items", order: 2, sha256: hashCanonicalJson(roleLensItems) },
     ],
   };
-  // F-042: the reference rows route by rule R17. The own-G commitment is a hub-only row (SYS-006, rule R10) that the warehouse and
-  // the reporting seeds also hold as a test row; each eight-class item names its one seed.
-  const widerBackendItems = [...referenceRowItems(), ...widerBackendTestItems()].map((item) => ({
-    ...item,
-    seedTargets: item.itemId === OWN_G_COMMITMENT_ID ? [...routeItem(item, routing), WAREHOUSE_TARGET, REPORTING_TARGET]
-      : item.seedTargets.length > 0 ? item.seedTargets : routeItem(item, routing),
-  }));
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,

@@ -12,7 +12,7 @@ import type { ReportingClient } from "../../connectors/reporting-tool/reporting-
 import type { WiderResponse } from "../../connectors/shared/wider-backend";
 
 const TEST_CATALOGUE = { approvedDataClasses: ["general"], processingLocation: "Australia" as const };
-const SIGNED_IN = { identity: { kind: "signed-in" as const, reference: "user-1" }, userToken: "test-token-not-a-secret", requestContext: { requestIdentifier: "6f1c1f0e-2d5a-4a53-9b0e-7a1f6d3c9a11" } };
+const SIGNED_IN = { identity: { kind: "signed-in" as const, reference: "user-1" }, userToken: "test-only-token-not-a-secret", requestContext: { requestIdentifier: "6f1c1f0e-2d5a-4a53-9b0e-7a1f6d3c9a11" } };
 /** A vendor test system a person would name: an invalid host, so no real address appears anywhere. */
 const SANDBOX_ADDRESS = "https://sandbox-reporting.invalid:8443";
 const LIMIT = { requestLimit: { requests: 100, unit: "minute" as const } };

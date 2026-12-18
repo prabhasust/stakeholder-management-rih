@@ -8,7 +8,7 @@ import type { ReportingClient } from "../../connectors/reporting-tool/reporting-
 import { BLOCKED_LOCATION_NOT_RECORDED, BLOCKED_NO_APPROVED_DATA_CLASS } from "../../connectors/shared/readiness";
 import type { ExportableRecord, WiderResponse } from "../../connectors/shared/wider-backend";
 
-const SIGNED_IN = { identity: { kind: "signed-in" as const, reference: "user-1" }, userToken: "test-token-not-a-secret", requestContext: { requestIdentifier: "6f1c1f0e-2d5a-4a53-9b0e-7a1f6d3c9a11" } };
+const SIGNED_IN = { identity: { kind: "signed-in" as const, reference: "user-1" }, userToken: "test-only-token-not-a-secret", requestContext: { requestIdentifier: "6f1c1f0e-2d5a-4a53-9b0e-7a1f6d3c9a11" } };
 const DATASET = "DS-UNIT-1";
 const PUSH = "PUSH-UNIT-1";
 

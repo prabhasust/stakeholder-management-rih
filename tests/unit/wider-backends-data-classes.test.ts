@@ -15,7 +15,7 @@ describe("T-DCF-01 the eight-class item of each target", () => {
     const cases: Array<AnswerKeyCase<(typeof entries)[number]>> = entries.map((entry) => ({ name: String(entry.target), expected: entry }));
     expect(cases).toHaveLength(3);
     expectRanAtLeastOne(runAnswerKeyCases(cases, ({ name, expected }) => {
-      const item = seedRecordsOf(SEEDS[name]).find((candidate) => candidate.itemId === `TESTITEM-EIGHT-CLASS-${name}`);
+      const item = seedRecordsOf(SEEDS[name]).find((candidate) => candidate.itemId === `PACK-REF-90${name.slice(-3)}`);
       const fields = (item?.mockSeedForm as { eightClassFields?: Record<string, string> } | undefined)?.eightClassFields;
       expect(fields, `${name} has an eight-class item`).toBeDefined();
       // Each field is named for its class, as the seed names them, so the field-to-class map is the identity.
