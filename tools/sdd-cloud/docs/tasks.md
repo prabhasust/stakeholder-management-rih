@@ -149,7 +149,7 @@ probe executions (the owner's to read in the Cloud Run console). Phase 2 may sta
   - **to follow:** section 6 on a scratch object under `runbook-check/`;
   - **to read:** sections 2, 4 and 7, whose steps would change the live setup;
   - **the probe run moves to T134,** under the sample repository's own prefix.
-- [ ] T058 [SC-06, SC-07, SC-08] **(owner)** Final checks: `terraform plan -detailed-exitcode` returns 0 after apply; gitleaks finds nothing in the Terraform state, the image and a sample of run outputs; the T013 residency check passes. — `tools/sdd-cloud/docs/phase5-evidence.md` — verified by: the three results recorded
+- [x] T058 [SC-06, SC-07, SC-08] **(owner)** Final checks: `terraform plan -detailed-exitcode` returns 0 after apply; gitleaks finds nothing in the Terraform state, the image and a sample of run outputs; the T013 residency check passes. — `tools/sdd-cloud/docs/phase5-evidence.md` — verified by: the three results recorded (18 Dec 2026, all three recorded: plan exit 0, secret scans clean apart from the input false positives, residency passed; `phase5-evidence.md`)
 
 ## Parallel code gates, part A (T075 to T080)
 
