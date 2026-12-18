@@ -5,8 +5,9 @@
 - **Ruled (by delegation, confirm at G2)**: Q1 option B (no email), Q2 (the listed SYS-006 read for reminders; capture summary in-hub only; event-driven entries raised in the causing user's request), Q6 (mock seed per SYN §8.4, the hub reads none of it). Q3 is narrowed by Ruling 2.
 - **Assumed defaults, pending review**: Q3 (narrowed), Q4, Q5.
 - **Open items for a person** (in `spec.md` under Assumptions and proposals): OI-F032-EMAIL, OI-F032-RESTRICTED, OI-F032-SVC-CAPTURE, OI-F032-SVC-TEAMS (the plan gate will not pass while it is open), OI-F032-SECALERT, OI-F032-R2CARRIERS, and OI-01, OI-02, OI-03, OI-05 from the first pass. No `[NEEDS CLARIFICATION]` marker is left in the spec.
-- **Proposals for assumed defaults** (reviewer's "worth fixing" list): P-07 reminder timing, P-08 escalation contacts, P-09 seed content above `general`, and A-03 (consulted users get nothing; a Proposal against FS-COM-02, listed in the G2 pack for the approver).
+- **Proposals for assumed defaults** (reviewer's "worth fixing" list): P-07 reminder timing, P-08 escalation contacts, P-09 seed content above `general`, and A-03 (consulted users: no longer a Proposal; see spec feedback 3 below).
 - **Spec feedback 2 (2026-12-18)**: B10 "Teams allowed" ruled by the coordinator under DLG-001 (see Q2, event-driven notifications). Needs the approver's confirmation at G2.
+- **Spec feedback 3 (2026-12-18)**: ruled by the coordinator under DLG-001. (1) A-03 follows the baseline FS-COM-02: consulted users are recipients of commitment notifications under the same rules as informed users (in-hub entry only for a record they may open; content-free Teams message only when "Teams allowed" is yes; muting per Q4); FS-COM-02 is now Covered. (2) F-032 wires the "set to no" step in the access model's change path (F-006), with a new ring-fencing test case in FR-041 (Story 5 scenario 13). (3) FR-002: for a reminder, the job sets "Teams allowed" from SYS-006 step 1 in the same run that sends it. No question is reopened.
 
 ## Q1: Does F-032 send notification email, and how?
 

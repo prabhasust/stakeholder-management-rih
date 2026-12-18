@@ -1,57 +1,53 @@
 # Independent review: spec gate
 
-Blocking findings: 0
+Blocking findings: 1
 
-Pass: 3. Followed `E01-spec-review.prompt.md` and the specify list in `prompts/author-self-check.md`. Verdict: **Ready for human decision**. I relied on the G0 and G1 records as in earlier passes. I did not run the G2 check, since G2 is the gate under review.
+Pass: 4. Followed `E01-spec-review.prompt.md` and the specify list in `prompts/author-self-check.md`. I relied on the G0 and G1 records as in earlier passes. I did not run the G2 check, since G2 is the gate under review. Verdict: **Not ready: 1 blocking, and the fix is mechanical** (regenerate the G2 pack). The spec itself is ready.
 
-## Earlier findings
+## Earlier findings (pass 3 and spec feedback 3)
 
-| Finding | Status | Where it is now |
+| Item | Status | Where it is now |
 |---|---|---|
-| B10 (job cannot apply the "no Teams message" rule to event-driven items) | Fixed | The entry holds "Teams allowed: yes or no", set by the raising request under FR-010 (FR-010, FR-043, Key Entities, Data table, D12 row). A reclassification or ring-fence move sets pending entries to "no". The job is record-blind and sends only on a stored "yes". FR-045 and Story 7 scenario 12 use the stored decision plus the hub-user list on send-back. New scenario: Story 5 scenario 12. Edge Cases updated. |
-| SC-007 vs duplicate mode | Fixed | SC-007 says "once per job send", with two logged copies allowed in duplicate mode |
-| Story 8 scenario 9 and SC-010 weak | Fixed | Both now require an in-hub entry only for the permitted viewer, and no entry or count for the other seeded user |
-| FR-002 "writes nothing" | Fixed | The sentence covers the SYS-006 read only. Reminder entries and the sent record are named as hub store writes |
-| FR-007 "every notification" | Fixed | The capture summary is excluded |
-| Story 8 scenario 19 and FR-044 transcript class | Fixed | Transcript content is at or below `general`, covered by the FR-035 check |
-| A-03 consulted users | Fixed | Stays a Proposal against FS-COM-02, and is named in the G2 pack table (line 66) |
-
-Pass 1 and pass 2 findings B1 to B9 were not changed by this round, as far as I can see, and stay fixed.
+| Pass 3: nobody named to wire "set to no" | Fixed | FR-046 and A-01 name F-032 and the access model's change path (F-006). FR-041 and Story 5 scenario 13 add the ring-fencing case |
+| Pass 3: reminder "Teams allowed" timing | Fixed | FR-002: the job sets it from SYS-006 step 1 in the same run that sends the reminder. FR-010 and the Key Entities agree |
+| Pass 3: race at send time | Correctly left to the plan (feedback 3 says so). Not a spec defect |
+| Feedback 3 item 1 (consulted users are recipients) | Fixed | A-03, FR-001, FR-002, the Actors table, Story 1 scenarios 2, 9, 10 and the coverage row FS-COM-02 (now Covered) agree. Clarifications log updated |
+| Feedback 3 items 2 and 3 | Fixed | As above |
+| Earlier B1 to B10 | Still fixed | The text I compared is unchanged |
 
 ## Blocking
 
-None.
+- `governance/packs/032-notifications/G2-pack.md`, sections 1, 2 and 5: the pack is stale for the spec as it now stands, and the approver signs from the pack. (a) Section 1 lists SHA-256 values that do not match the files. Spec: pack `2c716c87…`, file `fcc826141a25…`. Checklist: pack `b0bc63f3…`, file `3747aaa828e8…`. Clarifications: pack `7c282996…`, file `885e9a2bf9ba…`. Only `.specify/feature.json` matches (**Observed**, `sha256sum`). (b) The assumed-defaults row "A-03 Consulted users" says "They get nothing", which the spec now contradicts (consulted users are recipients, A-03 and FS-COM-02). An approver confirming that row would confirm the opposite of what the spec says. (c) The header says "revision 3, after spec feedback 2", and section 3 still lists FS-COM-02 as "Covered in part", though the spec says Covered. (d) The scenario count in section 2 ("91 acceptance scenarios") was not re-counted after the new scenarios (Story 1 scenarios 9 and 10, Story 5 scenario 13). Fix: regenerate the pack after the last edit, with the new hashes, the A-03 row replaced by the feedback 3 ruling ("consulted users are recipients under the same rules as informed users"), a feedback 3 entry for FR-046 and the "set to no" wiring, and re-counted totals.
 
 ## Worth fixing
 
-- **`spec.md` FR-010 and FR-046: nobody is named to wire the "set to no" step.** FR-010 requires the request that reclassifies a record, or moves it into a ring-fenced scope, to set pending entries to "Teams allowed: no". FR-046 lists the hand-over only for raising events (F-014, F-018, F-021, F-022, F-023). The reclassify and scope-move actions belong to other features. If no feature is named, the control is easy to lose in the plan. Fix: add this hook to FR-046 and A-01 (the owning feature, or "wired by F-032 in the access model's change path"), and give the ring-fencing test pack (FR-041) a case that reclassifies a record after the event.
-- **Reminder "Teams allowed" timing.** FR-002 sets it from SYS-006 step 1 when the job writes the entry, and FR-010 applies the reclassification rule to "every pending entry". For a reminder, the entry and the send happen in one run, so the window is small. Say so in one sentence, or the plan may build a second path.
-- **Race at send time.** FR-043 says the job sends only a stored "yes" "at send time". The check and the Teams call are not one step, so a reclassification can land between them. This is a plan matter (a single decision point, or an accepted window); the plan should state which.
+- `spec.md` line 5 ("Revised ... after spec feedback 1 and spec feedback 2") and "Sources used" (lines 642 to 644): neither mentions spec feedback 3. Add it to both.
+- `spec.md` coverage row "FS-ACC-01 to FS-ACC-05" cites Story 5 scenarios 2, 5, 8, 12 only. Add scenario 13. The row "FS-COM-02" is right.
+- `spec.md` Story 1 scenario 9: "has Teams allowed for commitment reminders" mixes the stored decision "Teams allowed" with the user's mute choice. Say "has not muted Teams for commitment reminders, and the stored Teams allowed is yes".
+- `spec.md` FR-046 changes F-006's change path, which is an already-built feature's behaviour. The plan must raise the G3 change request and ADR that AGENTS.md requires for a public-interface change. Add one sentence to FR-046 saying the plan lists it. Not blocking, since feedback 3 settles who does it.
+- Plan items carried forward (not spec changes, per feedback 3): close the race between the stored-decision check and the Teams call with one decision point, or state the accepted window with a test. Add a test where a consulted user may not open the record.
 
 ## Assumed defaults for the approver
 
 | Question | Default applied | Reviewer's note |
 |---|---|---|
-| Q3 | Teams message holds the kind in words and a link to the in-hub list only | Restrictive, and consistent with SYS-003 (`general` only) |
+| Q3 | Teams message holds the kind in words and a link to the in-hub list only | Restrictive and consistent with SYS-003 (`general` only) |
 | Q4 | Mute Teams per kind; risk escalation fixed on; in-hub list always | Sound |
 | Q5 | Recipients who may not open the record get nothing; the actor is told a count; primary owner only | Sound |
 | P-07, P-08 | 9:00 am; first overdue notice the day after the due date, then every 7 days; contacts per level as a setting | Reasonable |
-| A-03 | Consulted users get nothing | Proposal against FS-COM-02; confirm knowingly |
-| Spec feedback 2 ruling | A stored "yes" never outlives a change to the record; stale items go in-hub only | Most restrictive choice; does not weaken a control |
-
-Rulings (Q1, Q2, Q6, rulings 4 to 8 and the spec feedback 2 ruling) are DLG-001 decisions by the coordinator, not the product owner's. The spec labels them that way.
+| A-03 | Consulted users are recipients under the informed-user rules | Now follows FS-COM-02. Not a weakening; the pack must say so (see Blocking) |
+| Spec feedback 2 and 3 rulings | A stored "yes" never outlives a change to the record; F-032 wires "set to no" in the F-006 change path | Most restrictive choice; DLG-001 decisions, not the product owner's, as the spec labels them |
 
 ## Open items a person must settle (not blocking G2)
 
-OI-F032-SVC-TEAMS (the plan gate will not pass while it is open), OI-F032-EMAIL, OI-F032-RESTRICTED, OI-F032-SVC-CAPTURE, OI-F032-SECALERT, OI-F032-R2CARRIERS, OI-01, OI-02, OI-03 and OI-05 each have an owner and a due point.
+OI-F032-SVC-TEAMS (the plan gate will not pass while it is open), OI-F032-EMAIL, OI-F032-RESTRICTED, OI-F032-SVC-CAPTURE, OI-F032-SECALERT, OI-F032-R2CARRIERS, OI-01, OI-02, OI-03 and OI-05, each with an owner and a due point.
 
 ## Checked and found sound
 
-- No `[NEEDS CLARIFICATION]` marker is left (count 0, **Observed**).
-- The SHA-256 values in the G2 pack for `spec.md`, `checklists/requirements.md`, `clarifications-pending.md` and `.specify/feature.json` match the files as they stand (**Observed**, `sha256sum`).
-- "Teams allowed" is used the same way in FR-010, FR-043, FR-045, Key Entities, the Data table, the D12 row, Edge Cases, Story 5 scenario 12 and Story 7 scenario 12. The reminder and event-driven paths are each stated, and the job reads no record for event-driven items (MS-18, MS-32).
-- The data class of the entry is stated (general-personal), and "Teams allowed" is called a decision, not a record fact.
+- No `[NEEDS CLARIFICATION]` marker in `spec.md` (count 0, **Observed**). The only matches in the two other files are text saying there are none.
+- Consulted users are treated the same way in A-03, FR-001, FR-002, the Actors table, Story 1 scenarios 2, 9 and 10, and the coverage row. Consulted users get in-hub only for a record they may open, Teams only on a stored "yes", and muting per Q4.
+- The "set to no" step has a named owner (FR-010, FR-043, FR-045, FR-046, A-01), and a test case (FR-041, Story 5 scenarios 12 and 13).
 - Baseline numbers are restated: 5 minutes, 10-second delay, HTTP 429 with a retry time, 7/1/0 day steps, then weekly.
-- Hub users only, and nothing sent outside, is required and tested (FR-009, Story 5).
-- No technology choice beyond the baseline's own terms. Governance flags are answered; the AI flag "No" is consistent with fixed wording.
-- Nothing brings in CRM, media or portal scope; CON-02 stays read-only; no email is built. I found no human-owned file changed by the run in the files I read.
+- Hub users only and nothing sent outside are required and tested. There is no technology choice beyond the baseline's own terms. Governance flags are answered, and the AI flag "No" is consistent with fixed wording.
+- The spec has no credential-like values. Test values are named as obvious fakes (FR-037).
+- Nothing brings in CRM, media or portal scope. CON-02 stays read-only and no email is built. The only files changed in the working tree are the spec, the checklist, the clarifications log and `review/impact.md`; no human-owned file changed.

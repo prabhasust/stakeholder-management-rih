@@ -9,13 +9,21 @@
 - Reminder entries are stored in the hub's own notification store (FR-002).
 - Tests the plan must schedule: Story 5 scenario 12 (reclassified before send), Story 7 scenario 12 (send-back), Story 8 scenario 9 (in-hub entry only for the permitted viewer).
 
+## What changed in feedback 3
+
+- Consulted users are recipients of commitment notifications under the same rules as informed users (A-03, FR-001, FR-002; Story 1 scenarios 9 and 10). The plan's recipient list for the SYS-006 step 1 read must carry both the consulted and the informed relationships. F-021's RACI record must expose both.
+- F-032 wires the "set to no" step in the access model's change path (F-006) (FR-046, A-01). The plan must name that hook in `packages/access-model/` and plan its tests, which also puts the access-model tests in the full run. F-021, F-022, F-023 and F-014 need no separate hook.
+- Ring-fencing test pack (FR-041) gains Story 5 scenario 13 (moved into a ring-fenced scope after the event).
+- Reminder: the job sets "Teams allowed" from SYS-006 step 1 in the same run that sends it (FR-002); the plan has no second path to design.
+- For the plan, not the spec: the stored-decision check and the Teams call must meet at a single decision point (read the stored decision in the same step that sends), or the plan states the accepted window in plain words with a test. The most restrictive design wins.
+
 ## Artefacts in this feature
 
 | Artefact | Impact |
 |---|---|
-| `checklists/requirements.md` | Iteration 3 added, counts updated (91 scenarios) |
-| `clarifications-pending.md` | Q2 and the header cite B10 and A-03 |
-| `governance/packs/032-notifications/G2-pack.md` | Refreshed (hashes, counts, B10 and A-03 listed) |
+| `checklists/requirements.md` | Iteration 4 added, counts updated (94 scenarios) |
+| `clarifications-pending.md` | Header cites A-03 (no longer a Proposal) and the feedback 3 rulings |
+| `governance/packs/032-notifications/G2-pack.md` | Human-owned path; not edited here. Needs a refresh (hashes, counts, A-03 now follows FS-COM-02, FS-COM-02 Covered) |
 | `plan.md`, `data-model.md`, `contracts/` | Not started; see above |
 
 ## Earlier impact (feedback 1)
