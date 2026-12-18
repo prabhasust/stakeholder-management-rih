@@ -7847,3 +7847,197 @@ the reverse) is not supported: the parity test ties them.
 |---|---|---|
 | `specs/022-issues-positions-and-message/plan.md` | plan stage | see G3 pack |
 | `specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 32. F-045 policy and consultation watch (Proposal, plan stage)
+
+**Source:** F-045 spec (G2 approved 2026-12-18, `1daa23bb656d`) and plan (`specs/045-policy-and-consultation-watch/plan.md`), ADR-F045-01 to ADR-F045-05, CR-F045-01 to CR-F045-12. **Status:** Proposal for G3. Labels as in the plan. The no-user watch read is **not yet listed** in the Catalogue (OI-F045-SVC); until it is, the background service refuses to register the job (fail closed).
+
+### 32.1 Context (delta)
+
+```text
+ S&E Lead, Data Steward (act) | Engager, Executive, Approver (read only) | Hub Administrator (settings)
+                              |
+     browser: apps/web/src/features/policy-watch (W1..W5)  -- user token (MSAL), X-Request-Id
+                              |
+                              v
+     services/bff: 7 policy-watch doors, as the signed-in user ----> CON-08 -> records store (SYS-006)
+       suggestion rule (per viewer, never stored)                       srih_watchitem, srih_watchitemissue,
+       receipt reader (sight decided first)                             srih_watchdecision, srih_watchreceipt,
+                              |                                         srih_watchreadposition, srih_link
+                              | receipt id only, CON-16 service identity
+                              v
+     CON-16 -> portal mock (SYS-023, 127.0.0.1:3450)   never from the job, never with no user
+
+ services/background job `policy-watch-read` (no user; F-012 schedule, or `tick` from the scenario engine)
+   -- CON-15 (feeds service identity) --> feeds mock (SYS-013, 127.0.0.1:3452): policy items, open consultations
+   -- CON-08 as MOCK-RECORDS-POLICY-WATCH-PERSONA --> only srih_watchitem and srih_watchreadposition (RS-W1)
+
+ Scenario engine (F-043): policy.publish -> feeds mock ; tick policy-watch-read -> job, with the run's grants in process
+ Seeded hub user (by hand, outside the hub): POST /gov/submissions at the portal mock
+```
+
+Nothing is lodged at a portal (FR-011). No direct call from the browser (NFR-INT-06). No AI.
+
+### 32.2 Containers (delta)
+
+| Container | Change |
+|---|---|
+| Web app | New feature folder `policy-watch` (W1 to W5); navigation item `policy-watch` (CR-F045-09); slot section on the issue page (CR-F045-04) and the person page (existing F-014 slot) |
+| BFF | Seven operations of `policy-watch-bff.openapi.yaml`, served and listed in `served-contracts.ts` (CR-F045-12); five F-034 setting definitions |
+| Background service | Job `policy-watch-read` (ADR-F045-01); runner trigger carries engine grants (CR-F045-08) |
+| CON-08 and records mock | Five tables, RS-W1 to RS-W6, `PolicyWatchStorePort`, `createPolicyWatchCallContext`, persona in the request log (CR-F045-02, -07) |
+| CON-15, CON-16, feeds and portal mocks | Unchanged (F-037) |
+| Scenario engine, probe | Grants passed with `tick` (CR-F045-06); three probe doors (CR-F045-11) |
+
+### 32.3 Trust boundaries and data flows
+
+| Boundary | What crosses | Control |
+|---|---|---|
+| B1 browser → BFF | filters, decisions, link targets, receipt id | token checks (F-004); F-006 decision per request; undeclared properties refused; 4,000-character body |
+| B2 BFF → CON-08 as the user | reads and writes of watch tables, people, organisations, issues, links | store access rules as the user; `pair-stricter` and `link-stricter` rows |
+| B3 BFF → CON-08 access-log identity | audit entries (no content, no receipt id) | F-006 create-only writer |
+| B4 job → CON-08 as the watch persona | watch items (public fields), read position | RS-W1: two tables only; anything else refused and logged with the persona |
+| B5 job → CON-15 → feeds mock | `since`, `limit`, `status` | F-037 approved list, mode, location, class filter |
+| B6 BFF → CON-16 → portal mock | receipt id | only after `DecidedSight` for the caller; never logged (DEC-F037-16) |
+
+Flows: S1 watch read; S2 open the watch list; S3 open a watch item; S4 decide a suggestion; S5 record a receipt; S6 link by hand and remove; S7 change the approved source list. One request id travels browser → BFF → connector → mock.
+
+### 32.4 Text sequences (each with its failure path)
+
+**S1 — watch read (no user)**
+
+```text
+Scheduler, or tick(policy-watch-read, simulatedTime, grants) -> JobRunner.start (one-run lock)
+Job -> F-034 settings: approvedSources, itemScope, itemSensitivity, itemResponsiblePerson
+Job -> CON-08 (watch persona): readWatchState(sourceId) -> position (first run: now - 365 days)
+Job -> CON-15 (credential from FeedsRunSelector): readPolicyItems(position) ... until hasMore = false
+Job -> CON-15: readOpenConsultations()
+Job -> Job: merge by itemId ; leave out report.rejected items (one support alert each)
+Job -> CON-08 (watch persona): upsertWatchItem(...) for each item (unique sourceId + sourceItemId)
+Job -> CON-08 (watch persona): saveReadPosition(nextPosition, lastSuccessAt = now), only after every upsert succeeded
+
+Failure paths:
+Catalogue lacks "the policy watch read" -> job not registered at start ; nothing runs
+Source not on policyWatch.approvedSources or the CON-15 list -> not_allowed, no request, access-log refused entry
+CON-15 throttled / timeout / unavailable / bad_data no_progress -> nothing stored, position unchanged, lastOutcome failed ;
+  F-012 holds the item aside and raises a support alert ; the next run re-reads from the old position
+An upsert fails -> position unchanged ; failed ; a re-run upserts each item once (unique key)
+Second start during a run -> skipped-overlap
+Any call by the watch persona to another table -> 403 from the records mock, logged with the persona
+```
+
+**S2 — open the watch list (user)**
+
+```text
+User -> BFF: GET /api/v1/policy-watch/items?filters (token)
+BFF -> F-006: decide view ; read sequence as the user
+BFF -> CON-08 (user): watch items page ; read position (source health)
+BFF -> CON-08 (user): organisations by name, people, person links, Open issues, decisions, watch links (batched per page)
+BFF -> BFF: suggestion counts per row (data-model §3)
+BFF -> CON-16: readSubmissionReceipt for at most 10 consultation rows with a receipt (sight already decided)
+BFF --> User: WatchListPage {items, sourceHealth, organisations}
+
+Failure paths:
+Not signed in -> 401 ; no role for the area -> 403, logged
+Store unavailable -> 503, error state with Try again ; store throttled -> 429
+A receipt read fails -> that row keeps its stored status, receiptCheck failed ; page still 200
+Rows beyond 10 with receipts -> receiptCheck not_checked ; stored status and time shown
+```
+
+**S3 — open a watch item (user)**
+
+```text
+User -> BFF: GET /api/v1/policy-watch/items/{id}
+BFF -> CON-08 (user): item (404 if hidden) ; suggestion inputs ; links ; receipts
+BFF -> CON-16: readSubmissionReceipt(receiptId) for each receipt (FeedsRunSelector.portalCredentials order)
+BFF -> CON-08 (user): store status and lastCheckedAt only when the user has the Q4 right ; access log receiptStatusStored
+BFF --> User: WatchItemView {suggestions, links, receipts, actions}
+
+Failure paths:
+Hidden or missing item -> 404 (same body)
+Portal throttled / slow / down / bad reply -> stored status and lastCheckedAt, receiptCheck failed with failureKind
+Status store fails -> fresh status shown with statusStored false ; nothing else changes
+```
+
+**S4 — decide a suggestion (Q4 user)**
+
+```text
+User -> BFF: POST /items/{id}/decisions {targetKind, targetId, outcome, role?} (Idempotency-Key)
+BFF -> F-006: sight of the item (404) ; Q4 right (403, logged)
+BFF -> CON-08 (user): run the rule again for this target (409 not_suggested)
+accept person: one Stakeholder-side role (400 field role ; 409 role_side_mismatch) ; accept issue: edit on the issue (403)
+BFF -> access log: allowed entry (fails closed: log_unavailable)
+BFF -> CON-08 (user): create srih_watchdecision (unique per pair)
+BFF -> CON-08 (user): on accept, create the link (srih_link or srih_watchitemissue)
+BFF --> User: WatchItemView
+
+Failure paths:
+Decision row already exists (another user first) -> store 412 -> 409 already_decided {decidedByRole, decidedOutcome} ; nothing written
+Link create fails after the decision -> 503 ; the same Idempotency-Key completes the link
+Repeat with the same key -> sight and right decided again ; the kept reply only if still allowed
+```
+
+**S5 — record a receipt (Q4 user)**
+
+```text
+User -> BFF: POST /items/{id}/receipts {receiptId} (Idempotency-Key)
+BFF -> F-006: sight (404) ; Q4 right (403)
+BFF -> BFF: receiptId matches ^RCPT-[A-Z0-9]{8}$ ? (no call before this) ; item kind consultation ?
+BFF -> CON-16: readSubmissionReceipt(receiptId)
+BFF -> BFF: receipt's consultationItemId equals the item's sourceItemId ?
+BFF -> CON-08 (user): create srih_watchreceipt (unique item + receipt) ; access log receiptRecorded
+BFF --> User: WatchItemView
+
+Failure paths:
+Wrong form -> 400 field receiptId, fixed text, input not repeated, no call, nothing stored
+Not a consultation -> 409 not_a_consultation ; unknown at the portal -> 409 receipt_not_found
+Another consultation -> 409 receipt_other_consultation {receiptConsultationTitle}
+Portal throttled / slow / down -> 503, nothing stored ; already recorded -> 200, no second row
+```
+
+**S6 — link by hand and remove (Q4 user)**
+
+```text
+User -> BFF: POST /items/{id}/links {person, role} or {issue}
+BFF -> F-006: sight (404) ; Q4 right (403) ; target sight and same scope (400 link_target_not_found) ; issue edit (403)
+BFF -> CON-08 (user): create the link (an active pair already -> 200, no change) ; access log watchLinkMade
+User -> BFF: DELETE /items/{id}/links/{linkId} (If-Match)
+BFF -> CON-08 (user): state archived (removedBy, removedOn) ; access log watchLinkRemoved
+
+Failure paths:
+Hidden or other-scope target -> 400 link_target_not_found, the same body as a missing id
+Stale If-Match -> 412 ; link not visible -> 404 ; already archived -> 200, no change
+Access log unavailable -> 503 log_unavailable, nothing changed
+```
+
+**S7 — approved source list (Hub Administrator)**
+
+```text
+Admin -> BFF: PUT /api/v1/admin/settings/policyWatch.approvedSources {value} (F-034 changeAdminSetting)
+BFF -> F-034: definition kind list, limits.allowed [SYS-013-feeds-mock, SYS-023-portal-mock]
+BFF -> CON-08 (user): store the setting ; access log with old and new value
+
+Failure paths:
+An item not in allowed -> 400 field value, UI-F045-09 words, list unchanged, access-log refused entry sourceNotApproved (CR-F045-05)
+Not an administrator -> 403, logged ; stale If-Match -> 412
+```
+
+### 32.5 Processing locations added by F-045
+
+| Component | Location | In Australia? |
+|---|---|---|
+| Policy-watch doors, watch read job | existing BFF and background service (workstation, CI; Azure Australia when hosted, F-011) | Yes |
+| Five tables | records mock now; client Dataverse later (SYS-006) | Yes |
+| Real public sources | not in scope (OI-F045-SRC); refused unless recorded Australia | Not recorded |
+
+### 32.6 Rollback (F-045)
+
+Revert the F-045 merge. This removes the doors, screens, job, watch persona and rules, five tables, settings definitions, navigation item, probe doors, generator extension and scenario, and the additive CR changes, and restores the previous pack version and seeds in the same revert. No tenant, store or cloud resource is changed. A partial rollback is not supported: seeds and code move together.
+
+### 32.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/045-policy-and-consultation-watch/spec.md` | G2 approved | `1daa23bb656d` |
+| `specs/045-policy-and-consultation-watch/plan.md` | plan stage | see G3 pack |
+| `specs/045-policy-and-consultation-watch/contracts/policy-watch-bff.openapi.yaml` | 1.0.0 | see G3 pack |

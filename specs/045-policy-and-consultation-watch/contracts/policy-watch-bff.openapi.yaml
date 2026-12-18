@@ -1,0 +1,489 @@
+openapi: 3.1.0
+info:
+  title: SRIH policy and consultation watch doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-045 FR-003 to FR-016. The doors the watch list, the watch item page and the linked-watch-items sections of the
+    issue and person pages use. Served by services/bff and listed in scripts/local-system/served-contracts.ts (P10).
+    Every door follows F-013's record-door conventions RDC-01 to RDC-14, reused, not copied. Every request is decided by
+    F-006's access decision against the current settings and runs as the signed-in user: reads run F-006's read
+    sequence; writes run F-006's change sequence (decide, log, store call as the user) and fail closed with
+    log_unavailable. A watch item, issue or person the user may not open is 404, the same as a missing one (FS-ACC-04);
+    a link target the user may not open, or in another scope, is 400 link_target_not_found with field naming the
+    property, never the value (FS-ACC-03). Scope is never returned and the word is never shown (FS 9.6). Suggestions are
+    worked out for the caller on each read and are never stored (FR-006, ADR-F045-02). Receipt statuses are read
+    through CON-16 only inside getWatchItem and listWatchItems, on behalf of the caller who asked, after the caller's
+    sight of the consultation is decided (FR-010, ADR-F045-03); no other door, job or schedule calls CON-16. No door
+    lodges, changes or withdraws anything at a portal (FR-011), and no door deletes anything (FR-008): removing a link
+    archives it. Every write takes an Idempotency-Key; a repeat returns the kept reply only after the caller's sight
+    and role right are decided again against the current settings (P7 kept-reply rule); a repeat now refused is refused
+    and logged like a first call. Write check order: sight of the watch item (404), role right (403), target sight and
+    scope (400 link_target_not_found), input form (400), business rules (409 refused). Problem bodies, the request
+    identifier, the idempotency key, If-Match and the security scheme are F-006's and F-014's definitions, referenced
+    (constitution P3). The refusal reasons of data-model section 8 and the Problem properties decidedByRole,
+    decidedOutcome and receiptConsultationTitle are added to F-006's Problem schema by CR-F045-03.
+  x-srih-feature: F-045
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data. A store throttle that
+  outlasts the connector's retries is also 429 throttled. A CON-16 throttle on a receipt read is not a 429: the page
+  is returned with the last stored status and receiptCheck failed (FR-012).
+x-srih-body-limit: >
+  4,000 characters of JSON for every door. Over the limit: 400 bad_request, nothing read or sent.
+paths:
+  /api/v1/policy-watch/items:
+    get:
+      operationId: listWatchItems
+      summary: The watch list for the caller (FR-003, FR-005, FR-006, FR-010, FR-012)
+      description: >
+        Watch items the caller may open, with filters and sort. For each row on the returned page the caller's
+        suggestion count is worked out in one batch (data-model section 3). For at most 10 consultation rows of the
+        page that hold a recorded receipt, the receipt is read through CON-16 for the caller (DEC-F045-07); other rows
+        show the stored status with receiptCheck not_checked. Also returns when the sources were last read
+        successfully and whether the latest read failed (US4-1). No hidden item is counted. Not logged when allowed
+        (public and general data); a refused call is logged.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "watch items are public items, not register records with roles"
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - {name: kind, in: query, required: false, schema: {$ref: '#/components/schemas/WatchItemKind'}}
+        - {name: organisation, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 200, x-data-class: public}}
+        - {name: consultationStatus, in: query, required: false, schema: {$ref: '#/components/schemas/ConsultationStatus'}}
+        - {name: sort, in: query, required: false, schema: {type: string, enum: [published-newest, closing-soonest, closing-latest], default: published-newest, x-data-class: general}}
+        - {name: cursor, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 2048, x-data-class: general}}
+        - {name: pageSize, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 25, x-data-class: general}}
+      responses:
+        '200':
+          description: One page of the watch list.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WatchListPage'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Unavailable'}
+  /api/v1/policy-watch/items/{id}:
+    get:
+      operationId: getWatchItem
+      summary: One watch item with its links, the caller's suggestions and its receipts (FR-004, FR-006 to FR-010)
+      description: >
+        404 when the caller may not open the item. Suggestions are worked out for the caller by data-model section 3
+        and are not stored; actions lists what the caller may do (Q4). Each recorded receipt is read through CON-16 for
+        the caller; when the caller holds the Q4 right the fresh status is stored and logged (receiptStatusStored),
+        otherwise it is shown only (DEC-F045-04). A failed read returns the stored status, its lastCheckedAt and
+        receiptCheck failed with a failureKind (FR-012); the page is still 200. receiptId is present only for a caller
+        with the Q4 right (DEC-F045-08).
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one watch item"
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/WatchItemId'
+      responses:
+        '200':
+          description: The watch item.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WatchItemView'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '404': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotFound'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Unavailable'}
+  /api/v1/policy-watch/items/{id}/decisions:
+    post:
+      operationId: decideSuggestion
+      summary: Accept or reject one suggestion (FR-007, FR-014)
+      description: >
+        Q4 right required (403 otherwise, logged). The target must still be a suggestion for the caller, worked out
+        again now (409 not_suggested if archived, closed, out of the item's scope, already linked or not matching).
+        One decision per pair takes effect (store unique key): a second decision, at once or later, is 409
+        already_decided with decidedByRole and decidedOutcome and changes nothing (US2-11). accept on a person needs
+        role (400 field role when missing or retired; 409 role_side_mismatch when not a Stakeholder-side role); accept
+        on an issue needs edit on the issue (403). accept stores the decision then the link, both logged; if the link
+        call fails after the decision is stored the reply is 503 and a repeat with the same Idempotency-Key completes
+        the link. reject stores the decision only. Returns the item as getWatchItem does, without receipt reads.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/WatchItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SuggestionDecision'}
+      responses:
+        '200':
+          description: Decided.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WatchItemView'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '404': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/WatchRefused'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/WriteUnavailable'}
+  /api/v1/policy-watch/items/{id}/links:
+    post:
+      operationId: linkWatchItem
+      summary: Link a watch item by hand to an issue or an external person (FR-008)
+      description: >
+        Q4 right required (403, logged). The target must be one the caller may open and in the item's scope (400
+        link_target_not_found otherwise, with field naming person or issue; the same reply for hidden and missing). An
+        issue also needs edit on the issue (403). A person link needs exactly one Stakeholder-side role (400 field role;
+        409 role_side_mismatch). Linking a pair already linked changes nothing and returns 200. A rejected suggestion
+        does not prevent a hand link. Logged (watchLinkMade).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/WatchItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WatchLinkRequest'}
+      responses:
+        '200':
+          description: Linked.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WatchItemView'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '404': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/WatchRefused'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/WriteUnavailable'}
+  /api/v1/policy-watch/items/{id}/links/{linkId}:
+    delete:
+      operationId: removeWatchLink
+      summary: Remove a watch link; the row is archived, never deleted (FR-008, US2-6)
+      description: >
+        Q4 right required (403, logged); an issue link also needs edit on the issue. A link the caller may not see, or
+        of another item, is 404. A link already removed returns 200 with no change. The watch item itself is never
+        removed. Logged (watchLinkRemoved). The If-Match value is the link's version; a stale one is 412.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/WatchItemId'
+        - {name: linkId, in: path, required: true, schema: {type: string, format: uuid, x-data-class: general}}
+      responses:
+        '200':
+          description: Removed (archived).
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WatchItemView'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '404': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotFound'}
+        '412': {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/Conflict'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/WriteUnavailable'}
+  /api/v1/policy-watch/items/{id}/receipts:
+    post:
+      operationId: recordReceipt
+      summary: Record the receipt identifier of a submission lodged by hand at the portal (FR-010)
+      description: >
+        Q4 right required (403, logged). The body is checked first: receiptId must match ^RCPT-[A-Z0-9]{8}$ (13
+        characters); anything else is 400 with field receiptId and a fixed detail that never repeats the input, and
+        nothing is sent or stored (US3-6). The item must be a consultation (409 not_a_consultation). Then CON-16 reads
+        the receipt for the caller: unknown at the portal is 409 receipt_not_found; a receipt of another consultation is
+        409 receipt_other_consultation with receiptConsultationTitle; the portal unavailable, slow or throttled is 503
+        and nothing is stored. A receipt already recorded on this item returns 200 with no second row. Logged
+        (receiptRecorded); the receipt identifier is never written to a log, problem body or diagnostic (DEC-F037-16).
+        Nothing is ever sent to the portal except the identifier in the read (FR-011).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/WatchItemId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReceiptRecordRequest'}
+      responses:
+        '200':
+          description: Recorded (or already recorded).
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WatchItemView'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '404': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/WatchRefused'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/responses/WriteUnavailable'}
+  /api/v1/policy-watch/linked-to/{recordKind}/{recordId}:
+    get:
+      operationId: listLinkedWatchItems
+      summary: Watch items linked to an issue or a person, for their pages (FR-009)
+      description: >
+        404 when the caller may not open the issue or person. Lists the active links to watch items the caller may
+        open, each with kind, title and, for a consultation, closing date and status. Hidden watch items are not
+        counted. At most 100 rows, newest link first; moreNotShown when cut. No CON-16 call.
+      x-srih-door-kind: read
+      x-srih-access-probe: records-interface
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "a section of one record page"
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - {name: recordKind, in: path, required: true, schema: {type: string, enum: [issues, people], x-data-class: general}}
+        - {name: recordId, in: path, required: true, schema: {type: string, format: uuid, x-data-class: general}}
+      responses:
+        '200':
+          description: The linked watch items.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkedWatchItems'}
+        '400': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/BadRequest'}
+        '401': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotSignedIn'}
+        '403': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotAllowed'}
+        '404': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/NotFound'}
+        '429': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Throttled'}
+        '503': {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    HubUserToken: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'}
+  parameters:
+    WatchItemId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+  responses:
+    WatchRefused:
+      description: >
+        A business rule refused the change (type urn:srih:problem:refused); nothing changed. reason is one of
+        already_decided (with decidedByRole and decidedOutcome), not_suggested, receipt_not_found,
+        receipt_other_consultation (with receiptConsultationTitle), not_a_consultation, role_side_mismatch. Never used
+        for an access refusal (403 or 404). The detail says what happened and what to do next, in plain English, and
+        never contains the word "scope" or a value the caller sent.
+      headers: {X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}}
+      content: {application/problem+json: {schema: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'}}}
+  schemas:
+    WatchItemKind: {type: string, enum: [policy_item, consultation], x-data-class: public}
+    ConsultationStatus: {type: string, enum: [open, closed], x-data-class: public}
+    SubmissionStatus: {type: string, enum: [received, under_review, closed], x-data-class: general}
+    ReceiptCheckState:
+      type: string
+      enum: [fresh, failed, not_checked]
+      description: fresh = read now for this caller; failed = the read now failed, the stored status is shown; not_checked = list rows beyond the 10 read (DEC-F045-07).
+      x-data-class: general
+    ReceiptFailureKind:
+      type: string
+      enum: [busy, slow, unavailable, bad_reply]
+      description: Mapped from CON-16 throttled, timeout, unavailable and bad_data; shown as words, never as the code.
+      x-data-class: general
+    Actions:
+      type: object
+      additionalProperties: false
+      required: [decide, link, unlink, recordReceipt]
+      properties:
+        decide: {type: boolean, x-data-class: general}
+        link: {type: boolean, x-data-class: general}
+        unlink: {type: boolean, x-data-class: general}
+        recordReceipt: {type: boolean, x-data-class: general}
+    SourceHealth:
+      type: object
+      additionalProperties: false
+      required: [latestReadFailed]
+      properties:
+        lastSuccessAt: {type: string, format: date-time, x-data-class: general}
+        latestReadFailed: {type: boolean, x-data-class: general}
+    ReceiptView:
+      type: object
+      additionalProperties: false
+      required: [lodgedAt, status, lastCheckedAt, receiptCheck]
+      properties:
+        receiptId: {type: string, pattern: '^RCPT-[A-Z0-9]{8}$', description: Only for a caller with the Q4 right (DEC-F045-08)., x-data-class: general}
+        lodgedAt: {type: string, format: date-time, x-data-class: general}
+        status: {$ref: '#/components/schemas/SubmissionStatus'}
+        lastCheckedAt: {type: string, format: date-time, x-data-class: general}
+        receiptCheck: {$ref: '#/components/schemas/ReceiptCheckState'}
+        failureKind: {$ref: '#/components/schemas/ReceiptFailureKind'}
+        statusStored: {type: boolean, description: False when the fresh status was shown but not stored (DEC-F045-04)., x-data-class: general}
+    WatchItemSummary:
+      description: Closed form of WatchItemFields (used alone in LinkedWatchItems).
+      allOf:
+        - {$ref: '#/components/schemas/WatchItemFields'}
+      unevaluatedProperties: false
+    WatchItemFields:
+      description: >
+        The fields every watch item view shares. Open on purpose so WatchItemSummary, WatchListRow and WatchItemView
+        can each close it with unevaluatedProperties false (JSON Schema 2020-12, as OpenAPI 3.1 uses).
+      type: object
+      required: [id, kind, title, organisationName, publishedAt]
+      properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        kind: {$ref: '#/components/schemas/WatchItemKind'}
+        title: {type: string, minLength: 1, maxLength: 300, x-data-class: public}
+        organisationName: {type: string, minLength: 1, maxLength: 200, x-data-class: public}
+        publishedAt: {type: string, format: date-time, x-data-class: public}
+        opensAt: {type: string, format: date-time, x-data-class: public}
+        closesAt: {type: string, format: date-time, x-data-class: public}
+        consultationStatus: {$ref: '#/components/schemas/ConsultationStatus'}
+    WatchListRow:
+      allOf:
+        - {$ref: '#/components/schemas/WatchItemFields'}
+      type: object
+      unevaluatedProperties: false
+      required: [suggestionCount]
+      properties:
+        suggestionCount: {type: integer, minimum: 0, maximum: 100, description: People and issues suggested to this caller now., x-data-class: general}
+        receipts: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/ReceiptView'}}
+    WatchListPage:
+      type: object
+      additionalProperties: false
+      required: [items, sourceHealth]
+      properties:
+        items: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/WatchListRow'}}
+        nextCursor: {type: string, maxLength: 2048, x-data-class: general}
+        sourceHealth: {$ref: '#/components/schemas/SourceHealth'}
+        organisations:
+          type: array
+          maxItems: 100
+          description: Filter values, only from items the caller may open.
+          items: {type: string, maxLength: 200, x-data-class: public}
+    PersonTarget:
+      type: object
+      additionalProperties: false
+      required: [personId, fullName, organisationName]
+      properties:
+        personId: {type: string, format: uuid, x-data-class: general}
+        fullName: {type: string, maxLength: 200, x-data-class: general-personal}
+        positionTitle: {type: string, maxLength: 200, x-data-class: general-personal}
+        organisationName: {type: string, maxLength: 200, x-data-class: public}
+    IssueTarget:
+      type: object
+      additionalProperties: false
+      required: [issueId, title, issueStatus]
+      properties:
+        issueId: {type: string, format: uuid, x-data-class: general}
+        title: {type: string, maxLength: 200, x-data-class: general}
+        issueStatus: {type: string, enum: [open, closed], x-data-class: general}
+    Suggestions:
+      type: object
+      additionalProperties: false
+      required: [people, issues, moreNotShown]
+      properties:
+        people: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/PersonTarget'}}
+        issues: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/IssueTarget'}}
+        moreNotShown: {type: boolean, x-data-class: general}
+    WatchLinkView:
+      type: object
+      additionalProperties: false
+      required: [linkId, version, linkSource]
+      properties:
+        linkId: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 64, x-data-class: general}
+        linkSource: {type: string, enum: [suggestion, by_hand], x-data-class: general}
+        person: {$ref: '#/components/schemas/PersonTarget'}
+        roleName: {type: string, maxLength: 100, x-data-class: general}
+        issue: {$ref: '#/components/schemas/IssueTarget'}
+      oneOf:
+        - {required: [person, roleName]}
+        - {required: [issue]}
+    WatchItemView:
+      allOf:
+        - {$ref: '#/components/schemas/WatchItemFields'}
+      type: object
+      unevaluatedProperties: false
+      required: [link, sensitivity, suggestions, links, receipts, actions]
+      properties:
+        link: {type: string, format: uri, maxLength: 500, x-data-class: public}
+        sensitivity: {type: string, enum: [general, sensitive, restricted], x-data-class: general}
+        questions: {type: array, maxItems: 30, items: {type: string, minLength: 1, maxLength: 500, x-data-class: public}}
+        paper:
+          type: object
+          additionalProperties: false
+          required: [link, title]
+          properties:
+            link: {type: string, format: uri, maxLength: 500, x-data-class: public}
+            title: {type: string, maxLength: 300, x-data-class: public}
+            publishedAt: {type: string, format: date-time, x-data-class: public}
+        suggestions: {$ref: '#/components/schemas/Suggestions'}
+        links: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/WatchLinkView'}}
+        receipts: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/ReceiptView'}}
+        actions: {$ref: '#/components/schemas/Actions'}
+    SuggestionDecision:
+      type: object
+      additionalProperties: false
+      required: [targetKind, targetId, outcome]
+      properties:
+        targetKind: {type: string, enum: [person, issue], x-data-class: general}
+        targetId: {type: string, format: uuid, x-data-class: general}
+        outcome: {type: string, enum: [accept, reject], x-data-class: general}
+        role: {type: string, format: uuid, description: Required for accept on a person; one Stakeholder-side role., x-data-class: general}
+    WatchLinkRequest:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [person, role]
+          properties:
+            person: {type: string, format: uuid, x-data-class: general}
+            role: {type: string, format: uuid, x-data-class: general}
+        - type: object
+          additionalProperties: false
+          required: [issue]
+          properties:
+            issue: {type: string, format: uuid, x-data-class: general}
+    ReceiptRecordRequest:
+      type: object
+      additionalProperties: false
+      required: [receiptId]
+      properties:
+        receiptId:
+          type: string
+          maxLength: 200
+          description: >
+            Checked by the backend against ^RCPT-[A-Z0-9]{8}$ before any call. The schema accepts up to 200 characters
+            so a wrong form reaches the backend's own refusal (400 field receiptId, input never repeated) instead of a
+            generic schema message.
+          x-data-class: general
+    LinkedWatchItems:
+      type: object
+      additionalProperties: false
+      required: [items, moreNotShown]
+      properties:
+        items: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/WatchItemSummary'}}
+        moreNotShown: {type: boolean, x-data-class: general}
