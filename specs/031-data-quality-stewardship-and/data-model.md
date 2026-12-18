@@ -122,7 +122,7 @@ States of an internal person: `active` → `moved` (mover) → `moved` (further 
 
 `NoUserSettings`: `hubGroupRoles` (F-006 `HubGroupRole[]`), `hubGroupScopes` (F-006 shape), `digestDayAndTime`
 (`DayAndTime`), `digestDefaultChannel` (`teams` \| `email`), `choices` (`{ user, channel, day }[]`). Read by the call
-context `NoUserSettingsCallContext` only (mock persona `records-no-user-settings`, rule RS-38). Any value missing or not
+context `NoUserSettingsCallContext` only (mock persona `records-no-user-settings`, rule RS-45). Any value missing or not
 passing its definition → `unusable` (fail closed; no notice, no status event that needs it).
 
 ## 8. Digest (FR-016 to FR-022; built on opening, never stored)
@@ -143,7 +143,7 @@ passing its definition → `unusable` (fail closed; no notice, no status event t
 `id`, `name`, `sensitivity`). No field name, no earlier or new value, no generic "updated". An item appears once in a
 section. Empty digest → `empty: true` and the page shows "Nothing new this week".
 
-## 9. Pack 2.31.0 cases (FR-025; answer key `contracts/data-quality-answer-key.schema.json`)
+## 9. Pack 2.32.0 cases (FR-025; answer key `contracts/data-quality-answer-key.schema.json`)
 
 Counts are over records not archived, in the Network or Retail-facing scope alone, internal people excluded (A-13).
 

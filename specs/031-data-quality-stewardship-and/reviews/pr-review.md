@@ -25,7 +25,7 @@ None.
 - **Worker crash.** In one multi-file run a vitest worker exited unexpectedly (load, not a test failure); the same files passed on their own. Run the gate suite on a quiet machine, as the coordinator plans.
 - The notice scope is DEC-F031-01 option A. The G5 pack must say "not met, OI-F031-DEC01" for FR-016, FR-020, FR-022, SC-008, SC-009.
 - `register-facts.ts` `datesOnly` change and the CR-F031-03 diff: the security reviewer reads these at merge.
-- The T139 lens leaves people and organisations unfiltered (assumed F-015 FR-004 reading); fail-first not shown for T007, T008, T043 to T047, T061, T139; `RS-39` may be renumbered at merge.
+- The T139 lens leaves people and organisations unfiltered (assumed F-015 FR-004 reading); fail-first not shown for T007, T008, T043 to T047, T061, T139; `RS-46` may be renumbered at merge.
 - Security scan, smoke set and the `--changed` run were not re-run by me; the G5 pack states them as `not run` unless the coordinator's gate suite shows otherwise.
 
 ## Checked and found sound
@@ -40,7 +40,7 @@ None.
 |---|---|---|
 | Digest "7 days" | 7 Canberra calendar days | T014 |
 | Door body limit | 2,000 characters | T021 |
-| RS-39 judged on the write | `confirmedOn` only with status confirmed | T007 to T011 |
+| RS-46 judged on the write | `confirmedOn` only with status confirmed | T007 to T011 |
 | Review state from the stored date only | no dependence on `review.months.*` | T061 |
 | Lens keeps role-linked issues and positions, leaves people and organisations | F-015 FR-004 reading | T139 |
 

@@ -9,7 +9,7 @@ info:
     (one user's weekly digest channel and day; owner column `_srih_user_value`, RS-21 applies as for the capture tables).
     The mock refuses a write that names `srih_confirmedon` unless the same write sets `srih_status` to `confirmed`
     (and never again once set), and one that names `srih_lastrecertifiedon` unless the same write names
-    `srih_nextreviewdate` (RS-39; RS-38 is held for F-031's no-user read, which is not built). The store's change history also records `srih_steward`, `srih_nextreviewdate`,
+    `srih_nextreviewdate` (RS-46; RS-45 is held for F-031's no-user read, which is not built). The store's change history also records `srih_steward`, `srih_nextreviewdate`,
     `srih_lastrecertifiedon` and `srih_personstatus`.
 
     1.6.0 (F-034 CR-03, CR-04; D-03 and D-04 of the F-034 cross-feature deltas; 1.5.0 before the base merge, where

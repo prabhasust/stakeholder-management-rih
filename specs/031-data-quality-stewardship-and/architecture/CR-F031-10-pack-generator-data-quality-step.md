@@ -1,4 +1,4 @@
-# CR-F031-10 — F-003/F-048 pack generator: the data quality step, pack 2.31.0
+# CR-F031-10 — F-003/F-048 pack generator: the data quality step, pack 2.32.0
 
 **Status**: Proposed; approver the synthetic-data owner (product owner role) (DEC-F031-10). **Owner features**: F-003,
 F-048 (merged). Additive.

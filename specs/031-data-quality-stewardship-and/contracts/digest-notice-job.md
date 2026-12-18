@@ -26,7 +26,7 @@ outbox that F-032 drains (OI-02). Written for CR-F031-01 **option B**; the parts
 
 | Input | Through | Identity | Fields, nothing more |
 |---|---|---|---|
-| Group-to-role mapping `identity.hubGroupRoles` | CON-08 `readNoUserSettings` (CR-F031-01) | `NoUserSettingsCallContext` (listed use "the no-user settings read"; mock persona `records-no-user-settings`, RS-38) | `srih_setting` key and value of that row |
+| Group-to-role mapping `identity.hubGroupRoles` | CON-08 `readNoUserSettings` (CR-F031-01) | `NoUserSettingsCallContext` (listed use "the no-user settings read"; mock persona `records-no-user-settings`, RS-45) | `srih_setting` key and value of that row |
 | Default day and time `notification.digest.dayAndTime`; default channel `notification.digest.defaultChannel` | same call | same | key and value |
 | Digest choices | CON-08 `readDigestChoices` | same | `srih_digestchoice` `user`, `channel`, `day` of active rows |
 | Hub-group members and account state | CON-01 `listGroupMembers` for each group named in the mapping (F-009's `PickupDirectory` read, reused) | the service, read-only (catalogue SYS-001 `acts_as: service, read-only`; `Directory.Read.All`, approved, no new scope; OI-08) | object id, `accountEnabled` |

@@ -17,6 +17,6 @@ What to do:
 4. Run data-quality-pack, data-quality-earlier-keys and every earlier file that failed last round alone, then together, and record both. Do not run the whole npm test: the coordinator runs the gate suite and the picture check at the next gate.
 5. Restore test-results/ and commit no run output. Keep the per-task commit list for the close-out and the "How to read this change" section matching the final diff.
 
-Carried: OI-F031-DEC01 (notices unbuilt, DEC-F031-01 option A). For the person at G5: the T139 lens reading of F-015 FR-004; fail-first not shown for T007, T008, T043 to T047, T061, T139. For the security reviewer at merge: the CR-F031-03 diff and the register-facts.ts datesOnly change. RS-39 may be renumbered at merge.
+Carried: OI-F031-DEC01 (notices unbuilt, DEC-F031-01 option A). For the person at G5: the T139 lens reading of F-015 FR-004; fail-first not shown for T007, T008, T043 to T047, T061, T139. For the security reviewer at merge: the CR-F031-03 diff and the register-facts.ts datesOnly change. RS-46 may be renumbered at merge.
 
 Test values: no test or synthetic file may hold a value that looks like a credential (a long random string named key, token, secret or password). Use short obvious fakes such as "test-token-not-a-secret", so the secret scan has nothing to flag.

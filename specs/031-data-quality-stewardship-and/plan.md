@@ -31,7 +31,7 @@ and notice contents (FR-016 to FR-018, Q1, Q8) are confirmed as written; Q5 the 
 5. **Digest choice** (ADR-F031-05): a new owner-only table `srih_digestchoice` and a card on F-018's profile page.
 6. **Moved, Left, Active from the directory** (ADR-F031-06): F-014's sync writes `personStatus` on leaver, mover and join
    events (CR-F031-04 part A, CR-F031-05).
-7. **Pack 2.31.0** (CR-F031-10): every FR-025 case and the data quality answer key, by script.
+7. **Pack 2.32.0** (CR-F031-10): every FR-025 case and the data quality answer key, by script.
 
 Eleven change requests on merged features' artifacts (CR-F031-01 to CR-F031-11), all additive except CR-F031-01, which
 also proposes a change of one FR-016 sentence for the owner.
@@ -83,10 +83,10 @@ Every principle of constitution 1.6.0 (**Observed**: `b181f3125d7d`), its contro
 |---|---|---|---|---|
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Pass (plan) | Every FR, NFR and SC maps to a component and a TS row | "Requirement-to-design map"; `test-strategy.md` |
 | P2 Readable by the human pair | GTE-READ-01 | Pass (plan) | Small modules named for their job (`review-dates.ts`, `stale.ts`, `steward-eligibility.ts`, `measures.ts`, `digest-window.ts`), glossary and FS terms, "How to read this change" per PR | "Project structure" |
-| P3 Simplest solution; one definition | none in catalogue (E06) | Pass (plan) | **Reused**: F-034 settings `review.months.*`, `stale.days`, `notification.digest.dayAndTime` and the settings doors; F-006 rights matrix (`edit` `any`), read and change sequences; F-014 `lastContactOf`, roll-up, `accessOfNamedUser`, `mayOpen`, `mayChangePrimaryOwner`, owner change, confirm; F-034 `businessRoleHoldersOf`; F-009 membership record and `PickupDirectory`; F-012 `Job`, idempotency, `RecipientGuard`; F-018 owner-only rule RS-21; F-013 conventions; F-014 `IfMatch`, `HubUserRef`, `Date`; F-023 `RoleRef`. **First definitions**: `packages/data-quality-rules`, the nine doors and their views, `NoticeRequestOutbox`, `NoUserSettingsCallContext`, RS-38, `srih_digestchoice`, the data quality answer-key schema. **Changes to others' artifacts by CR only** (CR-F031-01 to CR-F031-11). One role-id test, by design: `digest-sections.ts` asks `se_lead` for FR-018's role-defined section (DEC-F031-13); no access decision depends on it | "Cross-feature dependencies"; "Simplicity check" |
-| P4 Deliberate system boundaries | GTE-ARCH-01, GTE-INT-05 | Pass | Web → backend only; backend → CON-08 (as the user; the existing directory-sync use); background → CON-08 (listed no-user read, CR-F031-01) and CON-01 (service, read-only); no direct call | "Integration decisions"; architecture §31 |
+| P3 Simplest solution; one definition | none in catalogue (E06) | Pass (plan) | **Reused**: F-034 settings `review.months.*`, `stale.days`, `notification.digest.dayAndTime` and the settings doors; F-006 rights matrix (`edit` `any`), read and change sequences; F-014 `lastContactOf`, roll-up, `accessOfNamedUser`, `mayOpen`, `mayChangePrimaryOwner`, owner change, confirm; F-034 `businessRoleHoldersOf`; F-009 membership record and `PickupDirectory`; F-012 `Job`, idempotency, `RecipientGuard`; F-018 owner-only rule RS-21; F-013 conventions; F-014 `IfMatch`, `HubUserRef`, `Date`; F-023 `RoleRef`. **First definitions**: `packages/data-quality-rules`, the nine doors and their views, `NoticeRequestOutbox`, `NoUserSettingsCallContext`, RS-45, `srih_digestchoice`, the data quality answer-key schema. **Changes to others' artifacts by CR only** (CR-F031-01 to CR-F031-11). One role-id test, by design: `digest-sections.ts` asks `se_lead` for FR-018's role-defined section (DEC-F031-13); no access decision depends on it | "Cross-feature dependencies"; "Simplicity check" |
+| P4 Deliberate system boundaries | GTE-ARCH-01, GTE-INT-05 | Pass | Web → backend only; backend → CON-08 (as the user; the existing directory-sync use); background → CON-08 (listed no-user read, CR-F031-01) and CON-01 (service, read-only); no direct call | "Integration decisions"; architecture §32 |
 | P5 Contracts before implementation | GTE-ARCH-03 | **Open** (first task) | `data-quality-bff.openapi.yaml`, `digest-notice-job.md`, `internal-person-status.md`, `data-quality-screens-ui.md`, `data-quality-answer-key.schema.json` written before code. The answer-key schema parses (`jq`, **Observed**). **The OpenAPI file has not been machine-parsed**: the parser needed a permission this session (and the revise session) did not have; **not run**, never reported as passed. TS-01 stays the first task, for the order and for the cross-feature `$ref` risk (a moved path in F-006, F-013 or F-014 is caught there); any finding is fixed before any other task | `contracts/*`; TS-01 |
-| P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04, GTE-INT-05 | **Open** for the no-user read (DEC-F031-01, G3); Pass (plan) otherwise | Every business read and write as the signed-in user. **Service identity uses listed**: (1) existing directory-sync write (F-014), widened by `personStatus` on internal people only (CR-F031-04 A, RS-18); (2) existing CON-01 read-only directory read, new user the notice job (no new scope, OI-08); (3) **proposed** "the no-user settings read" (CR-F031-01 option B): four setting rows and the choice columns, read only, refused to user tokens, RS-38. No secret in browser code | `connector-impact.md`; T-15, T-16, T-19; TS-27, TS-41 |
+| P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04, GTE-INT-05 | **Open** for the no-user read (DEC-F031-01, G3); Pass (plan) otherwise | Every business read and write as the signed-in user. **Service identity uses listed**: (1) existing directory-sync write (F-014), widened by `personStatus` on internal people only (CR-F031-04 A, RS-18); (2) existing CON-01 read-only directory read, new user the notice job (no new scope, OI-08); (3) **proposed** "the no-user settings read" (CR-F031-01 option B): four setting rows and the choice columns, read only, refused to user tokens, RS-45. No secret in browser code | `connector-impact.md`; T-15, T-16, T-19; TS-27, TS-41 |
 | P7 One access rule on every surface | GTE-RF-01 | Pass (early warning only); D14 confirmation **Open** (OI-F031-04) | F-006 decision on every door and repeat; per-row `view`; counts over returned rows; stale flag per viewer; hub administrator refused before any read (G2 option C); five surfaces added to the pack and probe (CR-F031-09); settings unreadable → unavailable, never a guess | `ring-fencing-residency.md`; TS-03, TS-04, TS-16, TS-25, TS-36 |
 | P8 Privacy and accountable AI | GTE-PRV-01 | Pass (plan) for privacy, compliance owner's decision **Open** (OI-F031-03); AI not applicable (no AI runs) | D12 drafted; labels worked out from records, no opinion field, no score; digest never reads history; no AI (FR-023) | `privacy-assessment.md`; TS-44 |
 | P9 Data stays in Australia | GTE-RES-01 | Pass (local only) | Loopback; hosting F-011; no new region or service | "Processing location" |
@@ -97,7 +97,7 @@ Every principle of constitution 1.6.0 (**Observed**: `b181f3125d7d`), its contro
 | P14 Cost is a design input | GTE-COST-01 | Pass | Zero new licence and cloud cost, with the reason; owner named | `cost-model.md` |
 | P15 Approved technology only | GTE-ARCH-04 | Pass | No new package or service | Technical Context |
 | P16 Client-neutral core | GTE-ARCH-02 | Pass | Periods, threshold, completeness lists, defaults are settings; role names come from F-006 | data-model §2 |
-| P17 Architecture artefacts current | none in catalogue (E02/G3) | Pass | `docs/architecture/architecture.md` §31: context, containers, trust boundaries, flows, six sequences each with its failure path | architecture §31 |
+| P17 Architecture artefacts current | none in catalogue (E02/G3) | Pass | `docs/architecture/architecture.md` §32: context, containers, trust boundaries, flows, six sequences each with its failure path | architecture §32 |
 | P18 Connector and mock for every backend | GTE-INT-01, GTE-INT-02, GTE-INT-03, GTE-INT-06 | Pass | No new backend; CON-08 and the records mock changed together; live refused | `connector-impact.md` |
 | P19 Nothing leaves on its own | GTE-INT-04 | Pass | F-031 sends nothing; the notice request goes only to hub users' own accounts and is sent by F-032; no outside recipient | TS-32 |
 | P20 Records in approved homes | GTE-ARCH-02 | Pass | Choice in Dataverse; nothing derived stored; outbox holds no record data | `data-model.md` |
@@ -158,7 +158,7 @@ specs/031-data-quality-stewardship-and/
 └── ring-fencing-residency.md     # D14
 ```
 
-D10 is `docs/architecture/architecture.md` §31.
+D10 is `docs/architecture/architecture.md` §32.
 
 ### Source code (repository root)
 
@@ -195,7 +195,7 @@ services/background/src/
 ├── domain/ports/notice-request-outbox.ts
 └── adapters/in-memory-notice-request-outbox.ts, no-user-settings-reader.ts, hub-group-members.ts
 
-connectors/record-store/  mocks/record-store/   # CR-F031-01 (readNoUserSettings, RS-38), CR-F031-02, RS-18 (CR-F031-04 A)
+connectors/record-store/  mocks/record-store/   # CR-F031-01 (readNoUserSettings, RS-45), CR-F031-02, RS-18 (CR-F031-04 A)
 
 apps/web/src/
 ├── shared/data-quality/RecordDataQualitySection.tsx, data-quality-words.ts
@@ -228,7 +228,7 @@ register their pages through `registerFeaturePage`.
 | Data quality reads (lists, measures, flags, candidates) | SYS-006 | CON-08 | BFF + connector, as the user | "access rules applied to the result?" yes; "ring-fenced?" yes | Yes (records mock) | a person | `data-quality-bff.openapi.yaml` | §31.4 S1 |
 | Recertify, assign steward, save choice | SYS-006 | CON-08 | BFF + connector, as the user, `If-Match`, `Idempotency-Key` | same | Yes, changed by CR-F031-02 | a person | same | §31.4 S2, S6 |
 | Digest | SYS-006 | CON-08 | BFF + connector, as the user | same | Yes | a person | same | §31.4 S3 |
-| Notice job inputs **(2026-12-15: not built in this build, DEC-F031-01 open; see the addendum)** | SYS-006 | CON-08 `readNoUserSettings`, `readDigestChoices` (CR-F031-01 option B) | background + connector, listed no-user identity | "application-only permission?" yes; "business record?" no | Yes, RS-38 (new) | a person (OI-F031-02) | `digest-notice-job.md` DNJ-02 | §31.4 S4 |
+| Notice job inputs **(2026-12-15: not built in this build, DEC-F031-01 open; see the addendum)** | SYS-006 | CON-08 `readNoUserSettings`, `readDigestChoices` (CR-F031-01 option B) | background + connector, listed no-user identity | "application-only permission?" yes; "business record?" no | Yes, RS-45 (new) | a person (OI-F031-02) | `digest-notice-job.md` DNJ-02 | §31.4 S4 |
 | Hub-group members for the job | SYS-001 | CON-01 | background + connector, service, read-only | "application-only permission?" yes | Yes (identity mock) | a person | F-009 / F-004 CON-01 | §31.4 S4 |
 | Notice delivery | SYS-002, SYS-003 | CON-02, CON-04 | **not in F-031**: outbox → F-032 | — | — | — | F-032 | — |
 | Internal person status | SYS-006 | CON-08 `writeInternalPerson` | backend, directory-sync identity (existing) | "application-only permission?" yes | Yes (RS-18 widened) | a person (OI-F014-04) | `internal-person-status.md` | §31.4 S5 |
@@ -314,7 +314,7 @@ person checks sandbox (OI-F031-02, OI-F014-04); a split mover (OI-F031-06); `mod
 
 Only these parts change, and the plan returns to G3 with them: the job reads copies forwarded by the backend (a new port
 and store, its own ADR, residency and cost lines); CR-F031-01 becomes a change request on F-006 and F-034 for forwarding;
-RS-38 and `readNoUserSettings` are dropped; the sync gets no scope mapping, so FR-009's mover rule and Story 3 scenario 8
+RS-45 and `readNoUserSettings` are dropped; the sync gets no scope mapping, so FR-009's mover rule and Story 3 scenario 8
 are reported as **not met** and need the owner's decision; TS-13, TS-27, TS-41 change. Nothing else in this plan
 depends on the option.
 
@@ -337,7 +337,7 @@ depends on the option.
 | DEC-F031-07 | Approve CR-F031-07 (F-034 settings) | product owner | Open, G3 |
 | DEC-F031-08 | Approve CR-F031-08 (navigation, profile card) | product owner | Open, G3 |
 | DEC-F031-09 | Approve CR-F031-09 (probe, surfaces, served contracts, triggers) | security lead; architect | Open, G3 |
-| DEC-F031-10 | Approve CR-F031-10 and pack 2.31.0 (or the next free minor at merge) | synthetic-data owner | Open, G3 |
+| DEC-F031-10 | Approve CR-F031-10 and pack 2.32.0 (or the next free minor at merge) | synthetic-data owner | Open, G3 |
 | DEC-F031-11 | Approve CR-F031-11 (F-012 outbox and job) | architect | Open, G3 |
 | DEC-F031-12 | Message wording of `data-quality-screens-ui.md` not marked **Source** | product owner | **Proposal**, G3 |
 | DEC-F031-13 | FR-018's section asks F-006 `UserAccess.roles` for `se_lead` in one place (`digest-sections.ts`); no access decision depends on it | architect | **Proposal**, G3 |
@@ -417,7 +417,7 @@ depends on the option.
 | FR-024 | CR-F031-09 | TS-36 |
 | FR-025 | `data-quality-items.ts` | TS-39 |
 | FR-026 | `data-quality-answer-key.ts` | TS-40 |
-| FR-027 | pack 2.31.0; seeds; screening | TS-40 |
+| FR-027 | pack 2.32.0; seeds; screening | TS-40 |
 | FR-028 | UI-11; shared components | TS-42 |
 | FR-029 | internal people excluded; `directory_owned`; recertify refusal | TS-10, TS-13, TS-17 |
 | NFR-001 | 5-minute job | TS-28 |
@@ -453,7 +453,7 @@ deleted; where it reads option A or option B for the notice inputs, this addendu
 
 - **ADR-F031-07** (`architecture/ADR-F031-07-no-notice-inputs-in-this-build.md`): this build uses **no service
   credential** and keeps **no copy of the group-to-role mapping**, the digest defaults or any user's choice.
-- **P6 row**: the **option B use is not approved** (the "no-user settings read", RS-38, `readNoUserSettings`,
+- **P6 row**: the **option B use is not approved** (the "no-user settings read", RS-45, `readNoUserSettings`,
   `readDigestChoices`). Option A's forward with a service credential is also not built. The P6 listing carries only uses
   1 (F-014 directory-sync write, `personStatus` on internal people) and 2 (CON-01 read-only directory read, F-009's).
 - **DEC-F031-01** was a coordinator interim, not an owner decision, and stays open for the owner.

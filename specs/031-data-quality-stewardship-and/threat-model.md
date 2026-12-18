@@ -13,7 +13,7 @@ marked closed by this document.
 | E3 Digest page, profile card, digest and choice doors, `services/bff/src/digest/*` | B1, B2 |
 | E4 Notice job `weekly-digest-notices`, no-user settings reader, hub-group reader, notice outbox (background service) | background ↔ CON-08 as the no-user identity (B3, **new**, CR-F031-01 option B); background ↔ CON-01 as the service (B4, existing) |
 | E5 Internal-people sync status write (backend, after the pick-up) | backend ↔ CON-08 as the directory-sync identity (B5, existing, widened by one column) |
-| E6 New fields, `srih_digestchoice`, mock rules RS-21 (reused), RS-38 (new), RS-18 (widened) | store |
+| E6 New fields, `srih_digestchoice`, mock rules RS-21 (reused), RS-45 (new), RS-18 (widened) | store |
 | E7 Pack, seeds, answer key | build time only |
 
 ## STRIDE
@@ -34,7 +34,7 @@ marked closed by this document.
 | T-12 | E3 | **Tampering**: a user changes another user's digest choice | No user id in the request; RS-21 owner rule; the row's `user` set from the token | TS-33 |
 | T-13 | E4 | **Disclosure in the notice**: record names, counts or values reach Teams or mail (SYS-003 may receive `general` only) | Fixed text and link only; `NoticeRequest` schema has no other field; the job reads no business record | TS-32, TS-27 |
 | T-14 | E4 | **Disclosure outside the organisation**: a notice to an outside address | Recipient is the directory object id of a hub-group member; `RecipientGuard` (fails closed); F-032 resolves within the directory | TS-32 |
-| T-15 | E4, E6 | **Elevation of the no-user identity**: it reads a business record or writes | RS-38 refuses every other table, column, method and every write; a user token is refused the persona; the real role is a person's (OI-F031-02) | TS-41, TS-27 |
+| T-15 | E4, E6 | **Elevation of the no-user identity**: it reads a business record or writes | RS-45 refuses every other table, column, method and every write; a user token is refused the persona; the real role is a person's (OI-F031-02) | TS-41, TS-27 |
 | T-16 | E4 | **Spoofing**: a user token presents the no-user call context | Call context built only in the background composition root from the catalogue listing; never accepted from a request | TS-41 |
 | T-17 | E4 | **Denial of service**: a fault in one user's notice stops the rest, or a re-run floods users | Per-item handling, retry, hold aside; itemRef idempotency per user per week | TS-30, TS-31 |
 | T-23 | E2, E3 | **Denial of service and cost amplification at the doors**: a caller loops list, summary or digest reads, asks for huge pages, or forces many store calls per request, so the store throttles other users and run cost rises | Page size capped (`limit` maximum and default declared on every list door, 400 above it); candidates at most 200 (DEC-F031-17); summary and digest built from capped reads with the R-12 store-call budget; F-006 rate limit gives 429 with `Retry-After`; no unbounded loop over records | TS-43, TS-04. Pass: a request above the page cap gets 400; the loads and store-call counts stay within the TS-43 budgets (3 s p95 of 20 loads; R-12 calls); a burst above the limit gets 429 with `Retry-After` and no hub data (page-cap and burst results added 2026-12-15, TS-43). Fail: any reply above the cap, or a budget exceeded |

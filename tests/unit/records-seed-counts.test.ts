@@ -104,7 +104,7 @@ describe("T-SEED-07 canaries of N2 (FR-038)", () => {
   });
 });
 
-// F-031 T026 (FR-025, FR-026): pack 2.31.0 changes some earlier counts on purpose (the unverified people and organisations, the
+// F-031 T026 (FR-025, FR-026): pack 2.32.0 changes some earlier counts on purpose (the unverified people and organisations, the
 // Moved and Left people, the stewards). The figures are read from the data quality answer key, never typed here, and each is above 0.
 describe("F-031 the counts the data quality key holds are the seed's (T026)", () => {
   // Read inside each test, so a missing key fails these two tests and no earlier one.

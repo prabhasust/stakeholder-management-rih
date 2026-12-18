@@ -1,4 +1,4 @@
-// The items F-031 appends to the pack, as a named list of ids (pack 2.31.0), so a check an earlier feature wrote can set them aside
+// The items F-031 appends to the pack, as a named list of ids (pack 2.32.0), so a check an earlier feature wrote can set them aside
 // by name, as F-020 and F-033 did. Nothing else is tolerated: an earlier row that changed is still a failure of that check.
 // The list is 256 items long today (DEC-F031-PACK-01 made F-031's own records meet the FR-025 counts alone); tests/integration/data-quality-pack.test.ts
 // compares it with the pack, so a count that moves is found there and not hidden here.

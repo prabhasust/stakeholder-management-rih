@@ -1,6 +1,6 @@
 # Release notes (draft) — F-031 Data quality, stewardship and weekly digest
 
-**Needs input.** Drafted by the agent (T130) for the product owner. Not approved. Read against `spec.md`. Synthetic pack 2.31.0.
+**Needs input.** Drafted by the agent (T130) for the product owner. Not approved. Read against `spec.md`. Synthetic pack 2.32.0.
 
 ## What a user sees
 
@@ -40,7 +40,7 @@
 
 CR-F031-01 (the no-user settings read) and CR-F031-11 (the notice outbox) are not built (option A). CR-F031-02 (store fields and the digest choice
 table), 03 (the `recertify` grant), 04 (record section and status), 05 (pick-up listener), 06 (`confirmedOn`), 07 (settings), 08 (profile card),
-09 (probe, surfaces, served contracts) and 10 (pack 2.31.0) are built. ADR-F031-07 (no notice inputs in this build) records option A.
+09 (probe, surfaces, served contracts) and 10 (pack 2.32.0) are built. ADR-F031-07 (no notice inputs in this build) records option A.
 
 ## Items for people (T126; none marked satisfied)
 

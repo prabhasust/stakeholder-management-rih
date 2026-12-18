@@ -9,7 +9,7 @@ The weekly notice job (FR-016, FR-020, FR-022) needs three inputs: the group-to-
 the digest default day, time and channel, and each user's choice (DNJ-02 rows 1 to 3). Two ways to give them to the job
 were on the table:
 
-- **Option B** (CR-F031-01): a no-user settings read (`readNoUserSettings`, RS-38) with an application-only identity.
+- **Option B** (CR-F031-01): a no-user settings read (`readNoUserSettings`, RS-45) with an application-only identity.
 - **Option A** (G3 interim): the backend forwards a copy of each input to the background service when a person saves it.
 
 DEC-F031-01 option A was a coordinator interim, **not an owner decision**. Option A needs a **second copy of the
@@ -22,7 +22,7 @@ Those are security and data-handling changes that DLG-001 does not delegate.
    internal route is added to accept such a call.
 2. **No copy of the group-to-role mapping**, and no copy of the digest defaults or of any user's choice, anywhere outside
    the record store row and the settings that already hold them.
-3. **The P6 row's option B use is not approved** (the "no-user settings read", RS-38, `readNoUserSettings`,
+3. **The P6 row's option B use is not approved** (the "no-user settings read", RS-45, `readNoUserSettings`,
    `readDigestChoices`). Nothing of it is built. The P6 listing in `plan.md` carries only the two uses that exist today:
    F-014's directory-sync write (widened by `personStatus` on internal people only) and the CON-01 read-only directory
    read that F-009 already holds.
@@ -36,7 +36,7 @@ Those are security and data-handling changes that DLG-001 does not delegate.
 
 ## What the owner decides
 
-Reverse to option B (CR-F031-01 B, RS-38, a real store role, OI-F031-02), or approve option A with its change requests on
+Reverse to option B (CR-F031-01 B, RS-45, a real store role, OI-F031-02), or approve option A with its change requests on
 F-006 and F-034 (T132), the route contract (T133), the P6 listing of the credential use and a durable store for the copies
 (H3 of `analysis.md`: with in-memory copies a restart means no notices until the next save). Or amend FR-016 and SC-008.
 Until then T086, T088, T089, T092 to T102, T132 and T133 do not start.

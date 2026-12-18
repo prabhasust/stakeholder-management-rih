@@ -71,7 +71,7 @@ decision with an owner and a gate (`plan.md` "Decisions and waivers").
     settings read", read only: the `srih_setting` rows with keys `identity.hubGroupRoles`, `identity.hubGroupScopes`,
     `notification.digest.dayAndTime` and `notification.digest.defaultChannel` (key and value only), and the
     `srih_digestchoice` rows (user, channel, day only). No business record, no write, refused to user tokens, its own
-    mock rule (RS-38) and its own call context, exactly as F-021's reminder read (**Observed**: catalogue SYS-006
+    mock rule (RS-45) and its own call context, exactly as F-021's reminder read (**Observed**: catalogue SYS-006
     `acts_as`, mock rule RS-23). Meets P6 ("work without a user uses a listed, least-privilege service identity ...
     every business record is still read and written as the signed-in user") and FR-016's first rule ("MUST read no
     business record"). Needs: a change to FR-016's sentence "MUST NOT read or write the record store with no user
@@ -213,12 +213,12 @@ decision with an owner and a gate (`plan.md` "Decisions and waivers").
   window that the lead may open and that have a link to a stakeholder in the lead's scope, grouped by each link's role
   (the role row's name as held, a retired role included).
 
-## R-14 Pack 2.31.0 (FR-025 to FR-027)
+## R-14 Pack 2.32.0 (FR-025 to FR-027)
 
 - **Observed**: pack 2.30.0 (`data/synthetic/config/pack.json`), T-relative dates, generator steps per feature.
 - **Decision (Proposal, CR-F031-10)**: a new generator step `data-quality-items.ts` and answer key
   `data-quality-answer-key.ts`, plan file `config/data-quality-plan.json` (names written at build time under WVR-002 and
-  screened). Every seed re-derived by script; pack 2.31.0 (or the next free minor at merge). Cases `DQ-*` in
+  screened). Every seed re-derived by script; pack 2.32.0 (or the next free minor at merge). Cases `DQ-*` in
   `data-model.md` §9.
 
 ## Sources used

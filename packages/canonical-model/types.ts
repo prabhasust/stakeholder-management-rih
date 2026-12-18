@@ -42,7 +42,7 @@ export interface Organisation extends RecordBase, Responsible {
   status?: string;
   steward?: string;
   nextReviewDate?: string;
-  /** F-031 CR-F031-02: set only by the recertify write (RS-39); a user write naming it alone is refused. */
+  /** F-031 CR-F031-02: set only by the recertify write (RS-46); a user write naming it alone is refused. */
   lastRecertifiedOn?: string;
   /** F-014 CR-F014-01 D: where the record came from (an import, the register). */
   source?: string;
@@ -89,7 +89,7 @@ export interface Interaction extends RecordBase, Responsible {
   sourceType?: string;
   sourceLink?: string;
   status?: "draft" | "confirmed";
-  /** F-031 CR-F031-02: the moment the status became confirmed; set in that same write and never changed (RS-39). */
+  /** F-031 CR-F031-02: the moment the status became confirmed; set in that same write and never changed (RS-46). */
   confirmedOn?: string;
   summary?: string;
   decisions?: string;

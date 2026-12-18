@@ -1,7 +1,7 @@
 // F-031 T007 (TS-02; FR-001, FR-004, FR-006, FR-017, FR-021, NFR-005; CR-F031-02): CON-08 and the records mock for the five
 // new fields and the digest choice table. `steward` round-trips on an issue and a position; `confirmedOn` on an interaction
 // and `lastRecertifiedOn` on a person, an organisation and a position round-trip, and a write that names either on its own
-// is refused (RS-39) while the write that confirms or recertifies may set it. A digest choice is its user's alone (RS-21):
+// is refused (RS-46) while the write that confirms or recertifies may set it. A digest choice is its user's alone (RS-21):
 // another user reads and changes nothing (404). The audited columns keep who, when, earlier and new. Each new shape behaves
 // under the five fault modes. A person runs this same file in sandbox mode (sandbox hand-off, T122).
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -53,7 +53,7 @@ describe("TS-02 steward round-trips on an issue and a position", () => {
   });
 });
 
-describe("TS-02 RS-39 lastRecertifiedOn is set by the recertify write only", () => {
+describe("TS-02 RS-46 lastRecertifiedOn is set by the recertify write only", () => {
   const cases = [
     { table: "person" as const, fields: () => sample.person() },
     { table: "organisation" as const, fields: () => sample.organisation() },
@@ -75,13 +75,13 @@ describe("TS-02 RS-39 lastRecertifiedOn is set by the recertify write only", () 
   });
 });
 
-describe("TS-02 RS-39 confirmedOn is set in the write that confirms an interaction, once", () => {
+describe("TS-02 RS-46 confirmedOn is set in the write that confirms an interaction, once", () => {
   it("fr_017 a draft takes confirmedOn in the write that sets status confirmed", async () => {
     const created = await make("interaction", sample.interaction({ status: "draft" }));
     const attempt = await harness.connector.updateRecord(harness.as(LEAD), "interaction", created.id, created.version, { confirmedOn: MOMENT });
     expect(failureOf(attempt)).toBe("bad_data");
     // RS-05 judges the links, so a confirm of an interaction with no people may be refused for that rule: the stamp rule is
-    // judged first (RS-39), so the refusal below must not be about confirmedOn.
+    // judged first (RS-46), so the refusal below must not be about confirmedOn.
     const confirming = await harness.connector.updateRecord(harness.as(LEAD), "interaction", created.id, created.version, { status: "confirmed", confirmedOn: MOMENT });
     if (confirming.status === "failure") expect(confirming.error.fieldName ?? "").not.toBe("confirmedOn");
   });

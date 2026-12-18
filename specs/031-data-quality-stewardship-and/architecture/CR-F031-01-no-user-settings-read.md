@@ -6,7 +6,7 @@ is **not delegated** (FB3-7): no agent or coordinator decides this. **Date**: 20
 
 **Changes (option B)**: `spec.md` FR-016 one sentence (the owner's); `governance/semantics/integration-catalogue.yaml`
 SYS-006 `acts_as` (human-owned; the owner edits); F-005 connector port and records mock (one operation pair, one call
-context, mock rule RS-38); the real store's security role for the identity (a person, before sandbox).
+context, mock rule RS-45); the real store's security role for the identity (a person, before sandbox).
 
 ## Why a decision is needed
 
@@ -35,7 +35,7 @@ without a new service use. No way exists (`research.md` R-03).
   - `readDigestChoices(context)`: active `srih_digestchoice` rows; `user`, `channel`, `day` only.
 - Own call context `NoUserSettingsCallContext` (the F-014 `DirectorySyncCallContext` and F-021 `ReminderCheckCallContext`
   pattern), refused to every user token; used by the notice job and by the internal-people sync's mover rule only.
-- Mock rule **RS-38**: persona `MOCK-RECORDS-NO-USER-SETTINGS-PERSONA` (`records-no-user-settings`), run-bound token,
+- Mock rule **RS-45**: persona `MOCK-RECORDS-NO-USER-SETTINGS-PERSONA` (`records-no-user-settings`), run-bound token,
   simulated mode only. Any other table, row, column, route or method → 403, nothing changed; a user token and the
   backend service's get none of this. Early warning only (NFR-INT-11); the real role is set and checked by a person in
   sandbox (OI-F031-02).
@@ -62,5 +62,5 @@ rule. If the owner chooses A, `plan.md` "If CR-F031-01 is refused" lists what ch
 
 ## Evidence
 
-TS-27 (the request log holds only the two listed reads from the job), TS-13 (mover marked), TS-41 (RS-38 refuses every
+TS-27 (the request log holds only the two listed reads from the job), TS-13 (mover marked), TS-41 (RS-45 refuses every
 other table, column and method, and every user token).

@@ -11,6 +11,6 @@ Coordinator under DLG-001 (most restrictive). Not approved. Fix the review's wor
 7. Record the YAML parse of the OpenAPI file and check_gate.py --hash as Observed in the pack.
 
 Not to be changed in this revise (owner decisions, DLG-001 not_delegated):
-- DEC-F031-01 / CR-F031-01 (Option A or B for the no-user settings read). Leave it open, with Option A (no no-user read) as the interim. Do not change the FR-016 sentence, SYS-006 acts_as, or add RS-38.
+- DEC-F031-01 / CR-F031-01 (Option A or B for the no-user settings read). Leave it open, with Option A (no no-user read) as the interim. Do not change the FR-016 sentence, SYS-006 acts_as, or add RS-45.
 - DEC-F031-02 to -17 stay marked Proposal, with the most restrictive reading.
 - OI-F031-02, -03 and -04 stay open.

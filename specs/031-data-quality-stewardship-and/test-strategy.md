@@ -7,7 +7,7 @@
 - **Test first (constitution 1.6.0 P10).** Each TS row becomes a task that writes the failing test, runs it, and records
   that failing run (command and failure seen) as **Observed** evidence before the code. A test written after its code, or
   never seen to fail, is reported as a P10 gap, never as a pass.
-- **Answer key, counted.** All data comes from pack 2.31.0 and `data/synthetic/answer-key/data-quality-answer-key.json`
+- **Answer key, counted.** All data comes from pack 2.32.0 and `data/synthetic/answer-key/data-quality-answer-key.json`
   (FR-026). No hand-written fixture. A test that checks seeded records takes its expected results from the answer key,
   never from values typed into the test, a made-up record or the generator's rules. It counts the answer-key cases it ran
   and fails when that count is zero.
@@ -65,7 +65,7 @@
 | TS-38 | unit | Rights matrix: `recertify` held by `data_steward` only; no F-031 module tests a role name except `digest-sections.ts` (DEC-F031-13) | CR-F031-03 |
 | TS-39 | pack | Every FR-025 exact and minimum count with fault fixtures excluded | FR-025, Story 9 sc. 1, SC-010 |
 | TS-40 | pack | Every new item has an answer-key entry naming its backends and per-user expectations; T re-based gives the same results; version 2.31.0 recorded in every seed; names screened; generator deterministic | FR-026, FR-027, Story 9 sc. 2 to 5 |
-| TS-41 | contract | **BLOCKED by DEC-F031-01 (2026-12-15); not run; option A text kept for the owner.** RS-38: the no-user persona reads only the four setting rows (key, value) and choice columns; any other table, column, method or write is 403; a user token or the backend service gets none of it | CR-F031-01 |
+| TS-41 | contract | **BLOCKED by DEC-F031-01 (2026-12-15); not run; option A text kept for the owner.** RS-45: the no-user persona reads only the four setting rows (key, value) and choice columns; any other table, column, method or write is 403; a user token or the backend service gets none of it | CR-F031-01 |
 | TS-42 | e2e a11y | Automated check: 0 WCAG 2.1 AA violations on the page, dialog, record section, digest page and profile card; keyboard-only walk-through of Stories 4 and 8 at three widths | FR-028, NFR-003, Story 10, SC-011 |
 | TS-43 | performance | Quick loads: summary, a list page and the digest within 3 s at the 95th percentile of 20 loads; store calls within the R-12 budgets. **Added 2026-12-15:** a request above the F-013 `PageSize` maximum gets 400; a burst above the rate limit gets 429 with `Retry-After` | NFR-002 |
 | TS-44 | security | No AI label on any F-031 screen; no call to the assistant connector during any F-031 test; records changed only by a person's action, the sync or the review-date rule | FR-023, Story 4 sc. 7 |

@@ -96,7 +96,7 @@ export interface AiDecisions {
 export function confirmedInteractionWrites(
   input: InteractionInput, owner: string, source: SourceAcceptance, sharedIdentity: string | null, idOf: IdOf, now: Date, fromAi?: AiDecisions,
 ): ChangeSetWrite[] {
-  // `confirmedOn` goes in the same write as the status: the store accepts it only then, and never lets it change (RS-39, CR-F031-06).
+  // `confirmedOn` goes in the same write as the status: the store accepts it only then, and never lets it change (RS-46, CR-F031-06).
   const rowFields: RecordFields = {
     status: "confirmed", confirmedOn: now.toISOString(),...acceptedSourceFields(source), ...(sharedIdentity && { sharedIdentity }), ...(fromAi?.sentiment && { sentiment: fromAi.sentiment }),
   };

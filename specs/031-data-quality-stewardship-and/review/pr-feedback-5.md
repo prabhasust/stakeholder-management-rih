@@ -10,6 +10,6 @@ Rulings (coordinator, within DLG-001):
 5. Run each file named above alone, then all together, and record both. Do not run the whole npm test. The coordinator runs the gate suite and the picture check (test:e2e:shots-data-quality) at the next gate.
 6. Restore test-results/ and commit no run output. Remove the stale text in implementation-notes.md (older rounds saying earlier rows change; the speed work marked done) so the notes match the final diff. Keep the per-task commit list for the close-out.
 
-Carried for the owner: OI-F031-PACK-01 (FR-025 counts), OI-F031-DEC01 (notices unbuilt, DEC-F031-01 option A). For the person at G5: the T139 lens reading of F-015 FR-004 (people and organisations unfiltered); fail-first not shown for T007, T008, T043 to T047, T061, T139. For the security reviewer at merge: the CR-F031-03 diff. RS-39 may be renumbered at merge (F-022 uses RS-38 to RS-44).
+Carried for the owner: OI-F031-PACK-01 (FR-025 counts), OI-F031-DEC01 (notices unbuilt, DEC-F031-01 option A). For the person at G5: the T139 lens reading of F-015 FR-004 (people and organisations unfiltered); fail-first not shown for T007, T008, T043 to T047, T061, T139. For the security reviewer at merge: the CR-F031-03 diff. RS-46 may be renumbered at merge (F-022 uses RS-45 to RS-44).
 
 Test values: no test or synthetic file may hold a value that looks like a credential (a long random string named key, token, secret or password). Use short obvious fakes such as "test-token-not-a-secret", so the secret scan has nothing to flag.

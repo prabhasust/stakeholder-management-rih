@@ -7538,7 +7538,7 @@ values) and reads of the suggestion table with its `suggestedPerson` column. Res
 nothing partial and no lost change (`role-lens-door-faults.test.ts`); a change set that fails leaves no link and every suggestion pending; a reply lost after
 the store applied gives `outcome_unknown`.
 
-## 31. F-031 data quality, stewardship and weekly digest (awaiting G3)
+## 32. F-031 data quality, stewardship and weekly digest (awaiting G3)
 
 **Source**: `specs/031-data-quality-stewardship-and/plan.md`, ADR-F031-01 to ADR-F031-06, CR-F031-01 to CR-F031-11.
 **Status**: **Proposal** at the plan stage (G3). Builds on §28 to §30 only through shared parts; depends on F-014
@@ -7549,14 +7549,14 @@ option B, the recommended one, and 31.7 says what changes under option A.
 **What was built (T120, read against the doors in this build).** The nine doors, the web screens (Data quality page, record
 section, digest page, profile card), the pick-up listener, `personStatus` sync, `confirmedOn` and the review-date rules match
 31.2 to 31.4 for sequences S1, S2, S3 and S6 (status). **S4 (the weekly notice job), the outbox, the no-user settings read
-(CR-F031-01 B, RS-38), the notice-input forwarding and the hub-group listing for the job are NOT built: decision DEC-F031-01
+(CR-F031-01 B, RS-45), the notice-input forwarding and the hub-group listing for the job are NOT built: decision DEC-F031-01
 option A.** So there is no background job, no B4 or B5 boundary in this build, and no notice trigger; sections 31.1 and 31.2
 show them as the proposed design, not as running code. **S5 has no mover**: no mover event is built (DEC-F031-01 option A), so
 nothing marks a person Moved and the leaver handover list holds leavers only; FR-009's mover rule is carried, not met. The doors are logged by one wrapper
 (`api/data-quality-door-logging.ts`: operation, outcome, request id, no content). Status of the ADRs is the owner's to
 record (ADR-F031-01 to 07 are listed in implementation-notes.md and are not edited here).
 
-### 31.1 Context (delta)
+### 32.1 Context (delta)
 
 ```text
   Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
@@ -7568,9 +7568,9 @@ record (ADR-F031-01 to 07 are listed in implementation-notes.md and are not edit
 
 No new external system, connector or direct call. New for F-031: nine doors, one job, one outbox port, one listed
 no-user read (if option B), one new table (`srih_digestchoice`), five optional columns, one widened mock rule (RS-18) and
-one new rule (RS-38).
+one new rule (RS-45).
 
-### 31.2 Containers (delta)
+### 32.2 Containers (delta)
 
 ```text
 Web app
@@ -7599,17 +7599,17 @@ Connectors
   CON-08: + steward on issue and position, interaction.confirmedOn, lastRecertifiedOn, srih_digestchoice (CR-F031-02);
           + readNoUserSettings, readDigestChoices (CR-F031-01 B)
 Mocks
-  records mock: + RS-38 (the no-user settings identity reads four setting rows and the choice columns, nothing else;
+  records mock: + RS-45 (the no-user settings identity reads four setting rows and the choice columns, nothing else;
                 user tokens refused); RS-18 widened by personStatus; RS-21 owner-only rule applied to srih_digestchoice
 ```
 
 **Trust boundaries**: **B1** browser ↔ backend (user token; every door decides; the hub administrator is refused before
 any read). **B2** backend ↔ CON-08 as the signed-in user (row security in the store; mock rules). **B3** backend ↔ CON-08
 as the directory-sync identity (internal people only; RS-18). **B4** background ↔ CON-08 as the no-user settings identity
-(RS-38; no business record). **B5** background ↔ CON-01 as the service (read-only directory). The outbox to F-032 is
+(RS-45; no business record). **B5** background ↔ CON-01 as the service (read-only directory). The outbox to F-032 is
 inside the background service; it carries no record content.
 
-### 31.3 Data flows
+### 32.3 Data flows
 
 1. Data quality page: user → summary and list doors → stewarded records, settings, links, interactions read as the user →
    lists, counts and measures over returned rows → reply. Nothing stored.
@@ -7623,7 +7623,7 @@ inside the background service; it carries no record content.
 6. Status: pick-up run → listener → internal-people sync → `personStatus` Left, Moved or Active on internal people (B3).
 7. Choice: profile card → `changeDigestChoice` → the user's own row (owner-only).
 
-### 31.4 Text sequences (each with its failure path)
+### 32.4 Text sequences (each with its failure path)
 
 **S1 — Open the data quality page**
 
@@ -7738,18 +7738,18 @@ Another user's row -> never addressed (the door has no id); the store refuses it
 Store fault -> 503; nothing written
 ```
 
-### 31.5 Processing locations
+### 32.5 Processing locations
 
 All new parts run in the existing web app, backend-for-frontend and background service (loopback locally; hosted by
 F-011 in Australia). Records stay in Dataverse (SYS-006). Directory reads use Entra ID (SYS-001, residency placeholder
 REG-002, existing). No new region, service or AI.
 
-### 31.6 Rollback
+### 32.6 Rollback
 
 Revert the F-031 merge commits (the eleven CRs with them) and run `npm run generate` to rebuild pack 2.30.0. The new
 columns are optional and the new table can stay empty; no tenant change or data migration.
 
-### 31.7 If CR-F031-01 is refused (option A)
+### 32.7 If CR-F031-01 is refused (option A)
 
 B4 is removed; the backend forwards copies of the settings and choices to the background service (a new port and store,
 its own ADR). The sync has no scope mapping, so S5 cannot mark Moved, and FR-009's mover rule is reported not met for the

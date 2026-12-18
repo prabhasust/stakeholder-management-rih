@@ -82,7 +82,7 @@ const generatedUsers = (): SeededHubUserEntry[] =>
 /** The rows of the generated records seed that are not F-025's, for a caller (a test) that has not just derived them. */
 export function generatedEarlierRows(): SeedRow[] {
   const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as { records: SeedRow[] };
-  // F-031's PACK-DQ rows come after F-025's step in the generator, so they are not rows it laid the assessments over (pack 2.31.0).
+  // F-031's PACK-DQ rows come after F-025's step in the generator, so they are not rows it laid the assessments over (pack 2.32.0).
   return seed.records.filter((record) => !record.itemId.startsWith("FAULT-") && !record.itemId.startsWith("PACK-DQ-") && !isRelationshipRow(record));
 }
 

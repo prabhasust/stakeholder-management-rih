@@ -4,7 +4,7 @@ Pass: 2
 
 Blocking findings: 0
 
-Reviewed against E02, E03 and the plan items in `prompts/author-self-check.md`, as a later pass: the pass-1 findings first, then what the fixes changed. I read `plan-feedback-1.md`, the changed parts of `plan.md`, `data-model.md`, `threat-model.md`, the OpenAPI file, the answer-key schema, `architecture.md` §31 and the G3 pack. I did not re-read unchanged text.
+Reviewed against E02, E03 and the plan items in `prompts/author-self-check.md`, as a later pass: the pass-1 findings first, then what the fixes changed. I read `plan-feedback-1.md`, the changed parts of `plan.md`, `data-model.md`, `threat-model.md`, the OpenAPI file, the answer-key schema, `architecture.md` §32 and the G3 pack. I did not re-read unchanged text.
 
 ## First item: what changed in the spec
 Nothing in this revise. `plan-feedback-1.md` forbids editing `spec.md`, and the changed-file list has no spec file. I did not re-run the G2 hash check this pass; I rely on pass 1 (**Observed** there: hash matches the G2 record).
@@ -18,7 +18,7 @@ Nothing in this revise. `plan-feedback-1.md` forbids editing `spec.md`, and the 
 | 4 | In-memory outbox decision | **Fixed.** DEC-F031-18 (`plan.md:346`) has an owner, a gate, and "durable store before the first sandbox run". |
 | 5 | OpenAPI never parsed | **Not fixable in this pass.** G3 pack line 126 reports it honestly as **not run**. My own parse also needed a permission I did not have. TS-01 stays first. Not blocking. |
 | 6 | `$ref` into other features | **Fixed** by keeping TS-01 first (`test-strategy.md:27`). |
-| 7 | architecture.md §31 label | **Fixed.** Heading now reads "(awaiting G3)" at line 7541. |
+| 7 | architecture.md §32 label | **Fixed.** Heading now reads "(awaiting G3)" at line 7541. |
 
 ## Blocking
 None. DEC-F031-01 (CR-F031-01, the FR-016 sentence) stays open for the owner, as `plan-feedback-1.md` directs. It is a decision for the approver, not a defect.
@@ -30,7 +30,7 @@ None. DEC-F031-01 (CR-F031-01, the FR-016 sentence) stays open for the owner, as
 ## Assumed defaults and decisions for the approver
 | Item | Default taken | Note |
 |---|---|---|
-| DEC-F031-01 / CR-F031-01 | Option A (no no-user read) as the interim, per the feedback | The owner decides A or B. FR-016, SYS-006 and RS-38 untouched. |
+| DEC-F031-01 / CR-F031-01 | Option A (no no-user read) as the interim, per the feedback | The owner decides A or B. FR-016, SYS-006 and RS-45 untouched. |
 | DEC-F031-02 to -17 | Proposal, most restrictive reading | Unchanged. |
 | DEC-F031-18 | In-memory outbox, no hosted use until a durable store exists | Owner and gate named. |
 | DEC-F031-19 | Last write wins for the digest choice | Only the row's owner writes it. |

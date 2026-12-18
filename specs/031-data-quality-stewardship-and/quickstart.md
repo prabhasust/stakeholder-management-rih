@@ -6,7 +6,7 @@ job: `contracts/digest-notice-job.md`; expected values: `data/synthetic/answer-k
 ## 1. Prerequisites
 
 - Node.js `24.18.0`, npm `11.16.0` (`package.json` `engines`); `npm ci`.
-- No tenant, no network (NFR-004). Pack 2.31.0 generated: `npm run generate && npm run validate && npm run reconcile`.
+- No tenant, no network (NFR-004). Pack 2.32.0 generated: `npm run generate && npm run validate && npm run reconcile`.
 
 ## 2. Start
 
