@@ -39,6 +39,11 @@ export interface SettingDefinition {
   readOnlyReason?: string;
   /** Notification defaults only: false for the one a user may not mute. */
   userMayMute?: boolean;
+  /**
+   * F-032 (CR-F032-07): an extra check on a `fixed-text` value, for a setting whose text has a shape (JSON, or
+   * placeholders only). Runs after the length and character checks; absent for every other setting.
+   */
+  textCheck?: (text: string) => boolean;
   ownedBy: string;
 }
 
@@ -83,7 +88,7 @@ function checkedValueOf(definition: SettingDefinition, sent: unknown): SettingVa
     case "channel":
       return typeof sent === "string" && (limits.allowed ?? []).includes(sent) && !(limits.refused ?? []).includes(sent) ? sent : undefined;
     case "fixed-text":
-      return isPlainText(sent, 1, limits.maxLength ?? 0) ? sent : undefined;
+      return isPlainText(sent, 1, limits.maxLength ?? 0) && (definition.textCheck?.(sent) ?? true) ? sent : undefined;
     case "on-off":
       return typeof sent === "boolean" ? sent : undefined;
     case "day-and-time":

@@ -14,6 +14,11 @@ export {
   checkInteractionTypes, INTERACTION_TYPES_KEY, MAX_INTERACTION_TYPES, type InteractionTypesCheck, type InteractionTypesProblem,
 } from "./interaction-types";
 export { checkCommitmentReminders, COMMITMENT_REMINDERS_KEY, type SettingValueCheck } from "./setting-validators";
+export {
+  COUNT_READ_LIMIT_KEY, LIST_RETENTION_DAYS_KEY, REMINDER_TIMES_KEY, RING_FENCED_SCOPES_KEY,
+  readCountReadLimit, readListRetentionDays, readReminderTimes, readRingFencedScopes, readWording,
+  type ReminderTimes, type StoredSettingText,
+} from "./setting-validators";
 export { JOB_ACTION_TARGET } from "./job-action-target";
 export {
   grantCoversTable, grantHeld, PERSONAL_VIEW_TABLE, ROLE_RIGHTS, setRelationshipOwnerInteractionRule, type Grant, type GrantCondition, type RelationshipOwnerInteractionRule,
