@@ -1,6 +1,9 @@
 # Phase 6: from an intent file to pull requests ready for review, in the cloud
 
-**Needs input.** This is a draft spec addendum for the owner's review (G2). Nothing in it is built. After the owner's OK, the requirements move into `spec.md` and the plan into `plan.md`. Tasks go into `tasks.md` only after the plan's OK (G3).
+**Ready for review (G3).** The owner approved this spec in this session's chat on 18 Dec 2026 (G2): "Approve it". Its requirements are now in `spec.md` (SC-11 to SC-14, FR-64 to FR-77, Q15 to Q21), and the plan is `plan.md` section 19, for the owner's G3. Nothing is built. Tasks go into `tasks.md` only after the plan's OK.
+
+- **Renumbered on 18 Dec 2026, after the owner's G2:** the open questions were Q14 to Q20 in the draft (commit `e6cc15efb7`). `spec.md` already had a Q14 (the browser for end-to-end tests), so they are Q15 to Q21. Nothing else changed.
+- **The open questions stay open.** The approval covers the requirements and the PROPOSAL in Q15 (option B), which the plan follows until the owner says otherwise. The plan marks each place that waits on an answer.
 
 ## The owner's goal (Source: this session's chat, 18 Dec 2026)
 
@@ -53,7 +56,7 @@ Five rules keep the goal from shrinking as the phase is planned and built:
 |---|---|
 | FR-64 | `sdd-cloud intake <intent.md>` uploads one intent file. Then the dispatcher queues an intake run, which runs in the cloud. |
 | FR-65 | **The intake job drafts:**<br>(a) the baseline documents and their manifest entries, in the form `governance/baseline/BASELINE-MANIFEST.md` expects;<br>(b) `features.yml`: mission, tech stack, standards, waves and features;<br>(c) the DLG-001 change that names the new features;<br>(d) a G0 pack.<br>**Where they go:** all are drafts under `drafts/intake/<id>/`, on branch `sdd/I-<id>`. The job never writes a human-owned path.<br>**Its prompt** is sdd-cloud's own, under `tools/sdd-cloud/prompts/` (not the human-owned `prompts/`). |
-| FR-66 | **The intake refuses an intent file** that fails the secret scan or the real-data check, and says why. [NEEDS CLARIFICATION: Q15, how the real-data check works.] |
+| FR-66 | **The intake refuses an intent file** that fails the secret scan or the real-data check, and says why. [NEEDS CLARIFICATION: Q16, how the real-data check works.] |
 | FR-67 | `pull` brings the drafts to the laptop. The owner moves them into place, approves G0 and commits, which are human acts 1 and 3. |
 
 ### Constitution and replanning as cloud jobs (the owner's item 2)
@@ -67,26 +70,26 @@ Five rules keep the goal from shrinking as the phase is planned and built:
 
 | ID | Requirement |
 |---|---|
-| FR-70 | **The bucket keeps the driver's state of record** for every feature the cloud handles, under `state/`, so the cloud can work out `sdd status` without the laptop.<br>`pull` stays the one way to bring a feature back to the laptop. A feature the laptop holds stays the laptop's.<br>ADR-SDDC-17 is needed (Q19). |
+| FR-70 | **The bucket keeps the driver's state of record** for every feature the cloud handles, under `state/`, so the cloud can work out `sdd status` without the laptop.<br>`pull` stays the one way to bring a feature back to the laptop. A feature the laptop holds stays the laptop's.<br>ADR-SDDC-17 is needed (Q20). |
 
 ### Automatic starts (the owner's item 3)
 
 | ID | Requirement |
 |---|---|
-| FR-71 | **A setting in `sdd-cloud.yaml`:** `auto_start: {enabled: false, waves: [], max_running: N}`.<br>When it is enabled, the dispatcher starts every `ready` feature of the listed waves that DLG-001 names, within the free slots and `max_running`.<br>The default is off. Turning it on is the owner's "asked" under the owner's rule of 16 Dec 2026: no feature starts unasked. |
-| FR-72 | **A feature DLG-001 does not name is never started automatically;** `status` says why. |
+| FR-71 | **A setting in `sdd-cloud.yaml`:** `auto_start: {enabled: false, waves: [], max_running: N}`.<br>When it is enabled, the dispatcher starts every `ready` feature of the listed waves that DLG-001 names, within the free slots and `max_running`.<br>**Clarified after G2 (18 Dec 2026):** it also starts the constitution run once G0 is approved. Without that, SC-11 would need a start from the laptop.<br>The default is off. Turning it on is the owner's "asked" under the owner's rule of 16 Dec 2026: no feature starts unasked. |
+| FR-72 | **A feature DLG-001 does not name is never started automatically;** `status` says why.<br>**Clarified after G2 (18 Dec 2026):** the laptop shows every feature the cloud started as `cloud`, as it does for one it sent, so nobody starts it twice (SC-05). |
 
 ### Bounded automatic retries (the owner's item 4)
 
 | ID | Requirement |
 |---|---|
-| FR-73 | **Settings in `sdd-cloud.yaml`:** `retry: {failed: 1, usage_limit: true}`.<br>- **A `failed` run** is sent again automatically, at most once per step.<br>- **A `usage-limit` run** is sent again after a wait. [NEEDS CLARIFICATION: Q18, how long to wait: the result does not record when the limit resets (`outcome.py`).]<br>- **Three failed attempts on the same check** stop, with a stop note (G04, rule 1).<br>- **Never retried:** `secret-found`, `stopped` and `merge-conflict`. |
+| FR-73 | **Settings in `sdd-cloud.yaml`:** `retry: {failed: 1, usage_limit: true}`.<br>- **A `failed` run** is sent again automatically, at most once per step.<br>- **A `usage-limit` run** is sent again after a wait. [NEEDS CLARIFICATION: Q19, how long to wait: the result does not record when the limit resets (`outcome.py`).]<br>- **Three failed attempts on the same check** stop, with a stop note (G04, rule 1).<br>- **Never retried:** `secret-found`, `stopped` and `merge-conflict`. |
 
 ### The base after a merge (the owner's item 5)
 
 | ID | Requirement |
 |---|---|
-| FR-74 | **After the owner's merge and push, the cloud gets the new base with no separate upload step.** Two options; the owner chooses (Q14):<br>**A.** The job fetches the base from the repository's GitHub remote, with a read-only credential in Secret Manager. This is a new external connection: it needs an ADR, a G3 change request and a residency decision, because GitHub is hosted outside Australia.<br>**B.** One laptop command does the merge, the push and `sync-base` together (`sdd-cloud land F-NNN`). Merge and push are already human act 5, so no new service is needed.<br>**PROPOSAL:** B now, A later if wanted. |
+| FR-74 | **After the owner's merge and push, the cloud gets the new base with no separate upload step.** Two options; the owner chooses (Q15):<br>**A.** The job fetches the base from the repository's GitHub remote, with a read-only credential in Secret Manager. This is a new external connection: it needs an ADR, a G3 change request and a residency decision, because GitHub is hosted outside Australia.<br>**B.** One laptop command does the merge, the push and `sync-base` together (`sdd-cloud land F-NNN`). Merge and push are already human act 5, so no new service is needed.<br>**PROPOSAL:** B now, A later if wanted. |
 
 ### Lighter human acts
 
@@ -99,7 +102,7 @@ Five rules keep the goal from shrinking as the phase is planned and built:
 
 | ID | Requirement |
 |---|---|
-| FR-77 | **A `secret-found` result caused only by synthetic identifiers** must not stop a run. Example: F-030's `srih_mentionKey` UUIDs, in `phase5-evidence.md`, part C.<br>The fix is in `.gitleaks.toml`, which is human-owned: the owner decides (Q16). Until then the release stays a person's act (runbook section 5). |
+| FR-77 | **A `secret-found` result caused only by synthetic identifiers** must not stop a run. Example: F-030's `srih_mentionKey` UUIDs, in `phase5-evidence.md`, part C.<br>The fix is in `.gitleaks.toml`, which is human-owned: the owner decides (Q17). Until then the release stays a person's act (runbook section 5). |
 
 ## 4. The human acts that stay, and the rule that keeps each (Source)
 
@@ -135,13 +138,13 @@ Five rules keep the goal from shrinking as the phase is planned and built:
 
 | # | Question | Options |
 |---|---|---|
-| Q14 | How does the cloud get the base after a merge? | **A:** GitHub read-only. **B:** `sdd-cloud land` (PROPOSAL). |
-| Q15 | How is "no real data" in an intent file checked? | **A:** an attestation line in the intent file. **B:** an agent check that stops on names, addresses or domains. **C:** both. |
-| Q16 | Synthetic identifiers that gitleaks' generic rule flags | **A:** `.gitleaks.toml` passes values that are exactly UUIDs. **B:** the tests stop printing whole rows. **C:** release each one by hand. |
-| Q17 | How does DLG-001 name features? | **A:** each feature, as now. **B:** by wave, which is a policy change. |
-| Q18 | How long does a `usage-limit` retry wait? | **A:** a fixed wait, such as 5 hours. **B:** read the reset time, if the CLI reports it. |
-| Q19 | The state of record in the bucket (FR-70) | ADR-SDDC-17. Possible driver changes need the owner's own OK first: `tools/sdd.py` and `tools/sdd_governed.py` are protected. |
-| Q20 | Cost | Intake, C-0 and R-\* add Claude usage, and automatic starts fill slots. Is a cap per intake wanted, beyond `max_running`? |
+| Q15 | How does the cloud get the base after a merge? | **A:** GitHub read-only. **B:** `sdd-cloud land` (PROPOSAL). |
+| Q16 | How is "no real data" in an intent file checked? | **A:** an attestation line in the intent file. **B:** an agent check that stops on names, addresses or domains. **C:** both. |
+| Q17 | Synthetic identifiers that gitleaks' generic rule flags | **A:** `.gitleaks.toml` passes values that are exactly UUIDs. **B:** the tests stop printing whole rows. **C:** release each one by hand. |
+| Q18 | How does DLG-001 name features? | **A:** each feature, as now. **B:** by wave, which is a policy change. |
+| Q19 | How long does a `usage-limit` retry wait? | **A:** a fixed wait, such as 5 hours. **B:** read the reset time, if the CLI reports it. |
+| Q20 | The state of record in the bucket (FR-70) | ADR-SDDC-17. Possible driver changes need the owner's own OK first: `tools/sdd.py` and `tools/sdd_governed.py` are protected. |
+| Q21 | Cost | Intake, C-0 and R-\* add Claude usage, and automatic starts fill slots. Is a cap per intake wanted, beyond `max_running`? |
 
 ## 8. Traceability: the owner's list → phase 6
 
@@ -154,7 +157,7 @@ Five rules keep the goal from shrinking as the phase is planned and built:
 | 5. The base after a merge | FR-74 | SC-11 | none |
 | Five human acts only | section 4, FR-75, FR-76 | SC-12 | T036, T072 |
 | The open tasks | section 6 | none | all |
-| No stop from synthetic identifiers | FR-77 | SC-11 | Q16 |
+| No stop from synthetic identifiers | FR-77 | SC-11 | Q17 |
 
 ## 9. Plan outline (for G3; tasks after its OK)
 
