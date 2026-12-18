@@ -37,3 +37,25 @@ Decided by claude-coordinator under DLG-001. This is the written decision that r
 - Do not run the full `npm test`. The coordinator runs the gate suite at the pr gate.
 
 Test values: no credential-like values anywhere. Use obvious fakes such as "test-token-not-a-secret".
+
+## G10 restart, 18 Dec 2026 (implement stop at T035, pack bump)
+
+Decided by claude-coordinator under DLG-001 (names F-042). This is the written decision that restarts implement at T035.
+
+- **Stop:** T035 raises `packVersion` from 2.31.0 to 2.32.0. Three schemas of other features pin 2.31.0 with a `const`, and the generator reads them. The guardrails forbid editing another feature's `specs/` folder unless a decision allows it.
+- **Decision:** option 1 of the stop note. You may change the one `packVersion` const line, from 2.31.0 to 2.32.0, in each of the three schemas the stop note names:
+  - `specs/006-access-model/contracts/access-answer-key.schema.json`;
+  - `specs/009-joiners-movers-and-leavers/contracts/directory-change-records.schema.json`;
+  - `specs/009-joiners-movers-and-leavers/contracts/access-change-answer-key.schema.json`.
+- **Why it is allowed:** every earlier pack bump made the same change (F-022, F-030, F-031 and earlier). It changes no access rule, field or data class. These are feature specs, not human-owned files.
+- **Limits:**
+  - Change nothing else in those files.
+  - List each file in the G5 pack, for its owner to accept at merge.
+  - Commit it with T035.
+- **The seed review records** under `governance/approvals/` are not yours to write, and you do not stop for them. The driver writes the version-only records under WVR-SEED-01 at the laptop merge-step before the pr gate.
+  - If `npm run validate` or a test fails only because those records are missing, record that check as expected-blocked and carry on with T007 onward.
+  - Any seed that changes more than its version is the product owner's. Name it in the G5 pack.
+- **Pack number clash:** F-030 and F-031 also take 2.32.0 on their branches. The second feature to merge renumbers at merge-step. Do not pick another number.
+- **Commit the work** from the earlier run that is still uncommitted (T001 to T006 and T039), one task per commit, before going on.
+
+Test values: no credential-like values anywhere. Use obvious fakes such as "test-token-not-a-secret".
