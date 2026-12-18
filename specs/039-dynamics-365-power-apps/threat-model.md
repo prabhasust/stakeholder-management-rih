@@ -23,7 +23,7 @@ The data classes come from the spec's "Data and classification" table (D06).
 |---|---|---|---|---|---|---|---|
 | S-01 | E-01 | Spoofing: a caller without a valid user token calls an action | Medium | High | F-004 token checks on every request; 401 | T-CALLER-04: 401 for no, expired or foreign token / any 200 | Security lead |
 | S-02 | E-01 | Spoofing: a token from an unlisted application calls the app-action routes | Medium | High | `azp` must be in `CON20_POWER_APP_CLIENT_IDS`; empty list trusts nothing | T-CALLER-02, T-CALLER-05: 403 / any 200 | Security lead |
-| S-03 | E-02 | Elevation: a Power App calls the ordinary web routes and receives `restricted` or `opinion` content that Q8 forbids | **High** (without the change the BFF cannot tell the callers apart, R-10) | High | One central check in the token step refuses `power-app` on every non-app-action route | T-CALLER-01 over every route in the route table: 403 and log / any route answers 200 | Security lead |
+| S-03 | E-02 | Elevation: a Power App calls the ordinary web routes and receives `restricted` or `opinion` content that Q8 forbids | **High** (without the change the BFF cannot tell the callers apart, R-10) | High | Fail closed: one central check in the token step lets only a `web-app` token through on every non-app-action route and refuses `power-app` and `unknown`; an `azp` not in `CON20_POWER_APP_CLIENT_IDS` is `unknown`, so a second or renamed Power App, an empty list or a mistyped list is refused | T-CALLER-01 (`power-app`) and T-CALLER-06 (`unknown` `azp`) over every route in the route table; T-CALLER-07 (second listed client id); T-CALLER-05 (empty list): 403 and log / any route answers 200 | Security lead |
 | S-04 | E-04 | Spoofing or elevation: CON-19 uses an identity that can see more than the user | Low | High | The port takes only the user's token; no client secret exists; 401 is never retried with another identity | T-IT69-VIEW (mock log shows the user's `oid`); T-ERR-01 / any call with another identity | Architect |
 | T-01 | E-03, E-04 | Tampering: a crafted `pageToken` or `@odata.nextLink` sends the connector to another host | Low | Medium | `pageToken` signed; next link followed only on the same origin | T-PAGE-01: `bad_data` and 0 calls / any call off-origin | Architect |
 | T-02 | E-01 | Tampering: a malformed or oversized call | Medium | Low | Input limits; pattern on `actionId`; unknown parameters 400 | T-FLT-11: 400 / 200 | Tech lead |
@@ -37,7 +37,7 @@ The data classes come from the spec's "Data and classification" table (D06).
 | D-01 | E-01 | Denial of service: a busy Power App exhausts the per-address limit for every Power App user | Medium (sandbox, live) | Medium | Per-address limit today; per-user limit before sandbox (DEC-F039-14) | T-SBX-03 precondition / — | Tech lead |
 | D-02 | E-04, E-05 | Denial of service: the target down or throttling | Medium | Low | Time limit, retry with `Retry-After`, breaker; the hub keeps working | T-FLT-01 to 10 | Architect |
 | E-01a | E-05 | Elevation: CON-21's identity writes to the site or replies to a submitter | Low | High | GET-only client; read-only role on one table; no write in the port | T-MCK-08: 0 writes / any | Security lead |
-| E-02a | E-06 | Elevation: the test-only catalogue view used outside tests | Low | High | Refused unless simulated and `NODE_ENV=test`; never read from settings or the environment | T-TOV-01 / accepted anywhere else | Security lead |
+| E-02a | E-06 | Elevation: the test-only catalogue view used outside tests | Low | High | Entry passed only as a code argument by tests; refused unless simulated and `NODE_ENV=test`, which is a second guard and never the source of the entry (never read from settings or the environment) | T-TOV-01 / accepted anywhere else | Security lead |
 
 ## Privacy threats (LINDDUN per new flow of personal data)
 
@@ -68,7 +68,7 @@ Not applicable: no AI runs in the hub or the mocks for this feature. Build-time 
 ## Residual risk
 
 - S-03 depends on the `azp` claim [Confirm]. Until a person confirms the claim name for the Power App's custom connector tokens in Evo-Sim (DEC-F039-12), the control is proven against the mock only.
-- `unknown` callers keep today's access on web routes (DEC-F039-13).
+- The caller rule fails closed (DEC-F039-13, decided at plan feedback 1; the security lead confirms at G3): only `web-app` is accepted on web and Dynamics routes. The cost is that a mistyped web client id setting refuses the web app (an outage, not a leak). Remaining exposure: the web client id itself is trusted, and the `azp` claim name is unconfirmed (above).
 - D-01 stays until DEC-F039-14.
 
 Accepted by: (security lead, at G3)

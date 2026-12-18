@@ -47,7 +47,7 @@ These become the expected results once OI-01 is recorded (A-09). They run now to
 | T-MODE-01 | FR-012; SC-007; Story 5 sc. 3 | `CON19_MODE`, `CON20_MODE` or `CON21_MODE` set to `live` is refused by the factory and by `npm run start:local` (`LocalStartRefused`), and the connector stays off |
 | T-MODE-02 | FR-012 | Changing `simulated` to `sandbox` changes only settings: the same factory and package are used. Sandbox without its settings gives `setting_missing` |
 | T-LOC-01 | FR-013; Story 5 sc. 4; IT-49 | With the location outside Australia, missing or a placeholder, every operation of CON-19 and CON-21 is `forbidden: location_not_approved` in simulated, sandbox and live settings, with 0 calls. CON-20 replies `heldBack: location_not_approved` |
-| T-TOV-01 | DEC-F039-03 | `testOnlyCatalogueEntry` is refused unless the mode is simulated and `NODE_ENV=test`. The environment factories and `startSystem()` never pass it (checked on the started system's settings) |
+| T-TOV-01 | DEC-F039-03 | `testOnlyCatalogueEntry` is passed only as a code argument by a test, and is refused unless the mode is simulated and `NODE_ENV=test`; `NODE_ENV` is a second guard, never the source of the entry (no setting or environment variable carries it). The environment factories and `startSystem()` never pass it (checked on the started system's settings) |
 | T-DCF-01 | FR-013, FR-025, FR-034; SC-006 (CON-19) [view with `public`, `general`, `general-personal`] | A test-supplied mock reply holds a planted `restricted` record, an `opinion` field and a field of an unapproved class (`sensitive`). **3 of 3** are absent from what CON-19 passes to the hub. The test first checks that all three are in its input |
 | T-DCF-02 | as T-DCF-01 (CON-21) | 3 of 3 absent from `handedOn` |
 | T-DCF-03 | as T-DCF-01 (CON-20) | A planted ring-fenced record, `opinion` field and field of an unapproved class are absent from the reply. The app client mock's received-fields record shows **0** of them (SC-006, Story 5 sc. 4) |
@@ -74,11 +74,13 @@ These become the expected results once OI-01 is recorded (A-09). They run now to
 
 | Id | Requirement | Pass |
 |---|---|---|
-| T-CALLER-01 | FR-006 (no wider access) | A `power-app` token on `/api/v1/register/stakeholders`, `/api/v1/dynamics/contacts` and every other `/api` route in the route table gives **403 not_allowed**, log reason `caller_not_allowed_on_route`, and an `access.denied` event |
+| T-CALLER-01 | FR-006 (no wider access) | A `power-app` token (its `azp` listed in `CON20_POWER_APP_CLIENT_IDS`) on `/api/v1/register/stakeholders`, `/api/v1/dynamics/contacts` and every other `/api` route in the route table gives **403 not_allowed**, log reason `caller_not_allowed_on_route`, and an `access.denied` event |
 | T-CALLER-02 | FR-005 | A `web-app` token on `/api/v1/app-actions/list-stakeholders` gives 403 with the same reason |
 | T-CALLER-03 | FR-004; Story 2 sc. 3 | `GET /api/v1/app-actions/create-person` gives 403 `action_not_offered`. `POST`, `PATCH` and `DELETE` on `/api/v1/app-actions/*` give 404. The record store mock's log has no write |
 | T-CALLER-04 | FR-005 | No token, an expired token or a token from another issuer gives 401 on app-action routes, exactly as on web routes |
-| T-CALLER-05 | ADR-F039-03 | `CON20_POWER_APP_CLIENT_IDS` empty: every app-action call gives 403 |
+| T-CALLER-05 | ADR-F039-03 | `CON20_POWER_APP_CLIENT_IDS` empty: every app-action call gives 403, and a token from the Power App client (now `unknown`) gives 403 on every web route and every `/api/v1/dynamics/*` route too |
+| T-CALLER-06 | FR-006; S-03; DEC-F039-13 | A token whose `azp` is neither the web client nor listed in `CON20_POWER_APP_CLIENT_IDS` (`unknown`; test value `test-azp-not-listed`) gives **403 not_allowed**, log reason `caller_not_allowed_on_route`, and an `access.denied` event on **every** `/api` route in the route table: web routes (`/api/v1/register/*` and the rest), `/api/v1/dynamics/*` and `/api/v1/app-actions/*`. The test builds the route list from the route table, so a new route is covered. No route answers 200 |
+| T-CALLER-07 | DEC-F039-13 | Two client ids in `CON20_POWER_APP_CLIENT_IDS`: a token from each gives 200 or the action's own refusal on `/api/v1/app-actions/*` and 403 on every web and Dynamics route. A third client id not in the list gives 403 everywhere (as T-CALLER-06). A `web-app` token still gives 200 on web routes, so the rule is not blanket refusal |
 
 ### Mocks (FR-019 to FR-027)
 

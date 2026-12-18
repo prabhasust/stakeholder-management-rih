@@ -7878,7 +7878,7 @@ the reverse) is not supported: the parity test ties them.
 | Web app    | --------------------> | BFF                                                         |
 +------------+                       |  token step: issuer, audience, tid, scp, hub role, + azp    |
 +------------+  B2 HTTPS user token  |  caller application: web-app | power-app | unknown          |
-| Power App  | --------------------> |  power-app only on /api/v1/app-actions/*; refused elsewhere |
+| Power App  | --------------------> |  app-actions: power-app only; every other route: web-app only|
 | (Power     |                       |  app actions -> F-014 handler -> CON-08 -> filterAppReply   |
 | Platform)  |                       |  /api/v1/dynamics/* -> CON-19 (dataverse-read-client)       |
 +------------+                       +------------------------------+-----------------------------+
@@ -7895,7 +7895,7 @@ the reverse) is not supported: the parity test ties them.
 
 **Trust boundaries**
 
-1. **B1, web app to BFF**: unchanged, except that a `power-app` token is refused on every web route (ADR-F039-03).
+1. **B1, web app to BFF**: unchanged for a `web-app` token. Fail closed (DEC-F039-13): web and Dynamics routes accept only `web-app`; `power-app` and `unknown` tokens (an `azp` that is neither the web client nor in `CON20_POWER_APP_CLIENT_IDS`, including when that list is empty or mistyped) are refused (ADR-F039-03).
 2. **B2, Power App to BFF**: a new entry point. The checks are the token, a listed client application and the closed action list. The reply goes through the web app's own access rules, then the reply filter. No record content crosses while SYS-024 approves no class.
 3. **B3, BFF to Dynamics 365**: the user's own token. Only mapped work-detail columns are requested. Nothing crosses while SYS-015's location is a placeholder.
 4. **B4, background service to the Power Pages table**: CON-21's read-only identity. GET only. Nothing crosses while SYS-019's location is a placeholder.
@@ -7917,7 +7917,7 @@ See section 3 (the F-039 rows). SYS-015 and SYS-019 are not recorded, so CON-19 
 
 ```text
 User -> BFF: GET /api/v1/dynamics/contacts (X-Request-Id R, user token, azp web client)
-BFF -> BFF: token step; caller web-app                          [no or bad token: 401; azp power-app: 403 caller_not_allowed_on_route]
+BFF -> BFF: token step; caller web-app                          [no or bad token: 401; azp power-app or unknown: 403 caller_not_allowed_on_route]
 BFF -> CON-19: listContacts(ctx with user token and R)
 CON-19 -> catalogue-entry: readCatalogueEntry("SYS-015") => dataClasses [], residency "<must be Australia>"
 CON-19 -> CON-19: recordedLocationIsAustralia => false => disabled (location_not_approved); diagnostic connector_disabled
@@ -7957,11 +7957,11 @@ Failure (malformed call, bad-data fault): 400 bad_request, logged
 Repeat (duplicate fault): decided again against the current settings; same reply; no effect
 ```
 
-**S4: Power App token on a web route (refused)**
+**S4: Power App or unknown-client token on a web route (refused)**
 
 ```text
-Power App -> BFF: GET /api/v1/register/people/{id} (token azp srih-sim-power-app)
-BFF -> BFF: token step => caller power-app on a non-app-action route
+Power App -> BFF: GET /api/v1/register/people/{id} (token azp srih-sim-power-app, or any azp in neither list)
+BFF -> BFF: token step => caller power-app or unknown on a non-app-action route (only web-app is accepted)
 BFF -> Power App: 403 not_allowed; request.refused caller_not_allowed_on_route; access.denied (door backend-for-frontend)
 ```
 

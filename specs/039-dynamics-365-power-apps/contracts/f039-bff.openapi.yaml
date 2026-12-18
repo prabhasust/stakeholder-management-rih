@@ -18,7 +18,12 @@ info:
     returns 200 with items [] and heldBack no_class_approved (FR-013, A-09). A Power App token on any other /api route
     is refused 403 caller_not_allowed_on_route (ADR-F039-03).
 
-    (2) /api/v1/dynamics/*: CON-19 reads for a signed-in hub user (web-app caller) as that user. With SYS-015's
+    Fail closed (DEC-F039-13): every route outside this group, the web routes and (2), accepts only a token classed
+    web-app. A power-app token and an unknown one (any azp that is neither the web client nor listed in
+    CON20_POWER_APP_CLIENT_IDS, including when that list is empty or mistyped) are both refused 403
+    caller_not_allowed_on_route.
+
+    (2) /api/v1/dynamics/*: CON-19 reads for a signed-in hub user (web-app callers only; power-app and unknown are 403) as that user. With SYS-015's
     residency a placeholder, CON-19 is disabled and every route is 503 unavailable with no call to Dynamics 365 or its
     mock (FR-013). No screen calls these routes in F-039.
 servers:
@@ -86,7 +91,8 @@ paths:
           description: >-
             not_allowed. One body for every cause, as the web app gives it: the role does not grant the action (log
             reason no_hub_role or the F-006 refusal), the action is not offered (action_not_offered), or the token's
-            client application is not a listed Power App (caller_not_allowed_on_route). Logged and sent as access.denied.
+            client application is not a listed Power App, whether it is the web client, another listed value or an unknown
+            one (caller_not_allowed_on_route). Logged and sent as access.denied.
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -112,7 +118,7 @@ paths:
           description: Only mapped fields of an approved class (data-model §3.1). A user who may read nothing gets items [] (edge case), never an error.
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
-        "403": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/DynamicsForbidden" }
         "429": { $ref: "#/components/responses/Throttled" }
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
@@ -139,7 +145,7 @@ paths:
           description: The account.
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
-        "403": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/DynamicsForbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Throttled" }
         "502": { $ref: "#/components/responses/Problem" }
@@ -164,7 +170,7 @@ paths:
           description: Titles come back as Dynamics 365 holds them; no hub record is changed (FR-018).
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
-        "403": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/DynamicsForbidden" }
         "429": { $ref: "#/components/responses/Throttled" }
         "502": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
@@ -191,7 +197,7 @@ paths:
           description: The contact.
         "400": { $ref: "#/components/responses/Problem" }
         "401": { $ref: "#/components/responses/Problem" }
-        "403": { $ref: "#/components/responses/Problem" }
+        "403": { $ref: "#/components/responses/DynamicsForbidden" }
         "404": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/Throttled" }
         "502": { $ref: "#/components/responses/Problem" }
@@ -204,8 +210,10 @@ components:
       scheme: bearer
       description: >-
         The F-004 user token, checked on every request (issuer, audience, tenant, times, scope access_as_user, account,
-        hub group, hub role). F-039 adds the client application (azp): app-action routes need caller power-app;
-        Dynamics routes and every other /api route refuse power-app (ADR-F039-03).
+        hub group, hub role). F-039 adds the client application (azp), classed web-app, power-app or unknown.
+        App-action routes accept only power-app. Dynamics routes and every other /api route accept only web-app and
+        refuse power-app and unknown, so a client id missing from CON20_POWER_APP_CLIENT_IDS is never let through
+        (ADR-F039-03, DEC-F039-13).
   parameters:
     RequestId:
       name: X-Request-Id
@@ -238,6 +246,15 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    DynamicsForbidden:
+      description: >-
+        not_allowed (403), one body for every cause. Causes: the token's caller application is power-app or unknown
+        (log reason caller_not_allowed_on_route; only web-app is accepted), or Dynamics 365 refuses the signed-in user
+        (the target's refusal, as that user). A disabled connector is not a 403: it is 503 unavailable. Logged and sent
+        as access.denied.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
     Throttled:
       description: >-
         The BFF's per-client-address rate limit (profile backend.rateLimit; 120 per minute in the simulated profile).
@@ -266,8 +283,9 @@ components:
           maxItems: 50
           description: >-
             Each item holds only fields of an approved class, named as in the web app's reply. The set of property names
-            is the canonical model's, minus every restricted and opinion field (PAR-02); the contract test checks every
-            returned name against that list, so no undeclared property can appear.
+            is the canonical model's, minus every restricted and opinion field (PAR-02). This schema cannot refuse an
+            undeclared property by itself: T-CTR-03 (every returned name compared with the canonical model's list) is
+            the only check that does.
           items:
             type: object
             propertyNames: { pattern: "^[A-Za-z][A-Za-z0-9]{0,63}$" }

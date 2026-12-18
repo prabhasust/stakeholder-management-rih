@@ -90,7 +90,7 @@ No create, change or delete is offered (FR-004; Q3).
 | Classification filter | T-DCF-03, T-PAR-01 | — |
 | Request identifier | T-RID-03 | T-SBX-03 |
 | Switch-over | T-IT116 | — |
-| Caller rule | T-CALLER-01 to 05 | T-SBX-03 |
+| Caller rule | T-CALLER-01 to 07 | T-SBX-03 |
 
 ## 10. What the simulation cannot prove
 

@@ -36,6 +36,19 @@
 
 `spec-feedback-2.md` repeats feedback 1 word for word, and its items stay applied as above. Its "anything else, most restrictive" rule settles the review pass 2 blocking finding as assumption A-09 (Q9). The product owner confirms it at G2. The data-classes row and the location row below are now G3 entry conditions as well as due before G3.
 
+## Plan gate feedback 1
+
+Applied 2026-12-18 from `plan-feedback-1.md`. `spec.md` is unchanged (G2 stays valid); `tasks.md` does not exist yet.
+
+| Change | Files | What later stages must carry |
+|---|---|---|
+| Caller rule fails closed (DEC-F039-13): web and Dynamics routes accept only `web-app`; `power-app` and `unknown` get 403 `caller_not_allowed_on_route`; an empty or mistyped list refuses | `plan.md`, `research.md` R-10, ADR-F039-03, `threat-model.md`, BFF contract, `ring-fencing-residency.md`, `checklists/open-items.md`, `docs/architecture/architecture.md` §32, G3 pack | Tasks: failing tests T-CALLER-05 to 07 before the token-step change; the identity mock needs a way to mint an `unknown` `azp` and a second listed client (CR-F039-02 field `clientApp` is not enough: add an explicit test `azp` argument). F-004's identity-mock contract change is wider by one field |
+| New tests T-CALLER-06 and 07; T-CALLER-05 widened | `test-strategy.md`, `CON-20.md` | Test values are obvious fakes (`test-azp-not-listed`); no credential-like values |
+| T-TOV-01 / DEC-F039-03 wording | `test-strategy.md`, `plan.md`, `threat-model.md` | The catalogue entry is a code argument only; `NODE_ENV=test` is a second guard |
+| P3 status, pack §3 wording, contract `AppActionReply` note, `DynamicsForbidden` 403 | `plan.md`, G3 pack, BFF contract | None |
+
+**Reviewer note (open point, not a disagreement):** a mistyped web client id now refuses the web app on every route (an outage, not a leak). The plan accepts this as the fail-closed cost; a startup check that the web client id is non-empty is a task for the tasks stage.
+
 ## Not applied, with the reason
 
-None. Every item in feedback 1 and feedback 2 is applied.
+None. Every item in feedback 1 and feedback 2 is applied, and every item of plan feedback 1.

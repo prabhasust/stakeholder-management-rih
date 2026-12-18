@@ -7,7 +7,7 @@
 | Surface | Role | Action | Scope | Sensitivity | Column security | Refusal test |
 |---|---|---|---|---|---|---|
 | Power App: `list-stakeholders`, `read-person`, `read-organisation`, `list-organisation-people` (app-action routes) | The caller's hub role, through the web app's own handler | `view` | The caller's scopes; additionally **no** ring-fenced scope (PAR-01) | The caller's clearance; additionally **no** `restricted` (PAR-01) | Masked fields dropped (PAR-03); `opinion` and `restricted` fields dropped (PAR-02) | T-IT116, T-IT116-VIEW, T-CAN-01, T-CALLER-01 to 05 |
-| Ordinary web routes called with a Power App token | — | — | — | — | — | T-CALLER-01 (refused) |
+| Ordinary web routes and Dynamics routes called with a Power App token or any unlisted client's token (`unknown`) | — | — | — | — | — | T-CALLER-01, T-CALLER-06 (refused) |
 | Dynamics 365 accounts and contacts (`/api/v1/dynamics/*`) | Any hub user | Read, as the user in Dynamics 365 | Dynamics 365's own rules (mock: the seed's `permittedViewers`) | as Dynamics 365 | Only mapped work-detail columns | T-IT69, T-IT69-VIEW, T-MCK-03 |
 | Portal submissions | No user; the service identity, background service only | Read | Not a hub record; no hub scope applies | `general` | Only mapped columns | T-IT117, T-IT117-VIEW |
 
@@ -37,7 +37,7 @@
 
 | ID | Severity | Finding | Requirement ID | Evidence |
 |---|---|---|---|---|
-| F-1 | High (before the change) | The BFF cannot tell a Power App token from the web app's. Without ADR-F039-03 a Power App could read ring-fenced and restricted content through web routes | FR-006, NFR-RF-01, REG-001 | R-10 (Observed); T-CALLER-01 |
+| F-1 | High (before the change) | The BFF cannot tell a Power App token from the web app's. Without ADR-F039-03 a Power App could read ring-fenced and restricted content through web routes | FR-006, NFR-RF-01, REG-001 | R-10 (Observed); T-CALLER-01, T-CALLER-05 to 07 (fail closed: only `web-app` accepted on web routes) |
 | F-2 | Low | Dynamics 365 reads are not in the hub's access log (not hub records) | NFR-RF-05 | §2 |
 | F-3 | Medium | The location of SYS-015 and SYS-019 is not recorded; refused until OI-01 | NFR-ARC-02, REG-002 | T-LOC-01 |
 | F-4 | Medium | The per-address rate limit is shared across Power App users in sandbox and live | NFR-SEC (availability) | DEC-F039-14 |
