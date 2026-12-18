@@ -1,0 +1,12 @@
+gate: G4
+feature: 039-dynamics-365-power-apps
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-18"
+conditions: []
+artifacts:
+  - path: specs/039-dynamics-365-power-apps/tasks.md
+    sha256: "6fcf385b00699512f5d72658696c5eb1024db63063bba4fde3d76f7e90603f45"
+notes: "<your comment>"
