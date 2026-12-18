@@ -302,6 +302,8 @@ export function createSimulatedAccessServices(
     accessLogEntries: connector,
     // F-014: the hierarchy queries and change sets, as the signed-in user (CR-F014-01).
     registerStore: connector,
+    // F-022: the three position actions, as the signed-in user (CR-F022-03).
+    positionStore: connector,
     // F-020: the AI log writer's own token, for the proposal rows only.
     aiLogWriter: {
       port: connector,

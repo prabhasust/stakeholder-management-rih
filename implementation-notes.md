@@ -322,3 +322,11 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 - Fixed: `scripts/list-routes.ts` had no Screens-table row for the Briefings page (`/briefings`). Added `briefings` to `ROW_OF_BUILT_ITEM` (row 27, "any other screen on the base") and to `FEATURES_WITH_ROWS`, as earlier features did. `tests/unit/design-screen-list.test.ts` now passes (6/6; Observed).
 - Not fixed, not F-030: `tests/unit/design-banned-patterns.test.ts` flags `apps/web/src/features/relationships/relationships.css` ("decorative multi-colour tiles"). That file is not changed by F-030 (last touched by a style commit outside this feature); it needs a decision by its owner.
 - Not fixed: the other ~60 failing files in `.sdd-verify/verify.log` are timeouts (5 s up to 15 min) from a full `vitest run` on a machine with about 1 GB free of 16 GB; a worker also crashed once on re-run. They were not re-run in full (waiver WVR-E2E-01). Re-run the failed files alone on an idle machine.
+
+
+## Fix-failures round (16 Dec 2026, lint)
+
+- I changed no code or test. `.sdd-verify/verify.exit` is 1 and `verify.log` holds only the `lint` step: `token-use: 0 findings`, with no eslint output.
+- **Observed:** `npm run lint` exits non-zero in this session while printing nothing from eslint. The token-use check passes, so the non-zero status comes from the eslint step in `scripts/run-quality-checks.ts` (`eslintStatus`). A spawn that is killed or refused returns a null status, and the script turns that into 1.
+- I could not read the real eslint error: running `./node_modules/.bin/eslint` directly needs approval here and I did not bypass it.
+- **Next human action:** run `./node_modules/.bin/eslint apps services connectors mocks packages scripts tests data/synthetic --ext .ts,.tsx,.js,.jsx` and read its output. If it prints nothing and exits 0, the failure is in how the verify run spawns it, not in the code.

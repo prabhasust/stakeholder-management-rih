@@ -13,6 +13,7 @@ import { compileJsonSchema, loadJsonSchema } from "../helpers/contract-validator
 import { PACK_VERSION } from "../helpers/pack-version";
 import { CASE_CHECKS } from "../support/capture-pack-cases";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { withoutF022Changes } from "../support/f022-earlier-rows";
 import { isF033SourceChange, withoutF033Changes } from "../support/f033-earlier-rows";
 import {
   captureItems, DAY, eventsOf, fieldsOf, key, KEY_PATH, messagesOf, notes, optedIn, outlookRecords, packFile, PLAN_PATH,
@@ -196,7 +197,7 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     // and took 2.18.0; F-024 merged after F-026 and took 2.19.0; F-027 merged after F-024 and took 2.20.0; F-037 merged
     // after F-027 and took 2.21.0; F-040 merged after F-037 and took 2.22.0; F-020 merged after F-040 and took 2.23.0;
     // F-033 merged after F-020 and took 2.24.0; F-035 merged after F-033 and took 2.27.0; F-034 merged after F-035 and took
-    // 2.29.0, so F-015, merged last, takes 2.30.0 (pack-version.ts).
+    // 2.29.0, so F-015, merged next, takes 2.30.0, F-022 takes 2.31.0, and F-030 takes 2.32.0 (pack-version.ts).
     expect(PACK_VERSION).toBe("2.32.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
@@ -272,6 +273,8 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
       // F-033 (CR-F033-06 E, pack 2.18.0): two values are left out and nothing else (tests/support/f033-earlier-rows.ts):
       // `srih_source` of the one unverified person and organisation, and F-033's one field in the setting `access.hiddenFields`.
       form = withoutF033Changes(form, earlierForm);
+      // F-022 (pack 2.31.0): seven named columns of the placeholder positions and versions (tests/support/f022-earlier-rows.ts).
+      form = withoutF022Changes(form);
       if (isF033SourceChange(earlierForm)) return form;
       if (earlierForm.srih_status === "overdue") { const { srih_status: _status, ...rest } = form ?? {}; return rest; }
       if (earlierForm.srih_key === "commitment.reminders") { const { srih_value: _value, ...rest } = form ?? {}; return rest; }

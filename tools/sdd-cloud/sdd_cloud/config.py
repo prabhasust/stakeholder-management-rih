@@ -15,12 +15,16 @@ import yaml
 REQUIRED_KEYS = ("base_branch", "driver", "manifest", "region", "driver_inputs",
                  "worktree_ignored_keep", "stage_classes")
 OPTIONAL_KEYS = ("snapshot_exclude", "timeouts", "slots", "records", "nightly", "coordination",
-                 "image_extra_tools", "laptop_only", "gate_suite", "merge_step", "train")
+                 "image_extra_tools", "laptop_only", "gate_suite", "merge_step", "train", "bucket_prefix")
 
 # Defaults from plan section 3 (PROPOSAL values the owner accepted under spec Q11).
 DEFAULT_TIMEOUTS = {"heavy": "24h", "light": "6h"}
 DEFAULT_SLOTS = {"total": 3, "heavy": 2}
 DEFAULT_COORDINATION = {"mode": "draft", "features_from": None}
+
+# Phase 6, SC-11: a repository sharing the bucket keeps its objects under repos/<bucket_prefix>/. The name is
+# one folder: lower-case letters, digits and hyphens, so it can never reach another repository's folder.
+BUCKET_PREFIX_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
 # Spec NFR-05: every resource is in an Australian region.
 AUSTRALIAN_REGION_PREFIX = "australia-"
@@ -74,6 +78,7 @@ class CloudConfig:
     gate_suite: dict | None
     merge_step: dict | None
     train: dict | None = None
+    bucket_prefix: str = ""   # empty: the bucket's own keys, as before phase 6
 
 
 def load_config(path: Path) -> CloudConfig:
@@ -107,6 +112,7 @@ def load_config(path: Path) -> CloudConfig:
         gate_suite=read_gate_suite(raw.get("gate_suite")),
         merge_step=read_merge_step(raw.get("merge_step")),
         train=read_train(raw.get("train")),
+        bucket_prefix=read_bucket_prefix(raw.get("bucket_prefix")),
     )
 
 
@@ -119,6 +125,16 @@ def check_keys(raw: dict) -> None:
     for key in raw:
         if key not in REQUIRED_KEYS and key not in OPTIONAL_KEYS:
             raise ConfigError(f"sdd-cloud.yaml has an unknown key '{key}'. Remove it or fix its spelling.")
+
+
+def read_bucket_prefix(name) -> str:
+    """Phase 6, SC-11: the repository's folder name in a shared bucket, or "" for none."""
+    if name is None or name == "":
+        return ""
+    if not isinstance(name, str) or not BUCKET_PREFIX_PATTERN.match(name):
+        raise ConfigError(f"bucket_prefix '{name}' is not a plain name. Use up to 40 lower-case letters, digits "
+                          "and hyphens, starting with a letter or digit (for example: sample-repo).")
+    return name
 
 
 def check_region(region: str) -> None:

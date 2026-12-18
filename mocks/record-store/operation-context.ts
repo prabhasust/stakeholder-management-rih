@@ -7,6 +7,7 @@ import { isAnotherUsersRow } from "./capture-owner-rule";
 import { isNotAPartyTo } from "./party-only-rule";
 import type { Sensitivity } from "./columns";
 import { isAnotherUsersDraft } from "./draft-rule";
+import { isHiddenByAudience } from "./position-audience";
 import type { Reply } from "./reply";
 import { accessOf, type RecordStore, type StoredRow } from "./store";
 
@@ -53,6 +54,8 @@ export function canSeeStoredRow(context: Pick<OperationContext, "store" | "user"
   if (!canSeeRow(context.user, accessOf(row))) return false;
   // RS-20 (F-016): another user's draft interaction, and a link to it, are not seen at all.
   if (isAnotherUsersDraft(context.store, context.user, row)) return false;
+  // RS-38 (F-022): an open position version, and a never-approved position, are seen by their audience alone.
+  if (isHiddenByAudience(context.store, context.user, row)) return false;
   const heldMove = context.store.heldMoveOf(row.id);
   if (!heldMove) return true;
   // A held move keeps the scope and level keys themselves (`retail-facing`, `sensitive`), not option numbers.

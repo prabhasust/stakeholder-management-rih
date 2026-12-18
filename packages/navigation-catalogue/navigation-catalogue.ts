@@ -87,8 +87,8 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "relationships", itemKey: "organisations", title: "Organisations", path: "/organisations", built: true },
   { groupKey: "relationships", itemKey: "priority-map", title: "Priority map", path: "/priority-map", built: true },
   { groupKey: "engagement", itemKey: "interactions", title: "Interactions", path: "/interactions", built: true },
-  { groupKey: "engagement", itemKey: "issues", title: "Issues", path: "/issues", built: false },
-  { groupKey: "engagement", itemKey: "positions", title: "Positions", path: "/positions", built: false },
+  { groupKey: "engagement", itemKey: "issues", title: "Issues", path: "/issues", built: true },
+  { groupKey: "engagement", itemKey: "positions", title: "Positions", path: "/positions", built: true },
   { groupKey: "engagement", itemKey: "risks", title: "Risks", path: "/risks", built: true },
   { groupKey: "engagement", itemKey: "accountability", title: "Accountability", path: "/accountability", built: true },
   // F-033 (CR-F033-04 part A): the sessions list. A participant reaches their own session from a link, not from here.

@@ -8,7 +8,7 @@
 // - The access settings are read once per door call and shared by every read of that call; the page size setting is
 //   taken from the same read (ASSUMPTION, recorded in implementation-notes: one door call is one request, IA-12).
 import type {
-  CallContext, ChangeSetResult, ChangeSetWrite, ListQuery, RegisterStorePort, StoredRecord,
+  CallContext, ChangeSetResult, ChangeSetWrite, ListQuery, OpenVersionState, PositionStateRequest, PositionStateResult, RegisterStorePort, StoredRecord,
 } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult, ConnectorResult } from "../../../../connectors/shared/result";
 import { canSee, kindClassOf, type UserAccess } from "../../../../packages/access-model";
@@ -76,6 +76,19 @@ export interface RegisterReader {
    * first (register-write-doors.ts); this only sends it. Unavailable when the store has no change sets.
    */
   applyChangeSet(writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>>;
+  /**
+   * F-022: whether a version of this position is open, and whether the caller can see it, as the store's read action says (a
+   * version the caller cannot see cannot be found by a read). Unavailable when the store has no position actions.
+   */
+  openVersionState(positionId: string): Promise<ConnectorResult<OpenVersionState>>;
+  /**
+   * F-022: one lifecycle change of a position (submit, approve, return, return to draft, discard, retire, name who decides), as the signed-in
+   * user: the store judges it, writes every row it changes and its own access log entry together, or none. `ifMatch` is the row version
+   * the user read (the version row's for a version change, the position row's for `retire` and naming who decides).
+   */
+  changePositionState(positionId: string, request: PositionStateRequest, ifMatch: string): Promise<ConnectorResult<PositionStateResult>>;
+  /** F-022: an S&E Lead sets aside a Draft they cannot see (FR-034); nothing of the Draft is returned. */
+  discardOpenDraft(positionId: string, version: string): Promise<ConnectorResult<{ discarded: true }>>;
 }
 
 export interface RegisterReadServices {
@@ -252,6 +265,21 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
     async applyChangeSet(writes) {
       if (!registerStore) return failure("applyChangeSet", "unavailable");
       return registerStore.applyChangeSet(callContext, writes);
+    },
+    async openVersionState(positionId) {
+      const positions = services.access.positionStore;
+      if (!positions) return failure("openVersionState", "unavailable");
+      return positions.openVersionState(callContext, positionId, { requestId });
+    },
+    async changePositionState(positionId, request, ifMatch) {
+      const positions = services.access.positionStore;
+      if (!positions) return failure("changePositionState", "unavailable");
+      return positions.changePositionState(callContext, positionId, request, ifMatch, { requestId });
+    },
+    async discardOpenDraft(positionId, version) {
+      const positions = services.access.positionStore;
+      if (!positions) return failure("discardOpenDraft", "unavailable");
+      return positions.discardOpenDraft(callContext, positionId, version, { requestId });
     },
   };
   return reader;

@@ -69,6 +69,8 @@ const KIND_CLASS: Record<string, KindClass> = {
   srih_riskescalations: "business", srih_escalationevents: "business", srih_riskrelations: "business",
   // F-021 (CR-F021-02): a commitment's history is a business record, as the commitment is.
   srih_commitmenthistories: "business",
+  // F-022 (RS-43): an issue and interaction pair is a business record, as the issue is.
+  srih_issueinteractions: "business",
   // F-024: a document's links and history are business records, as the document is.
   srih_documentlinks: "business", srih_documenthistories: "business",
   // F-012 job actions are configuration (A-09); the access log is the report; run history is technical (D-CLS).
@@ -109,14 +111,16 @@ const FIELD_PREFIX: Record<string, string> = {
   srih_commitmenthistories: "commitmentHistory", srih_documentlinks: "documentLink", srih_documenthistories: "documentHistory",
   // F-035: the feed's tables.
   srih_activities: "activity", srih_follows: "follow", srih_mentions: "mention", srih_notedmarks: "notedMark",
-  srih_aisuggestions: "aiSuggestion",
+  srih_aisuggestions: "aiSuggestion", srih_issueinteractions: "issueInteraction",
 };
 
 // ---------------------------------------------------------------------------------------------
 // Data-model section 3: what each role grants, as data (one row per grant; a qualifier narrows a grant)
 
-interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review" | "unverified-stakeholder"; kinds?: readonly string[] }
-const grant = (action: Action, kindClass: KindClass, qualifier: Grant["qualifier"] = "none", kinds?: readonly string[]): Grant => ({ action, kindClass, qualifier, kinds });
+// `notKinds` (F-022 CR-F022-01 C): a grant that covers a class except the kinds listed, as the relationship owner's create does.
+interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review" | "unverified-stakeholder"; kinds?: readonly string[]; notKinds?: readonly string[] }
+const grant = (action: Action, kindClass: KindClass, qualifier: Grant["qualifier"] = "none", kinds?: readonly string[], notKinds?: readonly string[]): Grant => ({ action, kindClass, qualifier, kinds, notKinds });
+const POSITION_KINDS = ["srih_positions", "srih_positionversions"] as const;
 
 const VIEW_BUSINESS_AND_CONFIGURATION = [grant("view", "business"), grant("view", "configuration")];
 const BUSINESS_EDITOR = ["create", "edit", "export", "delete"].map((action) => grant(action as Action, "business"));
@@ -126,12 +130,14 @@ const ROLE_GRANTS: Record<string, readonly Grant[]> = {
   // F-033 CR-F033-02 E: the engager's export is from an own saved view, and none exists until F-027, so the engager has no export grant.
   // F-016 CR-F016-02 C: an interaction the relationship owner is responsible for (DEC-F016-07); the grant for an
   // interaction linked to a stakeholder they own needs facts a key row cannot hold, so the link cases are F-016's tests.
-  relationship_owner: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business"), grant("edit", "business", "owned-stakeholder", ["accounts", "contacts"]),
+  // F-022 CR-F022-01 C: a relationship owner creates no position and no position version.
+  relationship_owner: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("create", "business", "none", undefined, POSITION_KINDS), grant("edit", "business", "owned-stakeholder", ["accounts", "contacts"]),
     grant("edit", "business", "own", ["srih_interactions"]), grant("export", "business")],
   // F-023 CR-F023-02: the S&E lead's one approve right is escalating or clearing a risk.
   se_lead: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR, grant("approve", "business", "none", ["srih_risks"])],
-  approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("edit", "business", "in-review", ["srih_positions", "srih_positionversions"]),
-    grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
+  // F-022 CR-F022-01 B: the approver no longer edits an In review position or version. The approve right is the named approver's:
+  // the key's allowed row is the case where the user is named, and a test shapes the record so (recordFor in access-role-matrix).
+  approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
   data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR,
     grant("approve", "business", "unverified-stakeholder", ["accounts", "contacts"])],
   executive: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("export", "business")],
@@ -148,7 +154,7 @@ const ACTIONS: readonly Action[] = ["view", "create", "edit", "approve", "export
 function grantsOf(user: SeededHubUserEntry, action: Action, kind: string): Grant[] {
   const kindClass = classOf(kind);
   return user.roles.flatMap((role) => ROLE_GRANTS[role] ?? [])
-    .filter((candidate) => candidate.action === action && candidate.kindClass === kindClass && (!candidate.kinds || candidate.kinds.includes(kind)));
+    .filter((candidate) => candidate.action === action && candidate.kindClass === kindClass && (!candidate.kinds || candidate.kinds.includes(kind)) && !candidate.notKinds?.includes(kind));
 }
 
 /** The rows for one user, action and kind: an allowed row per way it is granted, and the refusal beside a narrowed grant. */
@@ -231,6 +237,41 @@ function isOthersDraft(user: SeededHubUserEntry, record: MockSeedItem, draftOwne
   return owner !== undefined && owner !== user.hubUserId.toLowerCase();
 }
 
+/**
+ * F-022 RS-38 (FR-019, FR-033): the audience rule. An open (draft or in review) position version and a never-approved
+ * position are seen only by the users in their `srih_audience`; a discarded version is seen by nobody; a person link to a
+ * never-approved position follows the position; an issue-interaction row follows its interaction when that is a draft.
+ * A version with neither `srih_audience` nor `srih_authors` is not judged (a row of an older seed). The scope, clearance and role rules are
+ * judged beside this (`sees`), not here. This is the key's copy of the mock's rule (mocks/record-store/position-audience.ts).
+ */
+function isOutsideAudience(user: SeededHubUserEntry, record: MockSeedItem, positions: ReadonlyMap<string, MockSeedItem>, draftOwners: ReadonlyMap<string, string>): boolean {
+  const me = user.hubUserId.toLowerCase();
+  const form = record.mockSeedForm;
+  const audienceOf = (row: Record<string, unknown>): string[] | undefined => (Array.isArray(row.srih_audience) ? row.srih_audience.map((id) => String(id).toLowerCase()) : undefined);
+  const outsideNeverApproved = (position: Record<string, unknown>): boolean => {
+    const audience = audienceOf(position);
+    // A never-approved position with no audience is seen by nobody (fail closed, pr feedback 5, ruling 6).
+    return position.srih_status === "never-approved" && !(audience ?? []).includes(me);
+  };
+  const kind = entitySetOfSeed(record);
+  if (kind === "srih_positionversions") {
+    if (form.srih_status === "discarded") return true;
+    const audience = audienceOf(form);
+    const isF022Version = audience !== undefined || Array.isArray(form.srih_authors);
+    return (form.srih_status === "draft" || form.srih_status === "in-review") && isF022Version && !(audience ?? []).includes(me);
+  }
+  if (kind === "srih_positions") return outsideNeverApproved(form);
+  if (kind === "srih_links") {
+    const position = positions.get(String(form._srih_artefact_value ?? "").toLowerCase());
+    return position !== undefined && outsideNeverApproved(position.mockSeedForm);
+  }
+  if (kind === "srih_issueinteractions") {
+    const owner = draftOwners.get(String(form._srih_interaction_value ?? "").toLowerCase());
+    return owner !== undefined && owner !== me;
+  }
+  return false;
+}
+
 /** A capture record of someone else. A record of any other table is not. */
 function isOthersCapture(user: SeededHubUserEntry, record: MockSeedItem): boolean {
   // A role suggestion has no user of its own: it follows its draft (isOthersDraft), not this rule.
@@ -247,6 +288,7 @@ function isNotAPartyTo(user: SeededHubUserEntry, record: MockSeedItem): boolean 
 
 function visibilityRows(users: readonly SeededHubUserEntry[], records: readonly MockSeedItem[], settings: AccessSettingValues): RecordVisibility[] {
   const draftOwners = draftOwnersOf(records);
+  const positions = new Map(records.filter((record) => entitySetOfSeed(record) === "srih_positions").map((record) => [String(rowIdOf(record.mockSeedForm)).toLowerCase(), record]));
   return records.flatMap((record) => {
     const recordId = rowIdOf(record.mockSeedForm);
     const kind = String(record.mockSeedForm["@srih.entitySet"] ?? "");
@@ -255,7 +297,7 @@ function visibilityRows(users: readonly SeededHubUserEntry[], records: readonly 
     return users.map((user) => {
       // F-016 CR-F016-02 A: a seeded draft interaction, and a link to one, is seen by its owner alone.
       const visible = sees(user, kind, record.scope, record.sensitivity) && !isOthersDraft(user, record, draftOwners) && !isOthersCapture(user, record)
-        && !isNotAPartyTo(user, record);
+        && !isNotAPartyTo(user, record) && !isOutsideAudience(user, record, positions, draftOwners);
       // AM-05: a user without the column profile gets the hidden fields empty; a record not seen returns no field.
       return { hubUserId: user.hubUserId, recordId, visible, emptyFields: visible && !user.holdsColumnProfile ? hidden : [] };
     });

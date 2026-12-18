@@ -70,6 +70,10 @@ export const EVENT_CATALOGUE: Record<EventType, EventDefinition> = {
       // F-018 CR-F018-06 (additive): the two capture actions, performed against the hub's backend.
       "save-to-hub": { required: ["user", "item"], optional: [] },
       "capture-session-tick": { required: ["user"], optional: [] },
+      // F-022 CR-F022-07 (additive): the position approval steps, performed against the hub's backend. `service` names the position.
+      "submit-position-version": { required: ["user", "service"], optional: [] },
+      "return-position-version": { required: ["user", "service", "reason"], optional: [] },
+      "approve-position-version": { required: ["user", "service"], optional: [] },
     },
     asksOfTarget: "Perform the action as the named user with that user's credential.",
   },
@@ -159,6 +163,10 @@ const USER_ACTION_TARGETS: Record<string, Record<TargetProfile, string>> = {
   // F-018: these call the hub's backend, which is no mock system, and the run report allows no other name for that.
   "save-to-hub": { local: "none", "test-only-target": "none" },
   "capture-session-tick": { local: "none", "test-only-target": "none" },
+  // F-022: also the hub's backend.
+  "submit-position-version": { local: "none", "test-only-target": "none" },
+  "return-position-version": { local: "none", "test-only-target": "none" },
+  "approve-position-version": { local: "none", "test-only-target": "none" },
 };
 
 /** The system a step goes to, as the run log names it. `fields.system` is the named system of a fault.set. */

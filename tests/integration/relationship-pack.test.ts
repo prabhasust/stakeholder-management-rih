@@ -9,6 +9,7 @@ import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { createRelationshipItems, isRelationshipRow } from "../../data/synthetic/relationship-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
@@ -241,8 +242,10 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     type SeedRow = (typeof before.records)[number];
     const comparable = (row: SeedRow | undefined, earlierRow: SeedRow): unknown => (row === undefined ? undefined : withoutF027Marker({
       ...row,
-      mockSeedForm: withoutF033Changes(row.mockSeedForm, earlierRow.mockSeedForm),
-      ...(row.realInterfaceForm === undefined ? {} : { realInterfaceForm: withoutF033Changes(row.realInterfaceForm, earlierRow.mockSeedForm) }),
+      // F-022 (pack 2.31.0, T086) changes seven named columns of the placeholder positions and versions
+      // (tests/support/f022-earlier-rows.ts); they are left out of both sides too.
+      mockSeedForm: withoutF022Changes(withoutF033Changes(row.mockSeedForm, earlierRow.mockSeedForm)),
+      ...(row.realInterfaceForm === undefined ? {} : { realInterfaceForm: withoutF022Changes(withoutF033Changes(row.realInterfaceForm, earlierRow.mockSeedForm)) }),
     }));
     for (const record of before.records) expect(comparable(now.get(record.itemId), record), record.itemId).toEqual(comparable(record, record));
   });
@@ -260,12 +263,16 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     const F026_ROW = /^5eed00\d\d-0000-4000-8000-0000000061\d\d$/;
     const isF026Row = (inner: unknown): boolean =>
       F026_ROW.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
-    const plain = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (name, inner) => {
+    // F-022 (pack 2.31.0, T086) adds its own issues (rows 60001 and up), listed where they link; dropped the same way.
+    const isF022Row = (inner: unknown): boolean =>
+      F022_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
+    // F-022's own interactions also change four derived values of the interaction key's earlier cases (see withoutF022InteractionEffects).
+    const plain = (value: unknown): unknown => withoutF022InteractionEffects(JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
       // F-030's rows (ids numbered from 30001, any record kind) are dropped the same way, for the same reason.
       const isF030Row = (one: unknown) => typeof one === "string" && /^[0-9a-f]{8}-0000-4000-8000-0000000[3]\d{4}$/.test(one);
-      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item) && !isF030Row(item)) : inner;
-    }));
+      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item) && !isF022Row(item) && !isF030Row(item)) : inner;
+    })));
     // F-026's six risks also change the risk key's totals and matrix counts, which no filter can undo. F-025 does not
     // change the risk key, so it is compared with F-026's key just before the base merge (the first parent of the merge
     // commit), which holds every earlier risk and F-026's.

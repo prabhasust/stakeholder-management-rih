@@ -52,13 +52,21 @@ describe("T-ACT-03 own-draft approval (FR-005)", () => {
     const [drafter, other] = usersWith("approver");
     expect(other).toBeDefined();
     const world = new AccessWorld();
-    const versionId = world.store.put("position-version", { scope: "network", sensitivity: "general", status: "in-review", submittedBy: drafter.hubUserId });
+    // F-022 CR-F022-01 H: a version's facts come from its parent position, which names the approver. The version's audience holds
+    // both approvers so the audience step passes and the test is about the own-draft rule alone.
+    const versionUnder = (approver: SeededHubUserEntry): string => {
+      const position = world.store.put("position", { scope: "network", sensitivity: "general", status: "approved", approver: approver.hubUserId });
+      return world.store.put("position-version", {
+        scope: "network", sensitivity: "general", status: "in-review", position, submittedBy: drafter.hubUserId,
+        authors: [drafter.hubUserId], audience: [drafter.hubUserId, other.hubUserId],
+      });
+    };
 
-    const own = await world.recordsFor(accessCallerFor(drafter)).approve("position-version", versionId, "1");
+    const own = await world.recordsFor(accessCallerFor(drafter)).approve("position-version", versionUnder(drafter), "1");
     expect(own).toMatchObject({ status: "failure", error: { category: "not_allowed" } });
     expect(refusalsOf(world, drafter).map((entry) => [entry.action, entry.receipt])).toEqual([["approve", "action"]]);
 
-    const theirs = await world.recordsFor(accessCallerFor(other)).approve("position-version", versionId, "1");
+    const theirs = await world.recordsFor(accessCallerFor(other)).approve("position-version", versionUnder(other), "1");
     expect(theirs.status).toBe("success");
     expect(world.store.writeCalls()).toBe(0);
   });

@@ -20,6 +20,7 @@ import {
   SCOPE_CHANGE_ACTION, searchEntities, searchEntitiesFor, selectOf, tableOfEntityName, toHistoryEntry, toWriteBody, topicsNavigationOf,
   withoutSecuredNulls, type ChangeHistoryEntry,
   AUDIT_SELECT_WITH_VALUES, hierarchyTerm, inTerm, isRecordId, toAuditedHistoryEntry, withStoredDefaults, type AuditedChangeHistoryEntry,
+  isSimulatedOnlyTable, pointsAtPosition, POSITION_ACTIONS,
 } from "./mapping";
 import { interactionTerms, keysetTerms, orderByTextOf } from "./interaction-terms";
 import { COUNTABLE_TABLES, countQueryFilterOf, isCountCell } from "./count-query";
@@ -33,6 +34,7 @@ import {
   type DirectorySyncCallContext, type HierarchyPageQuery, type InternalPersonFields, type RegisterStorePort,
   isReminderCheckCallContext, type ReminderCheckCallContext, type ReminderCheckPort, type ReminderFacts,
   isAiLogWriterCallContext, type AiLogWriterCallContext, type AiLogWriterPort, type AiSuggestionOutcome, type NewAiSuggestionRow,
+  type OpenVersionState, type PositionActionLog, type PositionStateRequest, type PositionStateResult, type PositionStorePort,
 } from "./port";
 import type { RecordStoreConnectorSettings } from "./settings";
 import { interpretVendorReply, type VendorReply } from "./vendor-errors";
@@ -88,7 +90,7 @@ function requireWithin(value: number | undefined, minimum: number, maximum: numb
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
 export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
 
-export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort, AiLogWriterPort {
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort, AiLogWriterPort, PositionStorePort {
   private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
@@ -119,6 +121,17 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   /**
+   * Runs one operation as the caller, and refuses it before any request when it touches a table whose rules exist in the mock
+   * only and this is not simulated mode (F-022, record-store-delta.md section 4). A mode check on the operation, not a filter on
+   * the rows it would return, so nothing is ever answered from a store that does not hold the rule (P18, IA-19).
+   */
+  private async runOnTables<T>(operation: string, context: CallContext, tables: readonly unknown[], work: () => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = context.identity.kind !== "signed-in" ? makeFailure("forbidden")
+      : this.settings.mode !== "simulated" && tables.some(isSimulatedOnlyTable) ? makeFailure("unavailable") : undefined;
+    return this.runChecked(operation, context, refusal, work);
+  }
+
+  /**
    * Runs one of the two service operations (F-006): anything but a context made by createServiceCallContext is
    * refused as not_allowed before a request is built, so a user's token never reaches the log or the count.
    */
@@ -142,7 +155,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       const failure = toFailure(error);
       result = createFailureResult({
         operation, category: failure.category, durationMilliseconds: elapsed(), retryCount: notes.retryCount,
-        retryAfterMilliseconds: failure.retryAfterMilliseconds, fieldName: failure.fieldName, ruleId: failure.ruleId,
+        retryAfterMilliseconds: failure.retryAfterMilliseconds, fieldName: failure.fieldName, ruleId: failure.ruleId, reason: failure.reason,
       });
     }
     // One diagnostic per call: names and numbers only, never a value, a record id or a token (FR-012).
@@ -201,12 +214,12 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
    * (`Retry-After`) and ends as `throttled` when that is longer than the budget left. The breaker counts a call
    * that ended unavailable or timed out; any answer from the store other than throttled resets it.
    */
-  private async guarded<T>(isEligible: (category: SharedErrorCategory) => boolean, attempt: () => Promise<T>): Promise<T> {
+  private async guarded<T>(isEligible: (category: SharedErrorCategory) => boolean, attempt: () => Promise<T>, retryLimit: number = this.settings.retryLimit): Promise<T> {
     if (!this.breaker.canPass()) throw makeFailure("unavailable");
     let attempts = 0;
     try {
       const value = await retryConnectorCall(() => { attempts += 1; return attempt(); }, {
-        retryLimit: this.settings.retryLimit,
+        retryLimit,
         backOffMilliseconds: this.settings.backOffMilliseconds,
         timeoutMilliseconds: this.settings.callBudgetMilliseconds,
         attemptTimeoutMilliseconds: this.settings.attemptTimeoutMilliseconds,
@@ -304,7 +317,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   public async createRecord(context: CallContext, table: TableName, fields: RecordFields, callerId?: string): Promise<ConnectorResult<{ id: string; version: string }>> {
-    return this.run("createRecord", context, async () => {
+    return this.runOnTables("createRecord", context, [table], async () => {
       requireTable(table);
       const body = toWriteBody(table, this.approvedFields(table, fields));
       // The id is made once, here or by the caller, so a retry can never make a second record (R-06, F-016 FR-017).
@@ -318,7 +331,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   public async readRecord(context: CallContext, table: TableName, id: string, fields: string[]): Promise<ConnectorResult<StoredRecord>> {
-    return this.run("readRecord", context, async () => {
+    return this.runOnTables("readRecord", context, [table], async () => {
       requireTable(table);
       requireWithin(fields.length, 1, MAX_FIELDS, "fields");
       return this.fetchRecord(context, table, id, fields);
@@ -326,7 +339,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   public async listRecords(context: CallContext, table: TableName, query: ListQuery): Promise<ConnectorResult<{ records: StoredRecord[]; nextCursor?: string }>> {
-    return this.run("listRecords", context, async () => {
+    return this.runOnTables("listRecords", context, [table, ...linkTargetsOf(table, query)], async () => {
       requireTable(table);
       requireWithin(query.pageSize, 1, MAX_PAGE_SIZE, "pageSize");
       requireWithin(query.fields?.length, 1, MAX_FIELDS, "fields");
@@ -361,7 +374,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   public async updateRecord(context: CallContext, table: TableName, id: string, version: string, changes: RecordFields): Promise<ConnectorResult<{ version: string }>> {
-    return this.run("updateRecord", context, async () => {
+    return this.runOnTables("updateRecord", context, [table], async () => {
       refuseAccessLogChange(table);
       requireTable(table);
       // RS-13: scope and sensitivity are fixed at creation, so a change that names either goes nowhere.
@@ -371,7 +384,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   public async archiveRecord(context: CallContext, table: TableName, id: string, version: string): Promise<ConnectorResult<{ version: string }>> {
-    return this.run("archiveRecord", context, async () => {
+    return this.runOnTables("archiveRecord", context, [table], async () => {
       refuseAccessLogChange(table);
       requireTable(table);
       return { version: await this.writeExisting(context, table, id, version, archiveBody(table)) };
@@ -386,7 +399,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   public async associate(context: CallContext, table: TableName, id: string, relationship: Relationship, targetId: string): Promise<ConnectorResult<Record<string, never>>> {
-    return this.run("associate", context, async () => {
+    return this.runOnTables("associate", context, [table], async () => {
       refuseAccessLogChange(table);
       requireTable(table);
       const association = associationOf(table, relationship, targetId);
@@ -484,7 +497,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   public async searchRecords(context: CallContext, keyword: string, options: SearchOptions = {}): Promise<ConnectorResult<{ hits: SearchHit[]; count: number; nextCursor?: string }>> {
-    return this.run("searchRecords", context, async () => {
+    return this.runOnTables("searchRecords", context, options.tables ?? [], async () => {
       if (typeof keyword !== "string" || keyword.length < 1 || keyword.length > MAX_KEYWORD) refuse("keyword");
       requireWithin(options.top, 1, MAX_PAGE_SIZE, "top");
       const skip = options.cursor === undefined ? 0 : Number(options.cursor);
@@ -514,7 +527,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   public async listChangesSince(context: CallContext, table: TableName, changeToken?: string): Promise<ConnectorResult<{ changed: StoredRecord[]; nextChangeToken: string }>> {
-    return this.run("listChangesSince", context, async () => {
+    return this.runOnTables("listChangesSince", context, [table], async () => {
       requireTable(table);
       const changed: StoredRecord[] = [];
       let cursor: string | undefined;
@@ -565,7 +578,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   }
 
   private async readUserChangeHistory(context: CallContext, table: TableName, id: string): Promise<ConnectorResult<ChangeHistoryEntry[]>> {
-    return this.run("readChangeHistory", context, async () => {
+    return this.runOnTables("readChangeHistory", context, [table], async () => {
       requireTable(table);
       const reply = await this.call(context, {
         method: "GET", path: `${DATA_API_PATH}/audits`, query: { $filter: auditFilterOf(id), $select: AUDIT_SELECT },
@@ -585,7 +598,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
    * only when the store did not apply it (503, 429); a timeout comes back as `timeout`.
    */
   public async applyChangeSet(context: CallContext, writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>> {
-    return this.run("applyChangeSet", context, async () => {
+    return this.runOnTables("applyChangeSet", context, Array.isArray(writes) ? writes.map((write) => (write?.action === "end-assignment" ? undefined : write?.table)) : [], async () => {
       if (!Array.isArray(writes) || writes.length < MIN_CHANGE_SET_WRITES || writes.length > MAX_CHANGE_SET_WRITES) refuse("writes");
       const requests = writes.map((write, index) => this.changeSetRequestOf(write, index));
       const reply = await this.guarded(isRepeatableForWrite, () => this.attempt(context, {
@@ -867,7 +880,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     // Wider than ScopeChangeTarget on purpose: the target comes from a request, so a non-team scope is refused here.
     target: { scope: string; sensitivity: string }, log: { requestId: string; detail?: string },
   ): Promise<ConnectorResult<ScopeChangeResult>> {
-    return this.run("changeScopeAndSensitivity", context, async () => {
+    return this.runOnTables("changeScopeAndSensitivity", context, [table], async () => {
       requireTable(table);
       if (!SCOPE_CHANGE_TARGETS.includes(target?.scope)) refuse("scope");
       if (!COUNTABLE_SENSITIVITIES.includes(target?.sensitivity)) refuse("sensitivity");
@@ -881,6 +894,54 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       }, table));
       return scopeChangeReplyOf(reply.body);
     });
+  }
+
+  // ----- the three position actions (F-022 CR-F022-03; record-store-delta.md section 2) -----
+
+  /** Whether the position has an open version the caller cannot see. A read, so retried like every read. */
+  public async openVersionState(context: CallContext, positionId: string, log: PositionActionLog): Promise<ConnectorResult<OpenVersionState>> {
+    return this.runOnTables("openVersionState", context, ["position"], async () => {
+      const reply = await this.call(context, this.actionRequestOf("openVersionState", positionId, undefined, log), "position");
+      return openVersionStateOf(reply.body);
+    });
+  }
+
+  /** Sets aside an open Draft the caller cannot see. Resent once, and only when the store did not apply it. */
+  public async discardOpenDraft(context: CallContext, positionId: string, version: string, log: PositionActionLog): Promise<ConnectorResult<{ discarded: true }>> {
+    return this.runOnTables("discardOpenDraft", context, ["position"], async () => {
+      const reply = await this.sendAction(context, this.actionRequestOf("discardOpenDraft", positionId, undefined, log, version));
+      if (JSON.stringify(Object.keys((reply.body ?? {}) as Json)) !== '["Discarded"]' || (reply.body as Json).Discarded !== true) return refuse();
+      return { discarded: true as const };
+    });
+  }
+
+  /** One lifecycle change, all or nothing. A decision the store refuses comes back as `refused` with its reason, and is never retried. */
+  public async changePositionState(
+    context: CallContext, positionId: string, request: PositionStateRequest, ifMatch: string, log: PositionActionLog,
+  ): Promise<ConnectorResult<PositionStateResult>> {
+    return this.runOnTables("changePositionState", context, ["position"], async () => {
+      const reply = await this.sendAction(context, this.actionRequestOf("changePositionState", positionId, stateBodyOf(request), log, ifMatch));
+      return positionStateOf(reply.body);
+    });
+  }
+
+  /** The request of one action: the position's address, the action's name, the log values, and If-Match where the contract asks for it. */
+  private actionRequestOf(
+    action: keyof typeof POSITION_ACTIONS, positionId: string, inputs: Json | undefined, log: PositionActionLog, ifMatch?: string,
+  ): CallSpec {
+    if (!isRecordId(positionId)) refuse("id");
+    if (typeof log?.requestId !== "string" || log.requestId.length < 1 || log.requestId.length > MAX_LOG_REQUEST_ID) refuse("requestId");
+    if (action !== "openVersionState" && (typeof ifMatch !== "string" || ifMatch === "")) refuse("version");
+    return {
+      method: "POST", path: `${DATA_API_PATH}/${entitySetOf("position")}(${positionId})/${POSITION_ACTIONS[action]}`,
+      ...(ifMatch === undefined ? {} : { headers: { "If-Match": ifMatch } }),
+      body: { ...inputs, LogRequestId: log.requestId, ...(log.detail === undefined ? {} : { LogDetail: log.detail }) },
+    };
+  }
+
+  /** A write action: resent once when the store did not apply it (unavailable, throttled), never after a time-out. */
+  private async sendAction(context: CallContext, spec: CallSpec): Promise<VendorReply> {
+    return this.guarded(isRepeatableForWrite, () => this.attempt(context, spec, "position"), ACTION_RESEND_LIMIT);
   }
 
   // ----- the two service operations (F-006; constitution 1.2.0 P6, DEC-F006-20) -----
@@ -917,6 +978,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
   public async countRecords(context: ServiceCallContext, table: TableName, cellOrQuery: CountCell | CountQuery): Promise<ConnectorResult<number>> {
     return this.runAsService("countRecords", context, async () => {
       requireTable(table);
+      if (this.settings.mode !== "simulated" && isSimulatedOnlyTable(table)) throw makeFailure("unavailable");
       if (typeof cellOrQuery !== "object" || cellOrQuery === null) refuse();
       const filter = isCountCell(cellOrQuery) ? this.cellFilterOf(cellOrQuery) : this.queryFilterOf(table, cellOrQuery);
       const reply = await this.call(asSender(context), {
@@ -1050,6 +1112,58 @@ function scopeChangeReplyOf(body: unknown): ScopeChangeResult {
     version: reply.Version, childrenReset: reply.ChildrenReset as number, linksReset: reply.LinksReset as number,
     documentsHeld: reply.DocumentsHeld as number, logEntryId: reply.LogEntryId,
   };
+}
+
+// ----- F-022: what the three actions send and what they may answer -----
+
+/** The contract's limit on `LogRequestId`. */
+const MAX_LOG_REQUEST_ID = 64;
+/** A write action is resent once at most (record-store-delta.md section 2, "Retries, one row per action"). */
+const ACTION_RESEND_LIMIT = 1;
+
+/** The inputs the store reads for each change, named as the contract names them. A change sends only its own inputs. */
+function stateBodyOf(request: PositionStateRequest): Json {
+  if (typeof request !== "object" || request === null) return refuse("change");
+  const wanted = request as unknown as Json;
+  const body: Json = { Change: wanted.change };
+  const inputs: Array<[string, string]> = [["versionId", "VersionId"], ["submissionNumber", "SubmissionNumber"], ["comment", "Comment"], ["approver", "Approver"]];
+  for (const [field, name] of inputs) if (wanted[field] !== undefined) body[name] = wanted[field];
+  return body;
+}
+
+/** An action's reply must hold exactly the contract's properties and nothing else, so a store that adds wording is refused. */
+function hasOnlyKeys(reply: Json, allowed: readonly string[]): boolean {
+  return Object.keys(reply).every((key) => allowed.includes(key));
+}
+
+function openVersionStateOf(body: unknown): OpenVersionState {
+  const reply = (body ?? {}) as Json;
+  if (!hasOnlyKeys(reply, ["Open", "VisibleToCaller", "OpenStatus", "CanDiscardUnseen"])) return refuse();
+  if (typeof reply.Open !== "boolean" || typeof reply.VisibleToCaller !== "boolean" || typeof reply.CanDiscardUnseen !== "boolean") return refuse();
+  // The status of an open version is told only to a caller who can see it.
+  if (reply.OpenStatus !== undefined && (!reply.VisibleToCaller || (reply.OpenStatus !== "draft" && reply.OpenStatus !== "in-review"))) return refuse();
+  return {
+    open: reply.Open, visibleToCaller: reply.VisibleToCaller, canDiscardUnseen: reply.CanDiscardUnseen,
+    ...(reply.OpenStatus === undefined ? {} : { openStatus: reply.OpenStatus as "draft" | "in-review" }),
+  };
+}
+
+function positionStateOf(body: unknown): PositionStateResult {
+  const reply = (body ?? {}) as Json;
+  if (!hasOnlyKeys(reply, ["Version", "PositionVersion", "LogEntryId"])) return refuse();
+  if (typeof reply.PositionVersion !== "string" || typeof reply.LogEntryId !== "string") return refuse();
+  if (reply.Version !== undefined && typeof reply.Version !== "string") return refuse();
+  return { positionVersion: reply.PositionVersion, logEntryId: reply.LogEntryId, ...(reply.Version === undefined ? {} : { version: reply.Version }) };
+}
+
+/**
+ * The tables a list names as its target besides the one listed: a person's link list for a position is `link` with an
+ * `artefact` filter that starts `position:`. Outside simulated mode that list is `unavailable`, never an empty one.
+ */
+function linkTargetsOf(table: TableName, query: ListQuery): string[] {
+  if (table !== "link") return [];
+  const named = [query.where?.artefact, ...(query.whereIn?.field === "artefact" ? query.whereIn.values : [])];
+  return named.some(pointsAtPosition) ? ["position"] : [];
 }
 
 /** RS-15: the access log is append-only, so no change, archive or link to it is ever sent (NFR-DAT-02). */

@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-030" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-030" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -429,6 +429,39 @@ export const ROLE_LENS_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "A suggested person and role is read only by the draft's owner, only when the person may be opened, and is hidden again when the person or draft moves out of reach (RS-31)" },
   { id: "confirm-refusal", builtBy: "F-015", checkedBy: "tests/system/role-lens-confirm.test.ts",
     roleRule: "One sentence that names, counts and identifies nobody hidden; one yes or no from the store; an access log entry per question" },
+];
+
+/**
+ * F-022's issue and message library surfaces (FR-007; ring-fencing-residency.md section 1; CR-F022-09). In their own list, as F-014's, F-015's and
+ * F-021's are, so earlier lists stay as their features built them. `tests/security/f022-ring-fence.test.ts` checks the list and the sweep.
+ */
+export const MESSAGE_LIBRARY_SURFACES: readonly RingFencingSurface[] = [
+  { id: "issue-list", builtBy: "F-022", checkedBy: "tests/system/f022-issue-reads.test.ts",
+    roleRule: "F-006 read as the user: only issues the user may open are listed and counted; a filter value or role filter naming a hidden record gives an empty page" },
+  { id: "issue-search", builtBy: "F-022", checkedBy: "tests/system/f022-issue-reads.test.ts",
+    roleRule: "A keyword matches the titles of issues already read as the user; the keyword is never logged" },
+  { id: "issue-page", builtBy: "F-022", checkedBy: "tests/system/f022-issue-reads.test.ts",
+    roleRule: "An issue the user may not open is the same 404 as a missing id; each linked record is read as the user and a hidden one is not listed, named or counted" },
+  { id: "issue-prefill", builtBy: "F-022", checkedBy: "tests/system/f022-issue-reads.test.ts",
+    roleRule: "The people and roles of an interaction the user may open, each person read as the user" },
+  { id: "library", builtBy: "F-022", checkedBy: "tests/system/f022-library-reads.test.ts",
+    roleRule: "F-006 plus the audience rule: a Draft, In review or Discarded version, or a never-approved position, is listed only to its audience" },
+  { id: "library-search", builtBy: "F-022", checkedBy: "tests/system/f022-library-reads.test.ts",
+    roleRule: "A keyword matches titles and wording the user may read, and never that of a version outside their audience; the keyword is never logged" },
+  { id: "position-page", builtBy: "F-022", checkedBy: "tests/security/f022-draft-privacy.test.ts",
+    roleRule: "A position the user may not open is the same 404 as a missing id; the open version is shown only to its audience; linked people are read as the user" },
+  { id: "eligible-approvers", builtBy: "F-022", checkedBy: "tests/system/f022-decisions.test.ts",
+    roleRule: "Only the position's owner is told which users may approve; names of eligible users only" },
+  { id: "record-page-state-of-play", builtBy: "F-022", checkedBy: "tests/system/f022-record-pages.test.ts",
+    roleRule: "The state of play of an issue on a person or organisation page is read as the user (scope, clearance, role) and is not masked" },
+  { id: "issue-interaction-rows", builtBy: "F-022", checkedBy: "tests/security/f022-issue-relation.test.ts",
+    roleRule: "An issue-interaction relation is seen only with both ends, at the stricter level (RS-25)" },
+  { id: "return-reason-records", builtBy: "F-022", checkedBy: "tests/security/f022-return-records.test.ts",
+    roleRule: "The text of a return reaches no signed-in read (RS-26)" },
+  { id: "discard-possible-reply", builtBy: "F-022", checkedBy: "tests/system/f022-blocked-and-discard.test.ts",
+    roleRule: "The blocked reply says only that a change is in progress, and offers the blind discard to an S&E Lead with scope and clearance only" },
+  { id: "wording-to-use", builtBy: "F-022", checkedBy: "tests/unit/f022-wording-to-use.test.ts",
+    roleRule: "A function for later features, not a route: the current approved version, read as the user" },
 ];
 
 /**

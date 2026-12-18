@@ -47,7 +47,9 @@ describe("TS-32 the pack holds every FR-041 item", () => {
   // 2.8.0 (CR-F019-06), F-050 to 2.9.0 and F-028 to the next minor version, 2.10.0 (DEC-F028-01); F-013's items are still in it.
   it("fr_041 is the current pack version (DEC-F013-05, raised by DEC-F014-06, DEC-F017-14, CR-F019-06, F-050 and DEC-F028-01)", () => {
     expect(builtLocalPack().pack.packVersion).toBe(PACK_VERSION);
-  });
+    // This test builds the pack first (the helper keeps it for the rest of the file). F-022's items made that build take
+    // about 5.7 s under load, over the 5 s default, so the test has its own limit; nothing it checks changed.
+  }, 30_000);
 
   it("fr_041 has a proving list (issues) in which one seeded user sees more than 100 active records", () => {
     expect(Math.max(...activeIssuesSeenPerUser())).toBeGreaterThan(MORE_THAN_ONE_LARGEST_PAGE);
@@ -115,8 +117,12 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     const withRoleLens = builtLocalPack().pack.items;
     const roleLensItems = roleLensItemsAtEnd(withRoleLens);
     expect(roleLensItems.map((item) => item.itemId)).toEqual([...roleLensItemIds()]);
-    // F-030's briefing items (ids numbered from 30001, and BRF-CAL-nn) sit just before F-015's, so they are set aside the same way.
-    const allBuiltItems = withRoleLens.slice(0, withRoleLens.length - roleLensItems.length).filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId) && !isBriefingItem(item.itemId));
+    const allBuiltItems = withRoleLens.slice(0, withRoleLens.length - roleLensItems.length).filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId))
+      // F-022 (merged after F-015's base) puts its issue, position and interaction items (PACK-xxx-60001 and up) after F-035's and
+      // before the role lens items, which stay last (tests/support/f015-role-lens-rows.ts); they are set aside the same way.
+      .filter((item) => !/^PACK-[A-Z]{3}-6\d{4}$/.test(item.itemId))
+    // F-030's briefing items (ids numbered from 30001, and BRF-CAL-nn), merged after F-022, are set aside the same way.
+      .filter((item) => !isBriefingItem(item.itemId));
     let f035Count = 0;
     while (isActivityRow(allBuiltItems[allBuiltItems.length - 1 - f035Count])) f035Count += 1;
     expect(f035Count, "F-035's activity items are the last items").toBeGreaterThan(0);

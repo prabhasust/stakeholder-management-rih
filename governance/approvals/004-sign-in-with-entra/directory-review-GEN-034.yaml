@@ -11,4 +11,4 @@ relies_on: "governance/approvals/004-sign-in-with-entra/directory-review-GEN-033
 relies_on_sha256: 5225c328d0cc42ca60b0215ed4cd72667821d98be7fd4269ebbfa65eadff8348
 earlier_seed_sha256: de5d41114d54384f0185b53e9583fbd801bcaee4de63ebebd5a8ec882c2f6ae5
 compare: "identical apart from packVersion and generationId"
-checked: "Version-only regeneration for pack 2.31.0, for F-030. The driver compared data/synthetic/seeds/sys-001.json with the seed approved as GEN-033 (pack 2.30.0): identical apart from the pack version and the generation id."
+checked: "Version-only regeneration for pack 2.31.0, for F-022. The driver compared data/synthetic/seeds/sys-001.json with the seed approved as GEN-033 (pack 2.30.0): identical apart from the pack version and the generation id."

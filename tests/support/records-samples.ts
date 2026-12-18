@@ -20,7 +20,8 @@ export const sample = {
     // F-021 CR-F021-01 part B: a commitment is created with a due date and one status from the list.
     title: "Synthetic commitment", madeBy: "client", dueDate: "2026-12-15", status: "open", ...overrides,
   }),
-  issue: (overrides: Fields = {}): Fields => common({ title: "Synthetic issue", issueType: "issue", ...overrides }),
+  // F-022 CR-F022-02: an issue is created with a state of play.
+  issue: (overrides: Fields = {}): Fields => common({ title: "Synthetic issue", issueType: "issue", stateOfPlay: "Synthetic state of play", ...overrides }),
   risk: (overrides: Fields = {}): Fields => common({ title: "Synthetic risk", ...overrides }),
   position: (overrides: Fields = {}): Fields => common({ title: "Synthetic position", ...overrides }),
   organisation: (overrides: Fields = {}): Fields => common({ name: "Synthetic Agency", ...overrides }),

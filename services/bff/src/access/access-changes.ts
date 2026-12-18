@@ -9,12 +9,19 @@ import {
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { roleStep, userAccess, type AccessRequest } from "./access-request";
 import { refuse, withChangeLogged } from "./access-logging-steps";
-import { factFieldsOf, factsOf, storeTableOf, withLinkedStakeholderOwners } from "./record-facts";
+import { factFieldsOf, factsOf, storeTableOf, versionFactsOf, withLinkedStakeholderOwners } from "./record-facts";
 
 /** Reads the facts of one record as the user, for a decision about changing it. */
 async function factsFor(request: AccessRequest, table: TableName, id: string): Promise<RecordFacts | undefined> {
   const read = await request.store.readRecord(table, id, factFieldsOf(table));
-  return read.status === "success" ? factsOf(table, read.value) : undefined;
+  if (read.status !== "success") return undefined;
+  if (table !== "position-version") return factsOf(table, read.value);
+  // F-022 CR-F022-01 H: a version has no owner of its own; its owner, named approver and position status are the parent's,
+  // read as the user. A parent the user cannot read means the version is not found (fail closed).
+  const parentId = read.value.position;
+  if (typeof parentId !== "string") return undefined;
+  const parent = await request.store.readRecord("position", parentId, factFieldsOf("position"));
+  return parent.status === "success" ? versionFactsOf(read.value, parent.value) : undefined;
 }
 
 /** The decision for a change to an existing record: the role step, then the record's own facts. */

@@ -29,6 +29,9 @@ export interface ArtefactRow {
   status?: string | null;
   documentType?: string | null;
   documentDate?: string | null;
+  /** An issue's type and state of play (F-022 CR-F022-05); null when F-006 masks the field. */
+  issueType?: string | null;
+  stateOfPlay?: string | null;
   /** A document's drive and item (F-024 CR-F024-06): the address of its page. */
   driveId?: string | null;
   driveItemId?: string | null;
@@ -46,6 +49,8 @@ export interface LinkedRecord {
   status?: string | null;
   documentType?: string | null;
   documentDate?: string | null;
+  issueType?: string | null;
+  stateOfPlay?: string | null;
   driveId?: string | null;
   driveItemId?: string | null;
   date: string | null;
@@ -97,7 +102,9 @@ function linkedOf(table: LinkedTable, rows: readonly ArtefactRow[], linked: Read
       id: row.id, table, title: row.title, date: row.date,
       ...(table === "document"
         ? { documentType: row.documentType ?? null, documentDate: row.documentDate ?? null, driveId: row.driveId ?? null, driveItemId: row.driveItemId ?? null }
-        : { status: row.status ?? null }),
+        : table === "issue"
+          ? { status: row.status ?? null, issueType: row.issueType ?? null, stateOfPlay: row.stateOfPlay ?? null }
+          : { status: row.status ?? null }),
     }));
 }
 

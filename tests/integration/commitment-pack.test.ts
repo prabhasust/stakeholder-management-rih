@@ -11,6 +11,7 @@ import { layoutCommitments, type LaidCommitment } from "../../data/synthetic/com
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { withoutF022Changes } from "../support/f022-earlier-rows";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
@@ -198,7 +199,8 @@ describe("TS-38 the earlier commitments are as they were, except the stored word
       // that change is its own too, so the marker is dropped from both sides.
       // F-033 (merged after F-027) changes two values and nothing else (tests/support/f033-earlier-rows.ts); both sides leave them out.
       const comparable = (form: Record<string, unknown>, earlierForm: Record<string, unknown>): string =>
-        canonicalJson(withoutCaptureNoteField(withoutF033Changes(form, earlierForm))).replaceAll(" OPINION-MARKER-CON10-014", "");
+        // F-022 changes the type and status of the six placeholder positions and nothing else (pr feedback 4, ruling 2).
+        canonicalJson(withoutF022Changes(withoutCaptureNoteField(withoutF033Changes(form, earlierForm)))).replaceAll(" OPINION-MARKER-CON10-014", "");
       if (was && comparable(was.mockSeedForm, was.mockSeedForm) !== comparable(record.mockSeedForm, was.mockSeedForm)) changed.push(record.itemId);
     }
     // The setting `commitment.reminders` held a sentence, not a schedule the reminder rule can read (FR-013, ADR-F021-07):

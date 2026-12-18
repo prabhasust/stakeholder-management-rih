@@ -26,6 +26,8 @@ const EVERY_KIND = {
   privacy_sign_off_required: true,
   // F-030: the briefing seal and export refusals.
   export_not_allowed: true, seal_not_valid: true, seal_not_yours: true, not_ready: true, not_reviewed: true, too_large: true,
+  // F-022 CR-F022-01 G: a business rule refused the change.
+  refused: true,
 } satisfies Record<ProblemKind, true>;
 
 interface CapturedReply {

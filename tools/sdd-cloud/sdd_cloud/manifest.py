@@ -53,6 +53,19 @@ def upload_with_manifest(store, prefix: str, files: dict, fields: dict) -> dict:
     return manifest
 
 
+def download_one_with_manifest(store, prefix: str, name: str, folder: Path) -> Path:
+    """Download only the file `name` that the manifest under `prefix` lists, checked against it, into
+    `folder`. Returns its path. For a reader that needs one output, not the run's whole bundle."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    listed = json.loads(store.read(f"{prefix}/{MANIFEST_NAME}")[0])["files"]
+    if name not in listed:
+        raise ManifestError(f"{name} is not in the manifest under {prefix}.")
+    store.get_file(f"{prefix}/{name}", folder / name)
+    check_files({name: listed[name]}, folder)
+    return folder / name
+
+
 def download_with_manifest(store, prefix: str, folder: Path) -> dict:
     """Download the manifest under `prefix` and every file it names into `folder`, and check each
     file's size and hash. Returns the manifest. Raises ManifestError on any difference."""

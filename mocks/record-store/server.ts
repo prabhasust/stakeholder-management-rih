@@ -30,6 +30,7 @@ import {
   listRelated, readRecord, WEEKLY_ACTIVITY_ENTITY_SET, writeRecord, type AccessLogCaller,
 } from "./operations";
 import { API_BASE, type OperationContext } from "./operation-context";
+import { POSITION_ACTIONS, runPositionAction } from "./position-actions";
 import { accessLogChangeRefusal } from "./record-rules";
 import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, type Reply } from "./reply";
 import { changeScopeAndSensitivity } from "./scope-change";
@@ -68,6 +69,8 @@ const COUNT_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)/\\$count$`);
 const HIDDEN_LINKS_ROUTE = new RegExp(`^${API_BASE}/(srih_interactions|srih_commitments)\\((${ID})\\)/Microsoft\\.Dynamics\\.CRM\\.srih_HasHiddenLinks\\(\\)$`);
 // F-006's bound action (RS-14). A user route: the backend service identity is refused it like every other.
 const SCOPE_CHANGE_ROUTE = new RegExp(`^${API_BASE}/([a-z_]+)\\((${ID})\\)/Microsoft\\.Dynamics\\.CRM\\.srih_ChangeScopeAndSensitivity$`);
+// F-022's three bound actions on a position (RS-40, record-store-f022.openapi.yaml). User routes, as the scope change is.
+const POSITION_ACTION_ROUTE = new RegExp(`^${API_BASE}/srih_positions\\((${ID})\\)/Microsoft\\.Dynamics\\.CRM\\.(srih_[A-Za-z]+)$`);
 // F-014: a change set (a user route), and the directory sync's upsert by hub user (its only route, RS-18).
 const BATCH_ROUTE = new RegExp(`^${API_BASE}/\\$batch$`);
 const UPSERT_ROUTE = new RegExp(`^${API_BASE}/contacts\\(srih_hubuser=(${ID})\\)$`);
@@ -231,6 +234,11 @@ function findOperation(method: string, pathname: string): Operation | undefined 
   if (method === "POST" && scopeChange && isKnownEntitySet(scopeChange[1])) {
     const [, entitySet, id] = scopeChange;
     return { name: "changeScopeAndSensitivity", run: (context, body) => changeScopeAndSensitivity(context, entitySet, id.toLowerCase(), body) };
+  }
+  const positionAction = POSITION_ACTION_ROUTE.exec(pathname);
+  const actionName = POSITION_ACTIONS.find((name) => name === positionAction?.[2]);
+  if (method === "POST" && positionAction && actionName) {
+    return { name: actionName, run: (context, body) => runPositionAction(context, actionName, positionAction[1].toLowerCase(), body) };
   }
   return undefined;
 }
