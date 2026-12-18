@@ -5,7 +5,7 @@ and [`plan.md`](plan.md), with the owner's answers of 8 December 2026 applied. E
 [`adr/`](adr/README.md) is signed, and the owner said to start phase 1 on 8 Dec 2026 ("Yes, start
 phase 1"). Spec Q13 is decided at the phase 1 stop, from the T020 screenshot comparison.
 
-**Size:** 111 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106), then a follow-up to T053 (T107), then two test fixes after the base moved (T108, T109), then the phase 6 spec and plan (T110, T111). T059 to T074 were added after the first draft; they sit in their
+**Size:** 134 tasks: six phases, then parts A to D of the parallel code gates (T075 to T095, 11 Dec 2026), then fixes from the first real gate suite (T096 to T101), then fixes on the base's driver (T102 to T105), then part E (T106), then a follow-up to T053 (T107), then two test fixes after the base moved (T108, T109), then the phase 6 spec and plan (T110, T111), then phase 6 (T112 to T134). T059 to T074 were added after the first draft; they sit in their
 phases out of number order, so that earlier references to task numbers stay valid. Phase 1 (T001 to T020, with T063 to T070, T073 and T074) proves one real stage round trip and ends
 with a **STOP** for the owner. Each later phase also ends with a STOP. No phase starts before the
 owner accepts the one before it.
@@ -234,6 +234,44 @@ The owner asked on 18 Dec 2026 for a next phase that takes an intent file to pul
 - [x] T110 [SC-11] Draft the phase 6 spec addendum: success criteria, requirements, the human acts that stay, entry criteria, open questions and traceability. Proposals only. — `docs/phase6-intent-to-pr.md` — verified by: the owner's review (G2): "Approve it", 18 Dec 2026
 - [x] T111 [SC-11] After the owner's G2, move phase 6 into `spec.md` (SC-11 to SC-14, US-13, FR-64 to FR-77, Q15 to Q21; section 7 changed for C-0 and R-*), write the plan (`plan.md` section 19, work packages P0 to P10, driver change DR1) and ADR-SDDC-17. Proposals only. — `docs/spec.md`, `docs/plan.md`, `docs/adr/` — verified by: the owner's review (G3)
 
+## Phase 6: from an intent file to pull requests ready for review (T112 to T134)
+
+The owner approved the spec (G2) and the plan (G3) on 18 Dec 2026. Each task is built tests first: the test must fail before the code makes it pass. Packages P0 to P10 are `plan.md` section 19.2.
+
+**Before building (phase 6 draft, section 6):**
+- T057, T058 and T062 close, or the owner waives them.
+- T047 and T080 close before automatic starts are turned on for this repository.
+- T036 and T072 close before the owner's end-to-end run (T134).
+
+**Waiting on the owner:**
+- T122 needs the owner's own OK for driver change DR1 (Q20).
+- T124 needs Q16, T120 the usage-limit wait (Q19), and T129 Q17.
+- T118 follows DLG-001 one feature at a time until Q18 is answered.
+
+- [x] T112 [SC-11] Write phase 6's tasks after the owner's G3. — `docs/tasks.md` — verified by: the owner's review (G4)
+- [ ] T113 [SC-11] P0: a `bucket_prefix` setting in `sdd-cloud.yaml`. The laptop and every job open the store under it, and the dispatcher passes it in each execution's overrides. Empty by default, so this repository is unchanged. — `sdd_cloud/config.py`, `sdd_cloud/backends/__init__.py`, `sdd_cloud/dispatch.py`, `job/entrypoint.py` — verified by: tests (a run under a prefix writes only under it; with no prefix, every key is as today)
+- [ ] T114 [FR-70] P1: `sync-base` also uploads the laptop's driver state as `state/<commit>.tar.gz`, then `state/latest.json`, written last. — `sdd_cloud/nightly.py`, `sdd_cloud/layout.py`, new `sdd_cloud/state_of_record.py` — verified by: tests (the snapshot round trip; nothing is named latest before its archive exists)
+- [ ] T115 [FR-70] P1: `cloud_status()` rebuilds the base from its bundle, unpacks the snapshot, lays the newest outputs of every held feature over it, and runs the driver's `status --json`. It refuses a snapshot whose commit is not the base's. — `sdd_cloud/state_of_record.py` — verified by: tests (on the sample repository it gives the laptop's own `sdd status`; a stale snapshot is refused with the command to run)
+- [ ] T116 [FR-72, SC-05] P2: before any other step, every sdd-cloud command on the laptop copies each bucket lease it lacks into `.sdd/cloud/leases/`, so the driver shows the feature as `cloud`. — `sdd_cloud/cli.py`, `sdd_cloud/lease_commands.py` — verified by: tests (a cloud-started feature shows `cloud` in `sdd status`; `sdd start` refuses it)
+- [ ] T117 [FR-71, SC-14] P3: the `auto_start` setting reaches the dispatcher in its settings object. When it is enabled and a slot is free, each pass queues one `start` entry for the coordinator job. Off by default. — `sdd_cloud/config.py`, `sdd_cloud/dispatch.py`, `sdd_cloud/cli.py` — verified by: tests (off: nothing queued; on: one entry per pass, none with no free slot)
+- [ ] T118 [FR-71, FR-72] P3: the coordinator's `start` kind calls `cloud_status()`. It starts the constitution run once G0 is approved, then the ready features of the listed waves that DLG-001 names, up to `max_running`. For each, in order: a create-only lease, inputs from the rebuilt repository, then the queue entry. — new `sdd_cloud/starter.py`, `sdd_cloud/actions.py`, `job/entrypoint.py` — verified by: tests (a feature the laptop holds, one DLG-001 does not name, and any feature on a stale snapshot are each refused with the reason; the cap holds)
+- [ ] T119 [FR-73] P4: the `retry` setting reaches the dispatcher. Each pass queues one `requeue` entry per run whose held result is `failed`; for `usage-limit`, after the wait (Q19). A create-only marker stops a run being queued twice. — `sdd_cloud/dispatch.py`, `sdd_cloud/config.py` — verified by: tests (off by default; `secret-found`, `stopped` and `merge-conflict` are never queued)
+- [ ] T120 [FR-73, SC-14] P4: the coordinator's `requeue` kind rebuilds the repository from the run's outputs. It counts failed attempts on the same step back along `previous_run`, and after three it stops with a `retry-limit` event and the next command (G04). Otherwise it moves the lease `held` → `queued` with the `retry` action. — new `sdd_cloud/retries.py`, `job/entrypoint.py`, `sdd_cloud/monitoring.py` — verified by: tests (one retry per step; the third failure stops; `status` names the next command)
+- [ ] T121 [FR-68] P5: the constitution run in the cloud. A new `constitution` action runs `sdd constitution`; the run stops at its gate; after the owner's `decide` it runs `advance`, with no merge in the job (adapter A2). — `sdd_cloud/actions.py`, `job/entrypoint.py` — verified by: tests on the sample repository with the stub Claude (no driver change needed, or the need is raised to the owner)
+- [ ] T122 [FR-69] **(needs the owner's own OK first, Q20)** Driver change DR1: `sdd merge` defers replanning when `SDD_DEFER_REPLAN=1`, and a new `sdd replan F-NNN` starts it. Without the variable, the driver behaves as today. — `tools/sdd.py` — verified by: the driver's tests and new ones
+- [ ] T123 [FR-69] P5: after each `land`, the `start` kind runs the waiting replanning run (R-F-NNN) in the cloud. — `sdd_cloud/starter.py` — verified by: tests (depends on T122)
+- [ ] T124 [FR-64, FR-66] P6: `sdd-cloud intake <intent.md>`. It refuses a file that fails gitleaks or the real-data check (Q16), then uploads it with the base bundle, takes a lease for `I-<id>` and queues a light `intake` run. — new `sdd_cloud/intake.py`, `sdd_cloud/cli.py`, `sdd_cloud/layout.py` — verified by: tests (each refusal says why; the inputs carry a manifest)
+- [ ] T125 [FR-65, FR-76] P6: the intake job. It checks out the base on `sdd/I-<id>` and runs Claude with sdd-cloud's own intake prompt, which reads the intent as data. It writes only under `drafts/intake/<id>/` (the commit guard), drafting the baseline documents, `features.yml` (checked with the driver's `validate`), the DLG-001 change naming exactly the new features, and a G0 pack. Then the secret scan and the usual outputs. — `job/entrypoint.py`, `sdd_cloud/intake.py`, new `prompts/intake.md`, `sdd_cloud/commit_guard.py` — verified by: tests with the stub Claude (a write outside the drafts folder is refused; a `features.yml` that fails `validate` fails the run)
+- [ ] T126 [FR-67] P6: `pull I-<id>` brings the intake branch and its drafts back, and prints the owner's next steps: move the drafts into place, approve G0, commit, `land`. — `sdd_cloud/cli.py` — verified by: tests
+- [ ] T127 [FR-74] P7: `sdd-cloud land F-NNN`. It refuses unless the feature is back on the laptop with its pr gate approved. Then it runs `sdd merge` (with `SDD_DEFER_REPLAN=1` once T122 is in), shows what it will push and asks y/N, pushes the base, and uploads the base bundle and the state snapshot. It works the same way for C-0 and R-\*. — new `sdd_cloud/land.py`, `sdd_cloud/cli.py` — verified by: tests against a local bare remote (no push without yes; nothing uploaded if the push fails)
+- [ ] T128 [FR-75] P8: `sdd-cloud pull --at-pr-gate` pulls every feature waiting at its pr gate, then prints the pictures check reminder for each (NFR-14). — `sdd_cloud/cli.py` — verified by: tests
+- [ ] T129 [FR-77] P9 **(after Q17)**: if the owner chooses A, a proposal for `.gitleaks.toml` (values that are exactly UUIDs pass `generic-api-key`) under `docs/proposals/`, for the owner to apply. — `docs/proposals/`, `tests/` — verified by: tests (the job's scan passes a UUID-valued key and still catches a key-like secret)
+- [ ] T130 [SC-12] The cloud never records a human act. Tests that the coordinator's kinds never approve the constitution or pr gate, never merge, never push, and never write a human-owned path. — `tests/` — verified by: tests
+- [ ] T131 [FR-70] Terraform: a lifecycle rule deletes `state/` objects after `run_retention_days`, and a check that the coordinator can read `state/` and `base/` and write leases and queue entries. — `terraform/storage.tf`, `terraform/tests/` — verified by: `terraform test`
+- [ ] T132 [NFR-15] The runbook gains intake, `land`, automatic starts, retries and `pull --at-pr-gate`, and the README its commands. — `docs/runbook.md`, `README.md` — verified by: the owner follows them in T134
+- [ ] T133 [SC-11 to SC-14] P10, simulated: the whole flow on the sample repository with the folder store and the stub Claude, as one test: intake, G0 and the drafts committed by a stand-in for the owner, C-0, the first wave to its pr gates, `land`, replanning. It counts the human acts. — `tests/test_phase6_end_to_end.py` — verified by: the test
+- [ ] T134 [SC-11] **(owner)** The real end-to-end run: a synthetic intent file on the sample repository, under its own prefix (T113), on the real bucket. Every human act and every stop is recorded. — `docs/phase6-evidence.md` — verified by: SC-11 to SC-14 met, recorded by the owner. **STOP for owner review.**
+
 | Requirement | Tasks |
 |---|---|
 | FR-01 to FR-05 (image) | T004, T019, T067, T068, T073, T074 |
@@ -248,6 +286,7 @@ The owner asked on 18 Dec 2026 for a next phase that takes an intent file to pul
 | FR-53 to FR-55 (portability) | T001, T002, T011, T012, T013, T014, T053, T054, T107 |
 | NFR-01 to NFR-05 (security, residency) | T004, T008, T013, T027, T028, T035, T056, T058, T063, T064 |
 | FR-59, FR-60, NFR-16 (parallel code gates, part A) | T075 to T080, T096 to T101, T106 |
+| FR-64 to FR-77, SC-11 to SC-14 (phase 6: intent to pull requests) | T110 to T134 |
 | FR-61 (parallel code gates, part B) | T081 to T085 |
 | FR-62 (parallel code gates, part C) | T086 to T089 |
 | FR-63 (parallel code gates, part D) | T090 to T095 |
