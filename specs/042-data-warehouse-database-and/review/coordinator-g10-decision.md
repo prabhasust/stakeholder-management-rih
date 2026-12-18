@@ -19,5 +19,6 @@ It lifts this condition from plan feedback 2 (8 Dec 2026): "OI-01 stays due befo
 - **Carry OI-01 into the G3 pack** as open, with its owners (architect, compliance owner, catalogue owner), due before any sandbox use.
 - **Also fix** the review's "worth fixing" items.
 - **The base has moved since 8 Dec.** Re-check pack versions and any routing rule ids (B3) against the merged base.
+- **The base merge renumbered F-042's architecture section from §15 to §32** (commit a073bd6bf54). Update every "§15" that means F-042's section: the G3 pack row for `docs/architecture/architecture.md`, and any plan document that cites it. Re-hash the file in the pack.
 
 Test values: no credential-like values anywhere. Use obvious fakes such as "test-token-not-a-secret".
