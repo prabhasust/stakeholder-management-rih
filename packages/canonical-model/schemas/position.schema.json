@@ -17,6 +17,8 @@
     "nextReviewDate": { "type": "string", "format": "date", "x-data-class": "general" },
     "audience": { "type": "array", "items": { "type": "string", "format": "uuid" }, "maxItems": 50, "x-data-class": "general-personal" },
     "retiredBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
-    "retiredOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+    "retiredOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "lastRecertifiedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "steward": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }
   }
 }

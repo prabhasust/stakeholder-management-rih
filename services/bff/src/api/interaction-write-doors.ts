@@ -458,7 +458,8 @@ export async function confirmInteractionDoor(services: RegisterDoorServices, cal
     if (links === undefined) return unavailable;
     const entryWrites = await confirmedEntryWrites(reader, id, version, links.map((link) => String(link.person)), (services.now ?? (() => new Date()))());
     if ("failure" in entryWrites) return problemOfWrite(reader, entryWrites.failure);
-    const confirmWrite: ChangeSetWrite = { action: "update", table: "interaction", id, version, changes: { status: "confirmed" } };
+    // The moment is set in the same write as the status; the store never lets it change afterwards (RS-46, CR-F031-06).
+    const confirmWrite: ChangeSetWrite = { action: "update", table: "interaction", id, version, changes: { status: "confirmed", confirmedOn: clock(services).toISOString() } };
     const planned = planEntrySets(entryWrites.entries, 1);
 
     noteSent(services, send);

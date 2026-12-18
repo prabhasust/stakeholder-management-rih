@@ -1,1 +1,1 @@
-{"entries":[{"order":1,"sha256":"38477ba8635004713d1883a2510a1bc67f56d50bef5944ba52a11a1ad0898b87","step":"role-lens-answer-key"},{"order":2,"sha256":"bd4000ad135b4627b562a1e88b2b642622a919b5f464bbb2724d4ec7a49f1271","step":"role-lens-items"}],"packVersion":"2.31.0"}
+{"entries":[{"order":1,"sha256":"5ed49b5ab15d8026cbdf50417d54a3234c8f6a4e1ef7b3af046a517ceb2aff5d","step":"role-lens-answer-key"},{"order":2,"sha256":"bd4000ad135b4627b562a1e88b2b642622a919b5f464bbb2724d4ec7a49f1271","step":"role-lens-items"}],"packVersion":"2.32.0"}

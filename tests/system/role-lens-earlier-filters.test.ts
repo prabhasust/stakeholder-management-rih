@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { layoutRoleLens, loadRoleLensInputs, type LaidLink, type SeedRow } from "../../data/synthetic/role-lens-items";
 import type { StartedSystem } from "../helpers/started-system";
 import { isRoleLensItem } from "../support/f015-role-lens-rows";
+import { isF031Item } from "../support/f031-pack-items";
 import { hubUsers } from "../support/register-pack";
 import { allPages, entriesOf, expectedOf, queryOf, startRelationshipSystem } from "../support/relationship-key";
 import { riskDoors, riskKey } from "../support/risk-doors";
@@ -23,7 +24,8 @@ afterAll(async () => { await system?.stop(); }, 60_000);
 /** The case plan as the generator lays it out, from the seed rows of every earlier step. */
 function caseLayout() {
   const records = (JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as { records: Array<SeedRow & { sensitivity: string }> }).records;
-  const rows: SeedRow[] = records.filter((record) => !isRoleLensItem(record.itemId) && !record.itemId.startsWith("FAULT-"))
+  // DEC-F031-PACK-01: the generator plans these cases before F-031's rows exist, so the plan is rebuilt without them too.
+  const rows: SeedRow[] = records.filter((record) => !isRoleLensItem(record.itemId) && !isF031Item(record.itemId) && !record.itemId.startsWith("FAULT-"))
     .map((record) => ({ itemId: record.itemId, scope: String(record.scope), sensitivity: record.sensitivity as SeedRow["sensitivity"], mockSeedForm: record.mockSeedForm }));
   return layoutRoleLens(loadRoleLensInputs(hubUsers(), rows));
 }

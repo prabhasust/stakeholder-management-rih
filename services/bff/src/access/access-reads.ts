@@ -60,11 +60,18 @@ const draftOwnersAsked = new WeakMap<AccessRequest, Map<string, { owner: string 
  */
 export interface ReadOptions {
   artefactsAreCommitmentIds?: boolean;
+  /**
+   * F-031 T115: a caller that counts a link only when its artefact is an interaction it reads again as the user, in one batch
+   * (`contactOf`), says so, and the second check then skips the read of each link's artefact. A link to another user's draft is
+   * then in the reply, but its interaction is not in the batch read (F-006 leaves another user's draft out of that read as well),
+   * so the caller counts nothing for it. The caller must never show or use such a link's artefact without that batch read.
+   */
+  artefactsReadAgainAsTheUser?: boolean;
 }
 
 /** The facts of one stored row; a link's facts also say whose draft it points at, if it does. */
 async function factsWithDraft(request: AccessRequest, table: TableName, row: RecordFields, options: ReadOptions = {}): Promise<RecordFacts> {
-  const readsDraft = table === "link" && options.artefactsAreCommitmentIds !== true;
+  const readsDraft = table === "link" && options.artefactsAreCommitmentIds !== true && options.artefactsReadAgainAsTheUser !== true;
   return factsOf(table, row, readsDraft ? await draftOwnerOfArtefact(request, row.artefact) : undefined);
 }
 

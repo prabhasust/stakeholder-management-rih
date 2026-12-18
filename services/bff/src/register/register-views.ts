@@ -94,8 +94,9 @@ export function registerActionsOf(user: UserAccess, kind: StakeholderKind, row: 
     mayChangePrimaryOwner: mayEdit && mayChangePrimaryOwner(user),
     mayChangeSecondaryOwners: mayEdit,
     mayArchive: !archived && may("delete"),
-    // The confirm door asks F-006's approve (granted on an unverified stakeholder) and edit (CR-F014-06 part A).
-    mayConfirm: mayEdit && may("approve"),
+    // The confirm door asks F-006's approve and edit (CR-F014-06 part A). Approve is also held by the data steward on a verified record
+    // (CR-F031-03), so only an unverified one offers Confirm, as the door itself decides.
+    mayConfirm: mayEdit && facts.verified === false && may("approve"),
     mayMove: kind === "organisation" && mayEdit,
   };
 }
