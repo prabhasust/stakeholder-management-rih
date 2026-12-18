@@ -39,6 +39,7 @@ A stage is heavy when the stretch it runs, up to the next gate, builds or tests 
 | `merge_step` | The merge step (FR-61, FR-62). See below. | none | see the file |
 | `train` | The merge train (FR-63): `max_cars` (2 or more), and `link`, the main checkout's folders that each car borrows. | none | `{max_cars: 3, link: [node_modules]}` |
 | `bucket_prefix` | The repository's folder in a bucket that other repositories share (phase 6, SC-11). Every object goes under `repos/<name>/`; the laptop registers the name under `repositories/`, so the scheduled dispatcher serves its queue; each execution is started with the prefix. Up to 40 lower-case letters, digits and hyphens. Empty: the bucket's own keys, as before phase 6. The bucket's retention rules match only the bucket's own keys, not a repository's folder. | `""` | `sample-repo` |
+| `auto_start` | Automatic starts (phase 6, FR-71): `enabled`, `waves` and `max_running`. While it is on and a slot is free, each dispatcher pass queues one starter run, which starts the ready features of `waves` that DLG-001 names, up to `max_running` (T118). `max_running` is required when it is on. `run` records it for the scheduled dispatcher, as it does `slots`. | `{enabled: false, waves: [], max_running: null}` | `{enabled: true, waves: [W2], max_running: 2}` |
 
 ### `gate_suite`
 
