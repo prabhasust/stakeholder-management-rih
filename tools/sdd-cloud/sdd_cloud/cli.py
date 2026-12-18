@@ -268,7 +268,8 @@ def upload_intake_inputs(repo: Path, intent: Path, intake_id: str, run_id: str, 
             "class": choice.stage_class, "base_branch": config.base_branch, "base_commit": base_commit,
             "feature_head": None, "tree_hash": None, "merge_refs": [], "merge_on_conflict": "stop",
             "started_by": "owner", "git_identity": git_identity(repo), "sdd_cloud_version": SDD_CLOUD_VERSION,
-            "settings": run_settings(config),
+            # Its outputs are its drafts and its log: no git-ignored file travels back (T125).
+            "settings": {**run_settings(config), "worktree_ignored_keep": []},
         })
 
 

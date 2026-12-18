@@ -45,6 +45,7 @@ from sdd_cloud.dispatch import dispatch                                         
 from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gate_suite import run_task                                         # noqa: E402
 from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
+from sdd_cloud.intake import draft_from_intent, restore_for_intake                # noqa: E402
 from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
                               quarantine_folder, result_key)
 from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
@@ -231,7 +232,8 @@ def step_job() -> int:
             hold_finished_run(store, lease, feature_id, run_id)
             return 0
         inputs = download_with_manifest(store, input_folder(feature_id, run_id), work / "inputs")
-        repo = restore(inputs, work / "inputs", work / "repo")
+        intake = inputs["action"] == "intake"   # phase 6, FR-65: drafts from an intent, no driver stage
+        repo = (restore_for_intake if intake else restore)(inputs, work / "inputs", work / "repo")
         env = job_environment(repo, inputs, execution)
         deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
         apply_repository_settings(repo, env)
@@ -240,7 +242,10 @@ def step_job() -> int:
         publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
         watch = start_watch(store, repo, inputs, env, execution, attempt)
         try:
-            outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
+            if intake:
+                outcome, retry_used = draft_from_intent(repo, inputs, env, driver, stage_log(repo, feature_id)), False
+            else:
+                outcome, retry_used = merge_run_and_classify(repo, inputs, env, driver, work / "inputs", started)
         finally:   # however the stage ends, the rest of its log and a last record go out first
             watch.stop()
         finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, retry_used)
