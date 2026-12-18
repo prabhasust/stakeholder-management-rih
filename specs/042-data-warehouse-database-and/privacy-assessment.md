@@ -6,14 +6,14 @@
 
 | Data | Class | Leaves the hub? |
 |---|---|---|
-| `responsiblePerson`, `escalatedTo` | general-personal | Only if the catalogue approves `general-personal`. It approves nothing today, and the tests use `general` only |
-| `madeBy` | general (F-005) | **No**: not mapped (DEC-F042-23) |
-| `notes`, `stakeholderViews`, `sentiment` | opinion | **Never** (P-06) |
+| `responsiblePerson`, `escalatedTo` (mapped; each is a hub user's id) | general-personal | Only if the catalogue approves `general-personal`. It approves nothing today, and the tests use `general` only |
+| `madeBy`: the enum `client` or `stakeholder` (which side made the commitment, **not** a person's name; **Observed**, `commitment.schema.json`) | general | **No**: not mapped (DEC-F042-23) |
+| `notes`, `stakeholderViews`, `sentiment` | opinion | **Never**; and a record that holds any of them is not sent at all |
 | Reference rows | general; no person | Read only; never kept |
 
 ## 2. Purpose and minimisation
 
-Each mapped field has a reporting use (subject, type, dates, status, rating). Link fields and names are not mapped. Nothing is kept in the hub.
+Each mapped field has a reporting use (subject, type, dates, status, rating, who is responsible, who it was escalated to). `responsiblePerson` and `escalatedTo` **are** mapped, as ids rather than names, and leave only if `general-personal` is approved for the target. `sourceInteraction` (an id) is mapped; `sourceLink` and `madeBy` are not. Free-text titles and subjects are `general` and may mention a person. Nothing is kept in the hub.
 
 ## 3. Automated decisions, scoring and profiling
 
@@ -21,15 +21,17 @@ None. No AI runs. The connectors make no decision about a person.
 
 ## 4. Rights and controls
 
-- The access rule limits every copy to what the requester may see (A-07).
-- Restricted records never leave.
+- Every load and push is an export: the requester needs the export right, and only records they may see and export are copied (A-07, FS-ACC-02).
+- Restricted records, records in a ring-fenced scope and records holding an opinion never leave.
+- Every export is written to the access log before anything is sent, with an alert above 500 rows (FS-ACC-08, DS-19).
 - Logs hold names of fields, never values.
 
 ## 5. Items for the compliance owner
 
 | Id | Item | By |
 |---|---|---|
-| PRV-F042-01 | Confirm P-06 (opinion never sent, stricter than the handling table) | G3 |
+| PRV-F042-01 | P-06 (opinion never sent) and the whole-row rule: **accepted** at plan feedback (**Decided (PF1)**) | Done |
+| PRV-F042-03 | DEC-F042-23 (`madeBy` not mapped), now stated on the corrected facts above | G3 |
 | PRV-F042-02 | Before live: notice to people whose records are copied to client systems, and whether `general-personal` is approved for any target (OI-01) | Before live |
 
 ## Sources used

@@ -27,9 +27,9 @@ paths:
       operationId: pushDatasetRows
       summary: Replace a dataset's rows with the rows of one push
       description: >
-        Input limits: 0 to 5,000 rows; an empty push empties the dataset. The hub's gateway makes no call at all when no
-        row remains after the audience and requester filter (US3-7), so the mock receives nothing. Rate limit: the
-        connector's own limiter (FR-021); throttled mode answers 429 with Retry-After.
+        Input limits: 0 to 5,000 rows. Every push is a full snapshot, so an empty push empties the dataset. The hub makes
+        no call at all for a requester who may not see the report's audience (US3-7). Rate limit: the connector's own
+        limiter (FR-021); throttled mode answers 429 with Retry-After.
       parameters:
         - $ref: '#/components/parameters/ClientRequestId'
         - name: datasetId
@@ -54,6 +54,7 @@ paths:
               schema: { $ref: '#/components/schemas/PushReceipt' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/Throttled' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -77,6 +78,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ReportStatus' }
         '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/Throttled' }
         '503': { $ref: '#/components/responses/Unavailable' }
@@ -86,7 +88,9 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Identity-mock token for a seeded hub user; no service token; a real token is refused.
+      description: >
+        Identity-mock token for a seeded hub user with audience urn:srih:mock:reporting; the hub sign-in token and any
+        other audience are refused; no service token; a real token is refused.
   parameters:
     ClientRequestId:
       name: x-ms-client-request-id
@@ -106,36 +110,60 @@ components:
           maxItems: 5000
           items: { $ref: '#/components/schemas/ReportRow' }
     ReportRow:
+      # No additionalProperties here: it would refuse every property, because none is declared at this level.
+      # Each branch below refuses undeclared properties itself.
+      type: object
+      oneOf:
+        - $ref: '#/components/schemas/CommitmentReportRow'
+        - $ref: '#/components/schemas/RiskReportRow'
+    CommitmentReportRow:
       type: object
       additionalProperties: false
       required: [rowId, sourceTable, scope, sensitivity, fields]
       properties:
-        rowId: { type: string, minLength: 1, maxLength: 64, x-data-class: general, description: The source record id }
-        sourceTable: { type: string, enum: [commitment, risk], x-data-class: general }
+        rowId: { type: string, format: uuid, x-data-class: general, description: The record store id of the source record }
+        sourceTable: { type: string, const: commitment, x-data-class: general }
         scope: { type: string, enum: [network, retail-facing], x-data-class: general }
         sensitivity: { type: string, enum: [general, sensitive], x-data-class: general }
-        fields: { $ref: '#/components/schemas/ReportRowFields' }
-    ReportRowFields:
+        fields: { $ref: '#/components/schemas/CommitmentFields' }
+    RiskReportRow:
       type: object
       additionalProperties: false
-      description: >
-        Mapped fields of one commitment or risk (data-model section 3.2). Non-general classes are listed so the mock can
-        flag them if sent (SIM-MCK-10); with the test-only list [general] only the general properties can appear.
+      required: [rowId, sourceTable, scope, sensitivity, fields]
       properties:
-        title: { type: string, maxLength: 4000, x-data-class: general }
-        status: { type: string, maxLength: 100, x-data-class: general }
+        rowId: { type: string, format: uuid, x-data-class: general, description: The record store id of the source record }
+        sourceTable: { type: string, const: risk, x-data-class: general }
+        scope: { type: string, enum: [network, retail-facing], x-data-class: general }
+        sensitivity: { type: string, enum: [general, sensitive], x-data-class: general }
+        fields: { $ref: '#/components/schemas/RiskFields' }
+    CommitmentFields:
+      type: object
+      additionalProperties: false
+      description: Copied from commitment.schema.json (T-MAP-01). madeBy is not mapped (DEC-F042-23).
+      properties:
+        title: { type: string, maxLength: 200, x-data-class: general }
         dueDate: { type: string, format: date, x-data-class: general }
-        sourceInteraction: { type: string, maxLength: 64, x-data-class: general }
-        category: { type: string, maxLength: 100, x-data-class: general }
-        likelihood: { type: string, maxLength: 100, x-data-class: general }
-        consequence: { type: string, maxLength: 100, x-data-class: general }
-        rating: { type: string, maxLength: 100, x-data-class: general }
-        escalated: { type: boolean, x-data-class: general }
-        escalatedOn: { type: string, format: date, x-data-class: general }
-        responsiblePerson: { type: string, maxLength: 200, x-data-class: general-personal }
-        escalatedTo: { type: string, maxLength: 200, x-data-class: general-personal }
+        status: { type: string, maxLength: 50, x-data-class: general }
+        sourceInteraction: { type: string, format: uuid, x-data-class: general }
+        responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
         description: { type: string, maxLength: 4000, x-data-class: sensitive }
         closureNote: { type: string, maxLength: 4000, x-data-class: sensitive }
+    RiskFields:
+      type: object
+      additionalProperties: false
+      description: Copied from risk.schema.json (T-MAP-01). rating may be null.
+      properties:
+        title: { type: string, maxLength: 200, x-data-class: general }
+        category: { type: string, format: uuid, x-data-class: general }
+        likelihood: { type: integer, minimum: 1, maximum: 5, x-data-class: general }
+        consequence: { type: integer, minimum: 1, maximum: 5, x-data-class: general }
+        rating: { type: [integer, 'null'], minimum: 1, maximum: 25, x-data-class: general }
+        status: { type: string, maxLength: 50, x-data-class: general }
+        escalated: { type: boolean, x-data-class: general }
+        escalatedOn: { type: string, format: date-time, x-data-class: general }
+        responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
+        escalatedTo: { type: string, format: uuid, x-data-class: general-personal }
+        description: { type: string, maxLength: 4000, x-data-class: sensitive }
         actions: { type: string, maxLength: 4000, x-data-class: sensitive }
     PushReceipt:
       type: object
@@ -168,6 +196,7 @@ components:
           enum:
             - urn:srih:mock:reporting:bad_request
             - urn:srih:mock:reporting:not_signed_in
+            - urn:srih:mock:reporting:forbidden
             - urn:srih:mock:reporting:not_found
             - urn:srih:mock:reporting:throttled
             - urn:srih:mock:reporting:unavailable
@@ -181,7 +210,10 @@ components:
       description: The body breaks the schema, has more than 5,000 rows, or the Idempotency-Key differs from pushId
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     NotSignedIn:
-      description: No token, a token not from the identity mock, a real token, or not a seeded person
+      description: No token, a token not from the identity mock, another audience, a real token, or not a seeded person
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Forbidden:
+      description: A seeded person who holds no hub role (the mock's copy of a real product's own permission check)
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     NotFound:
       description: No such dataset or report in the seed

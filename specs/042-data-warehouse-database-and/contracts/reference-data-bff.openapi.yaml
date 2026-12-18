@@ -44,7 +44,7 @@ paths:
         nextCursor. The end of the table is a page with nextCursor null.
       responses:
         '200':
-          description: A page, a not_available answer, or an incomplete answer (data-model section 7)
+          description: A page, a not_available answer, or an incomplete answer (data-model section 4.4)
           headers:
             x-request-id: { $ref: '#/components/headers/RequestId' }
           content:

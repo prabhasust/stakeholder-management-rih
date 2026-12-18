@@ -30,15 +30,15 @@ Contract file: `specs/042-data-warehouse-database-and/contracts/data-warehouse.o
 |---|---|---|
 | Loads received in the run (rows per `loadId`) | None at start (R-03) | Empty |
 | The rows it may be sent, with `mustExclude` marks | `sys-016` (SYN 8.3 Data warehouse row; FR-026) | Seed |
-| Run settings: `approvedDataClasses` (default `[]`), `failAfterRows` (default none) | Test only | Defaults |
+| Run settings: `approvedDataClasses` (default `[]`), `failAfterRows` (default none), `reconciliationFault` (`extra_row` or `changed_value`; default none) | Test only | Defaults |
 
 ## 4. Access copy
 
 | Rule copied | How |
 |---|---|
-| WM-01: only the signed-in person's identity-mock token | `verifyMockToken`, plus the `oid` must be in `seeded-hub-users.json`; otherwise 401 |
+| WM-01: only the signed-in person's identity-mock token for this mock | `verifyMockToken`, `aud` = `urn:srih:mock:warehouse`, and the `oid` in `seeded-hub-users.json`; otherwise 401. The hub sign-in token is refused. A seeded user with no hub role: 403 |
 | WM-02: record every received field and class, before validation | Request log `fieldNames`, `dataClasses` and row ids |
-| WM-03: never-receive marks | A row whose seed item is `mustExclude`, or whose sensitivity is `restricted`, is marked |
+| WM-03: never-receive marks | A row is marked when its seed item is `mustExclude`, its sensitivity is `restricted`, its scope is ring-fenced (seeded `access.ringFencedScopes`), or it carries an opinion field |
 | WM-04: class not approved | A field whose class is outside the run's `approvedDataClasses` is marked |
 
 The warehouse applies no per-user row filter. A real warehouse applies its own row-level security to *readers* (DS-12), which this mock does not copy.
@@ -51,8 +51,10 @@ The warehouse applies no per-user row filter. A real warehouse applies its own r
 | Slow | 10,000 ms delay, then the normal reply |
 | Throttled | 429, Retry-After 30 |
 | Bad data | 502 with a malformed body |
-| Duplicate | The last row of the batch is held twice. The status reports `rowCount` + 1 and its checksum |
+| Duplicate | The last row of the batch is **delivered twice**; one row per `(loadId, sourceRecordId)` is kept, so the load reconciles (US6-5) |
 | (Run setting) `failAfterRows: n` | Keeps the first n rows of the batch, then 503 (IT-81) |
+| (Run setting) `reconciliationFault: "extra_row"` | Holds one extra row under a new id, so the count and checksum differ (T-WH-04) |
+| (Run setting) `reconciliationFault: "changed_value"` | Alters one value of one held row, so only the checksum differs (DS-14) |
 
 ## 6. What this mock leaves out
 

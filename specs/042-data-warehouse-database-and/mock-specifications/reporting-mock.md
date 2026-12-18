@@ -17,7 +17,7 @@ Copied to `mocks/reporting-tool/SPEC.md` at implement. **Status**: Proposal for 
 
 | Operation | Address and method it copies | Notes |
 |---|---|---|
-| `pushDatasetRows` | `POST /reporting/datasets/{datasetId}/rows` | Replaces the dataset's rows (WM-06) |
+| `pushDatasetRows` | `POST /reporting/datasets/{datasetId}/rows` | Replaces the dataset's rows, one per `rowId`; an empty push empties it and the status becomes `no_data` (WM-06) |
 | `readReportStatus` | `GET /reporting/reports/{reportId}` | `no_data`, `ready`, `refreshing` or `failed`, with a loopback link |
 | Status, Description | `/_srih/status`, `/_srih/description` | "SIMULATED DATA" |
 
@@ -28,15 +28,15 @@ Contract file: `contracts/reporting-tool.openapi.yaml`.
 | What it holds | Seeded from | Reset returns it to |
 |---|---|---|
 | Report `RPT-EXEC-001` and dataset `DS-EXEC-001` | `sys-026` | Status `no_data`, dataset empty |
-| The rows of the executive report it may be sent, with `mustExclude` marks | `sys-026` (SYN 8.3 Reporting tool row: "Rows from both scopes") | Seed |
+| The executive report's candidate rows from both scopes, with `mustExclude` marks on those never to be received | `sys-026` (SYN 8.3 Reporting tool row: "Rows from both scopes") | Seed |
 | Run settings: `approvedDataClasses` | Test only | `[]` |
 
 ## 4. Access copy
 
 | Rule copied | How |
 |---|---|
-| WM-01 | Signed-in person's identity-mock token only |
-| WM-02, WM-03, WM-04 | As the warehouse mock. A received row outside the report's audience (Network, General) is also marked `outside-audience`, which gives early warning of a hub-side audience bug |
+| WM-01 | Signed-in person's identity-mock token with `aud` = `urn:srih:mock:reporting` only (401); no hub role: 403 |
+| WM-02, WM-03, WM-04 | As the warehouse mock (ring-fenced, restricted, opinion and `mustExclude` marks). A received row outside the report's audience (Network, General) is also marked `outside-audience`, which gives early warning of a hub-side audience bug |
 
 ## 5. Fault modes
 
@@ -46,7 +46,7 @@ Contract file: `contracts/reporting-tool.openapi.yaml`.
 | Slow | 10,000 ms delay |
 | Throttled | 429, Retry-After 30 |
 | Bad data | 502 with a malformed body, on both operations (IT-83) |
-| Duplicate | A row is held twice. The replace-by-`rowId` rule leaves one in the dataset |
+| Duplicate | A row is delivered twice. One row per `rowId` is kept |
 
 ## 6. What this mock leaves out
 

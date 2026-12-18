@@ -24,7 +24,22 @@ What the plan stage must carry from this revision:
 | A-09: backend-for-frontend filter test with the database mock's own filter off (FR-007a, US2-12) | A test-only scenario in the database mock, available in simulated mode only |
 | SYS-001 touchpoint corrected | Mock identity issues user tokens only |
 
+## Plan feedback 1 and 2 (2026-12-08): spec change and what it invalidates
+
+**Observed**: `plan.md` and the design files exist and are updated in the same change. No `tasks.md` or `analysis.md` exists, so nothing later is invalidated.
+
+| Spec change (`checklists/spec-changes.md` rows 6 to 12) | Downstream, all updated |
+|---|---|
+| Ring-fenced records are not sent (Q4, FR-026) | data-model §3.3, §8; seed profile schema; mock rules; test strategy; ring-fencing assessment |
+| Loads and pushes are exports (FR-001, FR-009) | ports §5; ADR-F042-02; CR-F042-03; threat model; NFR plan |
+| Opinion-holding records left out whole (FR-012) | data-model §3.3; T-WH-03, T-RP-02 |
+| Push is a full snapshot (FR-009, US3-7) | reporting contract; ports §5; reporting mock |
+| Content checksum (FR-029) | data-model §9.2; T-KEY-02 |
+
+**Approvals**: the spec goes to the product owner at **G2** again with this plan.
+
 Outside this feature:
 
+- **F-006 Access model**: CR-F042-03 adds export read functions and two optional logging inputs.
 - **F-047 Integration console**: OI-01 is now a named dependency; until it is done, the console shows CON-24, CON-25 and CON-26 as "blocked: no approved data class (OI-01)". Manifest decision 3 is not met for them (OI-04, product owner).
 - **`governance/harness/glossary.yaml`** (human-owned): eight proposed terms listed in the spec's Key Entities, owner product owner.

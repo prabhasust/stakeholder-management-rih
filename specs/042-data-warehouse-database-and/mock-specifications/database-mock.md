@@ -35,7 +35,7 @@ There is no write operation. Contract file: `contracts/reference-database.openap
 
 | Rule copied | How |
 |---|---|
-| WM-01: signed-in person's token only | As the warehouse mock |
+| WM-01: signed-in person's token for this mock only | As the warehouse mock, with `aud` = `urn:srih:mock:database` (401); no hub role: 403 |
 | DB-01: rows the person may see | `userMaySee(user, row.scope, row.sensitivity)` from `data/synthetic/seed-access.ts` (the data-side mirror of `canSee`). Turned off only by `accessFilterOff` |
 | DB-02: named queries with declared parameters only | The contract's schemas, with `additionalProperties: false` |
 

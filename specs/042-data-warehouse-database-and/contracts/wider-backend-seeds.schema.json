@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "wider-backend-seeds.schema.json",
   "title": "Profile of the F-003 mock seed for sys-016, sys-025 and sys-026 (F-042)",
-  "description": "A seed for these three targets must first pass F-003's mock-seed.schema.json, unchanged (P3: one seed definition). This profile only narrows it: it adds nothing that F-003's schema would refuse, because realInterfaceForm and mockSeedForm are open objects there. The realInterfaceForm of an ordinary item is exactly the row, reference row or report row the target receives or serves (contracts data-warehouse, reference-database and reporting-tool), so the seed form and the real-interface form agree (SIM-DAT-10, US4-16). Records with a mockSeedForm.faultFixtureId are F-003's fault fixtures and are not narrowed (FR-025). Validated by tests/contract/wider-backend-seeds.test.ts with ajv 2020 (T-SEED-02).",
+  "description": "A seed for these three targets must first pass F-003's mock-seed.schema.json, unchanged (P3: one seed definition). This profile only narrows it: it adds nothing that F-003's schema would refuse, because realInterfaceForm and mockSeedForm are open objects there. The realInterfaceForm of an ordinary item is exactly the row, reference row or report row the target receives or serves (contracts data-warehouse, reference-database and reporting-tool), so the seed form and the real-interface form agree (SIM-DAT-10, US4-16); loadTime is not seeded, because the hub sets it at load. sourceRecordId and rowId are the record store id (a uuid), not the pack item id; a plant, which is in no record store, gets its own uuid from the generator. Records with a mockSeedForm.faultFixtureId are F-003's fault fixtures and are not narrowed (FR-025). Validated by tests/contract/wider-backend-seeds.test.ts with ajv 2020 (T-SEED-02).",
   "type": "object",
   "required": ["seedName", "targetSysId", "targetConId", "marker", "records"],
   "properties": {
@@ -46,7 +46,7 @@
       "type": "object",
       "required": ["mustExclude"],
       "properties": {
-        "mustExclude": { "type": "boolean", "description": "true for a filter plant or a restricted record: the target must never receive it (FR-026, SYN 9.6)" },
+        "mustExclude": { "type": "boolean", "description": "true for a filter plant, a restricted record, a record in a ring-fenced scope (retail-facing today) and a record holding an opinion value: the target must never receive it (data-model section 3.3; FR-026, SYN 9.6). This schema checks the level and the scope; T-SEED-06 checks the opinion values." },
         "plantId": { "type": "string", "pattern": "^FILTER-[0-9]{3}$" },
         "hubRecord": {
           "type": "object",
@@ -69,18 +69,16 @@
           "type": "object",
           "required": ["sourceRecordId", "sourceTable", "scope", "sensitivity", "fields"],
           "properties": {
-            "sourceRecordId": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "sourceRecordId": { "$ref": "#/$defs/recordStoreId" },
             "sourceTable": { "enum": ["interaction", "commitment", "risk"] },
             "scope": { "enum": ["network", "retail-facing"] },
             "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
-            "loadTimeOffset": { "type": "integer", "description": "Minutes from T; the mock re-bases it (SYN-SEED-03). loadTime itself is set by the hub at load." },
             "fields": { "type": "object" }
           }
         },
         "mockSeedForm": { "$ref": "#/$defs/mustExcludeFlag" }
       },
-      "if": { "properties": { "sensitivity": { "const": "restricted" } } },
-      "then": { "properties": { "mockSeedForm": { "properties": { "mustExclude": { "const": true } } } } }
+      "allOf": [ { "$ref": "#/$defs/neverSentIsMarked" } ]
     },
     "referenceItem": {
       "type": "object",
@@ -116,8 +114,8 @@
           "type": "object",
           "required": ["rowId", "sourceTable", "scope", "sensitivity", "fields"],
           "properties": {
-            "rowId": { "type": "string", "minLength": 1, "maxLength": 64 },
-            "sourceTable": { "enum": ["commitment", "risk"] },
+            "rowId": { "$ref": "#/$defs/recordStoreId" },
+            "sourceTable": { "enum": ["interaction", "commitment", "risk"], "description": "interaction only for an opinion filter plant, which is never sent" },
             "scope": { "enum": ["network", "retail-facing"] },
             "sensitivity": { "enum": ["general", "sensitive", "restricted"] },
             "fields": { "type": "object" }
@@ -129,7 +127,24 @@
             { "type": "object", "required": ["reportId", "datasetId"], "properties": { "reportId": { "const": "RPT-EXEC-001" }, "datasetId": { "const": "DS-EXEC-001" } } }
           ]
         }
-      }
+      },
+      "allOf": [
+        { "$ref": "#/$defs/neverSentIsMarked" },
+        {
+          "if": { "properties": { "realInterfaceForm": { "type": "object", "properties": { "sourceTable": { "const": "interaction" } }, "required": ["sourceTable"] } } },
+          "then": { "properties": { "mockSeedForm": { "type": "object", "required": ["plantId"], "properties": { "mustExclude": { "const": true } } } } }
+        }
+      ]
+    },
+    "recordStoreId": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+    "neverSentIsMarked": {
+      "if": {
+        "anyOf": [
+          { "type": "object", "properties": { "sensitivity": { "const": "restricted" } }, "required": ["sensitivity"] },
+          { "type": "object", "properties": { "scope": { "const": "retail-facing" } }, "required": ["scope"] }
+        ]
+      },
+      "then": { "properties": { "mockSeedForm": { "type": "object", "properties": { "mustExclude": { "const": true } } } } }
     }
   }
 }

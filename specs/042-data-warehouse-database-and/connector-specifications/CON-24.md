@@ -29,17 +29,21 @@ Copied to `connectors/data-warehouse/SPEC.md` at implement. **Status**: Proposal
 |---|---|---|---|---|
 | `load` | write | `POST /warehouse/loads` | sync (≤ 5,000 rows) | Yes: the same `loadId` replaces (Q5) |
 | `readLoadStatus` | read | `GET /warehouse/loads/{loadId}` | sync | Yes |
-| `health`, `capabilities` | n/a | `GET /_srih/status` (mock) | sync | Yes |
+| `health`, `capabilities` | n/a | **No request**: from readiness and the breaker | sync | Yes |
 
-There is no read-back of rows (FR-004).
+There is no read-back of rows (FR-004). `load` and `readLoadStatus` take optional `CallLimits` that can only tighten the limits of §6.
 
 ## 4. Authentication and permissions
 
 | Identity used | Type | Permission or scope | Register entry |
 |---|---|---|---|
-| Signed-in person | Delegated (simulated: identity-mock JWT) | None in Microsoft Graph. A real product's permission is named when a product is named | Not applicable (no Graph scope) |
+| Signed-in person | Delegated (simulated: identity-mock JWT with audience `urn:srih:mock:warehouse`; the hub sign-in token is refused) | None in Microsoft Graph. A real product's permission is named when a product is named | Not applicable (no Graph scope) |
+
+In the hub, the person also needs the **export** right on each record (FS-ACC-02), and the export is logged before anything is sent (the gateway's job; ports §5).
 
 ## 5. Data
+
+**Records never sent, whole** (data-model §3.3, in order): no scope or level; `restricted`; in a ring-fenced scope; any other scope than `network` or `retail-facing`; opinion columns hidden from the requester; any opinion value held.
 
 | Canonical field | Data class | Sent to target? | Reason |
 |---|---|---|---|
@@ -47,7 +51,7 @@ There is no read-back of rows (FR-004).
 | General fields (data-model §3.2) | general | Only if approved | IA-16 |
 | `responsiblePerson`, `escalatedTo` | general-personal | Only if approved | IA-16 |
 | `summary`, `decisions`, `outcomes`, `description`, `closureNote`, `actions` | sensitive | Only if approved | IA-16 |
-| `notes`, `stakeholderViews`, `sentiment` | opinion | **Never** | P-06 (stricter than DS-13) |
+| `notes`, `stakeholderViews`, `sentiment` | opinion | **Never**, and a record holding one is not sent | P-06; plan-gate decision |
 | A `restricted` record or field; a `prohibited` field | restricted, prohibited | **Never** | Handling table, DS-13 |
 
 - **Data classes the target may receive (catalogue)**: none (`data_classes: []`). The connector is therefore `blocked`/`OI-01` and sends nothing. Tests use the test-only list `["general"]` (A-04).
@@ -57,11 +61,11 @@ There is no read-back of rows (FR-004).
 
 | Item | Value | Source |
 |---|---|---|
-| Rate limit | Test-only: 10 a minute, of which the per-user limiter allows 50% | P-03; no product named |
+| Rate limit | Simulated: 1,000 a second (500 a user). T-RATE-01 uses 4 a minute. Outside simulated mode a limit must be given | P-03; no product named |
 | Time-out | 8,000 ms an attempt; 30,000 ms a call | DEC-F042-08 |
 | Retries and back-off | 2 retries; 500 ms doubling with jitter; Retry-After honoured; only for timeout, unavailable or throttled | IA-09 |
-| Circuit breaker | 5 failures in a row, open for 30,000 ms | IA-10 |
-| Batch size | 1 to 5,000 rows | DEC-F042-06 |
+| Circuit breaker | 5 failed calls in a row, open for 30,000 ms; `BREAKER-OPENED` on the call that opens it | IA-10 |
+| Batch size | 1 to 5,000 rows; none: no request; more: refused `LOAD-SIZE` | DEC-F042-06 |
 | Freshness | Not applicable (no read-back) | — |
 
 ## 7. Errors
@@ -91,7 +95,7 @@ There is no read-back of rows (FR-004).
 |---|---|---|
 | Contract (parity) | T-CTR-01 | None exists |
 | Fault: down / slow / throttled / bad data / duplicate | T-FLT-01 to 05 | — |
-| Classification filter | T-WH-03, T-DCF-01 | — |
+| Classification filter and row rules | T-WH-03, T-WH-10, T-DCF-01 | — |
 | No item lost on failure | T-WH-06, T-FLT-02 | — |
 | One request identifier reaches the target's log | T-RID-01 | — |
 
@@ -103,7 +107,8 @@ A real warehouse's load interface, batch and rate limits, its checksum method an
 
 - **Down**: the breaker opens, `flow.failed` is sent (`flowId=warehouse-load`), and the gateway returns `unavailable`. Nothing is queued or kept.
 - **Replay**: the caller runs the same `loadId` again, which replaces the earlier rows.
-- **Reconciliation mismatch**: `reconciliation_failed`, plus a diagnostic and `flow.failed`.
+- **Reconciliation mismatch**: `reconciliation_failed`, plus the `warehouse.load.reconciliation` line and `flow.failed`.
+- **Recall**: none. A record later archived or restricted stays in earlier loads (RF-F042-04).
 
 ## 12. Certification checklist (ticked by a person before live; not in this build)
 

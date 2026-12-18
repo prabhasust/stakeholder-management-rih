@@ -25,11 +25,12 @@ FR-026 states the counts, and SYN-SEED-01 says seeds are built by script, never 
    - the scope and sensitivity mix of A-06.
 2. Change the routing (`seed-routing.json`):
    - R7 keeps `SYS-017` only;
-   - add R10 (`reference-row` → SYS-025), R11 (warehouse) and R12 (reporting), as data-model §8 states;
+   - add R12 (`reference-row` → SYS-025), R13 (warehouse) and R14 (reporting), as data-model §8 states. **R1 to R11 are taken** (R10 → `SYS-006`, R11 → `SYS-010`), and R10 and R11 stay as they are;
+   - extend the rule shape: an optional `scopes` list, and `sensitivity` as one value or a list;
    - add `"CON-25": "SYS-025"`.
-3. Tag restricted records and plants in `sys-016` and `sys-026` with `mustExclude: true`. Give each CON-24 plant a `hubRecord` form, so it can be given to the connector directly (G2 note item 1).
-4. Add answer-key entries for every item and fault fixture of the three seeds, and the new per-test `export-expectations.json` (data-model §9).
-5. Raise the pack version one minor from the base at implement (2.10.0 → 2.11.0 observed now), and re-derive all seeds (FR-028).
+3. Tag with `mustExclude: true` every item of `sys-016` and `sys-026` that is restricted, in a ring-fenced scope, holds an opinion value, or is a plant. Give each plant a `hubRecord` form, so it can be given to the connector directly (G2 note item 1). `sourceRecordId` and `rowId` are the record store id.
+4. Add answer-key entries for every item and fault fixture of the three seeds, and the new per-test `export-expectations.json`, whose checksum leaves out run-time values (data-model §9.2).
+5. Take the next free pack minor at merge time (2.11.0 observed now; plan-gate decision), and re-derive all seeds (FR-028).
 
 ## Options considered
 

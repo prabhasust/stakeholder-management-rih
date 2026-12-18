@@ -29,7 +29,7 @@ Copied to `connectors/reference-database/SPEC.md` at implement. **Status**: Prop
 |---|---|---|---|---|
 | `readReferencePage` | read | `GET /db/reference/{table}?after=` | sync (a user is waiting; IA-07) | Yes |
 | `runNamedQuery` | read | `POST /db/queries/{name}` (parameters only) | sync | Yes (read only) |
-| `health`, `capabilities` | n/a | `/_srih/status` | sync | Yes |
+| `health`, `capabilities` | n/a | **No request**: from readiness and the breaker | sync | Yes |
 
 There is no write operation (FR-005).
 
@@ -37,7 +37,7 @@ There is no write operation (FR-005).
 
 | Identity used | Type | Permission or scope | Register entry |
 |---|---|---|---|
-| Signed-in user | Delegated (simulated: identity-mock JWT, passed through by the backend; no on-behalf-of exchange yet, R-05) | Read on the reference tables, named when a product is named | Not applicable |
+| Signed-in user | Delegated (simulated: identity-mock JWT with audience `urn:srih:mock:database`, from the started system's `databaseTokenFor`; the hub sign-in token is refused; no on-behalf-of exchange yet, R-05) | Read on the reference tables, named when a product is named | Not applicable |
 
 ## 5. Data
 
@@ -52,8 +52,8 @@ There is no write operation (FR-005).
 
 | Item | Value | Source |
 |---|---|---|
-| Rate limit | Test-only: 10 a minute; per-user 50% | P-03 |
-| Time-out | **Backend path**: 1,000 ms, single attempt (P-05; FR-007). Other callers: 8,000 ms an attempt and 30,000 ms a call (FR-014) | DEC-F042-08 |
+| Rate limit | Simulated: 1,000 a second (500 a user). T-RATE-01 uses 4 a minute. Outside simulated mode a limit must be given | P-03 |
+| Time-out | **Backend path**: `CallLimits {maxAttempts: 1, timeoutMilliseconds: 1000}`, aborted at the limit (P-05; FR-007). Other callers: 8,000 ms an attempt and 30,000 ms a call (FR-014) | DEC-F042-08 |
 | Retries and back-off | None on the backend path. Otherwise 2, 500 ms doubling, Retry-After honoured | IA-09 |
 | Circuit breaker | 5 failures, open 30,000 ms | IA-10 |
 | Page size | 50 (set by the mock) | DEC-F042-11 |
@@ -66,6 +66,7 @@ There is no write operation (FR-005).
 | 400 `cursor_unknown` | `bad_data` (`ruleId: CURSOR-UNKNOWN`) | Backend answers `incomplete` |
 | 400 other | `bad_data` | Backend answers `not_available` (`database_bad_data`); the connector refuses bad input before the call |
 | 401 | `unauthorised` | `not_available` |
+| 403 | `forbidden` | `not_available` |
 | 429 | `throttled` | Backend: `not_available`. Others: wait and retry |
 | 503 | `unavailable` | `not_available`; breaker |
 | No reply in the limit | `timeout` | `not_available` (`database_unavailable`) |

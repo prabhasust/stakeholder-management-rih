@@ -1,15 +1,17 @@
 # Research (Phase 0): Data Warehouse, Database and Reporting Tool Connectors (F-042)
 
-**Date**: 2026-12-08. **Labels**: **Source** (with ID), **Observed** (checked in this checkout on 2026-12-08), **Proposal** (this plan's choice; approving G3 confirms it), **Assumption**. Each decision is numbered `R-nn`, and the plan's decision register (`plan.md`, "Decisions and waivers") gives it a `DEC-F042-nn` id, an owner and a gate.
+**Date**: 2026-12-08. **Labels**: **Source** (with ID), **Observed** (checked in this checkout on 2026-12-08), **Proposal** (this plan's choice; approving G3 confirms it), **Assumption**, **Decided (PF1)** (`review/plan-feedback-1.md`, product owner, 2026-12-08; `review/plan-feedback-2.md` repeats it word for word below its heading). Each decision is numbered `R-nn`, and the plan's decision register (`plan.md`, "Decisions and waivers") gives it a `DEC-F042-nn` id, an owner and a gate.
 
 The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found while planning is settled below, or named as an open item with an owner.
 
 ## R-01 What a warehouse load and a report push are built from (DEC-F042-02, ADR-F042-02)
 
-- **Decision**: the hub builds a load from its own records, read through F-005's record store connector CON-08 as the person who asks. It uses `RecordStorePort.listChangesSince(context, table, changeToken)` for the tables `interaction`, `commitment` and `risk`. The caller's "point" (FR-001) is the record store's change token, and no token means "from the start". F-006's `canSee(user, scope, sensitivity)` is then applied to every record the read returns. This is a second check: P7 decides each record against the current settings, and a record store mock that over-returns must not widen the load. A push is built the same way from `commitment` and `risk`, and is then limited to the report's recorded audience (R-09).
-- **Rationale**: FR-001 says rows are "built from hub interactions, commitments and risks changed since a point the caller gives". A-07 limits the rows to what the requester may see. CF-04 keeps the access decision out of the connector. **Observed**: `listChangesSince` already exists (`connectors/record-store/port.ts:269`), and `canSee` is the single shared visibility rule (`packages/access-model/visibility.ts`), which F-007 and F-014 already reuse (P3).
-- **Alternatives**: (a) take source rows from the warehouse seed. Rejected: the hub would load from the mock of the target, and no product path would exist. (b) A new "export view" in the record store. Rejected: a second definition, and a schema change with no requirement behind it.
-- **Consequence**: the record store also holds hub-only records (pack kinds `hub-interaction` and `hub-commitment`; **Observed** in `data/synthetic/types.ts`). They are in the same tables, so a load includes them when the requester may see them. The answer key therefore holds, for each load or push test and each requesting person, the expected set of source record ids, the count and the checksum, computed by the generator over the SYS-006 seed (R-13). It also holds the per-item entries FR-029 asks for.
+- **Decision** (**Decided (PF1)**: a load and a push are exports): the hub builds them from its own records through F-006's access path over CON-08, as the person who asks: role step for `export`, store read as the user, second check with `canSee`, `decideAction(user, "export", facts)` on every record, and the access log. The functions are new, in `services/bff/src/access/access-exports.ts` (CR-F042-03; ports §5).
+- **The second read** (**Observed**: `listChangesSince` returns id and version only, `selectOf(table, [])`): a load reads each changed record with `readRecord` and every readable field, as `changesSince` already does (`access-reads.ts:118`). An entry with version `""` (removed or archived) is counted and not read; `not_found` is counted and left out; any other read failure fails the whole load and returns no change point. A push is a full snapshot read with paged `listRecords`; any failed page fails the push (data-model §2).
+- **Why not `exportRows` itself**: it masks hidden fields to null, so the connector could not tell whether a record holds an opinion value (R-22), it reads one page, and it logs before the row rules have decided what is sent. The new functions reuse its steps (`secondCheck`, `decideAction`, `refuse`, `logReturnedRows`), so there is one access rule (P3, P7).
+- **Rationale**: FR-001 ("changed since a point the caller gives"), A-07, FS-ACC-02, FS-ACC-08, NFR-SEC-L01, NFR-SEC-D05, DS-19; CF-04 keeps the decision out of the connector.
+- **Alternatives**: (a) take source rows from the warehouse seed. Rejected: the hub would load from the mock of the target. (b) A new "export view" in the record store. Rejected: a second definition and a schema change.
+- **Consequence**: the record store also holds hub-only records (pack kinds `hub-interaction` and `hub-commitment`; **Observed** in `data/synthetic/types.ts`), so a load includes them when the requester may export them. The answer key holds the expected ids, count and content checksum per test and requester (R-13).
 
 ## R-02 Which pack items count as "interaction, commitment and risk" for the warehouse seed (DEC-F042-03)
 
@@ -22,14 +24,14 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 | commitment | 20 / 0 / 0 | 0 | 0 | 0 |
 | risk | 11 / 1 / 1 | 1 / 1 / 1 | 0 / 1 / 1 | 0 |
 
-  Under FR-026 and A-08, the warehouse seed at 2.10.0 would hold 178 ordinary rows (General or Sensitive, Network or Retail-facing), 8 restricted records as must-exclude items, 4 filter plants and 2 fault fixtures, which is 192 items. These numbers are illustrations only; the count test computes them from the pack (FR-026).
+  Under FR-026 and A-08, the warehouse seed at 2.10.0 would hold 186 records (Network or Retail-facing, any level), 4 filter plants and 2 fault fixtures, which is 192 items. Of the 186, the restricted ones, the Retail-facing ones and those holding an opinion value are `mustExclude` (R-22). These numbers are illustrations only; the count test computes them from the pack (FR-026).
 - **"Ministerial – restricted"** is the pack level `restricted` (**Observed**: `SENSITIVITY_LEVELS = ["general","sensitive","restricted"]` in `packages/access-model/vocabulary.ts`; there is no other string).
 
 ## R-03 What each mock holds at start, and what its seed is for (DEC-F042-04, ADR-F042-01)
 
 - **Decision**: the warehouse and reporting mocks start holding **no received rows**. Each seed holds:
   1. the target's fixed definitions (the reporting mock: report `RPT-EXEC-001` and its dataset `DS-EXEC-001`);
-  2. one item per row the target may be sent, in the form the target receives it (`realInterfaceForm`, SIM-DAT-10). This includes the must-exclude items: filter plants, restricted records and opinion fields;
+  2. one item per record of the target's kinds and scopes, in the form the target would receive it (`realInterfaceForm`, SIM-DAT-10). The items the target must never receive are marked `mustExclude`: filter plants, restricted records, records in a ring-fenced scope and records holding an opinion value;
   3. the 2 fault fixtures.
 
   The mock uses the seed to mark a received row as **never-receive** when its item is a plant or a must-exclude record, and to record each received field's data class (SIM-MCK-10). Tests count those marks. The database mock starts holding its 300 reference rows, which it serves.
@@ -52,37 +54,41 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 
 ## R-05 Mock tokens: the signed-in person only (DEC-F042-15)
 
-- **Decision**: each new mock accepts only a JWT issued by the identity mock (F-004), checked with `verifyMockToken(jwt, trust)` from `mocks/shared/mock-token-verifier.ts`. This is the pattern the assistant mock uses (`mocks/assistant/rules.ts` `checkCaller`, F-019). The token must carry `simulated: true` and an `oid` that is a seeded hub user in `seeded-hub-users.json`. The mock refuses with 401:
+- **Decision**: each new mock accepts only a JWT signed with the identity mock's run keys (F-004), checked with `verifyMockToken(jwt, trust)` from `mocks/shared/mock-token-verifier.ts`, then checks the audience itself, as the assistant mock does (`mocks/assistant/rules.ts` `checkCaller`, F-019; **Observed**: `verifyMockToken` leaves the audience to its caller). Each target has its own audience: `urn:srih:mock:warehouse`, `urn:srih:mock:database`, `urn:srih:mock:reporting`. The token must carry `simulated: true` and an `oid` that is a seeded hub user in `seeded-hub-users.json`. A seeded user with no hub role gets 403. The mock refuses with 401:
   - no token;
+  - the hub sign-in token, or another target's token;
   - a token not signed by a `MOCK-KEY-` key;
   - a token without `simulated: true` (a real token);
   - a token whose subject is not a seeded hub user, which includes the background service persona `MOCK-BACKGROUND-SERVICE-PERSONA`.
 - **Rationale**: FR-015, FR-007b, Q7, A-05, SIM-MCK-04, SIM-M365-04 and CF-20. No service identity is added. The database mock reads the user's clearance from the token's `oid` to apply its copy of the access rule (SIM-MCK-16, US2-11).
-- **Open**: no on-behalf-of exchange exists yet (F-004; the same gap as F-017's OI-F017-03). In simulated mode the backend passes the signed-in user's mock token through to the connector. In sandbox mode this needs F-004's exchange, which is not needed here because there is no sandbox for CON-24 or CON-25, and none is named for CON-26 (OI-02).
+- **Where the tokens come from** (`scripts/simulated-wider-backend-services.ts`, simulated mode only): `recordsToken` from F-006's `access.storeTokenFor(claims)`, and `warehouseTokenFor`, `databaseTokenFor` or `reportingTokenFor(claims)` from a new `mocks/shared/person-token.ts`, which signs with the identity mock's run keys for that target's audience. The hub sign-in token is never passed to a target. In any other mode no services are built, so the route answers `not_available` and no gateway exists (fail closed).
+- **Open**: no on-behalf-of exchange exists yet (F-004; the same gap as F-017's OI-F017-03). Sandbox would need it; there is no sandbox for CON-24 or CON-25, and none is named for CON-26 (OI-02).
 
 ## R-06 Fail closed while the catalogue approves no class (DEC-F042-10)
 
 - **Decision**: each connector reads its target's `data_classes` and `residency` from `governance/semantics/integration-catalogue.yaml` at construction. It uses F-002's `validateTargetLimits` to decide **readiness**: `ready`, or `blocked` with `ruleId: "OI-01"`. A blocked connector makes no network call. Every operation returns `createFailureResult({category: "not_allowed", ruleId: "OI-01"})`. The text "blocked: no approved data class (OI-01)" is one exported constant, `BLOCKED_NO_APPROVED_DATA_CLASS`, in a new file `connectors/shared/readiness.ts`, an additive file in F-002's shared module. It goes there because the layering rule `connectors-are-independent` lets a connector import only its own folder and `connectors/shared/` (**Observed** in `.dependency-cruiser.cjs`). The gateways and F-047 show that constant for `ruleId: "OI-01"`.
   - **Observed**: `not_allowed` is already in `SharedErrorCategory` (F-006), so the shared taxonomy does not change.
   - **Observed**: `ConnectorError` has `ruleId` but no message, so no change is made to F-002's `result.ts`.
-  - A target whose residency is not `Australia` is also `blocked`, with `ruleId: "NFR-ARC-02"` (FR-018, P-01).
+  - A target whose residency does not count as Australia is also `blocked`, with `ruleId: "NFR-ARC-02"` (FR-018, P-01). It counts only when it matches `^Australia( geography)?( \(NFR-ARC-02\))?$`: "Australia", "Australia (NFR-ARC-02)", "Australia geography" and "Australia geography (NFR-ARC-02)" (data-model §1). Every `<…>` placeholder is "not recorded".
 - **Test-only record (A-04)**: a factory option `catalogueRecordForTest: {approvedDataClasses: ["general"], processingLocation: "Australia"}` is accepted only when the environment profile's mode is `simulated`, and only from code under `tests/`. A security test checks two things: no file outside `tests/` passes the option, and the started system never passes it.
 - **Rationale**: Q1, FR-012, FR-018 and SC-011. P7 says a missing setting grants nothing.
 
 ## R-07 Load checksum, size and re-run (DEC-F042-05, DEC-F042-06)
 
 - **Checksum**: lower-case hex SHA-256 over the load's rows. The rows are sorted by `sourceRecordId` and each is written as JSON with keys in sorted order, one line per row, joined with `\n`. The hub computes it over the rows it sent after the class filter. The mock computes it over the rows it holds for that `loadId`. A function `loadChecksum(rows)` in a new file `connectors/shared/load-checksum.ts` is the one definition, and both use it. This is allowed because a mock may import product code, but product code may not import a mock.
-- **Size**: at most 5,000 rows per load request. More is refused before the call with `bad_data` and `ruleId: "LOAD-SIZE"`. **Proposal**: the pack has fewer than 200 rows. A product's batch limit is a fact for when a product is named (SYN-EXT-05).
+- **Two checksums**: `loadChecksum` covers every value, `loadTime` and dates included, and is what DS-14 reconciliation compares: a target holding any changed value disagrees with the hub. It cannot be in the answer key, because `loadTime` comes from the clock and the record store mock shifts dates to today. So the answer key holds a second `contentChecksum` (`data/synthetic/export-checksum.ts`): ids, scope, sensitivity and content fields, no `loadTime`, each date written as its offset from T (data-model §9.2). It proves the right content was sent.
+- **Size**: at most 5,000 rows per load or push. More is refused before the log and the call with `bad_data` / `LOAD-SIZE` and the text `refused: more than 5,000 records in one load (LOAD-SIZE); nothing was sent`. Splitting is not built (**Proposal**: the pack has fewer than 200 rows; a product's batch limit is a fact for when one is named, SYN-EXT-05).
+- **Nothing to send**: a load with no row left makes no request and no export entry, and its outcome is `nothing_to_send`. A push with no row left is still sent, because it empties the dataset (R-10).
 - **Re-run**: `POST /warehouse/loads` with a `loadId` that already exists replaces that load's rows (Q5). The mock run setting `failAfterRows: n` makes the mock keep the first `n` rows and then answer 503 (IT-81 "fails part way"). The re-run replaces them, so the result is one row per source record.
 - **Load time**: one `loadTime` per load, taken from the clock when the gateway starts the load (DS-15).
 
 ## R-08 Recording the reconciliation and the failures (DEC-F042-07)
 
-- **Decision**: the hub keeps no table for loads. The result `{loadId, sentRowCount, sentChecksum, reportedRowCount, reportedChecksum, outcome: "reconciled" | "reconciliation_failed"}` is:
+- **Decision**: the hub keeps no table for loads. The result is:
   1. returned to the caller;
-  2. written as one payload-free diagnostic entry `warehouse.load.reconciliation` (F-002 `createPayloadFreeDiagnostic`, with the counts and hashes only).
+  2. written as one JSON line named `warehouse.load.reconciliation` to the backend's structured log (standard output) by the load gateway, with `loadId`, `loadTime`, `requestIdentifier`, acting user id, sent and reported counts and checksums, and `outcome` (data-model §9.1). F-002's `createPayloadFreeDiagnostic` has no field for these (**Observed**), so it is not used. In this build the line lasts only as long as the process output; seven years when hosted (DEC-F042-24, F-011).
 
-  On `reconciliation_failed`, on a reporting `bad_data`, and when a breaker opens, the gateway also enqueues one F-008 security event of type `flow.failed`. Its `detail` is `flowId=warehouse-load|report-push|reference-read;step=<step>;refusal=<category>;requestId=<id>`. This is where UST support sees connector failures, and it follows the precedent of `documents-gateway.ts` `reportIncompleteMove`.
+  On `reconciliation_failed`, on a failed status read, on a reporting `bad_data`, and when a breaker opens (`ruleId: "BREAKER-OPENED"`, set on the one call whose failure opened it), the gateway also enqueues one F-008 security event of type `flow.failed`. Its `detail` is `flowId=warehouse-load|report-push|reference-read;step=<step>;refusal=<category>;requestId=<id>`. This is where UST support sees connector failures, and it follows the precedent of `documents-gateway.ts` `reportIncompleteMove`.
 - **Rationale**: DS-14 says the result "is logged", and FR-004 keeps nothing else. DS-04 (a new store needs an ADR) is not triggered. NFR-AVL-11 and FR-011.
 - **Alternative**: a Dataverse table of loads. Rejected: a schema change with no requirement to read it back.
 
@@ -94,14 +100,15 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
   - `tables: ["commitment","risk"]`;
   - `audience: {scopes: ["network"], highestSensitivity: "general"}`.
 
-  A row is sent only if `canSee(audienceUser, scope, sensitivity) && canSee(requester, scope, sensitivity)`. The `audienceUser` is a `UserAccess` built from the audience: its scopes, and clearance equal to `highestSensitivity` in each scope.
+  A row is sent only if its scope is in the audience, `canSee(audienceAccess, …) && canSee(requester, …)`, the requester may export it, and no row rule leaves it out (R-22). `audienceAccess` is a `UserAccess` built from the audience: its scopes, and clearance equal to `highestSensitivity` in each scope.
 - **Rationale**: Q2 and FS-RPT-04, with one access rule (P7) and no second rule (P3). Audiences are client values, so they are a setting (P16).
-- **Report rows**: the executive report covers commitments and risks. The pack's commitments are Network only and its risks are in both scopes (R-02), so "rows from both scopes" (SYN 8.3) holds. **Proposal**.
+- **Report rows**: the executive report covers commitments and risks. The pack's commitments are Network only and its risks are in both scopes (R-02), so the seed holds "rows from both scopes" (SYN 8.3). The Retail-facing ones are never sent (R-22). **Proposal**.
 
 ## R-10 The push replaces the dataset (DEC-F042-17)
 
 - **Decision**: `POST /reporting/datasets/{id}/rows` with `{pushId, rows}` replaces the dataset's rows. Rows are keyed by `rowId` (= source record id). A repeated push, or the duplicate mode, leaves one row per report row (US6-5).
-- **Alternative**: append with de-duplication. Rejected because it gives the same result with more state.
+- **Always a full snapshot** (**Decided (PF1)**): the push takes no change point. A person who may see the whole audience but finds no row sends an empty snapshot, which empties the dataset. A person who may not see the audience is refused (`not_allowed` / `AUDIENCE-ACCESS`), logged, and no call is made (US3-7).
+- **Alternative**: append, or upsert with explicit removals. Rejected: more state for the same result.
 
 ## R-11 Reference data: tables, named queries, paging (DEC-F042-11, DEC-F042-12)
 
@@ -120,7 +127,7 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 - **Storylines**: SYN 8.3 asks for rows consistent with storylines C and D. The baseline defines C as "EV charging, batteries and grid connections" and D as "Land development and new suburbs" (**Source**: SYN v1.3 lines 269 and 289). **Observed**: the generator's `phrase-banks.json` puts these subjects under other letters. The new reference rows follow the **baseline** text. The phrase-bank mismatch is outside this feature and is written to `review/replanning-items.md` for the product owner. It is not fixed here.
 - **New pack kind**: `reference-row`. This needs:
   - the `PackItem.kind` union to gain `reference-row`;
-  - a routing rule R10 sending it to SYS-025 only;
+  - a routing rule R12 sending it to SYS-025 only;
   - `connectorSystems` to gain `"CON-25": "SYS-025"` (**Observed** missing).
 
   These are additive changes to F-003's generator and routing (CR-F042-01).
@@ -128,33 +135,38 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 ## R-12 Seed routing changes (CR-F042-01)
 
 - **Observed**: today R7 sends General commitments to `SYS-017`, `SYS-016` and `SYS-026`, and nothing sends interactions or risks to SYS-016. So `sys-026` is a copy of `sys-016`, and neither meets SYN 8.3.
+- **Observed**: ids R1 to R11 are taken. R10 sends organisations, people, risks and more to `SYS-006`, and R11 sends audit events to `SYS-010`. **Both stay as they are.**
 - **Decision**:
   - R7 keeps `SYS-017` and drops `SYS-016` and `SYS-026`.
-  - New rule R11: kinds `interaction`, `commitment` and `risk`; scopes `network` and `retail-facing`; levels `general`, `sensitive` and `restricted` → SYS-016. Restricted items are tagged `mustExclude: true` in their seed form.
-  - New rule R12: kinds `commitment` and `risk`; scopes `network` and `retail-facing`; levels `general` and `sensitive` → SYS-026.
-  - R10 sends reference rows to SYS-025.
+  - New R12: `reference-row` → SYS-025.
+  - New R13: kinds `interaction`, `commitment` and `risk`; scopes `network` and `retail-facing`; any level → SYS-016.
+  - New R14: kinds `commitment` and `risk`; the same scopes; levels `general` and `sensitive` → SYS-026.
+  - **Rule shape**: `itemRules[]` gains an optional `scopes: string[]`, and `sensitivity` may be one value or a list (`derive-seeds.ts` `SeedRouting`, `routeItem`). Part of CR-F042-01.
   - Filter plants (R6) and fault fixtures (R9) are unchanged.
 
-  The `seed-routing.test.ts` rule "keeps restricted content out of SYS-016 … except listed filter plants" (**Observed** line 89) gains "and the restricted records R11 tags `mustExclude`". The test is changed, not weakened: it still fails on any restricted item without the tag.
+  The `seed-routing.test.ts` rule "keeps restricted content out of SYS-016 … except listed filter plants" (**Observed** line 89) gains "and the restricted records R13 tags `mustExclude`". The test is changed, not weakened: it still fails on any restricted item without the tag.
 - **Who approves**: the change is to F-003's shared configuration, so it goes through CR-F042-01 to the tech lead (P3).
 
 ## R-13 Answer-key entries (FR-029)
 
 - **Per item**: each item in `sys-016`, `sys-025` and `sys-026` gets an `AnswerKeyRecord` whose `seededBackends` lists every SYS it is in (for example `["SYS-006","SYS-016"]`). Its `expectedConnectorResults` holds `{test, requester, expected}` entries using the test ids of `test-strategy.md`, for example `CT-WH-LOAD-EXEC-SENSITIVE`. Fault fixtures, which have no entries today (**Observed**), get `{test: "CT-<SYS>-FAULT-DUPLICATE", expected: "counted once"}` and `{test: "CT-<SYS>-FAULT-MALFORMED", expected: "bad_data; nothing passed on"}`.
-- **Per test**: a new file `data/synthetic/answer-key/export-expectations.json` holds `{test, requester, sourceRecordIds[], rowCount, checksum}` for each load and push test. Reference read tests use `{test, requester, rowIds[]}`. The generator computes it with `userMaySee` (`data/synthetic/seed-access.ts`), the data-side mirror of `canSee` (P3), over SYS-006 for loads and pushes and SYS-025 for reference reads. The expected checksum assumes the test-only approved list `["general"]` (A-04).
+- **Per test**: a new file `data/synthetic/answer-key/export-expectations.json` holds `{test, requester, sourceRecordIds[], rowCount, contentChecksum}` for each load and push test (R-07). Reference read tests use `{test, requester, rowIds[]}`. The generator computes it with `userMaySee` (`data/synthetic/seed-access.ts`), the role-rights export table and the row rules (R-22), over SYS-006 for loads and pushes and SYS-025 for reference reads, with the test-only approved list `["general"]` (A-04). `sourceRecordId` is the record store id, in the seeds and in the answer key.
 - **Never loaded**: the answer key is not loaded into the hub or any mock (SYN-KEY-04). A layering test checks that no file under `services/`, `connectors/` or `mocks/` reads `data/synthetic/answer-key/`.
 
 ## R-14 Seeded people for the tests (DEC-F042-19)
 
 **Observed** in `seeded-hub-users.json`, pack 2.10.0. Every id starts `0e5a1000-0000-5000-8000-`. T001 re-reads these after the pack bump and stops if one has moved.
 
-| Role in tests | Persona key, id suffix | Clearance |
-|---|---|---|
-| Executive (A-07) | `executive` `e2c2c2ccf3c3` | network sensitive, retail-facing sensitive |
-| Restricted-cleared executive (G2 note item 1) | `executive` `1c38d549135e` | network restricted, retail-facing restricted |
-| Person with less access (US1-10) | `engager` `716cdfc6d2b0` | network general |
-| Retail-facing only (US3-7, US2-9, US2-12) | `engager` `c47f46ebfaf4` | retail-facing general |
-| Network user (US2-9) | `engager` `879eb0247763` | network general |
+| Role in tests | Persona key, id suffix | Roles | Clearance |
+|---|---|---|---|
+| Executive (A-07) | `executive` `e2c2c2ccf3c3` | executive | network sensitive, retail-facing sensitive |
+| Restricted-cleared executive (G2 note item 1) | `executive` `1c38d549135e` | executive | network restricted, retail-facing restricted |
+| Person with less access (US1-10), holds the column profile | `engager` `716cdfc6d2b0` | engager, relationship_owner | network general |
+| Retail-facing only (US3-7, US2-9, US2-12) | `engager` `c47f46ebfaf4` | engager | retail-facing general |
+| Network user (US2-9) | `engager` `879eb0247763` | engager, relationship_owner | network general |
+| "Own" export right only (T-EXP-02) | `engager` `e0c390ef7dae` | engager | network general |
+
+**Observed**: no seeded person whose only role is `engager` is responsible for a Network interaction, commitment or risk. So T-EXP-02 first creates one commitment for that person through the record store, then loads.
 
 ## R-15 Backend-for-frontend reference routes (DEC-F042-14, ADR-F042-03, CR-F042-02)
 
@@ -165,8 +177,8 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
   The `/api/v1/` prefix follows API-10 and the existing backend routes (**Observed** in F-019's `assistant-bff.openapi.yaml`).
 
   Both are added in `services/bff/src/server.ts` following the five steps the survey found (path constant, `ApiRoute` member, `apiRouteOf`, `QUERY_ROUTES` or `BODY_ROUTES`, `handleApi` dispatch). The handler is in `api/reference-data.ts`.
-- **Answer**: `{status: "available", rows, nextCursor}`, `{status: "not_available", reason}` or `{status: "incomplete", rows, reason}`. A missing or invalid token gets the existing 401, and the rate limit gives the existing 429.
-- **Limits**: the gateway calls CON-25 through `withTimeout(…, 1000)` with no retry, and answers `not_available` when the limit passes (P-05). The other operations use FR-014's limits.
+- **Answer**: `{status: "available", rows, nextCursor}`, `{status: "not_available", reason}` or `{status: "incomplete", reason}` (no rows). A missing or invalid token gets the existing 401, a caller with no hub role 403, and the rate limit the existing 429. A page with ring-fenced rows writes one access log entry before the reply; if it cannot, 503 `log_unavailable`.
+- **Limits**: the gateway passes CON-25 `{maxAttempts: 1, timeoutMilliseconds: 1000}` (the port's `CallLimits`), so the request is aborted at the limit and nothing retries after the answer has gone (P-05). The other callers use FR-014's limits.
 - **Rationale**: US2-7 ("not signed in") and US2-4 (1.5 seconds at the backend) both need a backend entry point. NFR-INT-06 and IA-01 row "warehouse, database or reporting tool" give BFF + connector. The routes are a public interface, so they need an ADR and a G3 change request (AGENTS.md).
 
 ## R-16 Limits (DEC-F042-08)
@@ -177,8 +189,11 @@ The Technical Context has no `NEEDS CLARIFICATION` left. Each unknown found whil
 | Retries | 2, only for timeout, unavailable or throttled (IA-09) | F-002 `retryConnectorCall` |
 | Back-off | 500 ms, doubling, with jitter; honour `Retry-After` | IA-09 |
 | Call budget | 30,000 ms | F-007 DEC-F007-08 |
-| Breaker | opens after 5 failures in a row, for 30,000 ms | IA-10 |
-| Rate limit (test-only) | 10 requests a minute; per-user limiter allows 50% | FR-021, P-03; F-002 `createPerUserRateLimiter` |
+| Breaker | opens after 5 failed operation calls in a row (counted after retries), for 30,000 ms | IA-10 |
+| Connector limit, started system and every test but T-RATE-01 | 1,000 a second in simulated mode (500 a second per user), as CON-08 and other connectors (**Observed**) | FR-021, P-03; F-002 `createPerUserRateLimiter` |
+| Connector limit, T-RATE-01 | 4 a minute (2 a user) | FR-021 |
+| Backend limit, started system | 120 a minute per client address (existing `backend.rateLimit`, **Observed** in `simulated-local.json`) | F-013 |
+| Outside simulated mode | A limit must be given, or the connector is not built | P-03 |
 | Backend reference call | 1,000 ms, single attempt | P-05 |
 | Backend reference answer | 1,500 ms at the 95th percentile | P-05, SC-005 |
 
@@ -206,14 +221,25 @@ Each port has `readiness(): ConnectorReadiness = {state: "ready" | "blocked", ru
 
 ## R-20 Speed evidence inside this feature (DEC-F042-22)
 
-US2-4 and SC-005 are checked in this feature by a quick test: 20 reference requests with the database mock in slow mode, the 95th-percentile answer at or below 1,500 ms, all `not_available`. It takes about 25 seconds, which is a quick check under the owner's standing rule that long speed runs move to one end-to-end pass. Load, soak and capacity runs are F-036's.
+US2-4 and SC-005 are checked in this feature by a quick test: 20 reference requests sent **together** with the database mock in slow mode. Together, all 20 pass the breaker before any has failed, so each one measures the 1,000 ms limit (the mock's request log shows 20). The 95th-percentile answer is at or below 1,500 ms and all are `not_available`. A 21st request is then refused by the open breaker with no call. The run takes a few seconds. Sent one after another, the breaker would answer requests 6 to 20 and the test would measure almost nothing. Load, soak and capacity runs belong to the end-to-end pass before F-036 (owner decision of 2026-12-07; WVR-PERF-01 record pending).
 
 ## R-21 Pack version and seed reviews (DEC-F042-01)
 
 - **Observed**: the base is at pack `2.10.0` (`data/synthetic/config/pack.json`), so F-042 takes `2.11.0`, re-read at T001. All 25 seed files are re-derived.
 - **Observed**: changing `packVersion` changes the directory seeds `sys-001.json` and `sys-001-changes.json`. `mocks/shared/seed-review-check.ts` refuses them until a person writes two version-only review records under `governance/approvals/` (precedents: F-014 GEN-012, F-019 GEN-014, F-028 GEN-016 and GEN-009-R6).
 - **Observed**: the three F-042 seeds carry no `generationId`, so they need no such record. They are built by script.
-- **Plan**: the pack bump is an early task, so that the stop for the two records comes before the mock and connector work. It is not left until the end.
+- **Plan**: the pack bump is an early task, so that the stop for the two records comes before the mock and connector work. It is not left until the end. **Decided (PF1)**: take the next free pack version at merge time; the product owner writes the seed review records then. So if another feature takes 2.11.0 first, the branch re-derives at the next minor before merge.
+
+## R-22 Which records are never sent (CON-24 and CON-26; DEC-F042-25)
+
+- **Decision** (**Decided (PF1)**), in data-model §3.3, applied by the connector, copied by the mocks (WM-03):
+  - a `restricted` record;
+  - a record in a ring-fenced scope (`access.ringFencedScopes`, today `retail-facing`): the data classification standard makes it `restricted`, "not sent to a connector target", and outranks the spec's Q4 and FR-026, which are changed (`checklists/spec-changes.md` rows 6 to 12);
+  - a record holding any opinion value, the whole row (US1-3 "none of them is received").
+- **Fail closed**: if the store hides a table's opinion columns from the requester, the hub cannot tell, so no row of that table is sent (`opinion_unreadable`).
+- **Effect** (**Observed**, pack 2.10.0): executives do not hold the column profile, so an executive's load carries no interaction; 154 of 201 interaction rows in `sys-006` hold a sentiment, so most interactions are never loaded.
+- **No plant-specific logic**: the plants are left out by these rules like any other record.
+- **Alternative**: drop only the opinion field and send the row. Rejected by the product owner.
 
 ## Sources used
 

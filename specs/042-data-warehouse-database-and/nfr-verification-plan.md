@@ -18,6 +18,8 @@
 | NFR-SEC-A06, A11 | Act as the user; no service identity | Identity tests | T-ID-01 to 03 | Simulated | OI-03 for work with no user present |
 | NFR-SEC-D01 | TLS ≥ 1.2 | Handshake refusal | T-TLS-01 | Simulated | — |
 | NFR-SEC-D07 | Synthetic test data only | Seed checks; name screening | T-SEED-07 | Simulated | — |
+| NFR-SEC-L01 | Every export and restricted read logged with user, time and record | Access log entries before sending; nothing sent if the log fails | T-EXP-03, T-EXP-04, T-DB-13 | Simulated | Real services |
+| NFR-SEC-D05 | Export rights, logging and bulk-export alert | Export right per record; `mass_export` above 500 rows | T-EXP-01, T-EXP-02, T-EXP-05 | Simulated | Client security monitoring |
 
 ## Sources used
 

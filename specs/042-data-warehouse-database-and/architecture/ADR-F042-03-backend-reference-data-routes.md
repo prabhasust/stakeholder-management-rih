@@ -14,7 +14,7 @@ The page that shows reference data belongs to a later feature. NFR-INT-06 and IA
 ## Decision
 
 1. Add `GET /api/v1/reference-data/{table}?after=` and `POST /api/v1/reference-data/queries/{name}` (contract `contracts/reference-data-bff.openapi.yaml` 1.0.0). They are added to `services/bff/src/server.ts` the same way as the existing routes, and run the shared request steps (request id, rate limit, input limits, token check, body check).
-2. The handler `api/reference-data.ts` calls `reference-data-gateway.ts`. The gateway calls CON-25 under `withTimeout(…, 1000)` with no retry, then filters every row with `canSee`.
+2. The handler `api/reference-data.ts` calls `reference-data-gateway.ts`. The gateway calls CON-25 with `{maxAttempts: 1, timeoutMilliseconds: 1000}`, so the request is aborted at the limit and nothing retries behind the answer, then filters every row with `canSee`. The user's database-audience token is used, never the sign-in token. A page holding ring-fenced rows is written to the access log before the reply.
 3. Problems with the database (slow, down, throttled, malformed, breaker open, blocked by the catalogue) are answered 200 `not_available` with a reason code. A cursor the database no longer recognises gives `incomplete`. A page that loads reference data can therefore still load (IT-82). The hub's own refusals stay HTTP problems: 400, 401, 403, 429 and 503.
 4. No cache (IA-12 names none), no store and no row content in logs (FR-008).
 

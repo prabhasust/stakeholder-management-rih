@@ -13,7 +13,8 @@ info:
     No product is named (SIM A7, FS O19), so this is a generic warehouse load interface; the paths are SIM's, without a
     /v1 segment, because they copy a target's interface rather than a hub API (vendor-convention exception to API-10,
     as F-007 and F-017 record for Graph). The connector has no operation that reads rows back (FR-004, US1-9).
-    Every request carries a bearer token from the identity mock for the signed-in person (FR-015, Q7) and
+    Every request carries a bearer token from the identity mock for the signed-in person, with audience
+    urn:srih:mock:warehouse (FR-015, Q7), and
     x-ms-client-request-id (UUID v4), which the mock writes to its request log (FR-019; F-002 callerRequestIdentifier).
     TLS 1.2 or higher (FR-020). Re-sending a loadId replaces that load's rows (Q5, FR-003).
     The mock records every received row's sourceRecordId, sensitivity and field names with their classes in its
@@ -38,7 +39,8 @@ paths:
           schema: { type: string, pattern: '^LOAD-[A-Za-z0-9-]{1,60}$', x-data-class: general }
       description: >
         Rate limit: the connector's own limiter (FR-021, test-only limit); the mock answers 429 with Retry-After in
-        throttled mode. Input limits: 1 to 5,000 rows (DEC-F042-06); each field value at most 4,000 characters.
+        throttled mode. Input limits: 1 to 5,000 rows (DEC-F042-06); each field value has the canonical model's limit.
+        With no row to send, the hub makes no request.
       requestBody:
         required: true
         content:
@@ -86,8 +88,9 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: >
-        A token for the signed-in person from the identity mock (simulated: true, a MOCK-KEY- signing key, an oid that
-        is a seeded hub user). No service token is accepted (Q7, A-05). A real token is refused (SIM-M365-04).
+        A token for the signed-in person from the identity mock (simulated: true, a MOCK-KEY- signing key, audience
+        urn:srih:mock:warehouse, an oid that is a seeded hub user). The hub sign-in token and any other audience are
+        refused. No service token is accepted (Q7, A-05). A real token is refused (SIM-M365-04).
   parameters:
     ClientRequestId:
       name: x-ms-client-request-id
@@ -108,50 +111,92 @@ components:
           maxItems: 5000
           items: { $ref: '#/components/schemas/WarehouseRow' }
     WarehouseRow:
+      # No additionalProperties here: it would refuse every property, because none is declared at this level.
+      # Each branch below refuses undeclared properties itself.
+      type: object
+      oneOf:
+        - $ref: '#/components/schemas/InteractionRow'
+        - $ref: '#/components/schemas/CommitmentRow'
+        - $ref: '#/components/schemas/RiskRow'
+      description: One row per source record; the table decides which fields it may carry (data-model section 3.2).
+    InteractionRow:
       type: object
       additionalProperties: false
       required: [sourceRecordId, sourceTable, scope, sensitivity, loadTime, fields]
       properties:
-        sourceRecordId: { type: string, minLength: 1, maxLength: 64, x-data-class: general }
-        sourceTable: { type: string, enum: [interaction, commitment, risk], x-data-class: general }
+        sourceRecordId: { type: string, format: uuid, x-data-class: general }
+        sourceTable: { type: string, const: interaction, x-data-class: general }
         scope: { type: string, enum: [network, retail-facing], x-data-class: general }
         sensitivity: { type: string, enum: [general, sensitive], x-data-class: general }
         loadTime: { type: string, format: date-time, x-data-class: general }
-        fields: { $ref: '#/components/schemas/RowFields' }
-    RowFields:
+        fields: { $ref: '#/components/schemas/InteractionFields' }
+    CommitmentRow:
+      type: object
+      additionalProperties: false
+      required: [sourceRecordId, sourceTable, scope, sensitivity, loadTime, fields]
+      properties:
+        sourceRecordId: { type: string, format: uuid, x-data-class: general }
+        sourceTable: { type: string, const: commitment, x-data-class: general }
+        scope: { type: string, enum: [network, retail-facing], x-data-class: general }
+        sensitivity: { type: string, enum: [general, sensitive], x-data-class: general }
+        loadTime: { type: string, format: date-time, x-data-class: general }
+        fields: { $ref: '#/components/schemas/CommitmentFields' }
+    RiskRow:
+      type: object
+      additionalProperties: false
+      required: [sourceRecordId, sourceTable, scope, sensitivity, loadTime, fields]
+      properties:
+        sourceRecordId: { type: string, format: uuid, x-data-class: general }
+        sourceTable: { type: string, const: risk, x-data-class: general }
+        scope: { type: string, enum: [network, retail-facing], x-data-class: general }
+        sensitivity: { type: string, enum: [general, sensitive], x-data-class: general }
+        loadTime: { type: string, format: date-time, x-data-class: general }
+        fields: { $ref: '#/components/schemas/RiskFields' }
+    InteractionFields:
       type: object
       additionalProperties: false
       description: >
-        The mapped fields of one record (data-model section 3.2). Each property carries the canonical model's class.
-        The connector sends a property only if its class is in the target's approved list; with the test-only list
-        [general] only the general properties below can appear. Classes general-personal, sensitive and opinion are
-        listed so the mock can record and flag a property that should not have been sent (SIM-MCK-10).
+        Types, formats, enums, limits and classes are copied from packages/canonical-model/schemas (T-MAP-01). A field
+        is sent only if its class is approved. Opinion fields have no property here: they are never sent.
       properties:
-        subject: { type: string, maxLength: 4000, x-data-class: general }
-        interactionType: { type: string, maxLength: 100, x-data-class: general }
+        subject: { type: string, maxLength: 200, x-data-class: general }
+        interactionType: { type: string, enum: [meeting, email, call, briefing, workshop, informal], x-data-class: general }
         occurredAt: { type: string, format: date-time, x-data-class: general }
-        sourceType: { type: string, maxLength: 100, x-data-class: general }
-        status: { type: string, maxLength: 100, x-data-class: general }
-        title: { type: string, maxLength: 4000, x-data-class: general }
-        dueDate: { type: string, format: date, x-data-class: general }
-        sourceInteraction: { type: string, maxLength: 64, x-data-class: general }
-        category: { type: string, maxLength: 100, x-data-class: general }
-        likelihood: { type: string, maxLength: 100, x-data-class: general }
-        consequence: { type: string, maxLength: 100, x-data-class: general }
-        rating: { type: string, maxLength: 100, x-data-class: general }
-        escalated: { type: boolean, x-data-class: general }
-        escalatedOn: { type: string, format: date, x-data-class: general }
-        responsiblePerson: { type: string, maxLength: 200, x-data-class: general-personal }
-        escalatedTo: { type: string, maxLength: 200, x-data-class: general-personal }
+        sourceType: { type: string, maxLength: 50, x-data-class: general }
+        status: { type: string, enum: [draft, confirmed], x-data-class: general }
+        responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
         summary: { type: string, maxLength: 4000, x-data-class: sensitive }
         decisions: { type: string, maxLength: 4000, x-data-class: sensitive }
         outcomes: { type: string, maxLength: 4000, x-data-class: sensitive }
+    CommitmentFields:
+      type: object
+      additionalProperties: false
+      description: Copied from commitment.schema.json (T-MAP-01). madeBy is not mapped (DEC-F042-23).
+      properties:
+        title: { type: string, maxLength: 200, x-data-class: general }
+        dueDate: { type: string, format: date, x-data-class: general }
+        status: { type: string, maxLength: 50, x-data-class: general }
+        sourceInteraction: { type: string, format: uuid, x-data-class: general }
+        responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
         description: { type: string, maxLength: 4000, x-data-class: sensitive }
         closureNote: { type: string, maxLength: 4000, x-data-class: sensitive }
+    RiskFields:
+      type: object
+      additionalProperties: false
+      description: Copied from risk.schema.json (T-MAP-01). rating may be null.
+      properties:
+        title: { type: string, maxLength: 200, x-data-class: general }
+        category: { type: string, format: uuid, x-data-class: general }
+        likelihood: { type: integer, minimum: 1, maximum: 5, x-data-class: general }
+        consequence: { type: integer, minimum: 1, maximum: 5, x-data-class: general }
+        rating: { type: [integer, 'null'], minimum: 1, maximum: 25, x-data-class: general }
+        status: { type: string, maxLength: 50, x-data-class: general }
+        escalated: { type: boolean, x-data-class: general }
+        escalatedOn: { type: string, format: date-time, x-data-class: general }
+        responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
+        escalatedTo: { type: string, format: uuid, x-data-class: general-personal }
+        description: { type: string, maxLength: 4000, x-data-class: sensitive }
         actions: { type: string, maxLength: 4000, x-data-class: sensitive }
-        notes: { type: string, maxLength: 4000, x-data-class: opinion }
-        stakeholderViews: { type: string, maxLength: 4000, x-data-class: opinion }
-        sentiment: { type: string, maxLength: 100, x-data-class: opinion }
     LoadStatus:
       type: object
       additionalProperties: false
@@ -189,10 +234,10 @@ components:
       description: The body breaks the schema, has more than 5,000 rows, or the Idempotency-Key differs from loadId
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     NotSignedIn:
-      description: No token, a token not from the identity mock, a real token, or not a seeded person
+      description: No token, a token not from the identity mock, another audience, a real token, or not a seeded person
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     Forbidden:
-      description: The person may not load to this warehouse (the mock's copy; a real product's own permission check)
+      description: A seeded person who holds no hub role (the mock's copy of a real product's own permission check)
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     NotFound:
       description: No load with this loadId in this run

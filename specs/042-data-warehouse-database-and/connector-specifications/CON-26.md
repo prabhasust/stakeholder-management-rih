@@ -29,21 +29,25 @@ Copied to `connectors/reporting-tool/SPEC.md` at implement. **Status**: Proposal
 |---|---|---|---|---|
 | `pushRows` | write | `POST /reporting/datasets/{datasetId}/rows` | sync (≤ 5,000 rows) | Yes: the push replaces the dataset (DEC-F042-17) |
 | `readReportStatus` | read | `GET /reporting/reports/{reportId}` | sync | Yes |
-| `health`, `capabilities` | n/a | `/_srih/status` | sync | Yes |
+| `health`, `capabilities` | n/a | **No request**: from readiness and the breaker | sync | Yes |
+
+Every push is a **full snapshot**; there is no change point.
 
 ## 4. Authentication and permissions
 
 | Identity used | Type | Permission or scope | Register entry |
 |---|---|---|---|
-| Signed-in person | Delegated (simulated: identity-mock JWT) | Named when a product is named | Not applicable |
+| Signed-in person | Delegated (simulated: identity-mock JWT with audience `urn:srih:mock:reporting`; the hub sign-in token is refused) | Named when a product is named | Not applicable |
+
+In the hub, the person must be able to see the whole audience and hold the export right (ports §5).
 
 ## 5. Data
 
-As CON-24 §5 for the `commitment` and `risk` fields (data-model §3.2): `opinion` is never sent, and `restricted` and `prohibited` are never sent. The catalogue approves no class, so the connector is `blocked`/`OI-01`. The location is not recorded.
+As CON-24 §5 for the `commitment` and `risk` fields (data-model §3.2) and the same whole-record rules (restricted, ring-fenced, opinion; plus any other table is left out): `opinion`, `restricted` and `prohibited` are never sent. The catalogue approves no class, so the connector is `blocked`/`OI-01`. The location is not recorded.
 
 ## 6. Limits and behaviour
 
-As CON-24 §6. The batch is 0 to 5,000 rows; the gateway makes no call when no row is left after filtering.
+As CON-24 §6, except the batch: 0 to 5,000 rows. **An empty snapshot is sent and empties the dataset.** The gateway makes no call only when it refuses the person (US3-7). More than 5,000 is refused.
 
 ## 7. Errors
 
@@ -51,6 +55,7 @@ As CON-24 §6. The batch is 0 to 5,000 rows; the gateway makes no call when no r
 |---|---|---|
 | 400 | `bad_data` | Not done; reported |
 | 401 | `unauthorised` | Not done |
+| 403 | `forbidden` | Not done |
 | 404 | `not_found` | Unknown report or dataset |
 | 429 | `throttled` | Wait and retry |
 | 503 | `unavailable` | Retry; breaker; `flow.failed` |

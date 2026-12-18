@@ -1,6 +1,6 @@
 # Data model: Data Warehouse, Database and Reporting Tool Connectors (F-042)
 
-**Labels**: **Source** (with ID), **Observed** (this checkout, 2026-12-08), **Decided (PF1)** (`review/plan-feedback-1.md`, product owner, 2026-12-08), **Proposal**. Identifiers here are spelled exactly as in `plan.md`, `contracts/*.openapi.yaml` and `contracts/wider-backend-ports.md`. No hub table is added: the hub keeps no row (FR-004, FR-008). Row values live in transit, in a mock's per-run memory, or in the generated pack.
+**Labels**: **Source** (with ID), **Observed** (this checkout, 2026-12-08), **Decided (PF1)** (`review/plan-feedback-1.md`, product owner, 2026-12-08; `review/plan-feedback-2.md` repeats it word for word below its heading, **Observed**), **Proposal**. Identifiers here are spelled exactly as in `plan.md`, `contracts/*.openapi.yaml` and `contracts/wider-backend-ports.md`. No hub table is added: the hub keeps no row (FR-004, FR-008). Row values live in transit, in a mock's per-run memory, or in the generated pack.
 
 ## 1. Call context, readiness and refusals (all three connectors)
 
@@ -17,13 +17,13 @@
 
 ## 2. Hub-side reads (F-006's access path over F-005; nothing stored)
 
-**Decided (PF1)**: a load and a push are exports. They use F-006's access path (role step, store read as the user, second check, export right, access log), added as two functions in `services/bff/src/access/access-exports.ts` (CR-F042-03).
+**Decided (PF1)**: a load and a push are exports. They use F-006's access path (role step, store read as the user, second check, export right, access log), added as three functions (two reads and the export log) in `services/bff/src/access/access-exports.ts` (CR-F042-03).
 
 | Name | Fields | Source |
 |---|---|---|
 | `ExportRecord` | `table: "interaction" \| "commitment" \| "risk"`, `record: StoredRecord` (every readable field, **not masked**) | The connector needs the stored values to apply section 3.3. A hidden field never leaves: no opinion field is mapped as sendable |
 | `ChangePoint` | `{interaction?, commitment?, risk?}`: one change token per table | Loads only (FR-001). A table with no token is read from the start |
-| `ExportRead` | `records: ExportRecord[]`, `removedCount`, `notReadableCount`, `notExportableCount`, `nextChangeToken?` | One table's result |
+| `ExportRead` | `records: ExportRecord[]`, `removedCount`, `notReadableCount`, `notExportableCount`, `refusedRest?` (F-006 `Receipt` of the first record the export right removed), `nextChangeToken?` | One table's result |
 
 **How a load reads** (the second read): `listChangesSince` names each changed record by id and version only (**Observed**: `selectOf(table, [])`). Then:
 - an entry with version `""` (removed or archived) is counted in `removedCount`, is not read and is not sent;
@@ -34,6 +34,8 @@
 **How a push reads** (always a full snapshot, **Decided (PF1)**): paged `listRecords` with every readable field, followed to the last page. Archived records are not listed. Any failed page fails the whole push, so a partial snapshot is never sent.
 
 **Then, for both**: `canSee` on every record (a record dropped here is F-006's `access.mismatch`); the read of any restricted, ring-fenced or opened-opinion record is logged (`loggedReadOf`); and `decideAction(user, "export", facts)` is applied to every record, so an engager exports only records they are responsible for (`own`). A table with visible records of which none is exportable is logged as a refusal, as `exportRows` does. `notExportableCount` counts the records the export right removed.
+
+**The log never waits** (**Decided (PF1)**: fail closed). F-006 may hold the entry of a general read and still answer (`logReturnedRows`, AM-14; **Observed**: a ring-fenced General record counts as general there). An export path never holds an entry: if a read, export or refusal entry cannot be written, the load or push ends `log_unavailable` and nothing is sent. CR-F042-03 therefore adds two optional inputs to `logReturnedRows`: `neverHold` and `totalRows` (section 9.1). Existing callers pass neither and behave as before.
 
 ## 3. Warehouse (CON-24, SYS-016)
 

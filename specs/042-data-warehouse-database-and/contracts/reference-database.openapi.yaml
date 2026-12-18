@@ -45,6 +45,7 @@ paths:
               schema: { $ref: '#/components/schemas/ReferencePage' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/Throttled' }
         '503': { $ref: '#/components/responses/Unavailable' }
   /db/queries/{name}:
@@ -78,6 +79,7 @@ paths:
               schema: { $ref: '#/components/schemas/ReferencePage' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/Throttled' }
         '503': { $ref: '#/components/responses/Unavailable' }
 components:
@@ -86,7 +88,9 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: Identity-mock token for a seeded hub user; no service token; a real token is refused.
+      description: >
+        Identity-mock token for a seeded hub user with audience urn:srih:mock:database; the hub sign-in token and any
+        other audience are refused; no service token; a real token is refused.
   parameters:
     ClientRequestId:
       name: x-ms-client-request-id
@@ -151,6 +155,7 @@ components:
             - urn:srih:mock:database:free_text_refused
             - urn:srih:mock:database:cursor_unknown
             - urn:srih:mock:database:not_signed_in
+            - urn:srih:mock:database:forbidden
             - urn:srih:mock:database:throttled
             - urn:srih:mock:database:unavailable
           x-data-class: general
@@ -163,7 +168,10 @@ components:
       description: Unknown table or query, free text, an undeclared parameter, or an unknown cursor
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     NotSignedIn:
-      description: No token, a token not from the identity mock, a real token, or not a seeded person
+      description: No token, a token not from the identity mock, another audience, a real token, or not a seeded person
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Forbidden:
+      description: A seeded person who holds no hub role (the mock's copy of a real product's own permission check)
       content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
     Throttled:
       description: Throttled mode; Retry-After in seconds
