@@ -16,6 +16,9 @@ ACTION_FOR_STATUS = {"ready": "start", "approved": "advance", "rejected": "advan
 # Phase 6, FR-68: the driver's id for the constitution run (CONST_ID in tools/sdd.py), and its stage.
 CONSTITUTION_ID = "C-0"
 CONSTITUTION_STAGE = "constitution"
+# Phase 6, FR-69: a replanning run is R-<feature> (tools/sdd.py), and its stage.
+REPLAN_PREFIX = "R-"
+REPLAN_STAGE = "replan"
 
 # The stage the driver runs after a person approves each gate, in the order of the steps in
 # workflows/sdd-feature-governed.yml, sdd-constitution.yml and sdd-replan.yml. After the
@@ -97,10 +100,21 @@ def constitution_choice(config: CloudConfig) -> Choice:
                   stage_class=class_of(CONSTITUTION_STAGE, config))
 
 
+def replan_choice(config: CloudConfig) -> Choice:
+    """A replanning run that `land` left ready (driver change DR1), which the starter queues
+    (starter.py). The driver starts it with `sdd replan F-NNN`, and it stops at the replan gate."""
+    return Choice(action="replan", stage=REPLAN_STAGE, stage_class=class_of(REPLAN_STAGE, config))
+
+
 def driver_arguments(action: str, feature_id: str) -> list[str]:
     """The driver's command line for an action, after `tools/sdd.py`. `sdd constitution` takes no
-    id: the driver has one constitution run, C-0 (FR-68). Every other action names its feature."""
-    return [action] if action == "constitution" else [action, feature_id]
+    id: the driver has one constitution run, C-0 (FR-68). `sdd replan` takes the feature the
+    replanning follows, F-NNN for R-F-NNN (FR-69, DR1). Every other action names its feature."""
+    if action == "constitution":
+        return [action]
+    if action == "replan":
+        return [action, feature_id.removeprefix(REPLAN_PREFIX)]
+    return [action, feature_id]
 
 
 def stage_after(status: str, detail: str) -> str:

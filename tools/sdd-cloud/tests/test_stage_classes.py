@@ -13,7 +13,8 @@ import pytest
 import yaml
 from driver import REPO_ROOT
 
-from sdd_cloud.actions import CONSTITUTION_STAGE, ActionRefused, choose_action, class_of, stage_after
+from sdd_cloud.actions import (CONSTITUTION_STAGE, REPLAN_STAGE, ActionRefused, choose_action, class_of,
+                               stage_after)
 from sdd_cloud.config import load_config
 
 CONFIG = load_config(REPO_ROOT / "sdd-cloud.yaml")
@@ -48,7 +49,8 @@ def possible_stages() -> set[str]:
     ids = all_step_ids()
     gates = {step[len("gate-"):] for step in ids if step.startswith("gate-")}
     steps = {step for step in ids if not step.startswith("gate-")}
-    return ({stage_after("ready", ""), CONSTITUTION_STAGE}   # the starter queues C-0 itself (T118)
+    # The starter queues C-0 (T118) and each replanning run after a land (T123) itself.
+    return ({stage_after("ready", ""), CONSTITUTION_STAGE, REPLAN_STAGE}
             | {stage_after("approved", gate) for gate in gates}
             | {stage_after("rejected", gate) for gate in gates}
             | {stage_after("failed", step) for step in steps})

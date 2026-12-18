@@ -7,9 +7,11 @@ One pass of the starter:
 2. rebuilds the base with the laptop's driver state and works out `sdd status` from the bucket
    alone (cloud_status.py), refusing a stale snapshot (ADR-SDDC-17);
 3. starts the constitution run (C-0) if it has never run and G0 is approved;
-4. otherwise starts the ready features of `auto_start.waves` that DLG-001 names, by feature or by
-   wave (Q18), while places are free: no more features in the cloud than `max_running`, and no
-   more queued or running than the slots (Q21: no other cap);
+4. otherwise starts each replanning run (R-F-NNN) that `land` left ready (FR-69, T123), then the
+   ready features of `auto_start.waves` that DLG-001 names, by feature or by wave (Q18), while
+   places are free: no more features in the cloud than `max_running`, and no more queued or
+   running than the slots (Q21: no other cap). A replanning run follows the owner's own `land`,
+   so DLG-001 is not asked (ASSUMPTION; plan section 19.1);
 5. writes what it started, and why it started nothing else, for `sdd-cloud status` (FR-72).
 
 Each start does what `sdd-cloud run` does on the laptop: the run's inputs from the rebuilt
@@ -30,7 +32,8 @@ from pathlib import Path
 
 import yaml
 
-from sdd_cloud.actions import CONSTITUTION_ID, ActionRefused, choose_action, constitution_choice
+from sdd_cloud.actions import (CONSTITUTION_ID, REPLAN_PREFIX, ActionRefused, choose_action, constitution_choice,
+                               replan_choice)
 from sdd_cloud.agent_context import COORDINATOR, delegation_text, load_sdd_governed
 from sdd_cloud.backends.base import AlreadyExists, GenerationMismatch, NotFound
 from sdd_cloud.cli import new_run_id, upload_run_inputs
@@ -122,7 +125,9 @@ def start_with_lock(store, work: Path, config, driver: Path | None) -> StartRepo
     # The driver shows C-0 once it has state for it; with none, the constitution has never run.
     if not any(row["id"] == CONSTITUTION_ID for row in rows):
         return start_constitution(store, repo, config, driver, places)
-    return start_features(store, repo, config, driver, rows, places)
+    replanned = start_replanning(store, repo, config, rows, places)   # before features (plan section 19.1)
+    features = start_features(store, repo, config, driver, rows, places)
+    return StartReport(replanned.started + features.started, replanned.not_started + features.not_started)
 
 
 def free_places(store, config) -> Places:
@@ -144,26 +149,49 @@ def start_constitution(store, repo: Path, config, driver: Path, places: Places) 
     return StartReport(started=[line]) if started else StartReport(not_started=[line])
 
 
+def start_replanning(store, repo: Path, config, rows: list[dict], places: Places) -> StartReport:
+    """FR-69: each replanning run that `land` left ready (R-F-NNN, driver change DR1), started or
+    listed with the reason. The owner holds it by holding either the feature or its R- run."""
+    report = StartReport()
+    features = {row["id"] for row in rows}
+    for row in rows:
+        replan_id = row["id"]
+        feature_id = replan_id.removeprefix(REPLAN_PREFIX)
+        if row["status"] != "ready" or replan_id == feature_id or feature_id not in features:
+            continue   # not a replanning run that follows a feature of this repository
+        held = next((name for name in (feature_id, replan_id) if on_hold(store, name)), None)
+        reason = f"{held} is on hold (allow it with: sdd-cloud release {held})." if held else None
+        try_start(store, repo, config, replan_id, lambda: replan_choice(config), reason, places, report)
+    return report
+
+
 def start_features(store, repo: Path, config, driver: Path, rows: list[dict], places: Places) -> StartReport:
     """FR-71, FR-72: every ready feature in `sdd status` order, each started or listed with the reason."""
     report = StartReport()
     record, names_nothing = delegation(repo, driver)
     for row in rows:
-        if row["status"] != "ready":
+        if row["status"] != "ready" or row["id"].startswith(REPLAN_PREFIX):   # replanning went first
             continue
-        feature_id = row["id"]
-        reason = refusal(store, row, config, record, names_nothing) or places.why_full()
-        if reason:
-            report.not_started.append(f"{feature_id}: not started: {reason}")
-            continue
-        try:
-            started, line = start_one(store, repo, config, feature_id, choose_action(row, config))
-        except ActionRefused as refused:
-            started, line = False, f"{feature_id}: not started: {refused}"
-        if started:
-            places.take()
-        (report.started if started else report.not_started).append(line)
+        reason = refusal(store, row, config, record, names_nothing)
+        try_start(store, repo, config, row["id"], lambda: choose_action(row, config), reason, places, report)
     return report
+
+
+def try_start(store, repo: Path, config, run_for: str, choose, reason: str | None, places: Places,
+              report: StartReport) -> None:
+    """Start `run_for` if there is no `reason` not to and a place is free, or add why not to the report.
+    `choose()` gives the run's action; it may refuse (ActionRefused), which the report says too."""
+    reason = reason or places.why_full()
+    if reason:
+        report.not_started.append(f"{run_for}: not started: {reason}")
+        return
+    try:
+        started, line = start_one(store, repo, config, run_for, choose())
+    except ActionRefused as refused:
+        started, line = False, f"{run_for}: not started: {refused}"
+    if started:
+        places.take()
+    (report.started if started else report.not_started).append(line)
 
 
 def refusal(store, row: dict, config, record: dict, names_nothing: str | None) -> str | None:
