@@ -239,7 +239,7 @@ The owner asked on 18 Dec 2026 for a next phase that takes an intent file to pul
 The owner approved the spec (G2) and the plan (G3) on 18 Dec 2026. Each task is built tests first: the test must fail before the code makes it pass. Packages P0 to P10 are `plan.md` section 19.2.
 
 **Before building (phase 6 draft, section 6):**
-- T057, T058 and T062 close, or the owner waives them.
+- T057, T058 and T062 close, or the owner waives them. **The owner chose to wait for them (18 Dec 2026: "Wait for them").**
 - T047 and T080 close before automatic starts are turned on for this repository.
 - T036 and T072 close before the owner's end-to-end run (T134).
 
@@ -250,7 +250,7 @@ The owner approved the spec (G2) and the plan (G3) on 18 Dec 2026. Each task is 
 
 - [x] T112 [SC-11] Write phase 6's tasks after the owner's G3. — `docs/tasks.md` — verified by: the owner's review (G4)
 - [ ] T113 [SC-11] P0: a `bucket_prefix` setting in `sdd-cloud.yaml`. The laptop and every job open the store under it, and the dispatcher passes it in each execution's overrides. Empty by default, so this repository is unchanged. — `sdd_cloud/config.py`, `sdd_cloud/backends/__init__.py`, `sdd_cloud/dispatch.py`, `job/entrypoint.py` — verified by: tests (a run under a prefix writes only under it; with no prefix, every key is as today)
-- [ ] T114 [FR-70] P1: `sync-base` also uploads the laptop's driver state as `state/<commit>.tar.gz`, then `state/latest.json`, written last. — `sdd_cloud/nightly.py`, `sdd_cloud/layout.py`, new `sdd_cloud/state_of_record.py` — verified by: tests (the snapshot round trip; nothing is named latest before its archive exists)
+- [ ] T114 [FR-70] P1: `sync-base` also uploads the laptop's driver state as `state/<commit>.tar.gz`, then `state/latest.json`, written last. It also fixes a fault found on 18 Dec 2026: today `base/latest.json` is updated only when the base's bundle is new. So after a probe's run on the shared bucket, the nightly tests the probe's base until the real base moves on. After this task, `latest.json` always names the base just synced. — `sdd_cloud/nightly.py`, `sdd_cloud/layout.py`, new `sdd_cloud/state_of_record.py` — verified by: tests (the snapshot round trip; nothing is named latest before its archive exists)
 - [ ] T115 [FR-70] P1: `cloud_status()` rebuilds the base from its bundle, unpacks the snapshot, lays the newest outputs of every held feature over it, and runs the driver's `status --json`. It refuses a snapshot whose commit is not the base's. — `sdd_cloud/state_of_record.py` — verified by: tests (on the sample repository it gives the laptop's own `sdd status`; a stale snapshot is refused with the command to run)
 - [ ] T116 [FR-72, SC-05] P2: before any other step, every sdd-cloud command on the laptop copies each bucket lease it lacks into `.sdd/cloud/leases/`, so the driver shows the feature as `cloud`. — `sdd_cloud/cli.py`, `sdd_cloud/lease_commands.py` — verified by: tests (a cloud-started feature shows `cloud` in `sdd status`; `sdd start` refuses it)
 - [ ] T117 [FR-71, SC-14] P3: the `auto_start` setting reaches the dispatcher in its settings object. When it is enabled and a slot is free, each pass queues one `start` entry for the coordinator job. Off by default. — `sdd_cloud/config.py`, `sdd_cloud/dispatch.py`, `sdd_cloud/cli.py` — verified by: tests (off: nothing queued; on: one entry per pass, none with no free slot)
