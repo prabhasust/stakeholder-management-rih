@@ -1,29 +1,46 @@
 # Independent review: tasks gate
 
-Pass: 1
-Blocking findings: 4
+Pass: 2
+Blocking findings: 0
 
-Reviewed `tasks.md` (111 tasks, H1 to H6) and `analysis.md` against E05 and `prompts/author-self-check.md` (Tasks and analyze). G3 check: **Observed** `GATE CHECK PASSED` (I did not run G4). I rechecked the analysis report's main claims myself and they hold: `19ea4778f` is not an ancestor of HEAD (**Observed**; it is on `chore/sdd-factory-setup`), the G3 notes carry the quoted instructions (**Observed**), and `test-strategy.md` has no rows for the nine ids named in I2 (**Observed** for T-HARNESS-01, T-CALL-01 and T-NAV-01; the rest taken from the analysis).
+Reviewed `tasks.md` (113 tasks, 8 human actions), `analysis.md`, `test-strategy.md`, `architecture/change-requests.md` and `review/impact.md` against the Pass 1 review, `review/tasks-feedback-1.md`, E05 and `prompts/author-self-check.md` (Tasks and analyze). I did not run the G4 check. **Observed**: `check_gate.py --feature 045 --gate G3` gives `GATE CHECK PASSED`. **Observed**: `check_traceability.py --feature 045 --stage tasks` gives `TRACEABILITY PASSED` (no requirement without a task, no task without trace ids, no id missing from the spec). **Observed**: `19ea4778` is now an ancestor of HEAD, the Catalogue SYS-006 `acts_as` carries "the policy watch read", and `DEC-F045-P03-CON16` is in `DECISIONS.md`.
+
+## Earlier findings
+
+| Finding | Status | Where |
+|---|---|---|
+| I1 job refusal entry lacks who and when | Fixed | T083 and `test-strategy.md` T-SRC-01 require the service identity and the time, and fail a line without them. T103 now ends "no payload, receipt id or grant". |
+| G1 base not merged; registered path unproved | Fixed | H1 is done and cites 19ea4778f and 7c91569d4a. T002(c) checks it. T046, T094 and T098 prove the registered path through `startSystem()`. "Not registered" is a fixture-only negative case (`tests/fixtures/policy-watch/catalogue-without-watch-read.yaml`). |
+| G2 no task closes the privacy conditions | Fixed | T112 fills `privacy-assessment.md` §6 from DEC-F045-P03-CON16, marks P6 and P8 met in `plan.md`, records L6 closed, and lists both files for re-approval. It has a check (no blank Decision cell, `grep` finds both files). |
+| G3 no task for the Spectral fixes | Fixed | T113 under CR-F045-13 (added to `change-requests.md`) is the one named exception to the `contracts/` freeze, in Rules line 22. It re-runs T-CTR-01 and lists the contract for re-approval, and H4 and H6 cover the person's part. |
+| G4 FR-014 change-history audit untested; T039 misreadable | Fixed | T039 now says "0 entries to the F-006 access log" and checks one `watchItemStored` change-history entry per stored item (T-HIST-01). |
+| G5 schedule not tested | Fixed | T-SCHED-01 in T039 covers 2 days against 1 day, and a missing setting. |
+| I2 nine test ids without rows | Fixed | All nine rows are in `test-strategy.md` (T-CTR-02, T-CALL-01, T-SET-01, T-PROB-01, T-HARNESS-01, T-NAV-01, T-SLOT-01, T-RCP-UNIT-01, T-KBD-01). |
+| I3 spec narrowing unrecorded | Fixed | SCR-F045-01 is in `review/impact.md` and H8 asks the spec approver to re-approve. |
+| L1 to L5, coverage row | Fixed | The six ids not in `spec.md` were dropped from task tags, and the traceability script now passes. T013 is tagged FR-001. T058 has the 14-call budget. T041 covers T-LIST-07. T028, T102 and T104 carry "passes when written; say so" wording. The group counts add to 113 (**Observed** by summing the table). |
+| Metrics inconsistency | Fixed | The analysis counts first-pass findings and records them as addressed. |
 
 ## Blocking
-- `tasks.md` T083, T103; `test-strategy.md` T-SRC-01 (analysis I1): The G3 ruling says the job's refusal entry "carries who (the service identity), when and what". T083 and T-SRC-01 check only target, operation, outcome and reason, and T103 says "target, operation, outcome and reason **only**". An implementation could drop who and when and still pass, which breaks FR-014 and US4-5 as the approver ruled. Fix: add the service identity and the time to the T083 checks and the T-SRC-01 row, and reword T103 to "no payload, receipt id or grant".
-- `tasks.md` H1, T002(c), T046, T094, T098 (analysis G1): H1 still treats OI-F045-SVC as open, but G3 records it as approved in commit `19ea4778f`, which this branch does not contain (the catalogue here has no "policy watch" text). No task or action brings that base in. Left as written, the started system leaves the job unregistered. T094 and T098 could then pass on the "not registered" path alone, and FR-016, FR-017 and SC-006 would not be shown end to end. Fix: add a human action or first task to merge the base, change H1 to "approved at G3, commit 19ea4778f", and make T046, T094 and T098 prove the registered path through `startSystem()`, keeping "not registered" as a negative case with a test fixture.
-- `tasks.md` (no task; analysis G2): The G3 notes tell the next stage to fill in `privacy-assessment.md` §6 from the product owner's answers (DEC-F045-P03-CON16) and to mark the G3 conditions P6 and P8 as met. No task does it (**Observed**: no mention of `privacy-assessment` or `DEC-F045-P03` in `tasks.md`). Threat L6 (REG-004 / DC-09) then has no recorded closure. Fix: add a task after the base merge that does this and lists both files under "Plan documents updated" for re-approval.
-- `tasks.md` Rules line 20, T109, H4 (analysis G3): The G3 ruling says "The tasks stage adds a task for [the Spectral lint's] fixes". None exists, and the rules forbid editing `contracts/`, so a lint fix has no path at all. Fix: add a task after H4 that applies the Spectral findings to `policy-watch-bff.openapi.yaml` under a named change request and re-runs T-CTR-01. List the contract for G3 re-approval, and say in the rules that this task is the one exception.
+None. Approving the work as it stands builds what the G3 rulings and the spec ask for.
 
 ## Worth fixing
-- Analysis G4: FR-014 requires an audit of each watch item stored (who = service identity). `data-model.md` §7 meets it through the store's change history, but no test checks it. T039 asserts "0 access-log entries by the job", which is easy to misread. Add a check of one `watchItemStored` change-history entry per stored or updated item to T036 or T039, and make the T039 wording about access-log writes.
-- Analysis G5: nothing tests that the schedule follows `policyWatch.readIntervalDays` (2 days runs after 2 days and not after 1). T013 tests the definition only.
-- Analysis I2: the Format line says the test-strategy row is the pass condition, but nine test ids have no row. Add the rows or say the task text is the pass condition.
-- Analysis I3: the narrowing of FR-010 and US3-1 by DEC-F045-07 and -08 (the cap on CON-16 calls, the receipt id shown only to Q4 roles) should be recorded in `G4.yaml` or raised as a spec change request, because the spec outranks the plan (A4 rule 1).
-- Analysis L1 to L5: mistyped ids that the traceability script cannot see (`SYN SEED-02`, `NFR PERF-10`, `NFR UX-01`, `BRU-010`); T013 tagged FR-003 instead of FR-001; the FR-011 coverage row lists T106; T058 omits the 14-call lost-race budget; no test for a consultation already closed when first read; T028, T102 and T104 lack the "passes when written; say so in the notes" wording that T003 has.
-- The coverage table (line 288) lists T106 as a build task for FR-011, which is wrong, as in L2.
-- The report's metrics say 4 high findings but `Critical Issues Count: 0`. This is consistent with the analysis protocol, but I rate the high findings I1, G1, G2 and G3 as blocking for the reasons above. The approver should read them as such.
+- `analysis.md` Metrics still says "Ambiguity count: 1" for the FR-014 audit item that T039 now settles. Update it to 0, or note it as resolved.
+- `tasks.md` Coverage, FR-011 row: it lists T077 as a build task, but T077 is tagged FR-010 and FR-014 only. Add FR-011 to T077's tags, or write "none" with the T074 note.
+- `tasks.md` T039 carries four test ids and three test files in one task. It is large for "one task per commit". Consider splitting at the build stage, or tell the implementer to commit it per file.
+- `test-strategy.md` T-KBD-01 cites NFR-UX-01, which the task tags dropped because `spec.md` does not have it. Cite FR-015 or NFR-UX-04 there so the test and task ids agree.
+- T112 sits in Phase 1 and T113 in Phase 10 out of number order. The Format line and Dependencies explain it, so this is fine, but the implementer must follow list order, not numeric order.
+
+## Assumed defaults for the approver
+| Item | Default |
+|---|---|
+| Task size (113 against 40) | A product owner decision held by the coordinator (H7). No build starts before it. Tasks are grouped by story so a split can be named. |
+| SCR-F045-01 (CON-16 call cap, receipt id shown to Q4 roles only) | Restrictive choice, raised for spec re-approval at G4 (H8). |
+| T113 waits for H4 (Spectral findings) | If H4 has not happened, T113 stays open and goes in the G5 pack. |
 
 ## Checked and found sound
-- Tests come first: each build task names the test task it satisfies, and the order of test then build holds in every phase. The places where a test passes when written (T003, T017, T028) are flagged or provable by planted cases.
-- Each test task says what a caller observes (a response, a refusal, a logged entry). Refusal cases are paired with grants for the access rules (T006, T021, T053, T056, T096).
-- Zero-count guard on answer-key cases is a rule for every test (line 18). Synthetic data only is stated (line 15). Credentials in tests are fakes.
-- No task writes a human-owned file. The `answer-key` isolation rule, the `contracts/` freeze and the CI-workflow rule are stated. Ids with no build task are listed with their carriers, and T110 covers the sandbox hand-off.
-- Traceability: **Observed** by the analysis (`TRACEABILITY PASSED`), and the coverage table covers every FR and NFR. The analysis report has one critical count, in one place.
-- No new package or external service. Changes needing a change request cite CR-F045-nn.
+- Tests come first in every phase, and each build task names the test task it satisfies. Refusals are paired with grants. Test tasks say what a caller observes.
+- No task writes a human-owned file. The `contracts/` exception is named and bounded: additive, no change to any operation id, path, status code or property name.
+- The answer-key isolation rule, the zero-count guard, synthetic-data-only and the fake-credential rule are stated.
+- No new package, service, Graph scope or region. Changes needing a change request cite CR-F045-nn.
+- Every id with no build task is listed with its carrier, and T110 covers the sandbox hand-off.
+- Stale G3 for `test-strategy.md`, `change-requests.md`, `privacy-assessment.md`, `plan.md` and the contract is expected and listed for re-approval (H6).

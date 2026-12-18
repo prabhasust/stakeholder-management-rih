@@ -32,3 +32,18 @@ Still only the spec stage exists; nothing to invalidate. For the plan stage:
 - The spelling `receiptConsultationTitle` was already right in the contract and CR-F045-03; `data-model.md` section 5 now matches.
 - The G3 pack's hashes, decisions and "Needs input" list are updated to the files as left.
 - Open for people, not decided here: OI-F045-SVC (final Catalogue text in `change-requests.md`), P-03 and DEC-F045-03.
+
+## Impact of tasks feedback 1
+
+Edited: `tasks.md` (now 113 tasks, T112 and T113 added), `test-strategy.md` (rows T-HIST-01, T-SCHED-01, T-LIST-07 and the nine rows T-CTR-02, T-CALL-01, T-SET-01, T-PROB-01, T-HARNESS-01, T-NAV-01, T-SLOT-01, T-RCP-UNIT-01, T-KBD-01; T-SRC-01, T-SVC-01 and T-SPEED-02 reworded), `architecture/change-requests.md` (CR-F045-13 added; OI-F045-SVC marked done), `analysis.md` (re-checked, counts updated). The base is merged (19ea4778f, at 7c91569d4a): the Catalogue lists the watch read and DEC-F045-P03-CON16 exists.
+
+Plan documents that now differ from their G3 approval, for re-approval at the code gate: `test-strategy.md`, `architecture/change-requests.md`. T112 will also change `privacy-assessment.md` and `plan.md`, and T113 `contracts/policy-watch-bff.openapi.yaml`, when built.
+
+### SCR-F045-01: spec change request, for the G4 pack (spec re-approval)
+
+`spec.md` is not edited here. DEC-F045-07 and DEC-F045-08 (plan, G3) narrow two spec statements, and the spec outranks the plan (A4 rule 1):
+
+- FR-010 and US3-1 say a receipt status is refreshed each time a user opens it, or the list row that shows it. Under DEC-F045-07 a list request makes at most 10 CON-16 calls; receipts past the cap show their stored status and stored time as `not_checked`.
+- FR-010 and US3-1 show the receipt identifier. Under DEC-F045-08 it is shown to Q4 roles only.
+
+Both only restrict, so this is the restrictive choice. The approver re-approves the spec text, or confirms the plan wording stands, at G4 (human action H8 in `tasks.md`).

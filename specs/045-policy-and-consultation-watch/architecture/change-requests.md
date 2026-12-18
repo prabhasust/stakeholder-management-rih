@@ -17,6 +17,7 @@ files at G3. Items marked **human-owned** are drafts for their owners; F-045 doe
 | CR-F045-10 | F-003 / F-048 (`data/synthetic/`) | Generator modules `policy-watch-plan.ts`, `policy-watch-items.ts`, `policy-watch-answer-key.ts`, templates, seed routing for new SYS-006 records and new `72`/`73`/`74` items; pack minor version; all seeds re-derived | FR-018 to FR-022 | — |
 | CR-F045-11 | F-043 (`mocks/ring-fence-probe/door-registry.ts`), F-006 (`tests/security/ring-fencing-surfaces.ts`) | `RECORD_DOORS` gains `policy-watch-list`, `policy-watch-item`, `policy-watch-linked`; `builtBy` union gains `"F-045"`; `POLICY_WATCH_SURFACES` rows | FR-005, FR-016 | — |
 | CR-F045-12 | F-013 (`scripts/local-system/served-contracts.ts`, `system-definition.ts`), F-012 (`scripts/start-background-simulated.ts`) | Serve `policy-watch-bff.openapi.yaml`; register `policy-watch-read` with the background service and the `tick` triggers | FR-016; P10 | — |
+| CR-F045-13 | F-045 (`contracts/policy-watch-bff.openapi.yaml`) | Apply the findings of the Spectral lint run by a person (H4) to the contract. Additive or wording only: no operation id, path, status code or property name changes. Done by task T113; the contract is listed for G3 re-approval at the code gate | FR-016; DEC-F045-16 (tasks gate feedback 1, finding 4) | — |
 
 ## Requests to owners of human-owned files (drafts; not applied by F-045)
 
@@ -27,8 +28,8 @@ publishing organisation, title, dates, status, source address) and its read posi
 store keeps for those writes. A source not on the approved list is refused before any call and logged only in the
 job's operational log. It does not read or write receipts, receipt identifiers, people, issues, links or any other
 hub record, and does not call CON-16 (NFR-SEC-A11)".
-This is the final text (plan feedback 1, ruling 1); the product owner records it in the Catalogue as written. The plan
-gate does not pass while this is open (spec, OI-F045-SVC).
+This is the final text (plan feedback 1, ruling 1). **Done**: recorded in the Catalogue on the base at commit 19ea4778f
+and merged into this branch at 7c91569d4a; DEC-F045-P03-CON16 is in `governance/decisions/DECISIONS.md`.
 
 **OI-02 — Catalogue SYS-023 `purpose`, SIM v1.5 §3.2 CON-16 row, `features.yml` F-045 description** (Catalogue owner;
 product owner). Proposed reading for the texts: CON-16 "reads the receipt and status of a submission and the

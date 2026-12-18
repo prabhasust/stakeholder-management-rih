@@ -26,6 +26,10 @@ Findings are marked **Observed** (checked in this session) or **Inferred** (reas
 
 No other findings. Duplication: none found. No placeholders (TODO, ???, `<placeholder>`) were found in the three artefacts.
 
+## Resolution after tasks feedback 1 (re-checked against the edited `tasks.md`)
+
+All 13 findings are addressed in `tasks.md`, `test-strategy.md` and `architecture/change-requests.md`; none remains open as a task gap. I1: T083, T103 and T-SRC-01 now require the service identity and the time. G1: base merged at 7c91569d4a (Catalogue lists the watch read; **Observed** `git merge-base --is-ancestor 19ea4778 HEAD`); H1 done; T046, T094 and T098 prove the registered path through `startSystem()`, with "not registered" as a fixture negative case. G2: T112. G3: T113 and CR-F045-13, the one exception to the contracts freeze. G4: T039 (T-HIST-01). G5: T039 (T-SCHED-01). I2: nine rows added to `test-strategy.md`. I3: raised as SCR-F045-01 in `review/impact.md` and as H8, for spec re-approval at G4. L1 to L5: ids (spelled correctly, then the six that are not in `spec.md`, NFR-PERF-02, NFR-PERF-10, NFR-UX-01, NFR-UX-05, SYN-SEED-02 and SYN-SEED-03, were dropped from the task tags so that `check_traceability.py --feature 045 --stage tasks` reports **Observed** `TRACEABILITY PASSED`), T013 tag, FR-011 row, T058 (14), T041 (T-LIST-07), T028, T102 and T104 wording corrected. The 113-task size is held by the coordinator (H7); the tasks are grouped by story in `tasks.md`.
+
 ## Coverage summary
 
 The table is built from tasks.md "Coverage" and the success-criteria mapping. **Observed**: `check_traceability.py --feature 045 --stage tasks` reports `TRACEABILITY PASSED`, "Requirements without tasks: none", "Tasks without trace IDs: none" and "IDs in tasks not in spec: none".
@@ -75,11 +79,11 @@ Requirements without a task: **none**.
 ## Metrics
 
 - Total requirements: 33 (FR-001 to FR-022, NFR-001 to NFR-003, SC-001 to SC-008; SC-008 is an outcome measure carried by a person)
-- Total tasks: 111 (T001 to T111), plus 6 human actions (H1 to H6)
+- Total tasks: 113 (T001 to T113), plus 8 human actions (H1 to H8)
 - Coverage: 100 % of FR and NFR (25 of 25), and 7 of 7 buildable SC
 - Ambiguity count: 1 (FR-014 "watch item stored" audit vs "0 access-log entries", G4)
 - Duplication count: 0
-- High: 4 (I1, G1, G2, G3) · Medium: 4 (G4, G5, I2, I3) · Low: 5 (L1 to L5)
+- Findings raised in the first pass: High 4 (I1, G1, G2, G3) · Medium 4 (G4, G5, I2, I3) · Low 5 (L1 to L5); all addressed (see "Resolution")
 - Critical Issues Count: 0
 
 ## Next actions
@@ -96,8 +100,8 @@ Would you like concrete remediation edits for the top 8 issues (I1, G1, G2, G3, 
 |---|---|---|
 | `specs/045-policy-and-consultation-watch/spec.md` | G2 approved | `1daa23bb656d` |
 | `specs/045-policy-and-consultation-watch/plan.md` | G3 approved | `b7f84ba00559` |
-| `specs/045-policy-and-consultation-watch/tasks.md` | Draft for G4 (untracked) | `55a99c33556a` |
-| `specs/045-policy-and-consultation-watch/test-strategy.md` | G3 pack | `a2716db32f3f` |
+| `specs/045-policy-and-consultation-watch/tasks.md` | Draft for G4, after feedback 1 | `82f2c66d022a` |
+| `specs/045-policy-and-consultation-watch/test-strategy.md` | G3 pack, rows added at tasks feedback 1 | `e12da25ec389` |
 | `specs/045-policy-and-consultation-watch/data-model.md` | G3 approved | `71eeeff73faa` |
 | `specs/045-policy-and-consultation-watch/threat-model.md` | G3 approved | `63cf83cdb38d` |
 | `specs/045-policy-and-consultation-watch/nfr-verification-plan.md` | G3 pack | `3a8a491ad4bc` |
