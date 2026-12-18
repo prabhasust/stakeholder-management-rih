@@ -16,7 +16,7 @@ REQUIRED_KEYS = ("base_branch", "driver", "manifest", "region", "driver_inputs",
                  "worktree_ignored_keep", "stage_classes")
 OPTIONAL_KEYS = ("snapshot_exclude", "timeouts", "slots", "records", "nightly", "coordination",
                  "image_extra_tools", "laptop_only", "gate_suite", "merge_step", "train", "bucket_prefix",
-                 "auto_start")
+                 "auto_start", "retry")
 
 # Defaults from plan section 3 (PROPOSAL values the owner accepted under spec Q11).
 DEFAULT_TIMEOUTS = {"heavy": "24h", "light": "6h"}
@@ -30,6 +30,10 @@ BUCKET_PREFIX_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 # Phase 6, FR-71: automatic starts, off by default. max_running caps how many features the starter keeps
 # running; it has no default, so turning automatic starts on always says how many.
 DEFAULT_AUTO_START = {"enabled": False, "waves": [], "max_running": None}
+
+# Phase 6, FR-73: retries, off by default. `failed` is how many times a failed step is sent again (at
+# most once); `usage_limit` says whether a run stopped by a usage limit is sent again once it resets.
+DEFAULT_RETRY = {"failed": 0, "usage_limit": False}
 
 # Spec NFR-05: every resource is in an Australian region.
 AUSTRALIAN_REGION_PREFIX = "australia-"
@@ -85,6 +89,7 @@ class CloudConfig:
     train: dict | None = None
     bucket_prefix: str = ""   # empty: the bucket's own keys, as before phase 6
     auto_start: dict | None = None   # read_auto_start fills it; None only in a CloudConfig built by hand
+    retry: dict | None = None        # read_retry fills it; None only in a CloudConfig built by hand
 
 
 def load_config(path: Path) -> CloudConfig:
@@ -120,6 +125,7 @@ def load_config(path: Path) -> CloudConfig:
         train=read_train(raw.get("train")),
         bucket_prefix=read_bucket_prefix(raw.get("bucket_prefix")),
         auto_start=read_auto_start(raw.get("auto_start")),
+        retry=read_retry(raw.get("retry")),
     )
 
 
@@ -160,6 +166,21 @@ def read_auto_start(settings) -> dict:
     if merged["enabled"] and (not isinstance(cap, int) or isinstance(cap, bool) or cap < 1):
         raise ConfigError("auto_start.max_running must be 1 or more when automatic starts are on: it caps "
                           "how many features the cloud keeps running by itself (spec SC-14).")
+    return merged
+
+
+def read_retry(settings) -> dict:
+    """Phase 6, FR-73: `retry: {failed, usage_limit}`, checked, with the defaults (off)."""
+    if settings is None:
+        return dict(DEFAULT_RETRY)
+    if not isinstance(settings, dict) or set(settings) - set(DEFAULT_RETRY):
+        raise ConfigError("retry takes only failed and usage_limit, for example {failed: 1, usage_limit: true}.")
+    merged = {**DEFAULT_RETRY, **settings}
+    # type() rather than isinstance(): YAML gives true as a bool and 1.0 as a float, and both equal 1.
+    if type(merged["failed"]) is not int or merged["failed"] not in (0, 1):
+        raise ConfigError("retry.failed is 0 or 1: a failed step is sent again at most once (spec FR-73).")
+    if not isinstance(merged["usage_limit"], bool):
+        raise ConfigError("retry.usage_limit is true or false.")
     return merged
 
 

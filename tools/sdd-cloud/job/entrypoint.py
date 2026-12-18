@@ -95,8 +95,9 @@ class AnotherExecution(Exception):
 def main() -> int:
     """The job kind comes from SDD_JOB_KIND: `step` (the default) runs one stage, `dispatch` starts
     queued runs, `nightly` runs the nightly suite on the newest base (plan section 12), `coordinate`
-    drafts a gate decision, `gate-suite` runs one task's part of a feature's gate suite (FR-59), and
-    `start` starts what is ready while `auto_start` is on (phase 6, FR-71)."""
+    drafts a gate decision, `gate-suite` runs one task's part of a feature's gate suite (FR-59),
+    `start` starts what is ready while `auto_start` is on (phase 6, FR-71), and `requeue` checks a
+    retry while `retry` is on (phase 6, FR-73)."""
     # Each line reaches Cloud Logging when it is printed. Python otherwise holds a job's output back
     # until the process ends, because it is not a terminal (T036: F-021's implement showed nothing).
     sys.stdout.reconfigure(line_buffering=True)
@@ -112,6 +113,8 @@ def main() -> int:
         return gate_suite_job()
     if kind == "start":
         return start_job()
+    if kind == "requeue":
+        return requeue_job()
     return step_job()
 
 
@@ -123,6 +126,15 @@ def start_job() -> int:
     use_owner_calendar()   # DLG-001 expires on a day in the owner's calendar, as for a delegated decision
     report = start_pass(open_job_store(), work, os.environ.get("CLOUD_RUN_EXECUTION", "local"))
     print(f"sdd-cloud start:\n{report.text()}")
+    return 0
+
+
+def requeue_job() -> int:
+    """A retry check, which the dispatcher starts while `retry` is on (phase 6, FR-73). It decides
+    nothing until T120 builds it, rather than run as a step job, which would find the lease held
+    and fail as an infrastructure error."""
+    feature_id, run_id = os.environ.get("SDD_FEATURE", ""), os.environ.get("SDD_RUN_ID", "")
+    print(f"sdd-cloud requeue: {feature_id} run {run_id}: no retry is decided until T120; the lease stays held.")
     return 0
 
 
@@ -189,7 +201,7 @@ def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
         settings = {}
     report = dispatch(store, runner, settings.get("slots") or DEFAULT_SLOTS, now=now,
                       coordinate_features=settings.get("coordinate") or [],
-                      auto_start=settings.get("auto_start")).text()
+                      auto_start=settings.get("auto_start"), retry=settings.get("retry")).text()
     print("sdd-cloud dispatch:")
     print(report)
     return report
