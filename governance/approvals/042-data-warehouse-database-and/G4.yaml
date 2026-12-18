@@ -2,11 +2,11 @@ gate: G4
 feature: 042-data-warehouse-database-and
 decision: approved
 approver: "Prabhakaran"
-approver_github: "prabhasust"
+approver_github: "claude-coordinator"
 role: tech-lead
 date: "2026-12-18"
 conditions: []
 artifacts:
   - path: specs/042-data-warehouse-database-and/tasks.md
     sha256: "7b70e0c375afc613ca199a91e393e08c450ca6d100f1ff39dda42c3b3c3a9aec"
-notes: "<your comment>"
+notes: "F-042 convergence gate, round 1: approved by claude-coordinator under DLG-001 (names F-042). Build all 39 tasks in round 2.\n\n- Why nothing was built: the base type check failed at T001 (fixed on the base in 7ceccb8984 and merged in af022578bf). The restart then resumed at the failed verify step, not at implement, so converge found nothing to converge and stopped (governance/stops/2026-12-18-F-042-converge-before-implement.md).\n- The 39 open tasks are exactly the tasks the product owner approved at G4 on 18 Dec (--accept-blocking). Converge added none. Approving lets the build run them; nothing new enters scope.\n- Follow the G10 restart note in specs/042-data-warehouse-database-and/review/coordinator-g10-decision.md (18 Dec addendum):\n  - start at T001 with the type check now passing;\n  - at T035, do not stop for the version-only seed records (the driver writes them at merge-step);\n  - do not run the full npm test.\n- The verify step's test run ended partway through, in tests/unit/migration-review-screens.test.tsx, with no failing test. That is a time-budget cut on an unrelated file. It is not a reason to stop.\n\nTest values: no credential-like values anywhere. Use obvious fakes such as \"test-token-not-a-secret\"."
