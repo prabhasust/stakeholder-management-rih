@@ -1,0 +1,9 @@
+generationId: GEN-009-R25
+outcome: approved
+seedSha256: 26a3103e43691c4c8a744989ed58bedc623138d316ded207b4f6d15aa337661f
+feature: 009-joiners-movers-and-leavers
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the synthetic directory change records (FR-019, FR-020), under WVR-001"
+date: "2026-12-18"
+checked: "<what you checked>"
