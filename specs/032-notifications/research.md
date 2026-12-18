@@ -152,7 +152,9 @@ state the accepted window with a test".
 - **Decision**: rows read newest first as the caller (party-only), each record then read as the caller with F-006's read
   sequence; unreadable rows are dropped. Retention window `notification.listRetentionDays` **Proposal** 30 days (the
   F-035 feed window, reused); count reads at most 200 unread rows (`notification.countReadLimit`), showing "200+" above
-  it. The compliance owner confirms retention (P-01). The capture summary reuses F-018's `countNewItems(reader)`
+  it. The window only hides entries from the list; nothing is deleted (a deletion job
+  would be a no-user service use the catalogue does not list). The compliance owner decides the store retention
+  period (OI-F032-RETENTION, before sandbox). The capture summary reuses F-018's `countNewItems(reader)`
   (`services/bff/src/capture/inbox-list.ts:59-78`, **Observed**), as the caller.
 
 ## R-13 Wording (DEC-F032-12)

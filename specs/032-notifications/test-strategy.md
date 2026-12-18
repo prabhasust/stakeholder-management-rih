@@ -23,6 +23,10 @@ Playwright `tests/e2e`. Faults are set with the Teams mock's fault switch (F-002
 | T-RULE-02 | FR-010 | unit | `teamsAllowedFor`: restricted → no; ring-fenced scope → no; unreadable setting → no; else yes | any |
 | T-RULE-03 | FR-008, FR-043 | unit | event keys per data-model §4; row id = UUID v5(eventKey:recipient); same inputs, same id | any |
 | T-RULE-04 | FR-015, FR-016 | unit | F-034 values `teams`, `teams-and-email` → on; others → off; risk-escalated always on | any |
+| T-RULE-06 | FR-009, FR-010, RS-45 | security | a signed-in user creates a row for a `record` they may not open, or naming a `recipient` the record does not name (owner, informed, consulted) or who is not a hub user | each refused; store holds 0 new rows; a row for a readable record and a named recipient is accepted |
+| T-RULE-07 | FR-010, RS-45 | security | a signed-in user supplies `teamsAllowed`; and creates a valid row on a restricted record and on a ring-fenced scope | supplied value refused; stored rows are `no`; a general record stores `yes`, worked out by the hub |
+| T-RULE-08 | RS-45 | security | a signed-in user creates a row with `raisedBy` of someone else | refused; 0 rows |
+| T-RULE-09 | RS-45, OI-F032-RETENTION | security | delete a row as a user, an administrator and the job identity; list a row older than 30 days | each delete refused; the old row is hidden from the list but still in the store |
 | T-RULE-05 | FR-013 | unit | wording of placeholders only accepted; free text refused naming `value` | free text saved |
 | T-REM-01 … T-REM-08 | Story 1 sc. 1–8; FR-002 | system | per answer-key commitment and step: recipients, one row, one Teams message with "Commitment reminder" only; Done/Cancelled none; rerun once; ≤ 5 min; no made-up step; re-planned steps; no title read above general | any count or content difference |
 | T-REM-09, T-REM-10 | Story 1 sc. 9, 10 | system | consulted user as informed user; a consulted user who may not open gets nothing. **Expected-blocked** until OI-F032-CONSULTED: written and run, marked expected-blocked, **not counted as pass** | — |
@@ -37,6 +41,7 @@ Playwright `tests/e2e`. Faults are set with the Teams mock's fault switch (F-002
 | T-KEY-01 … T-KEY-04 | Story 9 | contract | every seed item has an answer-key entry; plants name who may and may not see; fixtures name the error; key loaded by no mock or hub code | any |
 | T-MODE-01 … T-MODE-11 | Story 10 | integration | per scenario (sandbox by one setting; live refused; location not Australia or unrecorded refused; parity suite ready; one request id end to end; class filter; spec reviewed (E12); one contract and mapping; limiter holds back; TLS < 1.2 refused; enabled only in Australia) | any |
 | T-RACE-01 | G2 condition 3; FR-043 | integration | scope change before claim → 0 calls, `not-sent` `teams-not-allowed`; after claim → exactly 1 content-free message, row `sent`, `teamsAllowed` `no` | a call after refused claim; 2 messages |
+| T-HOOK-02 | FR-046, RS-48 | system | **Written by F-049** (hand-over, DEC-F032-17): when F-049 opens the scope-change route, a change through that route sets every pending row of the record to `teamsAllowed` `no` | route change leaves a row `yes` |
 | T-HOOK-01 | FR-046, RS-48 | system | through the started backend's `AccessControlledRecords.changeScopeAndSensitivity` (`services/bff/src/access/access-scope-change.ts`): every pending row of the record and its children → `teamsAllowed` `no`, new scope and sensitivity; sent rows unchanged. The HTTP route is F-049's | any pending row left `yes` |
 | T-START-01 | P10 | system | `npm run start:local` / `startSystem()` serves the Teams mock on 3455, the six notification operations and registers `notification-send` (listed-use check passes only with the catalogue wording) | unwired part |
 | T-PERF-01 | NFR-001 | system | single deliveries per kind within 5 minutes, from run history and row times | over 5 minutes |
@@ -76,7 +81,7 @@ Playwright `tests/e2e`. Faults are set with the Teams mock's fault switch (F-002
 | FR-007 | T-PERF-01, T-REM-05, T-CON-06 | FR-031 | T-MCK-02, T-MCK-14, T-MCK-15 |
 | FR-008 | T-REM-04, T-POS-03, T-CON-08, T-RULE-03 | FR-032 | T-MCK-01, T-MCK-16, T-SEC-01 |
 | FR-009 | T-RF-01, T-RF-06 | FR-033 | T-MCK-04 to T-MCK-07 |
-| FR-010 | T-RF-02, T-RF-08, T-RF-09, T-RF-12, T-RULE-02 | FR-034 | T-MCK-08 |
+| FR-010 | T-RF-02, T-RF-08, T-RF-09, T-RF-12, T-RULE-02, T-RULE-06, T-RULE-07 | FR-034 | T-MCK-08 |
 | FR-011 | T-RF-03, T-RF-04, T-RULE-01 | FR-035 | T-MCK-10 |
 | FR-012 | T-RF-05 | FR-036 | T-MCK-11 |
 | FR-013 | T-RF-11, T-RULE-05 | FR-037 | T-MCK-12 |

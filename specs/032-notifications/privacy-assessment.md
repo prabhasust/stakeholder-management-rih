@@ -45,14 +45,14 @@ recipients left out, never who.
   Correction means changing a choice; rows are events and are not edited.
 - **Notice (DC-11, NFR-PRV-06)**: the notice gains "the hub keeps the notifications sent to you, whether you read them,
   and your Teams choices".
-- **Retention**: list window `notification.listRetentionDays`, **Proposal** 30 days (P-01). Store retention of the rows
-  is for the compliance owner.
+- **Retention**: list window `notification.listRetentionDays`, **Proposal** 30 days (P-01). The window hides; it deletes
+  nothing. Store retention of the rows is for the compliance owner (OI-F032-RETENTION).
 
 ## 7. Open questions for the compliance owner
 
 | ID | Question | Recommended default |
 |---|---|---|
-| PA-01 | Store retention of `srih_notification` rows | Keep for the list window plus the held-aside period; delete after (to be built when decided) |
+| PA-01 (OI-F032-RETENTION) | Store retention period of `srih_notification` rows. Decided by the compliance owner, before sandbox | Until decided: hide entries from the list after 30 days and delete nothing (no deletion job is built; it would be a service use the catalogue does not list) |
 | PA-02 | May the recipient's directory id go to Teams (`general-personal`, SYS-003 lists `general`)? | Yes, as OI-02; the catalogue owner corrects SYS-003 |
 | PA-03 | Ring-fenced scopes for "in-hub only" | `["retail-facing"]` (OI-F032-RESTRICTED) |
 | PA-04 | REG-003 privacy by design applies? | Yes (spec candidate rows) |

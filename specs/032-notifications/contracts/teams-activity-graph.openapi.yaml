@@ -23,8 +23,8 @@ info:
     sensitivity badge, record link or other record fact.
 
     Identity: `notificationService` only, the hub's service identity for notifications (SIM v1.5 §3.2,
-    FR-018). The Graph permission is not in the permission register (OI-01) and SYS-003 `acts_as` does
-    not yet list this service use (OI-F032-SVC-TEAMS). No scope string is named in code while the
+    FR-018). The Graph permission is not in the permission register (OI-01) and SYS-003 `acts_as` lists
+    this service use (the notification job's send, F-032 FR-043; OI-F032-SVC-TEAMS closed). No scope string is named in code while the
     permission is not approved (DEC-F032-14). In simulated mode the token is a run-bound mock token and
     the connector sends the mock-only header `x-mock-token-kind: service` (F-008 convention); the mock
     refuses any other kind with 403 and any token it did not issue with 401. A real call never sends

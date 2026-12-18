@@ -23,7 +23,9 @@ are proved in sandbox mode by a person.
 | ID | Element | Threat | Control | Test | Pass | Fail |
 |---|---|---|---|---|---|---|
 | S-01 | E2 | A user reads another user's list by naming them | No door takes a user id except `recipient`, which must equal the caller; RS-46 party-only rows | T-LIST-03 | 403, nothing read, one security-log entry without content | any row of another user returned, or no log entry |
-| S-02 | E3, E4 | A user writes a notification row that claims someone else caused it | RS-45: create only with `raisedBy` = caller; the BFF sets it from the token | T-RULE-03, T-POS-01 | store refuses a row whose `raisedBy` is not the caller | row accepted |
+| S-02 | E3, E4 | A user writes a notification row that claims someone else caused it | RS-45: create only with `raisedBy` = caller; the BFF sets it from the token | T-RULE-03, T-RULE-08, T-POS-01 | store refuses a row whose `raisedBy` is not the caller | row accepted |
+| S-06 | E4 | A user creates a row directly in the store naming a `recipient` or `record` of their choice | RS-45: the caller may open `record` and `recipient` is a hub user the record names (owner, informed or consulted) | T-RULE-06 | store refuses a row whose `record` the caller may not open, or whose `recipient` the record does not name; nothing written | row accepted |
+| S-07 | E4 | A user creates a row with `teamsAllowed` `yes` on a restricted or ring-fenced record, to prompt Teams | RS-45: the hub works out `teamsAllowed` with `teamsAllowedFor` at creation; a supplied value is refused | T-RULE-07 | a row carrying `teamsAllowed` is refused; a valid row on a restricted record is stored `no` | any row stored `yes` for a restricted or ring-fenced record |
 | S-03 | E5 | The job reads business records with a service identity and filters afterwards (MS-18) | The job reads only `srih_notification` columns listed in RS-46, choices (RS-49) and the listed reminder read; the F-012 catalogue check refuses a service use not listed | T-CON-01, T-START-01 | job registered only with the listed words; a read of any other table by the job identity is refused | any business table read by the job |
 | S-04 | E6 | CON-04 sends as a user, or with a wider permission | Identity `service` only, one operation, no scope literal while OI-01 is open (DEC-F032-14) | T-CON-02, `check_graph_scopes.py` | capabilities list = send, health, capabilities | any other operation or a user identity |
 | S-05 | E7 | A real token accepted by the mock, or a mock token used on Teams | Mock accepts only its own run-bound tokens of kind `service` (TM-01) | T-MCK-15 | real-looking token → 401 | accepted |
@@ -55,7 +57,7 @@ are proved in sandbox mode by a person.
 | D-01 | List, count | Detectability: the count reveals a hidden record exists | Count over readable records only | T-RF-08, T-LIST-01 | count excludes hidden | includes hidden |
 | D-02 | Raise (causer reply) | The causer learns who could not be notified | Count only, never who | T-ESC-04 | number only | identity |
 | U-01 | Channel choices | Unawareness: users not told notifications and choices are kept | Notice and DSAR procedure updated (FR-047, DC-10, DC-11) | T-LIST-11 | procedure lists both tables; notice states it | missing |
-| C-01 | All flows | Non-compliance: retention unlimited | `notification.listRetentionDays` (Proposal 30) shown in the list; store retention by the compliance owner | T-LIST-01 | rows older than the window not shown | shown |
+| C-01 | All flows | Non-compliance: retention unlimited | `notification.listRetentionDays` (Proposal 30) hides older rows from the list; nothing is deleted (no deletion job: a no-user service use the catalogue does not list); store retention is OI-F032-RETENTION (compliance owner, before sandbox) | T-LIST-01, T-RULE-09 | rows older than the window not shown; the store has no delete path for any caller or job | shown, or any delete accepted |
 | Di-01 | Logs, run history | Disclosure: recipient ids in logs | Run history validator refuses ids; payload-free diagnostics | T-LOG-01 | 0 ids | any id |
 
 ## Residual risks for the security lead
@@ -63,7 +65,9 @@ are proved in sandbox mode by a person.
 - **RR-01** The accepted window of T-02 (one content-free message, at most 30,000 ms after a claim). Owner: security
   lead, accept or refuse before G5.
 - **RR-02** A user calling the store directly could make an event without its notification rows (as F-023's T-22).
-  The real store's rule is CR-F032-01's sandbox hand-off. Owner: security lead.
+  Closed for rows a user could create: RS-45 refuses a row unless `raisedBy` is the caller, the caller may open `record`
+  and `recipient` is a hub user the record names, and `teamsAllowed` is the hub's (S-06, S-07). What stays is the
+  missing-row case only. The real store's rule is CR-F032-01's sandbox hand-off. Owner: security lead.
 - **RR-03** The Teams permission and resource-specific consent (OI-01, DEC-F032-15).
 
 ## Sources used

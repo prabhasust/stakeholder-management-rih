@@ -11,17 +11,18 @@ F-002, F-003, F-004, F-005, F-006, F-010, F-012, F-013, F-014, F-018, F-021, F-0
 **[Confirm]** (a Microsoft interface fact a person checks before the first sandbox run). Every choice is a named decision
 `DEC-F032-nn` with an owner and a gate ("Decisions and waivers"); nothing undecided is marked satisfied.
 
-**Blocked for G3 (read first)**: the G2 approval says "OI-F032-SVC-TEAMS ... must be closed. The plan gate does not pass
-while it is open." **Observed** 2026-12-18: SYS-003 `acts_as` is still `"signed-in user"`
-(`governance/semantics/integration-catalogue.yaml` line 81). The catalogue is human-owned; the wording to add is in
-`checklists/open-items.md`. This plan is complete for review, and the G3 pack opens with **Blocked** until a person
-closes it.
+**Closed for G3 (read first)**: the G2 approval says "OI-F032-SVC-TEAMS ... must be closed." It is **closed by the base**
+(**Observed** 2026-12-18): commit `19ea4778f` (product owner) changed SYS-003 `acts_as` in
+`governance/semantics/integration-catalogue.yaml` to list "the notification job's send (F-032 FR-043)": a content-free
+message to hub users only, only for an entry whose stored Teams allowed decision is yes, never for a restricted or
+ring-fenced record, and nothing read from Teams. The plan's Teams send is exactly that and does nothing more (Access
+design, "Teams"). Sandbox use stays blocked on OI-03 and OI-01.
 
 ## G2 approval conditions
 
 | Condition (`governance/approvals/032-notifications/G2.yaml`) | Where this plan meets it | State |
 |---|---|---|
-| OI-F032-SVC-TEAMS closed before the plan gate | `checklists/open-items.md` (catalogue wording drafted for the catalogue owner and security lead) | **Open: blocks G3** |
+| OI-F032-SVC-TEAMS closed before the plan gate | Closed by commit `19ea4778f` (SYS-003 `acts_as`, **Observed**); `checklists/open-items.md` | Met |
 | The plan lists the G3 change request and ADR for the F-006 change-path hook (FR-046) | CR-F032-01, CR-F032-02 in `change-requests.md`; ADR-F032-03 | Met |
 | Close the race between the stored-decision check and the Teams call with a single decision point, or state the window with a test | ADR-F032-03; `research.md` R-03; RS-47, RS-48; T-RACE-01 | Met (single decision point; one-call window stated and tested) |
 | Add spec feedback 4 to the G2 pack header and section 6 when the plan pack is raised | `governance/packs/032-notifications/G3-pack.md` §6 records it; the G2 pack itself is not edited by this stage | Met in the G3 pack |
@@ -42,7 +43,7 @@ closes it.
 4. **CON-04** `connectors/teams/`: send one content-free activity notification to one hub user as the service, health,
    capabilities; nothing else (ADR-F032-02).
 5. **The Teams mock** `mocks/teams/` on 3455, rules TM-01 to TM-07, `teams.meeting` intake (ADR-F032-05).
-6. **The in-hub list**: five backend doors, the header control and the profile section; access decided as the viewer at
+6. **The in-hub list**: six operations on five paths, the header control and the profile section; access decided as the viewer at
    every read.
 7. **The Teams seed and answer key**: pack `2.31.0` → `2.32.0`, 25 seed files re-derived.
 
@@ -112,14 +113,14 @@ the evidence is. "No catalogue control" is stated where the catalogue has none.
 |---|---|---|---|---|
 | P1 Traceable requirements | GTE-SPEC-01, GTE-SPEC-02 | Every FR, NFR and SC maps to a design element and a named test | "Requirement-to-design map"; `test-strategy.md` | PASS at G3; GTE-SPEC-02 checked at G4 |
 | P2 Readable by the pair | GTE-READ-01 | One folder per part; one mapping file; one rule builder; the spec's words for kinds, states and errors (data-model §1) | Project Structure; data-model §1 | PASS at plan; confirmed at G5 |
-| P3 Simplest approved solution (reuse rule) | No catalogue control | **Reused**: F-002 connector and mock frameworks (`GRAPH_CONNECTOR_LIMITS`, retry, breaker, filter, mode, limiter, `MockRunManager`, request log, status, seed loader); F-012 job runner, recipient guard, held-aside actions, run history; F-021 `dueRemindersOn` and its listed read; F-023 escalation recipients and `escalationEventId`; F-006 `accessOfNamedUser` + `mayOpen` and the `party-is-caller` right (F-035); F-034 `notification.default.*` and `changeSetting`; F-023 `risks.escalationContacts.<level>`; F-018 `countNewItems`; F-035 `shared/feed/*` and its 30-day window; F-017's mock self-throttle value. **Defined for the first time**: `NotificationKind` and kind words, `teamsState`, `notSentReason`, rules RS-45 to RS-49 and TM-01 to TM-07, `teamsAllowedFor`, five new settings, three probe door ids | "Simplicity check"; `research.md` | PASS (reviewed by E06) |
+| P3 Simplest approved solution (reuse rule) | No catalogue control | **Reused**: F-002 connector and mock frameworks (`GRAPH_CONNECTOR_LIMITS`, retry, breaker, filter, mode, limiter, `MockRunManager`, request log, status, seed loader); F-012 job runner, recipient guard, held-aside actions, run history; F-021 `dueRemindersOn` and its listed read; F-023 escalation recipients and `escalationEventId`; F-006 `accessOfNamedUser` + `mayOpen` and the `party-is-caller` right (F-035); F-034 `notification.default.*` and `changeSetting`; F-023 `risks.escalationContacts.<level>`; F-018 `countNewItems`; F-035 `shared/feed/*` and its 30-day window; F-017's mock self-throttle value. **Defined for the first time**: `NotificationKind` and kind words, `teamsState`, `notSentReason`, rules RS-45 to RS-49 and TM-01 to TM-07, `teamsAllowedFor`, five new settings, three probe door ids | "Simplicity check"; `research.md` | PASS at plan |
 | P4 Deliberate boundaries | GTE-ARCH-01, GTE-INT-05 | Web app → BFF → CON-08; background service → CON-04 → Teams; no direct call (NFR-INT-06); Graph names only inside `connectors/teams` | "Integration decisions"; architecture §32 | PASS |
-| P5 Contracts before implementation | GTE-ARCH-03 | Graph slice, BFF contract, ports, three schemas and the UI contract written before code | `contracts/` | **NOT RUN (contract lint)**: Spectral is not in `package.json` (**Observed**), so P5 is not marked passed. The first task (T-CTR-00) parses both OpenAPI files with F-002's `loadOpenApiContract` and compiles the three schemas; owner tech lead; lint by G5 (the F-017 precedent) |
-| P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04 | User present: every door and every raise acts as the signed-in user. **Service uses listed here**: (1) the Teams send as the notification service identity (CON-04; catalogue listing OI-F032-SVC-TEAMS); (2) the notification job's SYS-006 use: read rows per RS-46, claim and record outcome per RS-47, create reminder rows per RS-45, read choices per RS-49 (OI-F032-SVC-OUTBOX); (3) the existing commitment reminder read (listed). Each refused to user tokens; F-012's catalogue check refuses a job whose words the catalogue does not list | `contracts/teams-ports.md`; `threat-model.md` S-03, S-04 | **Condition**: (1) and (2) are not yet listed in the catalogue and the Graph permission is not in the register (OI-01). Simulated mode only until a person closes them |
+| P5 Contracts before implementation | GTE-ARCH-03 | Graph slice, BFF contract, ports, three schemas and the UI contract written before code | `contracts/` | **NOT RUN (contract lint)**: Spectral is not in `package.json` (**Observed**), so P5 is not marked passed. T-CTR-00, the **first task**, parses both OpenAPI files with F-002's `loadOpenApiContract` and compiles the three schemas. The Spectral lint needs a person: it is a G5 entry condition and is kept in the G4 pack; owner tech lead |
+| P6 Identity and security by default | GTE-SEC-01, GTE-SEC-02, GTE-SEC-04 | User present: every door and every raise acts as the signed-in user. **Service uses listed here**: (1) the Teams send as the notification service identity (CON-04; listed in SYS-003 `acts_as` by commit `19ea4778f`, OI-F032-SVC-TEAMS closed); (2) the notification job's SYS-006 use: read rows per RS-46, claim and record outcome per RS-47, create reminder rows per RS-45, read choices per RS-49 (OI-F032-SVC-OUTBOX); (3) the existing commitment reminder read (listed). Each refused to user tokens; F-012's catalogue check refuses a job whose words the catalogue does not list | `contracts/teams-ports.md`; `threat-model.md` S-03, S-04 | **Condition**: (2) is not yet listed in the catalogue (OI-F032-SVC-OUTBOX) and the Graph permission is not in the register (OI-01). Simulated mode only until a person closes them |
 | P7 One access rule; fail closed; kept replies | GTE-RF-01 | Access decided as the causing user at raise and as the viewer at every list read; RS-46 party-only; `teamsAllowed` from `teamsAllowedFor` (unreadable setting → every scope ring-fenced); a repeated request is decided again (BFF idempotency per F-006) | `ring-fencing-residency.md`; T-RF-*, T-RULE-02 | **Condition**: simulated early warning only (CF-21); real evidence is sandbox |
 | P8 Privacy and accountable AI | GTE-PRV-01, GTE-RF-01, GTE-INT-06 | No AI writes text; fixed wording; references only in rows; DSAR procedure and notice updated (FR-047) | `privacy-assessment.md` | PASS for G3 evidence; the compliance owner decides |
 | P9 Data stays in Australia | GTE-RES-01 | Every component's location recorded; CON-04 refuses a target not recorded `Australia` (P-05) | "Processing location" | **Condition**: SYS-003 residency is a placeholder (OI-03): blocks sandbox, not simulated |
-| P10 Test first, synthetic data, served when started, answer key | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | Every test fails before its code; seeds generator-built; the Teams mock, the five doors and the job are served by `npm run start:local` (T-START-01); three probe doors run in `npm run probe`; seed tests read the answer key and fail on zero cases | `test-strategy.md` | PASS at plan, with one stated gap: the scope-change **route** is F-049's (**Observed** it refuses every caller), so T-HOOK-01 reaches the store action through the started backend's `AccessControlledRecords`, not a route. Recorded as DEC-F032-17 |
+| P10 Test first, synthetic data, served when started, answer key | GTE-SPEC-02, GTE-DATA-01, GTE-ARCH-03, GTE-TEST-01 | Every test fails before its code; seeds generator-built; the Teams mock, the six operations and the job are served by `npm run start:local` (T-START-01); three probe doors run in `npm run probe`; seed tests read the answer key and fail on zero cases | `test-strategy.md` | PASS at plan, with one stated gap: the scope-change **route** is F-049's (**Observed** it refuses every caller), so T-HOOK-01 reaches the store action through the started backend's `AccessControlledRecords`, not a route. Recorded as DEC-F032-17, with a hand-over to F-049 (decisions table) |
 | P11 Resilience and clear failure | No catalogue control | In-hub entry always; Teams failures held aside, never reported sent; unknown outcome never resent by itself; breaker | "Performance and reliability" | PASS |
 | P12 Performance within budget | GTE-PERF-01 | Single deliveries per kind measured from run history; load under WVR-PERF-01 | `nfr-verification-plan.md` | **Condition**: load runs at the end-to-end pass (WVR-PERF-01); headroom at F-036 |
 | P13 Accessibility | GTE-A11Y-01 | Header control and profile section: WCAG 2.1 AA, keyboard walk-through, contrast, no colour-only signs | `contracts/notification-screens-ui.md`; T-LIST-08 to T-LIST-10 | PASS at plan; evidence at G5 |
@@ -351,7 +352,12 @@ outside simulated mode (OI-01). No scope string is in code meanwhile (DEC-F032-1
   `mayOpen` against the record as it is in that request; left-out recipients counted only.
 - **Store**: RS-46 party-only rows; RS-49 own choices; no administrator right on either (NFR-RF-03).
 - **List and count**: each row's record read as the viewer at every read; a hidden record gives no item, count or gap.
-- **Teams**: content-free; `teamsAllowed` `no` for restricted or ring-fenced; RS-48 sets `no` on any later scope or
+- **Store writes**: a signed-in user cannot set `recipient`, `record` or `teamsAllowed` on an entry (RS-45, DEC-F032-20):
+  the caller must be `raisedBy` and may open `record`; `recipient` must be a hub user the record names (owner, informed
+  or consulted); the hub works out `teamsAllowed` from the record's sensitivity and scope at creation.
+- **Teams** (exactly the SYS-003 listing, commit `19ea4778f`): one content-free message (kind in words and a link to the
+  recipient's in-hub list) to a hub user, only for an entry whose stored `teamsAllowed` is `yes`, never for a restricted
+  or ring-fenced record, nothing read from Teams. `teamsAllowed` `no` for restricted or ring-fenced; RS-48 sets `no` on any later scope or
   sensitivity change; the claim (RS-47) is the single decision point.
 - **Fail closed**: hub-user list unreadable → every recipient refused; setting unreadable → every scope ring-fenced;
   store unreadable → no list and 503, never a partial page.
@@ -393,8 +399,8 @@ Full model: `threat-model.md`. Top items:
 
 - **Cost model (D13)**: build is engineering effort only; run cost in this build is zero, with the reason (local and CI,
   synthetic data, no tenant). No new licence or usage charge: Teams is in LIC-001 (`to_confirm`), the sandbox in LIC-009,
-  hosting in LIC-007/LIC-008 (F-011), Dataverse capacity in LIC-003 (rows = events × recipients, kept for the retention
-  setting). Detail: `cost-model.md`.
+  hosting in LIC-007/LIC-008 (F-011), Dataverse capacity in LIC-003 (rows = events × recipients, **never deleted**: no
+  deletion job is built, see OI-F032-RETENTION). Detail: `cost-model.md`.
 - **Proposed class** (finance confirms): build; no new run line.
 - **Cost owner**: `cost-owner` in `licence-consumption-register.yaml`.
 - **Support and monitoring**: payload-free diagnostics per call; run history counts per run; held-aside items through
@@ -426,20 +432,22 @@ handling, residency and cost, which stay open items.
 | DEC-F032-08 | F-034 defaults read as "includes Teams"; kind-to-setting map (research R-07) | Product owner | G3 | Proposed |
 | DEC-F032-09 | `notification.ringFencedScopes` default `["retail-facing"]`; unreadable → all | Compliance owner | Before G5 (OI-F032-RESTRICTED) | **Proposal** |
 | DEC-F032-10 | Reminders raised by the job; step times 09:00 Canberra each (P-07); null kind uses the earliest | Product owner | G3 | Proposed (P-07 accepted at G2) |
-| DEC-F032-11 | List retention 30 days (P-01), count reads ≤ 200 | Compliance owner | Before G5 | **Proposal** |
+| DEC-F032-11 | In-hub list hides entries after 30 days (P-01); count reads ≤ 200. **Hiding is not deleting**: nothing is deleted by a no-user job (a deletion job would be a service use the catalogue does not list). Store retention is OI-F032-RETENTION | Compliance owner | Before sandbox | **Proposal** |
 | DEC-F032-12 | Teams text = fixed kind words; in-hub wording of placeholders only (P-06) | Product owner | G3 | Proposed |
 | DEC-F032-13 | Pack 2.31.0 (base `4cde90b3`) → 2.32.0; re-read the base first | Product owner (merge order) | Before implement | Proposed |
 | DEC-F032-14 | No Graph scope string in code while OI-01 is open | Security lead | G3; ends with OI-01 | Proposed |
 | DEC-F032-15 | [Confirm] vendor facts checked by a person | Architect (a person confirms) | Before the first sandbox run | Open |
 | DEC-F032-16 | Reuse F-012 held-aside; `outcome_unknown` added (CR-F032-08); stale send-back discarded `source-record-withdrawn` | Tech lead | G3 | Proposed |
-| DEC-F032-17 | P10 gap: the scope-change route is F-049's; T-HOOK-01 reaches RS-48 through the started backend's `AccessControlledRecords` | Tech lead | G3; closes when F-049 adds the route | Proposed |
+| DEC-F032-17 | P10 gap (**accepted** at plan review 1): the RS-48 hook sits in F-006's change path and is tested through the seam (T-HOOK-01, the started backend's `AccessControlledRecords`) while F-049's scope-change route refuses every caller. **Hand-over to F-049**: when F-049 opens that route, the hook must fire through it, with a test (T-HOOK-02, written by F-049) | Tech lead | G3; closes when F-049 adds the route | **Accepted** |
+| DEC-F032-20 | A signed-in user cannot set `recipient`, `record` or `teamsAllowed` on an entry: RS-45 refuses a row unless `raisedBy` is the caller, the caller may open `record`, and `recipient` is a hub user the record names (owner, informed or consulted); the hub works out `teamsAllowed` from the record's sensitivity and scope at creation (data-model RS-45) | Security lead | G3 | Proposed (plan review 1, ruling 1) |
 | DEC-F032-18 | Probe door ids `notifications-list`, `notifications-count`, `notification-choices` | Tech lead | G3 | Proposed |
 | DEC-F032-19 | `notNotifiedCount` added to F-022 and F-014 replies (Q5) | Architect | G3 | Proposed |
-| OI-F032-SVC-TEAMS | List the Teams send as a no-user service use of SYS-003 | Catalogue owner; security lead | **Before G3 passes** | **Open (blocks G3)** |
+| OI-F032-SVC-TEAMS | List the Teams send as a no-user service use of SYS-003 | Catalogue owner; security lead | Before G3 passes | **Closed** by commit `19ea4778f` (product owner) |
+| OI-F032-RETENTION | Retention period of `srih_notification` rows. Until decided: entries are hidden from the in-hub list after the 30-day setting and nothing is deleted | Compliance owner | Before sandbox | **Open** |
 | OI-F032-SVC-OUTBOX | List the notification job's SYS-006 use (RS-45 to RS-47, RS-49) | Catalogue owner; security lead | Before G4 (the job is refused at start until listed) | **Open** |
 | OI-F032-CONSULTED | Add the consulted relationship to SYS-006's reminder read | Catalogue owner | Before G4 (Story 1 sc. 9, 10 not satisfied until then) | **Open** |
 | OI-F032-RACE | Accept the one-call window (RR-01) | Security lead | Before G5 | **Open** |
-| OI-01, OI-02, OI-03, OI-05, OI-F032-EMAIL, OI-F032-RESTRICTED, OI-F032-SVC-CAPTURE, OI-F032-SECALERT, OI-F032-R2CARRIERS | Spec open items, unchanged | as spec | as spec | **Open** |
+| OI-01, OI-02, OI-03 (SYS-003 residency; sandbox stays blocked on it; on the G5 list), OI-05, OI-F032-EMAIL, OI-F032-RESTRICTED, OI-F032-SVC-CAPTURE, OI-F032-SECALERT, OI-F032-R2CARRIERS | Spec open items, unchanged | as spec | as spec | **Open** |
 | WVR-001 | Single approver (to 2027-03-31) | — | — | In force |
 | WVR-002 | Build-time writing of synthetic content by the coding agent | — | — | In force |
 | WVR-PERF-01 | Load runs at the end-to-end pass | — | — | In force (expires at F-036 G4 or 2027-03-31) |

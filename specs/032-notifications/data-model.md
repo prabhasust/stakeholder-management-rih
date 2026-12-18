@@ -36,7 +36,7 @@ record" (FR-042). It holds references only, no record content (D12).
 | `recipient` | uuid → hub user | general-personal | The one user who may read the row (RS-46) |
 | `raisedBy` | uuid → hub user, or null | general-personal | The causing user; null for a reminder (the job raised it) |
 | `raisedOn` | date-time | general | The event time (FR-007) |
-| `teamsAllowed` | `yes` \| `no` | general | Set at raise (R-06). Changes only `yes → no`, only by RS-48 (scope change) |
+| `teamsAllowed` | `yes` \| `no` | general | Worked out by the hub at creation (R-06, RS-45), never taken from the caller. Changes only `yes → no`, only by RS-48 (scope change) |
 | `teamsState` | `teamsState` | general | Starts `pending`. Changed only by the job identity (RS-47) |
 | `notSentReason` | `notSentReason` or null | general | Set with `not-sent` and `discarded` |
 | `teamsSentOn` | date-time or null | general | The delivery time (FR-007, NFR-001) |
@@ -47,9 +47,13 @@ Never: title, description, comment, return comment, name, email, due date, ratin
 
 **Store rules (records mock copies; real store: CR-F032-01, sandbox hand-off)**
 
-- **RS-45 Writers.** Create: a signed-in user, only with `raisedBy` equal to the caller and `teamsState` `pending`; or the
-  notification job identity, only for `kind` `commitment-reminder` with `raisedBy` null. No delete. No change to any
-  column except those RS-46 to RS-48 name.
+- **RS-45 Writers.** Create: a signed-in user, only when all four hold: `raisedBy` equals the caller; `teamsState` is
+  `pending`; the caller may open `record` (as `mayOpen` reads it in that request); and `recipient` is a hub user the
+  record names as a recipient (owner, informed or consulted). The caller never sets `teamsAllowed`: the store works it out
+  from the record's sensitivity and scope with `teamsAllowedFor` at creation and ignores or refuses a supplied value
+  (`teamsAllowed` supplied → refused). A row failing any test is refused and nothing is written. Or the notification job
+  identity, only for `kind` `commitment-reminder` with `raisedBy` null (same `recipient` and `teamsAllowed` rules). No
+  delete, by any caller or job: retention is OI-F032-RETENTION. No change to any column except those RS-46 to RS-48 name.
 - **RS-46 Party-only.** A signed-in user reads only rows whose `recipient` is them and changes only `readOn` on them
   (set once; a repeat keeps the first value). The job identity reads only rows with `teamsState` `pending`, `sending`,
   `held-aside` or `outcome-unknown`, and only `id`, `eventKey`, `kind`, `recordTable`, `record`, `recipient`,

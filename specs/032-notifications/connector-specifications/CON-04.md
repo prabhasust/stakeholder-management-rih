@@ -13,7 +13,7 @@ v2.7.0; research R-02, R-08; contract `contracts/teams-activity-graph.openapi.ya
 | Target system (catalogue ID) | `SYS-003` Microsoft Teams |
 | Wave | 1 |
 | Mock service (its specification, D15) | `mocks/teams/` — `mock-specifications/teams-mock.md` |
-| Acts as | **The hub's service identity for notifications** (SIM v1.5 §3.2): notifications are sent with no user present (FR-018). It never sends as a user. **Not yet listed**: SYS-003 `acts_as` says "signed-in user" (**Observed**), so F-012's job runner refuses the job until the catalogue lists the service use (OI-F032-SVC-TEAMS). Permission not in the register (OI-01) |
+| Acts as | **The hub's service identity for notifications** (SIM v1.5 §3.2): notifications are sent with no user present (FR-018). It never sends as a user. **Listed**: SYS-003 `acts_as` lists "the notification job's send (F-032 FR-043)" (**Observed**, commit `19ea4778f`; OI-F032-SVC-TEAMS closed). The send does nothing more than that text: hub users only, content-free, only for an entry whose stored "Teams allowed" is yes, never a restricted or ring-fenced record, nothing read from Teams. Permission not in the register (OI-01) |
 | Owner | Tech lead (build); security lead (permission) |
 | Requirement IDs served | FR-009, FR-018 to FR-029; NFR-002, NFR-004, NFR-005; IT-40 to IT-42, IT-47 to IT-49, IT-105 |
 | Live in release | MVP (catalogue `release: MVP`); in this build simulated only, sandbox by a person, never live |
@@ -95,7 +95,7 @@ recipient not on the hub-user list → `not_allowed`, no call (FR-019); input ou
 | Mode | Address (setting name) | Data | Available? |
 |---|---|---|---|
 | simulated (default) | `CON04_BASE_URL` = `https://127.0.0.1:3455/v1.0` | synthetic | Yes |
-| sandbox | `CON04_BASE_URL` = `https://graph.microsoft.com/v1.0`, `CON04_MODE=sandbox` (one setting, no package change) | synthetic | Only by a person, with OI-01, OI-03 and OI-F032-SVC-TEAMS closed |
+| sandbox | `CON04_BASE_URL` = `https://graph.microsoft.com/v1.0`, `CON04_MODE=sandbox` (one setting, no package change) | synthetic | Only by a person, with OI-01, OI-03 and OI-F032-RETENTION closed (OI-F032-SVC-TEAMS is closed) |
 | live | — | real | Refused in every simulation environment (`selectConnectorMode`, IT-42); client environments only |
 
 Other settings: `CON04_LIST_LINK` (https deep link to the in-hub list), `CON04_TARGET_LOCATION` (refused unless

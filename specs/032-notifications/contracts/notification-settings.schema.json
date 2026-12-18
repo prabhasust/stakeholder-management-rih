@@ -35,7 +35,7 @@
       "default": "{whatHappened} {recordKind} {date}"
     },
     "listRetentionDays": {
-      "description": "Key notification.listRetentionDays. How many days the in-hub list shows (P-01; Proposal 30, the F-035 feed window; the compliance owner confirms). Unreadable: 1.",
+      "description": "Key notification.listRetentionDays. How many days the in-hub list shows (P-01; Proposal 30, the F-035 feed window; the compliance owner confirms). Hides older entries from the list only; nothing is deleted (OI-F032-RETENTION). Unreadable: 1.",
       "type": "integer", "minimum": 1, "maximum": 90, "default": 30
     },
     "countReadLimit": {

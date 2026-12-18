@@ -4,9 +4,17 @@ Each item has options, a recommendation (the most restrictive workable option, D
 is decided. None is marked satisfied. The integration catalogue, the permission register and the standards are
 human-owned: this file drafts wording; it edits none of them.
 
-## Blocking the plan gate
+## Closed at plan review 1
 
-### OI-F032-SVC-TEAMS — list the Teams send as a no-user service use of SYS-003 (G2 condition: G3 does not pass while open)
+### OI-F032-SVC-TEAMS — **CLOSED** by commit `19ea4778f` (product owner), merged with the base on 2026-12-18
+
+SYS-003 `acts_as` now lists "the notification job's send (F-032 FR-043)": a content-free message (the kind of
+notification in words and a link to the recipient's in-hub notification list; no title, name, date, sensitivity or record
+link) to hub users only, only for an entry whose stored "Teams allowed" decision is yes, never for a restricted or
+ring-fenced record, and nothing read from Teams. The plan's send matches that text and does nothing more. The job declares
+the listed words "the notification job's send" (not the draft wording below, which is kept as history only).
+
+**Draft wording, superseded:**
 
 - **Fact (Observed)**: `integration-catalogue.yaml` 2.7.0 line 81, SYS-003 `acts_as: "signed-in user"`. F-012's job
   runner refuses a job declaring `identityByConnector: {"CON-04": "service"}` unless the row's `acts_as` contains the job's
@@ -45,13 +53,27 @@ human-owned: this file drafts wording; it edits none of them.
   and CR-F032-03's reader change is not switched on.
 - **Owner**: catalogue owner; product owner. **Gate**: before G4.
 
+## Before sandbox
+
+### OI-F032-RETENTION — retention period of `srih_notification` rows
+
+- **Decision (plan review 1, ruling 2)**: the compliance owner decides the period. **Owner**: compliance owner. **Gate**:
+  before sandbox.
+- **Until then**: entries are hidden from the in-hub list after the 30-day setting `notification.listRetentionDays`, and
+  nothing is deleted. A deletion job would be a no-user service use of SYS-006 that the catalogue does not list.
+- **Cost**: sized for no deletion (`cost-model.md`).
+
+OI-03 (SYS-003 residency not recorded) stays on the G5 list; sandbox stays blocked on it.
+
 ## Before the code gate (G5)
 
 | ID | Question | Recommendation (applied as the interim) | Owner |
 |---|---|---|---|
 | OI-F032-RACE | Accept the one-call window after a claim (RR-01, ADR-F032-03) | Accept: the message is content-free and the window ≤ 30,000 ms | Security lead |
 | DEC-F032-09 | Which scopes are ring-fenced (A-07, OI-F032-RESTRICTED) | `["retail-facing"]`; an unreadable setting means every scope | Compliance owner |
-| DEC-F032-11 | List retention (P-01) | 30 days, the F-035 feed window | Compliance owner |
+| DEC-F032-11 | List window (P-01); hides, never deletes. Store retention is OI-F032-RETENTION | 30 days, the F-035 feed window | Compliance owner |
+| DEC-F032-09 | (fail-closed interim accepted at plan review 1: `["retail-facing"]`; an unreadable setting means every scope) | Compliance owner confirms before G5 | Compliance owner |
+| OI-03 | SYS-003 residency not recorded | Sandbox stays blocked | Architect |
 
 ## Unchanged from the spec
 
