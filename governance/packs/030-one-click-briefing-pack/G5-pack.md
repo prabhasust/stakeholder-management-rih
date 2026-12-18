@@ -2,6 +2,33 @@ Blocked
 
 ```
 STATUS: partial
+STAGE: implement (PR feedback round 6)  FEATURE: 030-one-click-briefing-pack
+CHANGED: data/synthetic/{briefing-items.ts,briefing-layout.ts,config/briefing-plan.json} and the regenerated pack, seeds and keys; tests/{contract/earlier-keys-only-gain-briefing-ids,integration/{briefing-volume (new),briefing-generate,briefing-pack-seeds,briefing-web-replies,relationship-pack,activity-pack},performance/briefing-speed,unit/briefings/briefing-pack-counts,system/record-cursor}.test.ts; tests/support/{briefing-volume,f030-risk-key (new),briefing-doors}.ts; tests/fixtures/{messaging-seed/seeds-before.json,briefing-web/replies.json}; specs/030-…/{data-model.md,implementation-notes.md}; this pack
+TRACE: FR-030, FS-COM-03, T-SEAL-03, DEC-F030-COORD-SWEEP, DEC-F031-PACK-01
+CHECKS: build ✔ test partial (nine sweeps ✔ each alone; briefing set 533 of 534, the one failure is the guard on framework-answer-key.json; full npm test not run) lint ✔ typecheck ✘ (record-cursor.test.ts:89, on the base) scan not run residency ✔ (0 region problems, 12 unrecorded locations, warnings only) graph-scopes ✔ (0 problems), both run with `python3 governance/scripts/<name>.py` bundle-size ✔ (file alone, 4 of 4)
+MODE: simulated
+DELEGATIONS: none
+ASSUMPTIONS: the plan's "retired" position version is stored as `discarded` (the store has no retired version)
+OPEN QUESTIONS: ruling 2 cannot be met in full (below)
+INJECTION-SUSPECT: none
+NEXT HUMAN ACTION: decide the overdue commitments (accept a page shift or drop them), run residency and graph-scopes, re-approve the plan documents listed, then approve or reject G5.
+```
+
+# G5 pack — F-030 — PR feedback round 6
+
+**Blocked** on one point: ruling 2 is met except for the three overdue commitments.
+
+- **Ruling 1 met.** Volume rows (400/200/200/800) are out of the shared pack; `briefing-volume.test.ts` loads them and proves the ring-fence per requester from the answer key. All nine sweeps pass alone, no limit raised (`npx vitest run <file> --reporter=default`, each its own run): risk-ring-fence 22.55 s, activity-ring-fence 77.63 s, access-ring-fencing-pack 175.98 s, interaction-canary-sweep 425.98 s, access-canary-sweep 370.36 s, access-probe-accountability 468.71 s, reports-ring-fence 682.61 s, reports-live-recheck 342.16 s, reports-export-ring-fence 422.67 s. Figures and detail: `implementation-notes.md` "PR feedback round 6".
+- **Defect found and fixed:** the retired position version was refused by the record store, so every position list was a 503 (the first access-probe run failed on it). Now stored as `discarded`.
+- **Ruling 2 not met in full (Reviewer note).** Page allowance removed; self-tests added; `c2`, `c3`, `c6` moved after every earlier due date. `c1`, `c4`, `c5` must be overdue (before T); they sort among earlier commitments and every row is visible to SEED-USER-004, so no owner or scope change hides them. `framework-answer-key.json` still fails the guard on `page`. Options: accept a page shift, or drop the overdue commitments (loses Story 1 s5).
+- **Ruling 3 met.** Risk key `counts` and `total` compared again; `record-cursor.test.ts` reverted.
+- **Worth fixing:** 1 done; 2 done (`data-model.md` §13); 3 figures and commands in the notes; 4 residency and graph-scopes not run (`uv run` needs approval), bundle-size file passes (margin not printed); 5 type check ✘ shown; 6 T001, T036, T040 stay unticked, full `npm test` not run.
+- **Plan documents to re-approve:** `data-model.md` §13 (edited); `plan.md` volume text and `test-strategy.md` T-SEAL-03 (a) (not edited, wording for the owner). Shared files changed for other owners: `relationship-pack` and `activity-pack` tests, the `messaging-seed` fixture.
+
+# Round 5 status block (history)
+
+```
+STATUS: partial
 STAGE: implement (PR feedback round 5)  FEATURE: 030-one-click-briefing-pack
 CHANGED: data/synthetic/{briefing-items.ts,briefing-layout.ts,config/briefing-plan.json} and the regenerated pack, seeds and answer keys; tests/contract/{earlier-keys-only-gain-briefing-ids,local-pack}.test.ts; tests/fixtures/{base-keys/*.gz,messaging-seed/seeds-before.json,briefing-web/replies.json}; tests/integration/{briefing-pack-seeds,relationship-pack,activity-pack}.test.ts; specs/048-local-data-pack-at/{contracts/local-pack.schema.json,data-model.md}; specs/030-…/{implementation-notes.md,tasks.md (T040 comma only)}; this pack
 TRACE: FR-030, FR-029, FS-COM-03, DEC-F030-LOCAL-PACK, DEC-F031-PACK-01, CR-F048-CAL, T-SEAL-03

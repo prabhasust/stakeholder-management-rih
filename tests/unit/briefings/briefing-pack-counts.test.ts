@@ -8,6 +8,7 @@ import {
   briefingKey, briefingPlan, briefingSeed, counted, daysBeforeT, entitySetOf, isBriefingItem, recordsIn, rowsIn, SUBJECT_KEYS, TODAY, assistantSeed,
   type KeyEntry,
 } from "../../support/briefing-pack";
+import { volumeRows } from "../../support/briefing-volume";
 
 const SIX_MONTHS_DAYS = 182;
 const plan = briefingPlan();
@@ -69,7 +70,7 @@ describe("T-PACK-01 the briefing subjects are in the pack (FR-030)", () => {
       const own = versions.filter((version) => version._srih_position_value === position.srih_positionid);
       const statuses = new Set(own.map((version) => version.srih_status));
       const current = own.find((version) => version.srih_positionversionid === position._srih_currentapprovedversion_value);
-      return current?.srih_status === "approved" && ["draft", "in-review", "retired"].every((status) => statuses.has(status));
+      return current?.srih_status === "approved" && ["draft", "in-review", "discarded"].every((status) => statuses.has(status));
     });
     expect(counted("positions holding all four version states", complete.length)).toBeGreaterThan(0);
   });
@@ -150,17 +151,24 @@ describe("T-PACK-01 the briefing subjects are in the pack (FR-030)", () => {
     expect(asha).not.toEqual(yumi);
   });
 
-  it("fr_030 BRF-LONG-01 holds 400 confirmed interactions in 24 months, 200 open commitments, 200 open risks, 500 links and 8 assistant lines of 10 citations", () => {
+  it("fr_030 BRF-LONG-01 holds 400 confirmed interactions in 24 months, 200 open commitments, 200 open risks, 800 links and 8 assistant lines of 10 citations", () => {
+    // The long subject's rows are not in the shared pack (DEC-F030-COORD-SWEEP); the volume runs add them from the generator's layout.
+    const sharedRows = [...interactions, ...rowsIn(briefing, "srih_commitments"), ...rowsIn(briefing, "srih_risks")];
+    expect(counted("shared interaction, commitment and risk rows", sharedRows.length)).toBeGreaterThan(0);
+    expect(sharedRows.filter((row) => /Volume (session|action)|volume risk/.test(String(row.srih_subject ?? row.srih_title ?? ""))), "volume rows in the shared pack").toEqual([]);
+    const volume = volumeRows();
     const longPerson = personRow("p8");
-    const mine = (links.filter((link) => link._srih_person_value === longPerson?.contactid));
-    expect(counted("links of the long subject", mine.length)).toBeGreaterThanOrEqual(500);
+    const mine = volume.links.filter((link) => link._srih_person_value === longPerson?.contactid);
+    // The read cap is 500 links of a person (data-model section 3); the person holds more than that, so the cap is reached.
+    expect(counted("links of the long subject", mine.length)).toBe(plan.volume.interactions + plan.volume.commitments + plan.volume.risks);
+    expect(mine.length).toBeGreaterThan(500);
     const artefacts = new Set(mine.map((link) => link._srih_artefact_value));
-    const confirmed = interactions.filter((row) => artefacts.has(row.srih_interactionid) && row.srih_status === "confirmed" && daysBeforeT(row.srih_occurredat) <= 730);
-    expect(counted("confirmed interactions in 24 months", confirmed.length)).toBeGreaterThanOrEqual(400);
-    const commitments = rowsIn(briefing, "srih_commitments").filter((row) => artefacts.has(row.srih_commitmentid) && !["done", "cancelled"].includes(String(row.srih_status)));
-    expect(counted("open commitments of the long subject", commitments.length)).toBeGreaterThanOrEqual(200);
-    const risks = rowsIn(briefing, "srih_risks").filter((row) => artefacts.has(row.srih_riskid) && row.srih_status !== "closed");
-    expect(counted("open risks of the long subject", risks.length)).toBeGreaterThanOrEqual(200);
+    const confirmed = volume.interactions.filter((row) => artefacts.has(row.srih_interactionid) && row.srih_status === "confirmed" && daysBeforeT(row.srih_occurredat) <= 730);
+    expect(counted("confirmed interactions in 24 months", confirmed.length)).toBe(plan.volume.interactions);
+    const commitments = volume.commitments.filter((row) => artefacts.has(row.srih_commitmentid) && !["done", "cancelled"].includes(String(row.srih_status)));
+    expect(counted("open commitments of the long subject", commitments.length)).toBe(plan.volume.commitments);
+    const risks = volume.risks.filter((row) => artefacts.has(row.srih_riskid) && row.srih_status !== "closed");
+    expect(counted("open risks of the long subject", risks.length)).toBe(plan.volume.risks);
     const seeded = (assistantSeed().briefingLines ?? []).filter((entry) => entry.subjectKey === "BRF-LONG-01" && entry.lines.length === 8);
     expect(counted("long-subject seed entries with 8 lines", seeded.length)).toBeGreaterThan(0);
     for (const entry of seeded) for (const line of entry.lines) expect(line.citations).toHaveLength(10);

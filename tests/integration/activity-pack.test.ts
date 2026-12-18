@@ -11,6 +11,7 @@ import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { activityId, followId, mentionRowId, notedMarkId } from "../../services/bff/src/activity/activity-ids";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
+import { riskKeyWithF030Risks } from "../support/f030-risk-key";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -216,15 +217,14 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
       return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item) && !isBriefingId(item)) : inner;
     })));
-    // F-030's risks (rows 30001 and up, 200 of them for the very long pack) also change the risk key's `counts` and `total`, which no row filter can
-    // undo. Those two number fields are left out of both sides of the risk key only; every other value of every earlier entry is still compared.
-    // tests/contract/earlier-keys-only-gain-briefing-ids.test.ts checks the counts' place by name.
-    const withoutRiskCounts = (value: unknown): unknown => JSON.parse(JSON.stringify(value, (name, inner) => (name === "counts" || name === "total" ? undefined : inner)));
     for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key", "commitment-answer-key", "relationship-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
       const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;
-      const comparable = (value: unknown): unknown => (name === "risk-answer-key" ? withoutRiskCounts(plain(value)) : plain(value));
-      expect(comparable(readJsonIfThere(path)), name).toEqual(comparable(before));
+      const now = readJsonIfThere(path);
+      // F-030's risks (rows 30001 and up) change the risk key's `total` and matrix `counts`. Those numbers are compared too: each is the earlier
+      // number plus the F-030 risks the key itself lists in that view (pr feedback 6, ruling 3; DEC-F031-PACK-01 names this count field).
+      const expected = name === "risk-answer-key" ? riskKeyWithF030Risks(before, now) : before;
+      expect(plain(now), name).toEqual(plain(expected));
     }
   });
 

@@ -68,32 +68,18 @@ export function disallowedDifferences(base: Json, now: Json, path = ""): string[
   return [`${path}: changed`];
 }
 
-/** A framework list shows 25 rows to a page. */
-const FRAMEWORK_PAGE_SIZE = 25;
-
 /**
- * The one derived number: a row of a framework list's `visible` array says which page it is on (`{ id, page }`). When F-030's rows are added
- * ahead of it, an earlier row may land on the next page. That is allowed only when `page` equals the page its new place implies, and nothing else
- * in the row changed. ASSUMPTION (OI-F030-PAGE-FIELD): DEC-F031-PACK-01 reads "a number may change only in a named count field"; this field is named
- * here because it is the position the row already has, not a new fact about the earlier record. The coordinator confirms or refuses it.
+ * Every earlier element must still be there, in order and unchanged; only F-030 elements may sit between them or after them.
+ * "Unchanged" includes a framework list row's `page`: it is a number outside the named count fields, so a row pushed to the next page fails
+ * (coordinator ruling on OI-F030-PAGE-FIELD: DEC-F031-PACK-01 is not widened).
  */
-function withoutPage(row: Json, newPlace: number, path: string): { stripped: Json; pageOk: boolean } {
-  if (!path.endsWith("/visible") || !isObject(row) || typeof row.page !== "number") return { stripped: row, pageOk: true };
-  const { page, ...rest } = row;
-  return { stripped: rest, pageOk: page === Math.floor(newPlace / FRAMEWORK_PAGE_SIZE) + 1 };
-}
-
-/** Every earlier element must still be there, in order and unchanged; only F-030 elements may sit between them or after them. */
 function arrayDifferences(base: Json[], now: Json[], path: string): string[] {
   const found: string[] = [];
   let at = 0;
   base.forEach((earlier, index) => {
     while (at < now.length && isBriefingElement(now[at])) at += 1; // an added F-030 element: step over it
     if (at >= now.length) { found.push(`${path}[${index}]: earlier element removed`); return; }
-    const before = withoutPage(earlier, index, path);
-    const after = withoutPage(now[at], at, path);
-    if (!after.pageOk) found.push(`${path}[${index}]: page is not the page of its new place`);
-    for (const difference of disallowedDifferences(before.stripped, after.stripped, `${path}[${index}]`)) found.push(difference);
+    for (const difference of disallowedDifferences(earlier, now[at], `${path}[${index}]`)) found.push(difference);
     at += 1;
   });
   for (const extra of now.slice(at)) if (!isBriefingElement(extra)) found.push(`${path}: added element that is not an F-030 record`);
@@ -146,14 +132,19 @@ describe("DEC-F031-PACK-01: an earlier key gains only F-030's ids and the counts
       expect(disallowedDifferences({ rows: ["A"] }, { rows: ["A", "see PACK-RSK-30001"] })).not.toEqual([]);
     });
 
-    it("lets an earlier list row move to the next page only to the page its new place implies", () => {
-      const rows = (extra: number, wrongPage = false): Json[] => Array.from({ length: 26 + extra }, (_, place) => {
-        const ours = extra > 0 && place === 0;
-        const id = ours ? "PACK-ISS-30001" : `A${place - extra}`;
-        return { id, page: Math.floor(place / 25) + 1 - (wrongPage && place === 25 ? 1 : 0) };
+    it("fails an earlier list row whose page changed, because an F-030 row pushed it to the next page", () => {
+      const rows = (extra: number): Json[] => Array.from({ length: 26 + extra }, (_, place) => {
+        const id = extra > 0 && place === 0 ? "PACK-ISS-30001" : `A${place - extra}`;
+        return { id, page: Math.floor(place / 25) + 1 };
       });
-      expect(disallowedDifferences({ visible: rows(0) }, { visible: rows(1) })).toEqual([]);
-      expect(disallowedDifferences({ visible: rows(0) }, { visible: rows(1, true) })).not.toEqual([]);
+      // With no F-030 row the lists are the same; with one ahead of them, A24 moves from page 1 to page 2 and only its `page` differs.
+      expect(disallowedDifferences({ visible: rows(0) }, { visible: rows(0) })).toEqual([]);
+      expect(disallowedDifferences({ visible: rows(0) }, { visible: rows(1) })).not.toEqual([]);
+    });
+
+    it("fails a changed page together with a changed id", () => {
+      expect(disallowedDifferences({ visible: [{ id: "A0", page: 1 }] }, { visible: [{ id: "A1", page: 2 }] })).not.toEqual([]);
+      expect(disallowedDifferences({ visible: [{ id: "A0", page: 1 }] }, { visible: [{ id: "A0", page: 2 }] })).not.toEqual([]);
     });
 
     it("fails a sha256 or a number outside the named fields", () => {

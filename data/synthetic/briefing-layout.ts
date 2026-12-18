@@ -108,6 +108,11 @@ export interface BriefingLayout {
   meetings: LaidMeeting[];
   /** Plan key to row id, for every table (a key is unique across them). */
   idOf: Record<string, string>;
+  /**
+   * The ids of the very long subject's commitments, risks and interactions (data-model section 13). With the links that point at them they are
+   * the "volume rows": made here so the answer key can count them, but written to the volume file, not the shared pack (DEC-F030-COORD-SWEEP).
+   */
+  volumeArtefactIds: ReadonlySet<string>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -312,5 +317,6 @@ export function layoutBriefing(people: readonly RecordPerson[], plan: BriefingPl
     };
   });
 
-  return { plan, userIds, roleIds, organisations, persons, issues, positions, commitments, risks, interactions, assessments, assignments, links, meetings, idOf };
+  const volumeArtefactIds = new Set([...volumeInteractions, ...volumeCommitments, ...volumeRisks].map((one) => one.id));
+  return { plan, userIds, roleIds, organisations, persons, issues, positions, commitments, risks, interactions, assessments, assignments, links, meetings, idOf, volumeArtefactIds };
 }

@@ -82,8 +82,11 @@ export const callWithKey = (system: StartedSystem, token: string, method: string
 
 export const packOf = (reply: DoorReply): PackReply => JSON.parse(reply.text) as PackReply;
 
-/** The record subjects (person, organisation, issue) the key holds for a readable user; meetings are T027's. */
-export const recordEntries = (): KeyEntry[] => briefingKey().entries.filter((entry) => entry.subjectKind !== "meeting");
+/**
+ * The record subjects (person, organisation, issue) the key holds for a readable user; meetings are T027's. The very long subject (BRF-LONG-01) is
+ * left out: its rows are not in the shared pack, and `briefing-volume.test.ts` adds them and checks its entries (DEC-F030-COORD-SWEEP).
+ */
+export const recordEntries = (): KeyEntry[] => briefingKey().entries.filter((entry) => entry.subjectKind !== "meeting" && entry.subjectKey !== "BRF-LONG-01");
 export const readableRecordEntries = (): KeyEntry[] => recordEntries().filter((entry) => entry.access === "ok");
 
 /** The ids a section's lines cite, in order, as the key lists them (`sourceIds`). */

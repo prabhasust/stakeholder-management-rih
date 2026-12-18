@@ -267,3 +267,43 @@ No leak was found: each failure is a time-out, not a wrong answer. **Ruling 4 is
 
 ### Plan documents updated
 - `specs/048-local-data-pack-at/contracts/local-pack.schema.json` and `data-model.md` (CR-F048-CAL, F-048's owner accepts at merge). No other plan document this round.
+
+## PR feedback round 6 (2026-12-18, Observed unless marked)
+
+Written decision restarting the build (G10): `review/pr-feedback-6.md`.
+
+### What changed
+- **Ruling 1 (volume rows only for volume runs, DEC-F030-COORD-SWEEP).** `briefing-layout.ts` marks the long subject's rows (`volumeArtefactIds`); `briefing-items.ts` splits them: `briefingItemsOf` (shared pack, no volume rows) and `briefingVolumeItemsOf`. `npm run generate` re-run: the pack, seeds and earlier keys no longer hold the 1,600 volume rows. `tests/support/briefing-volume.ts` makes them at test time and `addSeedRows` adds them. New `tests/integration/briefing-volume.test.ts` (6 tests, pass): counts 400/200/200/800; each requester in the key gets the key's counts (lines shown plus not shown); every volume row cited is one that requester may read; a requester who may read none is shown none; counts of 0 fail (`counted`); the shortened pack's seal is at most 61,000 characters and a review accepts it (T-SEAL-03 a); each pack within 120 s. `recordEntries()` leaves BRF-LONG-01 out of the shared-pack suites; `briefing-speed` times six subjects (the long one is timed in the volume run); `briefing-web-replies` adds the volume rows only to record the shortened pack; the counts and seed tests read the volume rows from the loader. No time limit raised.
+- **Defect found by the sweeps and fixed (not in feedback).** The plan's "retired" position version was stored as `retired`; the record-store contract allows only draft, in-review, approved, discarded for a version, so every position list returned 503 (`bad_data`) and `access-probe-accountability` failed (40 `not-tested` library doors). Now stored as `discarded` (`briefing-items.ts`); the counts test says `discarded`.
+- **Ruling 2.** `withoutPage` / `FRAMEWORK_PAGE_SIZE` removed from the guard; a changed `page` now fails; self-tests: a row pushed to the next page fails, and a changed page with a changed id fails. Data: `c2`, `c3`, `c6` now due T+70, T+75, T+80 (after the latest earlier due date, 2027-01-25), so they sort after every earlier row. **Reviewer note (not met in full):** `c1`, `c4`, `c5` are open and overdue (FS-COM-03, Story 1 s5), so they must be due before T. Earlier commitments are due up to 2027-01-25, so they sort among earlier rows in `LIST-commitments`, and SEED-USER-004 (both scopes, restricted) can open every row, so no scope or owner change hides them; owner changes nothing for a commitment. Result: `framework-answer-key.json` still fails the guard on `page` for rows 22 to 24 and 47 to 49 (pushed to the next page); the other 35 guard tests pass. Options for the coordinator: (a) allow `page` in the guard (refused by this ruling), (b) drop F-030's three overdue commitments and lose Story 1 s5 / FS-COM-03 coverage. I made neither.
+- **Ruling 3.** The risk key's `counts` and `total` are compared again in `relationship-pack.test.ts` and `activity-pack.test.ts`: each total is the earlier total plus the F-030 risks the key lists in that view; the matrix gains one in the open F-030 risk's cell or nothing (`tests/support/f030-risk-key.ts`). `record-cursor.test.ts:86` reverted; its type error (line 89) is on the base.
+- **Worth fixing.** 1: `test-results/` unchanged (`git status test-results` empty); the call-budget move (person 8 to 10, organisation 14 to 11) is not in this branch and nothing under `test-results/` is committed. The round 5 note "no change in git status" is withdrawn: I did not check it against the committed files then. 2: volume-shaping choices are in `data-model.md` section 13. 3: figures below. 4: `check_residency.py` and `check_graph_scopes.py` **not run** (`uv run` needs approval here); `bundle-size.test.ts` alone: 4 of 4 pass in 15.11 s (margin not printed by the test; web code unchanged). 5: type check ✘ (`record-cursor.test.ts:89`, on the base). 6: T001, T036, T040 stay unticked (full suite and a complete probe are the coordinator's gate suite); full `npm test` not run.
+
+### FR-030 volume figures (re-counted)
+- `jq -c .volume data/synthetic/config/briefing-plan.json` gives 400 interactions, 200 commitments, 200 risks (person p8). `npx vitest run tests/unit/briefings/briefing-pack-counts.test.ts` (14 pass) counts the loader's rows: 400 interactions in 24 months, 200 open commitments, 200 open risks, 800 links (more than the read cap of 500), none in the shared pack. Shared pack: `jq` over `seeds/sys-006.json` gives 130 F-030 items of 3,495 records (13 people, 3 organisations, 34 interactions, 51 links, 6 commitments, 2 risks); calendar `sys-021`: BRF-CAL-01 to -04 at +3, +3, +4, +5 days.
+
+### The nine sweeps, each alone, on the final data (`npx vitest run <file> --reporter=default`)
+| Sweep | Result | Time |
+|---|---|---|
+| tests/security/risk-ring-fence.test.ts | pass 6/6 | 22.55 s |
+| tests/security/activity-ring-fence.test.ts | pass 6/6 | 77.63 s |
+| tests/security/access-ring-fencing-pack.test.ts | pass 13/13 | 175.98 s |
+| tests/security/interaction-canary-sweep.test.ts | pass 10/10 | 425.98 s |
+| tests/security/access-canary-sweep.test.ts | pass 2/2 | 370.36 s |
+| tests/system/access-probe-accountability.test.ts | pass 1/1 | 468.71 s |
+| tests/security/reports-ring-fence.test.ts | pass 8/8 | 682.61 s |
+| tests/security/reports-live-recheck.test.ts | pass 3/3 | 342.16 s |
+| tests/security/reports-export-ring-fence.test.ts | pass 7/7 | 422.67 s |
+
+### Other runs
+- `npx vitest run briefing activity-pack relationship-pack framework-pack-items local-pack messaging-seed framework-answer-key earlier-keys`: 533 of 534 pass; the one failure is the guard on `framework-answer-key.json` (above). build ✔, lint ✔. Smoke set and browser specs: not run this round (no web code changed). `tests/fixtures/briefing-web/replies.json` is re-recorded on the final data (changed); `seeds-before.json` re-recorded for sys-006 and sys-008.
+
+### Plan documents this changes (for re-approval)
+`data-model.md` section 13 (edited: where the volume rows live, volume shaping); `plan.md` line 92 and the volume text (BRF-LONG-01 rows are built for volume runs only; not edited, needs the owner's wording); `test-strategy.md` T-SEAL-03 (a) (runs in `briefing-volume.test.ts`; not edited).
+
+How to read this round: `briefing-items.ts` (`briefingVolumeItemsOf`), `tests/support/briefing-volume.ts`, `tests/integration/briefing-volume.test.ts`, then the guard and `f030-risk-key.ts`.
+
+### Round 6 follow-up (2026-12-18, Observed)
+- `python3 governance/scripts/check_residency.py`: PASSED, 0 region problems, 12 unrecorded locations (warnings). `python3 governance/scripts/check_graph_scopes.py`: PASSED, 0 problems. These replace the "not run" above (they run without uv).
+- Ruling 2 stays open: every option (allow page, or drop the three overdue commitments) changes a rule or scope. Left for the coordinator.
+- G3 STALE (plan, data-model, quickstart, contract) and G4 STALE (tasks.md ticks) come from earlier rounds allowed edits; a person re-approves at G5.

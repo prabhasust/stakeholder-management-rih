@@ -24,7 +24,9 @@ describe("T-SPEED-01 a pack in 120 seconds", () => {
       expect(taken, `${entry.subjectKey} took ${Math.round(taken)} ms`).toBeLessThanOrEqual(BUDGET_MILLISECONDS);
       times.push(`${entry.subjectKey}=${Math.round(taken)}ms`);
     }
-    expect(counted("subjects timed", seen.size)).toBeGreaterThanOrEqual(7);
+    // Six record subjects are in the shared pack. The seventh, the very long subject, is timed by the volume run (briefing-volume.test.ts),
+    // which adds its rows (DEC-F030-COORD-SWEEP).
+    expect(counted("subjects timed", seen.size)).toBeGreaterThanOrEqual(6);
     console.info(`T-SPEED-01 ${times.join(" ")}`);
   }, 900_000);
 });

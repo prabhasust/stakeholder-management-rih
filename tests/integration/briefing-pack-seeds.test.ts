@@ -11,6 +11,7 @@ import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/n
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { BASE_PACK_VERSION, nextMinorVersion, PACK_VERSION } from "../helpers/pack-version";
 import { PATHS, packVersion, recordsSeed, type SeedRecord } from "../support/register-pack";
+import { volumeRows } from "../support/briefing-volume";
 import {
   assistantSeed, BRIEFING_KEY_PATH, BRIEFING_LOG_PATH, briefingKey, briefingPlan, briefingSeed, counted, isBriefingItem, SEEDS_FOLDER, SUBJECT_KEYS,
 } from "../support/briefing-pack";
@@ -161,7 +162,8 @@ describe("T-PACK-03 the version, the seeds and the assistant seed (FR-028, FR-02
     const roleIds = new Set(Object.values(plan.roles).map((number) => `5eed000b-0000-4000-8000-${String(number).padStart(12, "0")}`));
     // The three test users who are offered AI lines, and the two calendar owners (a meeting is briefed by the owner of the calendar).
     const aiUsers = new Set(["fiona-network-engager", "yumi-se-lead", "asha-retail-engager", ...Object.values(plan.calendarUsers).map((user) => user.userKey)]);
-    const records = new Set(briefingSeed().all.flatMap((record) => [String(record.mockSeedForm.srih_interactionid ?? ""), String(record.mockSeedForm.srih_commitmentid ?? ""), String(record.mockSeedForm.srih_riskid ?? "")]));
+    // The long subject's lines cite its volume rows, which are not in the shared pack but are made by the volume loader (DEC-F030-COORD-SWEEP).
+    const records = new Set([...briefingSeed().all, ...volumeRows().all.map((row) => ({ mockSeedForm: row }))].flatMap((record) => [String(record.mockSeedForm.srih_interactionid ?? ""), String(record.mockSeedForm.srih_commitmentid ?? ""), String(record.mockSeedForm.srih_riskid ?? "")]));
     let lines = 0;
     for (const entry of seed) {
       expect(aiUsers.has(entry.userAlias), entry.userAlias).toBe(true);

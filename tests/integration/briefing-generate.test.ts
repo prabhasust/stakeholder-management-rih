@@ -239,7 +239,9 @@ describe("FR-035 the pack names the highest sensitivity of what it draws on", ()
 
 describe("T-REV-03 and T-FENCE: generate keeps nothing", () => {
   it("the key has every record subject, and the reply names no field the contract does not declare", () => {
-    expect(recordEntries().length).toBe(briefingKey().entries.filter((entry) => entry.subjectKind !== "meeting").length);
+    // The key's very long subject (BRF-LONG-01) is answered by the volume run, `briefing-volume.test.ts`, not by the shared pack.
+    expect(recordEntries().length).toBe(briefingKey().entries.filter((entry) => entry.subjectKind !== "meeting" && entry.subjectKey !== "BRF-LONG-01").length);
+    expect(briefingKey().entries.some((entry) => entry.subjectKey === "BRF-LONG-01")).toBe(true);
     for (const pack of replies.values()) {
       expect(Object.keys(pack).sort()).toEqual(["canExport", "canMarkReviewed", "counts", "notices", "offersAiActions", "packId", "roleIds", "seal", "sections", "sensitivity", "status", "subject", "timeFrame"]);
       expect(pack.seal).toMatch(/^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
