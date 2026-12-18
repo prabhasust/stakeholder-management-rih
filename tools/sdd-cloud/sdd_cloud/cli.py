@@ -45,7 +45,8 @@ from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix, 
                               feature_branch, input_folder, local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
-from sdd_cloud.lease_commands import break_lease, cancel_run, give_back_to_laptop, hold, lift_hold, on_hold
+from sdd_cloud.lease_commands import (break_lease, cancel_run, copy_missing_leases, give_back_to_laptop, hold,
+                                      lift_hold, on_hold)
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
 from sdd_cloud.merge_step import MergeStepStopped, merge_step
@@ -548,6 +549,10 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
     if args.command == "merge-step":   # on the laptop only: no bucket, no job
         return merge_step(repo, args.feature_id, config)
     store, driver = open_repository_store(config), repo / config.driver   # phase 6, SC-11: its prefix if set
+    for feature_id in copy_missing_leases(repo, store):   # phase 6, FR-72: before any other step
+        # On stderr, so the output of status --json stays JSON.
+        print(f"{feature_id}: the cloud started it, so this laptop now shows it as cloud "
+              f"(sdd-cloud status {feature_id}).", file=sys.stderr)
     if args.command == "train" and args.report is not None:
         statuses = {row["id"]: row for row in driver_status(repo, config, driver)}
         return train_report(repo, args.report or None, config, store, statuses)
