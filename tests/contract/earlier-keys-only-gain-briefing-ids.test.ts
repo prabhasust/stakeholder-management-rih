@@ -3,6 +3,9 @@
 // reordered, and no earlier record changes. The only differences allowed are:
 //   - an F-030 record added (an element or a key that IS an F-030 id, or whose own `id` is one);
 //   - a number in a named count field (COUNT_FIELDS), a sha256 in a named seed-hash field (SEED_HASH_FIELDS), the `packVersion` string.
+// One more difference is allowed, by DEC-F031-PACK-01, page follows position (owner ruling 18 Dec 2026): an earlier framework list row's `page`
+// may change when F-030's rows ahead of it push it down. The earlier rows, taken without F-030's rows, must be the base rows in the same order
+// with every other field equal, and each earlier row's new page must be the page its new position gives at the list's page size (25).
 // A capped list (a board column of 25) gets no allowance: an F-030 record that would push an earlier row off the end is changed instead.
 import { readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
@@ -68,12 +71,36 @@ export function disallowedDifferences(base: Json, now: Json, path = ""): string[
   return [`${path}: changed`];
 }
 
+/** The page size of the framework list key (`PAGE_SIZE` in data/synthetic/framework-answer-key.ts). */
+const FRAMEWORK_PAGE_SIZE = 25;
+
+type PagedRow = { [key: string]: Json; id: string; page: number };
+const isPagedRow = (value: Json): value is PagedRow => isObject(value) && typeof value.id === "string" && typeof value.page === "number";
+const withoutPage = (row: PagedRow): Json => Object.fromEntries(Object.entries(row).filter(([field]) => field !== "page"));
+
 /**
- * Every earlier element must still be there, in order and unchanged; only F-030 elements may sit between them or after them.
- * "Unchanged" includes a framework list row's `page`: it is a number outside the named count fields, so a row pushed to the next page fails
- * (coordinator ruling on OI-F030-PAGE-FIELD: DEC-F031-PACK-01 is not widened).
+ * DEC-F031-PACK-01, page follows position (owner ruling 18 Dec 2026). A list of `{id, page, …}` rows may change an earlier row's `page` only when
+ * (a) the earlier rows, without F-030's rows, are the base rows in the same order with every field but `page` equal, and
+ * (b) each earlier row's new page is the one its new position gives, with F-030's rows counted in.
  */
+function pagedListDifferences(base: PagedRow[], now: PagedRow[], path: string): string[] {
+  const found: string[] = [];
+  const earlier = now.filter((row) => !isBriefingElement(row));
+  if (earlier.length !== base.length) found.push(`${path}: earlier rows are not the base rows (${base.length} before, ${earlier.length} now)`);
+  base.forEach((row, index) => {
+    if (index < earlier.length) for (const difference of disallowedDifferences(withoutPage(row), withoutPage(earlier[index]), `${path}[${index}]`)) found.push(difference);
+  });
+  now.forEach((row, position) => {
+    if (isBriefingElement(row)) return;
+    const expected = Math.floor(position / FRAMEWORK_PAGE_SIZE) + 1;
+    if (row.page !== expected) found.push(`${path}[${position}]/page: ${row.page} does not follow its position (page ${expected})`);
+  });
+  return found;
+}
+
+/** Every earlier element must still be there, in order and unchanged; only F-030 elements may sit between them or after them. */
 function arrayDifferences(base: Json[], now: Json[], path: string): string[] {
+  if (base.length > 0 && base.every(isPagedRow) && now.every(isPagedRow)) return pagedListDifferences(base as PagedRow[], now as PagedRow[], path);
   const found: string[] = [];
   let at = 0;
   base.forEach((earlier, index) => {
@@ -132,14 +159,34 @@ describe("DEC-F031-PACK-01: an earlier key gains only F-030's ids and the counts
       expect(disallowedDifferences({ rows: ["A"] }, { rows: ["A", "see PACK-RSK-30001"] })).not.toEqual([]);
     });
 
-    it("fails an earlier list row whose page changed, because an F-030 row pushed it to the next page", () => {
-      const rows = (extra: number): Json[] => Array.from({ length: 26 + extra }, (_, place) => {
-        const id = extra > 0 && place === 0 ? "PACK-ISS-30001" : `A${place - extra}`;
-        return { id, page: Math.floor(place / 25) + 1 };
-      });
-      // With no F-030 row the lists are the same; with one ahead of them, A24 moves from page 1 to page 2 and only its `page` differs.
-      expect(disallowedDifferences({ visible: rows(0) }, { visible: rows(0) })).toEqual([]);
-      expect(disallowedDifferences({ visible: rows(0) }, { visible: rows(1) })).not.toEqual([]);
+    // `count` earlier rows A0.., with `f030Rows` F-030 rows first; every page is the one the row's position gives.
+    type Row = { id: string; page: number };
+    const pagedList = (count: number, f030Rows: number): Row[] => Array.from({ length: count + f030Rows }, (_, place) => ({
+      id: place < f030Rows ? `PACK-ISS-${30001 + place}` : `A${place - f030Rows}`,
+      page: Math.floor(place / FRAMEWORK_PAGE_SIZE) + 1,
+    }));
+
+    it("accepts an earlier row's page moving because F-030's rows ahead of it push it down (page follows position)", () => {
+      expect(disallowedDifferences({ visible: pagedList(60, 0) }, { visible: pagedList(60, 0) })).toEqual([]);
+      expect(disallowedDifferences({ visible: pagedList(60, 0) }, { visible: pagedList(60, 1) })).toEqual([]);
+      // The real shape: three F-030 rows sort among the earlier rows, so every earlier row after the first of them moves down.
+      const real = pagedList(60, 0);
+      const mixed = [...real.slice(0, 22), { id: "PACK-CMT-30001", page: 0 }, ...real.slice(22, 46), { id: "PACK-CMT-30004", page: 0 }, { id: "PACK-CMT-30005", page: 0 }, ...real.slice(46)];
+      const shifted = mixed.map((row, place) => ({ ...row, page: Math.floor(place / FRAMEWORK_PAGE_SIZE) + 1 }));
+      expect(disallowedDifferences({ visible: real }, { visible: shifted })).toEqual([]);
+    });
+
+    it("fails an earlier row moved to a page that does not follow from its position", () => {
+      const now = pagedList(60, 1);
+      now[30] = { ...now[30], page: 3 };
+      expect(disallowedDifferences({ visible: pagedList(60, 0) }, { visible: now })).not.toEqual([]);
+      expect(disallowedDifferences({ visible: pagedList(60, 0) }, { visible: pagedList(60, 1).map((row) => ({ ...row, page: 1 })) })).not.toEqual([]);
+    });
+
+    it("fails two earlier rows swapped", () => {
+      const now = pagedList(60, 1);
+      [now[3], now[4]] = [{ id: now[4].id, page: now[3].page }, { id: now[3].id, page: now[4].page }];
+      expect(disallowedDifferences({ visible: pagedList(60, 0) }, { visible: now })).not.toEqual([]);
     });
 
     it("fails a changed page together with a changed id", () => {

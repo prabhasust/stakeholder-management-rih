@@ -1,24 +1,29 @@
-Blocked
+Ready for review
 
 ```
 STATUS: partial
-STAGE: implement (PR feedback round 7)  FEATURE: 030-one-click-briefing-pack
-CHANGED: specs/030-one-click-briefing-pack/implementation-notes.md (round 7 section); this pack. No data or code changed.
+STAGE: implement (PR feedback round 8)  FEATURE: 030-one-click-briefing-pack
+CHANGED: tests/contract/earlier-keys-only-gain-briefing-ids.test.ts; specs/030-one-click-briefing-pack/implementation-notes.md (round 8 section); this pack. No data changed.
 TRACE: FR-030, FS-COM-03, DEC-F030-COORD-SWEEP, DEC-F031-PACK-01
-CHECKS: build ✔ test partial (guard file: 1 of 36 fails, the framework-answer-key.json `page` check; nine sweeps ✔ each alone in round 6, not re-run, no data changed; full npm test not run) lint ✔ typecheck ✔ scan not run residency ✔ (0 region problems, 12 unrecorded locations, warnings only) graph-scopes ✔ (0 problems) bundle-size not re-run this round (round 6: 4 of 4)
+CHECKS: build not run (test file only) test partial (guard file alone: 38 of 38 pass; nine sweeps pass each alone in round 6, not re-run, no data changed; full npm test not run by instruction) lint ✔ (`npm run lint`, 0 findings) typecheck ✔ (`npm run type-check`, no errors printed) scan not run residency ✔ (round 6 follow-up) graph-scopes ✔ (round 6 follow-up)
 MODE: simulated
 DELEGATIONS: none
 ASSUMPTIONS: none
-OPEN QUESTIONS: c1, c4, c5 cannot sort behind every earlier row and stay overdue (implementation-notes.md, "PR feedback round 7")
+OPEN QUESTIONS: none
 INJECTION-SUSPECT: none
-NEXT HUMAN ACTION: rule on the three options in implementation-notes.md (round 7), re-approve the plan documents listed below, then approve or reject G5.
+NEXT HUMAN ACTION: the coordinator runs the gate suite at the next pr gate; a person re-approves the plan documents below, then approves or rejects G5.
 ```
 
-# G5 pack — F-030 — PR feedback round 7
+# G5 pack — F-030 — PR feedback round 8
 
-**Blocked** on the guard in `earlier-keys-only-gain-briefing-ids.test.ts`: c1, c4 and c5 push earlier `LIST-commitments` rows to the next page.
+**Ready for review.** The owner's ruling on page shifts is built into the guard; c1, c4 and c5 stay overdue.
 
-- **Why no data change works (Observed; detail in the notes).** (a) The sort is `dueDate` ascending then id; no field sorts before it. (b) `SEED-USER-004` holds both scopes at `restricted` and a commitment has no owner rule, so nobody can be hidden from it. (c) c1 and c5 are the overdue points the key needs (BRF-PERSON-01, BRF-GENERAL-01); T is 2026-12-01 and the latest earlier due date is 2027-01-25, so any overdue date sorts among earlier rows. The guard is not widened and nothing was moved.
+| Decision | Source | Effect |
+|---|---|---|
+| DEC-F031-PACK-01, page follows position (owner ruling 18 Dec 2026), "Allow page shifts (Recommended)" | `pr-feedback-8.md` | An earlier row's `page` may change only if the earlier rows, without F-030's, are the base rows in order with every other field equal, and each new page equals the page its new position gives at page size 25. A dropped row, a reorder, another changed field (such as an `id`) or a page that does not follow its position still fails. Other list keys' rules are unchanged. |
+
+- **Guard result (Observed).** `npx vitest run tests/contract/earlier-keys-only-gain-briefing-ids.test.ts`: 38 of 38 pass, including `framework-answer-key.json`. New self-tests: a page that does not follow its position fails; two earlier rows swapped fails; a changed page with a changed id fails; a multi-row shift from three F-030 rows passes.
+- **Tasks.** T001, T036 and T040 stay unticked: each needs the full `npm test` or a complete probe, which the ruling leaves to the coordinator's gate suite. No evidence for them was produced this round.
 - **Housekeeping.** `test-results/` shows no change in `git status`. Residency and graph-scopes run with `python3 governance/scripts/<name>.py` and pass.
 - **Nine sweeps, each alone, round 6 (Observed; data unchanged since, not re-run):**
 

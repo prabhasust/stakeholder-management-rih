@@ -319,3 +319,29 @@ How to read this round: `briefing-items.ts` (`briefingVolumeItemsOf`), `tests/su
 **Options for the coordinator (not taken here):** (1) move c1 and c5 after T and drop Story 1 step 5 / FS-COM-03 for BRF-PERSON-01 and BRF-GENERAL-01; (2) change the answer-key anchor T to after 2027-01-25 (changes every briefing key); (3) allow `page` in the guard (refused by ruling 2 of `pr-feedback-6.md`).
 
 **Other items done:** `test-results/` has no change in `git status` (nothing to restore). The G5 pack is tidied (round 5 block removed, one status block, sweep table).
+
+## PR feedback round 8: page follows position (owner ruling 18 Dec 2026)
+Written decision restarting the build (G10): `review/pr-feedback-8.md`. This closes the round 7 options: the owner chose option (3), allow page shifts.
+
+### What changed
+- **Rule: DEC-F031-PACK-01, page follows position (owner ruling 18 Dec 2026).** In `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts`, a list of `{id, page, ...}` rows (the framework key's `visible` lists) may change an earlier row's `page` only when (a) the earlier rows, without F-030's rows, are exactly the base rows in the same order with every field but `page` equal, and (b) each earlier row's new page equals the page its new position gives, F-030's rows counted in, at page size 25 (`PAGE_SIZE` in `data/synthetic/framework-answer-key.ts`). Any other difference fails. No other list key's rule changed.
+- **Self-tests.** The existing ones stay. The round 6 test "a row pushed to the next page fails" is replaced by its opposite, because that is now the rule. Added: a page that does not follow its position fails; two earlier rows swapped fails; a changed page with a changed id fails; a three-row shift across page edges passes.
+- c1, c4 and c5 stay overdue; T and the data are unchanged.
+
+### Observed
+- `npx vitest run tests/contract/earlier-keys-only-gain-briefing-ids.test.ts`: 38 of 38 pass, `framework-answer-key.json` included. `npm run lint`: 0 findings. `npm run type-check`: no errors printed.
+- Full `npm test` not run (ruling 5).
+
+### Tasks
+T001, T036 and T040 stay unticked. T001 and T040 close on the full suite; T036 on a complete probe (`npm run probe` was `incomplete`). Neither ran this round, so there is no evidence to tick them with. The coordinator's gate suite at the next pr gate decides.
+
+How to read this round: the comment at the top of the guard, then `pagedListDifferences`, then the page self-tests.
+
+## Fix-failures attempt (verify round after PR feedback 8)
+**No code changed.** `.sdd-verify/verify.log` (exit 1) shows about 40 failures across unrelated areas (identity seed, local start, generation log, export, relationship, role-lens, supplied-list leak). Every one I looked at is `Test timed out in 5000ms` or a service start-up wait.
+
+**Observed:** re-ran 7 of the failed files on their own. 19 of 56 tests still failed, all by the 5000 ms timeout. `tests/unit/generation-log.test.ts` alone failed 7 of 7 the same way (102 s). The host load average was 9.2 on 9 cores while these ran, so the spawn-a-build tests exceed 5 s.
+
+**Not F-030:** none of the failed files is a briefing test. `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` passed 38 of 38 in the last round (see PR feedback round 8) and has no failure in the log.
+
+**Why nothing was changed:** the fix is a longer test timeout or a quieter machine. A timeout change is a config change outside this feature, and weakening tests is not allowed. **Needs a person:** re-run the full suite on an idle machine (or with a raised `testTimeout`, decided by the owner). T001, T036 and T040 stay unticked.
