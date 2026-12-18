@@ -4,7 +4,7 @@ decision: approved
 approver: "Prabhakaran"
 approver_github: "prabhasust"
 role: architect
-date: "2026-12-15"
+date: "2026-12-18"
 conditions: []
 artifacts:
   - path: specs/022-issues-positions-and-message/cost-model.md
@@ -20,13 +20,13 @@ artifacts:
   - path: specs/022-issues-positions-and-message/threat-model.md
     sha256: "0d89aabfdafb30025fb2d1e9ce01dbc1be91ae49186a62f2e133688761a83a29"
   - path: specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml
-    sha256: "ddca89014cd6b21ad1a1af4dd9809a99bf4d34e2cef07bfc7918fc9bc031ae4e"
+    sha256: "e21ee769b6109df12d49593f6b55fb39e1a363c5c2afaea24fcfa02ebf1fa8a4"
   - path: specs/022-issues-positions-and-message/contracts/issues-positions-ui.md
-    sha256: "807564422a21fa01b6e808eebf3a9e6a09f54806cae15fa1c1a77fa83a02e612"
+    sha256: "90d8066b7e2d5394e82734950ecc0bdec5d154a006080af5b8802573732ae249"
   - path: specs/022-issues-positions-and-message/contracts/message-library-answer-key.schema.json
-    sha256: "cd03d09a6c14c7d58d776ed6fc47b204fa0f4a519e0397ed68b02f563523d0d9"
+    sha256: "c12b6e97f2da538ffa7f8b1eb5777b950ef28c17db5f6e1813e61422a3153589"
   - path: specs/022-issues-positions-and-message/contracts/record-store-delta.md
     sha256: "e9583bf83e3d1ead2682b95561760737cd044cdd6fe8e69722e82a25c46e8683"
   - path: specs/022-issues-positions-and-message/contracts/record-store-f022.openapi.yaml
-    sha256: "fe910792d6c6aea15d5de7c0111de0c051fc9b654d8da4a5beec3ac857cbdd41"
-notes: "Changed while the task list was revised; re-approved at the tasks gate."
+    sha256: "4aac58ba0fadbe00db5f163002d14dc6be7709e3f14d5293629100587462a9bd"
+notes: "Updated during implementation; re-approved at the code gate."
