@@ -38,6 +38,7 @@ from sdd_cloud.gitops import GitError, create_bundle, run_git
 from sdd_cloud.layout import feature_branch, gate_suite_folder, gate_suite_task_folder
 from sdd_cloud.nightly import read_json
 from sdd_cloud.redact import credential_values, redact_text, scan_commits, scan_config
+from sdd_cloud.repositories import prefix_overrides
 
 SUITE_JOB = "sdd-gate-suite"
 GOAL_MINUTES = 25        # NFR-16: the owner's brief asks for a code gate in 20 to 25 minutes
@@ -139,7 +140,7 @@ def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, 
     if train:
         request["train"] = train
     store.put_bytes(f"{folder}/request.json", json.dumps(request, indent=2).encode())
-    execution = runner.run(SUITE_JOB, {"SDD_GATE_SUITE": suite_id})
+    execution = runner.run(SUITE_JOB, {"SDD_GATE_SUITE": suite_id, **prefix_overrides(store)})   # phase 6, SC-11
     return suite_id, "\n".join([
         f"gate suite {suite_id} started for {feature_id}: {branch} at {head[:12]}, merge base {merge_base[:12]} "
         f"on {config.base_branch}.",

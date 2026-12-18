@@ -24,6 +24,7 @@ from gitrepo import BASE_BRANCH, FEATURE_BRANCH, FEATURE_ID, git, make_laptop_re
 from test_round_trip import ENTRYPOINT
 
 from sdd_cloud.backends.localfs import FolderObjectStore
+from sdd_cloud.repositories import repository_store
 from sdd_cloud.cli import main
 from sdd_cloud.config import ConfigError, load_config
 from sdd_cloud.gate_suite import (PROGRESS_REPORTER, SUITE_JOB, SuiteRefused, browser_specs, latest_suite,
@@ -169,6 +170,19 @@ def test_fr60_the_browser_specs_are_the_features_new_or_changed_specs_and_the_al
 
 
 # Starting a suite (the laptop) ----------------------------------------------------------------------
+
+def test_sc11_a_suite_from_a_prefixed_repository_is_started_with_its_prefix(tmp_path):
+    # Phase 6, T113: the suite's tasks open the same store its request went to.
+    repo, _ = laptop_with_feature(tmp_path)
+    config = write_settings(repo, gate_suite_settings(shards=2))
+    root, runner = FolderObjectStore(tmp_path / "bucket"), FakeJobRunner()
+
+    start_suite(repo, FEATURE_ID, config, repository_store(root, "sample"), runner)
+
+    (started,) = runner.runs
+    assert started["overrides"]["SDD_CLOUD_PREFIX"] == "repos/sample/"
+    assert root.list("gate-suite/") == []
+
 
 def test_fr59_start_sends_the_branch_head_and_starts_one_execution(tmp_path):
     repo, _ = laptop_with_feature(tmp_path)
