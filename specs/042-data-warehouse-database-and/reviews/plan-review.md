@@ -85,6 +85,6 @@ Also open: WVR-PERF-01 is not yet recorded in `governance/decisions/`.
 - Export entries are written before the first request and are never held. A failed second read or snapshot page sends nothing.
 - Ring-fenced, restricted and opinion rules are the same in the data model, connector specifications, mock rules, seed profile, threat model and spec.
 - Each target has its own token audience. No service identity, Graph scope, package, hub store or direct browser call is added.
-- Architecture §15 sequences S1 to S3 show the new read, log and failure paths.
+- Architecture §32 sequences S1 to S3 show the new read, log and failure paths.
 
 Not run: build, tests, contract parse, Spectral lint, residency and Graph scope scripts. The findings come from reading the design files and the merged code.

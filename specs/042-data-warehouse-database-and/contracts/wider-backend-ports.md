@@ -136,7 +136,7 @@ createReferenceDataGateway(parts: { database: ReferenceDatabasePort; settingsRea
 
 - `GatewayUser` is F-007's shape (`services/bff/src/documents/documents-gateway.ts`): `token` is the person's token for the target, `recordsToken` the record store token, `confirmedGroups` the groups the access decision uses. A missing `recordsToken` gives `unauthorised`; the target token is never used for the record store.
 - **Where the started system gets the tokens** (`scripts/simulated-wider-backend-services.ts`, simulated mode only): `recordsToken` from F-006's `access.storeTokenFor(claims)`; the target token from `warehouseTokenFor`, `databaseTokenFor` or `reportingTokenFor(claims)`, a JWT signed with the identity mock's run keys for that target's audience (`mocks/shared/person-token.ts`, new). The hub sign-in token is never passed to a target. Any other mode gives no services, so the route answers `not_available` and the gateways cannot be built (fail closed). Sandbox needs F-004's on-behalf-of exchange (not built; not needed here).
-- **Load** (sequence S1 in `docs/architecture/architecture.md` §15):
+- **Load** (sequence S1 in `docs/architecture/architecture.md` §32):
   1. Check readiness. If blocked, return `not_allowed`, nothing read.
   2. Role step for `export` (F-006). A refusal is logged and returned.
   3. For `interaction`, `commitment` and `risk`: `readChangesForExport` (`data-model.md` §2). A read failure ends the load; nothing is sent. If no table gives an exportable record and at least one was refused by the export right, return the refusal.
