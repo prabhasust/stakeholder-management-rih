@@ -47,7 +47,9 @@ FEATURE_DIR = "specs/001-probe-feature"
 # approve itself and the stage would not stop.
 MANUAL_GATES = "constitution,convergence,plan,pr,spec,tasks"
 NEXT = {"gate-spec": ("plan.md", "gate-plan"), "gate-plan": ("tasks.md", "gate-tasks"),
-        "gate-tasks": ("notes.md", "gate-convergence")}
+        "gate-tasks": ("notes.md", "gate-convergence"),
+        # The second build round, then the pr gate (tasks T128).
+        "gate-convergence": ("review.md", "gate-pr")}
 # Workflows with one gate before their last step: the files each writes, and its gate.
 ONE_GATE_WORKFLOWS = {
     "sdd-constitution.yml": ({".specify/memory/constitution.md": "# Probe constitution\n\nSynthetic content.\n",

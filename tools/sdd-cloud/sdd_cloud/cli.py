@@ -54,7 +54,7 @@ from sdd_cloud.lease_commands import (break_lease, cancel_run, copy_missing_leas
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
 from sdd_cloud.merge_step import MergeStepStopped, merge_step
-from sdd_cloud.monitoring import status_data, status_text, watch
+from sdd_cloud.monitoring import all_leases, read_json, status_data, status_text, watch
 from sdd_cloud.nightly import pull_nightly, sync_base
 from sdd_cloud.pictures import PicturesRefused, check_pictures, pictures_reminder
 from sdd_cloud.progress import CHECKPOINT_REF, progress_text
@@ -343,6 +343,34 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
         folder = Path(folder)
         outputs = download_with_manifest(store, attempt_folder(feature_id, run_id, result["attempt"]), folder)
         return bring_back(repo, feature_id, config, store, driver, lease, outputs, folder)
+
+
+def pull_at_pr_gate(repo: Path, config: CloudConfig, store, driver: Path) -> str:
+    """Phase 6, FR-75: pull every feature the cloud holds at its pr gate, before the owner's pr review
+    (G5). Each report is pull's own, which names the pictures check for a feature that changes
+    screens (NFR-14). One that cannot be pulled does not stop the others; the refusal lists it."""
+    waiting = sorted(lease.data["feature"] for lease in all_leases(store) if held_at_pr_gate(store, lease.data))
+    if not waiting:
+        return "no feature is waiting at its pr gate in the cloud."
+    reports, refused = [], []
+    for feature_id in waiting:
+        try:
+            reports.append(pull(repo, feature_id, config, store, driver))
+        except (CliRefusal, LeaseError, RuntimeError) as refusal:
+            refused.append(f"{feature_id}: not pulled: {refusal}")
+    if refused:
+        raise CliRefusal("\n\n".join(reports + refused))
+    return "\n\n".join(reports)
+
+
+def held_at_pr_gate(store, lease: dict) -> bool:
+    """True when the lease is held and its run stopped at the pr gate. The result names only
+    `awaiting`; the gate is in the outputs' manifest, as `status` reads it (monitoring.held_row)."""
+    result = read_json(store, result_key(lease["feature"], lease["run_id"]))
+    if lease["state"] != "held" or result is None or result["result"] != "awaiting":
+        return False
+    manifest = read_json(store, f"{result['outputs']}/manifest.json") or {}
+    return manifest.get("detail") == "pr"
 
 
 def bring_back(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, lease, outputs: dict,
@@ -644,9 +672,14 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return intake(repo, Path(args.intent), config, store, open_runner(config.region))
     if args.command == "pull" and args.nightly:
         return pull_nightly(repo, store)
+    if args.command == "pull" and args.at_pr_gate:
+        if args.feature_id:
+            raise CliRefusal("pull takes a feature or --at-pr-gate, not both.")
+        return pull_at_pr_gate(repo, config, store, driver)
     if args.command == "pull":
         if not args.feature_id:
-            raise CliRefusal("pull needs a feature (pull F-NNN), or --nightly for the nightly results.")
+            raise CliRefusal("pull needs a feature (pull F-NNN), --at-pr-gate for every feature at its pr gate, "
+                             "or --nightly for the nightly results.")
         return pull(repo, args.feature_id, config, store, driver)
     if args.command == "sync-base":
         return sync_base(repo, config, store)
@@ -714,6 +747,9 @@ def command_line() -> argparse.ArgumentParser:
     pull_command.add_argument("feature_id", nargs="?")
     pull_command.add_argument("--nightly", action="store_true",
                               help="copy the nightly results to .sdd/coordinator/nightly/ instead")
+    pull_command.add_argument("--at-pr-gate", action="store_true",
+                              help="pull every feature the cloud holds at its pr gate, each with the pictures "
+                                   "check reminder")
     commands.add_parser("sync-base", help="upload the base branch for the nightly suite")
     commands.add_parser("land", help="merge a feature approved at its pr gate (or C-0, R-F-NNN) into the base, "
                         "push the base after asking, and send it to the cloud").add_argument("run_id", metavar="F-NNN")
