@@ -1,0 +1,39 @@
+# Proposed F-022 additions to the delivery workflow (T069; NFR-001, FR-026, SC-012).
+# Install by a person, as jobs in .github/workflows/ci.yml. This build agent does not write under .github/ (AGENTS.md);
+# see f022-handoff.md. Every job runs in simulated mode against the mocks, with no tenant. Sandbox runs are a person's.
+name: F-022 additional checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  f022-contract-and-pack:
+    name: f022-contract-and-pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # T001: the contracts parse and agree with the canonical model. T025: the message library pack is the same on two builds.
+      - run: npx vitest run tests/contract/f022-contracts.test.ts tests/unit/f022-pack-determinism.test.ts tests/unit/f022-pack-seed.test.ts
+
+  f022-store-budgets:
+    name: f022-store-budgets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # T-SPEED-02: store requests per door, counted in the records mock's request log, against nfr-verification-plan.md.
+      # Red until the tech lead decides the budgets that the first measurement found over (implementation-notes.md, T067).
+      - run: npx vitest run tests/system/f022-store-budgets.test.ts

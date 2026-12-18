@@ -7,13 +7,13 @@ steps:
     event: directory.change
     action: role-change
     person: official.004@gov-sim.example
-    item: PACK-ITEM-020
+    item: PACK-ITEM-718001
   - id: move
     at: Tue 09:00
     event: directory.change
     action: move
     person: official.004@gov-sim.example
-    item: PACK-ITEM-021
+    item: PACK-ITEM-718002
   - id: departure
     at: Wed 09:00
     event: directory.change

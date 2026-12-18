@@ -16,6 +16,16 @@ const EVERY_KIND = {
   token_predates_change: true,
   // F-019 CR-F019-04 adds these three to F-006's shared list.
   timeout: true, bad_data: true, auto_not_available: true,
+  // F-051 CR-F051-04: the count behind Home's charts stops rather than send a partial count.
+  count_limit_reached: true,
+  // F-041 CR-F041-03 adds these three.
+  not_sent: true, payload_too_large: true, unsupported_media_type: true,
+  // F-018: Outlook throttled the hub; it is sent as the `throttled` type with status 503.
+  source_throttled: true,
+  // F-020 CR-F020-02 (c): sentiment cannot be switched on outside a simulation.
+  privacy_sign_off_required: true,
+  // F-022 CR-F022-01 G: a business rule refused the change.
+  refused: true,
 } satisfies Record<ProblemKind, true>;
 
 interface CapturedReply {

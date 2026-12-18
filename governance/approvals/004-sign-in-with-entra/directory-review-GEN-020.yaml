@@ -1,0 +1,9 @@
+generationId: GEN-020
+outcome: approved
+seedSha256: e93da2eafc35d180726ce6a1fafe529df2635d3641e734e40002a27846f9fe9d
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-08"
+checked: "Version-only regeneration for pack 2.14.0 (F-041 T045, after the coordinator merged the base at 9b92d77d). The coordinator compared seeds/sys-001.json in the F-041 worktree (664b5aef) with chore/sdd-factory-setup (GEN-019, pack 2.13.0) field by field: identical apart from packVersion (2.13.0 to 2.14.0) and generationId (GEN-019 to GEN-020); 271 records as logged, none added, removed or changed. Not cleared for a client showcase (manifest decision 5)."

@@ -28,9 +28,10 @@ const own = facts("srih_interaction", "business", { responsiblePerson: ME });
 const ownedOrganisation = facts("account", "business", { responsiblePerson: ME });
 const colleaguesOrganisation = facts("account", "business");
 const positionInReview = facts("srih_position", "business", { status: "in-review" });
-const positionDraft = facts("srih_position", "business", { status: "draft" });
-const versionByColleague = facts("srih_positionversion", "business", { status: "in-review", submittedBy: COLLEAGUE, hasParent: true });
-const versionByMe = facts("srih_positionversion", "business", { status: "in-review", submittedBy: ME, hasParent: true });
+// F-022 CR-F022-01 A and B: a version names its authors and, from its parent position, the approver.
+// F-022 CR-F022-01 D: an In review version is seen by its audience, which holds its owner, its authors and the named approver.
+const versionByColleague = facts("srih_positionversion", "business", { status: "in-review", authors: [COLLEAGUE], audience: [ME, COLLEAGUE], namedApprover: ME, hasParent: true });
+const versionByMe = facts("srih_positionversion", "business", { status: "in-review", authors: [ME], audience: [ME], namedApprover: ME, hasParent: true });
 const topic = facts("srih_topic", "configuration");
 const logEntry = facts("srih_accesslogentry", "report");
 const runHistory = facts("operations-run-history", "technical");
@@ -41,7 +42,8 @@ const CELLS: Array<[RoleId, Action, RecordFacts | null, RecordFacts]> = [
   ["engager", "create", own, colleagues],
   ["engager", "edit", own, colleagues],
   ["engager", "approve", null, versionByColleague],
-  ["engager", "export", own, colleagues],
+  // F-033 CR-F033-02 E: an engager's export is from "own saved view"; none exists until F-027, so the cell is now blank.
+  ["engager", "export", null, own],
   ["engager", "delete", null, own],
   ["relationship_owner", "view", colleagues, logEntry],
   ["relationship_owner", "create", colleagues, topic],
@@ -54,10 +56,12 @@ const CELLS: Array<[RoleId, Action, RecordFacts | null, RecordFacts]> = [
   ["se_lead", "edit", colleagues, topic],
   ["se_lead", "approve", null, versionByColleague],
   ["se_lead", "export", colleagues, logEntry],
-  ["se_lead", "delete", colleagues, topic],
+  // F-016 CR-F016-02 B: a delete of an interaction now names its kind (access-removal-rights.test.ts), so the cell
+  // is shown on an organisation, where the grant is unchanged.
+  ["se_lead", "delete", colleaguesOrganisation, topic],
   ["approver", "view", colleagues, logEntry],
   ["approver", "create", null, colleagues],
-  ["approver", "edit", positionInReview, positionDraft],
+  ["approver", "edit", null, positionInReview], // F-022 CR-F022-01 B: the approver no longer edits an In review position
   ["approver", "approve", versionByColleague, positionInReview],
   ["approver", "export", colleagues, logEntry],
   ["approver", "delete", null, colleagues],
@@ -66,7 +70,7 @@ const CELLS: Array<[RoleId, Action, RecordFacts | null, RecordFacts]> = [
   ["data_steward", "edit", colleagues, topic],
   ["data_steward", "approve", null, versionByColleague],
   ["data_steward", "export", colleagues, logEntry],
-  ["data_steward", "delete", colleagues, topic],
+  ["data_steward", "delete", colleaguesOrganisation, topic],
   ["executive", "view", colleagues, logEntry],
   ["executive", "create", null, colleagues],
   ["executive", "edit", null, colleagues],
@@ -125,7 +129,7 @@ describe("only the actions a role is given (FR-003)", () => {
   });
 
   it("bru_10 delete is archive: granted to the S&E lead on a business record", () => {
-    expect(decideAction(holding("se_lead"), "delete", colleagues).allowed).toBe(true);
+    expect(decideAction(holding("se_lead"), "delete", colleaguesOrganisation).allowed).toBe(true);
   });
 });
 

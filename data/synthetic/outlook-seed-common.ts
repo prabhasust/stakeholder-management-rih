@@ -74,9 +74,12 @@ function nameOf(context: OutlookSeedContext, personId: string): string {
   return person.inventedName;
 }
 
-/** A person in Graph's `recipient` form: invented name and simulated address. */
-export function recipient(context: OutlookSeedContext, personId: string) {
-  return { emailAddress: { name: nameOf(context, personId), address: addressOf(personId) } };
+/**
+ * A person in Graph's `recipient` form: invented name and simulated address. An item may give a person's address
+ * (F-018: a work email the register holds, or a unit's shared one); otherwise it is the plain cast address.
+ */
+export function recipient(context: OutlookSeedContext, personId: string, address: string = addressOf(personId)) {
+  return { emailAddress: { name: nameOf(context, personId), address } };
 }
 
 /** The seeded hub users whose mailbox or calendar holds a copy: one per Evoenergy person named, in order. */

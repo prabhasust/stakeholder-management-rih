@@ -66,7 +66,7 @@ const callNotes = new AsyncLocalStorage<CallNotes>();
 const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 /** The fields every event read asks for (contract `selectEvent`). `sensitivity` is read for the skip only. */
-const EVENT_SELECT = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity";
+const EVENT_SELECT = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity,iCalUId";
 const TARGET = "CON-03";
 const GRAPH_ID = /^[A-Za-z0-9=+/_-]{1,512}$/;
 /** What the calendar service may put in its address check (contract `receivingAddressCheck`). */

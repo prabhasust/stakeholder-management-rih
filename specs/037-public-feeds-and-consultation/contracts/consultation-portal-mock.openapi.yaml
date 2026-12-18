@@ -1,0 +1,300 @@
+openapi: 3.1.0
+info:
+  title: Consultation and submissions portal (SYS-023) - mock and CON-16 contract
+  version: 1.0.0
+  description: |
+    The one contract file for the portal mock and for CON-16 (SIM-MCK-01, SIM-CON-03). It copies the portal row of
+    Integration Simulation Specification v1.5 section 5.5 because no real portal is approved yet (SIM Q7). Reviewed
+    when a real portal is approved (SIM-MCK-17). Mock version 1.0.0; copies SIM v1.5 section 5.5.
+
+    CON-16 uses only getSubmissionReceipt. lodgeSubmission is "used by a person or the scenario engine to lodge;
+    never called by the hub" (SIM 5.5, NFR-INT-13, FR-006): CON-16 has no operation that calls it, and the mock
+    refuses it from any persona that is not a seeded hub user, the CON-16 service identity included, and logs the
+    refusal (IT-127). The portal has no consultations interface (Decision Q1): consultations are read by CON-15.
+
+    The mock has its own loopback listener (ADR-F037-01). The token says which mock run is used. Only a MOCK-TOKEN-
+    credential issued on a mock run of seed sys-023 is accepted: anything else gets 401, and a persona of such a run
+    that may not use the operation gets 403.
+
+    Fault modes (set on the run through mock-control; this mock implements them itself), on lodgeSubmission and
+    getSubmissionReceipt:
+      down       -> 503 Problem
+      slow       -> the normal reply, sent after 10,000 ms
+      throttled  -> 429 Problem with Retry-After: 2 (seconds)
+      bad_data   -> a success status whose body parses as JSON: the payload of the fixture FAULT-SYS-023-MALFORMED
+                    as a JSON string. It fails the schema on purpose. A lodging is still recorded once.
+      duplicate  -> a lodging is delivered to the portal twice with the same Idempotency-Key and the portal keeps one
+                    receipt; getSubmissionReceipt answers once as normal, so CON-16 returns exactly one receipt
+                    (the fixture FAULT-SYS-023-DUPLICATE names the seeded submission, `duplicateOf`).
+    setSubmissionStatus and /status are never faulted. Rate limit: none of the mock's own; 429 only in throttled mode.
+servers:
+  - url: http://127.0.0.1:3449
+    description: Simulated mode. The only server of this version.
+tags:
+  - name: portal
+    description: The two operations of SIM 5.5.
+  - name: test-control
+    description: Mock-only controls. CON-16 never calls them.
+security:
+  - mockToken: []
+paths:
+  /gov/submissions:
+    post:
+      operationId: lodgeSubmission
+      tags: [portal]
+      security: [{ mockToken: [] }]
+      summary: Lodge a submission (a seeded hub user by hand, or the scenario engine). Never called by the hub.
+      description: |
+        Accepted only with a seeded hub user's token of the run. Any other persona's token gets 403
+        hub_identity_lodging_refused, and the refusal is written to the request log.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Lodging' }
+      responses:
+        '201':
+          description: Lodged; the receipt is returned. The same Idempotency-Key again returns the same receipt.
+          headers:
+            x-simulated-data: { $ref: '#/components/headers/SimulatedData' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmissionReceipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /gov/submissions/{receiptId}:
+    get:
+      operationId: getSubmissionReceipt
+      tags: [portal]
+      security: [{ mockToken: [] }]
+      summary: The receipt and status of a lodged submission (SIM 5.5). The only operation CON-16 calls.
+      description: Only MOCK-PORTAL-SERVICE-PERSONA may call it. An undeclared query parameter gives 400.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/ReceiptId'
+      responses:
+        '200':
+          description: The receipt.
+          headers:
+            x-simulated-data: { $ref: '#/components/headers/SimulatedData' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmissionReceipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /gov/submissions/{receiptId}/status:
+    put:
+      operationId: setSubmissionStatus
+      tags: [test-control]
+      security: [{ mockToken: [] }]
+      summary: Test control. Moves a submission's status (received -> under_review -> closed). Never faulted; no rate limit, so no 429.
+      description: Only a MOCK-TEST-PERSONA token of the run may call it. The hub never changes a status.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/ReceiptId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { $ref: '#/components/schemas/SubmissionStatus' }
+      responses:
+        '204': { description: Status changed. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The move is not forward (for example closed -> received).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+  /status:
+    get:
+      operationId: getPortalMockStatus
+      tags: [test-control]
+      security: [{ mockToken: [] }]
+      summary: Status view of the run the token belongs to, with its whole request log (SIM-MCK-10, -12, -15).
+      description: |
+        Only a MOCK-TEST-PERSONA token of the run may call it. Never faulted; no rate limit, so no 429. The log has no entry limit and is
+        cleared when the run is reset. It holds names only. A receipt identifier in a path is written as
+        {receiptId}, never as its value (DEC-F037-16).
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The status view.
+          headers:
+            x-simulated-data: { $ref: '#/components/headers/SimulatedData' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MockStatus' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorised' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+components:
+  securitySchemes:
+    mockToken:
+      type: http
+      scheme: bearer
+      description: A MOCK-TOKEN- credential issued on a mock run (F-002). No real token is accepted.
+  parameters:
+    RequestId:
+      name: x-request-id
+      in: header
+      required: true
+      description: A UUID v4. Missing or of another form gives 400. Carried into the request log (SIM-MCK-12, FR-018).
+      schema:
+        type: string
+        format: uuid
+        pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A UUID v4. The same key in the same run keeps one receipt (API-08).
+      schema:
+        type: string
+        format: uuid
+        pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
+    ReceiptId:
+      name: receiptId
+      in: path
+      required: true
+      schema: { type: string, pattern: '^RCPT-[A-Z0-9]{8}$' }
+  headers:
+    SimulatedData:
+      schema: { type: string, const: SIMULATED DATA }
+    RetryAfter:
+      description: Seconds to wait before the next try.
+      schema: { type: integer, minimum: 1, maximum: 3600 }
+  responses:
+    BadRequest:
+      description: A missing, malformed or undeclared body field, parameter or header.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorised:
+      description: No token, an unknown or expired token, or a token of a run of another seed.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: |
+        A token of a run of this mock whose persona may not do this. type is hub_identity_lodging_refused for a
+        lodging by a persona that is not a seeded hub user, and forbidden otherwise. No item is returned.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: No such receipt (or, for a lodging, no such consultation). One body for both.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooLarge:
+      description: The request body is over 64 KiB.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Throttled:
+      description: Throttled fault mode.
+      headers:
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unavailable:
+      description: Down fault mode.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status]
+      properties:
+        type: { type: string, maxLength: 64, pattern: '^[a-z_]+$', x-data-class: general }
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, minimum: 400, maximum: 599, x-data-class: general }
+        requestIdentifier: { type: string, maxLength: 64, x-data-class: general }
+    SubmissionStatus:
+      type: string
+      enum: [received, under_review, closed]
+      x-data-class: general
+    Lodging:
+      type: object
+      additionalProperties: false
+      required: [consultationItemId, text]
+      properties:
+        consultationItemId: { type: string, pattern: '^PACK-ITEM-73[0-9]{4}$', x-data-class: public }
+        text:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          description: The submission's final text. Must carry "SIMULATED DATA – NOT A REAL COMMUNICATION".
+          x-data-class: general
+    SubmissionReceipt:
+      type: object
+      additionalProperties: false
+      required: [receiptId, lodgedAt, status, consultationItemId, consultationTitle]
+      properties:
+        receiptId: { type: string, pattern: '^RCPT-[A-Z0-9]{8}$', description: "public for sending only (OI-04); never logged.", x-data-class: public }
+        lodgedAt: { type: string, format: date-time, x-data-class: general }
+        status: { $ref: '#/components/schemas/SubmissionStatus' }
+        consultationItemId: { type: string, pattern: '^PACK-ITEM-73[0-9]{4}$', x-data-class: public }
+        consultationTitle: { type: string, minLength: 1, maxLength: 300, x-data-class: public }
+    RequestLogEntry:
+      type: object
+      additionalProperties: false
+      required: [sequence, requestIdentifier, method, path, parameterNames, headerNames, bodyFieldNames, persona, status, origin]
+      properties:
+        sequence: { type: integer, minimum: 1, x-data-class: general }
+        requestIdentifier: { type: string, maxLength: 64, x-data-class: general }
+        method: { type: string, maxLength: 16, x-data-class: general }
+        path: { type: string, maxLength: 300, description: "The path without its query, a receipt identifier written as {receiptId}; an engine event is `intake:` and its type.", x-data-class: general }
+        parameterNames: { type: array, items: { type: string, maxLength: 200 }, description: Every query parameter name received, declared or not. }
+        headerNames: { type: array, items: { type: string, maxLength: 200 }, description: Every header name received, declared or not. }
+        bodyFieldNames: { type: array, items: { type: string, maxLength: 200 }, description: Every top-level body field name received, declared or not. }
+        persona: { type: string, maxLength: 64, description: The persona of the token; `none` when no accepted token., x-data-class: general }
+        status: { type: integer, minimum: 100, maximum: 599, x-data-class: general }
+        origin: { type: string, enum: [service_identity, seeded_user, scenario_engine, test_persona, other_persona, unauthenticated], x-data-class: general }
+    MockStatus:
+      type: object
+      additionalProperties: false
+      required: [marker, mockVersion, copiesInterface, seedName, packVersion, faultMode, counts, requests, unattributedRequests]
+      properties:
+        marker: { type: string, const: SIMULATED DATA, x-data-class: general }
+        mockVersion: { type: string, const: 1.0.0, x-data-class: general }
+        copiesInterface: { type: string, maxLength: 200, x-data-class: general }
+        seedName: { type: string, const: sys-023, x-data-class: general }
+        packVersion: { type: string, maxLength: 32, x-data-class: general }
+        faultMode: { type: string, enum: [none, down, slow, throttled, bad_data, duplicate], x-data-class: general }
+        counts:
+          type: object
+          additionalProperties: false
+          required: [submissions]
+          properties:
+            submissions: { type: integer, minimum: 0, x-data-class: general }
+        requests: { type: array, items: { $ref: '#/components/schemas/RequestLogEntry' } }
+        unattributedRequests:
+          type: array
+          description: Requests no run could be found for (refused with 401), since the mock started.
+          items: { $ref: '#/components/schemas/RequestLogEntry' }

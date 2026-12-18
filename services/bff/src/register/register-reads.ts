@@ -8,12 +8,12 @@
 // - The access settings are read once per door call and shared by every read of that call; the page size setting is
 //   taken from the same read (ASSUMPTION, recorded in implementation-notes: one door call is one request, IA-12).
 import type {
-  CallContext, ChangeSetResult, ChangeSetWrite, ListQuery, RegisterStorePort, StoredRecord,
+  CallContext, ChangeSetResult, ChangeSetWrite, ListQuery, OpenVersionState, PositionStateRequest, PositionStateResult, RegisterStorePort, StoredRecord,
 } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult, ConnectorResult } from "../../../../connectors/shared/result";
 import { canSee, kindClassOf, type UserAccess } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
-import { listRecords, readOne } from "../access/access-reads";
+import { listRecords, readOne, type ReadOptions } from "../access/access-reads";
 import { createAccessRequest, failure, roleStep, userAccess, type AccessRequest } from "../access/access-request";
 import { logReturnedRows, refuse } from "../access/access-logging-steps";
 import type { AccessSettingsReader, SettingsListStore } from "../access/access-settings-reader";
@@ -48,10 +48,17 @@ export interface RegisterReader {
   user(): Promise<UserAccess>;
   /** The page size the user's lists default to: `records.listPageSize`, or 25 (F-013 DEC-F013-08). */
   defaultPageSize(): Promise<number>;
+  /** The text of one setting row, from the same settings read; undefined when there is no such row. */
+  settingText(key: string): Promise<string | undefined>;
+  /**
+   * The same text for a caller that must tell "no such setting" from "the settings could not be read" (F-016's
+   * interaction types): a failed read is returned as a failure, and a setting past the first page is asked for.
+   */
+  readSettingText(key: string): Promise<ReadResult<string | undefined>>;
   /** One read of the rows matching a query, following the store's pages up to the read limit. */
-  listAll(table: TableName, query: ListQuery, maxPages?: number): Promise<ReadResult<RowsRead>>;
+  listAll(table: TableName, query: ListQuery, maxPages?: number, options?: ReadOptions): Promise<ReadResult<RowsRead>>;
   /** The rows whose `field` is one of `values`, 100 values a call. */
-  listIn(table: TableName, field: string, values: readonly string[], query?: ListQuery): Promise<ReadResult<StoredRecord[]>>;
+  listIn(table: TableName, field: string, values: readonly string[], query?: ListQuery, options?: ReadOptions): Promise<ReadResult<StoredRecord[]>>;
   /** One record, or undefined when it is missing or the user may not open it. */
   readOne(table: TableName, id: string, fields: string[]): Promise<ReadResult<StoredRecord | undefined>>;
   /** The organisations above one that the user may open. */
@@ -65,10 +72,23 @@ export interface RegisterReader {
    */
   hierarchyAvailable(): Promise<boolean>;
   /**
-   * F-014's change set (ADR-F014-02), as the signed-in user: 2 to 10 writes, all or none. The caller decides and logs
+   * F-014's change set (ADR-F014-02), as the signed-in user: 2 to 60 writes, all or none. The caller decides and logs
    * first (register-write-doors.ts); this only sends it. Unavailable when the store has no change sets.
    */
   applyChangeSet(writes: ChangeSetWrite[]): Promise<ConnectorResult<ChangeSetResult>>;
+  /**
+   * F-022: whether a version of this position is open, and whether the caller can see it, as the store's read action says (a
+   * version the caller cannot see cannot be found by a read). Unavailable when the store has no position actions.
+   */
+  openVersionState(positionId: string): Promise<ConnectorResult<OpenVersionState>>;
+  /**
+   * F-022: one lifecycle change of a position (submit, approve, return, return to draft, discard, retire, name who decides), as the signed-in
+   * user: the store judges it, writes every row it changes and its own access log entry together, or none. `ifMatch` is the row version
+   * the user read (the version row's for a version change, the position row's for `retire` and naming who decides).
+   */
+  changePositionState(positionId: string, request: PositionStateRequest, ifMatch: string): Promise<ConnectorResult<PositionStateResult>>;
+  /** F-022: an S&E Lead sets aside a Draft they cannot see (FR-034); nothing of the Draft is returned. */
+  discardOpenDraft(positionId: string, version: string): Promise<ConnectorResult<{ discarded: true }>>;
 }
 
 export interface RegisterReadServices {
@@ -85,11 +105,20 @@ export function onceEach<Row extends { id: string }>(rows: readonly Row[]): Row[
   return rows.filter((row) => !seen.has(row.id) && seen.add(row.id) !== undefined);
 }
 
+/**
+ * Values in one `whereIn` call on a field that many rows may share. The store allows 100, but a reply with more rows than
+ * a page carries the whole filter in its next-page address, which the store contract caps at 2,000 characters; 100 ids
+ * would be about 4,500, 30 are about 1,650. 30 also takes one timeline page of 25 interactions in one read (NFR-PERF-10).
+ */
+const SHARED_VALUE_BATCH_SIZE = 30;
+
 /** Splits values into groups the store's `whereIn` takes. */
-function batchesOf(values: readonly string[]): string[][] {
+function batchesOf(field: string, values: readonly string[]): string[][] {
+  // A read by record id returns one row a value at most, so it fits one page and never has a next-page address.
+  const batchSize = field === "id" ? STORE_PAGE_SIZE : SHARED_VALUE_BATCH_SIZE;
   const unique = [...new Set(values)];
   const batches: string[][] = [];
-  for (let start = 0; start < unique.length; start += STORE_PAGE_SIZE) batches.push(unique.slice(start, start + STORE_PAGE_SIZE));
+  for (let start = 0; start < unique.length; start += batchSize) batches.push(unique.slice(start, start + batchSize));
   return batches;
 }
 
@@ -152,19 +181,33 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
     request,
     settingsStoreFailure: () => storeFailure,
     user,
-    async defaultPageSize() {
+    async settingText(key) {
       await user();
       const listed = settingsReply === undefined ? undefined : await settingsReply;
-      const text = listed?.status === "success" ? listed.value.records.find((row) => row.key === PAGE_SIZE_SETTING)?.value : undefined;
-      const size = typeof text === "string" && /^\d{1,3}$/.test(text) ? Number(text) : NaN;
+      const text = listed?.status === "success" ? listed.value.records.find((row) => row.key === key)?.value : undefined;
+      return typeof text === "string" ? text : undefined;
+    },
+    async defaultPageSize() {
+      const text = await reader.settingText(PAGE_SIZE_SETTING);
+      const size = text !== undefined && /^\d{1,3}$/.test(text) ? Number(text) : NaN;
       return size >= 1 && size <= STORE_PAGE_SIZE ? size : DEFAULT_PAGE_SIZE;
     },
-    async listAll(table, query, maxPages = MAX_PAGES_PER_READ) {
+    async readSettingText(key) {
+      await user();
+      let listed = settingsReply === undefined ? undefined : await settingsReply;
+      const notInThatRead = listed?.status === "success" && listed.value.nextCursor !== undefined && !listed.value.records.some((row) => row.key === key);
+      // More settings than one page, or a settings reader that did not ask the store: this one is asked for by itself.
+      if (listed === undefined || notInThatRead) listed = await request.store.listRecords("setting", { where: { key }, fields: ["key", "value"], pageSize: 2 });
+      if (listed.status === "failure") return failed(listed);
+      const value = listed.value.records.find((row) => row.key === key)?.value;
+      return { ok: true, value: typeof value === "string" ? value : undefined };
+    },
+    async listAll(table, query, maxPages = MAX_PAGES_PER_READ, options = {}) {
       await user();
       const rows: StoredRecord[] = [];
       let cursor: string | undefined;
       for (let page = 0; page < maxPages; page += 1) {
-        const listed = await listRecords(request, table, { ...query, pageSize: query.pageSize ?? STORE_PAGE_SIZE, cursor });
+        const listed = await listRecords(request, table, { ...query, pageSize: query.pageSize ?? STORE_PAGE_SIZE, cursor }, options);
         if (listed.status === "failure") return failed(listed);
         rows.push(...listed.value.records);
         cursor = listed.value.nextCursor;
@@ -172,10 +215,10 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
       }
       return { ok: true, value: { rows: onceEach(rows), complete: false } };
     },
-    async listIn(table, field, values, query = {}) {
+    async listIn(table, field, values, query = {}, options = {}) {
       const rows: StoredRecord[] = [];
-      for (const batch of batchesOf(values)) {
-        const listed = await reader.listAll(table, { ...query, whereIn: { field, values: batch } });
+      for (const batch of batchesOf(field, values)) {
+        const listed = await reader.listAll(table, { ...query, whereIn: { field, values: batch } }, undefined, options);
         if (!listed.ok) return listed;
         rows.push(...listed.value.rows);
       }
@@ -222,6 +265,21 @@ export function createRegisterReader(services: RegisterReadServices, claims: Ver
     async applyChangeSet(writes) {
       if (!registerStore) return failure("applyChangeSet", "unavailable");
       return registerStore.applyChangeSet(callContext, writes);
+    },
+    async openVersionState(positionId) {
+      const positions = services.access.positionStore;
+      if (!positions) return failure("openVersionState", "unavailable");
+      return positions.openVersionState(callContext, positionId, { requestId });
+    },
+    async changePositionState(positionId, request, ifMatch) {
+      const positions = services.access.positionStore;
+      if (!positions) return failure("changePositionState", "unavailable");
+      return positions.changePositionState(callContext, positionId, request, ifMatch, { requestId });
+    },
+    async discardOpenDraft(positionId, version) {
+      const positions = services.access.positionStore;
+      if (!positions) return failure("discardOpenDraft", "unavailable");
+      return positions.discardOpenDraft(callContext, positionId, version, { requestId });
     },
   };
   return reader;

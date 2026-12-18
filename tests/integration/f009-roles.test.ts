@@ -27,11 +27,13 @@ async function startWith(changes: ChangeRecord[]): Promise<ChangeWorld> {
 const SUBMITTER = "0e5a1000-0000-5000-8000-0000000000aa";
 
 /**
- * Approves a Position Version in review, in the user's scope at general level: the approver role's one right
- * (F-006 role-rights, `approve` on `position-version`). Returns "allowed", or F-006's refusal category.
+ * Approves a Position Version in review, in the user's scope at general level: the approver role's right
+ * (F-006 role-rights, `approve` on `position-version`). The version's position names `approver`.
+ * Returns "allowed", or F-006's refusal category.
  */
-async function approve(started: ChangeWorld, token: string, scope: string): Promise<string> {
-  const versionId = started.accessWorld.store.put("position-version", { scope, sensitivity: "general", status: "in-review", submittedBy: SUBMITTER });
+async function approve(started: ChangeWorld, token: string, scope: string, approver: string): Promise<string> {
+  const positionId = started.accessWorld.store.put("position", { scope, sensitivity: "general", status: "approved", approver });
+  const versionId = started.accessWorld.store.put("position-version", { scope, sensitivity: "general", status: "in-review", submittedBy: SUBMITTER, position: positionId });
   const asked = await started.recordsFor(token);
   if ("refused" in asked) return `refused ${asked.refused.kind === "refused" ? asked.refused.status : asked.refused.kind}`;
   const result = await asked.records.approve("position-version", versionId, "1");
@@ -49,7 +51,12 @@ describe("TS-F009-ROLE-01 TS-F009-ROLE-02 FR-006 a role group added, then remove
     expect(startEntry.expectedAfterHour!.roles).toContain("approver");
     expect(endEntry.expectedAfterHour!.roles).not.toContain("approver");
 
-    expect(await approve(started, started.tokenFor(user), scope)).toBe("not_allowed");
+    // DEC-F022-16 and CR-F022-01 B: approving is the named approver's right only, narrowing F-009's role-based approve
+    // (access narrows, never widens). A holder of the approver role who is not the named approver cannot approve; the
+    // named approver, who holds the role, can. "Someone else" is a synthetic id.
+    const someoneElse = "0e5a1000-0000-5000-8000-0000000000bb";
+    // This first refusal and the last one below are for lacking the role; only the someoneElse assertion exercises the named-approver rule.
+    expect(await approve(started, started.tokenFor(user), scope, user)).toBe("not_allowed");
 
     started.at(5);
     await started.playThenRead(ACTING_START);
@@ -60,13 +67,15 @@ describe("TS-F009-ROLE-01 TS-F009-ROLE-02 FR-006 a role group added, then remove
     const me = await started.ask("/api/me", actingToken);
     expect(me.reply.status).toBe(200);
     expect(me.reply.json().roles).toContain("approver");
-    expect(await approve(started, actingToken, scope)).toBe("allowed");
+    expect(await approve(started, actingToken, scope, user)).toBe("allowed");
+    // A role holder who is not the named approver cannot approve (DEC-F022-16).
+    expect(await approve(started, actingToken, scope, someoneElse)).toBe("not_allowed");
 
     started.at(30);
     await started.playThenRead(ACTING_END);
     // The same token, still unexpired, holds the approver group; the directory no longer does.
     expect(await started.accessSummary(actingToken)).toMatchObject({ roles: [...endEntry.expectedAfterHour!.roles].sort() });
-    expect(await approve(started, actingToken, scope)).toBe("not_allowed");
+    expect(await approve(started, actingToken, scope, user)).toBe("not_allowed");
     const after = await started.ask("/api/me", actingToken);
     expect(after.reply.json().roles).not.toContain("approver");
   });

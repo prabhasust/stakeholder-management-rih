@@ -16,7 +16,9 @@ export async function chooseTeam(form: Locator, hubUserId: string): Promise<void
 /** Waits until the list shows its cards, its empty state or its error. */
 export async function waitForStakeholders(page: Page): Promise<void> {
   const list = page.getByTestId("stakeholder-list");
-  await expect(list.locator("[data-stakeholder-id]").first().or(list.getByTestId("empty-state")).or(list.getByRole("alert"))).toBeVisible();
+  // 20 s, not the default 5: the page sends five list calls at once and the backend answers them in turn; for a holder each one
+  // now also reads the page's relationship statuses (F-025, about 0.5 s a call), so the first cards can land after 5 s.
+  await expect(list.locator("[data-stakeholder-id]").first().or(list.getByTestId("empty-state")).or(list.getByRole("alert"))).toBeVisible({ timeout: 20_000 });
 }
 
 /** The card or row of one record in the list as it is shown now, turning pages until it appears (at most 20). */

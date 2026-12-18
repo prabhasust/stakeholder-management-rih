@@ -15,6 +15,10 @@ const runTag = `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toSt
 const LIST_ONLY_NAMES = [`Zorbian Quillmaster${runTag}`, `Ottoline Fenwhistle${runTag}`];
 // Planned first candidates that this list rejects, so rejected candidates exist to be found.
 const REJECTED_CANDIDATES = ["Cecily Faraday", "Quinn Marlow", "Varga Odette"];
+// The planned name of a new contact in the migration files (ARIA-P-006), a person the hub does not hold yet. The files
+// write it as first-name and surname cells and as an email, so its two parts are searched with any short separator.
+const NEW_CONTACT_PLANNED_NAME = "Beatrice Eastwood";
+const NEW_CONTACT_NAME_PARTS = /beatrice\W{0,3}eastwood/i;
 
 // The diff of an unfinished checkout is large, so it is compared by its hash.
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 });
@@ -47,10 +51,10 @@ function snapshotFiles(): string[] {
 }
 
 describe("FR-015 a supplied-list build leaves no name anywhere", () => {
-  const validList = `name,organisation\n${[...LIST_ONLY_NAMES, ...REJECTED_CANDIDATES].map((name) => `${name},An Invented Panel`).join("\n")}\n`;
+  const validList = `name,organisation\n${[...LIST_ONLY_NAMES, ...REJECTED_CANDIDATES, NEW_CONTACT_PLANNED_NAME].map((name) => `${name},An Invented Panel`).join("\n")}\n`;
   const watched = [...LIST_ONLY_NAMES, ...REJECTED_CANDIDATES];
 
-  it("leaves no list name or rejected candidate in the outputs, the console, the temporary folder or the checkout", () => {
+  it("leaves no list name, rejected candidate or rejected new-contact name in the outputs, the console, the temporary folder or the checkout", () => {
     const stateBefore = checkoutState();
     const temporaryBefore = new Set(readdirSync(tmpdir()));
     const output = join(mkdtempSync(join(tmpdir(), "f048-leak-out-")), "out");
@@ -66,6 +70,9 @@ describe("FR-015 a supplied-list build leaves no name anywhere", () => {
     expect(pack.screening.counts.rejectedTotal).toBeGreaterThanOrEqual(REJECTED_CANDIDATES.length);
     for (const [file, text] of outputs) for (const name of watched) expect(text, `${name} in ${file}`).not.toContain(name);
     for (const name of watched) expect(result.text, `${name} in the console`).not.toContain(name);
+    // SYN-SAF-01: a new contact's name is screened like a cast name, so a list that holds it leaves it nowhere.
+    for (const [file, text] of outputs) expect(text, `${NEW_CONTACT_PLANNED_NAME} in ${file}`).not.toMatch(NEW_CONTACT_NAME_PARTS);
+    expect(result.text, `${NEW_CONTACT_PLANNED_NAME} in the console`).not.toMatch(NEW_CONTACT_NAME_PARTS);
 
     // No new file in the system temporary folder holds a name (the output folder itself is the one new folder).
     for (const entry of readdirSync(tmpdir()).filter((name) => !temporaryBefore.has(name) && name !== outputFolderName && !name.startsWith("f048-"))) {

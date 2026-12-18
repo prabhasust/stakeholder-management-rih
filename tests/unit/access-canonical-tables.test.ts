@@ -10,7 +10,7 @@ import { ACCESS_TABLE_NAMES, TABLE_FIELDS } from "../../packages/canonical-model
 
 const LOG_FIELDS = [
   "id", "time", "writer", "actingUser", "requestId", "action", "outcome", "receipt", "recordTable", "recordIds", "recordCount",
-  "partNumber", "partCount", "fieldNames", "settingKey", "oldValueHash", "newValueHash", "oldScope", "newScope",
+  "partNumber", "partCount", "fieldNames", "settingKey", "oldValue", "newValue", "oldValueHash", "newValueHash", "oldScope", "newScope",
   "oldSensitivity", "newSensitivity", "childrenReset", "linksReset", "documentsHeld", "queryRecord", "queryFrom", "queryTo",
   "entriesReturned", "detail", "page",
 ];

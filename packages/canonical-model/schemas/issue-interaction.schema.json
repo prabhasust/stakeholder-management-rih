@@ -1,0 +1,14 @@
+{
+  "$id": "srih:canonical/issue-interaction",
+  "title": "Issue-interaction relation (one row per issue and interaction pair; never changed or deleted)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_issueinteraction",
+  "x-scope-rule": "pair-stricter:srih_issue,srih_interaction",
+  "x-includes": ["common"],
+  "x-required-on-create": ["issue", "interaction"],
+  "properties": {
+    "issue": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "interaction": { "type": "string", "format": "uuid", "x-data-class": "general" }
+  }
+}

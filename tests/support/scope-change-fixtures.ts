@@ -7,6 +7,7 @@ import { createRequestContext } from "../../connectors/shared/request-context";
 import { ok, seedRoleId } from "./records-model-fixtures";
 import type { RunningRecordsMock } from "./records-mock-client";
 import { sample } from "./records-samples";
+import { buildWorld, POSITIONS, versionOf } from "./f022-position-world";
 
 const MAKER = "SEED-USER-004";
 
@@ -41,10 +42,12 @@ function makerOf(records: RunningRecordsMock): { connector: RecordStoreConnector
 /** Makes the records of Story 3 scenario 5 in the mock's run. */
 export async function arrangeScenarioFive(records: RunningRecordsMock): Promise<ScenarioFiveRecords> {
   const { connector, context } = makerOf(records);
-  const position = ok(await connector.createRecord(context(), "position", sample.position()));
-  const version = (versionNumber: number) => ({ position: position.id, versionNumber, body: "Synthetic position text" });
-  const firstVersion = ok(await connector.createRecord(context(), "position-version", version(1)));
-  const secondVersion = ok(await connector.createRecord(context(), "position-version", version(2)));
+  // F-022 (data-model section 8): the store refuses a second open version (RS-42) and a status written by a caller (RS-39), so the
+  // position and its two versions (one approved, one Draft) are arranged straight into the run, as the library's own tests do.
+  const world = buildWorld(records, { positionStatus: "approved", version: "draft", owner: MAKER, authors: [MAKER] });
+  const position = { id: world.positionId, version: versionOf(records, POSITIONS, world.positionId) };
+  const firstVersion = { id: world.approvedVersionId as string };
+  const secondVersion = { id: world.versionId as string };
   const linkTo = async (scope: string): Promise<string> => {
     const person = ok(await connector.createRecord(context(), "person", sample.person({ scope })));
     const link = { person: person.id, artefact: `position:${position.id}`, role: seedRoleId("stakeholder"), roleSource: "user" };

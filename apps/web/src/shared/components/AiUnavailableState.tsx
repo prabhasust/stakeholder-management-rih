@@ -6,12 +6,17 @@ import { Icon } from "./Icon";
 /** The words of the state, from the building-blocks contract. */
 export const AI_UNAVAILABLE_MESSAGE = "AI is not available right now. The rest of this page still works.";
 
+interface AiUnavailableStateProps {
+  /** CR-F020-07: capture review gives its own words for each reason. Left out, the words above are shown. */
+  message?: string;
+}
+
 /** The AI unavailable message with the AI icon. */
-export function AiUnavailableState() {
+export function AiUnavailableState({ message = AI_UNAVAILABLE_MESSAGE }: AiUnavailableStateProps) {
   return (
     <p>
       <Icon name="ai" />
-      {AI_UNAVAILABLE_MESSAGE}
+      {message}
     </p>
   );
 }

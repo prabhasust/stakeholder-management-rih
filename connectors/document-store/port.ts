@@ -1,5 +1,6 @@
-// The document store port, CON-05: the interface hub code calls (contracts/document-store-port.md, version 1.0.0).
-// Types are data-model §1. There is no delete for a caller and no label operation: labels go through CON-12 (D1, D2).
+// The document store port, CON-05: the interface hub code calls (contracts/document-store-port.md, version 1.1.0).
+// Types are data-model §1. There is no delete for a caller: labels go through CON-12 (D1, D2). Since 1.1.0 (F-024
+// CR-F024-03) a store may carry a retention label name, and `relabelDocument` applies the labels again to a stored file.
 // Every operation returns a ConnectorResult and never throws for an expected failure.
 // The held-move names (IncompleteMove, MoveJournalEntry) are data-model §1's working names: F-006's plan, which decides
 // them (DEC-F006-21), is not on the base branch (T002, implementation-notes.md §1).
@@ -10,12 +11,12 @@ import type { ConnectorIdentity } from "../shared/types";
 
 export type { DocumentRef } from "../../packages/security-domain/src/ports/audit-labels-port";
 
-export const DOCUMENT_STORE_PORT_VERSION = "1.0.0";
+export const DOCUMENT_STORE_PORT_VERSION = "1.1.0";
 
-/** The operations `capabilities()` lists: exactly these, never a delete or a label operation (T-OPS-01). */
+/** The operations `capabilities()` lists: exactly these, never a delete (T-OPS-01). `relabelDocument` is F-024's (CR-F024-03 B). */
 export const DOCUMENT_STORE_OPERATIONS = [
   "listFolders", "listDocuments", "readDocumentDetails", "downloadDocument",
-  "storeDocument", "moveDocument", "previewAudience", "setUpScopeFolders",
+  "storeDocument", "moveDocument", "previewAudience", "setUpScopeFolders", "relabelDocument",
 ] as const;
 export type DocumentStoreOperation = typeof DOCUMENT_STORE_OPERATIONS[number];
 
@@ -80,7 +81,13 @@ export interface StoreOutcome {
   labelFailure?: ConnectorError["category"];
 }
 
-export type MoveKind = "within_library" | "across_scopes";
+/** What `relabelDocument` answers. A label that CON-12 refused is reported with its category, never hidden (FR-035). */
+export interface RelabelOutcome {
+  outcome: "labelled" | "label_not_applied";
+  labelFailure?: ConnectorError["category"];
+}
+
+export type MoveKind ="within_library" | "across_scopes";
 
 export interface MoveOutcome {
   /** `moved_label_not_applied` only for `within_library` (G2 note 2). */
@@ -164,9 +171,12 @@ export interface StoreRequest {
   target: { scope: string; sensitivity: SensitivityLevel };
   fileName: string;
   title: string;
+  /** A code of the hub's document type setting: `^[a-z][a-z0-9-]{0,99}$` (CR-F024-03 C). */
   documentType: string;
   documentDate: string;
   content: Buffer;
+  /** The retention label name, sent with the sensitivity label in the one CON-12 call (CR-F024-03 A). Absent: none. */
+  retentionLabelName?: string;
   /** Extra fields a caller sent; each is filtered by its data class and never reaches SharePoint unless approved (FR-016). */
   extraFields?: Record<string, { value: unknown; dataClass: string }>;
 }
@@ -197,4 +207,6 @@ export interface DocumentStorePort {
   moveDocument(context: DocumentCallContext, request: MoveRequest): Promise<ConnectorResult<MoveOutcome>>;
   previewAudience(context: DocumentCallContext, folder: FolderRef): Promise<ConnectorResult<AudienceGroup[]>>;
   setUpScopeFolders(context: ServiceCallContext, scope: string): Promise<ConnectorResult<FolderSetUpReport>>;
+  /** As the signed-in user: the folder level's sensitivity label and the retention label, again, on a stored file. */
+  relabelDocument(context: DocumentCallContext, ref: DocumentRef, change: { retentionLabelName: string }): Promise<ConnectorResult<RelabelOutcome>>;
 }

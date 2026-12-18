@@ -11,10 +11,13 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RECORD_DOORS } from "../../mocks/ring-fence-probe/door-registry";
 import { runProbeCli } from "../../mocks/ring-fence-probe/probe";
+import { profileWithBackendRateLimit } from "../helpers/assistant-ask";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);
+// The probe asks every registered door as every seeded user, which is more requests than the default per-user limit lets
+// through a minute (F-033 added seven doors, F-035 five); a raised test-only limit keeps each attempt a real refusal, not a throttle wait.
+beforeAll(async () => { system = await startSystem({ profilePath: profileWithBackendRateLimit(9_000), write: () => undefined }); }, 120_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 
 async function probe(argv: string[]): Promise<{ code: number; line: string }> {
@@ -46,7 +49,10 @@ describe("TS-07 the access probe reaches every registered record door of the sta
     // The printed line and the report carry no token.
     expect(line).not.toMatch(/eyJ|MOCK-TOKEN/);
     expect(readFileSync(path, "utf8")).not.toMatch(/eyJ|MOCK-TOKEN/);
-  }, 240_000);
+    // The run grows with every registered door (F-016 and F-023 both added some; F-026 added three, and the
+    // run then took 623 s alone on 10 Dec). The probe paces itself under the backend rate limit, so the time
+    // allowed grows with the doors; the check itself is unchanged.
+  }, 900_000);
 
   it("fr_005 without a plan, says recordDoors=not-tested and exits non-zero, never a plain pass", async () => {
     const { code, line } = await probe([]);

@@ -67,19 +67,21 @@ describe("T-ID-02 folder set-up needs the service identity", () => {
   });
 });
 
-describe("T-OPS-01 the connector offers exactly the eight operations of the port", () => {
+describe("T-OPS-01 the connector offers exactly the nine operations of the port (eight, and F-024's relabelDocument)", () => {
   let harness: ConnectorHarness;
   beforeEach(async () => { harness = await startConnectorHarness(); });
   afterEach(async () => harness.close());
 
-  it("lists exactly the eight names, none a delete or a label operation", () => {
+  it("lists exactly the nine names, none a delete, and the only label operation is relabelDocument", () => {
     const result = harness.connector.capabilities();
     expect(result.status).toBe("success");
     if (result.status !== "success") return;
+    // F-024 CR-F024-03 B (port 1.1.0) adds `relabelDocument`: the one label operation, as the signed-in user.
     expect([...result.value].sort()).toEqual([
-      "downloadDocument", "listDocuments", "listFolders", "moveDocument", "previewAudience", "readDocumentDetails", "setUpScopeFolders", "storeDocument",
+      "downloadDocument", "listDocuments", "listFolders", "moveDocument", "previewAudience", "readDocumentDetails", "relabelDocument", "setUpScopeFolders", "storeDocument",
     ]);
     expect(result.value).toEqual([...DOCUMENT_STORE_OPERATIONS]);
-    for (const name of result.value) expect(name).not.toMatch(/delete|remove|label|restore/i);
+    for (const name of result.value) expect(name).not.toMatch(/delete|remove|restore/i);
+    expect(result.value.filter((name) => /label/i.test(name))).toEqual(["relabelDocument"]);
   });
 });

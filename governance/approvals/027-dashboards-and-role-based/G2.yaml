@@ -1,0 +1,12 @@
+gate: G2
+feature: 027-dashboards-and-role-based
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product-owner
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/027-dashboards-and-role-based/spec.md
+    sha256: "ca88d6843acebea6ca462ba6cba8ad7a3761e3bb1c43382c6d891f831407ddf0"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

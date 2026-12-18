@@ -1,0 +1,20 @@
+{
+  "$id": "srih:canonical/escalation-event",
+  "title": "Escalation event (the hand-off F-032 reads; created and read, never changed)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_escalationevent",
+  "x-scope-rule": "child-of:srih_risk",
+  "x-includes": ["common"],
+  "x-required-on-create": ["risk", "riskTitle", "riskRating", "level", "flaggedBy", "flaggedOn", "recipients", "notNotifiedCount"],
+  "properties": {
+    "risk": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "riskTitle": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "riskRating": { "type": "integer", "minimum": 1, "maximum": 25, "x-data-class": "general" },
+    "level": { "type": "string", "enum": ["elt", "board"], "x-data-class": "general" },
+    "flaggedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "flaggedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "recipients": { "type": "string", "maxLength": 4000, "x-data-class": "general-personal" },
+    "notNotifiedCount": { "type": "integer", "minimum": 0, "maximum": 50, "x-data-class": "general" }
+  }
+}

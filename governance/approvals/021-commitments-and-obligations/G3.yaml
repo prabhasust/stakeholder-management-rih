@@ -1,0 +1,32 @@
+gate: G3
+feature: 021-commitments-and-obligations
+decision: approved
+approver: "Prabha Periasamy"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/021-commitments-and-obligations/cost-model.md
+    sha256: "f82ad714957c1e64769625074ee175a834c2071196ce7c4380fa892732b0ccb2"
+  - path: specs/021-commitments-and-obligations/data-model.md
+    sha256: "cfce3d19a34b7e19744288b9acc1b6a21feb069050e9efef2d75fff3d9a17f99"
+  - path: specs/021-commitments-and-obligations/plan.md
+    sha256: "887669e0686055695ee5ca5b883ced5b4facd6693143b64e6ef8c7d23a8362ff"
+  - path: specs/021-commitments-and-obligations/quickstart.md
+    sha256: "089905720d16d64103cd227c27402723b688baf3a0139034a1600506cee38f2e"
+  - path: specs/021-commitments-and-obligations/research.md
+    sha256: "c4da9e4dee075f991a66f903c22144dd04e645e4ad7534b892ffbe800b207cab"
+  - path: specs/021-commitments-and-obligations/threat-model.md
+    sha256: "a0fb97f526e9df252a61b6906555c8ecdb946ff65fd628811239d193fac8abf3"
+  - path: specs/021-commitments-and-obligations/contracts/commitment-answer-key.schema.json
+    sha256: "a0e3fdebe7fc8f72c6a1865510ef0a1fa563477ce1a41d21e30c7de1887ee37b"
+  - path: specs/021-commitments-and-obligations/contracts/commitment-bff.openapi.yaml
+    sha256: "bc3f4612a29bbc15bd06be72fcdd71d21bc5e7dee1e8d1aa815fc953aa1e144e"
+  - path: specs/021-commitments-and-obligations/contracts/commitment-reminders.md
+    sha256: "26ada414b9269b7cb4efd936f3fc61de453296a2a373ae0077539aaee73e7ef6"
+  - path: specs/021-commitments-and-obligations/contracts/commitment-screens-ui.md
+    sha256: "89fef9685192c2c4bac4ec0cc93e61e439ee7ffcd4e39b2ee18c1e4934f23570"
+  - path: specs/021-commitments-and-obligations/contracts/reminder-schedule.schema.json
+    sha256: "cd17f25ed3d972f85c874aee0be95191ece7e450e63b3f455af7bdb857459cd1"
+notes: "Updated during implementation; re-approved at the code gate."

@@ -20,6 +20,24 @@ export const TRUST_CHECKED_WORDS = {
 } as const;
 
 export const TRUST_UNVERIFIED_WORD = "Unverified";
+
+/**
+ * The short words Home's rows show for the same facts, each beside its icon (owner, 15 Dec 2026). The full words above
+ * stay on hover and for a screen reader, so nothing is said differently, only shorter.
+ */
+export const TRUST_SOURCE_SHORT_WORDS: Record<keyof typeof TRUST_SOURCE_WORDS, string> = {
+  hub: "Hub",
+  directory: "Directory",
+  email: "Email",
+  calendar: "Calendar",
+  imported: "Imported",
+};
+export const TRUST_CHECKED_SHORT_WORDS: Record<keyof typeof TRUST_CHECKED_WORDS, string> = {
+  "ai-suggested": "AI-suggested",
+  confirmed: "Confirmed",
+  entered: "Entered",
+  "not-checked": "Unchecked",
+};
 /** The name of the strip's region, for a screen reader. */
 export const TRUST_STRIP_NAME = "About this record";
 /** The sensitivity word for a record that is not sensitive. */

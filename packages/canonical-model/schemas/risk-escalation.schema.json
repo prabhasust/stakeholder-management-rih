@@ -1,0 +1,18 @@
+{
+  "$id": "srih:canonical/risk-escalation",
+  "title": "Risk escalation (one line of a risk's escalation history; created and read, never changed)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_riskescalation",
+  "x-scope-rule": "child-of:srih_risk",
+  "x-includes": ["common"],
+  "x-required-on-create": ["risk", "entryType", "level", "actedBy", "actedOn"],
+  "properties": {
+    "risk": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "entryType": { "type": "string", "enum": ["set", "clear"], "x-data-class": "general" },
+    "level": { "type": "string", "enum": ["elt", "board"], "x-data-class": "general" },
+    "actedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "actedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "note": { "type": "string", "minLength": 1, "maxLength": 2000, "x-data-class": "sensitive" }
+  }
+}

@@ -139,7 +139,7 @@ systems:
     kind: "database"
     purpose: "System of record for hub records"
     pattern: "bff + connector"
-    acts_as: "signed-in user, so row and column security apply (MS-18); one service use with no user present: the directory sync creates and updates people of type Internal only, nothing else (D19, NFR-SEC-A11, F-014 FR-023)"
+    acts_as: "signed-in user, so row and column security apply (MS-18); one service use with no user present: the directory sync creates and updates people of type Internal only, nothing else (D19, NFR-SEC-A11, F-014 FR-023); a second service use with no user present: the commitment reminder read (F-021 FR-016, for F-032), read only, as a two-step read. Step 1 reads only commitment id, responsiblePerson, dueDate, dueDateSetOn, status, state, removal, scope and sensitivity, the informed relationship, the setting commitment.reminders, and the access facts (memberships) of the users it names. Step 2 reads title, and only for a commitment whose sensitivity is general. It never reads a title for any other commitment, and never reads descriptions, closure notes, links or history; it writes nothing (D18, D19, NFR-SEC-A11)"
     data_classes: ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"]
     residency: "Australia geography (NFR-ARC-02)"
     mock: "SIM 5.16 records mock"

@@ -1,0 +1,67 @@
+/* The activity screens' own layout (F-035). Only spacing and arrangement, from the design tokens: shared parts keep their own look. */
+.feed-filter-words { margin: 0 0 var(--space-2); color: var(--component-text-muted); font-size: var(--component-type-meta-size); }
+.feed-list { display: flex; flex-direction: column; gap: var(--space-sm); margin: 0 0 var(--space-2); padding: 0; list-style: none; }
+
+/* ===== The look of Home on the activity feed (owner, 15 Dec 2026) ===== */
+
+/* The list, and on a wide screen the choices beside it on the right. The choices come first in the page's order. */
+.feed-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+
+.feed-main {
+  min-width: 0;
+}
+
+@media (min-width: 1200px) {
+  .feed-layout {
+    grid-template-columns: minmax(0, 1fr) calc(var(--space-unit) * 36);
+    grid-template-areas: "main side";
+  }
+
+  .feed-main {
+    grid-area: main;
+  }
+
+  .feed-side {
+    grid-area: side;
+    position: sticky;
+    top: var(--space-2);
+  }
+}
+
+/* ----- The choices panel: a band card with its pills as a menu, both shared parts ----- */
+.feed-side {
+  display: flex;
+  flex-direction: column;
+}
+
+.feed-side .feed-filter-words {
+  margin: 0;
+  padding: 0 var(--density-pad) var(--space-1);
+}
+
+.feed-following-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: var(--space-1) var(--density-pad);
+  border-top: 1px solid var(--component-divider-border);
+  font-size: var(--component-type-meta-size);
+}
+
+.feed-following-icon {
+  display: inline-flex;
+  color: var(--color-text-muted);
+}
+
+/* "Show more" sits under the list, sized to its words (compact-buttons). */
+.feed-more {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+}

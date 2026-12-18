@@ -1,0 +1,12 @@
+gate: G5
+feature: 037-public-feeds-and-consultation
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-11"
+conditions: []
+artifacts:
+  - path: specs/037-public-feeds-and-consultation/tasks.md
+    sha256: "a928a241b7365a49e4e66aa6ea4cb18d1bc1ca676d697f6e943f2a470a8b8ad8"
+notes: "G5 (code) approved for F-037 Public feeds and consultation by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-037), 11 Dec 2026. 78 of 78 tasks; pr review pass 2: 0 blocking.\n\nBase merged (876993667c, base 66ecad248e: F-024 to F-027), pack 2.21.0 (22b96f262c), architecture section 24, directory GEN-027 and change records GEN-009-R17 recorded under WVR-SEED-01 (af204253d8).\nEvidence (Observed, this session): first cloud gate suite F-037-20261211T000031-e2e9 at af204253d8: 1,363 files, 1,328 passed, 35 failed, 28.4 min; gitleaks 0; browser smoke 7 specs exit 0. The 35 re-run alone on the laptop: 25 pass; 10 fail: known worktree-environment (access-offline, relationship-offline, mock-boundary, web-direct-call-boundary), known base (design-words), accepted at F-024 and F-026 (relationship-budgets, 3 cases), 5 s timeouts under load that pass alone at F-027 (commitment-timeline-kind, relationship-priority); and two real merge faults now fixed: start-command (ports) and foundation-scan (token literal).\nFixes after the suite: 21e18088bd (F-024 TS-31 slice leaves out F-037 kinds), 2b2fce89ff and 1234865302 (ports: DEC-F037-MERGE-01 consultation portal mock 3449 to 3450, F-027 reports mock owns 3449; DEC-F037-MERGE-02 public feeds mock 3448 to 3452, F-041 SaaS mock owns 3448), 9f9360ee03 (test-only token, F-001 scan). After them: 9 affected files 150 of 150; type check, web type check, lint, build exit 0; gitleaks merge-base..HEAD 0 findings. F-037 adds no browser spec.\nPlan documents re-approved here as STALE by the merge: specs/037 plan.md, tasks.md T027, research.md, data-model.md, quickstart.md, ADR-F037-01, mock specifications and the two mock contract server addresses still say 3448 and 3449. Follow-up: update them to 3452 and 3450.\nFollow-ups: tests within 1 s of the 5 s default timeout; the gate-suite report is joined only after every task ends (sdd-cloud T099)."

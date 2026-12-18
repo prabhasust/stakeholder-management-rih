@@ -94,12 +94,19 @@ export function createDesignSystemAnswerKey(inputs: DesignSystemKeyInputs): Desi
     expectedWords: [fullNameOf(account.givenName, account.surname)],
   }));
   for (const capture of layout.captured) {
-    forUsersWhoSee("srih_interactions", capture, (user) => add(capture.caseId, "trust", {
+    const addCapture = (user: SeededHubUserEntry) => add(capture.caseId, "trust", {
       seededUser: user.hubUserId, record: capture.rowId,
       trustStrip: trust(capture, capture.checked === "ai-suggested"
         ? { source: capture.source, checked: "ai-suggested", aiSuggestedFields: ["Summary"] }
         : { source: capture.source, checked: "confirmed" }),
-    }));
+    });
+    // An AI-suggested capture is a draft, and a draft opens for its owner only (F-016 FR-020).
+    if (capture.checked !== "ai-suggested") forUsersWhoSee("srih_interactions", capture, addCapture);
+    else {
+      const owner = users.find((user) => user.hubUserId === capture.ownerId);
+      if (!owner) throw new Error(`design-system-no-draft-owner ${capture.caseId}`);
+      addCapture(owner);
+    }
   }
 
   // The interaction with three people in three roles; the system entries of the feed.

@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/notes-seed",
+  "title": "Notes seed (sys-005) - a profile of F-003's mock-seed schema for the notes mock (F-033, data-model section 6)",
+  "description": "Built by script from pack content type 17 (SYN-SEED-01, SYN-SEED-02). realInterfaceForm is the Graph v1.0 page from contracts/onenote-graph.openapi.yaml (schema Page plus its HTML content); mockSeedForm holds the same content in hub-side fields (SIM-DAT-10). Dates are offsets from T, re-based when the mock starts (SYN-SEED-03). Classes capped at the SYS-005 classes (Q4, FR-049).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "packId", "packVersion", "seedName", "targetSysId", "targetConId", "records"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" },
+    "packId": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "seedName": { "const": "sys-005" },
+    "targetSysId": { "const": "SYS-005" },
+    "targetConId": { "const": "CON-06" },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "oneOf": [ { "$ref": "#/$defs/pageItem" }, { "$ref": "#/$defs/faultFixture" } ] }
+    }
+  },
+  "$defs": {
+    "scope": { "enum": ["network"], "description": "No ring-fenced (retail-facing) item: SYS-005 carries no restricted class (Q4, OI-04)" },
+    "dataClass": { "description": "SYS-005 classes only (catalogue 2.7.0)", "enum": ["general", "sensitive", "opinion"] },
+    "sensitivity": { "enum": ["general", "sensitive"] },
+    "userId": { "type": "string", "minLength": 1, "maxLength": 64, "description": "A seeded hub user id from data/synthetic/generated/seeded-hub-users.json (never a mock persona)" },
+    "mockSeedForm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contentType", "notebookRef", "notebookName", "sectionRef", "sectionName", "pageRef", "title", "text", "qualityLevel", "simulatedFooter", "castPeople"],
+      "properties": {
+        "contentType": { "const": 17 },
+        "notebookRef": { "type": "string", "pattern": "^NB-[A-Z0-9-]{3,40}$" },
+        "notebookName": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+        "sectionRef": { "type": "string", "pattern": "^SEC-[A-Z0-9-]{3,40}$" },
+        "sectionName": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+        "pageRef": { "type": "string", "pattern": "^PG-[A-Z0-9-]{3,40}$" },
+        "title": { "type": "string", "maxLength": 200, "x-data-class": "sensitive" },
+        "text": { "type": "string", "maxLength": 100000, "x-data-class": "opinion", "description": "Empty only for the 'no text found' case (P-06)" },
+        "qualityLevel": { "enum": ["formal-minutes", "rough-dot-points", "phone-fragments"], "description": "The three meeting-note quality levels of content type 4" },
+        "hasImagesOrAttachments": { "type": "boolean" },
+        "simulatedFooter": { "const": "SIMULATED DATA – NOT A REAL COMMUNICATION" },
+        "castPeople": { "type": "array", "maxItems": 20, "items": { "type": "string", "pattern": "^(EVO|GOV)-[0-9]{3}$" }, "description": "Every person named is in the pack's cast (SIM-DAT-09)" }
+      }
+    },
+    "pageItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "itemId", "ownerUserId", "scope", "sensitivity", "dataClass", "responsiblePersonId", "permittedViewers",
+        "notebookRole", "dateOffset", "rebasingRuleId", "simulatedMarking", "sentiment", "mockSeedForm", "realInterfaceForm"
+      ],
+      "properties": {
+        "itemId": { "type": "string", "pattern": "^[A-Z0-9-]{3,48}$" },
+        "ownerUserId": { "$ref": "#/$defs/userId" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "sensitivity": { "$ref": "#/$defs/sensitivity" },
+        "dataClass": { "$ref": "#/$defs/dataClass" },
+        "responsiblePersonId": { "$ref": "#/$defs/userId" },
+        "permittedViewers": { "type": "array", "minItems": 1, "maxItems": 5, "items": { "$ref": "#/$defs/userId" }, "description": "The owner first, then any user the notebook is shared with (who the mock lets reach it; the connector still offers owned notebooks only, A-04)" },
+        "notebookRole": { "type": "object", "additionalProperties": { "enum": ["Owner", "Contributor", "Reader"] }, "description": "userRole per permitted viewer, as Graph returns it" },
+        "dateOffset": { "type": "integer", "minimum": -550, "maximum": 0, "description": "18 months before T at most" },
+        "rebasingRuleId": { "type": "string", "maxLength": 40 },
+        "simulatedMarking": { "const": true },
+        "sentiment": { "type": "null" },
+        "plant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {
+            "kind": { "enum": ["access-plant", "injection-trap"] },
+            "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "hiddenFromUserId": { "$ref": "#/$defs/userId" }
+          }
+        },
+        "mockSeedForm": { "$ref": "#/$defs/mockSeedForm" },
+        "realInterfaceForm": { "type": "object", "description": "Graph v1.0 Page (onenote-graph.openapi.yaml #/components/schemas/Page) plus contentHtml; validated against the contract by TS-29" }
+      }
+    },
+    "faultFixture": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["itemId", "mockSeedForm", "simulatedMarking"],
+      "properties": {
+        "itemId": { "enum": ["FAULT-SYS-005-DUPLICATE", "FAULT-SYS-005-MALFORMED"] },
+        "simulatedMarking": { "const": true },
+        "mockSeedForm": {
+          "type": "object",
+          "required": ["fault", "faultFixtureId"],
+          "properties": {
+            "fault": { "enum": ["duplicate", "malformed"] },
+            "faultFixtureId": { "enum": ["FAULT-SYS-005-DUPLICATE", "FAULT-SYS-005-MALFORMED"] }
+          }
+        }
+      },
+      "description": "The two fault fixtures (SYN 9.6), left out of the volume counts; additionalProperties true here only."
+    }
+  }
+}

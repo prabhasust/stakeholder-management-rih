@@ -19,6 +19,7 @@ import { RecordsProblem, type ProblemKind, type RecordView } from "./records-cli
 import { useRecordsSession } from "./records-context";
 import { StatusBar } from "./StatusBar";
 import "./records.css";
+import "../theme-components/theme-components.css";
 
 /** Narrower than this many CSS pixels, the summary columns and the detail fields stack (FR-016). */
 const NARROW_BELOW = 768;
@@ -164,8 +165,9 @@ function ShownRecord({ record, reload, typeLabel, headerFacts, statusField, tabs
     </div>
   );
   const columns: ReactNode[] = [keyDetails];
-  if (slots.timeline) columns.push(<div key="timeline" data-testid="summary-column-timeline">{slots.timeline(record)}</div>);
-  if (slots.assistant) columns.push(<div key="assistant" data-testid="summary-column-assistant">{slots.assistant(record)}</div>);
+  // The key details draw their own cards (one for each section); the other two columns are one card each (F-051 FR-049).
+  if (slots.timeline) columns.push(<div key="timeline" className="theme-card" data-testid="summary-column-timeline">{slots.timeline(record)}</div>);
+  if (slots.assistant) columns.push(<div key="assistant" className="theme-card" data-testid="summary-column-assistant">{slots.assistant(record)}</div>);
   // The column count is the only value the stylesheet cannot know, so it goes in as a custom property, not a style rule.
   const summary = (
     <div className={narrow ? "summary-grid is-narrow" : "summary-grid"} style={{ "--size-summary-columns": columns.length } as CSSProperties}>
@@ -190,9 +192,24 @@ function ShownRecord({ record, reload, typeLabel, headerFacts, statusField, tabs
   );
 }
 
+export interface RecordTab {
+  id: string;
+  label: string;
+  content: ReactNode;
+  /** Draws the content while another tab is chosen too (hidden), when the page needs what it reads (F-016). */
+  keepMounted?: boolean;
+}
+
 /** Tabs with **Summary** first: arrow keys move between them, and only the chosen tab's panel is shown. */
-export function RecordTabs({ tabs }: { tabs: ReadonlyArray<{ id: string; label: string; content: ReactNode }> }) {
-  const [chosen, setChosen] = useState(tabs[0].id);
+export function RecordTabs({ tabs, chosen: chosenFromOutside, onChoose }: {
+  tabs: readonly RecordTab[];
+  /** Set (with `onChoose`) by a page that also opens a tab from outside the strip, such as a quick link. Left out, the strip keeps its own choice. */
+  chosen?: string;
+  onChoose?: (id: string) => void;
+}) {
+  const [own, setOwn] = useState(tabs[0].id);
+  const chosen = chosenFromOutside ?? own;
+  const setChosen = (id: string) => { setOwn(id); onChoose?.(id); };
   const baseId = useId();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -227,8 +244,8 @@ export function RecordTabs({ tabs }: { tabs: ReadonlyArray<{ id: string; label: 
         ))}
       </div>
       {tabs.map((tab) => (
-        <div key={tab.id} role="tabpanel" id={`${baseId}-panel-${tab.id}`} aria-labelledby={`${baseId}-tab-${tab.id}`} hidden={tab.id !== chosen}>
-          {tab.id === chosen && tab.content}
+        <div key={tab.id} role="tabpanel" data-tab={tab.id} id={`${baseId}-panel-${tab.id}`} aria-labelledby={`${baseId}-tab-${tab.id}`} hidden={tab.id !== chosen}>
+          {(tab.id === chosen || tab.keepMounted) && tab.content}
         </div>
       ))}
     </div>

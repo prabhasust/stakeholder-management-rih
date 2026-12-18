@@ -6,12 +6,15 @@
 //   parent unchanged (reread).
 // - A branch moved under an organisation of the other scope keeps its own scope and level, and so do its units and
 //   people (reread).
-import { afterEach, beforeAll, afterAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, afterAll, describe, expect, it, vi } from "vitest";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { registerDoors, seedTable, userMayOpen, type SeedRow } from "../support/register-doors";
 import { childrenInSeed, editorOf, organisationNamed, openersWhoMayNotEdit } from "../support/register-hierarchy";
 import { factsOfSeed, mayDo, registerWrites, storedOrganisation, storedPerson } from "../support/register-writes";
 import { seededUsers } from "../../data/synthetic/seeded-users";
+
+// F-016: the pack holds many more links, so every list read is slower; the default five seconds is too tight.
+vi.setConfig({ testTimeout: 120_000 });
 
 let system: StartedSystem;
 beforeAll(async () => { system = await startSystem({ write: () => undefined }); }, 120_000);

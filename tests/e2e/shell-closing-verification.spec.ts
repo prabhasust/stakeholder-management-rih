@@ -31,7 +31,7 @@ const PAGE_KINDS: PageKind[] = signsInAgainstMocks
   : ["sign-in", "sign-in message"];
 const SHELL_PATHS: Record<"home" | "not-ready-yet" | "refused" | "not-found", string> = {
   home: "/",
-  "not-ready-yet": "/priority-map", // F-014 built Stakeholders (CR-F014-03)
+  "not-ready-yet": "/issues", // F-014 built Stakeholders (CR-F014-03), F-025 Priority map (CR-F025-05)
   refused: "/admin",
   "not-found": "/no-such-page",
 };

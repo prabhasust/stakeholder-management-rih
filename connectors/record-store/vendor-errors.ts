@@ -1,6 +1,7 @@
 // Turns the store's replies into the shared failure categories (FR-004, FR-043; connector specification §7).
 // It reads the status first. Only a 400 or 403 whose message starts `SRIH:<rule>:<column>` names a rule and a field.
 import type { SharedErrorCategory } from "../shared/types";
+import { refusalReasons } from "./contract";
 
 export interface VendorReply {
   status: number;
@@ -15,6 +16,8 @@ export interface InterpretedFailure {
   ruleId?: string;
   fieldName?: string;
   retryAfterMilliseconds?: number;
+  /** F-022: why a 409 refused the change; set only with category `refused`. */
+  reason?: string;
 }
 
 const RULE_MARKER = /^SRIH:(RS-\d{2}):(\S+)/;
@@ -44,6 +47,13 @@ export function interpretVendorReply(
   fieldOfColumn: (column: string) => string | undefined = () => undefined,
 ): InterpretedFailure | undefined {
   if (reply.status >= 200 && reply.status < 300) return undefined;
+  // F-022: a 409 whose message is "SRIH:<rule>:<reason>" is a decision of a business rule, not a fault. A 409 without a
+  // known reason is read as before (a conflict), so an unexpected message never becomes a refusal by accident.
+  if (reply.status === 409) {
+    const rule = RULE_MARKER.exec(messageOf(reply.body));
+    const reason = rule?.[2];
+    return rule && reason && refusalReasons().includes(reason) ? { category: "refused", ruleId: rule[1], reason } : { category: "conflict" };
+  }
   const category = CATEGORY_OF_STATUS[reply.status] ?? "unavailable";
   if (category === "bad_data") {
     const rule = RULE_MARKER.exec(messageOf(reply.body));

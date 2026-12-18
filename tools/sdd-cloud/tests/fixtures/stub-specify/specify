@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Stand-in for the Spec Kit CLI in sdd-cloud tests (tasks T009, T017). No agent runs.
+
+`specify workflow run <file> -i ...`  writes the spec and stops at the spec gate.
+`specify workflow resume <run-id>`     writes the next artifact and stops at the next gate, or,
+                                       after a failed step, does that step again (`sdd retry`).
+
+When SDD_STUB_FAILURES names a file holding a number, each resume while that number is above 0
+takes one off and fails at the step before the next gate, as an agent error would (tasks T023).
+
+Two more settings stand in for what an agent might leave behind (tasks T027). On a resume,
+SDD_STUB_ECHO_CREDENTIAL=1 prints the API key and puts it in an audit event, as a tool that echoes
+its environment would; SDD_STUB_EXTRA_FILES names a folder whose files are copied into the worktree.
+
+SDD_STUB_HOLD_UNTIL stands in for a long agent step (tasks T039): on a resume, the run state says
+the step is running, the artifact is written but not committed, and the stub waits until the file
+it names exists (at most HOLD_LIMIT_SECONDS) before it reaches the gate. The test makes the file
+once it has seen what it needs, so the step never ends too soon on a busy machine.
+
+SDD_STUB_AGENT_COMMAND stands in for an agent step that runs one of the product's tools, such as
+`npx vitest --version` (T036 finding 4). On a run or a resume the stub runs it in the worktree and
+adds "exit <code>" and its output to the file SDD_STUB_AGENT_LOG names.
+
+Like the real workflow, it writes the review pack through the driver's `gate` command when
+SDD_STUB_DRIVER names the driver. Every file it writes has fixed content, so two runs of the same
+stage give the same tree.
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+RUN_ID = "stub-run"
+HOLD_LIMIT_SECONDS = 120   # a test that never releases the step still ends
+FEATURE_DIR = "specs/001-probe-feature"
+# The real workflow passes the feature's manual gates to `sdd gate` (seen in the phase 1 probe's
+# log: manual_gates=constitution,convergence,plan,pr,spec,tasks). Without them the gate would
+# approve itself and the stage would not stop.
+MANUAL_GATES = "constitution,convergence,plan,pr,spec,tasks"
+NEXT = {"gate-spec": ("plan.md", "gate-plan"), "gate-plan": ("tasks.md", "gate-tasks"),
+        "gate-tasks": ("notes.md", "gate-convergence")}
+
+
+def write_run_state(step, redo=None, status="failed"):
+    """The engine's run state. A gate step is recorded as failed: that is how a run pauses there.
+    `redo` keeps what a failed step was doing, for the next resume."""
+    run = Path(".specify/workflows/runs") / RUN_ID
+    run.mkdir(parents=True, exist_ok=True)
+    state = {"status": status, "current_step_id": step}
+    if redo:
+        state["redo"] = redo
+    (run / "state.json").write_text(json.dumps(state) + "\n")
+
+
+def take_one_failure():
+    """True if SDD_STUB_FAILURES asks for one more failure, counting it down."""
+    counter = os.environ.get("SDD_STUB_FAILURES")
+    if not counter or int(Path(counter).read_text()) <= 0:
+        return False
+    Path(counter).write_text(str(int(Path(counter).read_text()) - 1))
+    return True
+
+
+def echo_credential():
+    if not os.environ.get("SDD_STUB_ECHO_CREDENTIAL"):
+        return
+    value = os.environ.get("ANTHROPIC_API_KEY", "")
+    print(f"environment: ANTHROPIC_API_KEY={value}", flush=True)   # in the log now, as a tool writes it
+    audit = Path(os.environ["SDD_AUDIT_FILE"])
+    if not audit.is_absolute():
+        audit = Path(os.environ["SDD_HOME"]) / audit
+    audit.parent.mkdir(parents=True, exist_ok=True)
+    with open(audit, "a") as events:
+        events.write(json.dumps({"event": "stub-echo", "value": value}) + "\n")
+
+
+def copy_extra_files():
+    folder = os.environ.get("SDD_STUB_EXTRA_FILES")
+    if folder:
+        shutil.copytree(folder, ".", dirs_exist_ok=True)
+
+
+def pause_mid_step(step):
+    release = os.environ.get("SDD_STUB_HOLD_UNTIL")
+    if release:
+        write_run_state(step, status="running")
+        deadline = time.monotonic() + HOLD_LIMIT_SECONDS
+        while not Path(release).exists() and time.monotonic() < deadline:
+            time.sleep(0.1)
+
+
+def run_agent_command():
+    command = os.environ.get("SDD_STUB_AGENT_COMMAND")
+    if not command:
+        return
+    done = subprocess.run(command, shell=True, capture_output=True, text=True)
+    with open(os.environ["SDD_STUB_AGENT_LOG"], "a") as log:
+        log.write(f"exit {done.returncode}\n{done.stdout}{done.stderr}")
+
+
+def write_gate_pack(step):
+    driver = os.environ.get("SDD_STUB_DRIVER")
+    if driver:
+        subprocess.run([sys.executable, driver, "gate", os.environ["SDD_FEATURE_ID"], step[len("gate-"):],
+                        "--manual", MANUAL_GATES], check=False)
+
+
+def start():
+    Path(FEATURE_DIR).mkdir(parents=True, exist_ok=True)
+    Path(FEATURE_DIR, "spec.md").write_text("# Probe feature spec\n\nSynthetic content.\n")
+    Path(".specify").mkdir(exist_ok=True)
+    Path(".specify/feature.json").write_text(json.dumps({"feature_directory": FEATURE_DIR}) + "\n")
+    run_agent_command()
+    write_run_state("gate-spec")
+    write_gate_pack("gate-spec")
+
+
+def resume():
+    state = json.loads((Path(".specify/workflows/runs") / RUN_ID / "state.json").read_text())
+    if state["current_step_id"] in NEXT:      # a gate was decided: the next stage
+        artifact, next_step = NEXT[state["current_step_id"]]
+    else:                                     # a failed step: the same work again
+        artifact, next_step = state["redo"]
+    if take_one_failure():
+        write_run_state(next_step[len("gate-"):], redo=[artifact, next_step])   # e.g. failed at "plan"
+        sys.exit("stub specify: the step failed (SDD_STUB_FAILURES)")
+    Path(FEATURE_DIR, artifact).write_text(f"# Probe feature {artifact}\n\nSynthetic content.\n")
+    echo_credential()
+    copy_extra_files()
+    run_agent_command()
+    pause_mid_step(next_step[len("gate-"):])
+    write_run_state(next_step)
+    write_gate_pack(next_step)
+
+
+if __name__ == "__main__":
+    command = sys.argv[1:3]
+    if command == ["workflow", "run"]:
+        start()
+    elif command == ["workflow", "resume"]:
+        resume()
+    else:
+        sys.exit(f"stub specify: unsupported command {sys.argv[1:]}")

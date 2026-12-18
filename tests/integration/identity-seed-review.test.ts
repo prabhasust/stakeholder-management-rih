@@ -69,7 +69,8 @@ describe("identity seed review record", () => {
     space.record(`generationId: GEN-001\noutcome: rejected\nseedSha256: ${space.seedSha256}\n`);
     expect(() => startMock(space.seedPath, space.checks)).toThrow(/not approved/);
     expect(() => loadMockSeed("sys-001", space.checks)).toThrow(/not approved/);
-  });
+    // Each workspace builds the pack again, and F-024's 700 items made the default five seconds too tight.
+  }, 60_000);
 
   it("refuses a seed when the record has changed since the log was written", () => {
     const space = workspace();
@@ -88,7 +89,7 @@ describe("identity seed review record", () => {
     other.record(`generationId: GEN-001\noutcome: approved\nseedSha256: ${other.seedSha256}\n`);
     writeFileSync(other.seedPath, `${readFileSync(other.seedPath, "utf8").trimEnd()}\n\n`);
     expect(() => startMock(other.seedPath, other.checks)).toThrow(/not the seed/);
-  });
+  }, 60_000);
 
   it("loads a seed with an approved record and matching hashes", () => {
     const space = workspace();

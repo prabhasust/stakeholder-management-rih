@@ -1,0 +1,15 @@
+{
+  "$id": "srih:canonical/risk-relation",
+  "title": "Risk relation (a risk's relation to an issue or an interaction; ended by archive)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_riskrelation",
+  "x-scope-rule": "child-of:srih_risk",
+  "x-includes": ["common"],
+  "x-required-on-create": ["risk", "relatedTable", "relatedRecord"],
+  "properties": {
+    "risk": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "relatedTable": { "type": "string", "enum": ["srih_issue", "srih_interaction"], "x-data-class": "general" },
+    "relatedRecord": { "type": "string", "format": "uuid", "x-data-class": "general" }
+  }
+}

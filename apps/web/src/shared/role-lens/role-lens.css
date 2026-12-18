@@ -1,0 +1,71 @@
+/* The role lens (F-015; design-system.md 12.1 "Role lens pills"). Tokens only. */
+.role-lens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.role-lens-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.role-lens-group-label {
+  margin-right: var(--space-1);
+  color: var(--component-title-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.role-lens-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.role-lens-pill,
+.role-lens-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The chosen pill: the mint fill, the tick and the words, as the other pills' chosen look (colour is never the only sign). */
+.role-lens-pill[aria-checked="true"],
+.role-lens-all[aria-pressed="true"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.role-lens-pill:focus-visible,
+.role-lens-all:focus-visible {
+  outline: var(--component-focus-width) solid var(--component-focus-ring);
+  outline-offset: var(--component-focus-offset);
+}
+
+.role-lens-skeleton {
+  display: inline-block;
+  width: calc(var(--size-tile) * 2);
+  min-height: var(--density-control);
+  background: var(--component-card-border);
+  border-radius: var(--component-chip-radius);
+}
+
+.role-lens-summary,
+.role-lens-note {
+  margin: var(--space-1) 0;
+}
+
+/* Touch targets at least 44 px on a small screen (NFR-002). */
+@media (max-width: 480px) {
+  .role-lens-pill,
+  .role-lens-all {
+    min-height: var(--size-touch);
+  }
+}

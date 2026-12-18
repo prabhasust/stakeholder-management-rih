@@ -11,8 +11,11 @@ export type RoleId = (typeof ROLE_IDS)[number];
 /** The six actions of FS-ACC-02 (FR-003). `delete` means archive (BRU-10). */
 export type Action = "view" | "create" | "edit" | "approve" | "export" | "delete";
 
-/** The four record-kind classes (FR-004, decision D5). */
-export type KindClass = "business" | "report" | "configuration" | "technical";
+/**
+ * The record-kind classes (FR-004, decision D5). `totals` (F-034 CR-01) is the whole-hub figures and results that only
+ * the hub administrator sees: counts across every scope, so no ring-fence applies to them.
+ */
+export type KindClass = "business" | "report" | "configuration" | "technical" | "totals";
 
 /** A scope a user can hold through a team group (decision D1). */
 export type TeamScope = "network" | "retail-facing";
@@ -31,7 +34,10 @@ export type RefusalReason =
   | "no_role" | "action_not_allowed" | "own_draft" | "out_of_scope" | "below_clearance" | "not_found"
   | "hidden_field" | "settings_unusable" | "log_not_writable" | "scope_change_refused" | "self_grant_refused"
   // F-014 CR-F014-04: an internal person is owned by the directory; no role creates, edits or deletes one.
-  | "directory_owned";
+  | "directory_owned"
+  // F-022 CR-F022-01 D and E: an open version or a never-approved position outside the user's audience is missing to them (receipt
+  // `scope`, as `not_found`); a change while a version the user cannot see is open is a business refusal (receipt `action`).
+  | "draft_audience" | "change_in_progress";
 
 /**
  * What an access log entry records (FR-015, FR-016, FR-025, FR-030; `repair` is AM-16; `ai-query` is one question
@@ -54,6 +60,8 @@ const RECEIPT_OF_REASON: Record<RefusalReason, Receipt | undefined> = {
   scope_change_refused: "action",
   self_grant_refused: "action",
   directory_owned: "action",
+  change_in_progress: "action",
+  draft_audience: "scope",
   out_of_scope: "scope",
   below_clearance: "scope",
   not_found: "scope",

@@ -9,8 +9,14 @@ export interface DoorProblem {
   kind: ProblemKind;
   /** The parameter or field at fault (400 only), never its value. */
   field?: string;
+  /** A fixed sentence that replaces the problem's usual `detail`, never a value (F-016's confirm rule). */
+  detail?: string;
   /** For `throttled`: how long the caller should wait, 1 to 60 seconds. */
   retryAfterSeconds?: number;
+  /** F-022, for `refused` (409): which business rule refused the change, one of the contract's reasons. Never a value. */
+  reason?: string;
+  /** F-022, for `refused` with the reason `change_in_progress` only: an S&E Lead may set the hidden draft aside. */
+  discardPossible?: true;
 }
 
 /** A door that returns one record, or one that returns many (list and search). */
@@ -39,6 +45,9 @@ export function problemOfFailure(failure: ConnectorFailureResult, shape: DoorSha
       return { kind: shape === "one" ? "not_found" : "not_allowed" };
     case "unauthorised":
       return { kind: "not_signed_in" };
+    // F-022: a business rule of the store refused the change, and says which (409 `refused`, data-model section 6).
+    case "refused":
+      return { kind: "refused", ...(failure.error.reason === undefined ? {} : { reason: failure.error.reason }) };
     case "log_unavailable":
       return { kind: "log_unavailable" };
     case "throttled":

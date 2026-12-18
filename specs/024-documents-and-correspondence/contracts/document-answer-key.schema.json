@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f024/document-answer-key",
+  "title": "F-024 document answer key (test only; FR-028). Written by data/synthetic/document-answer-key.ts before the items; never loaded by the hub or a mock.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "settingsConfigurations", "uploads", "tabs", "pages", "attempts", "incomingLinks", "seededBackends"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "settingsConfigurations": {
+      "description": "FR-027 item 13: the synthetic settings and each test configuration.",
+      "type": "array",
+      "minItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["configurationId", "unmappedParentKinds", "retiredTypes"],
+        "properties": {
+          "configurationId": { "type": "string", "enum": ["SET-SYNTHETIC", "SET-NO-RETENTION-RISK", "SET-TYPE-RETIRED", "SET-NONE"] },
+          "unmappedParentKinds": { "type": "array", "items": { "$ref": "#/$defs/RecordKind" } },
+          "retiredTypes": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" } }
+        }
+      }
+    },
+    "uploads": {
+      "description": "FR-027 item 12 and FR-028 bullet 4: each upload input, per seeded user, parent and settings configuration.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/UploadCase" }
+    },
+    "tabs": {
+      "description": "FR-028 bullet 1: each record's Documents tab per seeded user and filter.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/TabCase" }
+    },
+    "pages": {
+      "description": "FR-028 bullet 2: each document page per seeded user.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/PageCase" }
+    },
+    "attempts": {
+      "description": "FR-028 bullet 3: each write, open, download and Edit in Microsoft 365 attempt per seeded user.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/AttemptCase" }
+    },
+    "incomingLinks": {
+      "description": "FR-028 bullet 5: each incoming link's result.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["caseId", "persona", "from", "address", "result"],
+        "properties": {
+          "caseId": { "type": "string", "pattern": "^[A-Z0-9-]{3,60}$" },
+          "persona": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "from": { "type": "string", "enum": ["assistant-source", "view-source", "capture-attachment", "person-documents-section", "organisation-documents-section", "direct"] },
+          "address": { "type": "string", "pattern": "^/documents/[A-Za-z0-9!_-]{1,128}/[A-Za-z0-9!_-]{1,128}$" },
+          "result": { "type": "string", "enum": ["page", "not_found"] }
+        }
+      }
+    },
+    "seededBackends": {
+      "description": "FR-028 bullet 6: the backend each item is seeded into and each connector test's expected result.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["caseId", "backends", "expectedConnectorResults"],
+        "properties": {
+          "caseId": { "type": "string", "pattern": "^[A-Z0-9-]{3,60}$" },
+          "backends": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "enum": ["SYS-004", "SYS-006", "SYS-010"] } },
+          "expectedConnectorResults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["connector", "operation", "result"],
+              "properties": {
+                "connector": { "type": "string", "enum": ["CON-05", "CON-08", "CON-12"] },
+                "operation": { "type": "string", "minLength": 1, "maxLength": 60 },
+                "result": { "type": "string", "enum": ["ok", "stored", "stored_label_not_applied", "labelled", "label_not_applied", "not_found", "forbidden", "conflict", "bad_data", "unavailable"] }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "RecordKind": { "type": "string", "enum": ["person", "organisation", "interaction", "commitment", "risk", "issue", "position"] },
+    "Level": { "type": "string", "enum": ["general", "sensitive", "restricted"] },
+    "Scope": { "type": "string", "enum": ["network", "retail-facing"] },
+    "Refusal": {
+      "type": "string",
+      "enum": [
+        "file_empty", "file_too_large", "file_type_not_allowed", "file_name_refused", "required_missing", "not_on_list",
+        "retired_value", "no_retention_label", "no_document_settings", "record_not_found", "different_access_level",
+        "wrong_side_role", "already_linked", "parent_link_cannot_end", "responsible_cannot_hold", "document_removed",
+        "document_moving", "label_already_applied", "setting_invalid", "file_missing", "not_on_this_document",
+        "not_allowed", "not_found", "store_unavailable", "record_not_saved"
+      ]
+    },
+    "RecordRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["table", "recordId"],
+      "properties": {
+        "table": { "$ref": "#/$defs/RecordKind" },
+        "recordId": { "type": "string", "format": "uuid" }
+      }
+    },
+    "UploadCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "persona", "configurationId", "parent", "input", "expected"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^UPL-[A-Z0-9-]{2,56}$" },
+        "persona": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "configurationId": { "type": "string", "pattern": "^SET-[A-Z0-9-]{2,40}$" },
+        "parent": { "$ref": "#/$defs/RecordRef" },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["file", "title", "documentType", "documentDate"],
+          "properties": {
+            "file": { "type": "string", "description": "Path under data/synthetic/generated/uploads/.", "pattern": "^[A-Za-z0-9._-]{1,120}$" },
+            "fileSize": { "type": "integer", "minimum": 0, "maximum": 4194305 },
+            "title": { "type": "string", "maxLength": 200 },
+            "documentType": { "type": "string", "maxLength": 100 },
+            "documentDate": { "type": "string" },
+            "topics": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+          }
+        },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["outcome"],
+          "properties": {
+            "outcome": { "type": "string", "enum": ["stored", "stored_label_not_applied", "already_stored", "refused"] },
+            "refusal": { "$ref": "#/$defs/Refusal" },
+            "field": { "type": "string", "maxLength": 100 },
+            "folder": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["scope", "sensitivity"],
+              "properties": { "scope": { "$ref": "#/$defs/Scope" }, "sensitivity": { "$ref": "#/$defs/Level" } }
+            },
+            "sensitivityLabel": { "type": ["string", "null"] },
+            "retentionLabel": { "type": ["string", "null"] },
+            "recordsSaved": { "type": "integer", "minimum": 0, "maximum": 1 },
+            "filesStored": { "type": "integer", "minimum": 0, "maximum": 1 }
+          }
+        }
+      }
+    },
+    "TabCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "persona", "record", "filter", "expected"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^[A-Z0-9-]{3,60}$" },
+        "persona": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "record": { "$ref": "#/$defs/RecordRef" },
+        "filter": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "type": { "type": "string" },
+            "topic": { "type": "string", "format": "uuid" },
+            "role": { "type": "string", "format": "uuid" },
+            "from": { "type": "string", "format": "date" },
+            "to": { "type": "string", "format": "date" },
+            "q": { "type": "string" },
+            "includeRemoved": { "type": "boolean" }
+          }
+        },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "integer", "enum": [200, 404] },
+            "documentIds": { "type": "array", "description": "In the expected order.", "items": { "type": "string", "format": "uuid" } },
+            "total": { "type": "integer", "minimum": 0 },
+            "complete": { "type": "boolean" },
+            "actions": { "type": "object", "additionalProperties": false, "properties": { "upload": { "type": "boolean" }, "link": { "type": "boolean" } } }
+          }
+        }
+      }
+    },
+    "PageCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "persona", "documentId", "expected"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^[A-Z0-9-]{3,60}$" },
+        "persona": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "documentId": { "type": "string", "format": "uuid" },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {
+            "status": { "type": "integer", "enum": [200, 404] },
+            "state": { "type": "string", "enum": ["active", "soft-deleted", "archived", "moving"] },
+            "highlights": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "string", "enum": ["documentType", "documentDate", "storedWith", "responsiblePerson"] } },
+            "storedWithShown": { "type": "boolean" },
+            "labelState": { "type": "string", "enum": ["applied", "not_applied"] },
+            "sensitivityLabel": { "type": ["string", "null"] },
+            "retentionLabel": { "type": ["string", "null"] },
+            "linkedRecordIds": { "type": "array", "items": { "type": "string", "format": "uuid" } },
+            "linkedPeople": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["personId", "roleId", "retired"],
+                "properties": { "personId": { "type": "string", "format": "uuid" }, "roleId": { "type": "string", "format": "uuid" }, "retired": { "type": "boolean" } }
+              }
+            },
+            "historyActions": { "type": "array", "description": "Newest first, as the user sees them.", "items": { "type": "string" } },
+            "actions": { "type": "array", "uniqueItems": true, "items": { "type": "string", "enum": ["open", "download", "editInMicrosoft365", "change", "link", "handOver", "softDelete", "archive", "retryLabel"] } },
+            "editAddressShown": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "AttemptCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "persona", "operation", "documentId", "expected"],
+      "properties": {
+        "caseId": { "type": "string", "pattern": "^[A-Z0-9-]{3,60}$" },
+        "persona": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "operation": {
+          "type": "string",
+          "enum": ["changeDocument", "changeDocumentResponsiblePerson", "addDocumentRecordLink", "endDocumentRecordLink", "addDocumentPersonLink", "endDocumentPersonLink", "removeDocument", "retryDocumentLabel", "openDocumentContent", "changeDocumentSetting", "editInMicrosoft365"]
+        },
+        "documentId": { "type": ["string", "null"], "format": "uuid" },
+        "input": {
+          "type": "object",
+          "description": "The request body or target, as the contract defines it for the operation. Only the names the contract's request bodies and path parameters use are allowed.",
+          "additionalProperties": false,
+          "properties": {
+            "title": { "type": "string", "maxLength": 200 },
+            "documentType": { "type": "string", "maxLength": 100 },
+            "documentDate": { "type": "string", "format": "date" },
+            "topics": { "type": "array", "maxItems": 20, "items": { "type": "string", "format": "uuid" } },
+            "responsiblePerson": { "type": "string", "format": "uuid" },
+            "table": { "type": "string", "maxLength": 40 },
+            "recordId": { "type": "string", "format": "uuid" },
+            "personId": { "type": "string", "format": "uuid" },
+            "roleId": { "type": "string", "format": "uuid" },
+            "linkId": { "type": "string", "format": "uuid" },
+            "kind": { "type": "string", "enum": ["soft-deleted", "archived"] },
+            "key": { "type": "string", "maxLength": 60 },
+            "value": {}
+          }
+        },
+        "expected": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["result"],
+          "properties": {
+            "result": { "type": "string", "enum": ["allowed", "refused"] },
+            "refusal": { "$ref": "#/$defs/Refusal" },
+            "field": { "type": "string", "maxLength": 100 },
+            "filesMoved": { "type": "integer", "const": 0 }
+          }
+        }
+      }
+    }
+  }
+}

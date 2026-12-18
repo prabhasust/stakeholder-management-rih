@@ -1,0 +1,32 @@
+gate: G3
+feature: 022-issues-positions-and-message
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-18"
+conditions: []
+artifacts:
+  - path: specs/022-issues-positions-and-message/cost-model.md
+    sha256: "835b290c4de4504ff9f1f8440e1a96a56296f8bf721c462563517cb13c65b830"
+  - path: specs/022-issues-positions-and-message/data-model.md
+    sha256: "ffa2238b3d0eed6c2670de653745f78edcfaefe4cde27a38eb77a6ad85e450e4"
+  - path: specs/022-issues-positions-and-message/plan.md
+    sha256: "e1e60fa00fa7babc088c860df8069e99037385cef6bf756d4b022318a8dddd92"
+  - path: specs/022-issues-positions-and-message/quickstart.md
+    sha256: "6b5a2bc9883cd56abcd42dc71ce73dc867356d24951b30e87b672deb898a3e27"
+  - path: specs/022-issues-positions-and-message/research.md
+    sha256: "86cc7ab92f846e26a44f3e46f1e5d62385c7e9457b3331c86667dd00b678c7a6"
+  - path: specs/022-issues-positions-and-message/threat-model.md
+    sha256: "0d89aabfdafb30025fb2d1e9ce01dbc1be91ae49186a62f2e133688761a83a29"
+  - path: specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml
+    sha256: "e21ee769b6109df12d49593f6b55fb39e1a363c5c2afaea24fcfa02ebf1fa8a4"
+  - path: specs/022-issues-positions-and-message/contracts/issues-positions-ui.md
+    sha256: "90d8066b7e2d5394e82734950ecc0bdec5d154a006080af5b8802573732ae249"
+  - path: specs/022-issues-positions-and-message/contracts/message-library-answer-key.schema.json
+    sha256: "c12b6e97f2da538ffa7f8b1eb5777b950ef28c17db5f6e1813e61422a3153589"
+  - path: specs/022-issues-positions-and-message/contracts/record-store-delta.md
+    sha256: "e9583bf83e3d1ead2682b95561760737cd044cdd6fe8e69722e82a25c46e8683"
+  - path: specs/022-issues-positions-and-message/contracts/record-store-f022.openapi.yaml
+    sha256: "4aac58ba0fadbe00db5f163002d14dc6be7709e3f14d5293629100587462a9bd"
+notes: "Updated during implementation; re-approved at the code gate."
