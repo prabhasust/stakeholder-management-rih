@@ -22,6 +22,10 @@ SDD_STUB_AGENT_COMMAND stands in for an agent step that runs one of the product'
 `npx vitest --version` (T036 finding 4). On a run or a resume the stub runs it in the worktree and
 adds "exit <code>" and its output to the file SDD_STUB_AGENT_LOG names.
 
+For `workflow run .../sdd-constitution.yml` (tasks T121) it writes the constitution and the roadmap
+and stops at the constitution gate; the resume after that gate runs the driver's `finish`, as the
+workflow's last step does, and ends the run.
+
 Like the real workflow, it writes the review pack through the driver's `gate` command when
 SDD_STUB_DRIVER names the driver. Every file it writes has fixed content, so two runs of the same
 stage give the same tree.
@@ -109,6 +113,24 @@ def write_gate_pack(step):
                         "--manual", MANUAL_GATES], check=False)
 
 
+def start_constitution():
+    """sdd-constitution.yml: the constitution, the roadmap, then the constitution gate."""
+    Path(".specify/memory").mkdir(parents=True, exist_ok=True)
+    Path(".specify/memory/constitution.md").write_text("# Probe constitution\n\nSynthetic content.\n")
+    Path("docs").mkdir(exist_ok=True)
+    Path("docs/roadmap.md").write_text("# Probe roadmap\n\nSynthetic content.\n")
+    write_run_state("gate-constitution")
+    write_gate_pack("gate-constitution")
+
+
+def finish_run():
+    """The workflow's last step after its last gate: the driver's `finish`, then the run completes."""
+    driver = os.environ.get("SDD_STUB_DRIVER")
+    if driver:
+        subprocess.run([sys.executable, driver, "finish", os.environ["SDD_FEATURE_ID"]], check=True)
+    write_run_state("finish", status="completed")
+
+
 def start():
     Path(FEATURE_DIR).mkdir(parents=True, exist_ok=True)
     Path(FEATURE_DIR, "spec.md").write_text("# Probe feature spec\n\nSynthetic content.\n")
@@ -121,6 +143,9 @@ def start():
 
 def resume():
     state = json.loads((Path(".specify/workflows/runs") / RUN_ID / "state.json").read_text())
+    if state["current_step_id"] == "gate-constitution":   # decided: the workflow ends
+        finish_run()
+        return
     if state["current_step_id"] in NEXT:      # a gate was decided: the next stage
         artifact, next_step = NEXT[state["current_step_id"]]
     else:                                     # a failed step: the same work again
@@ -140,7 +165,7 @@ def resume():
 if __name__ == "__main__":
     command = sys.argv[1:3]
     if command == ["workflow", "run"]:
-        start()
+        start_constitution() if sys.argv[3].endswith("sdd-constitution.yml") else start()
     elif command == ["workflow", "resume"]:
         resume()
     else:

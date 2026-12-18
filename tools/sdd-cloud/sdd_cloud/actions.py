@@ -97,6 +97,12 @@ def constitution_choice(config: CloudConfig) -> Choice:
                   stage_class=class_of(CONSTITUTION_STAGE, config))
 
 
+def driver_arguments(action: str, feature_id: str) -> list[str]:
+    """The driver's command line for an action, after `tools/sdd.py`. `sdd constitution` takes no
+    id: the driver has one constitution run, C-0 (FR-68). Every other action names its feature."""
+    return [action] if action == "constitution" else [action, feature_id]
+
+
 def stage_after(status: str, detail: str) -> str:
     """The stage the action runs: the stage after an approved gate, the revision of a rejected
     gate, or the retried step of a failed run."""

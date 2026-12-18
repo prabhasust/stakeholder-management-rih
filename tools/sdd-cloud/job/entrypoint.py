@@ -32,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud, for sdd_cloud
 
+from sdd_cloud.actions import driver_arguments                                     # noqa: E402
 from sdd_cloud.backends import open_runner, open_store                             # noqa: E402
 from sdd_cloud.backends.base import AlreadyExists, NotFound                         # noqa: E402
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
@@ -523,7 +524,8 @@ def put_back_as_it_arrived(repo: Path, inputs: dict, downloads: Path) -> None:
 
 def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str,
               watch: StopWatch | None) -> PersonNeeded | None:
-    """Step 8 (and step 9's `retry`): one driver action. Its own log goes to .sdd/logs/<F-NNN>.log
+    """Step 8 (and step 9's `retry`): one driver action; `constitution` names no feature (FR-68).
+    Its own log goes to .sdd/logs/<F-NNN>.log
     as on the laptop, and step 6 copies that to Cloud Logging as it grows. The driver's few lines
     of its own are printed when it ends, without the credential (FR-34).
 
@@ -531,7 +533,7 @@ def run_stage(repo: Path, env: dict, driver: Path, action: str, feature_id: str,
     needed, the job presses Ctrl-C on the driver and everything it started, as a person would on the
     laptop, and returns why. Spec Kit then records the run as paused at its step."""
     # The driver leads its own process group, so Ctrl-C reaches Spec Kit and the agent below it.
-    running = subprocess.Popen([sys.executable, str(driver), action, feature_id], cwd=repo, env=env,
+    running = subprocess.Popen([sys.executable, str(driver), *driver_arguments(action, feature_id)], cwd=repo, env=env,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     needed, interrupted_at = None, None
     while True:
