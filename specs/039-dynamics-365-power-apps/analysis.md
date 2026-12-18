@@ -2,7 +2,7 @@ Ready for review
 
 # Specification Analysis Report — 039-dynamics-365-power-apps
 
-Run 1, 2026-12-18, stage analyze (role B07). Read-only for `spec.md`, `plan.md` and `tasks.md`; none of them was changed. Prepared by the agent for human review; it is not an independent review and decides nothing.
+Run 1, 2026-12-18, stage analyze (role B07); findings updated after tasks feedback 1 (see "Resolution after tasks feedback 1"). Read-only for `spec.md`, `plan.md` and `tasks.md`; none of them was changed. Prepared by the agent for human review; it is not an independent review and decides nothing.
 
 Critical Issues Count: 0
 
@@ -22,7 +22,7 @@ Critical Issues Count: 0
 
 | ID | Category | Severity | Location | Summary | Recommendation |
 |---|---|---|---|---|---|
-| H1 | Inconsistency (task order) | HIGH | `tasks.md` T001, T003, T036; `tests/contract/served-contracts.test.ts`; `scripts/local-system/served-contracts.ts` | T001 requires `npm test` to pass on the base and says to **stop with a G01 note** if it fails. The guard `served-contracts.test.ts` fails on any `*.openapi.yaml` under `specs/` that is not listed. The three F-039 OpenAPI files already sit in `specs/039-…/contracts/`, and `served-contracts.ts` lists none of them (**Observed**: 0 matches for `039`). T003 itself says the guard "is expected to fail on this branch". So T001 will stop the run, and if it does not, `npm test` stays red from T001 to T036, which conflicts with AGENTS.md's "run all five before saying a task is done". The guard failing on the base is **Inferred** from the code: it was not run because `node_modules` is not installed in this checkout | Before G4 approval, change T001 so it records the guard's known failure on the F-039 contract files as the expected base result (not a stop). Also say in T003 that tasks T004 to T035 are "done" with that one known failure recorded under "Hand-offs". Or move the BFF contract's listing earlier. Tech lead to choose |
+| H1 (resolved, see "Resolution after tasks feedback 1") | Inconsistency (task order) | HIGH | `tasks.md` T001, T003, T036; `tests/contract/served-contracts.test.ts`; `scripts/local-system/served-contracts.ts` | T001 requires `npm test` to pass on the base and says to **stop with a G01 note** if it fails. The guard `served-contracts.test.ts` fails on any `*.openapi.yaml` under `specs/` that is not listed. The three F-039 OpenAPI files already sit in `specs/039-…/contracts/`, and `served-contracts.ts` lists none of them (**Observed**: 0 matches for `039`). T003 itself says the guard "is expected to fail on this branch". So T001 will stop the run, and if it does not, `npm test` stays red from T001 to T036, which conflicts with AGENTS.md's "run all five before saying a task is done". The guard failing on the base is **Inferred** from the code: it was not run because `node_modules` is not installed in this checkout | Before G4 approval, change T001 so it records the guard's known failure on the F-039 contract files as the expected base result (not a stop). Also say in T003 that tasks T004 to T035 are "done" with that one known failure recorded under "Hand-offs". Or move the BFF contract's listing earlier. Tech lead to choose |
 | M1 | Inconsistency (spec vs plan) | MEDIUM | `spec.md` Clarifications Q9, A-09, FR-013 last bullet, OI-01 row, Story notes "Expected results and OI-01"; `plan.md` "G2 carry-ins" | The spec still says closing OI-01 is a G3 entry condition and that "the plan does not start while it is open". The plan and tasks follow DEC-F039-F042-FAIL-CLOSED, which lifts that condition and keeps OI-01 open. The decision is recorded by the product owner and G3 is approved, so the build is governed, but the approved spec's text is out of date | No task change. At the next spec revision, a person amends A-09/FR-013 to cite DEC-F039-F042-FAIL-CLOSED (spec edits are outside this stage) |
 | M2 | Coverage gap (edge case) | MEDIUM | `spec.md` Edge Cases ("A sensitivity value is missing…"); `mock-specifications/dynamics-365-mock.md:42`; `tasks.md` T021 | The spec requires the **mock** to treat an item with no readable sensitivity as the most restrictive level (P7), as well as failing the seed check. T014/T-SEED-02 cover the seed check. No task tests how the mock behaves at run time | Add one case to T021 (and T023): a seed item with no sensitivity is visible only to its responsible person |
 | M3 | Coverage gap (edge case) | MEDIUM | `spec.md` Edge Cases ("A token expires mid-read"); `tasks.md` T031, T032 | The spec requires `not signed in` with no retry under another identity. No named test covers a token that expires part way through a paged read | Add one case to T032 (paging under the view): token expiry on page 2 gives `not_signed_in`, and no further mock call is made with any other token |
@@ -112,15 +112,36 @@ None. Every task carries at least one FR, NFR, SC or baseline ID (traceability *
 - Duplication count: 0
 - Critical Issues Count: 0
 
+## Resolution after tasks feedback 1 (2026-12-18)
+
+The coordinator rejected G4 round 1 (DLG-001) and asked for these changes. `tasks.md` was edited; `spec.md` and `plan.md` were not.
+
+| Finding | Status | Where |
+|---|---|---|
+| H1 | **Resolved** (option B): T001 now lists `f039-bff.openapi.yaml` in `SERVED_CONTRACTS` and the two vendor slices in `EXCLUDED_CONTRACTS`, adds 501 stubs and a not-built list so the door checks stay green, and `npm test` is green from T001. T003 records the base after that. T001's "`npm test` passes" holds as written | T001, T003, T036, T048 |
+| M2 | Resolved: run-time case "no readable sensitivity is most restrictive" | T021, T023 |
+| M3 | Resolved: token expires on page 2, no further mock call | T032 |
+| M4 | Resolved: zero-visibility user, answer-key value 200 with an empty list; the user is named in the key | T018, T035 |
+| M5 | Stated as a PROPOSAL the approver accepts at G4; recorded under "Hand-offs" | T035 |
+| M6 | Resolved: `bad_request` is the HTTP form of `bad_data`, one table, tested | T044, T047 |
+| L1 | Resolved: `power-app` token on app actions, `web-app` token on Dynamics routes, plus one refusal each way | T049 |
+| L2 | Resolved: "SIM §13 additions, owner: SIM owner" hand-off | T060, T064 |
+| L5 | Resolved: each regression guard lists its one mutation; reported under "Regression guards" for E06 and G5 | T049, T051, T054, T064 |
+| M1, L4 | Open, a person amends at the next spec revision | spec |
+| L3, L6 | Unchanged (accepted reading; contract lint `not run`, DEC-F039-17) | |
+
+Also added: the task count (64, against the usual 40) is a product owner decision held by the coordinator; nothing is split and no story is dropped. `tasks.md` lists each story's tasks so a split could be named quickly.
+
 ## Next actions
 
-- No CRITICAL finding: G4 may be approved.
-- **H1 should be resolved first, or accepted explicitly**, because as written T001 would stop the implement run on its first task. The fix is a wording edit to T001 and T003 in `tasks.md`, which a person makes or asks for through tasks feedback.
-- M2 to M6: add the cases to the named tasks through tasks feedback, or accept them at G4.
-- M1, L4: next spec revision (a person).
-- L1 to L3, L5: may be handled during implement through `implementation-notes.md`.
+- Critical Issues Count: **0** (the one count; also stated at the top and in Metrics).
+- H1 is resolved in `tasks.md`; no decision on it is left for the approver.
+- The product owner decides the 64-task size before any build starts.
+- M1, L4: next spec revision (a person). L3, L6: accepted as above.
 
-Would you like me to suggest concrete remediation edits for the top 7 issues (H1, M1 to M6)? Nothing will be changed without your approval.
+## Metrics note
+
+Task count is 64 after this round; no task was added or removed.
 
 ## Sources used
 
@@ -128,7 +149,7 @@ Would you like me to suggest concrete remediation edits for the top 7 issues (H1
 |---|---|---|
 | `specs/039-dynamics-365-power-apps/spec.md` | G2 2026-12-05 | `8e0acd978bf1` |
 | `specs/039-dynamics-365-power-apps/plan.md` | G3 2026-12-18 | `7ca24e8b5083` |
-| `specs/039-dynamics-365-power-apps/tasks.md` | draft 2026-12-18 | `88d166723b45` |
+| `specs/039-dynamics-365-power-apps/tasks.md` | revised 2026-12-18 (tasks feedback 1) | `6fcf385b0069` |
 | `specs/039-dynamics-365-power-apps/test-strategy.md` | G3 2026-12-18 | `ed325d7f0d8b` |
 | `specs/039-dynamics-365-power-apps/data-model.md` | G3 2026-12-18 | `b917a637e934` |
 | `.specify/memory/constitution.md` | 1.6.0 | `b181f3125d7d` |

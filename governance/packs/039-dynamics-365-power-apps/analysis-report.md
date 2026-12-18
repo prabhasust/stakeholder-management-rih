@@ -2,30 +2,28 @@ Ready for review
 
 # Analysis report — 039-dynamics-365-power-apps
 
-Run 1, 2026-12-18. Prepared by the agent (role B07), read-only for spec, plan and tasks; not an independent review. Full report: `specs/039-dynamics-365-power-apps/analysis.md` (SHA-256 `adf1c865ecb6…`).
+Run 1, 2026-12-18, updated after tasks feedback 1. Prepared by the agent (role B07), read-only for spec and plan; not an independent review. Full report: `specs/039-dynamics-365-power-apps/analysis.md` (SHA-256 `b5845b80b0d1…`).
 
 Critical Issues Count: 0
 
-## Open findings
+## Findings and status
 
-| ID | Severity | Location | Summary | Recommendation |
-|---|---|---|---|---|
-| H1 | HIGH | `tasks.md` T001, T003, T036 | T001 stops if `npm test` fails on the base. The served-contracts guard fails on the three F-039 contract files, which are not listed yet (**Inferred** from the code; not run, because `node_modules` is absent). T003 expects that failure. So the run would stop at T001, or else stay red until T036 | Change T001 and T003 so they record the known failure instead of stopping. Or list the BFF contract earlier |
-| M1 | MEDIUM | `spec.md` A-09, FR-013, Q9 | The spec still makes OI-01 a G3 entry condition. This was lifted by DEC-F039-F042-FAIL-CLOSED | Amend at the next spec revision |
-| M2 | MEDIUM | `tasks.md` T021, T023 | No run-time test for "missing sensitivity is treated as the most restrictive level" in the mocks | Add one case |
-| M3 | MEDIUM | `tasks.md` T031, T032 | No test for a token that expires mid-read (`not_signed_in`, no retry with another identity) | Add one case to T032 |
-| M4 | MEDIUM | `tasks.md` T035 | No test for a user with zero Dynamics access (gets an empty result, not a revealing error) | Add one case to T-IT69-VIEW |
-| M5 | MEDIUM | `tasks.md` T035 (T-RID-01) | The spec asks for the identifier in the web app's log. The test uses a web-app test client | Accept at G4 or record it in the test strategy |
-| M6 | MEDIUM | T044 (T-FLT-11), CON-20 spec | `400 bad_request` is used where the spec says category `bad data` | State the mapping, or align the value |
-| L1 | LOW | T049 | The probe token for the Dynamics doors is ambiguous | State the token per door |
-| L2 | LOW | T060, T064 | Hand-off of the SIM §13 left-out lists to the SIM owner is missing | Add it to the hand-offs |
-| L3 | LOW | T017, T031, T052, T053 | Tasks tag IDs the spec marks out | Read the tags as "confirms out" |
-| L4 | LOW | `spec.md` Sources used | Stale catalogue hash and constitution version | Next spec revision |
-| L5 | LOW | Regression-guard tasks | P10 reporting of mutation-only guards is not stated | Report them to E06/G5 |
-| L6 | LOW | P5 | Contract lint not run (DEC-F039-17) | Tracked for G5 |
+| ID | Severity | Location | Status |
+|---|---|---|---|
+| H1 | HIGH | T001, T003, T036 | **Resolved** (option B). T001 lists `f039-bff.openapi.yaml` as served and the two vendor slices as excluded, with 501 stubs, so `npm test` is green from T001. T003 records the base after that |
+| M2 | MEDIUM | T021, T023 | Resolved: run-time "no sensitivity is most restrictive" case |
+| M3 | MEDIUM | T032 | Resolved: token expiry on page 2, no later mock call |
+| M4 | MEDIUM | T018, T035 | Resolved: zero-visibility user, 200 with an empty list from the answer key |
+| M5 | MEDIUM | T035 | PROPOSAL for the approver: a test client stands in for the web app (no screen); recorded under "Hand-offs" |
+| M6 | MEDIUM | T044, T047 | Resolved: `bad_request` is the HTTP form of `bad_data`, one table, tested |
+| L1 | LOW | T049 | Resolved: `power-app` token on app actions, `web-app` token on Dynamics routes |
+| L2 | LOW | T060, T064 | Resolved: SIM §13 hand-off added |
+| L5 | LOW | T049, T051, T054, T064 | Resolved: each regression guard names one mutation and is listed for E06 and G5 |
+| M1, L4 | MEDIUM, LOW | `spec.md` | Open: a person amends at the next spec revision |
+| L3, L6 | LOW | tags; P5 | Accepted; contract lint `not run` (DEC-F039-17) |
 
 ## Coverage
 
-- FR-001 to FR-035 and SC-001 to SC-008 (43 requirements) each have tasks. Requirements without tasks: none. 64 tasks.
-- `check_traceability.py --feature 039 --stage tasks`: **Observed** `TRACEABILITY PASSED`.
-- Seven of ten spec edge cases map to a test. The other three are M2, M3 and M4.
+- FR-001 to FR-035 and SC-001 to SC-008 (43 requirements) each have tasks. Requirements without tasks: none. 64 tasks; none added or removed.
+- All ten spec edge cases now map to a test.
+- The 64-task size (usual 40) is a product owner decision held by the coordinator; `tasks.md` lists each story's tasks.

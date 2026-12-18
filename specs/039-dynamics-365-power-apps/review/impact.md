@@ -49,6 +49,19 @@ Applied 2026-12-18 from `plan-feedback-1.md`. `spec.md` is unchanged (G2 stays v
 
 **Reviewer note (open point, not a disagreement):** a mistyped web client id now refuses the web app on every route (an outage, not a leak). The plan accepts this as the fail-closed cost; a startup check that the web client id is non-empty is a task for the tasks stage.
 
+## Tasks gate feedback 1
+
+Applied 2026-12-18 from `tasks-feedback-1.md`. Edited: `tasks.md`, `analysis.md`, and the G4 pack and analysis report under `governance/packs/039-dynamics-365-power-apps/`. `spec.md`, `plan.md`, `test-strategy.md` and `data-model.md` are unchanged, so their approved hashes still hold.
+
+| Change | What later stages must carry |
+|---|---|
+| T001 lists the F-039 contracts (BFF served, two vendor slices excluded), adds 501 stubs and a not-built list; T003 records the base after it | Implement changes `served-contracts.ts`, `door-inventory.test.ts` and `tests/support/f039-doors.ts`, and lists them under "Plan documents updated". The Dynamics 503 allowance in the door inventory is a PROPOSAL for the reviewer |
+| New run-time cases (T021, T023, T032, T035) and a zero-visibility user in the answer key (T018) | Answer key only; no spec change |
+| `bad_request` is the HTTP form of `bad_data` (T044, T047) | One sentence in CON-20's specification at T052 if missing; `test-strategy.md` T-FLT-11 is left as it is |
+| The 64-task size | Product owner decision held by the coordinator; nothing split, no story dropped; `tasks.md` lists each story's tasks |
+
+**Reviewer note:** feedback point 1 says to list the "other two" F-039 OpenAPI files in `SERVED_CONTRACTS`. They are the Dynamics 365 and Power Pages vendor interfaces, which the hub calls and never serves. Listing them as served would make the door inventory call a server that does not exist. T001 lists them in `EXCLUDED_CONTRACTS`, as T003 did before. The guard accepts either list, and `npm test` is green. The coordinator can overrule.
+
 ## Not applied, with the reason
 
-None. Every item in feedback 1 and feedback 2 is applied, and every item of plan feedback 1.
+None. Every item in feedback 1 and feedback 2 is applied, and every item of plan feedback 1 and tasks feedback 1 (see the reviewer note above for one wording difference).
