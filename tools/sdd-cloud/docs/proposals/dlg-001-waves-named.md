@@ -1,6 +1,6 @@
 # Proposal: DLG-001 names waves (Q18: B)
 
-**Ready for review.** For the product owner to apply (task T135).
+**Applied.** The product owner applied this patch on the base branch on 18 Dec 2026 as `b609f236f41`, and pushed it. Observed: the committed record matches the patch exactly (`git apply --check --reverse`).
 
 On 18 Dec 2026 the owner answered Q18 "Q18: B": DLG-001 names features by wave. Asked which of this repository's waves to name now, the owner chose "None yet".
 
