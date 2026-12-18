@@ -1,0 +1,36 @@
+gate: G3
+feature: 042-data-warehouse-database-and
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-18"
+conditions: []
+artifacts:
+  - path: specs/042-data-warehouse-database-and/cost-model.md
+    sha256: "753ad22415774382aecf7198472791c6f1c82c5090a745d7779aaf33d66686ed"
+  - path: specs/042-data-warehouse-database-and/data-model.md
+    sha256: "da91db64ce6116d49a17800c94294dd73ba762fdecfd11b89ad0d69e0c53479b"
+  - path: specs/042-data-warehouse-database-and/plan.md
+    sha256: "b7f7ad35a9898814b1b590b44a3fcfd7bedbe1cd09a0d500ca6a7383a3588bd7"
+  - path: specs/042-data-warehouse-database-and/quickstart.md
+    sha256: "e74de02b7b34678041a92029903f479adb01644154300762656616a00a7de83b"
+  - path: specs/042-data-warehouse-database-and/research.md
+    sha256: "a44209eb9f5c0d14dcf7193c9e165325af6dc06756a36171ff3a78fd6f7c04f9"
+  - path: specs/042-data-warehouse-database-and/threat-model.md
+    sha256: "2eb2dfb1ec8b35627bf44fd4ca0facc704e16fd030ab49d50b602b1a5a4aeae3"
+  - path: specs/042-data-warehouse-database-and/contracts/data-warehouse.openapi.yaml
+    sha256: "2679d237e82f79993eb6392c5b5c87460859753f9a19ba633d88e138f0570923"
+  - path: specs/042-data-warehouse-database-and/contracts/reference-data-bff.openapi.yaml
+    sha256: "c9122034962997fa9f5a84f01ecc49c56484efbc9c47c6a85077af40e8161a23"
+  - path: specs/042-data-warehouse-database-and/contracts/reference-database.openapi.yaml
+    sha256: "6336cf94d41c40b1b4285ec96001f494e7feba89690eaf2a2287e76c498700f1"
+  - path: specs/042-data-warehouse-database-and/contracts/report-audiences.schema.json
+    sha256: "d094d707f4d74daad446486afa26a11db8606609276a1773cf1c4adbe4ed663d"
+  - path: specs/042-data-warehouse-database-and/contracts/reporting-tool.openapi.yaml
+    sha256: "a8e5db36219a04115fbf3450916abafae8f332f914f509640852e0fd4c4ed1f4"
+  - path: specs/042-data-warehouse-database-and/contracts/wider-backend-ports.md
+    sha256: "4a99864a1a370abf3eb834961c1f765c264affc82a7b54d399f3e4420fdfeeb9"
+  - path: specs/042-data-warehouse-database-and/contracts/wider-backend-seeds.schema.json
+    sha256: "f96a3ea7c0040afa38b30929cb34d2ac1ac698891cc2e7d3ec522399f35e7bff"
+notes: "<your comment>"
