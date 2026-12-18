@@ -308,3 +308,11 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 - **Observed:** `npm run lint` exits non-zero in this session while printing nothing from eslint. The token-use check passes, so the non-zero status comes from the eslint step in `scripts/run-quality-checks.ts` (`eslintStatus`). A spawn that is killed or refused returns a null status, and the script turns that into 1.
 - I could not read the real eslint error: running `./node_modules/.bin/eslint` directly needs approval here and I did not bypass it.
 - **Next human action:** run `./node_modules/.bin/eslint apps services connectors mocks packages scripts tests data/synthetic --ext .ts,.tsx,.js,.jsx` and read its output. If it prints nothing and exits 0, the failure is in how the verify run spawns it, not in the code.
+
+## Fix-failures round (18 Dec 2026, truncated test log)
+
+- I changed no code or test.
+- **Observed:** `.sdd-verify/verify.log` (26902 lines) has lint and type-check passing, then the `test` step stops mid-run in `tests/unit/migration-review-screens.test.tsx`. The log has no failure marker, no assertion text and no summary line, so the run was cut off (likely the time budget of a full run), not failed by a test.
+- **Observed:** this session, `npm run lint` and `npm run type-check` pass. `npx vitest run --changed main` finds no changed test files.
+- I did not run the full `npm test`, which fix-failures rules reserve for the G5 pack round.
+- **Next human action:** re-run verification with a longer test time budget, or run the full suite once in the G5 round.
