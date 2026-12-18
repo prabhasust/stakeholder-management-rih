@@ -30,12 +30,13 @@ from pathlib import Path, PurePosixPath
 from sdd_cloud.actions import ActionRefused, choose_action, ready_features, row_for
 from sdd_cloud.agent_context import delegation_refusal, in_agent_session
 from sdd_cloud.audit_trail import AuditReadError, log_owner_event, merged_audit
-from sdd_cloud.backends import open_runner, open_store
+from sdd_cloud.backends import open_runner
 from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
 from sdd_cloud.coordinate import coordination_features, draft_feedback, newest_draft
 from sdd_cloud.dispatch import STEP_JOBS, dispatch as dispatch_queue, enqueue
 from sdd_cloud.gate_suite import SuiteRefused, show_report, start_suite
+from sdd_cloud.repositories import open_repository_store
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
 from sdd_cloud.backends.base import NotFound
@@ -546,7 +547,7 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return check_pictures(repo, args.feature_id, config, scripts=args.scripts)
     if args.command == "merge-step":   # on the laptop only: no bucket, no job
         return merge_step(repo, args.feature_id, config)
-    store, driver = open_store(), repo / config.driver
+    store, driver = open_repository_store(config), repo / config.driver   # phase 6, SC-11: its prefix if set
     if args.command == "train" and args.report is not None:
         statuses = {row["id"]: row for row in driver_status(repo, config, driver)}
         return train_report(repo, args.report or None, config, store, statuses)

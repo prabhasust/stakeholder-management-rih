@@ -1,6 +1,11 @@
 # sdd-cloud phase 5 evidence (T058, and the image rebuild for T107)
 
-**Needs input.** Of T058's three results, the residency check is in and passes. The plan's exit code still needs the owner's word. The secret scans have run on the state and on one run, but not on the image. The run sample's findings are false positives, recorded below; they point at a risk for the cloud job's own scan.
+**Ready for review.** T058's three results are in and pass (18 Dec 2026):
+- the plan shows no changes (exit 0);
+- the secret scans found nothing in the Terraform state, the image or the run's outputs. The run sample's 22 findings are in the laptop's input state archive, and are false positives (part C);
+- residency passes.
+
+The run sample's findings point at a risk for the cloud job's own scan (part C).
 
 The owner ran the commands on 18 Dec 2026 and wrote the files below to `/tmp` on the laptop. The builder then re-ran the checks on those files, on the laptop, with no call to Google Cloud. Values that name the owner's project or buckets are left out.
 
@@ -17,11 +22,11 @@ The owner ran the commands on 18 Dec 2026 and wrote the files below to `/tmp` on
 
 | Check | Result | Evidence |
 |---|---|---|
-| `terraform plan -detailed-exitcode` returns 0 after apply | **Needs input:** the exit code was not seen by the builder | the owner's terminal |
+| `terraform plan -detailed-exitcode` returns 0 after apply | **Passed:** "No changes. Your infrastructure matches the configuration.", `exit 0` | the owner's run in the app's Terminal panel, 18 Dec 2026 (Observed by the builder) |
 | Residency (T013's check) | **Passed:** "Every location is in Australia." One IAM member has no location, as IAM bindings never do. | `check_locations.py` on the owner's show file (Observed by the builder) |
 | gitleaks: Terraform state | **Passed:** no leaks found, with the repository's `.gitleaks.toml` | `terraform state pull` file (Observed by the builder) |
-| gitleaks: the image | **Not run** | needs Docker on the laptop or a Cloud Build step; the owner chooses |
-| gitleaks: a sample of run outputs | **22 findings, all false positives** (part C) | the newest run's folder, F-030's above (Observed by the builder) |
+| gitleaks: the image | **Passed (Observed).** The build that made the deployed image (`sha256:2ffe96e47ca0…`) logged `gitleaks     nothing found` and `SELF-TEST PASSED` from its last step, `self-test.sh`, which scans every folder in the image and fails the build on any finding.<br>**Correction:** an earlier version of this row said `gcloud builds log` cannot read these lines because of the log bucket. That was wrong: the builder read the terminal before the command had finished printing. Both `gcloud builds log` and a read of the `sdd-cloud` log bucket showed the lines. | the owner's run in the app's Terminal panel, 18 Dec 2026 (Observed by the builder) |
+| gitleaks: a sample of run outputs | **Passed for the outputs:** nothing in attempt 1's files. **22 false positives** in the inputs the laptop uploaded (part C). | the newest run's folder, F-030's above (Observed by the builder) |
 
 ## C. The run sample's 22 findings
 

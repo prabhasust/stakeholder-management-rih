@@ -26,24 +26,32 @@ from sdd_cloud.events import publish
 from sdd_cloud.gitops import create_bundle, run_git
 from sdd_cloud.layout import BASE_LATEST_KEY, base_bundle_key, nightly_folder
 from sdd_cloud.redact import credential_values, redact_text
+from sdd_cloud.state_of_record import upload_snapshot
 
 # Playwright's HTML report folder; kept beside the log when the suite writes one.
 REPORT_FOLDER = "playwright-report"
 
 
 def sync_base(repo: Path, config, store, now: dt.datetime | None = None) -> str:
-    """Upload the base branch's bundle unless its commit is already in the bucket."""
+    """Upload the base branch's bundle unless its commit is already in the bucket, and the laptop's
+    driver state for that commit (phase 6, FR-70). Then name the base in base/latest.json, written
+    last, so nothing is named latest before what it names exists."""
     commit = run_git(Path(repo), "rev-parse", config.base_branch)
-    if store.list(base_bundle_key(commit)):
-        return f"base {config.base_branch} at {commit[:12]} is already in the bucket."
-    with tempfile.TemporaryDirectory() as folder:
-        bundle = Path(folder) / "base.bundle"
-        create_bundle(Path(repo), bundle, [config.base_branch])
-        store.put_file(base_bundle_key(commit), bundle)
     at = (now or dt.datetime.now(dt.timezone.utc)).isoformat(timespec="seconds")
+    already = bool(store.list(base_bundle_key(commit)))
+    if not already:
+        with tempfile.TemporaryDirectory() as folder:
+            bundle = Path(folder) / "base.bundle"
+            create_bundle(Path(repo), bundle, [config.base_branch])
+            store.put_file(base_bundle_key(commit), bundle)
+    upload_snapshot(Path(repo), store, commit, at)
+    # Always, even for a base already in the bucket: the fault of 18 Dec 2026 left the nightly on
+    # another base when the laptop synced back to one the bucket already had.
     store.put_bytes(BASE_LATEST_KEY, json.dumps({"commit": commit, "branch": config.base_branch,
                                                  "uploaded_at": at}).encode())
-    return f"base {config.base_branch} at {commit[:12]} uploaded for the nightly suite."
+    if already:
+        return f"base {config.base_branch} at {commit[:12]} is already in the bucket; its driver state is updated."
+    return f"base {config.base_branch} at {commit[:12]} uploaded for the nightly suite, with its driver state."
 
 
 def run_nightly(store, work: Path, environ: dict, execution: str) -> str:

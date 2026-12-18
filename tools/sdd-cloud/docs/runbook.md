@@ -2,9 +2,14 @@
 
 How to set up, run, repair and remove sdd-cloud (tasks T057; spec NFR-15). Each procedure says when to use it, the steps, how to check the result, and how to undo it, in words.
 
-**Status (16 Dec 2026):**
-- **Followed and Observed:** set up steps 1 to 7 here, which were phase 1's steps 1 to 6 (the owner's run of 8 Dec 2026; `docs/phase1-evidence.md`, part D), and the credential mode switch (section 8, 8 Dec 2026).
-- **Not yet followed end to end:** the rest. T057 is verified when the owner follows the whole runbook once on the probe clone.
+**Status (18 Dec 2026):**
+- **Followed and Observed:**
+  - set up steps 1 to 7 here, which were phase 1's steps 1 to 6 (the owner's run of 8 Dec 2026; `docs/phase1-evidence.md`, part D);
+  - the credential mode switch (section 8, 8 Dec 2026);
+  - building and deploying the image (section 3, 18 Dec 2026);
+  - restoring an earlier version (section 6, 18 Dec 2026), on a scratch object: the restore gave back `version one`, and the scratch object was then removed with its versions.
+- **Section 5:** its release step was tried on 18 Dec 2026, and correctly refused because the run was still going.
+- **Read, not followed:** sections 2, 4 and 7. Following them would change the live setup. The owner read them on 18 Dec 2026, which closed T057 as the owner changed it that day. Section 4 is followed in T134, under the sample repository's own prefix.
 
 ## Before any procedure
 

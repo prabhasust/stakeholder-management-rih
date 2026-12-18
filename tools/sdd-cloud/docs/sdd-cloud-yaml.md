@@ -38,6 +38,7 @@ A stage is heavy when the stretch it runs, up to the next gate, builds or tests 
 | `gate_suite` | The gate suite (FR-59, FR-60). See below. | none | see the file |
 | `merge_step` | The merge step (FR-61, FR-62). See below. | none | see the file |
 | `train` | The merge train (FR-63): `max_cars` (2 or more), and `link`, the main checkout's folders that each car borrows. | none | `{max_cars: 3, link: [node_modules]}` |
+| `bucket_prefix` | The repository's folder in a bucket that other repositories share (phase 6, SC-11). Every object goes under `repos/<name>/`; the laptop registers the name under `repositories/`, so the scheduled dispatcher serves its queue; each execution is started with the prefix. Up to 40 lower-case letters, digits and hyphens. Empty: the bucket's own keys, as before phase 6. The bucket's retention rules match only the bucket's own keys, not a repository's folder. | `""` | `sample-repo` |
 
 ### `gate_suite`
 
@@ -80,6 +81,6 @@ These are fixed. Each is a convention of the driver, or of sdd-cloud itself, not
 ## Using sdd-cloud in another repository
 
 1. Copy `tools/sdd-cloud/` and the driver into the repository.
-2. Write its `sdd-cloud.yaml`. `tests/fixtures/sample-repo/sdd-cloud.yaml` is the smallest file that works.
+2. Write its `sdd-cloud.yaml`. `tests/fixtures/sample-repo/sdd-cloud.yaml` is the smallest file that works. To share a bucket that another repository uses, set `bucket_prefix`.
 3. Make every stage its workflows can stop at part of a class. Run `tests/test_stage_classes.py` against its workflows.
 4. Run the sdd-cloud tests, then one stage in the cloud.

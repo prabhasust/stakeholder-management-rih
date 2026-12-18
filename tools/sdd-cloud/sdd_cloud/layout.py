@@ -56,11 +56,18 @@ def dispatch_settings_key() -> str:
 
 # The newest base `sync-base` uploaded: its commit and branch (spec FR-40).
 BASE_LATEST_KEY = "base/latest.json"
+# Phase 6, FR-70 (ADR-SDDC-17): the laptop's driver state, and which snapshot is the newest.
+STATE_LATEST_KEY = "state/latest.json"
 
 
 def base_bundle_key(commit: str) -> str:
     """The base branch at `commit`, for the nightly suite."""
     return f"base/{commit}.bundle"
+
+
+def state_snapshot_key(commit: str) -> str:
+    """The laptop's `.sdd/state/` for the base at `commit` (phase 6, FR-70)."""
+    return f"state/{commit}.tar.gz"
 
 
 def nightly_folder(commit: str) -> str:

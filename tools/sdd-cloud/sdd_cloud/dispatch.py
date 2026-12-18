@@ -31,6 +31,7 @@ from sdd_cloud.coordinate import waiting_gate
 from sdd_cloud.events import publish
 from sdd_cloud.layout import draft_request_key, queue_key, result_key
 from sdd_cloud.lease import LeaseMoved, Lease, move_lease, read_lease
+from sdd_cloud.repositories import prefix_overrides
 
 # The step jobs for each class, as terraform/jobs.tf names them (local.step_jobs).
 STEP_JOBS = {"heavy": "sdd-step", "light": "sdd-step-light"}
@@ -221,7 +222,8 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
             report.waiting.append(feature)
             continue
         job = jobs[stage_class]
-        overrides = {"SDD_RUN_ID": run_id, "SDD_FEATURE": feature, "SDD_JOB_KIND": "step"}
+        # Phase 6, SC-11: the job opens the same repository store this entry was queued in.
+        overrides = {"SDD_RUN_ID": run_id, "SDD_FEATURE": feature, "SDD_JOB_KIND": "step", **prefix_overrides(store)}
         if drafting:
             overrides.update(SDD_JOB_KIND="coordinate", SDD_GATE=entry["gate"])
         try:
