@@ -107,7 +107,7 @@ Status view (P-04): counts of messages received, faults served and resets; never
 | T-MCK-15 a real token is refused (sc. 15) | not run |
 | T-MCK-16 not in the client deployment inventory; separate folders (sc. 16) | not run |
 | T-MCK-17 status view has no text or recipient (sc. 17) | not run |
-| T-MCK-18 pack 2.33.0 in every seed; every mock starts from its re-derived seed (sc. 18) | not run |
+| T-MCK-18 pack 2.34.0 in every seed; every mock starts from its re-derived seed (sc. 18) | not run |
 | T-MCK-19 sample `teams.meeting` scenario played; transcript at or below general (sc. 19) | not run |
 | T-MCK-20 duplicate mode holds two copies; removes none (sc. 20) | not run |
 | Same contract tests in sandbox (run by a person) | not run |

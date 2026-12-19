@@ -178,7 +178,7 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     expect(canonicalJson(createActivityItems())).toBe(canonicalJson(first));
     // F-035 took 2.27.0; F-034, merged after it, took 2.29.0, and F-015, merged after F-034, took 2.30.0 (pack-version.ts).
     // F-022, merged after F-015, took 2.31.0; F-031 then took 2.32.0, and F-032 the next minor, 2.33.0.
-    expect(PACK_VERSION).toBe("2.33.0");
+    expect(PACK_VERSION).toBe("2.34.0");
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
     for (const item of first) expect(canonicalJson(seeded.get(item.itemId)?.mockSeedForm), item.itemId).toBe(canonicalJson(item.mockSeedForm));

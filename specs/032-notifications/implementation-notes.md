@@ -342,7 +342,7 @@ Backend first, then the web app. `services/bff/src/notifications/` holds the rul
 
 ### Progress (Observed in this session)
 
-- T128: the answer key's overdue recipients now include consulted users (`data/synthetic/commitment-answer-key.ts`). `npm run generate` and `npm run validate` passed (pack 2.33.0).
+- T128: the answer key's overdue recipients now include consulted users (`data/synthetic/commitment-answer-key.ts`). `npm run generate` and `npm run validate` passed (pack 2.34.0).
 - T127: the CR-F032-03 tests were run before T099/T100 and gave 7 failures; after them they pass (127 of 127 with the F-021 reminder-read and record-store tests).
 - T096: `tests/system/notifications-reminders.test.ts`, 8 of 8 pass. ORDER NOTE: this file was written after the step existed, so it was not seen failing; the failures seen first were T127's.
 - T097: `tests/system/notifications-reminders-consulted.test.ts`, 2 of 2 pass. FINDING: in the seed every consulted user is the retail-facing record owner and the commitments are Network, so no consulted user may see a seeded commitment. The key names the owner and the informed user only. T-REM-09 therefore shows that a consulted user outside the scope gets no entry; the positive case (a consulted user who may see it is told once overdue) is shown by `tests/unit/commitment-due-reminders.test.ts` and `tests/integration/record-store-reminder-consulted.test.ts`.
@@ -428,7 +428,7 @@ Carrier for find, correct and export (above); pictures to be retaken; gitleaks a
 
 ## Round of 2026-12-19 (pr feedback 3): after the base merge 794d2c8b6ef
 
-**How to read this change.** Mostly tests, plus the record-store contract version. No new dependency and no renumbering (pack 2.33.0, GEN-036, GEN-009-R26 stay). Files of F-031 and F-022 are untouched except `tests/integration/data-quality-earlier-keys.test.ts` and `tests/unit/messaging-seed.test.ts` with its fixture, which the feedback named.
+**How to read this change.** Mostly tests, plus the record-store contract version. No new dependency and no renumbering (pack 2.34.0, GEN-036, GEN-009-R26 stay). Files of F-031 and F-022 are untouched except `tests/integration/data-quality-earlier-keys.test.ts` and `tests/unit/messaging-seed.test.ts` with its fixture, which the feedback named.
 
 - Item 1: `data-quality-pack.test.ts` syn_seed_03 reads `PACK_VERSION` from `tests/helpers/pack-version.ts`; a comment says F-031 took 2.32.0 and F-032 2.33.0.
 - Item 2: `data-quality-earlier-keys.test.ts` keeps base commit 7ceccb8984 and every check. F-032's own changes are named: `F032_SEEDS` (sys-003.json, compared with F-032's records set aside), `F032_KEYS` (teams-answer-key.json, not at the base commit), and F-032's ids removed in the ruling B test (`withoutF032Rows`: `TEAMS-*`, `FAULT-SYS-003-*` and `PLANT-ACCESS-007`). No error is caught. The one earlier record F-032 replaces is `PLANT-ACCESS-007` (FR-035, T022: Sensitive chat message to a General notification plant naming two seeded users); it showed as `answer-key.json[304].sensitivity` "sensitive" to "general". No earlier entry was removed or shortened. F-030 and F-042 files needed no entry: no case of theirs failed.

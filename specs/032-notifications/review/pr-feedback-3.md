@@ -1,6 +1,6 @@
 # pr gate feedback #3
 
-PR gate: sent back by the coordinator under DLG-001. The branch is merged with the base that now holds F-031 (merge 794d2c8b6ef; F-032 renumbered to pack 2.33.0, GEN-036, GEN-009-R26, architecture section 33). Do not renumber again and do not merge the base again.
+PR gate: sent back by the coordinator under DLG-001. The branch is merged with the base that now holds F-031 (merge 794d2c8b6ef; F-032 renumbered to pack 2.34.0, GEN-036, GEN-009-R26, architecture section 33). Do not renumber again and do not merge the base again.
 
 Observed, run alone on sdd/F-032 after the merge: 6 cases fail in four files. Fix these, and change nothing else in the files that came with F-031 or F-022.
 
