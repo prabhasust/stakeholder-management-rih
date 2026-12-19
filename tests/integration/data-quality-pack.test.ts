@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { rowIdOf } from "../../data/synthetic/hub-records";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F031_ITEM_IDS } from "../support/f031-pack-items";
+import { withoutF042PackItems } from "../support/f042-added-rows";
 import { hubUsers, identitySeed, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 const KEY_PATH = "data/synthetic/answer-key/data-quality-answer-key.json";
@@ -234,8 +235,8 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
     const seedFiles = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
     expect(seedFiles.length).toBeGreaterThan(5);
     for (const name of seedFiles) expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")).packVersion, name).toBe(PACK_VERSION);
-    expect(PACK_VERSION).toBe("2.32.0");
-    expect(JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")).packVersion).toBe("2.32.0");
+    // F-031 took 2.32.0 and F-042 took 2.33.0 (merge-step renumber), so the version is read from the helper, never written here.
+    expect(JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")).packVersion).toBe(PACK_VERSION);
   });
 
   it("syn_tim_01 every date the data quality step wrote is a whole-day offset from T within a year (no fixed calendar date)", () => {
@@ -265,12 +266,17 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
     for (const name of names.filter((value) => /^Synth /.test(value))) expect(report).not.toContain(name);
   });
 
-  it("syn_seed_01 the named list of F-031's items (tests/support/f031-pack-items.ts) is the pack's PACK-DQ items, in order, and they are its last", () => {
+  it("syn_seed_01 the named list of F-031's items (tests/support/f031-pack-items.ts) is the pack's PACK-DQ items, in order and together, with only F-042's own items after them", () => {
     const items = (JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Array<{ itemId: string }> }).items.map((item) => item.itemId);
     const own = items.filter((itemId) => /^PACK-DQ-/.test(itemId));
     expect(own.length).toBeGreaterThan(0);
     expect(own).toEqual([...F031_ITEM_IDS]);
-    expect(items.slice(-own.length)).toEqual(own);
+    // CR-F042-01: F-042 puts its reference rows and test items after F-031's, so F-031's items are no longer last. They stay one
+    // unbroken run, and whatever follows the run is F-042's own items (withoutF042PackItems) and nothing else.
+    const start = items.indexOf(own[0]);
+    expect(items.slice(start, start + own.length), "F-031's items sit together").toEqual(own);
+    const after = items.slice(start + own.length).map((itemId) => ({ itemId }));
+    expect(withoutF042PackItems(after), "nothing but F-042's items follows").toEqual([]);
   });
 
   it("syn_chk_19 the records seed rows of the step are in the seed once each, with ids that do not clash", () => {

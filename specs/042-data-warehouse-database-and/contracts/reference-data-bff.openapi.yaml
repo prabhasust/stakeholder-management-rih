@@ -1,0 +1,257 @@
+openapi: 3.1.0
+info:
+  title: SRIH backend-for-frontend - reference data read (F-042)
+  version: 1.0.0
+  x-data-class-rule: >
+    Every field, parameter and header carries x-data-class (API-09). Reference row fields are general (spec "Data and
+    classification": project and site reference row fields are general, Assumption). Identifiers, enums, flags,
+    cursors and problem fields are general. No field about a person exists in this contract.
+  description: >
+    Routes for reading reference data (projects and sites) from the client database through CON-25, as the signed-in
+    user. Source: F-042 FR-005 to FR-008, FR-007a, FR-007b, FR-012, FR-022; US2-1 to US2-12; data-model sections 4 and 7.
+    Every request carries a bearer token from the hub's sign-in (F-004) and may carry an X-Request-Id (UUID v4); the
+    reply echoes x-request-id, and the same id reaches CON-25 and the database mock's request log (FR-019).
+    Request steps, the per-client rate limit and the problem format are the BFF's shared ones (F-006, F-013, F-019).
+    Every row returned has passed the app's scope and sensitivity rule for this user (FR-007a, canSee); a row the user
+    may not see is never returned, and nothing reveals that it exists. The hub keeps no copy of any row (FR-008): no
+    cache, no store, and no row content in any log. When the database is slow, down, throttled, not approved or not
+    recorded in Australia, the answer is 200 with status not_available within 1,500 ms for 95% of requests (P-05).
+    No property outside a schema is accepted or returned.
+servers:
+  - url: https://127.0.0.1:4443
+    description: simulated mode, loopback (F-013 start command)
+security:
+  - hubBearer: []
+paths:
+  /api/v1/reference-data/{table}:
+    get:
+      operationId: readReferencePage
+      x-srih-role-lens: no-six-type-records
+      x-srih-role-lens-reason: "rows of the project and site reference tables (CON-25); none is a stakeholder, organisation, interaction, commitment, risk or issue record, so F-015's role lens has nothing to filter. The ring-fence and sensitivity rule (FR-007a) still applies to every row."
+      summary: Read one page of a reference table as the signed-in user
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: table
+          in: path
+          required: true
+          schema: { type: string, enum: [projects, sites], x-data-class: general }
+        - name: after
+          in: query
+          required: false
+          description: The cursor from the previous page's nextCursor. Absent for the first page.
+          schema: { type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9_.~-]+$', x-data-class: general }
+      description: >
+        Rate limit: the BFF's shared per-client limit (429 with Retry-After). Page size: at most 50 rows, set by the
+        database mock (DEC-F042-11); after the user filter a page may hold fewer rows, or none, and still carry a
+        nextCursor. The end of the table is a page with nextCursor null.
+      responses:
+        '200':
+          description: A page, a not_available answer, or an incomplete answer (data-model section 4.4)
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferenceAnswer' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/reference-data/queries/{name}:
+    post:
+      operationId: runReferenceQuery
+      x-srih-role-lens: no-six-type-records
+      x-srih-role-lens-reason: "named queries over the project and site reference tables (CON-25); none returns a stakeholder, organisation, interaction, commitment, risk or issue record, so F-015's role lens has nothing to filter. The ring-fence and sensitivity rule (FR-007a) still applies to every row."
+      summary: Run one named query with parameters, as the signed-in user
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: name
+          in: path
+          required: true
+          schema: { type: string, enum: [sites-for-project, projects-by-storyline], x-data-class: general }
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: >
+            Accepted for API-08 consistency. A named query only reads, so no reply is kept and a repeat is decided and
+            run again like a first call (P7 kept-reply rule).
+          schema: { type: string, format: uuid, x-data-class: general }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              description: >
+                Exactly the parameters declared for the named query (data-model section 4.3). Any other property,
+                including free query text (sql, query, text), is refused 400 with field naming it, before any call to
+                CON-25 (FR-006).
+              oneOf:
+                - $ref: '#/components/schemas/SitesForProjectParameters'
+                - $ref: '#/components/schemas/ProjectsByStorylineParameters'
+      responses:
+        '200':
+          description: The query result (one page), a not_available answer, or an incomplete answer
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferenceAnswer' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    hubBearer:
+      type: http
+      scheme: bearer
+      description: Hub access token (F-004). Authorization header at most 8192 characters.
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      schema: { type: string, format: uuid, x-data-class: general }
+      description: UUID v4 from the web app; generated when missing; an invalid value is answered 400 (F-006 request steps).
+  headers:
+    RequestId:
+      schema: { type: string, format: uuid, x-data-class: general }
+    RetryAfter:
+      schema: { type: integer, minimum: 1, x-data-class: general }
+  schemas:
+    SitesForProjectParameters:
+      type: object
+      additionalProperties: false
+      required: [projectId]
+      properties:
+        projectId: { type: string, pattern: '^PRJ-[0-9]{3}$', x-data-class: general }
+        after: { type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9_.~-]+$', x-data-class: general }
+    ProjectsByStorylineParameters:
+      type: object
+      additionalProperties: false
+      required: [storyline, includeRetired]
+      properties:
+        storyline: { type: string, enum: [C, D], x-data-class: general }
+        includeRetired: { type: boolean, x-data-class: general }
+        after: { type: string, minLength: 1, maxLength: 256, pattern: '^[A-Za-z0-9_.~-]+$', x-data-class: general }
+    ReferenceAnswer:
+      type: object
+      additionalProperties: false
+      required: [status, requestId]
+      properties:
+        status:
+          type: string
+          enum: [available, not_available, incomplete]
+          x-data-class: general
+          description: >
+            available: rows and nextCursor are given. not_available: no rows; reason says why (blocked by the
+            catalogue, location not recorded, database slow, down, throttled or malformed). incomplete: the cursor is no
+            longer recognised (for example after a reset); rows read so far are not presented as a complete list and
+            no rows are returned in this answer (Edge case; A-03).
+        requestId: { type: string, format: uuid, x-data-class: general }
+        rows:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/ReferenceRow' }
+        nextCursor:
+          type: [string, 'null']
+          maxLength: 256
+          x-data-class: general
+        reason: { $ref: '#/components/schemas/ReferenceReason' }
+      allOf:
+        - if: { properties: { status: { const: available } } }
+          then:
+            required: [rows, nextCursor]
+            not: { required: [reason] }
+        - if: { properties: { status: { const: not_available } } }
+          then:
+            required: [reason]
+            not: { anyOf: [ { required: [rows] }, { required: [nextCursor] } ] }
+        - if: { properties: { status: { const: incomplete } } }
+          then:
+            required: [reason]
+            not: { anyOf: [ { required: [rows] }, { required: [nextCursor] } ] }
+    ReferenceReason:
+      type: object
+      additionalProperties: false
+      required: [code, text]
+      properties:
+        code:
+          type: string
+          enum: [blocked_no_approved_data_class, blocked_location_not_recorded, database_unavailable, database_bad_data, cursor_unknown]
+          x-data-class: general
+        text:
+          type: string
+          maxLength: 200
+          x-data-class: general
+          description: >
+            Fixed text per code. For blocked_no_approved_data_class it is exactly "blocked: no approved data class
+            (OI-01)" (connectors/shared/readiness.ts BLOCKED_NO_APPROVED_DATA_CLASS).
+    ReferenceRow:
+      type: object
+      additionalProperties: false
+      required: [rowId, table, name, storyline, retired, locality]
+      description: >
+        A project or site row as the user may see it. scope and sensitivity are used by the BFF to decide and are not
+        returned (the screen that shows them is a later feature's).
+      properties:
+        rowId: { type: string, pattern: '^(PRJ|SITE)-[0-9]{3}$', x-data-class: general }
+        table: { type: string, enum: [projects, sites], x-data-class: general }
+        name: { type: string, minLength: 1, maxLength: 120, x-data-class: general }
+        storyline: { type: string, enum: [C, D], x-data-class: general }
+        retired: { type: boolean, x-data-class: general }
+        projectId: { type: string, pattern: '^PRJ-[0-9]{3}$', x-data-class: general, description: Sites only }
+        locality:
+          type: string
+          minLength: 1
+          maxLength: 120
+          x-data-class: general
+          description: A suburb or a named facility, never a customer's premises (FR-027, A-02)
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail, requestId]
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:srih:problem:bad_request
+            - urn:srih:problem:not_signed_in
+            - urn:srih:problem:token_predates_change
+            - urn:srih:problem:not_allowed
+            - urn:srih:problem:throttled
+            - urn:srih:problem:unavailable
+            - urn:srih:problem:log_unavailable
+            - urn:srih:problem:identity_unavailable
+          x-data-class: general
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, x-data-class: general }
+        detail: { type: string, maxLength: 500, x-data-class: general }
+        requestId: { type: string, format: uuid, x-data-class: general }
+        field: { type: string, maxLength: 64, x-data-class: general }
+  responses:
+    BadRequest:
+      description: >
+        Input outside the limits, an unknown table or query name, free query text, or an undeclared parameter; field
+        names it. Nothing is sent to CON-25 (FR-006).
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotSignedIn:
+      description: No valid hub token (WWW-Authenticate sent); nothing is read from the database (US2-7)
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotAllowed:
+      description: The caller holds no hub role; nothing is read; the refusal is logged (F-006)
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Throttled:
+      description: The BFF's own per-client limit (the database's throttling is answered 200 not_available)
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Unavailable:
+      description: A hub dependency (settings, access log, identity) failed; nothing partial is returned
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
