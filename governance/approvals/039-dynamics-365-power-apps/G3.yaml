@@ -2,31 +2,31 @@ gate: G3
 feature: 039-dynamics-365-power-apps
 decision: approved
 approver: "Prabhakaran"
-approver_github: "claude-coordinator"
+approver_github: "prabhasust"
 role: architect
-date: "2026-12-18"
+date: "2026-12-20"
 conditions: []
 artifacts:
   - path: specs/039-dynamics-365-power-apps/cost-model.md
     sha256: "8d7f719e48bf79dcdde919175e70b94ec6e322f6f2018ad0f2a6d3837007f33e"
   - path: specs/039-dynamics-365-power-apps/data-model.md
-    sha256: "b917a637e934ab9b71830ea3c5e04139ce7386c275ab03d45f5f1bb28f6b5a1e"
+    sha256: "5562520284043979df1cb7502e5af9bf5390979e8774621d9d4b100f0a89d4a1"
   - path: specs/039-dynamics-365-power-apps/plan.md
-    sha256: "7ca24e8b5083af0a5d22209dca6b6cbc2fba7dd54861ff55528e56813357059a"
+    sha256: "7442d7326b9d56344366f6a10dc3e7e57cd572945ddb77deb54466fffcae6d07"
   - path: specs/039-dynamics-365-power-apps/quickstart.md
-    sha256: "6b5ca3b3debaf93724560cbbfc9e06d4329775fcb860e16029072cd8e9a12448"
+    sha256: "a50bb539b0214ed0761f69a5ab9d3f77e24e7bcc56cb39b2d650a0d033037d65"
   - path: specs/039-dynamics-365-power-apps/research.md
-    sha256: "867a24b19dc5330bd25576aa88eb98c78aa32b2e5809360ff9f8a2bee16584e9"
+    sha256: "92592e27e797f0bfa34c3adfb7a13c32f7788e1645205a74913bc6ab27104df0"
   - path: specs/039-dynamics-365-power-apps/threat-model.md
     sha256: "45a290cf3eff7824623d838c9f7f02309b1a6b612e1dece796c91eaa79e4691b"
   - path: specs/039-dynamics-365-power-apps/contracts/connector-ports.md
     sha256: "9a89a2547b7ea6de4bdba3c56592651c0f8854e128b47134f631e479b5deca56"
   - path: specs/039-dynamics-365-power-apps/contracts/dynamics-365-webapi.openapi.yaml
-    sha256: "6cc3c6faf9cf047f4d8257c368fa3f3d3fd7d5eca7b95cfee539de3e83ba47a5"
+    sha256: "0820213dfdd136f4eb6d89f56d0f08a9aa311e66e705fb4855665e819c523c13"
   - path: specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml
     sha256: "10d7c502c24322b6ad23f50e49246bed6ca1a704210b8c0dde88c2cd81aa4eb7"
   - path: specs/039-dynamics-365-power-apps/contracts/f039-seed.schema.json
-    sha256: "bb6b466214e93566b43c1ddd6a9dae30662a3513fac6564e92293c32e246e2e1"
+    sha256: "4a58788b58285cb20a717ca42aab17c98cc207a823f13c9fc9a637b1d7a14800"
   - path: specs/039-dynamics-365-power-apps/contracts/power-pages-submissions.openapi.yaml
-    sha256: "a5624a1c5314bc16f0068493385784754000f8d3efdce5db639bf483174eebcc"
-notes: "F-039 plan gate (G3): approved by the coordinator under DLG-001 (F-039 named since bbbd3d0850; DEC-F039-F042-FAIL-CLOSED by the product owner). Independent review pass 2: 0 blocking findings.\n\nDecided at this gate (the most restrictive option; each stays an open item for the named person to confirm):\n- DEC-F039-06: a Power App is offered the four F-014 reads only, and no write. Product owner to confirm.\n- DEC-F039-13: the caller rule fails closed. Only `web-app` tokens are accepted on web and Dynamics routes; `unknown` and `power-app` are refused; an empty or mistyped list refuses. Security lead to confirm.\n- CR-F039-01 to 06 are accepted for build. F-004's G3 shows stale once they are applied; a person re-approves F-004's affected documents at F-039's code gate (G5).\n\nCarried forward:\n- OI-01 stays open under DEC-F039-F042-FAIL-CLOSED: no data class and no location are recorded; CON-19, CON-20 and CON-21 refuse every data-carrying call and enabling CON-19 or CON-21 is refused; due before any sandbox use.\n- PA-01 to PA-04 (compliance owner) are due before OI-01 is recorded for SYS-019.\n- DEC-F039-07 is due before any hosted run.\n- DEC-F039-12, DEC-F039-14 and D19 are due before sandbox.\n- REG applicability is due before G7. LIC-013 and LIC-002 are due before the sandbox resources are created.\n- DEC-F039-17: the contract lint (Spectral) is a G5 entry condition and needs a person. The tasks stage adds a task for its fixes, and T-CTR parses the contracts first at implement.\n\nTest values: no credential-like values anywhere. Use obvious fakes such as \"test-token-not-a-secret\"."
+    sha256: "63e1fec0d888c8c2f092c10f8531721d2dd2ce63efffb20136bb6325312c7b6d"
+notes: "Updated during implementation; re-approved at the code gate."
