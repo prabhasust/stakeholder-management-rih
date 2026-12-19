@@ -53,6 +53,9 @@ const ACTIVITY_CONTRACT = "specs/035-activity-feed-and-light/contracts/activity-
 // F-022 T001 (T-CTR-01): the issues, positions and message library contract likewise, from the first task.
 const ISSUES_POSITIONS_CONTRACT = "specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml";
 
+// F-031 T001 (TS-01): the data quality contract likewise, from the first task.
+const DATA_QUALITY_CONTRACT = "specs/031-data-quality-stewardship-and/contracts/data-quality-bff.openapi.yaml";
+
 /**
  * The contracts to check: every one the backend serves, and the records, register, interaction, risk, commitment,
  * relationship, accountability, document, AI capture and activity contracts always.
@@ -61,7 +64,7 @@ function contractsToCheck(): string[] {
   const served = SERVED_CONTRACTS.filter((contract) => contract.servedBy === "backend").map((contract) => contract.path);
   return [...new Set([
     ...served, RECORDS_CONTRACT, REGISTER_CONTRACT, INTERACTION_CONTRACT, RISK_CONTRACT, COMMITMENT_CONTRACT, RELATIONSHIP_CONTRACT,
-    ACCOUNTABILITY_CONTRACT, DOCUMENT_CONTRACT, AI_CAPTURE_CONTRACT, ACTIVITY_CONTRACT, ISSUES_POSITIONS_CONTRACT,
+    ACCOUNTABILITY_CONTRACT, DOCUMENT_CONTRACT, AI_CAPTURE_CONTRACT, ACTIVITY_CONTRACT, ISSUES_POSITIONS_CONTRACT, DATA_QUALITY_CONTRACT,
   ])];
 }
 

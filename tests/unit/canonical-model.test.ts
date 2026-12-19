@@ -18,8 +18,9 @@ describe("T-CM-01 canonical types and schemas list the same fields", () => {
   it("holds the 25 tables of FS section 5.2, F-023's three that hang from a risk (CR-F023-01), F-021's one that hangs from a commitment (CR-F021-01), F-024's two that hang from a document (CR-F024-01), F-027's saved views (CR-F027-01), F-033's one that hangs from a session (CR-F033-01 D) F-035's four (CR-F035-01 A) and F-034's two reference tables (CR-03)", () => {
     // 37 since F-035 CR-F035-01 A: activity, follow, mention and noted-mark are four more tables; 39 since F-034 CR-03 (interaction types, rating values).
     // F-022 CR-F022-11 adds the issue-interaction relation (the return record is kept out of this list).
-    // 42 since F-032 CR-F032-01: notification and notification-choice are two more tables.
-    expect(TABLE_NAMES).toHaveLength(42);
+    // F-031 (data-model section 4) adds the digest choice table, which makes 41.
+    // F-032 CR-F032-01: notification and notification-choice are two more tables, which makes 43.
+    expect(TABLE_NAMES).toHaveLength(43);
   });
 
   it.each(TABLE_NAMES)("%s: the schema fields equal the type's field list", (table) => {

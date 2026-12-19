@@ -1294,7 +1294,7 @@ function changeEntryOf(table: TableName, entry: Json): StoredRecord {
 function directoryFieldsOf(person: InternalPersonFields): RecordFields {
   const fields: RecordFields = {
     givenName: person.givenName, familyName: person.familyName, positionTitle: person.positionTitle,
-    branch: person.branch, workEmail: person.workEmail, workPhone: person.workPhone,
+    branch: person.branch, workEmail: person.workEmail, workPhone: person.workPhone, personStatus: person.personStatus,
   };
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }

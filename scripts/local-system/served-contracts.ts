@@ -72,6 +72,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml", servedBy: "backend", feature: "F-035" },
   // F-032 T080: the in-hub list, the unread count, mark read and the channel choices (six operations on five paths).
   { path: "specs/032-notifications/contracts/notifications-bff.openapi.yaml", servedBy: "backend", feature: "F-032" },
+  // F-031 T021: the data quality and digest doors (nine operations, all built; the weekly-digest-notices trigger is not served, DEC-F031-01 option A).
+  { path: "specs/031-data-quality-stewardship-and/contracts/data-quality-bff.openapi.yaml", servedBy: "backend", feature: "F-031" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other

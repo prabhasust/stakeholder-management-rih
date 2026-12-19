@@ -13,7 +13,8 @@ describe("T-MCK-02 the mock states what it is", () => {
     // 1.4.0: F-016 CR-F016-01 (interactions). 1.5.0: F-027 CR-F027-01 (saved list views).
     // 1.6.0: F-034 CR-03, CR-04 (four tables, code patterns for type and sentiment; 1.5.0 before the base merge).
     // 1.7.0: F-022 CR-F022-02, CR-F022-11 (position columns, two new tables).
-    // 1.8.0: F-032 CR-F032-01 (two notification tables).
+    // 1.8.0: F-031 CR-F031-02 (five columns and the digest choice table, additive), after F-022's 1.7.0.
+    // F-032 CR-F032-01 (two notification tables, additive) also raised 1.7.0 to 1.8.0; the merge-step folded it into the same 1.8.0.
     expect(description.contractVersion).toBe("1.8.0");
   });
 

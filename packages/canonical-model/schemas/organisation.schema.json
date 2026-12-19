@@ -15,6 +15,7 @@
     "status": { "type": "string", "maxLength": 200, "x-data-class": "general" },
     "steward": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
     "nextReviewDate": { "type": "string", "format": "date", "x-data-class": "general" },
+    "lastRecertifiedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
     "source": { "type": "string", "maxLength": 200, "x-data-class": "general" },
     "verified": { "type": "boolean", "x-data-class": "general" },
     "earlierName": { "type": ["string", "null"], "maxLength": 200, "x-data-class": "public" },

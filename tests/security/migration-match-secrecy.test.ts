@@ -5,6 +5,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { maySee, rowsOf } from "../support/register-pack";
 import { callMigration, checkUntilDone, conflictsOfBatch, networkSteward, rowsOfBatch, stageCsv } from "../helpers/migration-batches";
+import { sweepProfilePath } from "../support/register-doors";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 
 const steward = networkSteward();
@@ -16,7 +17,9 @@ const hiddenPeople = hubContacts.filter((contact) => contact.srih_persontype ===
 const openPeople = hubContacts.filter((contact) => contact.srih_persontype === "external" && maySee(NETWORK_ONLY, contact) && String(contact.emailaddress1).includes("gov-sim"));
 
 let system: StartedSystem;
-beforeAll(async () => { system = await startSystem({ outputFolder: undefined, write: () => undefined }); }, 320_000);
+// The loop below makes many calls from one test address, one batch per hidden person; the pack now holds more hidden people
+// (F-031 adds some), so the default per-address limit would throttle it. The raised-limit profile is the one the sweeps use.
+beforeAll(async () => { system = await startSystem({ outputFolder: undefined, write: () => undefined, profilePath: sweepProfilePath() }); }, 320_000);
 afterAll(async () => { await system?.stop(); }, 60_000);
 beforeEach(() => {
   system.records.reset();

@@ -71,4 +71,10 @@ export const NOTIFICATION_DEFINITIONS: SettingDefinition[] = [
     kind: "day-and-time", unit: "Canberra time", limits: {}, fsDefault: { day: "monday", time: "07:00" }, change: "here", ownedBy: "F-034",
   },
   ...F032_DEFINITIONS,
+  {
+    // F-031 CR-F031-07 (FR-021): the channel of a user's weekly digest until they choose their own.
+    key: "notification.digest.defaultChannel", name: "Weekly digest default channel",
+    description: "How the weekly digest is sent to a user who has not chosen a channel (FR-021).",
+    kind: "channel", unit: "", limits: { allowed: ["teams", "email"] }, fsDefault: "teams", change: "here", ownedBy: "F-031", userMayMute: true,
+  },
 ];

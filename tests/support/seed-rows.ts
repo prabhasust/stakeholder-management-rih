@@ -21,6 +21,8 @@ const ID_COLUMN: Record<string, string> = {
   srih_relationshipassignments: "srih_relationshipassignmentid",
   // The records a page lists as linked (F-026 put them in the register key).
   srih_commitments: "srih_commitmentid", srih_issues: "srih_issueid", srih_risks: "srih_riskid",
+  // F-031: a position has a steward too.
+  srih_positions: "srih_positionid",
 };
 
 export interface SeedRow { id: string; entitySet: string; row: Row; record: SeedRecord }

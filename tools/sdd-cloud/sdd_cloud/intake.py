@@ -217,3 +217,42 @@ def mapping(path: Path) -> dict:
     """A YAML file's top-level mapping; empty when the file is missing or holds no mapping."""
     data = yaml.safe_load(path.read_text()) if path.is_file() else None
     return data if isinstance(data, dict) else {}
+
+
+# Pulling an intake back (T126) ---------------------------------------------------------------------
+
+# Where this repository keeps what the drafts become: check_gate.py's baseline manifest, and the
+# baseline's gate packs (governance/packs/baseline/, as A6 places packs).
+BASELINE_FOLDER = "governance/baseline"
+G0_PACK_PLACE = "governance/packs/baseline/G0-pack.md"
+GATE_CHECK = "python3 governance/scripts/check_gate.py"
+
+
+def pull_report(intake_id: str, result_text: str, worktree: Path, repo: Path, config, governed) -> str:
+    """What `pull` prints for an intake (FR-67): its result, where its drafts are, and the owner's
+    next steps. Each step is a human act (FR-64); pull does none of them."""
+    folder = drafts_folder(intake_id)
+    log = f".sdd/logs/{intake_id}.log"
+    if not (worktree / folder).is_dir():   # drafts-only: the run kept nothing
+        return "\n".join([f"{intake_id}: {result_text}", f"Nothing was kept from the run. Its log: {log}",
+                          "Send the intent file again with sdd-cloud intake."])
+    lines = [f"{intake_id}: {result_text}", f"drafts: {(worktree / folder).relative_to(repo)}/"]
+    if result_text != "awaiting g0":
+        lines.append(f"The run stopped before its checks passed. Its log: {log}. "
+                     "Fix the drafts yourself, or send the intent file again with sdd-cloud intake.")
+    places = [("baseline/*", f"{BASELINE_FOLDER}/"), ("features.yml", config.manifest),
+              (Path(governed.DELEGATION).name, governed.DELEGATION), (G0_PACK, G0_PACK_PLACE)]
+    lines += ["Your next steps. Each one is yours: the cloud does none of them.",
+              "1. Read the drafts, starting with G0-pack.md, and change what you need.",
+              f"2. Move them into place on {config.base_branch}, adding the entries in baseline/BASELINE-MANIFEST.md "
+              f"to {BASELINE_FOLDER}/BASELINE-MANIFEST.md:"]
+    lines += [f"     {draft}  ->  {place}" for draft, place in places]
+    lines += [f"3. Approve G0: record {governed.APPROVALS}/project/G0.yaml with the new manifest's hash, which this "
+              "prints:",
+              f"   {GATE_CHECK} --hash {BASELINE_FOLDER}/BASELINE-MANIFEST.md",
+              "   Then check the approval:",
+              f"   {GATE_CHECK} --gate G0 --baseline",
+              f"4. Commit them on {config.base_branch}.",
+              f"5. Push {config.base_branch}, then send the new base to the cloud:",
+              "   sdd-cloud sync-base"]
+    return "\n".join(lines)

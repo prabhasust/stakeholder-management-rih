@@ -161,6 +161,9 @@ describe("t_seed_07 nothing else changes", () => {
   // Pr feedback 5 ruling 5: the sys-006, sys-008 and sys-009 fingerprints were re-recorded again, because F-022 gave its own
   // INT-L interactions different attendees (message-library-plan.json) so no earlier person's priority moves; only F-022's rows moved.
   // and sys-001 and sys-001-changes differ in the pack version and the generation and review ids (GEN-034 and GEN-009-R24).
+  // F-031 (pack 2.32.0, DEC-F031-PACK-01) re-records four after diffing: sys-006 and sys-008 add its PACK-DQ records and the reports rows
+  // made from them (tests/integration/data-quality-earlier-keys.test.ts compares every earlier row with the base's), and sys-001 and
+  // sys-001-changes differ in the generation and review ids (GEN-035 and GEN-009-R25). Every other fingerprint and volume is unchanged.
   // F-032 (pack 2.33.0) re-records three after diffing: sys-001 and sys-001-changes differ in the pack version and the generation and
   // review ids (GEN-035 and its review record), and sys-003 holds the ten notification setting rows F-032 added (data-model section 5).
   // No volume moved. The sys-003 fingerprint was re-recorded once more after diffing: its two fault fixtures (duplicate and

@@ -282,7 +282,10 @@ export function isAuditCallContext(context: unknown): context is AuditCallContex
     && (context as AuditCallContext).identity?.kind === "service";
 }
 
-/** What the directory sync writes for one hub user's internal person: the directory fields only. */
+/**
+ * What the directory sync writes for one hub user's internal person: the directory fields only, and (F-031 CR-F031-04 part A) the
+ * person's status when the directory shows an event: `left` for a leaver, `active` for a rejoiner. Left out, the status stays as it is.
+ */
 export interface InternalPersonFields {
   hubUser: string;
   givenName?: string;
@@ -291,6 +294,7 @@ export interface InternalPersonFields {
   branch?: string;
   workEmail?: string;
   workPhone?: string;
+  personStatus?: "active" | "left";
 }
 
 /**

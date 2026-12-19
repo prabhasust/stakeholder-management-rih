@@ -27,7 +27,9 @@ describe("T-CTR-01 one contract file for the connector and the mock", () => {
     // 1.5.0: F-027 adds the owner-only table of saved list views (CR-F027-01), also additive.
     // 1.6.0: F-034 adds four entity sets and the sentiment code pattern (CR-03, CR-04); 1.5.0 before the base merge.
     // 1.7.0: F-022 adds the issue and position enums, the draft columns and two entity sets (CR-F022-02, CR-F022-11).
-    // 1.8.0: F-032 adds two entity sets, notifications and notification choices (CR-F032-01).
+    // 1.8.0: F-031 adds five columns and the owner-only digest choice table (CR-F031-02), all additive.
+    // 1.8.0: F-032 adds two entity sets, notifications and notification choices (CR-F032-01), also additive. Both
+    // branches raised 1.7.0 to 1.8.0; the merge-step folded F-032's change into the same 1.8.0.
     expect(connectorSide.version).toBe("1.8.0");
   });
 

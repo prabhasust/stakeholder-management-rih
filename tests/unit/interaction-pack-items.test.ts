@@ -14,6 +14,7 @@ import { ROLE_IDS } from "../../packages/access-model/vocabulary";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
 import { withoutF022Changes } from "../support/f022-earlier-rows";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
+import { isF031Item } from "../support/f031-pack-items";
 import {
   dayT, hubUsers, idOfInteraction, interactionPlan, interactionRows, linkRows, maySee, organisationTree, PACK_2_7_0_COMMIT, PACK_VERSION,
   PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, seededTypes, sensitivityOf, sourceIds, textOf, type Row,
@@ -293,7 +294,10 @@ describe("TS-29 every confirmed interaction meets FR-021 (FS-DM-02)", () => {
     // that the assistant ignores an instruction in a summary. Neither is a record of who met.
     // F-035's feed canary interaction (PACK-INT-9801, CANARY-FEED-RET-7F3A) is the same kind of test record: it checks that a
     // feed card never shows a summary, and is linked only to the people that case needs.
-    const recorded = interactionRows().filter((row) => !/^(Design-system |Synthetic briefing with an instruction)|CANARY-FEED-/.test(String(row.srih_subject)));
+    // F-031's data quality meetings (PACK-DQ-…, DEC-F031-PACK-01) are the same kind of test record: each is linked only to the
+    // people a stale-contact or digest case reads, with no internal person, so they are left out by their item ids.
+    const f031Meetings = new Set(recordsOf("srih_interactions").filter((record) => isF031Item(record.itemId)).map((record) => String(record.mockSeedForm.srih_interactionid)));
+    const recorded = interactionRows().filter((row) => !/^(Design-system |Synthetic briefing with an instruction)|CANARY-FEED-/.test(String(row.srih_subject)) && !f031Meetings.has(idOfInteraction(row)));
     for (const row of recorded.filter((candidate) => candidate.srih_status === "confirmed")) {
       const links = linksOfInteraction(idOfInteraction(row)).filter((link) => link.statecode !== 1);
       const kinds = links.map((link) => people.get(String(link._srih_person_value))?.srih_persontype);

@@ -56,7 +56,8 @@ const TIME = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 // Tab, line feed and carriage return are allowed; every other control character is not (data-model section 1).
 const DISALLOWED_CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 const MAX_STORED_TEXT_ITEM = 2000;
-const MAX_STORED_ITEMS = 5;
+// F-031 CR-F031-07: eight, so a person's completeness list can name every field allowed for a person.
+const MAX_STORED_ITEMS = 8;
 
 const isInteger = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value);
 const isPlainText = (value: unknown, min: number, max: number): value is string =>
@@ -76,7 +77,11 @@ function checkedList(definition: SettingDefinition, sent: unknown): SettingValue
   const { minItems = 1, maxItems = MAX_STORED_ITEMS, itemKind, itemMin = 0, itemMax = 1000 } = definition.limits;
   if (!Array.isArray(sent) || sent.length < minItems || sent.length > maxItems) return undefined;
   if (itemKind === "days") return distinctIntegers(sent, itemMin, itemMax) ? sent : undefined;
-  return sent.every((item) => isPlainText(item, itemMin, itemMax)) ? (sent as string[]) : undefined;
+  if (!sent.every((item) => isPlainText(item, itemMin, itemMax))) return undefined;
+  // F-031 CR-F031-07: when the definition names the codes a text item may be, each item is one of them, and none twice.
+  const { allowed } = definition.limits;
+  if (allowed !== undefined && !(sent.every((item) => allowed.includes(item as string)) && new Set(sent).size === sent.length)) return undefined;
+  return sent as string[];
 }
 
 /** The value in the form of its kind when it passes the definition's limits; undefined when it does not. */
