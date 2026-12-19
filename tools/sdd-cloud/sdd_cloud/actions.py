@@ -24,6 +24,9 @@ INTAKE_STAGE = "intake"
 # Phase 7, FR-88: the run that merges a feature approved at its pr gate into its wave's branch
 # (wave_merge.py). It is an action and a stage of its own; the driver has no such stage.
 WAVE_MERGE = "wave-merge"
+# Phase 7, FR-88 (D26): the run that resolves a conflict between a wave feature and its wave's newest
+# base with sdd-cloud's own prompt (wave_catch_up.py). It builds nothing, so it runs on the light class.
+RESOLVE_MERGE = "resolve-merge"
 
 # The stage the driver runs after a person approves each gate, in the order of the steps in
 # workflows/sdd-feature-governed.yml, sdd-constitution.yml and sdd-replan.yml. After the
@@ -122,6 +125,11 @@ def wave_merge_choice(config: CloudConfig) -> Choice:
     the heavy class only to install the packages a merge step's `regenerate` command runs (FR-62)."""
     regenerates = bool((config.merge_step or {}).get("regenerate"))
     return Choice(action=WAVE_MERGE, stage=WAVE_MERGE, stage_class="heavy" if regenerates else "light")
+
+
+def resolve_merge_choice() -> Choice:
+    """The resolve-merge run a conflict with the wave's newest base queues (T161)."""
+    return Choice(action=RESOLVE_MERGE, stage=RESOLVE_MERGE, stage_class="light")
 
 
 def driver_arguments(action: str, feature_id: str) -> list[str]:

@@ -275,15 +275,16 @@ def new_product(worktree: Path) -> bool:
     return not (worktree / CONSTITUTION).is_file()
 
 
-def ask_claude_to_draft(worktree: Path, prompt: str, env: dict, log: Path) -> int:
+def ask_claude_to_draft(worktree: Path, prompt: str, env: dict, log: Path, tools: str = INTAKE_TOOLS,
+                        max_turns: str = MAX_TURNS) -> int:
     """Claude Code in the intake's worktree, with file tools only and no MCP server. Edits are
     accepted without a prompt, as no person is there to answer one; the repository's own settings
     and hooks still apply. Its output goes to the run's log as it comes, which the job streams to
-    Cloud Logging. Returns its exit code."""
+    Cloud Logging. Returns its exit code. A resolve-merge run (T161) passes its own `tools` and `max_turns`."""
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a") as out:
-        return subprocess.run(["claude", "-p", prompt, "--tools", INTAKE_TOOLS, "--permission-mode", "acceptEdits",
-                               "--strict-mcp-config", "--max-turns", MAX_TURNS, "--output-format", "text"],
+        return subprocess.run(["claude", "-p", prompt, "--tools", tools, "--permission-mode", "acceptEdits",
+                               "--strict-mcp-config", "--max-turns", max_turns, "--output-format", "text"],
                               cwd=worktree, env=env, stdout=out, stderr=subprocess.STDOUT).returncode
 
 

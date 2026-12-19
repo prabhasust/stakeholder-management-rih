@@ -300,20 +300,27 @@ def queue_next_stage(store, repo: Path, config, driver: Path, inputs: dict, feat
     """Step 4. The lease moves only if it is still `held` on this run, so a feature the owner pulled
     meanwhile is never taken back. `choice` is the next run's action when it is not the driver's
     next stage: the wave merge after a pr approval under wave approvals (T160)."""
+    choice = choice or choose_action(row_for(driver_status(repo, config, driver), feature_id), config)
+    next_run = new_run_id(feature_id)
+    queue_run(store, repo, config, inputs, feature_id, run_id, choice, next_run,
+              f"wip({feature_id}): {gate} gate {decided} by {COORDINATOR} in the cloud before run {next_run}")
+    return next_run, choice
+
+
+def queue_run(store, repo: Path, config, inputs: dict, feature_id: str, run_id: str, choice, next_run: str,
+              title: str) -> None:
+    """Queue `next_run` (`choice`) as the coordinator, after `run_id`, whose lease must still be `held`:
+    upload its inputs from `repo`, move the lease and add the queue entry. A delegated decision does it,
+    and the step job after a conflict with the wave (T161)."""
     lease = read_lease(store, feature_id)
     if lease is None or lease.data["run_id"] != run_id or lease.data["state"] != "held":
         raise LeaseError(f"{feature_id} changed while the coordinator decided (it was pulled or broken)")
     feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
-    choice = choice or choose_action(row_for(driver_status(repo, config, driver), feature_id), config)
-    next_run = new_run_id(feature_id)
-    upload_run_inputs(repo, feature, next_run, choice, config, store, COORDINATOR,
-                      f"wip({feature_id}): {gate} gate {decided} by {COORDINATOR} in the cloud before run {next_run}",
-                      identity=inputs["git_identity"])
+    upload_run_inputs(repo, feature, next_run, choice, config, store, COORDINATOR, title, identity=inputs["git_identity"])
     # The lease as read above: if the owner pulled or broke it since, this move is refused.
     moved = move_lease(store, lease, "queued", run_id=next_run, started_by=COORDINATOR, previous_run=run_id,
                        execution=None, job=None, attempt=0, **{"class": choice.stage_class})
     enqueue(store, moved.data)
-    return next_run, choice
 
 
 def delegation_record(repo: Path, driver: Path) -> dict:
@@ -430,18 +437,21 @@ def log_rejection(store, repo: Path, feature_id: str, run_id: str, gate: str, re
     return key
 
 
-def hold_feature(store, feature_id: str, run_id: str, gate: str, reason: str, execution: str) -> str:
+def hold_feature(store, feature_id: str, run_id: str, gate: str, reason: str, execution: str,
+                 where: str | None = None, next_command: str | None = None) -> str:
     """FR-92, SC-19: hold only this feature, with its reason and the next command. The starter starts
     nothing for it, the features that depend on it wait, and the rest of the wave goes on. The end pack
-    lists it (T162)."""
-    next_command = f"sdd-cloud pull {feature_id}, then decide the {gate} gate yourself"
+    lists it (T162). A hold that is not at a gate (a wave merge, T160; a resolve-merge run, T161) names
+    `gate` as its step, says `where` it stopped, and gives its own next command."""
+    where = where or f"the {gate} gate"
+    next_command = next_command or f"sdd-cloud pull {feature_id}, then decide the {gate} gate yourself"
     at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     store.put_bytes(hold_key(feature_id), json.dumps({"by": COORDINATOR, "at": at, "gate": gate, "run_id": run_id,
                                                       "reason": reason, "next": next_command}).encode())
     key = held_key(feature_id, run_id, gate)
     local = dt.datetime.now(ZoneInfo(OWNER_TIMEZONE))
     entry = (f"<!-- {key} -->\n"
-             f"## {local:%Y-%m-%d %H:%M} ({OWNER_TIMEZONE}): {feature_id} held by {COORDINATOR} at the {gate} gate "
+             f"## {local:%Y-%m-%d %H:%M} ({OWNER_TIMEZONE}): {feature_id} held by {COORDINATOR} at {where} "
              "(cloud, wave approvals)\n\n"
              f"- Why: {reason}.\n"
              f"- Next: {next_command}.\n"
@@ -452,4 +462,4 @@ def hold_feature(store, feature_id: str, run_id: str, gate: str, reason: str, ex
     except AlreadyExists:
         pass   # an earlier attempt logged it
     publish(store, "feature-held", feature_id, run_id, execution, {"gate": gate, "reason": reason, "next": next_command})
-    return f"{feature_id}: held at the {gate} gate: {reason}. Next: {next_command}"
+    return f"{feature_id}: held at {where}: {reason}. Next: {next_command}"

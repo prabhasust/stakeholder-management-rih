@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud, for sdd_cloud
 
-from sdd_cloud.actions import WAVE_MERGE, driver_arguments                         # noqa: E402
+from sdd_cloud.actions import RESOLVE_MERGE, WAVE_MERGE, driver_arguments          # noqa: E402
 from sdd_cloud.backends import open_runner, open_store                             # noqa: E402
 from sdd_cloud.backends.base import AlreadyExists, NotFound                         # noqa: E402
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
@@ -48,7 +48,7 @@ from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash      
 from sdd_cloud.intake import draft_from_intent, restore_for_intake                # noqa: E402
 from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
                               quarantine_folder, result_key)
-from sdd_cloud.lease import move_lease, read_lease, release_lease                  # noqa: E402
+from sdd_cloud.lease import LeaseError, move_lease, read_lease, release_lease      # noqa: E402
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
 from sdd_cloud.nightly import run_nightly                                         # noqa: E402
 from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with_markers,  # noqa: E402
@@ -63,6 +63,9 @@ from sdd_cloud.retries import requeue                                           
 from sdd_cloud.starter import start_pass                                          # noqa: E402
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 from sdd_cloud.stop_watch import PersonNeeded, StopWatch                          # noqa: E402
+from sdd_cloud.wave_catch_up import (CatchUpStopped, after_stage, bring_newest_wave, catch_up,  # noqa: E402
+                                     claude_resolver, hold_after_catch_up, is_wave_run, queue_resolve_merge,
+                                     queue_resumed_stage, read_resolve_record, stop_reason)
 from sdd_cloud.wave_merge import WaveMergeStopped, merge_into_wave                # noqa: E402
 
 # Where the image keeps its pinned copy of the SDD package (spec FR-02).
@@ -240,8 +243,13 @@ def step_job() -> int:
         inputs = download_with_manifest(store, input_folder(feature_id, run_id), work / "inputs")
         if inputs["action"] == WAVE_MERGE:   # phase 7, FR-88: no driver stage; the feature goes into its wave
             return wave_merge_run(store, lease, inputs, work, execution, attempt)
+        if inputs["action"] == RESOLVE_MERGE:   # phase 7, D26: no driver stage; a conflict with the wave
+            return resolve_merge_run(store, lease, inputs, work, execution, attempt)
         intake = inputs["action"] == "intake"   # phase 6, FR-65: drafts from an intent, no driver stage
+        wave_run = not intake and is_wave_run(inputs)
         repo = (restore_for_intake if intake else restore)(inputs, work / "inputs", work / "repo")
+        if wave_run:   # phase 7, D26: the stage starts from the wave's newest base
+            bring_newest_wave(store, repo, inputs, work)
         env = job_environment(repo, inputs, execution)
         deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
         apply_repository_settings(repo, env)
@@ -257,6 +265,8 @@ def step_job() -> int:
         finally:   # however the stage ends, the rest of its log and a last record go out first
             watch.stop()
         finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, retry_used)
+        if wave_run:
+            catch_up_followed(store, repo, inputs, outcome, execution)
     except InfrastructureError as error:
         print(f"sdd-cloud job: infrastructure-error: {error}", file=sys.stderr)
         publish_quietly(store, "infrastructure-error", feature_id, run_id, execution, {"error": str(error)})
@@ -285,7 +295,9 @@ def wave_merge_run(store, lease, inputs: dict, work: Path, execution: str, attem
     except WaveMergeStopped as stopped:
         detail = f"wave-merge stopped: {stopped}"
         give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "failed", detail, f"{detail}\n")
-        print(f"sdd-cloud job: {hold_feature(store, feature_id, run_id, 'pr', detail, execution)}")
+        held = hold_feature(store, feature_id, run_id, "wave-merge", detail, execution, where="its wave merge",
+                            next_command=f"sdd-cloud pull {feature_id}, then merge it into {inputs['base_branch']} yourself")
+        print(f"sdd-cloud job: {held}")
         return 0
     report = redact_text(report, credential_values(environ))
     try:
@@ -480,6 +492,10 @@ def merge_run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, do
     run the action, retry a failed step once if time allows, and classify. Returns the outcome and
     whether the stage retry was used."""
     notes_before = stop_notes_now(repo, inputs)
+    if is_wave_run(inputs):   # phase 7, D26: the wave's newest base first; a conflict runs no stage
+        caught = catch_up_first(repo, inputs, env, downloads)
+        if caught:
+            return caught, False
     conflict = merge_refs_first(repo, inputs)
     if conflict and inputs.get("merge_on_conflict", "stop") == "stop":
         put_back_as_it_arrived(repo, inputs, downloads)
@@ -496,6 +512,81 @@ def merge_run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, do
     if conflict:
         outcome = finish_builder_merge(repo, inputs, downloads, conflict, outcome)
     return outcome, retry_used
+
+
+def catch_up_first(repo: Path, inputs: dict, env: dict, downloads: Path) -> Outcome | None:
+    """Phase 7, T161 (D26): merge the wave's newest base into the feature branch before the stage. A
+    conflict, or a merge step that stopped, runs no stage and keeps nothing; once the result is written,
+    catch_up_followed queues a resolve-merge run for a conflict and holds the feature for a stop."""
+    try:
+        conflict = catch_up(repo, inputs, env)
+    except CatchUpStopped as stopped:
+        put_back_as_it_arrived(repo, inputs, downloads)
+        return Outcome("failed", stop_reason(inputs["base_branch"], stopped))
+    if conflict is None:
+        return None
+    put_back_as_it_arrived(repo, inputs, downloads)
+    return Outcome("merge-conflict", conflict.ref, conflicting_files=conflict.files)
+
+
+def catch_up_followed(store, repo: Path, inputs: dict, outcome: Outcome, execution: str) -> None:
+    """Phase 7, T161: after a wave stage's result, what its catch-up needs next (wave_catch_up.after_stage).
+    If the owner pulled the feature meanwhile, nothing is queued: the result stands for `pull`."""
+    try:
+        said = after_stage(store, repo, inputs, outcome, execution)
+    except LeaseError as error:
+        said = f"nothing queued after the conflict: {error}"
+    if said:
+        print(f"sdd-cloud job: {said}")
+
+
+def resolve_merge_run(store, lease, inputs: dict, work: Path, execution: str, attempt: int) -> int:
+    """Phase 7, T161: a resolve-merge run (wave_catch_up.py). Claude Code resolves the conflicts with the
+    wave's newest base. The job keeps the merge only if no marker is left and no other file changed,
+    then queues the stage the conflict stopped. Otherwise the feature goes back as it was sent, and the
+    next attempt is queued, or the feature is held after G04's third."""
+    feature_id, run_id, base = inputs["feature"], inputs["run_id"], inputs["base_branch"]
+    downloads = work / "inputs"
+    repo = restore(inputs, downloads, work / "repo")
+    env = job_environment(repo, inputs, execution)
+    deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
+    apply_repository_settings(repo, env)
+    print(f"sdd-cloud job: {feature_id} run {run_id}, attempt {attempt}: resolve-merge with {base}")
+    publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
+    record = read_resolve_record(store, inputs)
+    bring_newest_wave(store, repo, inputs, work)
+    log = stage_log(repo, feature_id)
+    resolver = claude_resolver(inputs, env, log)
+    try:
+        conflict = catch_up(repo, inputs, env, resolver)
+    except CatchUpStopped as stopped:
+        put_back_as_it_arrived(repo, inputs, downloads)
+        reason = stop_reason(base, stopped)
+        give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "failed", reason, log_text(log, reason))
+        print(f"sdd-cloud job: {hold_after_catch_up(store, inputs, reason, execution)}")
+        return 0
+    try:
+        if conflict:
+            put_back_as_it_arrived(repo, inputs, downloads)
+            detail = f"{base}: {resolver.refused or 'conflict markers left in ' + ', '.join(conflict.files)}"
+            give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "merge-conflict", detail,
+                              log_text(log, detail))
+            said = queue_resolve_merge(store, repo, inputs, list(conflict.files), record["resume"],
+                                       record["attempt"] + 1, execution)
+        else:
+            give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "resolved", f"{base} merged",
+                              log_text(log, f"{base} merged into {feature_branch(feature_id)}"))
+            said = queue_resumed_stage(store, repo, inputs, record)
+            publish(store, "merge-resolved", feature_id, run_id, execution, {"wave": base, "files": record["files"]})
+    except LeaseError as error:   # the owner pulled the feature meanwhile: the result stands for `pull`
+        said = f"nothing queued after the resolve-merge run: {error}"
+    print(f"sdd-cloud job: {said}")
+    return 0
+
+
+def log_text(log: Path, last_line: str) -> str:
+    """The run's log so far (Claude Code's output, if it ran), with the job's own last line."""
+    return (log.read_text(errors="replace") if log.exists() else "") + f"\n==== {last_line} ====\n"
 
 
 def merge_refs_first(repo: Path, inputs: dict) -> Conflict | None:

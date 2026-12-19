@@ -193,6 +193,7 @@ def test_t160_a_stopped_wave_merge_gives_the_feature_back_and_holds_only_it(tmp_
     assert read_lease(store, FEATURE_ID).data["state"] == "held"
     hold = json.loads(store.read(hold_key(FEATURE_ID))[0])
     assert hold["reason"].startswith("wave-merge stopped: sdd-cloud.yaml at the wave's commit does not load")
+    assert hold["next"] == f"sdd-cloud pull {FEATURE_ID}, then merge it into {wave_branch('W1')} yourself"
     assert read_wave(store, "W1")["commit"] == wave_before   # the wave is as it was
 
 

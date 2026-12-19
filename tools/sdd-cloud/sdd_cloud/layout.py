@@ -48,6 +48,12 @@ def requeue_request_key(feature_id: str, run_id: str) -> str:
     return f"{run_folder(feature_id, run_id)}/requeue.requested.json"
 
 
+def resolve_record_key(feature_id: str, run_id: str) -> str:
+    """Phase 7, T161: written once, before `run_id` is queued as a resolve-merge run: its attempt (G04), the
+    run whose stage the conflict stopped, the conflicting files, and the stage to run once resolved."""
+    return f"{run_folder(feature_id, run_id)}/resolve-merge.json"
+
+
 def retry_record_key(feature_id: str, run_id: str) -> str:
     """Written once by the coordinator when `run_id` is a retry: the run it retries and the step,
     so failed attempts at a step can be counted back along the retries (phase 6, FR-73, G04)."""
