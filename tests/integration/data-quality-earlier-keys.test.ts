@@ -60,13 +60,9 @@ const REGENERATED_KEYS = new Set([
 const F032_SEEDS = new Set(["sys-003.json"]);
 
 /** F-032's own seed records: the Teams notification items and the two Teams fault fixtures (data/synthetic/teams-items.ts). */
-const isF032Record = (itemId: string): boolean => itemId.startsWith("TEAMS-") || itemId.startsWith("FAULT-SYS-003-") || itemId === F032_PLANT;
+const isF032Record = (itemId: string): boolean => itemId.startsWith("TEAMS-") || itemId.startsWith("FAULT-SYS-003-");
 
-/**
- * F-032 (FR-035, T022): the Teams access plant is a new item with its own id. It is a General notification naming two seeded hub users
- * (data/synthetic/test-plants.ts). No earlier record changes: PLANT-ACCESS-007 is as the base holds it (pr feedback 4, ruling 1).
- */
-const F032_PLANT = "PLANT-ACCESS-F032-001";
+// F-032 adds no access plant (pr feedback 5, item 1): PLANT-ACCESS-007 is as the base holds it, so it is not set aside.
 
 /**
  * F-032: the answer keys that are not at the base commit 7ceccb8984 because F-032 creates them. They are named here, so a missing key
@@ -166,7 +162,7 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
 
 /** F-032: a copy of a key's JSON with array elements and object keys that name one of F-032's Teams records removed. */
 function withoutF032Rows(value: unknown): unknown {
-  const names = (text: string): boolean => /TEAMS-|FAULT-SYS-003-/.test(text) || text.includes(F032_PLANT);
+  const names = (text: string): boolean => /TEAMS-|FAULT-SYS-003-/.test(text);
   return JSON.parse(JSON.stringify(value, (_name, inner) => {
     if (Array.isArray(inner)) return inner.filter((element) => !(typeof element === "string" ? names(element) : typeof element === "object" && element !== null && Object.values(element).some((one) => typeof one === "string" && names(one))));
     if (typeof inner === "object" && inner !== null) return Object.fromEntries(Object.entries(inner).filter(([name]) => !names(name)));

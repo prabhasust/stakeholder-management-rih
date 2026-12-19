@@ -15,7 +15,7 @@ are proved in sandbox mode by a person.
 | E4 `srih_notification`, `srih_notificationchoice` and store rules RS-47 to RS-51, including the scope-change action (RS-50) | inside SYS-006 (records mock copies the rules) |
 | E5 `notification-send` job (`services/background/src/jobs/notification-send.ts`) | B3 background service → CON-08 under the listed reminder read and the notification job's SYS-006 use, which is not yet listed (OI-F032-SVC-OUTBOX, OI-F032-CONSULTED); B4 background service → CON-04 |
 | E6 CON-04 (`connectors/teams/`) | B4 connector → Teams or its mock (HTTPS, TLS ≥ 1.2, service identity) |
-| E7 Teams mock (`mocks/teams/`, 127.0.0.1:3455) | B5 test process, scenario engine → mock (loopback) |
+| E7 Teams mock (`mocks/teams/`, 127.0.0.1:3458) | B5 test process, scenario engine → mock (loopback) |
 | E8 Pack generator, Teams seed, answer key | B6 repository → mocks (build time; synthetic only) |
 
 ## Security threats (STRIDE)

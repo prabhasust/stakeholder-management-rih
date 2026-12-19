@@ -192,12 +192,12 @@ function withSeededFixtureOwner(records: MockSeedItem[]): MockSeedItem[] {
 }
 
 /**
- * The Teams seed (SYS-003): the earlier CON-04 plant as the base held it (made the generic way, pr feedback 4, ruling 1), then F-032's
- * notifications, its own plant and its two fixtures.
+ * The Teams seed (SYS-003): the CON-04 plant as the base holds it (PLANT-ACCESS-007, made the generic way; F-032 adds no plant,
+ * pr feedback 5 item 1), then F-032's notifications and its two fixtures.
  */
 function teamsSeedRecordsOf(items: readonly PackItem[]): MockSeedItem[] {
-  const earlierPlants = itemsForTarget(TEAMS_TARGET, items).filter((item) => item.plant !== undefined && !item.plant.plantId.startsWith("ACCESS-F032"));
-  return [...earlierPlants.map(deriveSeedItem), ...deriveTeamsSeedRecords(items)];
+  const plants = itemsForTarget(TEAMS_TARGET, items).filter((item) => item.plant !== undefined);
+  return [...plants.map(deriveSeedItem), ...deriveTeamsSeedRecords(items)];
 }
 
 function deriveSeedItem(item: PackItem): MockSeedItem {

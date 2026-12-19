@@ -135,7 +135,7 @@ state the accepted window with a test".
 
 ## R-10 The Teams mock (DEC-F032-05, ADR-F032-05)
 
-- **Decision**: a dedicated mock `mocks/teams/` on 127.0.0.1:3455 (**Observed** free; 3447 is the assistant mock), built
+- **Decision**: a dedicated mock `mocks/teams/` on 127.0.0.1:3458 (**Observed** free, 19 Dec 2026; it was 3455 until F-042's warehouse mock took that port; 3447 is the assistant mock), built
   on F-002's `MockRunManager`, request log, fault modes, status view and seed loader, reading the same contract file as
   CON-04. It replaces the generic `mock-SYS-003` readiness part in `scripts/local-system/system-definition.ts:593-604`.
   It registers the `teams.meeting` intake in F-043's registry (FR-044).

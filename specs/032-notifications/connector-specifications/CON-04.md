@@ -94,7 +94,7 @@ recipient not on the hub-user list → `not_allowed`, no call (FR-019); input ou
 
 | Mode | Address (setting name) | Data | Available? |
 |---|---|---|---|
-| simulated (default) | `CON04_BASE_URL` = `https://127.0.0.1:3455/v1.0` | synthetic | Yes |
+| simulated (default) | `CON04_BASE_URL` = `https://127.0.0.1:3458/v1.0` | synthetic | Yes |
 | sandbox | `CON04_BASE_URL` = `https://graph.microsoft.com/v1.0`, `CON04_MODE=sandbox` (one setting, no package change) | synthetic | Only by a person, with OI-01, OI-03 and OI-F032-RETENTION closed (OI-F032-SVC-TEAMS is closed) |
 | live | — | real | Refused in every simulation environment (`selectConnectorMode`, IT-42); client environments only |
 

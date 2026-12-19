@@ -8281,7 +8281,7 @@ no mail (Ruling 1, ADR-F032-04).
   Background service: notification-send job ---+--CON-08 notification delivery use (claim, outcome; OI-F032-SVC-OUTBOX)
       |                                        +--CON-08 commitment reminder read (listed; consulted: OI-F032-CONSULTED)
       +--F-012 HubUserDirectory --> SYS-001 hub-user list
-      +--CON-04 as the notification service (OI-F032-SVC-TEAMS, OI-01)--> SYS-003 Teams (simulated: Teams mock :3455)
+      +--CON-04 as the notification service (OI-F032-SVC-TEAMS, OI-01)--> SYS-003 Teams (simulated: Teams mock :3458)
   Scenario engine --teams.meeting--> Teams mock (simulation only; nothing reads it)
 ```
 
@@ -8314,7 +8314,7 @@ Connectors
   CON-04 connectors/teams (sendNotification, health, capabilities; F-002 call guard, filter, mode, limiter)
   CON-08: + srih_notification, srih_notificationchoice, conditional claim (CR-F032-01)
 Mocks
-  teams mock :3455 (TM-01 to TM-07; teams.meeting intake) -- replaces the generic mock-SYS-003 part (CR-F032-08)
+  teams mock :3458 (TM-01 to TM-07; teams.meeting intake) -- replaces the generic mock-SYS-003 part (CR-F032-08)
   records mock: + RS-47 to RS-51; the scope-change action also applies RS-50; changePositionState writes rows (CR-F032-04)
   ring-fence probe: + notifications-list, notifications-count, notification-choices
 ```

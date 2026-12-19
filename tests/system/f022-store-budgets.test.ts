@@ -102,7 +102,9 @@ describe("T-SPEED-02 the write doors' store requests", () => {
 
     const budgets: Record<string, number> = {
       // DEC-F022-BUDGETS-2: six budgets raised to the counts measured here; they are now ceilings, any later rise fails.
-      createPosition: 12, namePositionApprover: 6, updatePositionVersion: 10, submitPositionVersion: 6, returnPositionVersion: 6, approvePositionVersion: 6,
+      // OI-F032-BUDGETS (product owner, 19 Dec 2026, "Raise to measured, both"): submitPositionVersion 6 to 9, returnPositionVersion 6 to 7 and
+      // approvePositionVersion 6 to 9, each the count measured here for that one door. They are the new ceilings: any later rise fails.
+      createPosition: 12, namePositionApprover: 6, updatePositionVersion: 10, submitPositionVersion: 9, returnPositionVersion: 7, approvePositionVersion: 9,
       updatePosition: 11, createPositionVersion: 12, discardPositionVersion: 6, retirePosition: 6,
     };
     console.log("MEASURED", JSON.stringify(measured));

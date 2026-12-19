@@ -51,6 +51,18 @@ export function readJson<T>(path: string): T {
 }
 
 export const readTeamsSeed = (): TeamsSeed => readJson<TeamsSeed>("data/synthetic/seeds/sys-003.json");
+
+/**
+ * The base's CON-04 access plant. It is in the SYS-003 seed exactly as the base holds it: a mock-persona, sensitive record, so it does
+ * not follow F-032's seed profile (general, seeded hub users). F-032 adds no plant of its own (pr feedback 5, item 1).
+ */
+export const BASE_PLANT_ITEM_ID = "PLANT-ACCESS-007";
+
+/** The seed without the base's plant: F-032's own records, which the seed profile describes. */
+export function readOwnTeamsSeed(): TeamsSeed {
+  const whole = readTeamsSeed();
+  return { ...whole, records: whole.records.filter((record) => record.itemId !== BASE_PLANT_ITEM_ID) };
+}
 export const readPack = (): PackFile => readJson<PackFile>("data/synthetic/generated/pack.json");
 
 /** The hub user ids of the seeded hub users file. A notification names one of these, never a mock persona. */
@@ -60,12 +72,12 @@ export function seededHubUserIds(): Set<string> {
 }
 
 /**
- * The CON-04 plants F-032 added, read from plants.json (1 today: ACCESS-F032-001). The earlier CON-04 plant (ACCESS-007) is as the base
- * holds it and is not a Teams seed item, so it is not asked here.
+ * The CON-04 plants the pack holds, read from plants.json (1 today: ACCESS-007, the base's). F-032 adds no plant: the pack holds
+ * exactly 20 access plants (SDS 9.6).
  */
 export function con04Plants(): Array<{ plantId: string; itemId: string; visibleTo: string; hiddenFrom: string }> {
   const plants = readJson<{ accessPlants: Array<{ plantId: string; itemId: string; targetConId: string; visibleTo: string; hiddenFrom: string }> }>("data/synthetic/generated/plants.json");
-  return plants.accessPlants.filter((plant) => plant.targetConId === "CON-04" && plant.plantId.startsWith("ACCESS-F032-"));
+  return plants.accessPlants.filter((plant) => plant.targetConId === "CON-04");
 }
 
 /**

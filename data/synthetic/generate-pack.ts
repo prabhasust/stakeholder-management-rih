@@ -304,7 +304,6 @@ const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) 
 const sha256Of = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
 // The invented-name list the directory draws from; F-013 builds its maximum-length organisation name from it.
-const F032_PLANT_ITEM_ID = "PLANT-ACCESS-F032-001";
 const INVENTED_NAMES_PATH = "data/synthetic/config/invented-names.json";
 
 /** Builds the whole Local pack in memory. Writes nothing. */
@@ -721,9 +720,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // lens items go last of all (F-034 merged first).
     // F-031's data quality items go after the role lens items. F-042 (CR-F042-01): the 300 reference rows and the four test items go
     // after F-031's data quality items, last of all, so no earlier item moves and F-031's rows keep their numbers.
-    // F-032's Teams access plant is a new item. It goes after every earlier feature's items and before F-031's PACK-DQ rows, as F-032's
-    // branch placed it (pr feedback 4, ruling 1). Its writing run is counted apart (createWritingAudit), so no F-031 or F-042 run id moves.
-    items: [...movedToEnd(itemsBeforeDataQuality, F032_PLANT_ITEM_ID), ...dataQualityItems, ...widerBackendItems],
+    items: [...itemsBeforeDataQuality, ...dataQualityItems, ...widerBackendItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
@@ -1028,9 +1025,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     entries: [{ step: "teams-seed", order: 1, sha256: hashCanonicalJson(teamsSeed.records) }],
   };
   // F-032 (FR-039, SYN-KEY-06): the Teams answer key, from the Teams seed and the CON-04 plants. Test material only.
-  // The earlier PLANT-ACCESS-007 is in the seed as the base held it and has no key entry here: the key is F-032's own records.
-  const teamsOwnRecords = teamsSeed.records.filter((record) => record.itemId !== "PLANT-ACCESS-007");
-  const teamsKey = createTeamsAnswerKey(pack.packVersion, teamsOwnRecords, plants.accessPlants.filter((plant) => plant.targetConId === "CON-04"));
+  // PLANT-ACCESS-007 is in the seed as the base holds it, and the key covers it like every other record of the seed (pr feedback 5, item 2).
+  const teamsKey = createTeamsAnswerKey(pack.packVersion, teamsSeed.records, plants.accessPlants.filter((plant) => plant.targetConId === "CON-04"));
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
@@ -1072,8 +1068,6 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...roleLensInventedTextItemIds(roleLensLayout),
       // F-031: the coding agent wrote the four position titles and the interaction subjects of the plan under WVR-002 (every new row is its step's).
       ...dataQualityItems.map((item) => item.itemId),
-      // F-032: the coding agent wrote the Teams access plant's title and text under WVR-002.
-      F032_PLANT_ITEM_ID,
     ])), report, simulation, additions,
     publicSources: { answerKey: publicSources.answerKey, generationLog: publicSources.generationLog },
     admin: { answerKey: adminKey, generationLog: adminGenerationLog, preMigrationRecordsSeed: preMigrationSeedOf(recordsSeed, adminItems) },
@@ -1108,11 +1102,6 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
 }
 
 /** A seed file's text exactly as `writeLocalPack` writes it, so the framework key hashes the bytes on disk. */
-/** The same items in the same order, except the one named item, which goes last. */
-function movedToEnd(items: readonly PackItem[], itemId: string): PackItem[] {
-  return [...items.filter((item) => item.itemId !== itemId), ...items.filter((item) => item.itemId === itemId)];
-}
-
 function seedFileText(seed: MockSeed): string {
   return `${canonicalJson(seed)}\n`;
 }
@@ -1285,17 +1274,9 @@ function createWritingAudit(items: readonly PackItem[], inventedNameItemIds: Rea
   });
   // F-040's records and messages hold structured fields only, as a flow run and F-041's SaaS events do.
   const structuredOnly: ReadonlyArray<PackItem["kind"]> = ["flow-run", "directory", "hub-event-record", "hub-event-message"];
-  // DEC-F031-PACK-01: an earlier item keeps the run number it had before F-032. F-032's Teams access plant sits before F-031's rows in
-  // the pack, so it is numbered on its own from 32001; F-031's and F-042's run numbers do not move.
-  const isF032Item = (item: PackItem) => item.itemId === F032_PLANT_ITEM_ID;
-  let earlierRuns = 0;
-  let f032Runs = 32000;
-  const itemRecords = items.map((item) => {
-    const run = `WRITE-RUN-${String((isF032Item(item) ? f032Runs++ : earlierRuns++) + 1).padStart(3, "0")}`;
-    return structuredOnly.includes(item.kind) || isSaasEventItem(item)
-      ? record(item.itemId, run, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
-      : record(item.itemId, run, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? ""));
-  });
+  const itemRecords = items.map((item, index) => structuredOnly.includes(item.kind) || isSaasEventItem(item)
+    ? record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
+    : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? "")));
   const fileRecords = STATIC_CONTENT_FILES.map((path, index) => record(path, `WRITE-RUN-STATIC-${String(index + 1).padStart(3, "0")}`, `F-048 static content file ${path}; invented names and procedural text only`, "static content file; see the file"));
   return [...itemRecords, ...fileRecords];
 }
@@ -1493,7 +1474,8 @@ export function runGenerateCommand(argv: readonly string[], io: CommandIo, env: 
     writePayloadFreeAudit(io, "generate-pack", built.pack.items.length, "success");
     return 0;
   } catch (error) {
-    writePayloadFreeAudit(io, "generate-pack", 0, "failure");    // Only fixed codes are printed; an error's own message or stack could quote the list.
+    writePayloadFreeAudit(io, "generate-pack", 0, "failure");
+    // Only fixed codes are printed; an error's own message or stack could quote the list.
     const code = error instanceof PackCheckError || error instanceof NameScreeningError || error instanceof OfficeHolderListError
       || error instanceof DirectoryStopped || error instanceof DirectoryChangesStopped ? error.message : "unexpected-error";
     return refuse(io, 1, code);

@@ -13,7 +13,7 @@ export const TEAMS_APPROVED_DATA_CLASSES = ["general"] as const;
 
 export interface TeamsSettings {
   mode: Exclude<ConnectorMode, "live">;
-  /** The Graph address with its version path, for example `https://127.0.0.1:3455/v1.0`. Always https. */
+  /** The Graph address with its version path, for example `https://127.0.0.1:3458/v1.0`. Always https. */
   baseUrl: string;
   caCertificatePem?: string;
   minTlsVersion: "TLSv1.2";

@@ -48,7 +48,7 @@ servers:
     description: Teams mock, simulated mode (loopback, TLS 1.2 or higher)
     variables:
       port:
-        default: "3455"
+        default: "3458"
   - url: "https://graph.microsoft.com/v1.0"
     description: Sandbox (UST simulation tenant), set by a person. Live is never configured in this repository.
 security:

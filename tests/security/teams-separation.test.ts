@@ -50,7 +50,7 @@ describe("apart from product code and never deployed to a client (NFR-INT-10, SI
   });
 
   it("is named by no client deployment file: the client templates, the deployment inventory, the package file list or a Dockerfile", () => {
-    const named = /teams-mock|mocks\/teams|\b3455\b/;
+    const named = /teams-mock|mocks\/teams|\b3458\b/;
     const infraFiles = (directory: string): string[] => {
       if (!existsSync(directory)) return [];
       return readdirSync(directory).flatMap((name) => {

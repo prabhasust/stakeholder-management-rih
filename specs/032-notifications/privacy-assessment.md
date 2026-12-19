@@ -10,6 +10,9 @@ link to that list (FR-011). Purpose: no promise, approval or escalation is misse
 
 ## 2. Information about people
 
+The privacy data class of `srih_notification` and `srih_notificationchoice` is `general-personal` (every row is tied to one hub
+user). The access model's record kind for both tables is `business`; that is a different label (see `data-model.md` section 2).
+
 | Item | Class | About whom | Stored where | Why |
 |---|---|---|---|---|
 | `recipient` | general-personal | a hub user | `srih_notification` | whose list the row is in |

@@ -42,7 +42,7 @@ design, "Teams"). Sandbox use stays blocked on OI-03 and OI-01.
    through CON-04; failures are held aside under F-012's rules.
 4. **CON-04** `connectors/teams/`: send one content-free activity notification to one hub user as the service, health,
    capabilities; nothing else (ADR-F032-02).
-5. **The Teams mock** `mocks/teams/` on 3455, rules TM-01 to TM-07, `teams.meeting` intake (ADR-F032-05).
+5. **The Teams mock** `mocks/teams/` on 3458, rules TM-01 to TM-07, `teams.meeting` intake (ADR-F032-05).
 6. **The in-hub list**: six operations on five paths, the header control and the profile section; access decided as the viewer at
    every read.
 7. **The Teams seed and answer key**: pack `2.31.0` → `2.32.0`, 25 seed files re-derived.
@@ -211,7 +211,7 @@ specs/032-notifications/
 packages/notification-rules/            # NEW: kinds.ts, words.ts, teams-allowed.ts, event-keys.ts, channel-defaults.ts, wording.ts
 connectors/teams/                       # NEW, CON-04: SPEC.md, port.ts, settings.ts, mapping.ts, graph-client.ts,
                                         #   vendor-errors.ts, teams-connector.ts, index.ts (the only place the mode is read)
-mocks/teams/                            # NEW, test-only: SPEC.md, server.ts (HTTPS 127.0.0.1:3455), notification-store.ts,
+mocks/teams/                            # NEW, test-only: SPEC.md, server.ts (HTTPS 127.0.0.1:3458), notification-store.ts,
                                         #   access-rules.ts (TM-*), faults.ts, self-throttle.ts, engine-intake.ts
                                         #   (teams.meeting), description.ts, scenarios/sample-teams-meeting.json
 services/bff/src/notifications/         # NEW: raise.ts, list.ts, count.ts, choices.ts, capture-summary.ts, item-words.ts
@@ -426,7 +426,7 @@ handling, residency and cost, which stay open items.
 | DEC-F032-02 / ADR-F032-02 | Graph `sendActivityNotification`, `node:https`, content-free body | Architect | G3 | Proposed |
 | DEC-F032-03 / ADR-F032-03 | Single decision point: RS-49 claim; RS-50 in the scope-change transaction; window one call ≤ 30,000 ms | Architect; security lead accepts the window (OI-F032-RACE) | G3 | Proposed |
 | DEC-F032-04 / ADR-F032-04 | Raise in the causing change (F-014, F-022 action, F-023) | Architect | G3 | Proposed |
-| DEC-F032-05 / ADR-F032-05 | Dedicated Teams mock on 3455 replaces `mock-SYS-003` | Tech lead | G3 | Proposed |
+| DEC-F032-05 / ADR-F032-05 | Dedicated Teams mock on 3458 replaces `mock-SYS-003` | Tech lead | G3 | Proposed |
 | DEC-F032-06 | Limits reused: 8,000 ms attempt, 30,000 ms call, 2 retries, 500 ms back-off, breaker 5 / 30,000 ms | Architect | G3 | Proposed (reuse) |
 | DEC-F032-07 | P-03 mock self-throttle 30 requests per 1,000 ms, Retry-After 1 (F-017's value) | Tech lead | G3 | Proposed |
 | DEC-F032-08 | F-034 defaults read as "includes Teams"; kind-to-setting map (research R-07) | Product owner | G3 | Proposed |

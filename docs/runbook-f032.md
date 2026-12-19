@@ -10,7 +10,7 @@
 - The `notification-send` job in the background service (`services/background/src/jobs/notification-send.ts`, with the reminder step in
   `notification-reminders.ts`). It runs every 60 s; each run raises any reminder whose step time has passed, then sends each pending row once.
 - CON-04, the Teams connector (`connectors/teams/`): send, health and capabilities only. In simulation it calls the Teams mock
-  (`mocks/teams/`, `https://127.0.0.1:3455`), which `npm run start:local` starts with the other mocks.
+  (`mocks/teams/`, `https://127.0.0.1:3458`), which `npm run start:local` starts with the other mocks.
 - Two store tables, `srih_notification` and `srih_notificationchoice`, with rules RS-47 to RS-51 in the records mock.
 - No new cloud resource, queue, secret or pipeline. The Teams service token is read at each call and is never in code or settings.
 

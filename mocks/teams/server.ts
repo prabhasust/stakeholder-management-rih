@@ -1,7 +1,7 @@
 // The Teams mock (F-032, SYS-003): stands in for the one Microsoft Graph operation CON-04 uses, `sendActivityNotification`
 // (FR-030, FR-031). Test code, never deployed to a client (SIM-MCK-18). It lives apart from `connectors/teams/` on purpose.
 // It answers only the one address of contracts/teams-activity-graph.openapi.yaml, over TLS 1.2 or higher on loopback
-// (127.0.0.1:3455 by default), to mock tokens it issued for a live run. What it applies and leaves out: description.ts and
+// (127.0.0.1:3458 by default), to mock tokens it issued for a live run. What it applies and leaves out: description.ts and
 // S/mock-specifications/teams-mock.md.
 //
 // One call goes: find the route -> check the token and its kind (TM-01) -> the request limit (TM-04) -> the run's fault ->
@@ -24,7 +24,8 @@ import { DEFAULT_REQUEST_LIMIT, RequestLimiter, type RequestLimit } from "./self
 const SEED_NAME = "sys-003";
 const SYSTEM_ID = "SYS-003";
 const CONTRACT_PATH = "specs/032-notifications/contracts/teams-activity-graph.openapi.yaml";
-export const DEFAULT_TEAMS_MOCK_PORT = 3455;
+/** 3458, not 3455: F-042's warehouse mock took 3455 first, and the start command fails if two parts share a port (CR-F032-10). */
+export const DEFAULT_TEAMS_MOCK_PORT = 3458;
 /** The fixed persona a Teams mock run is made for: the hub's notification service identity, as far as the mock can tell. */
 export const TEAMS_RUN_PERSONA = "MOCK-TEST-PERSONA";
 /** A body larger than this is not read: no notification the contract allows comes near it. */

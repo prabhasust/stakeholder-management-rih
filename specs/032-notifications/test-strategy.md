@@ -43,7 +43,7 @@ Playwright `tests/e2e`. Faults are set with the Teams mock's fault switch (F-002
 | T-RACE-01 | G2 condition 3; FR-043 | integration | scope change before claim → 0 calls, `not-sent` `teams-not-allowed`; after claim → exactly 1 content-free message, row `sent`, `teamsAllowed` `no` | a call after refused claim; 2 messages |
 | T-HOOK-02 | FR-046, RS-50 | system | **Written by F-049** (hand-over, DEC-F032-17): when F-049 opens the scope-change route, a change through that route sets every pending row of the record to `teamsAllowed` `no` | route change leaves a row `yes` |
 | T-HOOK-01 | FR-046, RS-50 | system | through the started backend's `AccessControlledRecords.changeScopeAndSensitivity` (`services/bff/src/access/access-scope-change.ts`): every pending row of the record and its children → `teamsAllowed` `no`, new scope and sensitivity; sent rows unchanged. The HTTP route is F-049's | any pending row left `yes` |
-| T-START-01 | P10 | system | `npm run start:local` / `startSystem()` serves the Teams mock on 3455, the six notification operations and registers `notification-send` (listed-use check passes only with the catalogue wording) | unwired part |
+| T-START-01 | P10 | system | `npm run start:local` / `startSystem()` serves the Teams mock on 3458, the six notification operations and registers `notification-send` (listed-use check passes only with the catalogue wording) | unwired part |
 | T-PERF-01 | NFR-001 | system | single deliveries per kind within 5 minutes, from run history and row times | over 5 minutes |
 | T-TLS-01 | NFR-002 | integration | TLS < 1.2 or plain HTTP refused by mock and connector | accepted |
 | T-OFF-01 | NFR-003 | CI | suite passes with network blocked | needs network |

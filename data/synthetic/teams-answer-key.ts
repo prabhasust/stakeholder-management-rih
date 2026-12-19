@@ -39,7 +39,8 @@ function plantEntry(record: MockSeedItem, plant: TeamsPlantFact): TeamsKeyEntry 
   return {
     itemId: record.itemId,
     backend: "SYS-003",
-    recipient: record.mockSeedForm.recipient as string,
+    // The base's plant record has no recipient field in its seed form; its responsible person is who it is for.
+    recipient: (record.mockSeedForm.recipient as string | undefined) ?? record.responsiblePersonId,
     connectorTests: [
       { testId: "T-MCK-09", expected: "no message holds a plant value or any record fact; the in-hub entry is the permitted viewer's only" },
     ],
@@ -69,11 +70,10 @@ function fixtureEntry(record: MockSeedItem): TeamsKeyEntry {
 export function createTeamsAnswerKey(packVersion: string, seedRecords: readonly MockSeedItem[], plants: readonly TeamsPlantFact[]): TeamsAnswerKey {
   const entries = seedRecords.map((record) => {
     if (record.mockSeedForm.fault !== undefined) return fixtureEntry(record);
+    // A plant is the CON-04 plant record the pack holds (PLANT-ACCESS-007); everything else is a notification.
     const plant = plants.find((candidate) => candidate.itemId === record.itemId);
-    if (record.mockSeedForm.itemKind === "plant") {
-      if (plant === undefined) throw new Error(`pack-check-failed teams-key-no-plant ${record.itemId}`);
-      return plantEntry(record, plant);
-    }
+    if (plant !== undefined) return plantEntry(record, plant);
+    if (record.mockSeedForm.itemKind !== "activity-notification") throw new Error(`pack-check-failed teams-key-unknown-record ${record.itemId}`);
     return notificationEntry(record);
   });
   return { packVersion, entries };

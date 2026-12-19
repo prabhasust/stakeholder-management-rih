@@ -9,8 +9,6 @@
 import { kindWordsOf } from "../../packages/notification-rules/words";
 import type { NotificationKind } from "../../packages/notification-rules/kinds";
 import type { MockSeedItem } from "./seed-access";
-import { addSimulatedMarking } from "./simulated-markings";
-import type { SeededUser } from "./seeded-users";
 import type { PackItem } from "./types";
 
 export const TEAMS_TARGET = "SYS-003";
@@ -106,22 +104,6 @@ export function deriveTeamsNotifications(packItems: readonly PackItem[]): MockSe
   });
 }
 
-/** The CON-04 plants the pack holds, as seed records (FR-034, FR-035). The pack item is the source, so its forms are kept as they are. */
-export function deriveTeamsPlants(plantItems: readonly PackItem[]): MockSeedItem[] {
-  return plantItems.map((item) => ({
-    ...recordOf({
-      itemId: item.itemId,
-      recipient: item.responsiblePersonId as string,
-      dateOffset: item.dateOffsetDays * MINUTES_PER_DAY,
-      realInterfaceForm: item.realInterfaceForm,
-      mockSeedForm: { itemKind: "plant", contentType: 28, recipient: item.responsiblePersonId as string },
-    }),
-    scope: item.scope,
-    sensitivity: item.sensitivity,
-    permittedViewers: [...item.permittedViewers],
-  }));
-}
-
 /**
  * The two fault fixtures, both General. The duplicate is a second copy of the first notification, never of a plant, so no plant
  * value is copied (SYN §9.6). The malformed one holds a body that cannot be read.
@@ -146,12 +128,10 @@ export function createTeamsFaultFixtures(notifications: readonly MockSeedItem[])
   return [duplicate, malformed];
 }
 
-/** The records of the SYS-003 seed: the notifications, the CON-04 plants routed here, and the two fixtures. */
+/** F-032's own records of the SYS-003 seed: the notifications and the two fixtures. The CON-04 plant is the base's, added by derive-seeds.ts. */
 export function deriveTeamsSeedRecords(allItems: readonly PackItem[]): MockSeedItem[] {
   const notifications = deriveTeamsNotifications(allItems);
-  // Only F-032's own plant is seeded: the earlier PLANT-ACCESS-007 is a mock-persona item the Teams seed profile refuses (FR-035).
-  const plants = deriveTeamsPlants(allItems.filter((item) => item.seedTargets.includes(TEAMS_TARGET) && item.plant?.plantId.startsWith("ACCESS-F032")));
-  return [...notifications, ...plants, ...createTeamsFaultFixtures(notifications)];
+  return [...notifications, ...createTeamsFaultFixtures(notifications)];
 }
 
 /**
@@ -162,40 +142,4 @@ export function deriveTeamsSeedRecords(allItems: readonly PackItem[]): MockSeedI
 export function countMeetingItemsAboveGeneral(allItems: readonly PackItem[]): { seeded: number; aboveGeneralNotSeeded: number } {
   const meetingLike = allItems.filter((item) => item.seedTargets.includes(TEAMS_TARGET) && (item.kind === "meeting" || item.kind === "transcript"));
   return { seeded: meetingLike.filter((item) => item.sensitivity === "general").length, aboveGeneralNotSeeded: meetingLike.filter((item) => item.sensitivity !== "general").length };
-}
-
-/**
- * The CON-04 access plant (replaces the mock-persona plant, FR-035): General, at the Network scope, naming one seeded hub user who
- * may see it and another who may not. The users are the first two engagers who hold the Network scope, lowest id first, so a
- * rebuild picks the same two.
- */
-export function teamsAccessPlant(plantId: string, users: readonly SeededUser[], seedTarget: string): { item: PackItem; visibleTo: string; hiddenFrom: string } {
-  const engagers = [...users]
-    .filter((user) => user.personaKey === "engager" && user.scopes.includes("network"))
-    .sort((left, right) => left.hubUserId.localeCompare(right.hubUserId));
-  if (engagers.length < 2) throw new Error("pack-check-failed teams-plant-users-missing");
-  const [visibleTo, hiddenFrom] = [engagers[0].hubUserId, engagers[1].hubUserId];
-  const form = addSimulatedMarking("document", {
-    title: `Access test record ${plantId}`,
-    body: "Only the seeded recipient may see this notification record.",
-    contentType: "chat message",
-  });
-  const item: PackItem = {
-    itemId: `PLANT-${plantId}`,
-    kind: "document",
-    scope: "network",
-    sensitivity: "general",
-    dataClass: "general",
-    dateOffsetDays: -10,
-    responsiblePersonId: visibleTo,
-    permittedViewers: [visibleTo],
-    simulatedMarking: true,
-    rebasingRuleId: "rebasing-t",
-    sentiment: null,
-    seedTargets: [seedTarget],
-    plant: { plantKind: "access", plantId, hiddenFromUserId: hiddenFrom },
-    realInterfaceForm: form,
-    mockSeedForm: { ...form },
-  };
-  return { item, visibleTo, hiddenFrom };
 }

@@ -8,7 +8,7 @@ Status: **Ready for review.** Sandbox mode is run by a person in the UST tenant 
 | Setting | Simulated (default) | Sandbox |
 |---|---|---|
 | `CON04_MODE` | `simulated` (or not set) | `sandbox` |
-| `CON04_BASE_URL` | `https://127.0.0.1:3455/v1.0` (the default) | the test system's Graph address, https only |
+| `CON04_BASE_URL` | `https://127.0.0.1:3458/v1.0` (the default) | the test system's Graph address, https only |
 | `CON04_TARGET_LOCATION` | `Australia` | `Australia` (anything else, or not recorded, refuses) |
 | `CON04_LIST_LINK` | the hub's notification list link | the same |
 

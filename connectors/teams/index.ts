@@ -31,7 +31,7 @@ export function teamsSettingsFromEnvironment(
   return buildTeamsSettings({
     environment: connectorEnvironment,
     mode: environment.CON04_MODE || "simulated",
-    simulatedUrl: environment.CON04_BASE_URL || "https://127.0.0.1:3455/v1.0",
+    simulatedUrl: environment.CON04_BASE_URL || "https://127.0.0.1:3458/v1.0",
     sandboxUrl: environment.CON04_BASE_URL,
     processingLocation: environment.CON04_TARGET_LOCATION,
     caCertificatePem: caPath ? readFileSync(caPath, "utf8") : undefined,

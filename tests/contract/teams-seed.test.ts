@@ -1,6 +1,7 @@
 // F-032 T029 (T-MCK-04 to T-MCK-07, T-MCK-10 to T-MCK-12; FR-033, FR-035, FR-036, FR-037; SYN-SEED-01 to SYN-SEED-05,
 // SIM-DAT-01 to SIM-DAT-04, SIM-DAT-09, SIM-DAT-10, SIM-MCK-10, SYN-SAF-01, SYN-SAF-06, SYN-SAF-09, NFR-SEC-D07):
 // the Teams seed (data/synthetic/seeds/sys-003.json) against its profile, the pack and the safety rules.
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { deriveMockSeed } from "../../data/synthetic/derive-seeds";
@@ -13,10 +14,12 @@ import type { NotificationKind } from "../../packages/notification-rules/kinds";
 import { builtLocalPack } from "../helpers/built-local-pack";
 import { PACK_VERSION } from "../helpers/pack-version";
 import {
-  compileTeamsSeedSchema, isTeamsFixture, readJson, readPack, readTeamsSeed, seededHubUserIds, type TeamsSeedRecord,
+  BASE_PLANT_ITEM_ID, compileTeamsSeedSchema, isTeamsFixture, readJson, readOwnTeamsSeed, readPack, readTeamsSeed, seededHubUserIds, type TeamsSeedRecord,
 } from "../support/teams-seed-files";
 
-const seed = readTeamsSeed();
+// `seed` is F-032's own records: the seed profile describes them. The base's plant PLANT-ACCESS-007 is set aside here and checked
+// as the base holds it (its own describe, below).
+const seed = readOwnTeamsSeed();
 const pack = readPack();
 const hubUsers = seededHubUserIds();
 const ordinary = seed.records.filter((record) => !isTeamsFixture(record));
@@ -53,6 +56,17 @@ describe("T-MCK-04 the seed is built from the pack and carries its access fields
 
   it("names no mock persona anywhere in the file", () => {
     expect(JSON.stringify(seed)).not.toMatch(/MOCK-[A-Z]+-PERSONA/);
+  });
+});
+
+describe("T-MCK-04 the base's CON-04 plant is in the seed as the base holds it (pr feedback 5, item 1)", () => {
+  it("holds PLANT-ACCESS-007 once, equal to the record of the base commit 7ceccb8984, and no plant of F-032's own", () => {
+    const whole = readTeamsSeed();
+    const held = whole.records.filter((record) => record.itemId === BASE_PLANT_ITEM_ID);
+    expect(held).toHaveLength(1);
+    const atBase = JSON.parse(execFileSync("git", ["show", "7ceccb8984:data/synthetic/seeds/sys-003.json"], { encoding: "utf8" })) as { records: TeamsSeedRecord[] };
+    expect(held[0]).toEqual(atBase.records.find((record) => record.itemId === BASE_PLANT_ITEM_ID));
+    expect(whole.records.filter((record) => record.itemId.startsWith("PLANT-"))).toHaveLength(1);
   });
 });
 

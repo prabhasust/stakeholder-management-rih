@@ -9,14 +9,14 @@ import { handshake, plainHttp } from "../helpers/tls-probe";
 import { LIST_LINK } from "../support/teams-connector-harness";
 
 const base = {
-  environment: "simulation" as const, mode: "simulated", simulatedUrl: "https://127.0.0.1:3455/v1.0", listLink: LIST_LINK,
+  environment: "simulation" as const, mode: "simulated", simulatedUrl: "https://127.0.0.1:3458/v1.0", listLink: LIST_LINK,
   serviceToken: () => "test-token-not-a-secret", isHubUser: () => true,
 };
 
 describe("T-TLS-01 the connector refuses plain http", () => {
   it("nfr_sec_d01 an http address is refused for the connector, the sandbox address and the list link", () => {
-    expect(() => createTeamsConnector({ ...base, processingLocation: "Australia", simulatedUrl: "http://127.0.0.1:3455/v1.0" })).toThrow(/https/);
-    expect(() => createTeamsConnector({ ...base, processingLocation: "Australia", mode: "sandbox", sandboxUrl: "http://127.0.0.2:3455/v1.0" })).toThrow(/https/);
+    expect(() => createTeamsConnector({ ...base, processingLocation: "Australia", simulatedUrl: "http://127.0.0.1:3458/v1.0" })).toThrow(/https/);
+    expect(() => createTeamsConnector({ ...base, processingLocation: "Australia", mode: "sandbox", sandboxUrl: "http://127.0.0.2:3458/v1.0" })).toThrow(/https/);
     expect(() => createTeamsConnector({ ...base, processingLocation: "Australia", listLink: "http://evo-sim.example/srih/notifications" })).toThrow(/https/);
   });
 
@@ -46,11 +46,11 @@ describe("T-MODE-10 the mock refuses TLS below 1.2 and plain http", () => {
 describe("T-MODE-11 enabled only when the recorded location is Australia", () => {
   it("fr_026 Australia enables simulated and sandbox mode", () => {
     expect(createTeamsConnector({ ...base, processingLocation: "Australia" })).toBeDefined();
-    expect(createTeamsConnector({ ...base, processingLocation: "Australia", mode: "sandbox", sandboxUrl: "https://127.0.0.2:3455/v1.0" })).toBeDefined();
+    expect(createTeamsConnector({ ...base, processingLocation: "Australia", mode: "sandbox", sandboxUrl: "https://127.0.0.2:3458/v1.0" })).toBeDefined();
   });
 
   it.each([[undefined], [""], ["australia"], ["Singapore"], ["To be confirmed with the client"]])("fr_026 the location %j refuses enabling", (location) => {
     expect(() => createTeamsConnector({ ...base, processingLocation: location })).toThrow(/Australia/);
-    expect(() => createTeamsConnector({ ...base, processingLocation: location, mode: "sandbox", sandboxUrl: "https://127.0.0.2:3455/v1.0" })).toThrow(/Australia/);
+    expect(() => createTeamsConnector({ ...base, processingLocation: location, mode: "sandbox", sandboxUrl: "https://127.0.0.2:3458/v1.0" })).toThrow(/Australia/);
   });
 });

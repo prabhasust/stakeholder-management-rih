@@ -11,10 +11,10 @@ const simulatedEnvironment = { CON04_MODE: "simulated", CON04_LIST_LINK: LIST_LI
 
 describe("T-MODE-01 sandbox is one setting", () => {
   it("fr_024 changes only the mode and the address, and holds no credential", () => {
-    const simulated = teamsSettingsFromEnvironment({ ...simulatedEnvironment, CON04_BASE_URL: "https://127.0.0.1:3455/v1.0" }, "developer", parts);
-    const sandbox = teamsSettingsFromEnvironment({ ...simulatedEnvironment, CON04_MODE: "sandbox", CON04_BASE_URL: "https://127.0.0.2:3455/v1.0" }, "sandbox", parts);
+    const simulated = teamsSettingsFromEnvironment({ ...simulatedEnvironment, CON04_BASE_URL: "https://127.0.0.1:3458/v1.0" }, "developer", parts);
+    const sandbox = teamsSettingsFromEnvironment({ ...simulatedEnvironment, CON04_MODE: "sandbox", CON04_BASE_URL: "https://127.0.0.2:3458/v1.0" }, "sandbox", parts);
     expect([simulated.mode, sandbox.mode]).toEqual(["simulated", "sandbox"]);
-    expect(sandbox.baseUrl).toBe("https://127.0.0.2:3455/v1.0");
+    expect(sandbox.baseUrl).toBe("https://127.0.0.2:3458/v1.0");
     const { mode: _a, baseUrl: _b, ...restSimulated } = simulated;
     const { mode: _c, baseUrl: _d, ...restSandbox } = sandbox;
     expect(restSandbox).toEqual(restSimulated);

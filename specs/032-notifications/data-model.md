@@ -23,6 +23,12 @@ The spec's words map to these: "not signed in" = `unauthorised`, "not allowed" =
 
 ## 2. `srih_notification` (canonical `notification`) — new table in SYS-006 (CR-F032-01)
 
+**Two classes, kept apart (pr feedback 5, item 4).** The privacy data class of both tables is `general-personal`: the rows
+are tied to one hub user. That is recorded here and in `privacy-assessment.md` only. The access model's own label for the
+two tables is its record kind, `KindClass` in `packages/access-model/vocabulary.ts` (business, report, configuration,
+technical, totals), and for both tables it is `business`, as for F-035's party-only tables. The two are different things; no
+code uses `general-personal` as a record kind.
+
 One row per event and recipient: the spec's "notification entry" and, through its delivery columns, the Teams "sent
 record" (FR-042). It holds references only, no record content (D12).
 

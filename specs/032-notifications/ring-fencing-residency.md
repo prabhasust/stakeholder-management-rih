@@ -44,7 +44,7 @@ Probe doors (F-043 `door-registry.ts`, record doors): `notifications-list`, `not
 | `notification-send` job | general, general-personal | background service, loopback; hosted F-011 | Yes |
 | CON-04 | general + recipient id (OI-02) in transit | backend process | Yes |
 | SYS-003 Teams (sandbox) | general | catalogue `residency: <confirm tenant location; must be Australia>` | **Not recorded (OI-03)**: CON-04 refuses to be enabled outside simulated mode until it is `Australia` (FR-026, P-05) |
-| Teams mock | synthetic | loopback 3455, workstation or CI | Yes (no hub data) |
+| Teams mock | synthetic | loopback 3458, workstation or CI | Yes (no hub data) |
 | Pack generator, seed, answer key | synthetic | repository | Yes |
 | Build-time content writer | synthetic only, if used | WVR-002 | Outside Australia, no hub data; not used by this plan's seed (fixed wording by script) |
 

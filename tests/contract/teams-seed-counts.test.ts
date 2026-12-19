@@ -2,7 +2,7 @@
 // each notification matches a record of the pack, and the test names the number of CON-04 plants and fails if any is short.
 import { describe, expect, it } from "vitest";
 import {
-  con04Plants, isTeamsFixture, readPack, readTeamsSeed, type TeamsSeedRecord,
+  BASE_PLANT_ITEM_ID, con04Plants, isTeamsFixture, readPack, readTeamsSeed, type TeamsSeedRecord,
 } from "../support/teams-seed-files";
 
 const seed = readTeamsSeed();
@@ -48,22 +48,18 @@ describe("T-MCK-08 the seed holds at least the Story 8 scenario 8 counts", () =>
 describe("T-MCK-08 the CON-04 access plants", () => {
   const plants = con04Plants();
 
-  it("names the number of CON-04 plants the pack holds (1 today) and finds every one in the seed", () => {
+  it("names the number of CON-04 plants the pack holds (1 today, the base's PLANT-ACCESS-007) and finds every one in the seed", () => {
     // The count is read from plants.json at run time; the line below fails if the pack holds none, so the check cannot pass empty.
     expect(plants.length, "the pack holds at least the one CON-04 plant of today").toBeGreaterThanOrEqual(1);
-    const seededPlants = seed.records.filter((record) => record.mockSeedForm.itemKind === "plant");
-    expect(seededPlants.length, `the seed holds ${seededPlants.length} of the pack's ${plants.length} CON-04 plants`).toBeGreaterThanOrEqual(plants.length);
-    for (const plant of plants) expect(seededPlants.map((record) => record.itemId), plant.plantId).toContain(plant.itemId);
+    for (const plant of plants) expect(seed.records.map((record) => record.itemId), plant.plantId).toContain(plant.itemId);
   });
 
-  it("names a seeded user who may see each plant and one who may not, and the plant is general", () => {
+  it("names who may see each plant and who may not, as the base holds it (a mock persona: F-032 adds no plant)", () => {
     for (const plant of plants) {
       const record = seed.records.find((candidate) => candidate.itemId === plant.itemId);
       expect(record?.permittedViewers, plant.plantId).toEqual([plant.visibleTo]);
-      expect(record?.mockSeedForm.recipient, plant.plantId).toBe(plant.visibleTo);
       expect(plant.hiddenFrom, plant.plantId).not.toBe(plant.visibleTo);
       expect(record?.permittedViewers, plant.plantId).not.toContain(plant.hiddenFrom);
-      expect(record?.sensitivity, plant.plantId).toBe("general");
     }
   });
 });
@@ -77,7 +73,7 @@ describe("T-MCK-08 the fault fixtures", () => {
 
   it("makes the duplicate a second copy of an ordinary notification, never of the plant", () => {
     const duplicate = seed.records.find((record) => record.mockSeedForm.fault === "duplicate");
-    const copied = seed.records.find((record) => !isTeamsFixture(record) && JSON.stringify(record.realInterfaceForm) === JSON.stringify(duplicate?.realInterfaceForm));
+    const copied = seed.records.find((record) => !isTeamsFixture(record) && record.itemId !== BASE_PLANT_ITEM_ID && JSON.stringify(record.realInterfaceForm) === JSON.stringify(duplicate?.realInterfaceForm));
     expect(copied?.mockSeedForm.itemKind).toBe("activity-notification");
   });
 });

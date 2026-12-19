@@ -6,7 +6,7 @@ runs with no tenant and no internet (NFR-003).
 ## Prerequisites
 
 - Node.js 24.18.0 and npm 11.16.0 (`package.json` engines).
-- This branch checked out; nothing else running on ports 3000 to 3002, 3007, 3101, 3410, 3443 to 3455, 4443, 5173.
+- This branch checked out; nothing else running on ports 3000 to 3002, 3007, 3101, 3410, 3443 to 3458, 4443, 5173.
 
 ## Set up
 
@@ -38,7 +38,7 @@ npm run probe           # ring-fence probe, including the three notification doo
 ## Start the system and play the sample scenario
 
 ```bash
-npm run start:local     # all mocks, the Teams mock on 127.0.0.1:3455, backend, background service, web
+npm run start:local     # all mocks, the Teams mock on 127.0.0.1:3458, backend, background service, web
 npm run scenario -- mocks/teams/scenarios/sample-teams-meeting.json
 ```
 

@@ -32,7 +32,7 @@ them. None of these touches a human-owned file. The catalogue change a person mu
 
 ## CR-F032-02 — Access model: rights for the two tables; the change path's contract
 
-- **What changes**: `packages/access-model` classes the two tables (`general-personal`), adds them to the ring-fencing
+- **What changes**: `packages/access-model` gives the two tables the record kind `business` (the privacy data class `general-personal` is in the data model and privacy notes only, pr feedback 5 item 4), adds them to the ring-fencing
   registries, and reuses F-035's `party-is-caller` right for `srih_notificationchoice` and a recipient-is-caller read for
   `srih_notification` (the F-035 `x-party-columns` mechanism, reused, P3). `changeScopeAndSensitivity`
   (`services/bff/src/access/access-scope-change.ts:93`) is unchanged in code: the "set to no" step runs inside the store
@@ -102,7 +102,7 @@ them. None of these touches a human-owned file. The catalogue change a person mu
 - **What changes**: F-012: `FailureCategory` and the job-control contract's enum gain `outcome_unknown`; the simulated
   start (`scripts/start-background-simulated.ts`) passes the seeded hub users to `createTestHubUserList` (**Observed**
   `[]` today) and registers the `notification-send` job. F-013: `scripts/local-system/system-definition.ts` replaces the
-  generic `mock-SYS-003` part with the `teams-mock` part on 3455; `served-contracts.ts` lists the Graph slice as excluded
+  generic `mock-SYS-003` part with the `teams-mock` part on 3458 (3455 until CR-F032-10); `served-contracts.ts` lists the Graph slice as excluded
   (a consumed vendor interface) and the notifications contract as served.
 - **Why**: FR-007, FR-042, FR-045; P10 (served when started); ADR-F032-05.
 - **Impact**: other jobs' recipient guards now see the seeded hub users (they send nothing today, **Observed**).
