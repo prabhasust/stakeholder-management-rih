@@ -21,7 +21,8 @@ def test_fr53_reads_every_key_of_the_settings_file():
     assert config.slots == {"total": 4, "heavy": 1}
     assert config.records == [{"match": "directory-review-GEN-*.yaml", "to": "records/"}]
     assert config.nightly == {"command": "npm run test:e2e", "schedule": "0 1 * * *", "timezone": "Australia/Sydney"}
-    assert config.coordination == {"mode": "delegated", "features_from": "governance/decisions/agent-delegation.yaml"}
+    assert config.coordination == {"mode": "delegated", "features_from": "governance/decisions/agent-delegation.yaml",
+                                   "wave_approvals": False}
     assert config.image_extra_tools == ["bicep"]
     assert config.laptop_only == ["test:e2e:shots-*"]
 
@@ -34,7 +35,7 @@ def test_fr53_applies_the_plan_defaults_to_keys_left_out():
     assert config.slots == {"total": 3, "heavy": 2}
     assert config.records == []
     assert config.nightly is None
-    assert config.coordination == {"mode": "draft", "features_from": None}
+    assert config.coordination == {"mode": "draft", "features_from": None, "wave_approvals": False}
     assert config.image_extra_tools == []
     assert config.laptop_only == []
 

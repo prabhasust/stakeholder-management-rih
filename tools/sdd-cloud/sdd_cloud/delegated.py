@@ -86,6 +86,39 @@ def gate_refusal(gate: str, decision: str | None, review_pack: str, changed: lis
     return None
 
 
+def wave_approvals_refusal(record: dict, today: dt.date) -> str | None:
+    """Phase 7, FR-84: why DLG-001 does not allow two approvals per wave today, or None. `record`
+    is DLG-001 as the driver reads it (delegation_record). It must say `wave_approvals: true`, name
+    claude-coordinator, and not be past `expires`; the last day counts, as in the driver
+    (sdd_governed.delegated_agent). `today` is the owner's day (use_owner_calendar)."""
+    if record.get("wave_approvals") is not True:
+        return ("DLG-001 does not allow wave approvals: the owner applies "
+                "tools/sdd-cloud/docs/proposals/dlg-001-wave-approvals.patch first")
+    if record.get("delegate_github") != COORDINATOR:
+        return f"DLG-001 does not name {COORDINATOR}"
+    try:
+        expires = dt.date.fromisoformat(str(record.get("expires")))
+    except ValueError:
+        return f"DLG-001's expires date ({record.get('expires')}) cannot be read"
+    if today > expires:
+        return f"DLG-001 expired on {expires}: the owner renews it"
+    return None
+
+
+def wave_refusal(config, record: dict, wave: str, today: dt.date) -> str | None:
+    """Phase 7, FR-84: why the orchestrator may not act for `wave` between its two approvals, or
+    None. Every part B action asks this first: the switch in sdd-cloud.yaml, then DLG-001, then
+    the wave named in `waves_named`, which the owner's start approval adds."""
+    if not config.coordination.get("wave_approvals"):
+        return "wave approvals are off in sdd-cloud.yaml (coordination.wave_approvals)"
+    reason = wave_approvals_refusal(record, today)
+    if reason:
+        return reason
+    if wave not in (record.get("waves_named") or []):
+        return f"{wave} is not in DLG-001's waves_named: the owner's start approval names it"
+    return None
+
+
 def decide_in_cloud(store, drafted: Drafted, feature_id: str, run_id: str, gate: str, driver: Path,
                     execution: str) -> str:
     """Steps 1 to 5 of the module docstring, after a draft. Returns a line for the job's log."""

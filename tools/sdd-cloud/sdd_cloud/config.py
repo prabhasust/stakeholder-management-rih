@@ -21,7 +21,7 @@ OPTIONAL_KEYS = ("snapshot_exclude", "timeouts", "slots", "records", "nightly", 
 # Defaults from plan section 3 (PROPOSAL values the owner accepted under spec Q11).
 DEFAULT_TIMEOUTS = {"heavy": "24h", "light": "6h"}
 DEFAULT_SLOTS = {"total": 3, "heavy": 2}
-DEFAULT_COORDINATION = {"mode": "draft", "features_from": None}
+DEFAULT_COORDINATION = {"mode": "draft", "features_from": None, "wave_approvals": False}   # phase 7, FR-84
 
 # Phase 6, SC-11: a repository sharing the bucket keeps its objects under repos/<bucket_prefix>/. The name is
 # one folder: lower-case letters, digits and hyphens, so it can never reach another repository's folder.
@@ -117,7 +117,7 @@ def load_config(path: Path) -> CloudConfig:
         slots={**DEFAULT_SLOTS, **(raw.get("slots") or {})},
         records=list(raw.get("records") or []),
         nightly=raw.get("nightly"),
-        coordination={**DEFAULT_COORDINATION, **(raw.get("coordination") or {})},
+        coordination=read_coordination(raw.get("coordination")),
         image_extra_tools=list(raw.get("image_extra_tools") or []),
         laptop_only=list(raw.get("laptop_only") or []),
         gate_suite=read_gate_suite(raw.get("gate_suite")),
@@ -148,6 +148,19 @@ def read_bucket_prefix(name) -> str:
         raise ConfigError(f"bucket_prefix '{name}' is not a plain name. Use up to 40 lower-case letters, digits "
                           "and hyphens, starting with a letter or digit (for example: sample-repo).")
     return name
+
+
+def read_coordination(settings) -> dict:
+    """`coordination: {mode, features_from, wave_approvals}`, with the defaults. Two approvals per
+    wave (phase 7, FR-84) are off by default, and need delegated mode: the cloud decides a wave's
+    gates itself."""
+    coordination = {**DEFAULT_COORDINATION, **(settings or {})}
+    if not isinstance(coordination["wave_approvals"], bool):
+        raise ConfigError("coordination.wave_approvals is true or false.")
+    if coordination["wave_approvals"] and coordination.get("mode") != "delegated":
+        raise ConfigError("coordination.wave_approvals needs coordination.mode: delegated, because the cloud "
+                          "decides a wave's gates itself.")
+    return coordination
 
 
 def read_auto_start(settings) -> dict:

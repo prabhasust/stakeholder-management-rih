@@ -167,7 +167,8 @@ def keep_local_lease_copy(repo: Path, feature_id: str, lease_data: dict) -> None
 def run_settings(config: CloudConfig) -> dict:
     """The repository settings a job needs, recorded in each run's input manifest."""
     return {"driver": config.driver, "manifest": config.manifest, "snapshot_exclude": config.snapshot_exclude,
-            "worktree_ignored_keep": config.worktree_ignored_keep, "laptop_only": config.laptop_only}
+            "worktree_ignored_keep": config.worktree_ignored_keep, "laptop_only": config.laptop_only,
+            "wave_approvals": bool(config.coordination.get("wave_approvals", False))}   # phase 7, FR-84
 
 
 def upload_run_inputs(repo: Path, feature: FeatureState, run_id: str, choice, config: CloudConfig, store,
