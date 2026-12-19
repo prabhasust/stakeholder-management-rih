@@ -239,7 +239,8 @@ def draft_from_intent(repo: Path, inputs: dict, env: dict, driver: Path, log: Pa
     drafts = worktree / folder
     required = required_drafts(governed, worktree, folder, inputs["settings"])
     problem = (missing_drafts(drafts, required) or manifest_problem(repo, drafts, env, driver, log)
-               or waves_problem(worktree, drafts, inputs, governed) or design_problem(drafts))
+               or waves_problem(worktree, drafts, inputs, governed) or design_problem(drafts)
+               or start_pack_problem(drafts))
     return Outcome("failed", problem) if problem else Outcome("awaiting", "g0")
 
 
@@ -322,6 +323,22 @@ def required_drafts(governed, worktree: Path, folder: str, settings: dict) -> li
 def missing_drafts(drafts: Path, required: list[str]) -> str | None:
     missing = [name for name in required if not (drafts / name).is_file()]
     return f"drafts-missing ({', '.join(missing)})" if missing else None
+
+
+def start_pack_problem(drafts: Path) -> str | None:
+    """FR-85, FR-97 (T168): the start pack names each feature design/screens.yaml lists, and each screen it
+    gives that feature, so the owner's one start approval covers the design inputs too. None when there is
+    no start pack or no design/screens.yaml. Runs after design_problem, which reads the YAML first."""
+    pack, screens_file = drafts / START_PACK, drafts / SCREENS
+    if not (pack.is_file() and screens_file.is_file()):
+        return None
+    text = pack.read_text()
+    for feature, screens in ((yaml.safe_load(screens_file.read_text()) or {}).get("features") or {}).items():
+        unnamed = [name for name in [feature, *(screens or [])] if name not in text]
+        if unnamed:
+            return (f"start-pack (it does not name {', '.join(unnamed)}; design/screens.yaml gives {feature} "
+                    f"the screens {', '.join(screens or [])})")
+    return None
 
 
 def design_problem(drafts: Path) -> str | None:
