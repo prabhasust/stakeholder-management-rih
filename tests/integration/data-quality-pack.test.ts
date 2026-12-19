@@ -234,8 +234,8 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
     const seedFiles = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
     expect(seedFiles.length).toBeGreaterThan(5);
     for (const name of seedFiles) expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")).packVersion, name).toBe(PACK_VERSION);
-    expect(PACK_VERSION).toBe("2.32.0");
-    expect(JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")).packVersion).toBe("2.32.0");
+    // F-031 took 2.32.0 and F-030 took 2.33.0 (merge-step renumber), so the version is read from the helper, not written here.
+    expect(JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")).packVersion).toBe(PACK_VERSION);
   });
 
   it("syn_tim_01 every date the data quality step wrote is a whole-day offset from T within a year (no fixed calendar date)", () => {

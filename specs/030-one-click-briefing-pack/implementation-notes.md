@@ -368,3 +368,21 @@ How to read this round: the comment at the top of the guard, then `pagedListDiff
 **Not F-030, load:** the other failures in the log (local start, identity seed, generation-log, `generate-directory` "same on two builds") are `Test timed out in 5000ms` while the host is loaded. Not changed.
 
 Ran: the four files above on their own, and the earlier F-030 guard, `f022-pack-seed`, `activity-pack` and `migration-load` tests (all pass). Not run: full suite, browser specs.
+
+## Round 11 (pr-feedback-10, after the merge with the base that holds F-031)
+Changed only the three files named in the feedback, plus `tests/fixtures/messaging-seed/seeds-before.json`:
+- `data-quality-pack.test.ts` syn_seed_03 reads `PACK_VERSION` from the helper (comment: F-031 took 2.32.0, F-030 2.33.0).
+- `data-quality-earlier-keys.test.ts`: named sets `F030_SEEDS` (sys-021.json), `F030_KEYS` (briefing-answer-key.json), `F030_REGENERATED_KEYS` (risk-answer-key.json) and `f030RowIds()` for ruling B. The base commit and every check are kept.
+- `messaging-seed.test.ts` t_seed_07 and its fixture: fingerprints re-recorded only for sys-001, sys-001-changes, sys-006, sys-008, sys-009 and V-UNVERIFIED-AT-T 17 to 19, with the feature that changed each in the comment.
+- ASSUMPTION: `risk-answer-key.json` is set aside as F-030's own change (rows 30001 and 30002); ruling B still compares it with the base key.
+- Stale approvals noted, carried on per AGENTS.md: G3 (plan.md, data-model.md, quickstart.md, briefing-bff.openapi.yaml) and G4 (tasks.md) are STALE from the driver's "renumber after the base" merge-step commits, not from this round. A person re-approves at the code gate.
+
+Observed (each file run alone): data-quality-pack 19/19, data-quality-earlier-keys 6/6, messaging-seed 14/14, briefing-pack-seeds 16/16, f022-pack-seed 6/6, capture-pack 64/64, framework-pack-items 12/12, f022-store-budgets 12/12, navigation-catalogue 4/4, navigation-data-quality 4/4. type-check and lint pass. Not run: build, security scan, full suite and browser specs (the coordinator runs the gate suite).
+
+## Round 12 (verification failed after round 11) — needs a decision, nothing changed
+Observed, run alone: `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` fails 13 of 40 (access, access-change, accountability, admin, main, framework, migration, register, relationship, reports, role-lens keys, sys-008, writing-audit). The failure is F-031's PACK-DQ rows, not F-030's, and the guard treats only F-030 ids as allowed.
+Inferred (not proved): its copies in `tests/fixtures/base-keys/` were taken before F-031, so the merge made the regenerated keys differ from them by F-031's rows (for example `/accessExpectations/actionOutcomes[5363]` shifted). Round 11's feedback named three other files and said to change nothing else.
+Two ways to fix, and the choice is a person's (it changes what a guard compares, and fixtures may be a human-owned decision):
+- (a) re-take the fixtures from the base that holds F-031 (merge parent `66b8082d^2`); or
+- (b) let the guard set F-031's rows aside, as `tests/support/f031-earlier-keys.ts` does for the data-quality guard.
+Not F-030, load: the remaining failures in `.sdd-verify/verify.log` (local start, identity seed, generation-log, `generate-directory`, several `fr_0xx` cases at about 5000 ms) are `Test timed out` on a loaded host; not changed and not re-run. I did not re-run the full suite.

@@ -165,6 +165,10 @@ describe("t_seed_07 nothing else changes", () => {
   // F-031 (pack 2.32.0, DEC-F031-PACK-01) re-records four after diffing: sys-006 and sys-008 add its PACK-DQ records and the reports rows
   // made from them (tests/integration/data-quality-earlier-keys.test.ts compares every earlier row with the base's), and sys-001 and
   // sys-001-changes differ in the generation and review ids (GEN-035 and GEN-009-R25). Every other fingerprint and volume is unchanged.
+  // Merge of the base that holds F-031 into F-030 (pack 2.33.0, GEN-036, GEN-009-R26), pr feedback 10 ruling 3: re-recorded only what the
+  // merge changed. F-030 changed sys-006 and sys-008 (its briefing rows) and sys-001 and sys-001-changes (generation and review ids);
+  // F-031 changed sys-009 (its assistant question set) and V-UNVERIFIED-AT-T 17 to 19 (its unverified counts), and also sys-006 and
+  // sys-008 (its PACK-DQ rows and the reports rows made from them). Every other fingerprint and volume is unchanged.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {
