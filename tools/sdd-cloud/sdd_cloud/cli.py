@@ -46,7 +46,8 @@ from sdd_cloud.cloud_logs import LogsRefused, logs, read_with_gcloud
 from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix,
                               feature_branch, input_folder, local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
-from sdd_cloud.intake import INTAKE_PREFIX, INTENT_NAME, intent_problems, new_intake_id, pull_report
+from sdd_cloud.intake import (INTAKE_PREFIX, INTENT_NAME, folder_report, intent_problems, new_intake_id,
+                              prepare_folder, pull_report)
 from sdd_cloud.land import LandRefused, land
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import (break_lease, cancel_run, copy_missing_leases, give_back_to_laptop, hold,
@@ -221,41 +222,49 @@ def dispatch_now(repo: Path, config: CloudConfig, store, runner) -> str:
 
 
 def intake(repo: Path, intent: Path, config: CloudConfig, store, runner) -> str:
-    """Spec FR-64, FR-66: send an intent file to the cloud, where an intake run drafts the baseline,
-    features.yml, the DLG-001 change and a G0 pack (T125). The file is copied first, so what is
-    checked is what is sent. A file that fails the real-data check or the secret scan is refused
-    with every reason (intake.py). Returns a short report."""
+    """Spec FR-64, FR-66, FR-78 to FR-81: send an intent file, or an intake folder, to the cloud,
+    where an intake run drafts the baseline, features.yml, the DLG-001 change and a G0 pack (T125).
+    Everything is copied first, so what is checked is what is sent. Anything that fails a check is
+    refused with every reason, and nothing is sent (intake.py, intake_files.py). Returns a short report."""
     repo, intent = Path(repo), Path(intent)
-    if not intent.is_file():
-        raise CliRefusal(f"no intent file at {intent}.")
+    if not intent.exists():
+        raise CliRefusal(f"no intent file at {intent}, and no intake folder.")
     refuse_dirty_driver_inputs(repo, config)   # the job checks the drafted features.yml with the base's driver
     base_commit = run_git(repo, "rev-parse", config.base_branch)
     intake_id = new_intake_id()
     run_id, choice = new_run_id(intake_id), intake_choice(config)
     with tempfile.TemporaryDirectory() as folder:
-        sent = Path(folder) / INTENT_NAME
-        shutil.copyfile(intent, sent)
-        problems = intent_problems(sent, repo, base_commit)
+        sent, problems = files_to_send(repo, intent, Path(folder), base_commit)
         if problems:
             raise CliRefusal(f"{intent} is not sent:\n" + "\n".join(f"- {problem}" for problem in problems))
         upload_intake_inputs(repo, sent, intake_id, run_id, choice, config, store, base_commit)
+        sent_line = [folder_report(sent)] if intent.is_dir() else []
     lease = create_lease(store, intake_id, run_id, choice.stage_class, priority=0, started_by="owner")
     enqueue(store, lease.data)
     save_dispatch_settings(repo, config, store)   # an intake may be a new repository's first run
     keep_local_lease_copy(repo, intake_id, lease.data)
     lines = [f"{intake_id}: queued as run {run_id}. Its drafts come back with: sdd-cloud pull {intake_id}"]
-    return "\n".join(lines + [dispatch_now(repo, config, store, runner)])
+    return "\n".join(lines + sent_line + [dispatch_now(repo, config, store, runner)])
 
 
-def upload_intake_inputs(repo: Path, intent: Path, intake_id: str, run_id: str, choice, config: CloudConfig, store,
-                         base_commit: str) -> None:
-    """The intake run's inputs: the base branch as a bundle, the intent, and the manifest the job
-    checks them against (spec FR-13). The manifest has upload_run_inputs' fields; an intake has no
-    worktree, driver state or merges, so those are empty."""
+def files_to_send(repo: Path, intent: Path, staging: Path, base_commit: str) -> tuple[dict[str, Path], list[str]]:
+    """The intake's files by their names in the run's inputs, and every reason they may not be sent."""
+    if intent.is_dir():
+        return prepare_folder(intent, staging, repo, base_commit)
+    sent = staging / INTENT_NAME
+    shutil.copyfile(intent, sent)
+    return {INTENT_NAME: sent}, intent_problems(sent, repo, base_commit)
+
+
+def upload_intake_inputs(repo: Path, sent: dict[str, Path], intake_id: str, run_id: str, choice, config: CloudConfig,
+                         store, base_commit: str) -> None:
+    """The intake run's inputs: the base branch as a bundle, the intent (with an intake folder's other
+    files), and the manifest the job checks them against (spec FR-13). The manifest has
+    upload_run_inputs' fields; an intake has no worktree, driver state or merges, so those are empty."""
     with tempfile.TemporaryDirectory() as folder:
         bundle = Path(folder) / "repo.bundle"
         create_bundle(repo, bundle, [config.base_branch])
-        upload_with_manifest(store, input_folder(intake_id, run_id), {"repo.bundle": bundle, INTENT_NAME: intent}, {
+        upload_with_manifest(store, input_folder(intake_id, run_id), {"repo.bundle": bundle, **sent}, {
             "run_id": run_id, "feature": intake_id, "action": choice.action, "stage": choice.stage,
             "class": choice.stage_class, "base_branch": config.base_branch, "base_commit": base_commit,
             "feature_head": None, "tree_hash": None, "merge_refs": [], "merge_on_conflict": "stop",
@@ -731,8 +740,9 @@ def command_line() -> argparse.ArgumentParser:
                                   "resolves the conflict")
     run_command.add_argument("--priority", type=int, default=0,
                              help="0 to 999 (default 0); a higher priority starts first when slots are short")
-    commands.add_parser("intake", help="send an intent file to the cloud, where an intake run drafts the "
-                        "baseline, features.yml, the DLG-001 change and a G0 pack").add_argument("intent")
+    commands.add_parser("intake", help="send an intent file, or an intake folder with intent.md at its top, to the "
+                        "cloud, where an intake run drafts the baseline, features.yml, the DLG-001 change and a G0 "
+                        "pack").add_argument("intent")
     pull_command = commands.add_parser("pull", help="bring a finished stage back")
     pull_command.add_argument("feature_id", nargs="?")
     pull_command.add_argument("--nightly", action="store_true",

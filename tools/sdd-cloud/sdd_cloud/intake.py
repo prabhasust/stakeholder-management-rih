@@ -6,6 +6,9 @@ the base branch as a light `intake` run under a lease for I-<id>.
 - The real-data check is an attestation line the owner writes in the file (Q16: A, the owner,
   18 Dec 2026). PROPOSAL: the wording in ATTESTATION; a refusal prints it to copy.
 - The secret scan is gitleaks with the base commit's rules, as the job scans its outputs (redact.py).
+- An intake folder (phase 7, T152; FR-78 to FR-81) is walked and converted first (intake_files.py).
+  Its cover file, intent.md, holds the attestation for every file; the scan reads every text and
+  converted text; and an index lists every file. Everything goes up under intent/ beside intent.md.
 
 The job's half (T125), which the step job runs instead of a driver stage:
 1. a worktree on a new branch sdd/I-<id> from the base commit, with the intent in its drafts folder;
@@ -22,16 +25,22 @@ tells Claude to read it as data (A4). A person reads every draft at G0 before an
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
+import hashlib
+import json
 import secrets
 import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ElementTree
+import zipfile
 from pathlib import Path
 
 import yaml
 
+from sdd_cloud import intake_files
 from sdd_cloud.agent_context import load_sdd_governed
 from sdd_cloud.gitops import run_git
 from sdd_cloud.layout import feature_branch
@@ -43,6 +52,8 @@ ATTESTATION = ("Synthetic data only: this file names no real person, organisatio
                "record or secret.")
 INTAKE_PREFIX = "I-"
 INTENT_NAME = "intent.md"   # the intent's name in the run's inputs, whatever the owner called the file
+INTAKE_FILES = "intent"      # an intake folder's other files, under this name in the run's inputs (T152)
+INDEX_NAME = "index.json"    # the list of those files, with kind, hash, text, pictures and hidden content
 
 DRAFTS_ROOT = "drafts/intake"
 PROMPT = Path(__file__).resolve().parents[1] / "prompts" / "intake.md"
@@ -61,28 +72,105 @@ def new_intake_id(now: dt.datetime | None = None) -> str:
 
 def intent_problems(intent: Path, repo: Path, base_commit: str) -> list[str]:
     """Every reason the intent file may not leave the laptop (spec FR-66), or [] if it may."""
+    return attestation_problems(intent) + secret_findings(intent, repo, base_commit)
+
+
+def attestation_problems(intent: Path, covers: str = "it") -> list[str]:
+    """The real-data check (Q16: A): the owner's attestation line, in the intent file or in an intake
+    folder's cover file, where it covers every file in the folder."""
     try:
         text = Path(intent).read_text(encoding="utf-8")
     except UnicodeDecodeError:
-        return ["it is not UTF-8 text."]
-    problems = []
-    if ATTESTATION not in (line.strip() for line in text.splitlines()):
-        problems.append("it has no attestation line (Q16). Make sure it holds synthetic data only, then add "
-                        f"this line as it stands:\n  {ATTESTATION}")
-    return problems + secret_findings(intent, repo, base_commit)
+        return [f"{covers} is not UTF-8 text."]
+    if ATTESTATION in (line.strip() for line in text.splitlines()):
+        return []
+    return [f"{covers} has no attestation line (Q16). Make sure it holds synthetic data only, then add "
+            f"this line as it stands:\n  {ATTESTATION}"]
 
 
-def secret_findings(intent: Path, repo: Path, base_commit: str) -> list[str]:
-    """gitleaks over the file with the base commit's rules. Only the rule and line are reported:
-    the scan runs with --redact, and nothing here prints what it matched."""
+def secret_findings(sent: Path, repo: Path, base_commit: str) -> list[str]:
+    """gitleaks over the file, or over every file of a folder, with the base commit's rules. Only
+    the rule, the file and the line are reported: the scan runs with --redact, and nothing here
+    prints what it matched."""
     with tempfile.TemporaryDirectory() as folder:
         rules = scan_config(repo, base_commit, Path(folder))
         try:
-            found = gitleaks(["dir", str(intent)], rules, Path(folder), "intent.json")
+            found = gitleaks(["dir", str(sent)], rules, Path(folder), "intent.json")
         except ScanError as error:
             return [f"the secret scan could not run: {error}."]
-    return [f"the secret scan found {item['RuleID']} at line {item['StartLine']}. Take it out: a secret never "
-            "goes to the cloud." for item in found]
+    return [f"the secret scan found {item['RuleID']}{where_in(sent, item['File'])} at line {item['StartLine']}. "
+            "Take it out: a secret never goes to the cloud." for item in found]
+
+
+def where_in(sent: Path, found_in: str) -> str:
+    """" in <file>", named as in the owner's folder, when a folder was scanned; "" for one file."""
+    if not Path(sent).is_dir():
+        return ""
+    name = Path(found_in).resolve().relative_to(Path(sent).resolve()).as_posix()
+    return f" in {name.removeprefix(INTAKE_FILES + '/')}"
+
+
+# An intake folder (phase 7, P12; spec FR-78 to FR-81; tasks T152) -----------------------------------
+
+def prepare_folder(folder: Path, staging: Path, repo: Path, base_commit: str) -> tuple[dict[str, Path], list[str]]:
+    """The files to send for an intake folder, by their names in the run's inputs, and every reason
+    it may not leave the laptop. Nothing may be sent unless the reasons are []. The cover goes up as
+    intent.md, as a single intent file does; every other file, each document's text, the pictures
+    copied out of documents and the index go up under intent/ (FR-81)."""
+    walked = intake_files.walk(folder)
+    problems = [f"{refusal.name}: {refusal.reason}" for refusal in walked.refused]
+    if not any(file.name == INTENT_NAME for file in walked.files):
+        problems.append(f"it has no {INTENT_NAME} at its top. That cover file holds the attestation line, which "
+                        "covers every file in the folder, and says what the other files are.")
+    if problems:
+        return {}, problems
+    sent, entries = {}, []
+    for file in walked.files:
+        entry, files, problem = prepare_file(file, staging)
+        sent.update(files)
+        entries.append(entry)
+        problems += [problem] if problem else []
+    index = staging / INTAKE_FILES / INDEX_NAME
+    index.write_text(json.dumps({"cover": INTENT_NAME, "files": entries, "left_out": walked.left_out}, indent=2))
+    sent[f"{INTAKE_FILES}/{INDEX_NAME}"] = index
+    problems += attestation_problems(staging / INTENT_NAME, covers=INTENT_NAME)
+    return sent, problems + secret_findings(staging, repo, base_commit)
+
+
+def prepare_file(file: intake_files.IntakeFile, staging: Path) -> tuple[dict, dict[str, Path], str | None]:
+    """One file of the folder: its index entry, the files it sends, and why it may not be sent."""
+    name_sent = INTENT_NAME if file.name == INTENT_NAME else f"{INTAKE_FILES}/{file.name}"
+    copy = staging / name_sent
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(file.path, copy)
+    entry = {"name": file.name, "kind": file.kind, "size": file.size,
+             "sha256": hashlib.sha256(copy.read_bytes()).hexdigest(),
+             "text": None if file.kind == "picture" else file.name, "pictures": [], "hidden": [], "notes": []}
+    files = {name_sent: copy}
+    if file.kind not in intake_files.DOCUMENT_KINDS:
+        return entry, files, None
+    try:
+        converted = intake_files.convert(file, staging / INTAKE_FILES, converter=intake_files.run_converter)
+    except (intake_files.ConversionError, ElementTree.ParseError, zipfile.BadZipFile) as error:
+        return entry, files, f"{file.name}: {error}"
+    entry.update(text=f"{file.name}.md", pictures=converted.pictures, notes=converted.notes,
+                 hidden=[dataclasses.asdict(item) for item in converted.hidden])
+    files[f"{INTAKE_FILES}/{file.name}.md"] = converted.text
+    files.update({f"{INTAKE_FILES}/{picture}": staging / INTAKE_FILES / picture for picture in converted.pictures})
+    return entry, files, None
+
+
+def folder_report(sent: dict[str, Path]) -> str:
+    """One line on what an intake folder sent, from its index."""
+    index = json.loads(sent[f"{INTAKE_FILES}/{INDEX_NAME}"].read_text())
+    documents = sum(1 for entry in index["files"] if entry["text"] and entry["text"] != entry["name"])
+    hidden = sum(len(entry["hidden"]) for entry in index["files"])
+    return (f"Sent {len(index['files'])} files: {plural(documents, 'document')} turned into text, "
+            f"{plural(hidden, 'hidden item')} listed, {len(index['left_out'])} left out.")
+
+
+def plural(count: int, noun: str) -> str:
+    return f"{count} {noun}" + ("" if count == 1 else "s")
 
 
 # The job's half (T125) -----------------------------------------------------------------------------
