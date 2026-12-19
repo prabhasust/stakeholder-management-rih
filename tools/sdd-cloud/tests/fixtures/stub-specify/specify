@@ -56,15 +56,21 @@ NEXT = {"gate-spec": ("plan.md", "gate-plan"), "gate-plan": ("tasks.md", "gate-t
         "gate-tasks": ("notes.md", "gate-convergence"),
         # The second build round, then the pr gate (tasks T128).
         "gate-convergence": ("review.md", "gate-pr")}
-# Workflows with one gate before their last step: the files each writes, and its gate.
+# Workflows with one gate before their last step: the files each writes, its gate, and the gates
+# it passes as manual. The wave's replanning is always the owner's (workflows/sdd-wave-replan.yml
+# passes --manual "replan"); a feature's replanning is not (sdd-replan.yml passes --manual "").
 ONE_GATE_WORKFLOWS = {
     "sdd-constitution.yml": ({".specify/memory/constitution.md": "# Probe constitution\n\nSynthetic content.\n",
-                              "docs/roadmap.md": "# Probe roadmap\n\nSynthetic content.\n"}, "gate-constitution"),
-    "sdd-replan.yml": ({"docs/roadmap.md": "# Probe roadmap, replanned\n\nSynthetic content.\n"}, "gate-replan"),
+                              "docs/roadmap.md": "# Probe roadmap\n\nSynthetic content.\n"}, "gate-constitution",
+                             MANUAL_GATES),
+    "sdd-replan.yml": ({"docs/roadmap.md": "# Probe roadmap, replanned\n\nSynthetic content.\n"}, "gate-replan",
+                       MANUAL_GATES),
+    "sdd-wave-replan.yml": ({"docs/roadmap.md": "# Probe roadmap, replanned for the next wave\n\nSynthetic content.\n"},
+                            "gate-replan", "replan"),
 }
 # The gates after which the workflow's only step left is `finish` (workflows/sdd-feature-governed.yml
 # ends gate-pr, finish).
-LAST_GATES = {gate for _, gate in ONE_GATE_WORKFLOWS.values()} | {"gate-pr"}
+LAST_GATES = {gate for _, gate, _ in ONE_GATE_WORKFLOWS.values()} | {"gate-pr"}
 # Files a stage writes besides its artifact: the tasks stage's task and analysis report, and the
 # build round's ticked task (tasks T133).
 ALSO_WRITES = {
@@ -131,22 +137,22 @@ def run_agent_command():
         log.write(f"exit {done.returncode}\n{done.stdout}{done.stderr}")
 
 
-def write_gate_pack(step):
+def write_gate_pack(step, manual=MANUAL_GATES):
     """The driver's `gate` for this step. True when it passed the gate, so the run carries on."""
     driver = os.environ.get("SDD_STUB_DRIVER")
     if not driver:
         return False
     return subprocess.run([sys.executable, driver, "gate", os.environ["SDD_FEATURE_ID"], step[len("gate-"):],
-                           "--manual", MANUAL_GATES], check=False).returncode == 0
+                           "--manual", manual], check=False).returncode == 0
 
 
-def start_one_gate(files, gate):
+def start_one_gate(files, gate, manual):
     """A workflow of ONE_GATE_WORKFLOWS: its files, then its gate."""
     for name, text in files.items():
         Path(name).parent.mkdir(parents=True, exist_ok=True)
         Path(name).write_text(text)
     write_run_state(gate)
-    if write_gate_pack(gate):   # the driver's own policy approved it: the workflow ends
+    if write_gate_pack(gate, manual):   # the driver's own policy approved it: the workflow ends
         finish_run()
 
 

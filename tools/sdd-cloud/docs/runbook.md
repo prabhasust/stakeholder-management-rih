@@ -515,7 +515,13 @@ sdd-cloud land C-0
 sdd-cloud land R-F-NNN
 ```
 
-**Known (19 Dec 2026, an open question for the owner):** landing the last replanning run of a wave also starts that wave's replanning (R-W<n>) on the laptop, which runs Claude there. `sdd advance` does this today, and DR1 deferred only feature replanning. Moving it to the cloud would take a second driver change.
+**A wave's replanning (R-W<n>):** landing the last replanning run of a wave closes the wave's last feature. With driver change DR2 applied ([proposal](proposals/defer-wave-replan.md); the owner's OK, 19 Dec 2026), `land` records the wave's replanning as ready, and the next starter pass sends it to the cloud. Its gate is always yours: the wave workflow marks it manual, and DLG-001 never delegates it. When it waits:
+```
+sdd-cloud decide R-W<n> approve replan
+```
+Then, when it has finished, `sdd-cloud pull R-W<n>` and `sdd-cloud land R-W<n>`. Landing it closes the wave.
+
+**Until DR2 is applied,** landing a wave's last replanning run starts R-W<n> on the laptop, which runs Claude there.
 
 **Check:**
 - The newest commit on `<remote>/<base>` is the merge.
