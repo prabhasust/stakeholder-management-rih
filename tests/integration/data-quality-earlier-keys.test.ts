@@ -42,7 +42,7 @@ const REGENERATED_KEYS = new Set([
   "migration-answer-key.json", "activity-answer-key.json",
 ]);
 
-/** F-030 (one-click briefing pack, pack 2.33.0): the seed file F-030 changes on top of the base, besides the version. Set aside by name. */
+/** F-030 (one-click briefing pack, pack 2.34.0): the seed file F-030 changes on top of the base, besides the version. Set aside by name. */
 const F030_SEEDS = new Set(["sys-021.json"]);
 
 /** F-030: the answer keys that do not exist at the base commit because F-030 adds them. Named, so a git error is never swallowed. */

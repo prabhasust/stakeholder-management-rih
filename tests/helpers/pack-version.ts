@@ -10,7 +10,7 @@
  * F-022 (T023, DEC-F022-02): F-015's 2.30.0 is on this base, so F-022 takes the next free minor, 2.31.0. Re-check it against the
  * other branches when the base is merged.
  */
-export const BASE_PACK_VERSION = "2.32.0";
+export const BASE_PACK_VERSION = "2.33.0";
 // F-031 (FR-027, DEC-F031-10): the base held 2.31.0 (F-022 took it), so F-031 took the next free minor, 2.32.0
 // (sdd-cloud merge-step renumber, 18 Dec 2026).
 // F-030 (T011, FR-029): the base now holds 2.32.0 (F-031 took it), so F-030 takes the next free minor, 2.33.0

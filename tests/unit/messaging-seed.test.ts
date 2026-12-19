@@ -160,12 +160,12 @@ describe("t_seed_07 nothing else changes", () => {
   // the placeholder positions (tests/support/f022-earlier-rows.ts), sys-008 follows sys-006, sys-009 adds AQ-F022-01 to -08,
   // Pr feedback 5 ruling 5: the sys-006, sys-008 and sys-009 fingerprints were re-recorded again, because F-022 gave its own
   // INT-L interactions different attendees (message-library-plan.json) so no earlier person's priority moves; only F-022's rows moved.
-  // F-030 (pack 2.33.0) re-records sys-006 and sys-008 only: they gain F-030's briefing rows (data/synthetic/briefing-items.ts).
+  // F-030 (pack 2.34.0) re-records sys-006 and sys-008 only: they gain F-030's briefing rows (data/synthetic/briefing-items.ts).
   // and sys-001 and sys-001-changes differ in the pack version and the generation and review ids (GEN-034 and GEN-009-R24).
   // F-031 (pack 2.32.0, DEC-F031-PACK-01) re-records four after diffing: sys-006 and sys-008 add its PACK-DQ records and the reports rows
   // made from them (tests/integration/data-quality-earlier-keys.test.ts compares every earlier row with the base's), and sys-001 and
   // sys-001-changes differ in the generation and review ids (GEN-035 and GEN-009-R25). Every other fingerprint and volume is unchanged.
-  // Merge of the base that holds F-031 into F-030 (pack 2.33.0, GEN-036, GEN-009-R26), pr feedback 10 ruling 3: re-recorded only what the
+  // Merge of the base that holds F-031 into F-030 (pack 2.34.0, GEN-036, GEN-009-R26), pr feedback 10 ruling 3: re-recorded only what the
   // merge changed. F-030 changed sys-006 and sys-008 (its briefing rows) and sys-001 and sys-001-changes (generation and review ids);
   // F-031 changed sys-009 (its assistant question set) and V-UNVERIFIED-AT-T 17 to 19 (its unverified counts), and also sys-006 and
   // sys-008 (its PACK-DQ rows and the reports rows made from them). Every other fingerprint and volume is unchanged.
