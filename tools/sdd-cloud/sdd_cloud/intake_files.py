@@ -13,12 +13,17 @@ start pack still accounts for every file (SC-16).
 from __future__ import annotations
 
 import os
+import re
+import xml.etree.ElementTree as ElementTree
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
 MAX_FILE_BYTES = 25 * 1024 * 1024    # Q24 (the owner, 19 Dec 2026: "Approve with proposals")
 MAX_TOTAL_BYTES = 200 * 1024 * 1024  # Q24
+# PROPOSAL (plan 20.5): an Office file of 25 MB may unpack to ten times that, as a large workbook does;
+# a package built to flood the laptop unpacks to thousands of times its size, and is refused unread.
+MAX_UNPACKED_BYTES = 10 * MAX_FILE_BYTES
 MEGABYTE = 1024 * 1024
 FOLDER = "(the folder)"   # the name a refusal of the whole folder is listed under
 
@@ -173,6 +178,9 @@ def office_kind(path: Path, suffix: str, found: str | None) -> tuple[str | None,
         return None, f"its contents are not a {OFFICE_NAMES[expected]} file"
     with zipfile.ZipFile(path) as package:
         names = set(package.namelist())
+        unpacked = sum(info.file_size for info in package.infolist())
+    if unpacked > MAX_UNPACKED_BYTES:
+        return None, f"it unpacks to more than {MAX_UNPACKED_BYTES // MEGABYTE} MB: save it again, or split it"
     if any(name.endswith("vbaProject.bin") for name in names):
         return None, f"it holds macros, as {MACROS}"
     actual = next((kind for part, kind in OFFICE_MAIN_PARTS.items() if part in names), None)
@@ -216,3 +224,129 @@ def utf8_text(path: Path) -> str | None:
     except UnicodeDecodeError:
         return None
     return None if "\x00" in text else text
+
+
+# --- Hidden content (FR-80; tasks T150) ---------------------------------------------------------
+# Read from the package's own XML with the standard library. Python's XML parser does not fetch
+# external entities, and its expat refuses entity floods; the package's unpacked size is checked
+# first (MAX_UNPACKED_BYTES), so a part cannot flood the laptop's memory.
+
+WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+PRESENTATION = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+DRAWING = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+SHEET = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+THREADED = "{http://schemas.microsoft.com/office/spreadsheetml/2018/threadedcomments}"
+RELATIONSHIP_ID = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+PACKAGE_RELATIONSHIP = "{http://schemas.openxmlformats.org/package/2006/relationships}Relationship"
+OFF = ("0", "false", "off")
+ON = ("1", "true", "on")
+
+
+@dataclass(frozen=True)
+class HiddenItem:
+    what: str        # e.g. "hidden sheet", "speaker notes", "tracked deletion"
+    where: str       # e.g. "slide 2", "Plan, row 5", "the document"
+    text: str = ""   # its words, when it has any
+
+
+def hidden_content(path: Path, kind: str) -> list[HiddenItem]:
+    """What a reader of the Office file would not see on the page (FR-80), in document order."""
+    with zipfile.ZipFile(path) as package:
+        parts = {name: package.read(name) for name in package.namelist() if name.endswith((".xml", ".rels"))}
+    readers = {"word": word_hidden, "powerpoint": powerpoint_hidden, "excel": excel_hidden}
+    return readers[kind](parts)
+
+
+def parse(data: bytes | None):
+    return None if data is None else ElementTree.fromstring(data)
+
+
+def words(element, tag: str) -> str:
+    return " ".join(piece.text.strip() for piece in element.iter(tag) if piece.text and piece.text.strip())
+
+
+def part_number(name: str) -> int:
+    digits = re.search(r"(\d+)\.xml$", name)
+    return int(digits[1]) if digits else 0
+
+
+def word_hidden(parts: dict[str, bytes]) -> list[HiddenItem]:
+    items = []
+    document = parse(parts.get("word/document.xml"))
+    if document is not None:
+        for run in document.iter(f"{WORD}r"):
+            vanish = run.find(f"{WORD}rPr/{WORD}vanish")
+            if vanish is not None and vanish.get(f"{WORD}val", "1") not in OFF:
+                items.append(HiddenItem("hidden text", "the document", words(run, f"{WORD}t")))
+        items += [HiddenItem("tracked insertion", "the document", words(change, f"{WORD}t"))
+                  for change in document.iter(f"{WORD}ins")]
+        items += [HiddenItem("tracked deletion", "the document", words(change, f"{WORD}delText"))
+                  for change in document.iter(f"{WORD}del")]
+    comments = parse(parts.get("word/comments.xml"))
+    if comments is not None:
+        items += [HiddenItem("comment", "the comments", words(comment, f"{WORD}t"))
+                  for comment in comments.iter(f"{WORD}comment")]
+    return items
+
+
+def powerpoint_hidden(parts: dict[str, bytes]) -> list[HiddenItem]:
+    items = []
+    for name in sorted(parts, key=lambda part: (part.rsplit("/", 1)[0], part_number(part))):
+        number = part_number(name)
+        if re.fullmatch(r"ppt/slides/slide\d+\.xml", name):
+            slide = parse(parts[name])
+            if slide.get("show") in OFF:
+                items.append(HiddenItem("hidden slide", f"slide {number}", words(slide, f"{DRAWING}t")))
+        elif re.fullmatch(r"ppt/notesSlides/notesSlide\d+\.xml", name):
+            notes = words(parse(parts[name]), f"{DRAWING}t")
+            if notes:
+                items.append(HiddenItem("speaker notes", f"notes page {number}", notes))
+        elif re.fullmatch(r"ppt/comments/comment\d+\.xml", name):
+            items += [HiddenItem("comment", f"comment list {number}", words(comment, f"{PRESENTATION}text"))
+                      for comment in parse(parts[name]).iter(f"{PRESENTATION}cm")]
+        elif re.fullmatch(r"ppt/comments/modernComment\w*\.xml", name):
+            items.append(HiddenItem("comment", name.rsplit("/", 1)[1], words(parse(parts[name]), f"{DRAWING}t")))
+    return items
+
+
+def excel_hidden(parts: dict[str, bytes]) -> list[HiddenItem]:
+    items = []
+    workbook = parse(parts.get("xl/workbook.xml"))
+    targets = sheet_parts(parts)
+    for sheet in ([] if workbook is None else workbook.iter(f"{SHEET}sheet")):
+        name, state = sheet.get("name", ""), sheet.get("state", "visible")
+        if state == "hidden":
+            items.append(HiddenItem("hidden sheet", name))
+        elif state == "veryHidden":
+            items.append(HiddenItem("hidden sheet", name, "very hidden: only a macro or an editor shows it"))
+        items += hidden_rows_and_columns(name, parse(parts.get(targets.get(sheet.get(RELATIONSHIP_ID), ""))))
+    for part in sorted(parts, key=part_number):
+        if re.fullmatch(r"xl/comments\d+\.xml", part):
+            items += [HiddenItem("comment", f"comment list {part_number(part)}", words(comment, f"{SHEET}t"))
+                      for comment in parse(parts[part]).iter(f"{SHEET}comment")]
+        elif re.fullmatch(r"xl/threadedComments/threadedComment\d+\.xml", part):
+            items += [HiddenItem("comment", f"comment thread {part_number(part)}", words(comment, f"{THREADED}text"))
+                      for comment in parse(parts[part]).iter(f"{THREADED}threadedComment")]
+    return items
+
+
+def sheet_parts(parts: dict[str, bytes]) -> dict[str, str]:
+    """The workbook's relationship ids, each to its part's name inside the package."""
+    relationships = parse(parts.get("xl/_rels/workbook.xml.rels"))
+    if relationships is None:
+        return {}
+    found = {}
+    for relationship in relationships.iter(PACKAGE_RELATIONSHIP):
+        target = relationship.get("Target", "")
+        found[relationship.get("Id")] = target.lstrip("/") if target.startswith("/") else f"xl/{target}"
+    return found
+
+
+def hidden_rows_and_columns(sheet: str, worksheet) -> list[HiddenItem]:
+    if worksheet is None:
+        return []
+    items = [HiddenItem("hidden row", f"{sheet}, row {row.get('r')}")
+             for row in worksheet.iter(f"{SHEET}row") if row.get("hidden") in ON]
+    items += [HiddenItem("hidden columns", f"{sheet}, columns {column.get('min')} to {column.get('max')}")
+              for column in worksheet.iter(f"{SHEET}col") if column.get("hidden") in ON]
+    return items
