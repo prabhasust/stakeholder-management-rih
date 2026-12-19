@@ -149,7 +149,8 @@ export function createTeamsFaultFixtures(notifications: readonly MockSeedItem[])
 /** The records of the SYS-003 seed: the notifications, the CON-04 plants routed here, and the two fixtures. */
 export function deriveTeamsSeedRecords(allItems: readonly PackItem[]): MockSeedItem[] {
   const notifications = deriveTeamsNotifications(allItems);
-  const plants = deriveTeamsPlants(allItems.filter((item) => item.seedTargets.includes(TEAMS_TARGET)));
+  // Only F-032's own plant is seeded: the earlier PLANT-ACCESS-007 is a mock-persona item the Teams seed profile refuses (FR-035).
+  const plants = deriveTeamsPlants(allItems.filter((item) => item.seedTargets.includes(TEAMS_TARGET) && item.plant?.plantId.startsWith("ACCESS-F032")));
   return [...notifications, ...plants, ...createTeamsFaultFixtures(notifications)];
 }
 

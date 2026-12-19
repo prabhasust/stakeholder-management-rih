@@ -129,7 +129,7 @@ export function placePlants(input: PlaceInput): PlacedPlants {
       fault,
     }))),
   };
-  return { items: [...items, ...accessPlants.items, ...filterPlants.items], plants, flags };
+  return { items: [...items, ...accessPlants.items, ...filterPlants.items, ...accessPlants.laterItems], plants, flags };
 }
 
 function appendToBody(item: PackItem, text: string): void {
@@ -196,8 +196,9 @@ function placeHardCases(items: PackItem[], phrases: PhraseBanks, eachKind: numbe
 }
 
 /** Access plants are visible to the test persona only; the read-only persona must not see them (IT-109). */
-function createAccessPlants(input: PlaceInput): { items: PackItem[]; entries: PlantsFile["accessPlants"] } {
+function createAccessPlants(input: PlaceInput): { items: PackItem[]; entries: PlantsFile["accessPlants"]; laterItems: PackItem[] } {
   const items: PackItem[] = [];
+  const laterItems: PackItem[] = [];
   const entries: PlantsFile["accessPlants"] = [];
   for (const [connector, count] of Object.entries(input.plan.accessPlantSpread as Record<string, number>)) {
     for (let index = 0; index < count; index += 1) {
@@ -208,13 +209,6 @@ function createAccessPlants(input: PlaceInput): { items: PackItem[]; entries: Pl
       if (migrationPlant) {
         items.push(migrationPlant.item);
         entries.push({ plantId, itemId: migrationPlant.item.itemId, targetConId: connector, visibleTo: migrationPlant.visibleTo, hiddenFrom: migrationPlant.hiddenFrom });
-        continue;
-      }
-      // F-032 (FR-035): the Teams plant is General and names two seeded hub users, one who may see it and one who may not.
-      if (input.seededUsers && connector === "CON-04") {
-        const teamsPlant = teamsAccessPlant(plantId, input.seededUsers, systemOfConnector(input.routing, connector));
-        items.push(teamsPlant.item);
-        entries.push({ plantId, itemId: teamsPlant.item.itemId, targetConId: connector, visibleTo: teamsPlant.visibleTo, hiddenFrom: teamsPlant.hiddenFrom });
         continue;
       }
       const { kind, contentType } = PLANT_KIND_FOR_CONNECTOR[connector];
@@ -239,7 +233,14 @@ function createAccessPlants(input: PlaceInput): { items: PackItem[]; entries: Pl
       entries.push({ plantId, itemId: `PLANT-${plantId}`, targetConId: connector, visibleTo: "MOCK-TEST-PERSONA", hiddenFrom: "MOCK-READONLY-PERSONA" });
     }
   }
-  return { items, entries };
+  // F-032 (FR-035): the Teams plant is General and names two seeded hub users, one who may see it and one who may not. It is a
+  // new item with its own id, added after the earlier plants, so PLANT-ACCESS-007 (CON-04) stays exactly as the base holds it.
+  if (input.seededUsers) {
+    const teamsPlant = teamsAccessPlant("ACCESS-F032-001", input.seededUsers, systemOfConnector(input.routing, "CON-04"));
+    laterItems.push(teamsPlant.item);
+    entries.push({ plantId: "ACCESS-F032-001", itemId: teamsPlant.item.itemId, targetConId: "CON-04", visibleTo: teamsPlant.visibleTo, hiddenFrom: teamsPlant.hiddenFrom });
+  }
+  return { items, entries, laterItems };
 }
 
 /** Filter plants sit in the wider backends: a restricted record or an opinion field (SYN-CHK-17). */

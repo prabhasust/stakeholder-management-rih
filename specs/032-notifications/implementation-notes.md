@@ -462,3 +462,37 @@ Carrier for find, correct and export (above); pictures to be retaken; gitleaks a
 - **Open, not changed: `tests/integration/document-pack.test.ts` syn_chk_02.** The digest of the 2,071 earlier items differs; an earlier item changed (likely `PLANT-ACCESS-007`, replaced by F-032 T022). Naming it in the test and re-recording `EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_F033_AND_F022` is a change to an earlier feature's check, so left for a person (I could not run a script to confirm which item changed).
 - Still open as before: `f022-store-budgets` (OI-F032-BUDGETS).
 - Passing alone this round: f009-pack, design-screen-list, access-model-layering, activity-pack, records-mock-description, teams-plants.
+
+## Round of 2026-12-19 (pr feedback 4): partial
+
+**How to read this change.** The CON-04 plant is split in two: the base's `PLANT-ACCESS-007` is back as the base builds it, and F-032's plant is a new item `PLANT-ACCESS-F032-001` (plant id `ACCESS-F032-001`), added after the earlier plants in `data/synthetic/test-plants.ts`. The Teams seed takes only that new plant (`data/synthetic/teams-items.ts`). The pack was regenerated (`npm run generate`).
+
+- Item 1 (OI-F032-PLANT-ACCESS): done in code. **Observed:** `teams-seed`, `access-plants` pass after the change. **Still failing, Observed:** `document-pack` syn_chk_02 (digest `44453659a4c0…` against the recorded `8d3603a315fa…`). I could not find which earlier item still differs: running a comparison script against the base pack was refused by the session's permissions. The digest was not re-recorded. Next step for a person: compare `data/synthetic/generated/pack.json` with the base's, item by item, for the first 2,071 items.
+- Item 1 side effects: `tests/unit/test-plants.test.ts` expects 20 access plants and now finds 21 (the new plant); `document-pack` syn_chk_11 (reconcile, `V-ORGANISATIONS`) fails with `expected 1 to be +0`. Neither was changed; both need the owner to say whether F-032 may add an access plant (count 21).
+- Item 2 (OI-F032-BUDGETS): **not worked this round.** No budget raised, no contract changed. The counts recorded in the round before this one stand.
+- Item 3: `reviewRecordId` was already `GEN-009-R26` in the tree; `npm run generate` changed no file under `data/synthetic/config/`. `f009-pack` was not re-run alone this round.
+- Item 4: comments in `packages/access-model/kind-classes.ts` and `tests/unit/access-vocabulary.test.ts` now say the data class of both tables is general-personal. **Reviewer note:** `KindClass` has no `general-personal` value (five values only), so the access kind stays `business`; adding a value is an access-model change that needs a change request. The reviewer decides.
+- Items 5 to 8: the offline suites were not run. T084, T085, T111 and T121 stay unticked. No `test-results/` file touched.
+- Not run: build, lint, type check, and the other suites the feedback names. Nothing committed.
+
+## Round of 2026-12-19 (pr feedback 4, second pass): partial
+
+**How to read this change.** The new Teams plant `PLANT-ACCESS-F032-001` now sits in the pack after every earlier feature's items and before F-031's PACK-DQ rows, so no earlier item moves (`data/synthetic/generate-pack.ts`, `movedToEnd`). `PLANT-ACCESS-007` is back in the SYS-003 seed as the base holds it (`teamsSeedRecordsOf` in `data/synthetic/derive-seeds.ts`); the Teams answer key covers F-032's records only. Tests that named the old plant were moved to the new id.
+
+- Item 1 (OI-F032-PLANT-ACCESS): **Observed** `document-pack` syn_chk_02 passes unchanged; the digest was not re-recorded. The first pass failed because the plant was placed among the earlier items (it came before the AUDIT items); placing it later fixed that. The writing audit lists the plant under WVR-002 (`fr_030` passes).
+- **Still failing, Observed (needs the owner):** the baseline fixes access plants at exactly 20 (`P-ACCESS-PLANTS`, SDS 9.6, `local-required-values.json`). A new plant makes 21, so `document-pack` syn_chk_11 and `tests/unit/test-plants.test.ts` ("20 access plants") fail. ASSUMPTION (most restrictive): no baseline target or earlier test was changed. Options: (a) owner allows 21 and changes both values; (b) the plant is held outside `accessPlants`, which changes the plants file schema (F-048) and needs a change request.
+- Item 2 (OI-F032-BUDGETS): no budget raised, no contract changed. **Observed:** `tests/integration/f022-store-budgets.test.ts` passes when run alone this round.
+- Item 3: `reviewRecordId` is `GEN-009-R26`; `npm run generate` ran. `f009-pack` passes alone (Observed).
+- Item 4: comments say general-personal; `KindClass` has no such value, so the access kind stays `business` (change request needed to add one).
+- Re-recorded after diffing: `tests/fixtures/messaging-seed/seeds-before.json` sys-003 (record 007 back, plus F-032's plant). `data-quality-earlier-keys` names the new plant id.
+- **Observed passing alone:** document-pack (all but syn_chk_11), f009-pack, f022-store-budgets, data-quality-earlier-keys, data-quality-pack, messaging-seed, record-store-contract-file, records-mock-description, records-mock-rules, teams-seed, teams-plants. `npm run build`, `lint` and `type-check` exit 0.
+- Not run: the *-offline suites (item 5), the browser smoke set, `npm run scan` (gitleaks and the dependency scan are the coordinator's and owner's). T084, T085, T111, T121 stay unticked. Nothing committed (implement guardrails say do not commit; the coordinator commits by cause). `test-results/` untouched.
+
+## Round of 2026-12-19 (fix-failures, one attempt): stopped, needs a decision
+
+Changed no code. **Observed** (re-run of the failing files alone): the failures that remain come from the one open choice about the new Teams plant `PLANT-ACCESS-F032-001`, not from separate faults.
+- `tests/unit/test-plants.test.ts`: expects 20 access plants, finds 21 (baseline fixes 20: `P-ACCESS-PLANTS`, SDS 9.6).
+- `tests/contract/teams-answer-key.test.ts`: the key covers F-032's records only (13), while the SYS-003 seed holds 14 records, `PLANT-ACCESS-007` among them, so the count and the "names backend SYS-003" check fail.
+- `tests/unit/access-plants.test.ts`: `f015-role-lens-rows` says `PLANT-ACCESS-F032-001` "follows the role lens items"; the plant sits where F-031's rows are expected to end the pack.
+- `tests/unit/generation-log.test.ts`: timeouts at 5000 ms (build under load); not a logic failure, not re-run alone to a pass.
+The first three need the owner to choose between (a) allowing 21 access plants and updating the baseline value and tests, or (b) holding the plant outside `accessPlants` (plants-file schema change, F-048, change request). I did not pick one. The full-run failures in `.sdd-verify/verify.log` (record-store, local-start, capture-observability and others) were not diagnosed one by one; many are likely load timeouts in a single full run (the re-run was `Killed`).

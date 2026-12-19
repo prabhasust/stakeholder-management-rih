@@ -1,6 +1,6 @@
 // F-032 T035, off expected-red at T107 (T-MCK-09; FR-034, FR-041, SIM-MCK-16; Story 8 scenario 9): the CON-04 access plant through a full run.
 //
-// The plant (PLANT-ACCESS-007) names a seeded user who may see it and one who may not. The plant's item is a Teams seed item, not a
+// The plant (PLANT-ACCESS-F032-001) names a seeded user who may see it and one who may not. The plant's item is a Teams seed item, not a
 // record in the store, so a notification cannot be raised about it. ASSUMPTION (for the owner at G5): the run is made with a commitment
 // that the permitted user owns and the other user may not open. That is the same two users and the same question, asked of the one
 // kind of record the job raises a reminder for: does anything of the plant, or of that record, reach Teams, and does the in-hub entry

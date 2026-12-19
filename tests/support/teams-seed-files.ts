@@ -59,10 +59,13 @@ export function seededHubUserIds(): Set<string> {
   return new Set(file.seededHubUsers.map((user) => user.hubUserId));
 }
 
-/** The CON-04 plants the pack holds, read from plants.json (1 today). */
+/**
+ * The CON-04 plants F-032 added, read from plants.json (1 today: ACCESS-F032-001). The earlier CON-04 plant (ACCESS-007) is as the base
+ * holds it and is not a Teams seed item, so it is not asked here.
+ */
 export function con04Plants(): Array<{ plantId: string; itemId: string; visibleTo: string; hiddenFrom: string }> {
   const plants = readJson<{ accessPlants: Array<{ plantId: string; itemId: string; targetConId: string; visibleTo: string; hiddenFrom: string }> }>("data/synthetic/generated/plants.json");
-  return plants.accessPlants.filter((plant) => plant.targetConId === "CON-04");
+  return plants.accessPlants.filter((plant) => plant.targetConId === "CON-04" && plant.plantId.startsWith("ACCESS-F032-"));
 }
 
 /**

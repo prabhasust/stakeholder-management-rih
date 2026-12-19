@@ -299,6 +299,7 @@ const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) 
 const sha256Of = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
 // The invented-name list the directory draws from; F-013 builds its maximum-length organisation name from it.
+const F032_PLANT_ITEM_ID = "PLANT-ACCESS-F032-001";
 const INVENTED_NAMES_PATH = "data/synthetic/config/invented-names.json";
 
 /** Builds the whole Local pack in memory. Writes nothing. */
@@ -701,7 +702,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
     // F-034's administration items go after F-035's activity items (F-020, F-033 and F-035 merged first), and F-015's role
     // lens items go last of all (F-034 merged first).
-    items: [...itemsBeforeDataQuality, ...dataQualityItems],
+    // F-032's Teams access plant is a new item. It goes after every earlier feature's items and before F-031's PACK-DQ rows, which stay
+    // last of all, so no earlier item moves (pr feedback 4, ruling 1).
+    items: [...movedToEnd(itemsBeforeDataQuality, F032_PLANT_ITEM_ID), ...dataQualityItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
@@ -998,7 +1001,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     entries: [{ step: "teams-seed", order: 1, sha256: hashCanonicalJson(teamsSeed.records) }],
   };
   // F-032 (FR-039, SYN-KEY-06): the Teams answer key, from the Teams seed and the CON-04 plants. Test material only.
-  const teamsKey = createTeamsAnswerKey(pack.packVersion, teamsSeed.records, plants.accessPlants.filter((plant) => plant.targetConId === "CON-04"));
+  // The earlier PLANT-ACCESS-007 is in the seed as the base held it and has no key entry here: the key is F-032's own records.
+  const teamsOwnRecords = teamsSeed.records.filter((record) => record.itemId !== "PLANT-ACCESS-007");
+  const teamsKey = createTeamsAnswerKey(pack.packVersion, teamsOwnRecords, plants.accessPlants.filter((plant) => plant.targetConId === "CON-04"));
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
@@ -1040,6 +1045,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...roleLensInventedTextItemIds(roleLensLayout),
       // F-031: the coding agent wrote the four position titles and the interaction subjects of the plan under WVR-002 (every new row is its step's).
       ...dataQualityItems.map((item) => item.itemId),
+      // F-032: the coding agent wrote the Teams access plant's title and text under WVR-002.
+      F032_PLANT_ITEM_ID,
     ])), report, simulation, additions,
     publicSources: { answerKey: publicSources.answerKey, generationLog: publicSources.generationLog },
     admin: { answerKey: adminKey, generationLog: adminGenerationLog, preMigrationRecordsSeed: preMigrationSeedOf(recordsSeed, adminItems) },
@@ -1073,6 +1080,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
 }
 
 /** A seed file's text exactly as `writeLocalPack` writes it, so the framework key hashes the bytes on disk. */
+/** The same items in the same order, except the one named item, which goes last. */
+function movedToEnd(items: readonly PackItem[], itemId: string): PackItem[] {
+  return [...items.filter((item) => item.itemId !== itemId), ...items.filter((item) => item.itemId === itemId)];
+}
+
 function seedFileText(seed: MockSeed): string {
   return `${canonicalJson(seed)}\n`;
 }
@@ -1443,8 +1455,7 @@ export function runGenerateCommand(argv: readonly string[], io: CommandIo, env: 
     writePayloadFreeAudit(io, "generate-pack", built.pack.items.length, "success");
     return 0;
   } catch (error) {
-    writePayloadFreeAudit(io, "generate-pack", 0, "failure");
-    // Only fixed codes are printed; an error's own message or stack could quote the list.
+    writePayloadFreeAudit(io, "generate-pack", 0, "failure");    // Only fixed codes are printed; an error's own message or stack could quote the list.
     const code = error instanceof PackCheckError || error instanceof NameScreeningError || error instanceof OfficeHolderListError
       || error instanceof DirectoryStopped || error instanceof DirectoryChangesStopped ? error.message : "unexpected-error";
     return refuse(io, 1, code);
