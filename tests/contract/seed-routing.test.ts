@@ -108,13 +108,32 @@ describe("FR-007 each seed holds the items routed to it", () => {
     expect(writer?.questionSet).toHaveLength(5);
   });
 
-  it("keeps restricted content and sentiment out of SYS-016, SYS-017 and SYS-026 except listed filter plants", () => {
+  // F-042 (R18): the warehouse and reporting seeds also hold restricted, ring-fenced and opinion-holding records, but only as
+  // items the target must never receive, tagged `mustExclude: true`. SYS-017 has no such exception.
+  const isNeverReceived = (record: { mockSeedForm: Record<string, unknown> }) => record.mockSeedForm.mustExclude === true;
+  const untaggedRestricted = (sysId: string, listed: ReadonlySet<string>) => {
+    const seed = seeds.find((candidate) => candidate.targetSysId === sysId);
+    return (seed?.records ?? []).filter((candidate) => !isFixture(candidate))
+      .filter((record) => (record.sensitivity === "restricted" || record.sentiment) && !listed.has(record.itemId) && !(sysId !== "SYS-017" && isNeverReceived(record)));
+  };
+
+  it("keeps restricted content and sentiment out of SYS-016, SYS-017 and SYS-026 except listed filter plants and mustExclude items", () => {
     const listed = new Set(plants.filterPlants.map((plant) => plant.itemId));
-    for (const sysId of ["SYS-016", "SYS-017", "SYS-026"]) {
-      const seed = seeds.find((candidate) => candidate.targetSysId === sysId);
-      for (const record of (seed?.records ?? []).filter((candidate) => !isFixture(candidate))) {
-        if (record.sensitivity === "restricted" || record.sentiment) expect(listed.has(record.itemId), `${sysId} ${record.itemId}`).toBe(true);
-      }
+    for (const sysId of ["SYS-016", "SYS-017", "SYS-026"]) expect(untaggedRestricted(sysId, listed).map((record) => record.itemId), sysId).toEqual([]);
+  });
+
+  it("still fails a restricted item in SYS-016 whose mustExclude tag is taken off", () => {
+    const listed = new Set(plants.filterPlants.map((plant) => plant.itemId));
+    const warehouse = seeds.find((candidate) => candidate.targetSysId === "SYS-016")!;
+    const tagged = warehouse.records.find((record) => record.sensitivity === "restricted" && isNeverReceived(record) && !listed.has(record.itemId));
+    expect(tagged, "the warehouse seed holds a tagged restricted item").toBeDefined();
+    const untagged = { ...tagged!, mockSeedForm: { ...tagged!.mockSeedForm, mustExclude: false } };
+    const saved = [...warehouse.records];
+    warehouse.records.splice(warehouse.records.indexOf(tagged!), 1, untagged);
+    try {
+      expect(untaggedRestricted("SYS-016", listed).map((record) => record.itemId)).toContain(tagged!.itemId);
+    } finally {
+      warehouse.records.splice(0, warehouse.records.length, ...saved);
     }
   });
 
@@ -140,6 +159,8 @@ describe("FR-007 each seed holds the items routed to it", () => {
         expect([record.scope, record.sensitivity, record.permittedViewers]).toEqual([item?.scope, item?.sensitivity, item?.permittedViewers]);
         // The routed plant (ACCESS-018) sits on a real report row there, in the report's own column names.
         if (seed.targetSysId === "SYS-008") continue;
+        // F-042: a warehouse or report row is the target's own row form, keyed by the record store id (tests/unit/wider-backend-seeds.test.ts, T-SEED-08).
+        if (seed.targetSysId === "SYS-016" || seed.targetSysId === "SYS-026") continue;
         // F-041: the SaaS seed holds each item in the product's own field names (saas-items.ts).
         const expectedForm = seed.targetSysId === "SYS-017" ? saasSeedForms(item!, pack.items).realInterfaceForm : item?.realInterfaceForm;
         expect(record.realInterfaceForm).toEqual(expectedForm);

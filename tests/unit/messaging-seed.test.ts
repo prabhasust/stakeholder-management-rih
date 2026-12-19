@@ -165,10 +165,23 @@ describe("t_seed_07 nothing else changes", () => {
   // F-031 (pack 2.32.0, DEC-F031-PACK-01) re-records four after diffing: sys-006 and sys-008 add its PACK-DQ records and the reports rows
   // made from them (tests/integration/data-quality-earlier-keys.test.ts compares every earlier row with the base's), and sys-001 and
   // sys-001-changes differ in the generation and review ids (GEN-035 and GEN-009-R25). Every other fingerprint and volume is unchanged.
+  // F-042 (pack 2.33.0, after F-031 took 2.32.0) re-records seven fingerprints after diffing: sys-006 adds the own-G commitment, sys-008 follows it (its
+  // report rows come from the records seed), sys-016, sys-025 and sys-026 are the three seeds F-042 builds, and sys-001 and
+  // sys-001-changes differ in the pack version and the generation and review ids. No SYN section 9 volume moves.
+  // F-042, merged with the base after F-031 (pack 2.33.0, GEN-036, GEN-009-R26), re-records four again, after the merge changed them:
+  // sys-001 and sys-001-changes (F-042: GEN-036 and GEN-009-R26 ids; the pack version is left out of the fingerprint), sys-006 (F-031's
+  // PACK-DQ rows now sit with F-042's own-G commitment) and sys-008 (F-042: its report rows follow sys-006). No other fingerprint or volume moves.
+  // Pr feedback 6, re-recorded once after the last regeneration of the round: sys-006 and sys-016 and sys-026 changed by F-042
+  // (the own-G commitment is now due 2027-03-31; sys-006 also holds F-031's PACK-DQ rows), sys-008 changed by F-042 (its report rows follow
+  // sys-006), sys-001 and sys-001-changes changed by F-042 (generation and review ids). sys-025 is F-042's, unchanged this round.
   // Merge of the base that holds F-031 into F-030 (pack 2.34.0, GEN-036, GEN-009-R26), pr feedback 10 ruling 3: re-recorded only what the
   // merge changed. F-030 changed sys-006 and sys-008 (its briefing rows) and sys-001 and sys-001-changes (generation and review ids);
   // F-031 changed sys-009 (its assistant question set) and V-UNVERIFIED-AT-T 17 to 19 (its unverified counts), and also sys-006 and
   // sys-008 (its PACK-DQ rows and the reports rows made from them). Every other fingerprint and volume is unchanged.
+  // Merge of the base that holds F-042 into F-030 (pack 2.34.0; F-031 took 2.32.0 and F-042 2.33.0): seeds-before.json was combined
+  // key by key: F-042's fingerprints for sys-016, sys-025 and sys-026 (only F-042 changed them), F-030's for sys-009, sys-021 and
+  // V-UNVERIFIED-AT-T (only F-030's side changed them), sys-001 and sys-001-changes equal on both sides. sys-006 and sys-008 changed on
+  // both sides, so they are re-recorded after the regeneration (F-030's value stands in until then).
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

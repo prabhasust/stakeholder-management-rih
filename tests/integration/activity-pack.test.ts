@@ -21,6 +21,8 @@ import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scope
  * earlier answer key, must still be what that commit holds.
  */
 const BASE_COMMIT = "25cb7a50c";
+/** F-042's own-G commitment (data-model section 8); it joins the interaction key's commitment order. */
+const F042_OWN_G_COMMITMENT_ID = "5eed0005-0000-4000-8000-00000f042001";
 const T = Date.UTC(2026, 11, 1);
 const DAY = 24 * 60 * 60 * 1000;
 const PLAN_PATH = "data/synthetic/config/activity-plan.json";
@@ -179,7 +181,7 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     expect(canonicalJson(createActivityItems())).toBe(canonicalJson(first));
     // F-035 took 2.27.0; F-034, merged after it, took 2.29.0, and F-015, merged after F-034, took 2.30.0 (pack-version.ts).
     // F-022, merged after F-015, took 2.31.0; F-031 then took the next minor, 2.32.0.
-    // F-030, merged after F-031, takes 2.33.0.
+    // F-042, merged after F-031, took 2.33.0; F-030, merged after F-042, renumbered to 2.34.0 at merge-step.
     expect(PACK_VERSION).toBe("2.34.0");
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
@@ -216,7 +218,9 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     const isF022Row = (inner: unknown): boolean => F022_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
     const plain = (value: unknown): unknown => withoutF022InteractionEffects(JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
-      return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item) && !isBriefingId(item)) : inner;
+      // F-042 (T008) adds one hub-only commitment, PACK-REF-90001, which the interaction key lists in `commitmentOrder`.
+      // It is dropped from both sides, like F-030's briefing ids, so every earlier entry still has to be equal.
+      return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item) && !isBriefingId(item) && item !== F042_OWN_G_COMMITMENT_ID) : inner;
     })));
     // F-030 (DEC-F031-PACK-01): the relationship key is not in this list any more. It ranks and maps every stakeholder the hub holds, so it gains F-030's
     // people (map points, needs-attention items, list ids). tests/contract/earlier-keys-only-gain-briefing-ids.test.ts compares it with its base copy and

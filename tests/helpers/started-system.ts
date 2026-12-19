@@ -37,6 +37,9 @@ import type { MockRunManager } from "../../mocks/shared/run-manager";
 import type { AssistantMock, PlantedAnswer } from "../../mocks/assistant/server";
 import type { AssistantTokenOptions } from "../../mocks/assistant/tokens";
 import type { ReportsMock } from "../../mocks/reports/server";
+import type { WarehouseMock } from "../../mocks/data-warehouse/server";
+import type { DatabaseMock } from "../../mocks/reference-database/server";
+import type { ReportingMock } from "../../mocks/reporting-tool/server";
 import type { ReportsHarness, StartedReportsMock } from "../../scripts/simulated-reports-services";
 import type { AssistantHarness, StartedAssistantMock, StartedDocumentsMock } from "../../scripts/simulated-assistant-services";
 import type { SecretStore } from "../../connectors/shared/secret-store";
@@ -119,6 +122,8 @@ export interface StartedSystem {
   saas: SaasControls;
   /** F-027: the reports mock's address, run and a viewer's token for it. */
   reports: ReportsMockControls;
+  /** F-042: the warehouse, database and reporting mocks, each with its run and a person's token for its audience. */
+  wider: { warehouse: WarehouseMockControls; database: DatabaseMockControls; reporting: ReportingMockControls };
   /** The documents mock's run: its request log (F-016) and a delete as one of its users (F-019 T-SCK-06). */
   documents: DocumentsMockControls;
   /**
@@ -262,6 +267,25 @@ export interface ReportsMockControls {
   tokenFor(hubUserId: string): string;
 }
 
+/** What a test may do with one wider-backend mock's run (F-042): its address, run and a person's token for its audience. */
+interface WiderMockControls<Mock> {
+  url: string;
+  certificatePem: string;
+  runId: string;
+  /** The run credential the mock accepts in `x-srih-mock-run`. Never printed. */
+  runCredential: string;
+  mock: Mock;
+  /** A token for this mock's audience as the seeded user, signed by the identity mock's run keys. */
+  tokenFor(hubUserId: string): string;
+  /** The request log as the mock's status page gives it (what it received, flags and field classes; never a value). */
+  requests(): Promise<Array<Record<string, unknown>>>;
+  /** Puts this mock's run in a fault mode (`none` puts it back): F-002's five modes. */
+  setFault(mode: Parameters<MockRunManager["setFault"]>[1]): void;
+}
+export type WarehouseMockControls = WiderMockControls<WarehouseMock>;
+export type DatabaseMockControls = WiderMockControls<DatabaseMock>;
+export type ReportingMockControls = WiderMockControls<ReportingMock>;
+
 /** What a test may do to the documents mock's run (F-019 T023): delete an item as a user, through its own door. */
 export interface DocumentsMockControls {
   url: string;
@@ -373,6 +397,20 @@ function assistantControls(manager: MockRunManager, started: StartedAssistantMoc
     plantAnswer: (planted) => { mock.plantAnswer(runId, planted); },
   };
 }
+
+function widerControls<Mock>(started: StartedMockOfTarget<Mock>, target: "warehouse" | "database" | "reporting", certificate: Buffer, manager: MockRunManager): WiderMockControls<Mock> {
+  const { url, certificatePem, runId, runCredential, mock, identity } = started;
+  return {
+    url, certificatePem, runId, runCredential, mock,
+    tokenFor: (hubUserId) => identity.tokenFor(hubUserId, target),
+    setFault: (mode) => { manager.setFault(runId, mode); },
+    async requests() {
+      const reply = await sendRequest(certificate, `${url}/_srih/status`, { method: "GET", headers: { "x-srih-mock-run": runCredential } });
+      return reply.json().requests as Array<Record<string, unknown>>;
+    },
+  };
+}
+type StartedMockOfTarget<Mock> = { mock: Mock; runId: string; url: string; certificatePem: string; runCredential: string; identity: import("../../mocks/shared/wider-identity").WiderIdentity };
 
 function reportsControls(started: StartedReportsMock): ReportsMockControls {
   const { url, certificatePem, runId, runCredential, mock, identity } = started;
@@ -527,6 +565,11 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     reports: reportsControls(context.reportsMock as StartedReportsMock),
+    wider: {
+      warehouse: widerControls(context.warehouseMock as NonNullable<SystemContext["warehouseMock"]>, "warehouse", context.tls.cert, manager),
+      database: widerControls(context.databaseMock as NonNullable<SystemContext["databaseMock"]>, "database", context.tls.cert, manager),
+      reporting: widerControls(context.reportingMock as NonNullable<SystemContext["reportingMock"]>, "reporting", context.tls.cert, manager),
+    },
     documents: documentsControls(context.documentsMock as StartedDocumentsMock),
     messaging: messagingControls(
       context.messagingMock as StartedMessagingMock,

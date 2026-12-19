@@ -149,8 +149,8 @@ def test_fr47_a_gate_dlg_001_does_not_delegate_is_refused(tmp_path):
     home, _ = feature_at_approved_spec(tmp_path)
     write_delegation(home)
 
-    assert "constitution" in delegation_refusal(home, DRIVER, FEATURE_ID, "constitution", COORDINATOR)
-    assert delegation_refusal(home, DRIVER, FEATURE_ID, "plan", COORDINATOR) is None
+    assert "constitution" in delegation_refusal(home, DRIVER, FEATURE_ID, "constitution", COORDINATOR, manifest=home / "features.yml")
+    assert delegation_refusal(home, DRIVER, FEATURE_ID, "plan", COORDINATOR, manifest=home / "features.yml") is None
 
 
 # records --------------------------------------------------------------------------------------

@@ -271,9 +271,10 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     // F-022's own interactions also change four derived values of the interaction key's earlier cases (see withoutF022InteractionEffects).
     const plain = (value: unknown): unknown => withoutF022InteractionEffects(JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
+      // F-042 (T008) adds one hub-only commitment, which the interaction key lists in `commitmentOrder`; dropped from both sides.
       // F-030's rows (ids numbered from 30001, any record kind) are dropped the same way, for the same reason.
       const isF030Row = (one: unknown) => typeof one === "string" && /^[0-9a-f]{8}-0000-4000-8000-0000000[3]\d{4}$/.test(one);
-      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item) && !isF022Row(item) && !isF030Row(item)) : inner;
+      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item) && !isF022Row(item) && !isF030Row(item) && item !== "5eed0005-0000-4000-8000-00000f042001") : inner;
     })));
     // F-026's six risks also change the risk key's totals and matrix counts, which no filter can undo. F-025 does not
     // change the risk key, so it is compared with F-026's key just before the base merge (the first parent of the merge

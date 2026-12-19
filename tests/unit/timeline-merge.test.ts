@@ -5,6 +5,7 @@
 // Synthetic data only.
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
+import { F042_OWN_G_ROW_ID } from "../support/f042-added-rows";
 import { createCursorKey } from "../../services/bff/src/api/record-cursor";
 import type { RegisterReader } from "../../services/bff/src/register/register-reads";
 import {
@@ -192,6 +193,12 @@ describe("a kind that stopped reading before it filled the page (T046)", () => {
 describe("the pack's commitments as a second entry kind (Story 8 scenario 1)", () => {
   const overdueCount = () => packCommitments().filter((entry) => entry.group === "overdue").length;
 
+  it("guard: F-042 adds exactly one commitment to the pack, its own-G test commitment, and the key lists the same commitments", () => {
+    const packIds = packCommitments().map((entry) => entry.id);
+    expect(packIds.filter((id) => id === F042_OWN_G_ROW_ID)).toEqual([F042_OWN_G_ROW_ID]);
+    expect([...keyCommitmentOrder()].sort()).toEqual([...packIds].sort());
+  });
+
   it("fr_003 the pack holds at least 3 overdue commitments and the upcoming ones the pack added", () => {
     const commitments = packCommitments();
     // Three of F-005's, and since the merge one of F-050's that is past its due date.
@@ -209,7 +216,8 @@ describe("the pack's commitments as a second entry kind (Story 8 scenario 1)", (
   it("fr_001 puts overdue before upcoming before history across two kinds, each group in its own order", async () => {
     register(kindOver("commitment", packCommitments()));
     register(kindOver("note", NOTES));
-    const [ids] = await walk(callWith(), 100);
+    // With the notes the pack holds more than 100 entries (F-042 adds the own-G commitment), so the answer is every page of 100 in turn.
+    const ids = (await walk(callWith(), 100)).flat();
     const commitmentIds = keyCommitmentOrder();
     // The one upcoming note falls among the upcoming commitments by its date.
     // A commitment due the same day as the note is before it when its subject sorts first (FR-009), so the block's key decides.
@@ -244,8 +252,9 @@ describe("a stable order (FR-009, FR-004)", () => {
   it.each([1, 25, 100])("fr_004 pages of %i repeat and miss nothing", async (pageSize) => {
     register(kindOver("commitment", packCommitments()));
     register(kindOver("note", NOTES));
-    // Fewer than 100 entries in all, so one page of 100 holds everything: the order the other sizes must reproduce.
-    const everything = (await walk(callWith(), 100))[0];
+    // The pages of 100, the largest the block gives, joined: the order the other sizes must reproduce. With F-042's own-G
+    // commitment there are 101 entries in all, so the last falls on a second page ("page follows position", DEC-F031-PACK-01).
+    const everything = (await walk(callWith(), 100)).flat();
     const pages = await walk(callWith(), pageSize);
     expect(pages.flat()).toEqual(everything);
     expect(new Set(pages.flat()).size).toBe(everything.length);

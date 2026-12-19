@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:srih:setting:report-audiences:1.0.0",
+  "title": "Report audiences setting (F-042, DEC-F042-13)",
+  "description": "Read by services/bff/src/exports/report-audiences.ts from services/bff/src/config/report-audiences.json. Each report in the reporting tool has a recorded audience: the scopes it covers and the highest sensitivity level it may show (Q2, FR-009). A client's reports are values here, not code (P16). A missing or invalid file makes every push refused (fail closed, P7). All values are general class.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "reports"],
+  "properties": {
+    "version": { "const": "1.0.0", "x-data-class": "general" },
+    "reports": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reportId", "datasetId", "tables", "audience"],
+        "properties": {
+          "reportId": { "type": "string", "pattern": "^RPT-[A-Z0-9-]{1,40}$", "x-data-class": "general" },
+          "datasetId": { "type": "string", "pattern": "^DS-[A-Z0-9-]{1,40}$", "x-data-class": "general" },
+          "tables": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "enum": ["commitment", "risk"], "x-data-class": "general" }
+          },
+          "audience": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["scopes", "highestSensitivity"],
+            "properties": {
+              "scopes": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "enum": ["network", "retail-facing"], "x-data-class": "general" }
+              },
+              "highestSensitivity": { "type": "string", "enum": ["general", "sensitive"], "x-data-class": "general" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "version": "1.0.0",
+      "reports": [
+        { "reportId": "RPT-EXEC-001", "datasetId": "DS-EXEC-001", "tables": ["commitment", "risk"], "audience": { "scopes": ["network"], "highestSensitivity": "general" } }
+      ]
+    }
+  ]
+}
