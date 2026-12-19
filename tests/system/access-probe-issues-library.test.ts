@@ -39,7 +39,7 @@ describe("T-FENCE-01 the access probe runs every issue and library read door (FR
   it("nfr_rf_01 no issue or library read door gives a hidden issue's or position's id or title to any test user", async () => {
     const base = JSON.parse(readFileSync(await system.writeRecordDoorPlan(), "utf8")) as RecordDoorPlan;
     const users: RecordDoorPlan["users"] = [];
-    for (const [user, targets] of hiddenTargets()) users.push({ user, token: await system.tokenFor(user), targets });
+    for (const [user, targets] of hiddenTargets()) users.push({ user, token: await system.tokenFor(user), powerAppToken: await system.powerAppTokenFor(user), targets });
     expect(users.length).toBeGreaterThan(2);
     // A run that never asks a door fails closed, so the system's own hidden interaction is asked of one user as well (the prefill door is asked with it).
     const withInteraction = base.users.find((entry) => entry.targets.some((target) => target.table === "interaction"));

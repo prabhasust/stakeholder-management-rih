@@ -78,7 +78,8 @@ describe("t_seed_06 the seeds are made by the script, never by hand", () => {
       const second = again.seeds.find((seed) => seed.seedName === name);
       expect(JSON.stringify(second)).toBe(JSON.stringify(first));
     }
-  });
+    // Why 120 s: this builds the whole pack a second time, which passes the 5 s default under load (as relationship-budgets does).
+  }, 120_000);
 });
 
 describe("t_seed_07 nothing else changes", () => {

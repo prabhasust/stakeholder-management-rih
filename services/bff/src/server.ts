@@ -41,8 +41,6 @@ import { roleLensRouteOf, serveRoleLensDoor } from "./api/role-lens-doors";
 import { f039RouteOf } from "./api/f039-doors";
 import { callerApplicationOf } from "./auth/caller-application";
 import { serveAppAction, type AppActionServices } from "./app-actions/app-action-door";
-
-const APP_ACTIONS_BASE = "/api/v1/app-actions/";
 import { serveDynamicsDoor, type DynamicsServices } from "./dynamics/dynamics-doors";
 import { listRemovedInteractionsDoor } from "./api/interaction-removed-door";
 import {
@@ -118,6 +116,9 @@ import { KNOWLEDGE_DOORS } from "./knowledge/knowledge-doors";
 import { knowledgeRouteOf } from "./knowledge/routes";
 import { migrationRouteOf } from "./migration/routes";
 import { onenoteRouteOf } from "./onenote/routes";
+
+/** F-039: the path in front of a Power App action's id. */
+const APP_ACTIONS_BASE = "/api/v1/app-actions/";
 
 /** The area door a method and path name, or undefined when they name none. */
 function areaRouteOf(method: string | undefined, path: string): AreaRoute | undefined {

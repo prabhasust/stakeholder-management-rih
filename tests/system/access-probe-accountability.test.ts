@@ -36,7 +36,7 @@ describe("TS-03 the access probe runs the three accountability doors (FR-010)", 
     const users: RecordDoorPlan["users"] = [...base.users];
     for (const tester of viewingTesters()) {
       const targets = hiddenTargets(tester);
-      if (targets.length > 0) users.push({ user: testerId(tester), token: await system.tokenFor(testerId(tester)), targets });
+      if (targets.length > 0) users.push({ user: testerId(tester), token: await system.tokenFor(testerId(tester)), powerAppToken: await system.powerAppTokenFor(testerId(tester)), targets });
     }
     // engagerGeneral and retailEngager each have hidden cases in the key; the probe must run them.
     expect(users.length).toBeGreaterThan(base.users.length + 1);

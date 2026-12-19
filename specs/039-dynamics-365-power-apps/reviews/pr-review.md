@@ -1,39 +1,39 @@
 # Independent review: pr gate
 
-Pass: 1
+Pass: 2
 
-Blocking findings: 1
+Blocking findings: 3
 
-Scope: code on `sdd/F-039` against `chore/sdd-factory-setup` (the local base; there is no local `main`), checked against E06 and the Implement list in `prompts/author-self-check.md`. Gates G0 to G3 pass (Observed: `check_gate.py --gate G3` printed GATE CHECK PASSED). I did not run the G5 check, as the prompt says. I could not create a base worktree (permission refused), so I could not run any test on the base.
+Scope: the uncommitted changes on `sdd/F-039` since the round-1 review, checked against `review/pr-feedback-1.md` (the written decision that restarted the build) and E06. I relied on the existing G0 to G3 approvals and did not run the G5 check. Observed this pass: `npx vitest run access-plants` (3 files, 1 test failed). I did not re-run the probe files, so their results below are the author's (Inferred).
 
 ## Stale approvals to list for the approver (first item)
-- G4 is STALE (Observed: `check_gate.py --gate G4`): `tasks.md` changed after approval. The change is ticks plus two lines of new text, T066 and T067 and a new "Phase 11" heading. That goes beyond ticking boxes (AGENTS.md says the implementer may only tick). The person re-approves G4 here.
-- G3 passes now. The plan documents the tasks told the implementer to update are listed in `implementation-notes.md` "Plan documents updated", and F-004's `identity-mock.openapi.yaml` (1.1.0 to 1.2.0) is re-approved at this gate, as T064 says.
+- G4 is STALE because `tasks.md` has the T066, T067 and "Phase 11" text beyond ticks. `pr-feedback-1.md` item 6 accepts this; the product owner re-approves G4 at the code gate.
+
+## Earlier findings (pass 1)
+- Blocking: T063, T066 and T067 unticked and the full suite red. **Partly fixed.** T067 is ticked, and `implementation-notes.md` "Current state" records the base failures (Source: the coordinator's base reference suite, not Observed by the author). T063 and T066 are still unticked.
+- Worth fixing, `f039-seed-routing` timeout: **fixed** (120,000 ms at `tests/contract/f039-seed-routing.test.ts:82`).
+- Worth fixing, four repeated rounds in the notes: **fixed**, collapsed into one "Current state" section.
+- Worth fixing, `APP_ACTIONS_BASE` between imports: **fixed** (`services/bff/src/server.ts:120`, below the imports, with a doc comment).
+- Worth fixing, `test-results/*.json`: **not fixed.** Both files are still modified in the working tree (the author's permissions refused `git restore`). A person must restore them before the commit.
+- Worth fixing, T062 and the full run: now answered by the coordinator's gate suite (WVR-E2E-01); fine.
 
 ## Blocking
-- `specs/039-dynamics-365-power-apps/tasks.md` T063, T066 and T067 are unticked, and the full suite is red. Fix: a person decides, or the implementer shows, whether the failures below exist on the base.
-  - **Observed** (I re-ran the two files alone): `tests/system/relationship-budgets.test.ts` fails 3 tests. `listNeedsAttention` makes 94 store calls against a budget of 62, for both the Home row and the full list. The holder register-list test times out at 5,000 ms. `tests/system/document-store-calls.test.ts` fails 1 test: the role filter makes 34 calls against 25.
-  - The cause is unproven. `implementation-notes.md` says the base was never run, so these may be regressions from F-039. Most of what F-039 changed on the request path is `services/bff/src/server.ts` (a caller-application check on every `/api` route) and `tests/helpers/started-system.ts` (+105 lines, three more mocks). The seeds changed only in `packVersion` for the 22 others. I did not find the cause.
-  - A red full suite on earlier features' budgets is not something a person can approve without knowing which side it belongs to. Open T067 says exactly this. If the base passes, the cause is F-039's and must be fixed in F-039 code. If the base fails, record that as Observed and the person decides. Do not raise a budget inside this feature.
-  - T063's other checks: build, lint, type-check, `check_residency.py`, `check_graph_scopes.py` and `check_traceability.py` are recorded as passing in the notes. **I did not re-run those**, so for me they are Inferred. The secret scan (gitleaks) is `not run`; a person runs it before G5.
+- `tests/unit/access-plants.test.ts:104` "lets both personas see every ordinary item outside the records seed": **Observed to still fail** on F-039's pack items, whose `permittedViewers` are 25 seeded users where the test expects `MOCK-READONLY-PERSONA` and `MOCK-TEST-PERSONA`. This is a ring-fencing test, and the feedback said to stop and record the question if following the precedent would widen access. The author did that (`implementation-notes.md` line 154 gives options (a) and (b), and recommends (a), which edits the test's exceptions). Nobody has decided yet, so the feature cannot pass G5. Fix: the product owner decides (a) or (b) before approval. Option (a) means changing a test that feedback said not to change, so it needs that person's written decision. Option (b) changes the F-039 data model and seed derivation. The 30 `portal-submission` items and the other new kinds hit the same check.
+- `tests/system/assistant-offline*` and `assistant-outside-send`: the coordinator listed these as new against the base. The author says there is no F-039 cause and that it is a load race in F-034's directory pick-up (`directory-pickup.ts`, listeners not awaited). That claim is **Inferred** from passing alone and failing with `--maxWorkers=2`. It does not explain why the files pass on the base under the same load. Fix: either show the same failure on the base with the same load, or find what F-039 adds (the extra seeded work at start is a likely candidate) and fix it under DEC-F031-PACK-01. Failing that, the product owner records an explicit decision to accept the race.
+- `tests/system/access-probe-register.test.ts` (not in the plan of the 8 fixed files): the author reports it fails alone with and without the Power App token (510 s, then the 600 s limit) and left it unchanged. The probe fails closed when a door is not tested, and F-039 added four `app-` doors, so this file is likely to report `not-tested` for them in the gate suite. It may not have been in the coordinator's failing list only because it timed out earlier. Fix: give the register plan the `powerAppToken` as the other eight files now do, give it the longer timeout the risks probe now has (`access-probe-risks.test.ts:70`), and show it passing alone.
 
 ## Worth fixing
-- `tests/contract/f039-seed-routing.test.ts` "gives byte-identical seeds from two builds": **Observed** to time out at 5,000 ms (it took 9,962 ms) when I ran the file alone. It passes in the notes' slower runs only because they raised `--testTimeout`. Fix: give that test an explicit timeout, as `relationship-budgets` does with `60_000`. The same 5,000 ms default also kills the holder register-list test above.
-- `implementation-notes.md` "Final round", "Continuation round", "Last round" and "Fix-failures round" repeat the same unresolved finding four times, and the first of them says the pack raise caused it, while a later one says the diff does not support that. Fix: collapse them into one current statement so the approver does not read superseded claims.
-- `tasks.md` is changed by more than ticks (see the stale-approval item). Fix: move T066 and T067's text to `implementation-notes.md`, or accept it explicitly at this gate.
-- `test-results/interaction-store-calls.json` and `test-results/register-duplicate-timing.json` are rewritten by test runs and are modified in the working tree. Fix: `git checkout` them so the pull request carries no run noise.
-- `services/bff/src/server.ts`: `const APP_ACTIONS_BASE` sits between import statements (RD readability). Move it below the imports.
-- `data/synthetic/config/directory-changes.json` `reviewRecordId` `GEN-009-R24` to `GEN-009-R25` is a one-line change to make F-009's test agree with the committed seeds. It is correct and matches the human-written record; just note it in the pack.
-- T062 is ticked on 268 tests of the `f039` filter plus the named files. Under WVR-E2E-01 the full `npm test` is the once-per-feature run at the G5 round, and it did not pass, so the G5 pack cannot cite it.
+- All of the work is uncommitted. Feedback item 7 asked for one cause per commit; nothing is committed after `27311893`. Commit the probe fix, the seed-routing timeout, the `server.ts` move, the notes and tasks in separate commits, and leave `test-results/` out.
+- The probe timeouts were raised in `access-probe-risks.test.ts` from 600 s to 1,200 s. That is a test-limit change in an earlier feature's file. The comment gives the why, so it is acceptable, but list it in the pack.
+- Eight test files each build their own plan entry with the same `powerAppToken: await system.powerAppTokenFor(user)` line. A shared helper would stop the next feature missing it, as nine files have now shown. Advisory, RD-simple-code is not broken.
+- `access-probe-register` and the nested `commitment-offline` results should be cited in the pack with the command used.
 
 ## Checked and found sound
-- Seed sizes (the required output-count check): `sys-015`, `sys-019` and `sys-024` hold the kinds `dynamics-account`/`dynamics-contact`, `portal-submission` and `power-app-call` (**Observed** counts by kind: 11 accounts and 40 contacts, 31 submissions, 21 calls; the fault fixtures account for the +1 on each of the three). `tests/unit/f039-seed-items.test.ts` asserts exactly 10/40/2, 20/2 and 30/2 against the specification, and it passed when I ran it with the answer-key test (37 of 38 tests in the three files passed; the 1 failure is the timeout above).
-- Pack version: `packVersion` 2.32.0 in all 25 seeds I sampled by diff stat; the 22 other seeds change only in that one line.
-- No connector can be `live`: `connectors/dynamics-365/index.ts` refuses live with `live_refused`, and tests T-MODE-01 exist for all three connectors.
-- Caller rule (`server.ts`): one central check on every `/api` route; an empty or mistyped client list refuses.
-- No package was added, no human-owned file under `governance/` was written by the run (the review records and approvals differ from the base only because a person wrote them), and `AGENTS.md` and `CLAUDE.md` are untouched.
-- A "How to read this change" section exists in `implementation-notes.md` (line 107).
-- No real data observed in the seed or fixtures I opened; I did not scan every fixture for secrets (the secret scan is the person's).
+- The probe fix (`powerAppToken` on each plan entry) leaves the probe code, its allowance and its verdict logic untouched, as the feedback required (Inferred from the diff: only test files changed).
+- `server.ts` change is a move only; no behaviour change.
+- No budget raised and no test weakened for `relationship-budgets` and `document-store-calls`; T067's text gives the Source of the base-failure claim honestly.
+- No credential-like values added in the diff; the feedback cites 0 gitleaks findings in the gate suite (Source: `pr-feedback-1.md`).
+- `AGENTS.md`, `CLAUDE.md` and human-owned `governance/**` files are untouched by this round.
 
 ## Assumed defaults for the approver
-None found in the code; OI-01 stays open and the build is fail-closed by DEC-F039-F042-FAIL-CLOSED, which the manifest settles.
+None. The `access-plants` choice above is an open decision, not an assumed default.
