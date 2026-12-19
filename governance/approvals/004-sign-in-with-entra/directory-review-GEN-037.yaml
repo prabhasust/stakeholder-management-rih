@@ -1,0 +1,14 @@
+generationId: GEN-037
+outcome: approved
+seedSha256: 67d38df74bf512c20b94a87d9305afb24ec3b3644c6d25d085c24018b5f9ab1e
+feature: 004-sign-in-with-entra
+reviewer: claude-coordinator
+reviewer_github: claude-coordinator
+role: "coordinator agent, under WVR-SEED-01 (version-only seed regeneration)"
+date: "2026-12-19"
+waiver: WVR-SEED-01
+relies_on: "governance/approvals/004-sign-in-with-entra/directory-review-GEN-036.yaml"
+relies_on_sha256: 63b169ad7534413958faf0b0bfcee1687603e28ca3466fdad2d2e8ad2e304512
+earlier_seed_sha256: 7f9038c27e91e82cfb3c23e8c5adf86005cd789bc2f4dcc07885f0fa21d4cfbe
+compare: "identical apart from packVersion and generationId"
+checked: "Version-only regeneration for pack 2.34.0, for F-032. The driver compared data/synthetic/seeds/sys-001.json with the seed approved as GEN-036 (pack 2.33.0): identical apart from the pack version and the generation id."
