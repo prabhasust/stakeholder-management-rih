@@ -29,3 +29,13 @@ output "credential_secret" {
   description = "The secret to add the credential to, or null in vertex mode."
   value       = one(google_secret_manager_secret.credential[*].secret_id)
 }
+
+output "coordinator_service_account" {
+  description = "The identity the coordinator job runs as; it alone reads the GitHub App's key (phase 7)."
+  value       = google_service_account.coordinator.email
+}
+
+output "github_app_key_secret" {
+  description = "The secret to add the GitHub App's private key to (runbook 10.1)."
+  value       = google_secret_manager_secret.github_app_key.secret_id
+}

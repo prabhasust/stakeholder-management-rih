@@ -31,3 +31,26 @@ resource "google_secret_manager_secret" "credential" {
 
   depends_on = [google_project_service.api]
 }
+
+# Phase 7 (spec FR-89; ADR-SDDC-19; tasks T165): the GitHub App's private key, with which the coordinator
+# pushes sdd/ branches and opens each wave's pull request. Only the secret is created: the owner adds the
+# key with gcloud (runbook 10.1), so it never reaches Terraform's state. With no key stored, each push is
+# refused with its reason, and nothing else stops: the job reads the key only when it pushes.
+resource "google_secret_manager_secret" "github_app_key" {
+  secret_id = "sdd-github-app-key"
+  labels    = var.labels
+
+  # Replicas in two Australian regions, never automatic (global) replication (spec NFR-05).
+  replication {
+    user_managed {
+      replicas {
+        location = var.region
+      }
+      replicas {
+        location = var.secondary_region
+      }
+    }
+  }
+
+  depends_on = [google_project_service.api]
+}
