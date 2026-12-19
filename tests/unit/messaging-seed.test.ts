@@ -167,6 +167,9 @@ describe("t_seed_07 nothing else changes", () => {
   // F-042 (pack 2.33.0, after F-031 took 2.32.0) re-records seven fingerprints after diffing: sys-006 adds the own-G commitment, sys-008 follows it (its
   // report rows come from the records seed), sys-016, sys-025 and sys-026 are the three seeds F-042 builds, and sys-001 and
   // sys-001-changes differ in the pack version and the generation and review ids. No SYN section 9 volume moves.
+  // F-042, merged with the base after F-031 (pack 2.33.0, GEN-036, GEN-009-R26), re-records four again, after the merge changed them:
+  // sys-001 and sys-001-changes (F-042: GEN-036 and GEN-009-R26 ids; the pack version is left out of the fingerprint), sys-006 (F-031's
+  // PACK-DQ rows now sit with F-042's own-G commitment) and sys-008 (F-042: its report rows follow sys-006). No other fingerprint or volume moves.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {
