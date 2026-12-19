@@ -18,7 +18,9 @@ import {
 
 /** The merged base the feature sits on (second parent of the 18 Dec 2026 merge): pack 2.31.0 with F-022's rows, none of F-030's. Every earlier row must still be what it holds. */
 const BASE_COMMIT = "33bc90b5";
-const BASE_VERSION = "2.31.0";
+// The base's pack version. F-031 merged into the base first and took 2.32.0, so F-030 renumbered to 2.33.0 at
+// merge-step (19 Dec 2026). BASE_COMMIT stays the 18 Dec base: the rows it holds must still be unchanged.
+const BASE_VERSION = "2.32.0";
 const USERS = ["fiona-network-engager", "satoshi-executive", "asha-retail-engager", "thuy-hub-admin", "yumi-se-lead"];
 const CAUSES = ["executive", "ai-off", "mode-off", "assistant-down", "log-rule"];
 const plan = briefingPlan();
@@ -113,7 +115,7 @@ describe("T-PACK-02 the answer key has an entry for every subject, user and filt
 
 describe("T-PACK-03 the version, the seeds and the assistant seed (FR-028, FR-029)", () => {
   it("syn_seed_04 the pack takes the next minor after the base version, and the helper agrees", () => {
-    expect(BASE_VERSION).toBe("2.31.0");
+    expect(BASE_VERSION).toBe("2.32.0");
     expect(packVersion()).toBe(nextMinorVersion(BASE_VERSION));
     expect(PACK_VERSION).toBe(packVersion());
     expect(BASE_PACK_VERSION).toBe(BASE_VERSION);
