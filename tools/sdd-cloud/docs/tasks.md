@@ -299,7 +299,7 @@ The owner approved the spec (G2) and the plan (G3) on 19 Dec 2026. Each task is 
 - **Phase 6's entry criteria still stand:** T047 and T080 close before automatic starts are turned on for this repository, and T036 and T072 close before the real end-to-end run (T174).
 - **DLG-001 expires on 31 Dec 2026.** Its new version (T147) carries an expiry date the owner sets.
 
-- [ ] T145 [SC-15] Write phase 7's tasks after the owner's G3. — `docs/tasks.md` — verified by: the owner's review (G4)
+- [x] T145 [SC-15] Write phase 7's tasks after the owner's G3. — `docs/tasks.md` — verified by: the owner's review (G4): "Approve, build through", 19 Dec 2026. The owner also asked for P11 to P19 to be built straight through, with no stop between tasks; the owner acts stay theirs.
 
 **P11: the owner's rule changes, as proposals**
 - [ ] T146 [FR-84] P11: proposals for the owner's rule changes, each as exact before and after text:<br>- constitution Article 2.1, as an amendment with its version row;<br>- AGENTS.md's G5 rule;<br>- A1 rule 8;<br>- the authority matrix's Git and delivery row;<br>- the context manifest, so a screen-building feature's plan, implement and converge stages may load its design inputs. — `docs/proposals/phase7-rule-changes.md` — verified by: the owner's review; the owner applies them
