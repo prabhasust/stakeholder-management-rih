@@ -18,11 +18,24 @@ intake waiting at G0, it:
 5. commits as the owner, shows what the push sends and asks y/N;
 6. pushes the base, runs `sync-base`, makes sdd/W<n> from the base, and puts it in the bucket with the
    start approval.
-For a later wave, once the wave before it has landed (FR-94), it does steps 4 to 6 only. Without a yes,
-the commit stays on the laptop; running the command again goes on from the push.
+For a later wave, once the wave before it has landed (FR-94), it does steps 4 to 6 only, and commits the
+start pack `wave land` wrote. Without a yes, the commit stays on the laptop; running the command again goes
+on from the push.
+
+`sdd-cloud wave land W<n> -m "..."` (T170), the end approval (the wave's G5), once the cloud has closed
+the wave (R-W<n> merged into it). It:
+1. brings back the wave branch and its driver state from the bucket, and refuses a wave not done;
+2. runs the laptop pictures check over the wave's pictures, when a feature of the wave builds screens
+   (D27: under wave approvals it runs here, not at each pr gate). A refused check stops the land;
+3. shows the end pack and asks y/N;
+4. merges the wave into the base as the owner, with their words, takes the wave's driver state, pushes
+   the base and runs `sync-base`;
+5. records the end approval, and writes the next wave's start pack for its own start approval (FR-94).
+After a failed push, running the command again goes on from the push.
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import json
 import os
@@ -30,6 +43,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 from pathlib import Path
 
 import yaml
@@ -39,11 +54,14 @@ from sdd_cloud.audit_trail import log_owner_event
 from sdd_cloud.cli import pull
 from sdd_cloud.coordinate import waiting_gate
 from sdd_cloud.dispatch import leases_in
-from sdd_cloud.gitops import GitError, run_git
-from sdd_cloud.intake import BASELINE_FOLDER, G0_PACK_PLACE, drafts_folder
+from sdd_cloud.gitops import GitError, fetch_from_bundle, is_ancestor, run_git
+from sdd_cloud.intake import BASELINE_FOLDER, G0_PACK_PLACE, SCREENS, drafts_folder
+from sdd_cloud.layout import wave_end_pack_key
 from sdd_cloud.land import base_remote
 from sdd_cloud.lease import read_lease
 from sdd_cloud.nightly import sync_base
+from sdd_cloud.pictures import PicturesRefused, check_pictures
+from sdd_cloud.state_of_record import unpack_driver_state
 from sdd_cloud.waves import read_wave, record_wave_approval, save_wave_base, wave_branch
 
 INTAKE_PREFIX = "I-"
@@ -51,6 +69,7 @@ UNSET_HASH = "[set when approved]"   # what the intake writes in each manifest r
 ROADMAP = "docs/roadmap.md"          # the driver's ROADMAP
 START_PACKS = "governance/packs/waves"   # PROPOSAL: each wave's start pack, beside the other gate packs (A6)
 COMMIT_SUBJECT = "Start {wave} (wave approve-start)"
+LAND_SUBJECT = "Land {wave} (wave land)"
 
 
 class WaveActRefused(RuntimeError):
@@ -76,6 +95,7 @@ def approve_start(repo: Path, wave: str, words: str, config, store, driver: Path
             said, touched = said + lines, touched + paths
         else:
             refuse_before_the_previous_wave_lands(repo, config, store, wave)
+            touched.append(start_pack_place(wave))   # written by the previous wave's land, if it ran
         said.append(name_wave(repo, governed, wave))
         commit_as_owner(repo, wave, words, touched)
     to_push = run_git(repo, "log", "--oneline", "--no-decorate", base, "--not", f"--remotes={remote}")
@@ -183,7 +203,7 @@ def draft_places(drafts: Path, config, governed, wave: str) -> tuple[list[tuple[
     `pull I-<id>` prints, and the design reference (D25), the constitution, the roadmap and the start pack."""
     fixed = {"features.yml": config.manifest, Path(governed.DELEGATION).name: governed.DELEGATION,
              "G0-pack.md": G0_PACK_PLACE, "constitution.md": governed.CONSTITUTION, "roadmap.md": ROADMAP,
-             "start-pack.md": f"{START_PACKS}/{wave}/start-pack.md"}
+             "start-pack.md": start_pack_place(wave)}
     moves, left = [], []
     for draft in sorted(path for path in drafts.rglob("*") if path.is_file()):
         name = draft.relative_to(drafts).as_posix()
@@ -284,11 +304,15 @@ def name_wave(repo: Path, governed, wave: str) -> str:
     return f"DLG-001 now names {wave}"
 
 
+def start_pack_place(wave: str) -> str:
+    return f"{START_PACKS}/{wave}/start-pack.md"
+
+
 def commit_as_owner(repo: Path, wave: str, words: str, paths: list[str]) -> None:
     """Step 5: one commit of the paths the act wrote, with the laptop's own git identity and the owner's words
     as its body. It is made even when nothing changed (a later wave DLG-001 already names), so the approval
     is in the history."""
-    run_git(repo, "add", "--", *sorted(set(paths)))
+    run_git(repo, "add", "--", *sorted(path for path in set(paths) if (repo / path).exists()))
     run_git(repo, "commit", "-q", "--allow-empty", "-m", COMMIT_SUBJECT.format(wave=wave), "-m", words)
 
 
@@ -321,3 +345,179 @@ def owner_identity(repo: Path, governed) -> tuple[str, str]:
         if governed.enabled(repo):
             raise WaveActRefused(f"{problem} Nothing changed.") from None
     return "", run_git(repo, "config", "user.name")
+
+
+# wave land (T170) ----------------------------------------------------------------------------------
+
+def land_wave(repo: Path, wave: str, words: str, config, store, driver: Path, confirm, environ=None) -> str:
+    """The end approval of `wave` (module docstring). `confirm(question)` is the owner's y/N before the
+    merge. Returns the report, or raises WaveActRefused."""
+    repo = Path(repo)
+    environ = os.environ if environ is None else environ
+    refuse_unless_owner_terminal(environ, "only the owner lands a wave")
+    base, governed = config.base_branch, load_sdd_governed(driver)
+    refuse_unless_landable(repo, base, store, wave, config)
+    remote = base_remote(repo, base)
+    owner = owner_identity(repo, governed)
+    branch, said = wave_branch(wave), []
+    if not merged_already(repo, base, remote, wave):
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder) / "state.tar.gz"
+            said.append(bring_back_wave(repo, store, wave, state))
+            said.append(wave_pictures_check(repo, wave, config, environ))
+            question = (end_pack(store, wave) + "\n" + "\n".join(said)
+                        + f"\nMerge {branch} into {base}, push {base} to {remote} and send the new base to the cloud? [y/N] ")
+            if not confirm(question):
+                return "\n".join(said + [f"{wave}: Nothing was merged, pushed or uploaded. {branch} is on this laptop "
+                                         "to look at; run the same command again when you are ready."])
+            merge_wave(repo, base, wave, words)
+            unpack_driver_state(state, repo)   # the wave's features closed, as the cloud left them
+    elif not confirm(f"{wave} is merged into {base} on this laptop. Push {base} to {remote} and send the new base "
+                     "to the cloud? [y/N] "):
+        return f"{wave}: merged into {base} on this laptop only. Nothing was pushed or uploaded."
+    try:
+        run_git(repo, "push", remote, base)
+    except GitError as failure:
+        raise WaveActRefused(f"{failure}\nNothing was uploaded. {wave} is merged into {base} on this laptop only. "
+                             f"Bring {base} up to date with {remote}, then run the same command again.") from None
+    said.append(sync_base(repo, config, store))
+    head = run_git(repo, "rev-parse", base)
+    at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    approval = {"at": at, "by": owner[0] or owner[1], "words": words, "commit": head}
+    record_wave_approval(store, wave, "end", approval)
+    log_owner_event(repo, "wave_landed", wave, by=approval["by"], words=words, commit=head)
+    said.append(f"{wave}: landed on {base} at {head[:12]}.")
+    said.append(write_next_start_pack(repo, config, wave, head))
+    return "\n".join(said)
+
+
+def refuse_unless_landable(repo: Path, base: str, store, wave: str, config) -> None:
+    """The refusals that change nothing: the switch, the checkout, a wave never started, or one landed."""
+    if not config.coordination.get("wave_approvals"):
+        raise WaveActRefused("coordination.wave_approvals is off in sdd-cloud.yaml, so there is no wave to land. "
+                             "Nothing changed.")
+    if run_git(repo, "rev-parse", "--abbrev-ref", "HEAD") != base:
+        raise WaveActRefused(f"{base} is not checked out. Check it out first: git -C {repo} switch {base}. Nothing changed.")
+    if run_git(repo, "status", "--porcelain", "--untracked-files=no"):
+        raise WaveActRefused(f"{base} has changes not committed. Commit or put them aside first. Nothing changed.")
+    approvals = (read_wave(store, wave) or {}).get("approvals") or {}
+    if not approvals.get("start"):
+        raise WaveActRefused(f"{wave} was never started under wave approvals: sdd-cloud wave approve-start {wave}. "
+                             "Nothing changed.")
+    if approvals.get("end"):
+        raise WaveActRefused(f"{wave} landed at {approvals['end']['at']}. Nothing changed.")
+
+
+def merged_already(repo: Path, base: str, remote: str, wave: str) -> bool:
+    """A land the owner merged earlier whose push failed."""
+    ahead = run_git(repo, "log", "--format=%s", base, "--not", f"--remotes={remote}").splitlines()
+    return bool(ahead) and ahead[0] == LAND_SUBJECT.format(wave=wave)
+
+
+def bring_back_wave(repo: Path, store, wave: str, state: Path) -> str:
+    """Step 1: the wave branch from the bucket, by fast-forward only, and its driver state into `state`.
+    A wave the driver has not closed (R-W<n> not merged into it) is refused."""
+    record, branch = read_wave(store, wave), wave_branch(wave)
+    with tempfile.TemporaryDirectory() as folder:
+        bundle = Path(folder) / "wave.bundle"
+        store.get_file(record["bundle"], bundle)
+        fetch_from_bundle(repo, bundle, branch, f"refs/remotes/cloud/{branch}")
+    store.get_file(record["state"], state)
+    if not wave_closed_in(state, wave):
+        raise WaveActRefused(f"{wave} is not done yet: the cloud has not merged R-{wave} into it. sdd-cloud status "
+                             f"shows where it is. Nothing changed on {branch} or the base.")
+    fetched = run_git(repo, "rev-parse", f"refs/remotes/cloud/{branch}")
+    try:
+        local = run_git(repo, "rev-parse", "--verify", "--quiet", branch)
+    except GitError:
+        local = None
+    if local and not is_ancestor(repo, local, fetched):
+        raise WaveActRefused(f"{branch} on this laptop has commits the cloud's has not. Look at them first. "
+                             "Nothing changed on the base.")
+    run_git(repo, "branch", "-f", branch, fetched)
+    return f"{branch} brought back at {fetched[:12]}"
+
+
+def wave_closed_in(state: Path, wave: str) -> bool:
+    """The driver's closed flag for the wave in a driver state snapshot (state/<wave>.json)."""
+    with tarfile.open(state) as tar:
+        try:
+            member = tar.extractfile(f"state/{wave}.json")
+        except KeyError:
+            return False
+        return bool(json.loads(member.read()).get("closed"))
+
+
+def wave_pictures_check(repo: Path, wave: str, config, environ) -> str:
+    """Step 2 (D27): the laptop pictures check over every picture the wave changed, in a worktree of the
+    wave branch, when a feature of the wave builds screens. The worktree is removed afterwards."""
+    branch = wave_branch(wave)
+    builders = screen_builders(repo, branch, wave, config)
+    if not builders:
+        return f"no feature of {wave} builds screens: no pictures check"
+    worktree = repo / ".sdd" / "worktrees" / wave
+    run_git(repo, "worktree", "add", "-q", "--detach", str(worktree), branch)
+    try:
+        return check_pictures(repo, wave, dataclasses.replace(config, base_branch=config.base_branch), environ=environ)
+    except PicturesRefused as refusal:
+        raise WaveActRefused(f"the pictures check refused: {refusal} Nothing was merged.") from None
+    finally:
+        run_git(repo, "worktree", "remove", "--force", str(worktree))
+
+
+def screen_builders(repo: Path, branch: str, wave: str, config) -> list[str]:
+    """The wave's features that the wave branch's design/screens.yaml names."""
+    def read(path: str) -> dict:
+        try:
+            return yaml.safe_load(run_git(repo, "show", f"{branch}:{path}")) or {}
+        except GitError:
+            return {}
+    members = {feature["id"] for feature in read(config.manifest).get("features") or [] if feature.get("wave") == wave}
+    return sorted(members & set((read(SCREENS).get("features") or {})))
+
+
+def end_pack(store, wave: str) -> str:
+    try:
+        return store.read(wave_end_pack_key(wave))[0].decode()
+    except Exception:   # noqa: BLE001 - any store's NotFound: the question still goes on, saying so
+        return f"(no end pack for {wave} in the bucket: sdd-cloud status shows the wave)"
+
+
+def merge_wave(repo: Path, base: str, wave: str, words: str) -> None:
+    """Step 4: the wave into the base, one merge commit as the owner with their words. A conflict is undone."""
+    try:
+        run_git(repo, "merge", "-q", "--no-ff", "-m", LAND_SUBJECT.format(wave=wave), "-m", words, wave_branch(wave))
+    except GitError as failure:
+        try:
+            run_git(repo, "merge", "--abort")
+        except GitError:
+            pass
+        raise WaveActRefused(f"{wave_branch(wave)} does not merge into {base} cleanly ({failure}). The merge is undone; "
+                             "nothing was pushed.") from None
+
+
+def write_next_start_pack(repo: Path, config, wave: str, head: str) -> str:
+    """Step 5 (FR-94): the next wave's start pack, from the landed base: its features in order and the design
+    inputs each uses. The owner reads it, then approves it with approve-start, which commits it."""
+    manifest = yaml.safe_load((repo / config.manifest).read_text()) or {}
+    waves = [entry["id"] for entry in manifest.get("waves") or []]
+    if wave not in waves or waves.index(wave) == len(waves) - 1:
+        return f"{wave} was the last wave of {config.manifest}."
+    following = waves[waves.index(wave) + 1]
+    screens_file = repo / SCREENS
+    screens = (yaml.safe_load(screens_file.read_text()) or {}) if screens_file.is_file() else {}
+    files, builds = screens.get("screens") or {}, screens.get("features") or {}
+    rows = [f"| {number} | {feature['id']} | {feature.get('title', '')} | "
+            f"{', '.join(f'{screen} ({files.get(screen)})' for screen in builds.get(feature['id']) or []) or 'none'} |"
+            for number, feature in enumerate((entry for entry in manifest.get("features") or []
+                                              if entry.get("wave") == following), start=1)]
+    text = (f"**Ready for review**\n\n# Start pack: {following}\n\n"
+            f"{wave} landed on {config.base_branch} at {head[:12]}. {following} starts from there once you approve "
+            f"this pack (FR-94):\n\n    sdd-cloud wave approve-start {following} -m \"your words\"\n\n"
+            "## Features, in order\n\n| # | Feature | Title | Design inputs |\n|---|---|---|---|\n"
+            + "\n".join(rows) + "\n\n## Open clarifications\n\nNone yet. Each feature's specify stage raises its "
+            "own; one it answers with the most restrictive option is listed in this wave's end pack (FR-91).\n")
+    place = start_pack_place(following)
+    (repo / place).parent.mkdir(parents=True, exist_ok=True)
+    (repo / place).write_text(text)
+    return f"{following}: its start pack is {place}. Approve it with: sdd-cloud wave approve-start {following} -m \"...\""

@@ -687,7 +687,9 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
     if args.command == "land":   # a person only: ask() says no without a terminal
         return land(repo, args.run_id, config, store, driver, ask)
     if args.command == "wave":   # phase 7, P19: the owner's two acts per wave; ask() says no without a terminal
-        from sdd_cloud.wave_acts import approve_start   # here, as wave_acts uses this module's pull
+        from sdd_cloud.wave_acts import approve_start, land_wave   # here, as wave_acts uses this module's pull
+        if args.wave_command == "land":
+            return land_wave(repo, args.wave, args.message, config, store, driver, ask)
         return approve_start(repo, args.wave, args.message, config, store, driver, ask, intake_id=args.intake)
     if args.command == "gate-suite" and args.report is not None:
         return show_report(repo, args.feature_id, args.report or None, store)
@@ -829,6 +831,11 @@ def command_line() -> argparse.ArgumentParser:
     start.add_argument("-m", "--message", required=True, help="your words for the approval, kept in the commit and the audit trail")
     start.add_argument("--intake", metavar="I-<id>", help="the intake to bring in, when more than one waits or it is "
                        "already on this laptop")
+    landing = wave.add_parser("land", help="approve a wave's end: bring back sdd/W<n>, run the pictures check, show "
+                              "the end pack, merge into the base and push after asking, and write the next start pack")
+    landing.add_argument("wave", metavar="W<n>")
+    landing.add_argument("-m", "--message", required=True, help="your words for the approval, kept in the merge "
+                         "commit and the audit trail")
     image = commands.add_parser("image", help="the job image").add_subparsers(dest="image_command", required=True)
     build = image.add_parser("build", help="build the image in Cloud Build, set its digest in owner.tfvars and "
                                            "run terraform plan; you apply")
