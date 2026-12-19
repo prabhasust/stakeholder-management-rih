@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud, for sdd_cloud
 
-from sdd_cloud.actions import driver_arguments                                     # noqa: E402
+from sdd_cloud.actions import WAVE_MERGE, driver_arguments                         # noqa: E402
 from sdd_cloud.backends import open_runner, open_store                             # noqa: E402
 from sdd_cloud.backends.base import AlreadyExists, NotFound                         # noqa: E402
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
@@ -40,7 +40,7 @@ from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_reposito
 from sdd_cloud.config import DEFAULT_SLOTS                                         # noqa: E402
 from sdd_cloud.coordinate import draft_to_decide, write_draft                      # noqa: E402
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
-from sdd_cloud.delegated import decide_in_cloud, use_owner_calendar               # noqa: E402
+from sdd_cloud.delegated import decide_in_cloud, hold_feature, use_owner_calendar  # noqa: E402
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
 from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gate_suite import run_task                                         # noqa: E402
@@ -48,7 +48,7 @@ from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash      
 from sdd_cloud.intake import draft_from_intent, restore_for_intake                # noqa: E402
 from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
                               quarantine_folder, result_key)
-from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
+from sdd_cloud.lease import move_lease, read_lease, release_lease                  # noqa: E402
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
 from sdd_cloud.nightly import run_nightly                                         # noqa: E402
 from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with_markers,  # noqa: E402
@@ -63,6 +63,7 @@ from sdd_cloud.retries import requeue                                           
 from sdd_cloud.starter import start_pass                                          # noqa: E402
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 from sdd_cloud.stop_watch import PersonNeeded, StopWatch                          # noqa: E402
+from sdd_cloud.wave_merge import WaveMergeStopped, merge_into_wave                # noqa: E402
 
 # Where the image keeps its pinned copy of the SDD package (spec FR-02).
 DEFAULT_PACKAGE_DIR = "/opt/sdd-cloud/sdd-package"
@@ -237,6 +238,8 @@ def step_job() -> int:
             hold_finished_run(store, lease, feature_id, run_id)
             return 0
         inputs = download_with_manifest(store, input_folder(feature_id, run_id), work / "inputs")
+        if inputs["action"] == WAVE_MERGE:   # phase 7, FR-88: no driver stage; the feature goes into its wave
+            return wave_merge_run(store, lease, inputs, work, execution, attempt)
         intake = inputs["action"] == "intake"   # phase 6, FR-65: drafts from an intent, no driver stage
         repo = (restore_for_intake if intake else restore)(inputs, work / "inputs", work / "repo")
         env = job_environment(repo, inputs, execution)
@@ -267,6 +270,61 @@ def step_job() -> int:
     return outcome.exit_code()   # step 15: 0 for every classified result (FR-30)
 
 
+def wave_merge_run(store, lease, inputs: dict, work: Path, execution: str, attempt: int) -> int:
+    """Phase 7, T160: the wave merge (wave_merge.py) for a feature the coordinator approved at its pr
+    gate. Merged, the feature's lease is let go: the wave's base in the bucket holds it now. Stopped,
+    the feature goes back as it was sent and is held, with the reason and the next command; the rest
+    of the wave goes on (FR-92)."""
+    feature_id, run_id = inputs["feature"], inputs["run_id"]
+    environ = keep_only(dict(os.environ), mode_in(os.environ))   # one credential: `sdd advance` may finish the feature
+    publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
+    at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    try:
+        report = merge_into_wave(store, inputs, work / "inputs", work, environ, at,
+                                 driver_for=lambda repo: driver_path(repo, inputs))
+    except WaveMergeStopped as stopped:
+        detail = f"wave-merge stopped: {stopped}"
+        give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "failed", detail, f"{detail}\n")
+        print(f"sdd-cloud job: {hold_feature(store, feature_id, run_id, 'pr', detail, execution)}")
+        return 0
+    report = redact_text(report, credential_values(environ))
+    try:
+        store.create(result_key(feature_id, run_id), json.dumps({
+            "attempt": attempt, "execution": execution, "result": "merged", "report": report}).encode())
+    except AlreadyExists:   # an earlier attempt's result stands (FR-32)
+        pass
+    release_lease(store, move_lease(store, lease, "held", execution=execution, attempt=attempt))
+    publish(store, "wave-merged", feature_id, run_id, execution, {"wave": inputs["base_branch"], "report": report})
+    print(f"sdd-cloud job: {report}")
+    return 0
+
+
+def give_back_as_sent(store, lease, feature_id: str, run_id: str, execution: str, attempt: int, result: str,
+                      detail: str, log_text: str, checkpoint: str | None = None) -> None:
+    """Keep nothing from the run: write its log and a result that says the feature goes back as it
+    was sent, and leave the lease `held`, so `pull` gives the feature back with its branch as sent."""
+    credentials = credential_values(dict(os.environ))
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        files = {"log.txt": folder / "log.txt", "audit.jsonl": folder / "audit.jsonl"}
+        files["log.txt"].write_text(log_text)
+        files["audit.jsonl"].write_bytes(b"")
+        redact_file(files["log.txt"], credentials)
+        outputs = attempt_folder(feature_id, run_id, attempt)
+        upload_with_manifest(store, outputs, files, redact_fields({
+            "run_id": run_id, "feature": feature_id, "execution": execution, "attempt": attempt,
+            "result": result, "detail": detail, "result_text": f"{result}: {detail}",
+            "as_sent": True, "checkpoint": checkpoint,
+            "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        }, credentials))
+    try:
+        store.create(result_key(feature_id, run_id), json.dumps({
+            "attempt": attempt, "execution": execution, "result": result, "outputs": outputs, "as_sent": True}).encode())
+    except AlreadyExists:   # an earlier attempt's result stands (FR-32)
+        pass
+    move_lease(store, lease, "held", execution=execution, attempt=attempt)
+
+
 def hand_back_after_crash(store, feature_id: str, run_id: str, execution: str, attempt: int,
                           repo: Path | None, watch: StageWatch | None, error: Exception, trace: str) -> int:
     """T036 finding 13 (overnight retrospective, item 3): the job's own code failed while it held
@@ -282,31 +340,12 @@ def hand_back_after_crash(store, feature_id: str, run_id: str, execution: str, a
         lease = read_lease(store, feature_id)
         if lease is not None and lease.data["state"] == "held":   # the result was written before the fault
             return 0
-        credentials = credential_values(dict(os.environ))
         if watch is not None:   # F-034 crashed after its whole stage had run: keep a copy of the work
             watch.safely("write a last checkpoint", watch.write_checkpoint)
-        with tempfile.TemporaryDirectory() as folder:
-            folder = Path(folder)
-            files = {"log.txt": folder / "log.txt", "audit.jsonl": folder / "audit.jsonl"}
-            copy_or_empty(stage_log(repo, feature_id) if repo else folder / "no-log", files["log.txt"])
-            with files["log.txt"].open("a") as log:
-                log.write(f"\n==== {crash} ====\n{trace}")
-            files["audit.jsonl"].write_bytes(b"")
-            redact_file(files["log.txt"], credentials)
-            outputs = attempt_folder(feature_id, run_id, attempt)
-            upload_with_manifest(store, outputs, files, redact_fields({
-                "run_id": run_id, "feature": feature_id, "execution": execution, "attempt": attempt,
-                "result": "infrastructure-error", "detail": crash, "result_text": f"infrastructure-error: {crash}",
-                "as_sent": True, "checkpoint": watch.checkpoint if watch else None,
-                "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-            }, credentials))
-        try:
-            store.create(result_key(feature_id, run_id), json.dumps({
-                "attempt": attempt, "execution": execution, "result": "infrastructure-error",
-                "outputs": outputs, "as_sent": True}).encode())
-        except AlreadyExists:   # an earlier attempt's result stands (FR-32)
-            pass
-        move_lease(store, lease, "held", execution=execution, attempt=attempt)
+        log = stage_log(repo, feature_id) if repo else None
+        log_text = (log.read_text(errors="replace") if log and log.exists() else "") + f"\n==== {crash} ====\n{trace}"
+        give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "infrastructure-error", crash,
+                          log_text, checkpoint=watch.checkpoint if watch else None)
     except Exception as second:
         print(f"sdd-cloud job: could not give the feature back after the crash: {second}", file=sys.stderr)
         return 1

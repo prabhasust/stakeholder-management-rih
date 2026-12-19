@@ -27,6 +27,7 @@ from pathlib import Path
 
 import yaml
 
+from sdd_cloud.backends.base import GenerationMismatch, NotFound
 from sdd_cloud.dispatch import enqueue_suite
 from sdd_cloud.gate_suite import suite_for_head, suite_report, upload_suite
 from sdd_cloud.gitops import create_bundle, run_git
@@ -45,10 +46,11 @@ def wave_branch(wave: str) -> str:
     return f"sdd/{wave}"
 
 
-def save_wave_base(repo: Path, store, wave: str, at: str) -> dict:
+def save_wave_base(repo: Path, store, wave: str, at: str, generation: int | None = None) -> dict | None:
     """Upload the newest commit of the wave branch in `repo`, and the driver state that goes with it,
     then name them in the wave's latest.json, last. The approvals already recorded are kept.
-    Returns the new record."""
+    Returns the new record. With `generation` (a wave merge, T160), latest.json is replaced only if
+    it is still that generation: None means another merge moved the wave first."""
     branch = wave_branch(wave)
     commit = run_git(Path(repo), "rev-parse", branch)
     with tempfile.TemporaryDirectory() as folder:
@@ -60,15 +62,31 @@ def save_wave_base(repo: Path, store, wave: str, at: str) -> dict:
     earlier = read_wave(store, wave) or {}
     record = {"wave": wave, "branch": branch, "commit": commit, "bundle": wave_bundle_key(wave, commit),
               "state": wave_state_key(wave, commit), "saved_at": at, "approvals": earlier.get("approvals", {})}
-    store.put_bytes(wave_latest_key(wave), json.dumps(record, indent=2).encode())
+    data = json.dumps(record, indent=2).encode()
+    if generation is None:
+        store.put_bytes(wave_latest_key(wave), data)
+        return record
+    try:
+        store.replace(wave_latest_key(wave), data, generation)
+    except GenerationMismatch:
+        return None
     return record
 
 
 def read_wave(store, wave: str) -> dict | None:
     """The wave's newest record, or None before its start approval."""
-    if not store.list(wave_latest_key(wave)):
+    found = read_wave_and_generation(store, wave)
+    return found[0] if found else None
+
+
+def read_wave_and_generation(store, wave: str) -> tuple[dict, int] | None:
+    """The wave's newest record and its object's generation, for a save that must not overwrite a
+    newer one (save_wave_base); None before the start approval."""
+    try:
+        data, generation = store.read(wave_latest_key(wave))
+    except NotFound:
         return None
-    return json.loads(store.read(wave_latest_key(wave))[0])
+    return json.loads(data), generation
 
 
 def started_waves(store) -> list[str]:
@@ -76,10 +94,10 @@ def started_waves(store) -> list[str]:
     return sorted(key.split("/")[1] for key in store.list("waves/") if key.endswith("/latest.json"))
 
 
-def rebuild_wave_base(store, work: Path, wave: str) -> Path:
-    """The wave branch's newest commit, checked out on its branch with its driver state unpacked into
-    it, in `work`. Returns the checkout."""
-    record = read_wave(store, wave)
+def rebuild_wave_base(store, work: Path, wave: str, record: dict | None = None) -> Path:
+    """The wave branch's newest commit (or the one `record` names), checked out on its branch with its
+    driver state unpacked into it, in `work`. Returns the checkout."""
+    record = record or read_wave(store, wave)
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     bundle, repo = work / "wave.bundle", work / "wave"

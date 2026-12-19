@@ -30,6 +30,7 @@ that feature stops: the rest of the wave goes on (settle_in_wave).
 """
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import importlib.util
 import json
@@ -42,7 +43,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from sdd_cloud.actions import REPLAN_PREFIX, ActionRefused, choose_action, row_for
+from sdd_cloud.actions import REPLAN_PREFIX, ActionRefused, choose_action, row_for, wave_merge_choice
 from sdd_cloud.agent_context import COORDINATOR, delegation_refusal, delegation_text, feature_waves, load_sdd_governed
 from sdd_cloud.backends.base import AlreadyExists
 from sdd_cloud.cli import CliRefusal, driver_status, new_run_id, upload_run_inputs
@@ -155,6 +156,8 @@ def decide_in_cloud(store, drafted: Drafted, feature_id: str, run_id: str, gate:
     config = repository_config(repo)
     if config is None or config.coordination.get("mode") != "delegated":
         return f"{feature_id}: draft mode, so the decision is the owner's"
+    # The run's own base: under wave approvals the wave's branch (T156), which the gate was rebuilt on.
+    config = dataclasses.replace(config, base_branch=inputs["base_branch"])
     use_owner_calendar()
     cloud_gates = feature_cloud_gates(repo, config, driver, feature_id)
     reason = refusal(store, repo, inputs, config, driver, feature_id, gate, drafted.decision, cloud_gates)
@@ -172,7 +175,10 @@ def decide_in_cloud(store, drafted: Drafted, feature_id: str, run_id: str, gate:
     next_run = None
     if reason is None:
         try:
-            next_run, choice = queue_next_stage(store, repo, config, driver, inputs, feature_id, run_id, gate)
+            # Phase 7, FR-88: under wave approvals a pr approval is followed by the wave merge (T160).
+            wave_merge = wave_merge_choice(config) if gate == "pr" and cloud_gates != CLOUD_GATES else None
+            next_run, choice = queue_next_stage(store, repo, config, driver, inputs, feature_id, run_id, gate,
+                                                choice=wave_merge)
         except (ActionRefused, CliRefusal, LeaseError) as error:
             reason = f"approved in the job's copy, but the next stage could not be queued ({error})"
     if reason:
@@ -290,14 +296,15 @@ def audit_file(execution: str) -> str:
 
 
 def queue_next_stage(store, repo: Path, config, driver: Path, inputs: dict, feature_id: str, run_id: str,
-                     gate: str, decided: str = "approved"):
+                     gate: str, decided: str = "approved", choice=None):
     """Step 4. The lease moves only if it is still `held` on this run, so a feature the owner pulled
-    meanwhile is never taken back."""
+    meanwhile is never taken back. `choice` is the next run's action when it is not the driver's
+    next stage: the wave merge after a pr approval under wave approvals (T160)."""
     lease = read_lease(store, feature_id)
     if lease is None or lease.data["run_id"] != run_id or lease.data["state"] != "held":
         raise LeaseError(f"{feature_id} changed while the coordinator decided (it was pulled or broken)")
     feature = FeatureState(repo, feature_id, config.worktree_ignored_keep)
-    choice = choose_action(row_for(driver_status(repo, config, driver), feature_id), config)
+    choice = choice or choose_action(row_for(driver_status(repo, config, driver), feature_id), config)
     next_run = new_run_id(feature_id)
     upload_run_inputs(repo, feature, next_run, choice, config, store, COORDINATOR,
                       f"wip({feature_id}): {gate} gate {decided} by {COORDINATOR} in the cloud before run {next_run}",
