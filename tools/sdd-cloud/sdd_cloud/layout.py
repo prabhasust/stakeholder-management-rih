@@ -132,6 +132,17 @@ def decision_audit_key(feature_id: str, run_id: str, gate: str) -> str:
     return f"{decisions_prefix(feature_id)}{run_id}-{gate}.audit.jsonl"
 
 
+def rejection_key(feature_id: str, run_id: str, gate: str) -> str:
+    """Phase 7, T158: the log entry for a gate the coordinator rejected under wave approvals. Their
+    number at one gate is its failed attempts (G04)."""
+    return f"{decisions_prefix(feature_id)}{run_id}-{gate}-rejected.md"
+
+
+def held_key(feature_id: str, run_id: str, gate: str) -> str:
+    """Phase 7, T158: the log entry for a feature the coordinator held at a gate under wave approvals."""
+    return f"{decisions_prefix(feature_id)}{run_id}-{gate}-held.md"
+
+
 def hold_key(feature_id: str) -> str:
     """Present while the owner has put the feature on hold: no automatic next run (spec FR-52)."""
     return f"features/{feature_id}/hold.json"

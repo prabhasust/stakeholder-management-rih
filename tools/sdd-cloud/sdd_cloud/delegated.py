@@ -21,11 +21,18 @@ base commit says `coordination: {mode: delegated}`, this module:
 Whenever a check fails, nothing is approved: the draft stands for the owner, with a
 `delegation-refused` event that says why. The cloud never rejects a gate; a reject draft waits
 for a person.
+
+Under wave approvals (phase 7, FR-87, FR-92; T158) nothing waits for a person between a wave's two
+approvals. A failure a revise round can fix is rejected by the coordinator, with the draft's
+feedback, and the revise round is queued. The third failed attempt at one gate (G04), and every stop
+the rules keep a person's, holds the feature instead, with its reason and the next command. Only
+that feature stops: the rest of the wave goes on (settle_in_wave).
 """
 from __future__ import annotations
 
 import datetime as dt
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -40,11 +47,11 @@ from sdd_cloud.agent_context import COORDINATOR, delegation_refusal, delegation_
 from sdd_cloud.backends.base import AlreadyExists
 from sdd_cloud.cli import CliRefusal, driver_status, new_run_id, upload_run_inputs
 from sdd_cloud.config import ConfigError, load_config
-from sdd_cloud.coordinate import Drafted
+from sdd_cloud.coordinate import Drafted, draft_feedback
 from sdd_cloud.dispatch import enqueue
 from sdd_cloud.events import publish
 from sdd_cloud.gitops import run_git
-from sdd_cloud.layout import decision_audit_key, decision_key, feature_branch
+from sdd_cloud.layout import decision_audit_key, decision_key, decisions_prefix, feature_branch, held_key, hold_key, rejection_key
 from sdd_cloud.lease import LeaseError, move_lease, read_lease
 from sdd_cloud.lease_commands import on_hold
 from sdd_cloud.redact import credential_values, redact_text
@@ -59,6 +66,12 @@ CLOUD_GATES = ("spec", "plan", "tasks", "convergence")
 # owner's end approval of the wave is the person's review, and the pictures check runs at `wave land`
 # (D27). T159 adds replan.
 WAVE_GATES = ("pr",)
+# Phase 7, G04: a gate that fails this many times holds its feature for a person.
+G04_LIMIT = 3
+# The refusals a revise round can fix: under wave approvals the coordinator rejects for these and
+# holds the feature for every other one (wave_outcome).
+REVISABLE = ("the draft says reject", "the review pack lists blocking checks",
+             "the design check found blocking differences")
 # DLG-001's dates are the owner's. The job's clock is UTC, up to 11 hours behind Sydney.
 OWNER_TIMEZONE = "Australia/Sydney"
 # The driver's review pack says this when nothing blocks (tools/sdd.py build_pack).
@@ -143,7 +156,8 @@ def decide_in_cloud(store, drafted: Drafted, feature_id: str, run_id: str, gate:
     if config is None or config.coordination.get("mode") != "delegated":
         return f"{feature_id}: draft mode, so the decision is the owner's"
     use_owner_calendar()
-    reason = refusal(store, repo, inputs, config, driver, feature_id, gate, drafted.decision)
+    cloud_gates = feature_cloud_gates(repo, config, driver, feature_id)
+    reason = refusal(store, repo, inputs, config, driver, feature_id, gate, drafted.decision, cloud_gates)
     if reason is None and gate == "pr":   # phase 7, FR-87: the design check and the gate suite first
         lease = read_lease(store, feature_id)
         check = pr_gate_check(store, repo, inputs, config, feature_id, run_id, gate, lease.data["priority"])
@@ -151,6 +165,8 @@ def decide_in_cloud(store, drafted: Drafted, feature_id: str, run_id: str, gate:
             publish(store, "decision-waiting", feature_id, run_id, execution, {"gate": gate, "reason": check.waiting})
             return f"{feature_id}: the {gate} decision waits: {check.waiting}"
         reason = check.refusal
+    if reason and cloud_gates != CLOUD_GATES and not on_hold(store, feature_id):
+        return settle_in_wave(store, drafted, config, driver, feature_id, run_id, gate, reason, execution)
     if reason is None:
         reason = approve(repo, config, driver, feature_id, gate, drafted.key, execution)
     next_run = None
@@ -191,13 +207,17 @@ def use_owner_calendar() -> None:
     time.tzset()
 
 
+def feature_cloud_gates(repo: Path, config, driver: Path, feature_id: str) -> tuple:
+    """The gates the cloud may decide for this feature, from its wave and DLG-001 at the base."""
+    wave = feature_waves(Path(repo) / config.manifest).get(feature_id)
+    return cloud_gates_for(config, delegation_record(repo, driver), wave, owner_today())
+
+
 def refusal(store, repo: Path, inputs: dict, config, driver: Path, feature_id: str, gate: str,
-            decision: str | None) -> str | None:
+            decision: str | None, cloud_gates: tuple = CLOUD_GATES) -> str | None:
     """Steps 1 and 2."""
     if on_hold(store, feature_id):
         return f"the owner put {feature_id} on hold, so no next stage starts by itself"
-    wave = feature_waves(Path(repo) / config.manifest).get(feature_id)
-    cloud_gates = cloud_gates_for(config, delegation_record(repo, driver), wave, owner_today())
     return (delegation_refusal(repo, driver, feature_id, gate, COORDINATOR, manifest=Path(repo) / config.manifest)
             or gate_refusal(gate, decision, review_pack(repo, feature_id, gate),
                             changed_files(repo, inputs, feature_id), protected_rule(repo),
@@ -231,15 +251,23 @@ def approve(repo: Path, config, driver: Path, feature_id: str, gate: str, draft:
     """Step 3: the driver records the approval, as `decide --by claude-coordinator` does on the
     laptop. Returns None, or why the driver refused."""
     name = delegation_record(repo, driver).get("delegate_name") or COORDINATOR
-    env = {**os.environ, "SDD_HOME": str(repo), "SDD_MANIFEST": str(Path(repo) / config.manifest),
-           "SDD_CLOUD_JOB": "1", "SDD_AUDIT_FILE": audit_file(execution)}
     done = subprocess.run([sys.executable, str(driver), "approve", feature_id, gate, "--by", COORDINATOR,
                            "--name", name, "-m", f"Approved in the cloud by the coordinator job under DLG-001. Draft: {draft}"],
-                          cwd=repo, env=env, capture_output=True, text=True)
-    if done.returncode != 0:
-        said = (done.stderr or done.stdout).strip().splitlines()
-        return f"the driver refused the approval: {said[-1] if said else f'exit {done.returncode}'}"
-    return None
+                          cwd=repo, env=driver_env(repo, config, execution), capture_output=True, text=True)
+    return driver_refusal(done, "approval")
+
+
+def driver_env(repo: Path, config, execution: str) -> dict:
+    """The driver's environment in the rebuilt gate: the cloud job's, with this job's audit file."""
+    return {**os.environ, "SDD_HOME": str(repo), "SDD_MANIFEST": str(Path(repo) / config.manifest),
+            "SDD_CLOUD_JOB": "1", "SDD_AUDIT_FILE": audit_file(execution)}
+
+
+def driver_refusal(done: subprocess.CompletedProcess, what: str) -> str | None:
+    if done.returncode == 0:
+        return None
+    said = (done.stderr or done.stdout).strip().splitlines()
+    return f"the driver refused the {what}: {said[-1] if said else f'exit {done.returncode}'}"
 
 
 def audit_file(execution: str) -> str:
@@ -248,7 +276,7 @@ def audit_file(execution: str) -> str:
 
 
 def queue_next_stage(store, repo: Path, config, driver: Path, inputs: dict, feature_id: str, run_id: str,
-                     gate: str):
+                     gate: str, decided: str = "approved"):
     """Step 4. The lease moves only if it is still `held` on this run, so a feature the owner pulled
     meanwhile is never taken back."""
     lease = read_lease(store, feature_id)
@@ -258,7 +286,7 @@ def queue_next_stage(store, repo: Path, config, driver: Path, inputs: dict, feat
     choice = choose_action(row_for(driver_status(repo, config, driver), feature_id), config)
     next_run = new_run_id(feature_id)
     upload_run_inputs(repo, feature, next_run, choice, config, store, COORDINATOR,
-                      f"wip({feature_id}): {gate} gate approved by {COORDINATOR} in the cloud before run {next_run}",
+                      f"wip({feature_id}): {gate} gate {decided} by {COORDINATOR} in the cloud before run {next_run}",
                       identity=inputs["git_identity"])
     # The lease as read above: if the owner pulled or broke it since, this move is refused.
     moved = move_lease(store, lease, "queued", run_id=next_run, started_by=COORDINATOR, previous_run=run_id,
@@ -295,3 +323,107 @@ def log_decision(store, repo: Path, driver: Path, feature_id: str, run_id: str, 
         except AlreadyExists:
             pass   # an earlier attempt logged it
     return key
+
+
+# Between a wave's two approvals (phase 7, FR-87, FR-92; T158) ---------------------------------------
+
+def wave_outcome(reason: str) -> str:
+    """`reject` for a failure a revise round can fix, `hold` for a stop the rules keep a person's."""
+    failed_suite = reason.startswith("the gate suite ") and " failed on " in reason
+    return "reject" if reason.startswith(REVISABLE) or failed_suite else "hold"
+
+
+def settle_in_wave(store, drafted: Drafted, config, driver: Path, feature_id: str, run_id: str, gate: str,
+                   reason: str, execution: str) -> str:
+    """Reject and queue the revise round, or, at the G04 limit or for a stop, hold the feature."""
+    attempt = failed_attempts(store, feature_id, gate) + 1
+    if wave_outcome(reason) == "reject" and attempt < G04_LIMIT:
+        return reject_and_revise(store, drafted, config, driver, feature_id, run_id, gate, reason, attempt, execution)
+    if wave_outcome(reason) == "reject":
+        reason = f"the {gate} gate failed {G04_LIMIT} times (G04); the last: {reason}"
+    return hold_feature(store, feature_id, run_id, gate, reason, execution)
+
+
+def failed_attempts(store, feature_id: str, gate: str) -> int:
+    """The gate's earlier rejections in the cloud, from the decision log."""
+    return sum(1 for key in store.list(decisions_prefix(feature_id)) if key.endswith(f"-{gate}-rejected.md"))
+
+
+def reject_and_revise(store, drafted: Drafted, config, driver: Path, feature_id: str, run_id: str, gate: str,
+                      reason: str, attempt: int, execution: str) -> str:
+    """The driver records the rejection with the feedback, then the revise round is queued as the
+    next stage. If either is refused, the feature is held instead."""
+    repo, inputs = drafted.repo, drafted.inputs
+    feedback = rejection_feedback(store.read(drafted.key)[0].decode(), reason)
+    done = subprocess.run([sys.executable, str(driver), "reject", feature_id, gate, "--by", COORDINATOR, "-m", feedback],
+                          cwd=repo, env=driver_env(repo, config, execution), capture_output=True, text=True)
+    refused = driver_refusal(done, "rejection")
+    if refused:
+        return hold_feature(store, feature_id, run_id, gate, refused, execution)
+    try:
+        next_run, choice = queue_next_stage(store, repo, config, driver, inputs, feature_id, run_id, gate, "rejected")
+    except (ActionRefused, CliRefusal, LeaseError) as error:
+        return hold_feature(store, feature_id, run_id, gate,
+                            f"rejected in the job's copy, but the revise round could not be queued ({error})", execution)
+    key = log_rejection(store, repo, feature_id, run_id, gate, reason, feedback, next_run, choice, attempt, execution)
+    publish(store, "delegated-rejection", feature_id, run_id, execution,
+            {"gate": gate, "reason": reason, "next_run": next_run, "stage": choice.stage, "attempt": attempt, "log": key})
+    return (f"{feature_id}: rejected the {gate} gate as {COORDINATOR} ({reason}); queued run {next_run} "
+            f"({choice.stage}), failed attempt {attempt} of {G04_LIMIT}")
+
+
+def rejection_feedback(draft: str, reason: str) -> str:
+    """What the revise round reads: the draft's feedback, and what the coordinator found if the draft
+    itself did not ask for the rejection."""
+    parts = [draft_feedback(draft)] if draft_feedback(draft) not in ("", "none") else []
+    if reason != "the draft says reject" or not parts:
+        parts.append(f"The coordinator found: {reason}.")
+    return "\n\n".join(parts)
+
+
+def log_rejection(store, repo: Path, feature_id: str, run_id: str, gate: str, reason: str, feedback: str,
+                  next_run: str, choice, attempt: int, execution: str) -> str:
+    """The rejection's entry for the owner's decision log, in the form log_decision writes."""
+    key = rejection_key(feature_id, run_id, gate)
+    at = dt.datetime.now(ZoneInfo(OWNER_TIMEZONE))
+    entry = (f"<!-- {key} -->\n"
+             f"## {at:%Y-%m-%d %H:%M} ({OWNER_TIMEZONE}): {feature_id} {gate} gate rejected by {COORDINATOR} "
+             "(cloud, wave approvals)\n\n"
+             f"- Why: {reason}.\n"
+             f"- Feedback for the revise round: {feedback.replace(chr(10), ' ')}\n"
+             f"- Revise round queued: run {next_run}, {choice.stage} ({choice.stage_class}).\n"
+             f"- This is failed attempt {attempt} of {G04_LIMIT} (G04) at this gate; the third holds the feature.\n"
+             f"- Decided by the coordinator job, execution {execution}, after run {run_id}.\n\n")
+    events = Path(repo) / audit_file(execution)
+    audit = redact_text(events.read_text(), credential_values(dict(os.environ))) if events.is_file() else ""
+    for name, body in ((decision_audit_key(feature_id, run_id, gate), audit), (key, entry)):
+        try:
+            store.create(name, body.encode())
+        except AlreadyExists:
+            pass   # an earlier attempt logged it
+    return key
+
+
+def hold_feature(store, feature_id: str, run_id: str, gate: str, reason: str, execution: str) -> str:
+    """FR-92, SC-19: hold only this feature, with its reason and the next command. The starter starts
+    nothing for it, the features that depend on it wait, and the rest of the wave goes on. The end pack
+    lists it (T162)."""
+    next_command = f"sdd-cloud pull {feature_id}, then decide the {gate} gate yourself"
+    at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    store.put_bytes(hold_key(feature_id), json.dumps({"by": COORDINATOR, "at": at, "gate": gate, "run_id": run_id,
+                                                      "reason": reason, "next": next_command}).encode())
+    key = held_key(feature_id, run_id, gate)
+    local = dt.datetime.now(ZoneInfo(OWNER_TIMEZONE))
+    entry = (f"<!-- {key} -->\n"
+             f"## {local:%Y-%m-%d %H:%M} ({OWNER_TIMEZONE}): {feature_id} held by {COORDINATOR} at the {gate} gate "
+             "(cloud, wave approvals)\n\n"
+             f"- Why: {reason}.\n"
+             f"- Next: {next_command}.\n"
+             "- Only this feature stops: features that depend on it wait, and the rest of the wave goes on.\n"
+             f"- Decided by the coordinator job, execution {execution}, after run {run_id}.\n\n")
+    try:
+        store.create(key, entry.encode())
+    except AlreadyExists:
+        pass   # an earlier attempt logged it
+    publish(store, "feature-held", feature_id, run_id, execution, {"gate": gate, "reason": reason, "next": next_command})
+    return f"{feature_id}: held at the {gate} gate: {reason}. Next: {next_command}"
