@@ -7,7 +7,7 @@ phase 1, from the screenshot comparison.
 | | |
 |---|---|
 | Module | `tools/sdd-cloud/`: run the SDD driver's feature stages as Google Cloud Run jobs |
-| Status | Draft 2, 8 December 2026: the owner's answers recorded (section 9). Draft 1.1 brought draft 1 up to date with the new base. Phase 6 added on 18 December 2026, after the owner's G2 (SC-11 to SC-14, US-13, FR-64 to FR-77, Q15 to Q21) |
+| Status | Draft 2, 8 December 2026: the owner's answers recorded (section 9). Draft 1.1 brought draft 1 up to date with the new base. Phase 6 added on 18 December 2026, after the owner's G2 (SC-11 to SC-14, US-13, FR-64 to FR-77, Q15 to Q21). Phase 7 added on 19 December 2026, after the owner's G2 (SC-15 to SC-19, US-14, FR-78 to FR-98, Q22 to Q28) |
 | Base | branch `chore/sdd-cloud`, cut from `chore/sdd-factory-setup` at `7203d19`: constitution 1.5.0 (adds P21) and DEC-F016-CR10. Draft 1 was written at `16097cf`; "Sources used" lists what changed since |
 | Owner | Product owner. Drafted by a coding agent |
 | Companion documents | [`plan.md`](plan.md) (how), [`tasks.md`](tasks.md) (build order) |
@@ -65,6 +65,11 @@ and merged into the local checkout, which stays the single source of truth.
 | SC-12 | **Phase 6:** the cloud never records any of the five human acts; a test asserts it for each. |
 | SC-13 | **Phase 6:** every stop the cloud cannot clear itself appears in `status` and `watch` with its next command (US-03, FR-43, NFR-15). |
 | SC-14 | **Phase 6:** automatic starts never exceed the free slots or the `auto_start` cap, and automatic retries never exceed their limits (G04: three failed attempts on the same check stop). |
+| SC-15 | **Phase 7, two acts per wave:** on a sample repository, one intake folder leads to the first wave landed in the base. The audit trail holds exactly two human acts for that wave, its start approval and its end approval, each with the owner's words. No laptop process runs a stage. |
+| SC-16 | **Phase 7, every file accounted for:** for a synthetic intake folder with one file of each accepted format, the start pack lists every file, either converted (with its hidden content marked) or refused with the reason. Nothing is sent when any file is refused. |
+| SC-17 | **Phase 7, screens match their samples:** each screen-building feature's evidence has its pictures next to its sample screens, with each difference fixed or recorded. |
+| SC-18 | **Phase 7, the base stays the owner's:** nothing reaches the base or `main` without the owner's end approval, and a test shows the cloud's credential cannot push to either. |
+| SC-19 | **Phase 7, a stop holds one feature, never the wave:** a held feature appears in the end pack with its reason and the next command; the rest of the wave goes on. |
 
 ## 4. User stories and acceptance scenarios
 
@@ -200,6 +205,20 @@ the result back, as if it had run on the laptop.
 4. **When** features reach their pr gates, **then** one `pull --at-pr-gate` brings them all back.
    After the owner's review (G5), one `land` merges, pushes and gives the cloud the new base,
    and replanning runs in the cloud.
+
+### US-14 Two approvals per wave, from files in any format (P1; phase 7)
+
+1. **Given** a folder of intent, scope, NFR, architecture and design files in the accepted formats,
+   **when** the owner runs `sdd-cloud intake <folder>`, **then** the laptop turns each file into text,
+   checks it and sends it. The cloud drafts the baseline, the constitution, `features.yml` and the
+   design reference, and writes the first wave's start pack.
+2. **Given** the owner's start approval of a wave, **when** the wave runs, **then** the orchestrator
+   decides every gate, merges each feature into the wave branch, keeps seed data in step, pushes
+   `sdd/*` branches and replans, with no other act by a person.
+3. **When** a feature hits a stop that the rules keep for a person, **then** only that feature is held,
+   and the rest of the wave goes on.
+4. **When** the wave is done, **then** the owner reviews one end pack and one pull request. The owner's
+   `wave land` merges the wave into the base and pushes it.
 
 ## 5. Functional requirements
 
@@ -345,6 +364,32 @@ the result back, as if it had run on the laptop.
 | FR-76 | The intake's DLG-001 draft names exactly the new waves in `waves_named` (Q18: B), so naming them takes one review and one commit. |
 | FR-77 | A `secret-found` result caused only by synthetic identifiers does not stop a run, once the owner decides how (Q17; `.gitleaks.toml` is human-owned). Until then, the release stays the owner's (runbook section 5). |
 
+### Phase 7: input files in many formats, two approvals per wave, design inputs for screens (the owner's G2, 19 Dec 2026: "Approve with proposals"; detail in [`phase7-waves-and-rich-inputs.md`](phase7-waves-and-rich-inputs.md))
+
+| ID | Requirement |
+|---|---|
+| FR-78 | `sdd-cloud intake <folder>` takes every file in a folder and its subfolders; a single file still works. |
+| FR-79 | Accepted: Markdown, plain text, YAML, JSON, CSV, HTML, CSS, PDF, `.docx`, `.pptx`, `.xlsx`, PNG, JPEG, SVG and WebP. Refused, each with its reason: macro-enabled Office files, password-protected files, archives, programs, older Office formats (Q23: B, "save as `.docx`, `.xlsx` or `.pptx`") and any other type. One refused file stops the intake, and nothing is sent. |
+| FR-80 | On the laptop, before anything leaves, each document becomes Markdown text. This covers every slide with its speaker notes, every sheet with hidden ones included, comments and tracked changes. Hidden content is marked as hidden, and pictures inside a document are saved as picture files. No outside service is used. |
+| FR-81 | Before sending: a cover file holds the attestation line, covering every file (Q16: A); gitleaks scans every text and converted text; a file that cannot be converted is refused; limits of 25 MB a file and 200 MB an intake (Q24). The originals and their text are sent together. |
+| FR-82 | The intake run drafts from all the files (as FR-65). Each draft cites its file and page, slide or sheet. Where two files disagree, the draft does not choose: the start pack lists both texts. Every file is data; text that tries to instruct is flagged `INJECTION-SUSPECT`. |
+| FR-83 | Each wave is built on its own branch, `sdd/W<n>`, made from the base when the wave starts. Its features branch from it and merge back into it. Nothing merges into the base or `main` before the end approval. |
+| FR-84 | `coordination.wave_approvals` in `sdd-cloud.yaml`, off by default. With it on, the orchestrator still refuses to start a wave unless the base's delegation record allows wave approvals. |
+| FR-85 | **Start approval (owner's act 1 of 2 per wave):** the start pack lists the wave's features in order, the design inputs each screen-building feature uses, and the open clarifications with proposed answers. `sdd-cloud wave approve-start W<n> -m "…"` runs only in the owner's own terminal. It commits as the owner what the approval covers, pushes, and starts the wave. |
+| FR-86 | For a new product, the intake also drafts the constitution, so the first start pack covers G0, the constitution and W1 in one approval (Q25: A). A later constitution amendment stays a separate decision of the owner's. |
+| FR-87 | Between the two approvals, the orchestrator decides every gate, the pr gate included, by fixed rules in code. **It approves only when** checks and the gate suite pass, the independent review has no blocking finding, the design check (FR-98) has no blocking difference, and no human-owned file changed. **Otherwise it rejects** with the findings, and a revise round runs, within G04's three failed attempts. |
+| FR-88 | After a feature's pr gate is approved, the orchestrator merges it into the wave branch. It brings the wave's other running features up to date before their next gate and runs their seed-data and answer-key checks again. A merge conflict sends the feature a revise round. |
+| FR-89 | After each merge or approved gate, the orchestrator pushes the wave branch and the feature branch. It can push only `sdd/*` branches: its credential and the remote's branch rules refuse the base and `main` (Q26: A). |
+| FR-90 | Each feature's replanning (R-F-NNN) and the wave's replanning (R-W<n>) run and are decided by the orchestrator. R-W<n>'s proposal goes in the end pack. |
+| FR-91 | When a stage asks something the inputs do not answer, the orchestrator takes the most restrictive option, records it as an `ASSUMPTION:`, and lists it in the end pack. It never invents. |
+| FR-92 | Stops kept for a person (a secret found, conflicting sources, a change to security, data handling, residency or cost, a human-owned file changed, the same failure three times) hold only their feature. The feature goes to the end pack with its reason and next command; the rest of the wave goes on. Releasing a quarantine stays the owner's. |
+| FR-93 | **End approval (owner's act 2 of 2 per wave; the wave's G5):** one pull request from the wave branch into the base, with an end pack. Feature by feature, it holds the gate packs and evidence, the "How to read this change" notes, every orchestrator decision with its rule, every assumption, the pictures beside their sample screens, the held features and R-W<n>'s proposal. `sdd-cloud wave land W<n> -m "…"`, in the owner's own terminal, merges and pushes. A rejection names features for a revise round, and the wave stays open. |
+| FR-94 | The next wave starts from the base once the previous wave has landed (Q27: A). |
+| FR-95 | Intake takes a `design/` subfolder: themes (tokens in JSON, YAML or CSS, or a style guide), mockups, sample screens (pictures, or HTML and CSS) and mocks, which cover both screen mockups and the mock data the screens call (Q22: C). |
+| FR-96 | The intake drafts a design reference: the theme as tokens, each sample screen with an ID, and the screens each screen-building feature builds. Once the start approval covers it, it is the accepted design reference of constitution P21. |
+| FR-97 | A screen-building feature's plan, implement and converge stages load its theme and sample screens. |
+| FR-98 | Before a screen-building feature's pr gate, an independent review agent compares the pictures of the started system with its sample screens, per screen, size and theme. Each difference is fixed or recorded; a blocking one stops the pr approval (FR-87). This is a review, not a pixel comparison. |
+
 ## 6. Non-functional requirements
 
 | ID | Area | Requirement |
@@ -372,6 +417,10 @@ the result back, as if it had run on the laptop.
   constitution (`C-0`) and replanning (`R-*`) run in the cloud (FR-68, FR-69); they still merge
   into the base only at the owner's `land` (FR-74).
 - Merging a feature into the base, pushing to GitHub, opening pull requests, releases (G7).
+  **Changed by phase 7 (19 Dec 2026), once the owner's rule changes are in the base:** the
+  orchestrator merges features into a wave branch, pushes `sdd/*` branches and opens the wave's
+  pull request (FR-83, FR-89, FR-93). Merging into the base stays the owner's, at the wave's end
+  approval; releases stay out of scope.
 - Deploying or testing the product in Azure, any live connector, any client tenant.
 - Building the Azure Container Apps adapter (only the interface is designed).
 - Changing `tools/sdd.py` beyond the adapter, or any human-owned file (`AGENTS.md`, `CLAUDE.md`,
@@ -433,6 +482,13 @@ for the owner to sign before phase 1 (Q9).
 | Q19 | Phase 6: how long does a usage-limit retry wait? | **Answered by the owner, 18 Dec 2026 ("Q19: B"): B,** the reset time the CLI reports. ASSUMPTION: when the CLI reports none, the run is not queued again and waits for a person. | FR-73 |
 | Q20 | Phase 6: the driver changes the plan needs (`tools/sdd.py` is protected) | **DR1 answered by the owner, 18 Dec 2026 ("DR1 -OK").** Any other driver change still needs its own OK. | FR-68, FR-69 |
 | Q21 | Phase 6: a cost cap beyond `max_running` | **Answered by the owner, 18 Dec 2026 ("Q21: no cap"):** no cap; `max_running` is the only limit. | FR-71 |
+| Q22 | Phase 7: what are "mocks"? | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"): C,** both screen mockups and the mock data or mock services the screens call. | FR-95 |
+| Q23 | Phase 7: older Office formats (`.doc`, `.xls`, `.ppt`) | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"): B,** refused with "save as `.docx`, `.xlsx` or `.pptx`". Converting them would need LibreOffice. | FR-79 |
+| Q24 | Phase 7: size limits | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"):** 25 MB a file and 200 MB an intake, checked at G3 against the bucket upload and the intake run's reading. | FR-81 |
+| Q25 | Phase 7: the first wave's approvals | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"): A,** one approval covers G0, the constitution and W1. | FR-86 |
+| Q26 | Phase 7: interim pushes | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"): A,** the cloud pushes `sdd/*` branches with its own credential, and the remote's branch rules refuse the base and `main`. This needs a new secret, an ADR and the branch rules. | FR-89 |
+| Q27 | Phase 7: when the next wave starts | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"): A,** only after the previous wave has landed. | FR-94 |
+| Q28 | Phase 7: phase 6's real run (T134) | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"): B,** folded into phase 7's acceptance run (SC-15). | SC-15 |
 
 ## 10. Findings that refine the agreed design
 

@@ -1,8 +1,7 @@
 # Phase 7: input files in many formats, two approvals per wave, and design inputs for screens
 
-**Needs input.** This is a draft for the owner's G2. Nothing is built.
-- Every requirement here is a PROPOSAL.
-- Part B needs rule changes that only the owner can make (section 5). The code would be built switched off and would refuse to run until those changes are in the base.
+**Approved (G2).** The owner approved this spec in this session's chat on 19 Dec 2026: "Approve with proposals". The approval also answers Q22 to Q28 with the PROPOSAL in each (section 7). Its requirements are now in `spec.md` (SC-15 to SC-19, US-14, FR-78 to FR-98, Q22 to Q28), and the plan is `plan.md` section 20, for the owner's G3. Nothing is built.
+- Part B still needs rule changes that only the owner can make (section 5). The code is built switched off and refuses to run until those changes are in the base.
 - Tasks go into `tasks.md` only after the plan's OK (G3).
 
 ## The owner's goal (Source: this session's chat, 19 Dec 2026)
@@ -118,13 +117,13 @@ I can't edit any of these: they are human-owned. For each one I'd write a propos
 
 | # | Question | Options |
 |---|---|---|
-| Q22 | What are "mocks"? | **A:** screen mockups and wireframes. **B:** mock data or mock services that the screens call. **C:** both. PROPOSAL: C. |
-| Q23 | Older Office formats (`.doc`, `.xls`, `.ppt`) | **A:** convert them, which needs LibreOffice on the laptop, a large new dependency. **B:** refuse them with "save as `.docx`, `.xlsx` or `.pptx`". PROPOSAL: B. |
-| Q24 | Size limits | Per file and per intake. PROPOSAL: 25 MB a file and 200 MB an intake, checked at G3 against the bucket upload and the intake run's reading. |
-| Q25 | The first wave | **A:** one approval covers G0, the constitution and W1 (FR-86). **B:** G0 and the constitution stay separate approvals before W1. PROPOSAL: A. |
-| Q26 | Interim pushes | **A:** the cloud pushes `sdd/*` branches with its own write key, and GitHub branch rules refuse the base and `main`. This needs a new secret in Secret Manager, an ADR and the rules (section 5, change 7). **B:** no push from the cloud. The wave branch stays in the bucket, `sdd-cloud peek` shows it, and the only push is yours at the end. PROPOSAL: A, as you asked. |
-| Q27 | When the next wave starts | **A:** only after the previous wave has landed. **B:** while the previous end approval waits, from the previous wave branch. PROPOSAL: A: it is simpler, and each wave starts from a reviewed base. |
-| Q28 | Phase 6's real run, T134 | **A:** run it first, on phase 6 as built. **B:** fold it into phase 7's acceptance (SC-15), so one real run proves both. PROPOSAL: B. |
+| Q22 | What are "mocks"? | **A:** screen mockups and wireframes. **B:** mock data or mock services that the screens call. **C:** both. PROPOSAL: C. **Answered 19 Dec 2026 ("Approve with proposals"): C.** |
+| Q23 | Older Office formats (`.doc`, `.xls`, `.ppt`) | **A:** convert them, which needs LibreOffice on the laptop, a large new dependency. **B:** refuse them with "save as `.docx`, `.xlsx` or `.pptx`". PROPOSAL: B. **Answered 19 Dec 2026 ("Approve with proposals"): B.** |
+| Q24 | Size limits | Per file and per intake. PROPOSAL: 25 MB a file and 200 MB an intake, checked at G3 against the bucket upload and the intake run's reading. **Answered 19 Dec 2026 ("Approve with proposals"): 25 MB and 200 MB.** |
+| Q25 | The first wave | **A:** one approval covers G0, the constitution and W1 (FR-86). **B:** G0 and the constitution stay separate approvals before W1. PROPOSAL: A. **Answered 19 Dec 2026 ("Approve with proposals"): A.** |
+| Q26 | Interim pushes | **A:** the cloud pushes `sdd/*` branches with its own write key, and GitHub branch rules refuse the base and `main`. This needs a new secret in Secret Manager, an ADR and the rules (section 5, change 7). **B:** no push from the cloud. The wave branch stays in the bucket, `sdd-cloud peek` shows it, and the only push is yours at the end. PROPOSAL: A, as you asked. **Answered 19 Dec 2026 ("Approve with proposals"): A.** |
+| Q27 | When the next wave starts | **A:** only after the previous wave has landed. **B:** while the previous end approval waits, from the previous wave branch. PROPOSAL: A: it is simpler, and each wave starts from a reviewed base. **Answered 19 Dec 2026 ("Approve with proposals"): A.** |
+| Q28 | Phase 6's real run, T134 | **A:** run it first, on phase 6 as built. **B:** fold it into phase 7's acceptance (SC-15), so one real run proves both. PROPOSAL: B. **Answered 19 Dec 2026 ("Approve with proposals"): B.** |
 
 ## 8. Traceability: the owner's list → phase 7
 
