@@ -62,6 +62,9 @@ MAX_TURNS = "200"   # PROPOSAL: enough to read the repository's rules and write 
 INTAKE_STEP = "intake"   # the step a failed or limited Claude run names
 G0_PACK = "G0-pack.md"
 CONSTITUTION = ".specify/memory/constitution.md"
+DESIGN_REFERENCE = "design/reference.md"
+SCREENS = "design/screens.yaml"
+START_PACK = "start-pack.md"
 
 # The prompt's blocks for what an intake holds (phase 7, T153; FR-82, FR-85, FR-86, FR-96).
 FOLDER_INPUTS = """
@@ -234,8 +237,9 @@ def draft_from_intent(repo: Path, inputs: dict, env: dict, driver: Path, log: Pa
         put_back_to_base(worktree, inputs["base_commit"])
         return Outcome("failed", f"drafts-only ({', '.join(outside)} changed)")
     drafts = worktree / folder
-    problem = (missing_drafts(drafts, governed) or manifest_problem(repo, drafts, env, driver, log)
-               or waves_problem(worktree, drafts, inputs, governed))
+    required = required_drafts(governed, worktree, folder, inputs["settings"])
+    problem = (missing_drafts(drafts, required) or manifest_problem(repo, drafts, env, driver, log)
+               or waves_problem(worktree, drafts, inputs, governed) or design_problem(drafts))
     return Outcome("failed", problem) if problem else Outcome("awaiting", "g0")
 
 
@@ -299,14 +303,48 @@ def put_back_to_base(worktree: Path, base_commit: str) -> None:
     run_git(worktree, "clean", "-q", "-f", "-d")
 
 
-def required_drafts(governed) -> tuple[str, ...]:
-    """The drafts FR-65 asks for, by their names under the drafts folder (prompts/intake.md)."""
-    return ("features.yml", Path(governed.DELEGATION).name, G0_PACK, BASELINE_MANIFEST)
+def required_drafts(governed, worktree: Path, folder: str, settings: dict) -> list[str]:
+    """The drafts this intake must write, by their names under the drafts folder: FR-65's four; the
+    design reference when design files came (FR-96); with wave approvals on, the start pack, and the
+    constitution and roadmap for a new product (FR-85, FR-86). The prompt asks for the same
+    (prompt_blocks)."""
+    required = ["features.yml", Path(governed.DELEGATION).name, G0_PACK, BASELINE_MANIFEST]
+    if (worktree / folder / "design").is_dir():
+        required += [DESIGN_REFERENCE, SCREENS]
+    if settings.get("wave_approvals") and new_product(worktree):
+        required += ["constitution.md", "roadmap.md"]
+    if settings.get("wave_approvals"):
+        required += [START_PACK]
+    return required
 
 
-def missing_drafts(drafts: Path, governed) -> str | None:
-    missing = [name for name in required_drafts(governed) if not (drafts / name).is_file()]
+def missing_drafts(drafts: Path, required: list[str]) -> str | None:
+    missing = [name for name in required if not (drafts / name).is_file()]
     return f"drafts-missing ({', '.join(missing)})" if missing else None
+
+
+def design_problem(drafts: Path) -> str | None:
+    """FR-96: every screen in design/screens.yaml has its file in the drafts; every feature it names
+    is in the drafted features.yml; every screen a feature names is listed. None when no design
+    files came."""
+    if not (drafts / SCREENS).is_file():
+        return None
+    try:
+        screens = mapping(drafts / SCREENS)
+    except yaml.YAMLError as error:
+        return f"design-screens (design/screens.yaml is not YAML: {str(error).splitlines()[0]})"
+    listed = screens.get("screens") or {}
+    for screen, path in listed.items():
+        if not (drafts / str(path)).is_file():
+            return f"design-screens ({screen}: {path} is not in the drafts)"
+    features = {row.get("id") for row in (mapping(drafts / "features.yml").get("features") or [])}
+    for feature, names in (screens.get("features") or {}).items():
+        if feature not in features:
+            return f"design-screens ({feature} is not in the drafted features.yml)"
+        unknown = [name for name in names or [] if name not in listed]
+        if unknown:
+            return f"design-screens ({feature} names {', '.join(unknown)}, which screens: does not list)"
+    return None
 
 
 def manifest_problem(repo: Path, drafts: Path, env: dict, driver: Path, log: Path) -> str | None:
