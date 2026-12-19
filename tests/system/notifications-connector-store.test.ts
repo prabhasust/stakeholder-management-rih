@@ -1,4 +1,4 @@
-// F-032 T019 (FR-008, FR-042, FR-043; RS-45 to RS-47, RS-49): CON-08's notification job operations against the records mock.
+// F-032 T019 (FR-008, FR-042, FR-043; RS-47 to RS-49, RS-51): CON-08's notification job operations against the records mock.
 // ORDER NOTE (implementation-notes.md): the connector methods and this file were written in the same sitting, after the
 // mock's rules had their own failing-first tests (tests/security/notifications-store-rules.test.ts), so this file was
 // not seen failing before the methods existed. T049 to T052 add the job-level tests of the connector.

@@ -269,8 +269,8 @@ export interface NotedMark extends RecordBase {
 export type NotificationKindName = "commitment-reminder" | "position-submitted" | "position-approved" | "position-returned" | "risk-escalated" | "owner-changed";
 
 /**
- * One in-hub notification and its Teams delivery state, per event and recipient (F-032 CR-F032-01, RS-45 to RS-48). It holds
- * references only, never a title, name, date other than the event time, or comment. Only the recipient reads it (RS-46).
+ * One in-hub notification and its Teams delivery state, per event and recipient (F-032 CR-F032-01, RS-47 to RS-50). It holds
+ * references only, never a title, name, date other than the event time, or comment. Only the recipient reads it (RS-48).
  */
 export interface Notification extends RecordBase {
   eventKey?: string;
@@ -288,7 +288,7 @@ export interface Notification extends RecordBase {
   readOn?: string | null;
 }
 
-/** One user's Teams choice for one kind of notification. Own rows only (RS-49); never `risk-escalated`. */
+/** One user's Teams choice for one kind of notification. Own rows only (RS-51); never `risk-escalated`. */
 export interface NotificationChoice extends RecordBase {
   user?: string;
   kind?: Exclude<NotificationKindName, "risk-escalated">;

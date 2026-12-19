@@ -11,7 +11,7 @@
   `notification-reminders.ts`). It runs every 60 s; each run raises any reminder whose step time has passed, then sends each pending row once.
 - CON-04, the Teams connector (`connectors/teams/`): send, health and capabilities only. In simulation it calls the Teams mock
   (`mocks/teams/`, `https://127.0.0.1:3455`), which `npm run start:local` starts with the other mocks.
-- Two store tables, `srih_notification` and `srih_notificationchoice`, with rules RS-45 to RS-49 in the records mock.
+- Two store tables, `srih_notification` and `srih_notificationchoice`, with rules RS-47 to RS-51 in the records mock.
 - No new cloud resource, queue, secret or pipeline. The Teams service token is read at each call and is never in code or settings.
 
 ## Start and health
@@ -52,7 +52,7 @@ a reminder re-reads the commitment's status, sensitivity and scope through the l
 | 503 on the list | The store is down; the list never shows a partial page | Restore the store; the list works on retry |
 
 ## Rollback (as `plan.md` states)
-1. Revert the F-032 merge commit: it removes the connector, mock, job, doors, screens, rule package, the two tables and RS-45 to RS-49 in the simulated store, and the CR changes made to F-014, F-022, F-023, F-012 and F-034 files.
+1. Revert the F-032 merge commit: it removes the connector, mock, job, doors, screens, rule package, the two tables and RS-47 to RS-51 in the simulated store, and the CR changes made to F-014, F-022, F-023, F-012 and F-034 files.
 2. Put back the generic `mock-SYS-003` part and run `npm run generate` to restore pack 2.31.0 and its 25 seeds.
 3. F-014, F-022 and F-023 return to writing no notification row.
 4. **Data:** in a real store the two tables stay with any rows saved while F-032 was live; nothing refers to them after the revert. **A person decides** whether to drop them: it is a schema change in the client environment, and an agent does not do it.

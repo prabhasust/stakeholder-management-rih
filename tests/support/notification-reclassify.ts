@@ -1,5 +1,5 @@
 // F-032 test support (T104): change the scope or level of a commitment through the backend's own scope-change port, as a seeded
-// S&E lead would through F-049's door (RS-48 then reaches the notification rows of the record in the same step). Synthetic data only.
+// S&E lead would through F-049's door (RS-50 then reaches the notification rows of the record in the same step). Synthetic data only.
 import { randomUUID } from "node:crypto";
 import type { CallContext } from "../../connectors/record-store/port";
 import { createRequestContext } from "../../connectors/shared/request-context";

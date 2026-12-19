@@ -161,13 +161,13 @@ export interface AiLogWriterPort {
   setAiSuggestionOutcomes(context: AiLogWriterCallContext, outcomes: AiSuggestionOutcome[]): Promise<ConnectorResult<{ written: number }>>;
 }
 
-// ----- F-032 CR-F032-01 / RS-45 to RS-47, RS-49: the notification job's context -----
+// ----- F-032 CR-F032-01 / RS-47 to RS-49, RS-51: the notification job's context -----
 
 const NOTIFICATION_JOB_MARK: unique symbol = Symbol("record-store-notification-job-call");
 
 /**
- * The background service's notification job calling. It reads the rows it works on (only the columns RS-46 lists), claims a
- * row with the row's version (RS-47), raises commitment reminders (RS-45) and reads Teams choices (RS-49). A private mark
+ * The background service's notification job calling. It reads the rows it works on (only the columns RS-48 lists), claims a
+ * row with the row's version (RS-49), raises commitment reminders (RS-47) and reads Teams choices (RS-51). A private mark
  * keeps a user's context, and any other service's, from being passed where this is asked for.
  */
 export interface NotificationJobCallContext {
@@ -188,7 +188,7 @@ export function isNotificationJobCallContext(context: unknown): context is Notif
     && (context as NotificationJobCallContext).identity?.kind === "service";
 }
 
-/** One row of work for the job: references and the delivery state only (RS-46's columns), with the version a claim must send. */
+/** One row of work for the job: references and the delivery state only (RS-48's columns), with the version a claim must send. */
 export interface NotificationWorkRow {
   id: string;
   version: string;
@@ -204,14 +204,14 @@ export interface NotificationWorkRow {
   sensitivity: string;
 }
 
-/** What a claim may write: the new state and, with it, the reason or the delivery time. Nothing else (RS-47). */
+/** What a claim may write: the new state and, with it, the reason or the delivery time. Nothing else (RS-49). */
 export interface NotificationClaim {
   teamsState: "sending" | "sent" | "not-sent" | "held-aside" | "outcome-unknown" | "discarded";
   notSentReason?: "muted" | "teams-not-allowed" | "not-a-hub-user" | "stale";
   teamsSentOn?: string;
 }
 
-/** The reminder the job raises (RS-45): references only, no raising user. The store works `teamsAllowed` and the scope out. */
+/** The reminder the job raises (RS-47): references only, no raising user. The store works `teamsAllowed` and the scope out. */
 export interface NewReminderNotification {
   id: string;
   eventKey: string;
@@ -220,7 +220,7 @@ export interface NewReminderNotification {
   raisedOn: string;
 }
 
-/** One user's Teams choice, as the job reads it (RS-49). */
+/** One user's Teams choice, as the job reads it (RS-51). */
 export interface TeamsChoiceRow { user: string; kind: string; teams: boolean }
 
 /** The notification job's operations of CON-08. */
@@ -522,14 +522,14 @@ export interface OpenVersionState {
 
 /**
  * F-032 (CR-F032-04, ADR-F032-04): one notification the store writes in the same step as a submit, approve or return. It holds references
- * only: the ids, the event key and the kind, never a title, a name or a comment (D12). The store works out `teamsAllowed` itself (RS-45).
+ * only: the ids, the event key and the kind, never a title, a name or a comment (D12). The store works out `teamsAllowed` itself (RS-47).
  */
 export interface PositionNotificationRow {
   id: string;
   eventKey: string;
   kind: "position-submitted" | "position-approved" | "position-returned";
   recipient: string;
-  /** The causing user, who is also the signed-in caller (RS-45). */
+  /** The causing user, who is also the signed-in caller (RS-47). */
   raisedBy: string;
   /** An ISO date-time. */
   raisedOn: string;

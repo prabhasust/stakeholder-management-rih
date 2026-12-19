@@ -39,7 +39,7 @@ const APPEND_ONLY_TABLES: readonly string[] = [
 /** F-024's link table: a link ends by archive (RS-12) and is never deleted (RS-27). F-022: an issue is closed, never deleted (FR-009, BRU-10). */
 const NEVER_DELETED_TABLES: readonly string[] = [
   "srih_documentlinks", "srih_issues",
-  // F-032 RS-45: nothing is deleted from a notification, by a user, an administrator or the job (retention is OI-F032-RETENTION).
+  // F-032 RS-47: nothing is deleted from a notification, by a user, an administrator or the job (retention is OI-F032-RETENTION).
   "srih_notifications",
 ];
 

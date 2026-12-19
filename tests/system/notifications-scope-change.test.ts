@@ -1,4 +1,4 @@
-// F-032 T023 (T-HOOK-01; FR-046, FR-010, RS-48): a scope change made through the started backend's
+// F-032 T023 (T-HOOK-01; FR-046, FR-010, RS-50): a scope change made through the started backend's
 // `AccessControlledRecords.changeScopeAndSensitivity` (the port F-049's door will call) reaches the notifications of the
 // record in the same step. Every row of the record that is pending, held-aside or outcome-unknown becomes `teamsAllowed` `no`
 // with the record's new scope and sensitivity; a sent row is left as it was; and nothing turns a `no` back into `yes`.
@@ -73,7 +73,7 @@ async function changeLevel(setup: Setup, sensitivity: "general" | "sensitive" | 
 
 const stored = (id: string) => system.records.readRow(NOTIFICATIONS, id) as Record<string, unknown>;
 
-describe("T-HOOK-01 RS-48 a scope change reaches the record's open notifications in the same step", () => {
+describe("T-HOOK-01 RS-50 a scope change reaches the record's open notifications in the same step", () => {
   it("fr_046 pending, held-aside and outcome-unknown rows become no with the new scope and level; a sent row is unchanged", async () => {
     const setup = aGeneralNetworkCommitment();
     const ids = { pending: await raise(setup, "hook:1"), held: await raise(setup, "hook:2"), unknown: await raise(setup, "hook:3"), sent: await raise(setup, "hook:4") };

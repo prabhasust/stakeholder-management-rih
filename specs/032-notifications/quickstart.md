@@ -12,7 +12,7 @@ runs with no tenant and no internet (NFR-003).
 
 ```bash
 npm ci
-npm run generate        # pack 2.32.0: every seed re-derived, Teams seed and answer key built
+npm run generate        # pack 2.33.0: every seed re-derived, Teams seed and answer key built
 npm run validate        # pack against the catalogue
 npm run build
 npm run lint

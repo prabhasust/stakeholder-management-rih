@@ -70,7 +70,7 @@ export async function raiseReminderFor(system: StartedSystem, record: SeedRow, d
   return { id, recipient: owner, record };
 }
 
-/** Raises the same reminder again; the store refuses the second create (RS-45), which is the once-only rule. */
+/** Raises the same reminder again; the store refuses the second create (RS-47), which is the once-only rule. */
 export async function raiseReminderAgain(system: StartedSystem, raised: RaisedReminder, dayPart: string) {
   const eventKey = reminderEventKey(raised.record.id, dayPart);
   return store(system).createReminderNotification(jobContext(system), {

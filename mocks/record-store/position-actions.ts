@@ -129,7 +129,7 @@ function wrongStatusReply(version: StoredRow): Reply {
 }
 
 function finishVersionChange(call: Call, position: StoredRow, version: StoredRow, named: Named, apply: () => void): Reply {
-  // F-032: the notification rows of a submit, approve or return are all judged first; one the store refuses refuses the call (RS-45).
+  // F-032: the notification rows of a submit, approve or return are all judged first; one the store refuses refuses the call (RS-47).
   const notifications = judgeNotifications(call.context, position, call.body);
   if (notifications.refusal) return refuse(call, notifications.refusal, named);
   const entry = entryOf(call, { outcome: "allowed", receipt: "action", named, event: EVENT_OF_CHANGE[call.change as Change] });

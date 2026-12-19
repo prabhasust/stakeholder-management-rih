@@ -1,4 +1,4 @@
-// F-032 T017 (T-RULE-06 to T-RULE-09; FR-008, FR-009, FR-010, FR-042, FR-043, NFR-RF-01, NFR-RF-03; RS-45, RS-46): what the
+// F-032 T017 (T-RULE-06 to T-RULE-09; FR-008, FR-009, FR-010, FR-042, FR-043, NFR-RF-01, NFR-RF-03; RS-47, RS-48): what the
 // records mock lets a signed-in user do with a notification row. Every call goes to the mock with a user's own token, and
 // every outcome is read back from the store itself. Expected values are the data model's (section 2), not the code's.
 // The kind of a row is not judged by the store, so these tests use `position-submitted` on commitments: they are about
@@ -68,7 +68,7 @@ function create(token: string, options: RowOptions) {
   return callMock(token, `/${NOTIFICATIONS}(${id})`, "PATCH", body, { "if-none-match": "*" });
 }
 
-describe("T-RULE-06 RS-45 a user creates a row only for a record they may open and a recipient the record names", () => {
+describe("T-RULE-06 RS-47 a user creates a row only for a record they may open and a recipient the record names", () => {
   it("fr_009 a record the caller may not open is refused and nothing is stored", async () => {
     const { record, recipient, outsider } = aCommitment("network", "general");
     const reply = await create(tokenOf(outsider), { record, recipient, raisedBy: outsider });
@@ -81,7 +81,7 @@ describe("T-RULE-06 RS-45 a user creates a row only for a record they may open a
     const unnamed = hubUserIds().find((user) => user !== author && user !== record.row._srih_responsibleperson_value)!;
     const reply = await create(tokenOf(author), { record, recipient: unnamed, raisedBy: author });
     expect(reply.status, reply.text).toBe(400);
-    expect(reply.text).toContain("RS-45");
+    expect(reply.text).toContain("RS-47");
     expect(storedRows()).toHaveLength(0);
   });
 
@@ -209,7 +209,7 @@ describe("T-RULE-09 nothing is deleted; an old row is hidden from the list, not 
   });
 });
 
-describe("T-RULE-09 the job identity reads only the columns RS-46 lists", () => {
+describe("T-RULE-09 the job identity reads only the columns RS-48 lists", () => {
   it("nfr_rf_03 a list of listed columns works; any other column, or another table, is refused", async () => {
     const chosen = aCommitment("network", "general");
     await create(tokenOf(chosen.author), { record: chosen.record, recipient: chosen.recipient, raisedBy: chosen.author });
@@ -239,7 +239,7 @@ async function aPendingRow(scope = "network", sensitivity = "general"): Promise<
   return { chosen, id: notificationRowId(String(bodyOf(options).srih_eventkey), chosen.recipient) };
 }
 
-describe("T-RULE-09 RS-47 the job changes the delivery state only by a conditional claim with the row's version", () => {
+describe("T-RULE-09 RS-49 the job changes the delivery state only by a conditional claim with the row's version", () => {
   const job = (): string => system.recordsMock.run.notificationJobToken;
   const claim = (id: string, version: string | undefined, body: Record<string, unknown>) =>
     callMock(job(), `/${NOTIFICATIONS}(${id})`, "PATCH", body, version === undefined ? {} : { "if-match": version });
@@ -277,7 +277,7 @@ describe("T-RULE-09 RS-47 the job changes the delivery state only by a condition
   });
 });
 
-describe("T-RULE-06 RS-45 the job raises commitment reminders only, with no raising user", () => {
+describe("T-RULE-06 RS-47 the job raises commitment reminders only, with no raising user", () => {
   const job = (): string => system.recordsMock.run.notificationJobToken;
   const raise = (chosen: Chosen, extra: Record<string, unknown>, eventKey = "reminder:test:2026-12-18") => {
     const id = notificationRowId(eventKey, chosen.recipient);
@@ -305,7 +305,7 @@ describe("T-RULE-06 RS-45 the job raises commitment reminders only, with no rais
   });
 });
 
-describe("T-RULE-09 RS-49 a user's Teams choices are their own; the job reads three columns of the recipients it works on", () => {
+describe("T-RULE-09 RS-51 a user's Teams choices are their own; the job reads three columns of the recipients it works on", () => {
   const hubWide = (): Record<string, number> => ({ srih_scope: scopeOptionOf("hub-wide") as number, srih_sensitivity: sensitivityOptionOf("general") as number });
   const choice = (user: string, kind: string, id = randomUUID()) => callMock(tokenOf(user), `/srih_notificationchoices(${id})`, "PATCH",
     { srih_user: user, srih_kind: kind, srih_teams: false, srih_changedon: new Date().toISOString(), ...hubWide() }, { "if-none-match": "*" });

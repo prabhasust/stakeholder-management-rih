@@ -90,7 +90,7 @@ async function changeInStore(
  * Moves a record, its children and its links to another team scope or level (AM-07): decided first, then made by the
  * store's bound action. Fails with `bad_data` naming `scope` for a child or a link.
  *
- * F-032 RS-48 (FR-046): inside the store's action, in the same transaction, every notification of the record that is
+ * F-032 RS-50 (FR-046): inside the store's action, in the same transaction, every notification of the record that is
  * pending, held-aside or outcome-unknown gets `teamsAllowed` `no` and the new scope and level. This function adds no step
  * of its own for it, so no caller can make the change without it; `tests/system/notifications-scope-change.test.ts` shows it.
  */

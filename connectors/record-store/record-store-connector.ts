@@ -60,7 +60,7 @@ const MAX_AI_LOG_ROWS = 52;
 /** The most pages of related rows one call follows (100 rows a page): more than an interaction's topics, or its 250 documents. */
 const MAX_RELATED_PAGES = 10;
 /** F-021 RS-23: the step 1 columns of the reminder read, and the setting row it reads (ADR-F021-07). */
-/** RS-46: the only columns of a notification the job reads. */
+/** RS-48: the only columns of a notification the job reads. */
 const NOTIFICATION_WORK_FIELDS = ["eventKey", "kind", "recordTable", "record", "recipient", "raisedOn", "teamsAllowed", "teamsState", "scope", "sensitivity"];
 const REMINDER_FACT_FIELDS =["responsiblePerson", "dueDate", "dueDateSetOn", "status", "removal", "scope", "sensitivity"];
 const REMINDER_SETTING_KEY = "commitment.reminders";
@@ -879,7 +879,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     });
   }
 
-  // ----- F-032 CR-F032-01 / RS-45 to RS-47, RS-49: the notification job's reads, claim and reminder create -----
+  // ----- F-032 CR-F032-01 / RS-47 to RS-49, RS-51: the notification job's reads, claim and reminder create -----
 
   /**
    * Runs one notification job call: refused `not_allowed` before a request is built unless the context was made by
@@ -907,7 +907,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     });
   }
 
-  /** The one conditional claim of RS-47: the row's version goes in `If-Match`, so a changed row is `conflict` and is not sent twice. */
+  /** The one conditional claim of RS-49: the row's version goes in `If-Match`, so a changed row is `conflict` and is not sent twice. */
   public async claimNotification(context: NotificationJobCallContext, id: string, version: string, claim: NotificationClaim): Promise<ConnectorResult<{ version: string }>> {
     return this.runNotificationJob("claimNotification", context, async (sender) => {
       if (!isRecordId(id)) refuse("id");
@@ -935,7 +935,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     });
   }
 
-  /** The Teams choices of the recipients of the rows the job is working on (the store limits the rows, RS-49). */
+  /** The Teams choices of the recipients of the rows the job is working on (the store limits the rows, RS-51). */
   public async readTeamsChoices(context: NotificationJobCallContext): Promise<ConnectorResult<TeamsChoiceRow[]>> {
     return this.runNotificationJob("readTeamsChoices", context, async (sender) => {
       const choices: TeamsChoiceRow[] = [];

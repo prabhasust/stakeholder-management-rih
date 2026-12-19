@@ -2,7 +2,7 @@
 // get one `owner-changed` row, in the same change set as the change and the F-035 activity entries (ADR-F032-04). A secondary owner change
 // raises none. The row holds ids only: never the stakeholder's name or an owner's name.
 //
-// Order in the change set matters to the store's rule RS-45 ("the recipient is a hub user the record names"): the stakeholder row names only
+// Order in the change set matters to the store's rule RS-47 ("the recipient is a hub user the record names"): the stakeholder row names only
 // its current responsible person, so a former owner's row is written first, while they are still named, and the new owner's after the stakeholder
 // has been updated. Both are in the one all-or-nothing change set, so the order is not seen from outside.
 import type { ChangeSetWrite } from "../../../../connectors/record-store/port";

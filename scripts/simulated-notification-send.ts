@@ -1,5 +1,5 @@
 // F-032 (CR-F032-08, T061 to T062): what the background service's `notification-send` job works with in a simulated start: CON-08
-// as the notification job's own identity (the records mock's `notificationJobToken`, RS-46, RS-47, RS-49), CON-04 as the notification
+// as the notification job's own identity (the records mock's `notificationJobToken`, RS-48, RS-49, RS-51), CON-04 as the notification
 // service identity against the Teams mock, and the seeded hub users as the recipient list. It lives in scripts/, not services/,
 // because it builds the connectors against the started mocks; the background service imports neither mock.
 import { createNotificationJobCallContext, createReminderCheckCallContext } from "../connectors/record-store/port";

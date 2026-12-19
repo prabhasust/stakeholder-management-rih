@@ -18,12 +18,12 @@ them. None of these touches a human-owned file. The catalogue change a person mu
 | CR-F032-08 | F-012 (background service), F-013 (started system) | enum value, start wiring, parts | ADR-F032-05 | tech lead | No (additive enum value) |
 | CR-F032-09 | F-003 (pack), F-043 (intake, probe) | data schema, pack version | ADR-F032-05 | architect; test lead | No for other seeds (their `packVersion` only) |
 
-## CR-F032-01 — Record store: two notification tables, rules RS-45 to RS-49, and the scope-change action
+## CR-F032-01 — Record store: two notification tables, rules RS-47 to RS-51, and the scope-change action
 
 - **What changes**: `packages/canonical-model` gains `notification` and `notification-choice` schemas
   (`additionalProperties: false`, data-model §2, §3); CON-08 gains the two tables and the conditional claim (`If-Match`
-  update) for the job identity; the records mock gains RS-45 to RS-49 (data-model §2, §3) and its scope-change action
-  gains RS-48 in the same transaction; the job identity `records-notification-job` persona joins `mocks/shared/persona`
+  update) for the job identity; the records mock gains RS-47 to RS-51 (data-model §2, §3) and its scope-change action
+  gains RS-50 in the same transaction; the job identity `records-notification-job` persona joins `mocks/shared/persona`
   beside `RECORDS_REMINDER_CHECK_PERSONA_ID`.
 - **Why**: FR-008, FR-010, FR-014, FR-042, FR-043, FR-046; ADR-F032-01, ADR-F032-03.
 - **Impact**: two tables; store rule count 44 → 49; the real store needs the same rules and a security role for the job
@@ -36,7 +36,7 @@ them. None of these touches a human-owned file. The catalogue change a person mu
   registries, and reuses F-035's `party-is-caller` right for `srih_notificationchoice` and a recipient-is-caller read for
   `srih_notification` (the F-035 `x-party-columns` mechanism, reused, P3). `changeScopeAndSensitivity`
   (`services/bff/src/access/access-scope-change.ts:93`) is unchanged in code: the "set to no" step runs inside the store
-  action it already calls (RS-48), so every caller, including F-049's future route, gets it. Its doc comment and F-006's
+  action it already calls (RS-50), so every caller, including F-049's future route, gets it. Its doc comment and F-006's
   data model name the step.
 - **Why**: FR-010, FR-046; Story 5 scenarios 12, 13; DC-05.
 - **Impact**: no route change (**Observed**: the scope-change route refuses every caller until F-049). Tests: T-HOOK-01.
@@ -71,7 +71,7 @@ them. None of these touches a human-owned file. The catalogue change a person mu
 - **What changes**: `escalateWrites` (`services/bff/src/risks/escalation.ts:36-50`) adds one row per event recipient to
   its change set (E-2 becomes "flag, history, event and notification rows in one change"). F-023's
   `contracts/escalation-event.md` section "What F-032 must do" is replaced by a pointer to ADR-F032-04: F-032 reads no
-  event row (so T-22 does not arise), the in-hub list re-decides access at each read, and RS-48 withdraws Teams on a
+  event row (so T-22 does not arise), the in-hub list re-decides access at each read, and RS-50 withdraws Teams on a
   later reclassification. Same-level re-flagging already writes no event (E-1), so it raises no row (FR-004).
 - **Why**: FR-004, FR-043.
 - **Impact**: none on F-023's reply (it already returns `notNotifiedCount`). Tests: T-ESC-01 to T-ESC-06.

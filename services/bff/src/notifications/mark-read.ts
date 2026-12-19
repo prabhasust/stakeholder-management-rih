@@ -1,4 +1,4 @@
-// Marking notifications read (F-032 FR-014, Story 6 scenario 2, T077). Only `readOn` changes, and only on the caller's own rows (RS-46);
+// Marking notifications read (F-032 FR-014, Story 6 scenario 2, T077). Only `readOn` changes, and only on the caller's own rows (RS-48);
 // a row that is already read keeps its first time, so a repeat changes nothing. Each change is written to the access log before the store
 // is asked, and each row's record is read as the caller first: a row whose record the caller may not open now is not marked.
 import type { StoredRecord } from "../../../../connectors/record-store/port";

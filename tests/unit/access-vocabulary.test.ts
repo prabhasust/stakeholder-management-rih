@@ -20,7 +20,7 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   // F-035 CR-F035-02 part B: the four tables of the feed, follows, mentions and noted marks are class `business`.
   activity: "business", follow: "business", mention: "business", "noted-mark": "business",
   // F-032 CR-F032-01 (T022): a notification and a Teams choice are class `business`, as F-035's party-only rows are; the
-  // party columns (`recipient`, `user`) keep every other user, an administrator included, from reading them (RS-46, RS-49).
+  // party columns (`recipient`, `user`) keep every other user, an administrator included, from reading them (RS-48, RS-51).
   notification: "business", "notification-choice": "business",
   "relationship-assignment": "business", assessment: "business", "capture-item": "business", "briefing-pack": "business",
   "briefing-source": "business", "ai-suggestion": "business", "knowledge-session": "business", "migration-batch": "business",

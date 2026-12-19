@@ -7,7 +7,7 @@
 // What it reads and writes is only what the catalogue lists for the notification delivery use: the commitment facts of the reminder read, and
 // srih_notification rows for commitment reminders. It never reads a description, a closure note, a link or a history, and a title only for a
 // general commitment (the reader's step 2). The row it writes holds the commitment's id, never its title; the store works out `teamsAllowed`
-// from the commitment itself (RS-45), so nothing about sensitivity or scope is sent from here.
+// from the commitment itself (RS-47), so nothing about sensitivity or scope is sent from here.
 import { canberraDateOf, canberraTimeOf, dueRemindersOn } from "../../../../packages/commitment-rules";
 import { readReminderTimes, type ReminderTimes } from "../../../../packages/access-model/setting-validators";
 import { notificationRowId, reminderEventKey } from "../../../../packages/notification-rules/event-keys";

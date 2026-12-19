@@ -71,7 +71,7 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
-  // F-032 (RS-46, RS-47, RS-49; T021): the background service's notification job. It reads the listed columns of the rows it
+  // F-032 (RS-48, RS-49, RS-51; T021): the background service's notification job. It reads the listed columns of the rows it
   // works on and of the recipients' Teams choices, claims a row, and raises the commitment reminders. No delete, no other table.
   {
     personaId: "MOCK-RECORDS-NOTIFICATION-JOB-PERSONA",
@@ -123,7 +123,7 @@ export const RECORDS_AUDIT_PERSONA_ID = "MOCK-RECORDS-AUDIT-PERSONA";
 /** The persona id of the commitment reminder check against the records mock (F-021, `records-reminder-check`, RS-23). */
 export const RECORDS_REMINDER_CHECK_PERSONA_ID = "MOCK-RECORDS-REMINDER-CHECK-PERSONA";
 
-/** The persona id of the notification job against the records mock (F-032, `records-notification-job`, RS-46, RS-47, RS-49). */
+/** The persona id of the notification job against the records mock (F-032, `records-notification-job`, RS-48, RS-49, RS-51). */
 export const RECORDS_NOTIFICATION_JOB_PERSONA_ID = "MOCK-RECORDS-NOTIFICATION-JOB-PERSONA";
 
 /** The persona id of the AI Suggestion log writer against the records mock (F-020, `ai-suggestion-log-writer`, RS-28). */

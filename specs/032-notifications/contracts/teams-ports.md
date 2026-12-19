@@ -92,10 +92,10 @@ export type FinalOutcome =
   | { teamsState: "discarded"; notSentReason: "stale" | null };
 
 export interface NotificationRowStore {
-  listPending(limit: number): Promise<readonly PendingRow[]>;                 // RS-46 columns only, oldest first
-  claim(id: string, version: string): Promise<ClaimOutcome>;                    // RS-47: pending|held-aside|outcome-unknown -> sending
-  recordOutcome(id: string, version: string, outcome: FinalOutcome): Promise<void>; // RS-47 moves only
-  createReminderRows(rows: readonly NotificationRow[]): Promise<{ created: number; alreadyThere: number }>; // RS-45, kind commitment-reminder, raisedBy null
+  listPending(limit: number): Promise<readonly PendingRow[]>;                 // RS-48 columns only, oldest first
+  claim(id: string, version: string): Promise<ClaimOutcome>;                    // RS-49: pending|held-aside|outcome-unknown -> sending
+  recordOutcome(id: string, version: string, outcome: FinalOutcome): Promise<void>; // RS-49 moves only
+  createReminderRows(rows: readonly NotificationRow[]): Promise<{ created: number; alreadyThere: number }>; // RS-47, kind commitment-reminder, raisedBy null
 }
 ```
 

@@ -1,5 +1,5 @@
 // The caller's notification list (F-032 FR-014, FR-010, FR-011, FR-047, T077). Three steps, all as the caller:
-//   1. the caller's own rows, newest first (the store's party-only rule, RS-46, gives no one else's);
+//   1. the caller's own rows, newest first (the store's party-only rule, RS-48, gives no one else's);
 //   2. each row's record, read as the caller through F-006's reads, so a record the caller may not open now is not found;
 //   3. the words, worked out from that record at this moment (never stored, D12).
 // A row whose record the caller may not open is dropped without trace: no item, no placeholder, no gap in the count. Rows past the

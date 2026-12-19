@@ -49,10 +49,10 @@ state the accepted window with a test".
 - **Decision**:
   1. The scope-change store action (the only writer of scope and sensitivity, RS-13, **Observed**
      `mocks/record-store/description.ts`) also sets `teamsAllowed = no` on every row of that record whose
-     `teamsState` is `pending`, in its own transaction (RS-48, CR-F032-01, CR-F032-02). Any scope or sensitivity change
+     `teamsState` is `pending`, in its own transaction (RS-50, CR-F032-01, CR-F032-02). Any scope or sensitivity change
      does it, whichever screen asked (FR-046), so there is no window between the change and the "no".
   2. The job claims a row by one conditional store update: `pending → sending`, accepted only if `teamsAllowed` is
-     `yes` and the row version is the one it read (RS-47). That claim is the single decision point. A claim the store
+     `yes` and the row version is the one it read (RS-49). That claim is the single decision point. A claim the store
      refuses because `teamsAllowed` is `no` ends as `not-sent` with reason `teams-not-allowed`, and no call is made.
   3. **Accepted window, stated**: a scope change that lands after a successful claim cannot stop that one call. The
      message is content-free (kind in words and the list link). The window is at most one CON-04 call, bounded by the
@@ -79,7 +79,7 @@ state the accepted window with a test".
 - **Rationale**: the job then reads only notification rows (record-blind), and there is never an event without its
   notification rows or the reverse. F-023's contract asked F-032 to read event rows and re-check them at delivery
   (`contracts/escalation-event.md`); the approved spec chose this design instead, which removes threat T-22 (a forged
-  event row is never read) and moves the "re-decide at delivery" duty to the in-hub list (read as the viewer) and RS-48.
+  event row is never read) and moves the "re-decide at delivery" duty to the in-hub list (read as the viewer) and RS-50.
 - **Alternatives**: a job reading event rows and access-log entries with a service identity: refused (FR-043, MS-18).
 
 ## R-05 Reminders (DEC-F032-10)
@@ -109,7 +109,7 @@ state the accepted window with a test".
   → off. `riskEscalated` is always on (FS 6.17). Email values have no effect (Ruling 1, OI-F032-EMAIL). Kind mapping:
   commitment-reminder → `commitmentDue`; position-submitted → `positionSubmitted`; position-approved and
   position-returned → `positionDecided`; risk-escalated → `riskEscalated`; owner-changed → `ownerChanged`.
-- A user's own choice is a row in `srih_notificationchoice` (party-only, RS-49). The job reads the recipient's choice when
+- A user's own choice is a row in `srih_notificationchoice` (party-only, RS-51). The job reads the recipient's choice when
   it sends, so a change "takes effect for the next notification" (Story 6 scenario 4).
 
 ## R-08 Limits, retries and the request limit (DEC-F032-06, DEC-F032-07)
@@ -126,7 +126,7 @@ state the accepted window with a test".
 
 - **Decision**: reuse F-012. Each pending row becomes a work item `notification-send:<notificationId>` (the item ref is
   F-012's idempotency key, `job-runner.ts:248`, **Observed**). The durable once-only rule is the row's `teamsState`
-  (RS-47): a row not `pending` is never claimed again. A call that timed out after it may have reached Teams ends
+  (RS-49): a row not `pending` is never claimed again. A call that timed out after it may have reached Teams ends
   `outcome-unknown` and is held aside with no automatic resend (Ruling 6). Throttled, unavailable and bad-data failures
   past the retries are held aside (F-012 FR-005). Send-back re-runs the checks of FR-045 from the row, the hub-user list
   and, for a reminder, the step 1 facts; a stale item is discarded with reason category `source-record-withdrawn`.

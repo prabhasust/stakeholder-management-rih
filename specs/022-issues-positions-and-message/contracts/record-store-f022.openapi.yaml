@@ -196,7 +196,7 @@ paths:
                   maxItems: 50
                   description: >-
                     F-032 (CR-F032-04). Only submit, approve and return take it; any other Change that sends it is refused 400. The store
-                    writes these rows in the same all-or-nothing step as the change, as the caller, and judges each one by RS-45 (raised in
+                    writes these rows in the same all-or-nothing step as the change, as the caller, and judges each one by RS-47 (raised in
                     the caller's own name, starts pending, the recipient is a hub user who may open the position). One row it refuses refuses
                     the whole call and nothing is written. The row is about this position; it holds references only, never a title, a name or a comment.
                   items:

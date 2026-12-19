@@ -47,7 +47,7 @@ F-032 reads no row of this table, so the threat "a user whose store role may cre
   to the same change set as the flag, the history line and the event. The rows hold ids only: the key
   `escalation:<escalationEventId>`, the kind `risk-escalated`, the risk and the recipient. Same-level re-flagging writes
   no event (E-1) and so no row.
-- The in-hub list re-decides access at each read, and a later reclassification of the risk withdraws Teams (RS-48); both
+- The in-hub list re-decides access at each read, and a later reclassification of the risk withdraws Teams (RS-50); both
   are F-032's own rules (`specs/032-notifications/plan.md`, ADR-F032-04).
 - Risk escalation cannot be muted (FS 6.17) and meets the 5-minute target (FS-NOT-04); the delivery state is in F-032's
   own table, not here (this table has no delivery column).

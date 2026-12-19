@@ -93,7 +93,7 @@ describe("FR-045 send-back runs the checks again", () => {
     system.setMockFault(system.teamsMock.runId, "down");
     await runSendJob(system);
     system.setMockFault(system.teamsMock.runId, "none");
-    // A scope change made while it was held aside (RS-48 does this in the same step; changeRow stands in for it).
+    // A scope change made while it was held aside (RS-50 does this in the same step; changeRow stands in for it).
     system.records.changeRow(NOTIFICATIONS, raised.id, { srih_teamsallowed: "no" });
 
     await sendBackItem(system, raised.id);

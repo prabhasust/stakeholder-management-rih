@@ -24,7 +24,7 @@ No stakeholder's name, no record content, no opinion field, no comment and no se
 
 ## 3. Who sees it, and where
 
-The recipient only, in the hub, and only while they may open the record (RS-46; FR-010). Administrators see settings and
+The recipient only, in the hub, and only while they may open the record (RS-48; FR-010). Administrators see settings and
 counts only (NFR-RF-03). Teams shows the kind in words to the recipient.
 
 ## 4. Where it goes

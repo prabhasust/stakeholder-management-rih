@@ -29,7 +29,7 @@ describe("T-MCK-04 the seed is built from the pack and carries its access fields
     expect(validate(seed), JSON.stringify(validate.errors?.slice(0, 3))).toBe(true);
   });
 
-  it("records pack version 2.32.0, as the pack does, and the SIMULATED DATA marker", () => {
+  it("records pack version 2.33.0, as the pack does, and the SIMULATED DATA marker", () => {
     expect(seed.packVersion).toBe(PACK_VERSION);
     expect(seed.packVersion).toBe(pack.packVersion);
     expect(seed.packId).toBe(pack.packId);

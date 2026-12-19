@@ -9,7 +9,7 @@
 //
 // The row holds references only (D12, FR-011): the ids, the event key and the kind, never a title, a name or a comment.
 // `teamsAllowed` is worked out here with the one pure rule, but it is not part of the fields to write: the store works it out
-// again at creation and refuses a caller who sends it (RS-45). It is returned beside the fields so a test, and the door, can
+// again at creation and refuses a caller who sends it (RS-47). It is returned beside the fields so a test, and the door, can
 // check the store agreed.
 import type { RecordFields } from "../../../../connectors/record-store/port";
 import type { NotificationKind } from "../../../../packages/notification-rules/kinds";
@@ -46,7 +46,7 @@ export interface RaiseDependencies {
 export interface RaisedRow {
   /** The once-only id: UUID v5 of the event key and the recipient, so a second raise is refused by the store (FR-008). */
   id: string;
-  /** The fields to write. No `teamsAllowed`: the store sets it (RS-45). */
+  /** The fields to write. No `teamsAllowed`: the store sets it (RS-47). */
   fields: RecordFields;
   /** The hub's own answer, for comparison with what the store stored. */
   teamsAllowed: TeamsAllowed;

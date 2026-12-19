@@ -1,4 +1,4 @@
-// The caller's Teams choices, one per kind of notification (F-032 FR-015, FR-016, T078; rule RS-49). A choice is the caller's own row,
+// The caller's Teams choices, one per kind of notification (F-032 FR-015, FR-016, T078; rule RS-51). A choice is the caller's own row,
 // read and written as the caller. A kind with no row of its own shows the administrator's default (F-034). Risk escalation is always
 // on and fixed: it is never read from a row and never accepted in the input (FS 6.17).
 // The job reads the choice when it sends, so a saved change takes effect for the next send with nothing else to do.

@@ -17,7 +17,7 @@
      ADR-F032-03 gets two places to lose.
 - **Decision:** option 1. The row holds references only (data-model §2); content is worked out from the record as the
   viewer at read time.
-- **Consequences:** security: RS-45 to RS-49 in the store; the job identity reads only listed columns of rows it sends.
+- **Consequences:** security: RS-47 to RS-51 in the store; the job identity reads only listed columns of rows it sends.
   Data: two general-personal tables (privacy assessment). Cost: rows = events × recipients, kept for the retention
   setting (LIC-003). Run and support: support sees counts only, through run history. Lock-in: none beyond Dataverse.
 - **Reversal:** revert the feature merge with CR-F032-01 (simulated: the mock's tables go with the code; real store: a

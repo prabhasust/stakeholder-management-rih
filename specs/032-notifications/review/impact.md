@@ -35,10 +35,10 @@ See the feedback 1 version in git history; its items (F-017 Decision Q4, F-008 s
 No `tasks.md` or `analysis.md` exists yet, so nothing downstream needs rework. For the tasks stage:
 
 - T-CTR-00 (contract parse) is the first task. The Spectral lint needs a person: a G5 entry condition, kept in the G4 pack.
-- New tests: T-RULE-06 to T-RULE-09 (RS-45 refusals, no delete, the list window hides without deleting). T-HOOK-02 is F-049's.
-- F-049 hand-over (DEC-F032-17): when F-049 opens the scope-change route, the RS-48 hook must fire through it, with a test.
+- New tests: T-RULE-06 to T-RULE-09 (RS-47 refusals, no delete, the list window hides without deleting). T-HOOK-02 is F-049's.
+- F-049 hand-over (DEC-F032-17): when F-049 opens the scope-change route, the RS-50 hook must fire through it, with a test.
 - New open item OI-F032-RETENTION (compliance owner, before sandbox). OI-F032-SVC-TEAMS is closed by commit `19ea4778f`.
-- Changed files: plan, data-model (RS-45), threat-model (S-06, S-07, C-01, RR-02), test-strategy, open-items, cost-model,
+- Changed files: plan, data-model (RS-47), threat-model (S-06, S-07, C-01, RR-02), test-strategy, open-items, cost-model,
   privacy-assessment, research, CON-04, the Teams contract note and the settings schema description. The G3 pack is refreshed.
 
 ## pr-feedback 2, final part (2026-12-18): plan documents changed by tasks, for re-approval at G5

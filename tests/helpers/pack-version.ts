@@ -12,7 +12,7 @@
  *
  * F-032 (T031, DEC-F032-13): F-022's 2.31.0 is on this base, so F-032 takes the next free minor, 2.32.0.
  */
-export const BASE_PACK_VERSION = "2.31.0";
+export const BASE_PACK_VERSION = "2.32.0";
 
 /** The next minor version after `version`: 2.8.0 gives 2.9.0. */
 export function nextMinorVersion(version: string): string {

@@ -1,8 +1,8 @@
 // The notification rows a position's submit, approve or return writes in the same step as the change (F-032 CR-F032-04, ADR-F032-04,
-// RS-45; FR-003, FR-043). A copy of the store's rule: early warning only (NFR-INT-11).
+// RS-47; FR-003, FR-043). A copy of the store's rule: early warning only (NFR-INT-11).
 //
 // Two steps. `readNotifications` checks the shape of the `Notifications` input and nothing else, so a bad body is a 400 before the
-// store looks at anything. `judgeNotifications` then judges every row on its own, as a signed-in user's create (RS-45 and the generic
+// store looks at anything. `judgeNotifications` then judges every row on its own, as a signed-in user's create (RS-47 and the generic
 // create rules), before the change is made: one row that fails refuses the whole call and nothing is written, so there is never an
 // event without its rows or the reverse. The rows are written inside the commit, after the change, in the same all-or-nothing step.
 import { NOTIFICATIONS, judgeNotificationCreate } from "./notification-rules";

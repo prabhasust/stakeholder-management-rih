@@ -10,9 +10,9 @@ own note says notifications are added by the feature that builds them).
 
 | Surface id | Door / place | Rule applied | Test |
 |---|---|---|---|
-| `notifications-list` | `listMyNotifications` (header control) | own rows only (RS-46); each record read as the viewer at every read; unreadable rows dropped without trace | T-RF-02, T-RF-08, T-LIST-01 |
+| `notifications-list` | `listMyNotifications` (header control) | own rows only (RS-48); each record read as the viewer at every read; unreadable rows dropped without trace | T-RF-02, T-RF-08, T-LIST-01 |
 | `notifications-count` | `countMyUnreadNotifications` (header badge) | counts readable unread rows only | T-RF-08, T-LIST-01 |
-| `notification-choices` | `getMyNotificationChoices`, `saveMyNotificationChoices` | own rows only (RS-49); holds no record | T-LIST-03, T-LIST-04 |
+| `notification-choices` | `getMyNotificationChoices`, `saveMyNotificationChoices` | own rows only (RS-51); holds no record | T-LIST-03, T-LIST-04 |
 | `notification-mark-read` | `markNotificationRead`, `markAllNotificationsRead` | own row and readable record, else the one 404 | T-LIST-02 |
 | `notification-teams` | Teams message by CON-04 | kind in words and the list link only; `restricted` or ring-fenced → no message (`teamsAllowed` `no`) | T-RF-03, T-RF-09, T-RF-12, T-RF-13 |
 | `notification-raise` | rows made in F-014, F-022, F-023 changes | recipient must be a hub user and may open the record now | T-RF-01, T-RF-02, T-ESC-04 |
@@ -25,7 +25,7 @@ Probe doors (F-043 `door-registry.ts`, record doors): `notifications-list`, `not
 
 - **Read as the viewer**: the list never trusts a stored decision; access is decided at each read (DC-05).
 - **Teams allowed**: set at raise from sensitivity and scope (`teamsAllowedFor`); set to `no` by the scope-change
-  action in its own transaction (RS-48); the job claims only `yes` rows (RS-47). Window: see `threat-model.md` T-02.
+  action in its own transaction (RS-50); the job claims only `yes` rows (RS-49). Window: see `threat-model.md` T-02.
 - **Ring-fenced scopes**: setting `notification.ringFencedScopes`, default `["retail-facing"]` (**Proposal**, A-07,
   OI-F032-RESTRICTED). An unreadable value treats every scope as ring-fenced (P7).
 - **Plants**: the CON-04 access plant's value never appears in the Teams mock's request log; the plant's record makes an

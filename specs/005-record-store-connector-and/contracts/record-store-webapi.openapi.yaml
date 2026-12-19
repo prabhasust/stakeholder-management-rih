@@ -3,7 +3,7 @@ info:
   title: Record store (Dataverse Web API) - the slice CON-08 uses
   version: 1.8.0
   description: |
-    1.8.0 (F-032 CR-F032-01): two new entity sets, `srih_notifications` and `srih_notificationchoices`. Rule ids RS-45 to RS-49 are F-032's.
+    1.8.0 (F-032 CR-F032-01): two new entity sets, `srih_notifications` and `srih_notificationchoices`. Rule ids RS-47 to RS-51 are F-032's.
     1.7.0 (F-022 CR-F022-02 and CR-F022-11; the plan said 1.3.0 to 1.4.0, but the file was at 1.6.0 when this was built):
     issue `status` (open, closed) and a required `stateOfPlay`; position `positionType` and `status` enums and the
     columns `audience`, `retiredBy` and `retiredOn`; position version `status` enum, a required `authors`, and the
@@ -1189,7 +1189,7 @@ components:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
-      description: F-032 CR-F032-01. One in-hub notification and its Teams delivery state, per event and recipient. References only, no record content. Rules RS-45 to RS-48 (F-032 data-model section 2).
+      description: F-032 CR-F032-01. One in-hub notification and its Teams delivery state, per event and recipient. References only, no record content. Rules RS-47 to RS-50 (F-032 data-model section 2).
       x-required-on-create: [srih_eventkey, srih_kind, srih_recordtable, srih_record, srih_recipient, srih_raisedon, srih_teamsstate, srih_scope, srih_sensitivity]
       x-scope-rule: "child-of:<record>"
       x-party-columns: [srih_recipient]
@@ -1211,7 +1211,7 @@ components:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
       unevaluatedProperties: false
-      description: F-032 CR-F032-01. One user's Teams choice for one kind of notification. Own rows only (RS-49). Never `risk-escalated`.
+      description: F-032 CR-F032-01. One user's Teams choice for one kind of notification. Own rows only (RS-51). Never `risk-escalated`.
       x-required-on-create: [srih_user, srih_kind, srih_teams, srih_changedon, srih_scope, srih_sensitivity]
       x-scope-rule: no-parent
       x-party-columns: [srih_user]

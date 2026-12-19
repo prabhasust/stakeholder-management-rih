@@ -4,7 +4,7 @@
 //
 // F-023 has already judged the contacts: `recipientsOf` keeps only those who may open the risk and counts the rest, so this builder is given
 // that list and does not judge access again. It still goes through `notificationRowsFor`, the one builder of event rows, for the once-only
-// row id and for `teamsAllowed`, which is worked out here only to compare with what the store stores (RS-45). Rows hold ids only.
+// row id and for `teamsAllowed`, which is worked out here only to compare with what the store stores (RS-47). Rows hold ids only.
 import type { ChangeSetWrite, StoredRecord } from "../../../../connectors/record-store/port";
 import { readRingFencedScopes, RING_FENCED_SCOPES_KEY } from "../../../../packages/access-model/setting-validators";
 import { escalationEventKey } from "../../../../packages/notification-rules/event-keys";

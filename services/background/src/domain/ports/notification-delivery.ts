@@ -33,7 +33,7 @@ export interface TeamsChoice { user: string; kind: string; teams: boolean }
 /** A claim is `conflict` when the row changed since it was read (a stale version, or a move the rules do not list). */
 export type ClaimResult = { claimed: true; version: string } | { claimed: false; category: FailureCategory };
 
-/** A commitment reminder to raise: references only, never a title or a name (FR-011). The store works out `teamsAllowed` itself (RS-45). */
+/** A commitment reminder to raise: references only, never a title or a name (FR-011). The store works out `teamsAllowed` itself (RS-47). */
 export interface NewReminderRow {
   id: string;
   eventKey: string;
@@ -51,7 +51,7 @@ export interface NotificationRowStore {
   readChoices(): Promise<TeamsChoice[]>;
   /** One conditional update with the row's version: the single decision point (ADR-F032-03). */
   claim(row: Pick<NotificationRow, "id" | "version">, claim: NotificationClaim): Promise<ClaimResult>;
-  /** Raises one commitment reminder under its once-only id (the job's own create, RS-45). A store without it raises none. */
+  /** Raises one commitment reminder under its once-only id (the job's own create, RS-47). A store without it raises none. */
   createReminder?(row: NewReminderRow): Promise<CreateReminderResult>;
 }
 

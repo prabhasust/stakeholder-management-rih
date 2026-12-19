@@ -31,7 +31,7 @@ v2.7.0; research R-02, R-08; contract `contracts/teams-activity-graph.openapi.ya
 
 | Operation | Direction | Target endpoint | Sync or async | Idempotent? |
 |---|---|---|---|---|
-| `sendNotification(context, {recipient, kind})` | write | `POST /users/{userId}/teamwork/sendActivityNotification` [Confirm] | sync (one call; the job is the queue) | **No** at the target. The connector keeps no state and removes no repeat (CF-04); once-only is the job's row claim (RS-47, FR-042) |
+| `sendNotification(context, {recipient, kind})` | write | `POST /users/{userId}/teamwork/sendActivityNotification` [Confirm] | sync (one call; the job is the queue) | **No** at the target. The connector keeps no state and removes no repeat (CF-04); once-only is the job's row claim (RS-49, FR-042) |
 | `health()` | none | no call to Teams; reports breaker state and mode; in simulated mode also the mock's control health | sync | yes |
 | `capabilities()` | none | none | sync | yes — exactly `["sendNotification", "health", "capabilities"]` |
 

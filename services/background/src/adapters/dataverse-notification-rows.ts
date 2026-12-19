@@ -1,4 +1,4 @@
-// The notification rows behind the `notification-send` job's port: CON-08 under RS-46 and RS-47 (F-032 T061; FR-043).
+// The notification rows behind the `notification-send` job's port: CON-08 under RS-48 and RS-49 (F-032 T061; FR-043).
 // It reads only the rows the job works on, claims one with its version, reads the Teams choices, and, for a reminder sent back
 // by an administrator, reads the commitment's step 1 facts (the listed reminder read) to see whether the reminder is still wanted.
 // It never reads a business record beyond those facts, and a failed call throws `StoreCallFailed` naming the category only.

@@ -254,7 +254,7 @@ function createRecord(context: OperationContext, entitySet: string, id: string, 
   if (inAnotherName) return inAnotherName;
   // The caller picked the id, so a retried create must not make a second record (412 = it exists).
   if (context.store.find(entitySet, id)) return preconditionFailedReply("A record with this id already exists.");
-  // F-032 (RS-45): who may raise a notification for whom, and the `teamsAllowed` the store works out.
+  // F-032 (RS-47): who may raise a notification for whom, and the `teamsAllowed` the store works out.
   const notification = isNotificationTable(entitySet) ? judgeNotificationCreate(context, owned.body) : { body: owned.body };
   if ("refusal" in notification && notification.refusal) return notification.refusal;
   // F-022 (RS-39, RS-41 to RS-43): the rules of positions, their versions, links to them and issue-interaction rows.
@@ -274,7 +274,7 @@ function changeRecord(context: OperationContext, row: StoredRow, body: ColumnVal
   const refusal = refuseUpdateByPrivilege(row.entitySet, body) ?? refuseChange(context, row, body) ?? refuseOwnedChange(row, body)
     ?? refuseNotificationChange(row, body);
   if (refusal) return refusal;
-  // F-032 RS-46: a repeat of the read mark keeps the first value and changes nothing.
+  // F-032 RS-48: a repeat of the read mark keeps the first value and changes nothing.
   if (row.entitySet === "srih_notifications" && Object.keys(keepFirstReadMark(row, body)).length === 0) return savedReply(context, row);
   // F-022 (RS-39, RS-41): only the writes of data-model 2.1 and 2.2, and only from the audience of an open version.
   const judged = judgeUpdate(context, row, body);

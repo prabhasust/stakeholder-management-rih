@@ -15,7 +15,7 @@ every identifier below is used in `plan.md`, the contracts and the tests.
 | Capture summary kind | `capture-waiting`: not a `NotificationKind`; worked out for the list, never stored and never sent to Teams (FR-006) | contract `CaptureSummaryItem`; seed item for FS-NOT-06 |
 | Wording placeholders (FR-013) | `{whatHappened}`, `{recordKind}`, `{date}`, `{title}` | `contracts/notification-settings.schema.json` |
 | CON-04 operations | `sendNotification` (port name; it calls the Graph operation `sendActivityNotification`), `health`, `capabilities` | `contracts/teams-ports.md`; `teams-activity-graph.openapi.yaml` |
-| Rows the job works on | `pending` (to claim), `held-aside` and `outcome-unknown` (send-back only), and `sending` (read only to finish an interrupted run as `outcome-unknown`, never re-sent) | RS-46, RS-47 |
+| Rows the job works on | `pending` (to claim), `held-aside` and `outcome-unknown` (send-back only), and `sending` (read only to finish an interrupted run as `outcome-unknown`, never re-sent) | RS-48, RS-49 |
 | Connector errors | F-002 `SHARED_ERROR_CATEGORIES`: `unauthorised`, `forbidden`, `not_found`, `conflict`, `throttled`, `unavailable`, `timeout`, `bad_data`, `duplicate` (reused); plus `not_allowed` for a recipient not on the hub-user list (the value F-012 already uses) | `connectors/shared/result` |
 
 The spec's words map to these: "not signed in" = `unauthorised`, "not allowed" = `not_allowed` (recipient) or
@@ -33,37 +33,37 @@ record" (FR-042). It holds references only, no record content (D12).
 | `kind` | `NotificationKind` | general | |
 | `recordTable` | `commitment`, `position`, `risk`, `person`, `organisation` | general | |
 | `record` | uuid | general | The record's id. Not a lookup column, so the row never widens what the record shows |
-| `recipient` | uuid → hub user | general-personal | The one user who may read the row (RS-46) |
+| `recipient` | uuid → hub user | general-personal | The one user who may read the row (RS-48) |
 | `raisedBy` | uuid → hub user, or null | general-personal | The causing user; null for a reminder (the job raised it) |
 | `raisedOn` | date-time | general | The event time (FR-007) |
-| `teamsAllowed` | `yes` \| `no` | general | Worked out by the hub at creation (R-06, RS-45), never taken from the caller. Changes only `yes → no`, only by RS-48 (scope change) |
-| `teamsState` | `teamsState` | general | Starts `pending`. Changed only by the job identity (RS-47) |
+| `teamsAllowed` | `yes` \| `no` | general | Worked out by the hub at creation (R-06, RS-47), never taken from the caller. Changes only `yes → no`, only by RS-50 (scope change) |
+| `teamsState` | `teamsState` | general | Starts `pending`. Changed only by the job identity (RS-49) |
 | `notSentReason` | `notSentReason` or null | general | Set with `not-sent` and `discarded` |
 | `teamsSentOn` | date-time or null | general | The delivery time (FR-007, NFR-001) |
-| `readOn` | date-time or null | general-personal | Changed only by the recipient (RS-46) |
-| `scope`, `sensitivity` | common | general | Copied from the record at raise (RS-02 `child-of` style), so row security and the ring-fencing pack treat the row like its record. Changed with the record by RS-48 |
+| `readOn` | date-time or null | general-personal | Changed only by the recipient (RS-48) |
+| `scope`, `sensitivity` | common | general | Copied from the record at raise (RS-02 `child-of` style), so row security and the ring-fencing pack treat the row like its record. Changed with the record by RS-50 |
 
 Never: title, description, comment, return comment, name, email, due date, rating, level, field values (FR-011).
 
 **Store rules (records mock copies; real store: CR-F032-01, sandbox hand-off)**
 
-- **RS-45 Writers.** Create: a signed-in user, only when all four hold: `raisedBy` equals the caller; `teamsState` is
+- **RS-47 Writers.** Create: a signed-in user, only when all four hold: `raisedBy` equals the caller; `teamsState` is
   `pending`; the caller may open `record` (as `mayOpen` reads it in that request); and `recipient` is a hub user the
   record names as a recipient (owner, informed or consulted). The caller never sets `teamsAllowed`: the store works it out
   from the record's sensitivity and scope with `teamsAllowedFor` at creation and ignores or refuses a supplied value
   (`teamsAllowed` supplied → refused). A row failing any test is refused and nothing is written. Or the notification job
   identity, only for `kind` `commitment-reminder` with `raisedBy` null (same `recipient` and `teamsAllowed` rules). No
-  delete, by any caller or job: retention is OI-F032-RETENTION. No change to any column except those RS-46 to RS-48 name.
-- **RS-46 Party-only.** A signed-in user reads only rows whose `recipient` is them and changes only `readOn` on them
+  delete, by any caller or job: retention is OI-F032-RETENTION. No change to any column except those RS-48 to RS-50 name.
+- **RS-48 Party-only.** A signed-in user reads only rows whose `recipient` is them and changes only `readOn` on them
   (set once; a repeat keeps the first value). The job identity reads only rows with `teamsState` `pending`, `sending`,
   `held-aside` or `outcome-unknown`, and only `id`, `eventKey`, `kind`, `recordTable`, `record`, `recipient`,
   `raisedOn`, `teamsAllowed`, `teamsState`, `scope`, `sensitivity`. Every other reader is refused.
-- **RS-47 Claim.** The job identity changes `teamsState` only by a conditional update with the row's version:
+- **RS-49 Claim.** The job identity changes `teamsState` only by a conditional update with the row's version:
   `pending → sending` (accepted only when `teamsAllowed` is `yes`), `pending → not-sent`,
   `sending → sent | held-aside | outcome-unknown`, `held-aside | outcome-unknown → sending | discarded`. `sending`
   from `held-aside` or `outcome-unknown` is again accepted only when `teamsAllowed` is `yes`. Any other move is refused
   `conflict`. This conditional claim is the single decision point (research R-03).
-- **RS-48 Scope change.** The scope-change store action, in its own transaction, sets `teamsAllowed` to `no` and copies
+- **RS-50 Scope change.** The scope-change store action, in its own transaction, sets `teamsAllowed` to `no` and copies
   the new `scope` and `sensitivity` onto every row of the record (and of its children) whose `teamsState` is `pending`,
   `held-aside` or `outcome-unknown`. No other writer changes `teamsAllowed`.
 
@@ -78,7 +78,7 @@ Never: title, description, comment, return comment, name, email, due date, ratin
 | `changedOn` | date-time | general | |
 | `scope`, `sensitivity` | `hub-wide`, `general` | general | Reference-row values (RS-01) |
 
-- **RS-49 Own choices.** A signed-in user creates, reads and changes only their own rows. The job identity reads only
+- **RS-51 Own choices.** A signed-in user creates, reads and changes only their own rows. The job identity reads only
   `user`, `kind` and `teams` of the recipients of rows it is sending. A user with no row for a kind gets the F-034
   default (research R-07).
 
@@ -161,11 +161,11 @@ name the expected error.
 
 | Rule | Where | Refusal |
 |---|---|---|
-| Risk escalation cannot be turned off | BFF `saveMyNotificationChoices`; RS-49 | 400 `kind` `risk_escalation_fixed` |
+| Risk escalation cannot be turned off | BFF `saveMyNotificationChoices`; RS-51 | 400 `kind` `risk_escalation_fixed` |
 | Wording only of placeholders | settings validator | 400 `value` |
 | Recipient must be a hub user | `raise.ts`, the job, CON-04 | counted; CON-04 `not_allowed` |
-| Row is the caller's own | RS-46 | 404 (one body) and a security-log entry |
-| `teamsAllowed` never `no → yes` | RS-48 | `conflict` |
+| Row is the caller's own | RS-48 | 404 (one body) and a security-log entry |
+| `teamsAllowed` never `no → yes` | RS-50 | `conflict` |
 
 ## Sources used
 

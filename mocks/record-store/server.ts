@@ -133,7 +133,7 @@ export interface RecordStoreRun {
   reminderCheckToken: string;
   /** F-020: the AI Suggestion log writer's token for this run (RS-28). Accepted in simulated mode only. */
   aiLogWriterToken: string;
-  /** F-032: the notification job's token for this run (RS-46, RS-47, RS-49). Accepted in simulated mode only. */
+  /** F-032: the notification job's token for this run (RS-48, RS-49, RS-51). Accepted in simulated mode only. */
   notificationJobToken: string;
 }
 
@@ -354,7 +354,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     const isReminderCheck = found?.personaId === RECORDS_REMINDER_CHECK_PERSONA_ID && mode === "simulated";
     // F-020 (RS-28): the AI Suggestion log writer, accepted in simulated mode only.
     const isAiLogWriter = found?.personaId === RECORDS_AI_LOG_WRITER_PERSONA_ID && mode === "simulated";
-    // F-032 (RS-46, RS-47, RS-49): the background service's notification job, accepted in simulated mode only.
+    // F-032 (RS-48, RS-49, RS-51): the background service's notification job, accepted in simulated mode only.
     const isNotificationJob = found?.personaId === RECORDS_NOTIFICATION_JOB_PERSONA_ID && mode === "simulated";
     const seededUser = found && found.run.seedName === SEED_NAME ? findSeededUser(found.personaId) : undefined;
     // A test may have changed this user's access in this run; it is read on every call, so no decision is cached.
@@ -427,7 +427,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       }));
     }
 
-    // F-032 (RS-45 to RS-47, RS-49): the notification job reads the listed columns, claims a row and raises a reminder, and
+    // F-032 (RS-47 to RS-49, RS-51): the notification job reads the listed columns, claims a row and raises a reminder, and
     // does nothing else; every other route, table and column is refused to it with nothing changed.
     if (isNotificationJob) {
       const recordRoute = RECORD_ROUTE.exec(url.pathname);
@@ -437,7 +437,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
           body, query: url.searchParams, rawQuery: url.search.replace(/^\?/, ""), pathname: url.pathname, origin, headers: request.headers,
           faultMode: run.faultMode,
         })
-        : forbiddenReply("SRIH:RS-46 The notification job may not use this route."));
+        : forbiddenReply("SRIH:RS-48 The notification job may not use this route."));
     }
 
     // F-021 (RS-23): the reminder check reads the listed commitment facts and nothing else; a write, a log route or any other
