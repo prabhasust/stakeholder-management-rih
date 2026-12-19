@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 import xml.etree.ElementTree as ElementTree
 import zipfile
 from dataclasses import dataclass, field
@@ -350,3 +351,81 @@ def hidden_rows_and_columns(sheet: str, worksheet) -> list[HiddenItem]:
     items += [HiddenItem("hidden columns", f"{sheet}, columns {column.get('min')} to {column.get('max')}")
               for column in worksheet.iter(f"{SHEET}col") if column.get("hidden") in ON]
     return items
+
+
+# --- Conversion (FR-80; plan D20, D21; ADR-SDDC-18; tasks T151) -----------------------------------
+
+CONVERTER = ("uv", "tool", "run", "--quiet", "--python", "3.11",
+             "--from", "markitdown[docx,pdf,pptx,xlsx]==0.1.10", "markitdown")   # ADR-SDDC-18
+DOCUMENT_KINDS = ("pdf", "word", "powerpoint", "excel")
+MEDIA_FOLDERS = ("word/media/", "ppt/media/", "xl/media/")
+
+
+class ConversionError(Exception):
+    """The converter could not read a file. Its message is the reason the intake gives."""
+
+
+@dataclass(frozen=True)
+class Converted:
+    text: Path                 # the Markdown written for the file
+    pictures: list[str]        # pictures copied out of it, by their names in the send folder
+    hidden: list[HiddenItem]   # its hidden content, also written into the text
+    notes: list[str]           # what the laptop could not read, such as a scanned page
+
+
+def run_converter(source: Path, target: Path) -> None:
+    """The pinned converter, as its own uv tool, so sdd-cloud's dependencies do not grow (D20)."""
+    done = subprocess.run([*CONVERTER, str(source), "-o", str(target)], capture_output=True, text=True)
+    if done.returncode != 0 or not target.is_file():
+        said = (done.stderr.strip() or done.stdout.strip() or "no output").splitlines()[-1]
+        raise ConversionError(f"the converter could not read it: {said[:200]}")
+
+
+def convert(file: IntakeFile, out: Path, converter=run_converter) -> Converted:
+    """Write `file` as Markdown under `out`, at its own name plus `.md`, with its hidden content
+    and notes added, and copy out its pictures."""
+    if file.kind not in DOCUMENT_KINDS:
+        raise ValueError(f"{file.name}: only documents are converted, not {file.kind}")
+    text = out / f"{file.name}.md"
+    text.parent.mkdir(parents=True, exist_ok=True)
+    converter(file.path, text)
+    office = file.kind != "pdf"
+    hidden = hidden_content(file.path, file.kind) if office else []
+    pictures = copy_pictures(file, out) if office else []
+    notes = [] if office else empty_pages(text.read_text(encoding="utf-8"))
+    with text.open("a", encoding="utf-8") as written:
+        written.write(marked_section(hidden, notes))
+    return Converted(text, pictures, hidden, notes)
+
+
+def copy_pictures(file: IntakeFile, out: Path) -> list[str]:
+    folder, copied = f"{file.name}.media", []
+    with zipfile.ZipFile(file.path) as package:
+        for name in package.namelist():
+            if name.startswith(MEDIA_FOLDERS) and not name.endswith("/"):
+                target = out / folder / Path(name).name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(package.read(name))
+                copied.append(f"{folder}/{Path(name).name}")
+    return sorted(copied)
+
+
+def empty_pages(text: str) -> list[str]:
+    """The converter separates PDF pages with a form feed; a page with no text may be scanned."""
+    if not text.strip():
+        return ["no text found: it may be scanned, which only the cloud reads"]
+    pages = text.split("\f")
+    if pages and not pages[-1].strip():
+        pages = pages[:-1]   # the form feed after the last page
+    return [f"page {number} has no text: it may be a scanned page, which only the cloud reads"
+            for number, page in enumerate(pages, start=1) if not page.strip()]
+
+
+def marked_section(hidden: list[HiddenItem], notes: list[str]) -> str:
+    lines = []
+    if hidden:
+        lines += ["", "---", "", "## Hidden content (listed by sdd-cloud on the laptop)", ""]
+        lines += [f"- **{item.what}** ({item.where})" + (f": {item.text}" if item.text else "") for item in hidden]
+    if notes:
+        lines += ["", "## Notes from the laptop", ""] + [f"- {note}" for note in notes]
+    return "\n".join(lines) + ("\n" if lines else "")
