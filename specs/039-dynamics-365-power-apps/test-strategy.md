@@ -66,7 +66,7 @@ These become the expected results once OI-01 is recorded (A-09). They run now to
 | T-CTR-01 | FR-016, FR-024; Story 5 sc. 7 (CON-19) | Contract tests run against the Dynamics mock: every reply validates against `dynamics-365-webapi.openapi.yaml` (undeclared properties refused) |
 | T-CTR-02 | as above (CON-21) | Against `power-pages-submissions.openapi.yaml` |
 | T-CTR-03 | FR-004; P5 | Every app-action and Dynamics route reply (200, 400, 401, 403, 404, 429, 502, 503, 504) validates against `f039-bff.openapi.yaml`. Every item property name in an `AppActionReply` is in the canonical model and is not `restricted` or `opinion` |
-| T-WEB-01 | FR-017; SIM-DIR-03; Story 5 sc. 6 | Through the direct-call proxy, the web app cannot reach `127.0.0.1:3455`, `:3456` or `:3457` or a Dynamics or Power Pages host. The same request through `/api/v1/dynamics/*` reaches the BFF |
+| T-WEB-01 | FR-017; SIM-DIR-03; Story 5 sc. 6 | Through the direct-call proxy, the web app cannot reach `127.0.0.1:3464`, `:3465` or `:3466` or a Dynamics or Power Pages host. The same request through `/api/v1/dynamics/*` reaches the BFF |
 | T-TLS-01 | FR-016 (limits) | The shared client refuses `http:` and TLS below 1.2 |
 | T-PAGE-01 | FR-001, FR-007; IA-13; threat T-01 [view] | Paging follows `@odata.nextLink` to the end within `CONnn_MAX_PAGES`. A next link on another origin, or a `pageToken` that does not verify, gives `bad_data` and 0 further calls |
 

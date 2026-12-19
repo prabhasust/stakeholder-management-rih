@@ -6,7 +6,7 @@
 
 | Field | Value |
 |---|---|
-| Mock name | App client mock (`mocks/power-apps-client/`, part `app-client-mock`, HTTPS `127.0.0.1:3457` for its control, status and log) |
+| Mock name | App client mock (`mocks/power-apps-client/`, part `app-client-mock`, HTTPS `127.0.0.1:3466` for its control, status and log) |
 | Stands in for | `SYS-024` (a Power App calling the hub) |
 | Serves connector | `CON-20` |
 | Wave | 3 |

@@ -21,7 +21,7 @@ import { DynamicsStore, type DynamicsRecord, type EntitySet, type ReceivedCall }
 import { DYNAMICS_AUDIENCE, type DynamicsIdentity } from "./tokens";
 
 const SEED_NAME = "sys-015";
-export const DEFAULT_DYNAMICS_MOCK_PORT = 3455;
+export const DEFAULT_DYNAMICS_MOCK_PORT = 3464;
 export const DYNAMICS_RUN_PERSONA = "MOCK-TEST-PERSONA";
 const CONTRACT_PATH = "specs/039-dynamics-365-power-apps/contracts/dynamics-365-webapi.openapi.yaml";
 const ADDRESS = /^\/api\/data\/v9\.2\/(accounts|contacts)(?:\(([^()/]*)\))?$/;

@@ -23,7 +23,7 @@ npm run reconcile    # seeds against the pack; a hand edit is reported (T-SEED-0
 npm run start:local
 ```
 
-**Expected**: the parts `dynamics-365-mock` (3455), `portal-site-mock` (3456) and `app-client-mock` (3457) are ready with every other mock within five minutes (T-MCK-01). Setting `CON19_MODE=live` makes the start refuse (T-MODE-01).
+**Expected**: the parts `dynamics-365-mock` (3464), `portal-site-mock` (3465) and `app-client-mock` (3466) are ready with every other mock within five minutes (T-MCK-01). Setting `CON19_MODE=live` makes the start refuse (T-MODE-01).
 
 ## 3. See the fail-closed results (the catalogue as it stands, OI-01 open)
 

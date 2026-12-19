@@ -15,7 +15,7 @@ servers:
   - url: https://127.0.0.1:{port}
     description: Simulated, the Dynamics 365 mock (loopback only)
     variables:
-      port: { default: "3455" }
+      port: { default: "3464" }
   - url: https://{environment}.crm6.dynamics.com
     description: Sandbox, a person only; region host for Australia [Confirm]
     variables:

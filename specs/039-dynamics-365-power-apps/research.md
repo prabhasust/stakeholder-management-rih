@@ -140,7 +140,7 @@
 
 - **Observed**: CON-22 got its own identity-mock client (`messagingClient`, `mocks/identity/identity-settings.ts:32`; ADR-F040-04).
 - **Decision (Proposal, ADR-F039-02)**: CON-21 gets a client `srih-sim-portal-reader` by the same mechanism, with the portal audience and no role. CON-21 never borrows CON-01's or CON-22's client (SIM-CON-06). This adds no service identity beyond the one SIM 3.2 lists for CON-21 (FR-007).
-- **Ports (Observed)**: 3443 to 3454 are taken (records 3443 through Excel 3454; `scripts/local-system/system-definition.ts:839-861`). **Proposal (DEC-F039-15)**: Dynamics 365 mock **3455**, portal site mock **3456**, app client mock **3457**. Each has an override variable (`DYNAMICS_MOCK_PORT`, `PORTAL_MOCK_PORT`, `APP_CLIENT_MOCK_PORT`) and replaces the generic readiness part `mock-SYS-015`, `mock-SYS-019` or `mock-SYS-024` (`sys-015`, `sys-019` and `sys-024` join `SEEDS_WITH_THEIR_OWN_PART`).
+- **Ports (Observed)**: 3443 to 3454 are taken (records 3443 through Excel 3454; `scripts/local-system/system-definition.ts:839-861`). **Proposal (DEC-F039-15)**: Dynamics 365 mock **3464**, portal site mock **3465**, app client mock **3466** (first proposed as 3455 to 3457; F-042 took those on the base, so CR-F039-PORTS-01 moved them). Each has an override variable (`DYNAMICS_MOCK_PORT`, `PORTAL_MOCK_PORT`, `APP_CLIENT_MOCK_PORT`) and replaces the generic readiness part `mock-SYS-015`, `mock-SYS-019` or `mock-SYS-024` (`sys-015`, `sys-019` and `sys-024` join `SEEDS_WITH_THEIR_OWN_PART`).
 
 ## R-11 Seeds and answer key (FR-028 to FR-033)
 

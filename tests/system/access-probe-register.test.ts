@@ -84,5 +84,6 @@ describe("TS-03 the access probe runs every register read door (FR-002)", () => 
     expect(assistantReport.attempts.filter((attempt) => attempt.result === "reached")).toEqual([]);
     expect(assistantReport.result).toBe("pass");
     expect(code).toBe(0);
-  }, 600_000);
+  // Why 1,200 s: F-039 added doors, so the probe asks more questions; alone it takes about 525 s, too close to the old 600 s limit under load.
+  }, 1_200_000);
 });

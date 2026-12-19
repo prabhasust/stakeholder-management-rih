@@ -14,7 +14,7 @@ run by a person (`specs/039-dynamics-365-power-apps/sandbox-handoff.md`) and liv
   records no Australian location for SYS-015 and SYS-019 (open item OI-01). Every connector fails closed.
 
 ## Start
-- `npm run start:local` starts the hub with the three mocks: Dynamics 365 on 3455, the portal site on 3456 and the app client on 3457.
+- `npm run start:local` starts the hub with the three mocks: Dynamics 365 on 3464, the portal site on 3465 and the app client on 3466.
   A mock refuses to start if its seed was built for another pack version; run `npm run generate` first.
 - `CON19_MODE`, `CON20_MODE` and `CON21_MODE` must be `simulated`. Any other value stops the start (`LocalStartRefused`).
 - `CON20_POWER_APP_CLIENT_IDS` lists the Power App client ids the BFF accepts, comma-separated. Empty or mistyped means no Power App is

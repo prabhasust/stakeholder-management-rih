@@ -691,8 +691,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: [...recordsSeedRowsOf([...itemsBeforeRoleLensInPack, ...ownGCommitmentItem]), ...dataQualityRows],
   });
   roleLensGenerationLog = { ...roleLensGenerationLog, entries: roleLensGenerationLog.entries.map((entry) => (entry.step === "role-lens-answer-key" ? { ...entry, sha256: sha256Of(`${canonicalJson(roleLensKey)}\n`) } : entry)) };
-  // F-039 (CR-F039-04): the Dynamics 365, Power App and portal items go last of all, after F-031's data quality items and F-042's
-  // wider-backend items, so no earlier item moves and F-031's rows keep their numbers. They are built from the cast, the organisations, the seeded users and
+  // F-039 (CR-F039-04): the Dynamics 365, Power App and portal items go last of all: F-039's items come after F-042's wider-backend
+  // items, which come after F-031's data quality items (DEC-F031-PACK-01, CR-F042-01), so no earlier item moves and F-031's rows keep their numbers. They are built from the cast, the organisations, the seeded users and
   // the hub's own person and organisation rows, so no new name is made up (FR-029). They read the hub rows before the data quality
   // step only, as on F-039's branch, and F-031's layout does not read them.
   const f039Inputs: F039Inputs = {

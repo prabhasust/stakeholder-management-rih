@@ -36,7 +36,7 @@ export function simulatedPortalSettings(overrides: Partial<PortalSettings> = {})
   return {
     mode: "simulated",
     environment: "simulation",
-    baseUrl: "https://127.0.0.1:3456",
+    baseUrl: "https://127.0.0.1:3465",
     submissionEntitySet: SIMULATED_ENTITY_SET,
     clientId: SIMULATED_CLIENT_ID,
     credentialName: SIMULATED_CREDENTIAL_NAME,

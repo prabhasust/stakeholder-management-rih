@@ -46,9 +46,9 @@ When a person records OI-01 in the catalogue, the connectors read the new entry 
    - `connectors/shared/catalogue-entry.ts`: the catalogue reader, moved from CON-23 (CR-F039-01), plus the one location rule. The catalogue is read on every call, so the connectors fail closed in every mode today and switch when OI-01 is recorded (ADR-F039-04).
    - `connectors/shared/dataverse-read-client.ts`: a GET-only Dataverse client.
 5. **Three mocks**, each started by `npm run start:local` in place of its generic readiness part:
-   - Dynamics 365 (3455);
-   - portal site (3456);
-   - app client (3457), a caller that runs 20 scripted calls.
+   - Dynamics 365 (3464);
+   - portal site (3465);
+   - app client (3466), a caller that runs 20 scripted calls.
 6. **Seeds and answer key** by extending F-003's generator: 10 accounts, 40 contacts (2 out-of-date titles, 2 access plants), 20 calls and 30 submissions, plus the existing 2 fixtures per seed. The answer key records expected results per catalogue version. The pack is raised to the next free minor at merge.
 7. **Identity mock**: a Power App user-token client and CON-21's service client (F-004 contract 1.1.0 → 1.2.0).
 
@@ -227,9 +227,9 @@ services/background/src/jobs/portal-submission-read.ts   # NEW Job (no schedule)
 scripts/start-background-simulated.ts         # + the job and CON-21
 mocks/identity/identity-settings.ts, token-claims.ts, test-token-routes.ts, oidc-routes.ts   # clients (CR-F039-02)
 specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml   # 1.2.0 (clientApp; portal reader client)
-mocks/dynamics-365/                           # NEW test-only: server.ts (3455), store.ts, rules.ts (DYN-01..06), faults.ts, description.ts
-mocks/power-pages/                            # NEW test-only: server.ts (3456), store.ts, rules.ts (PRT-01..05), faults.ts, description.ts
-mocks/power-apps-client/                      # NEW test-only: server.ts (3457), script-runner.ts (APC-01..04), received-fields.ts, description.ts
+mocks/dynamics-365/                           # NEW test-only: server.ts (3464), store.ts, rules.ts (DYN-01..06), faults.ts, description.ts
+mocks/power-pages/                            # NEW test-only: server.ts (3465), store.ts, rules.ts (PRT-01..05), faults.ts, description.ts
+mocks/power-apps-client/                      # NEW test-only: server.ts (3466), script-runner.ts (APC-01..04), received-fields.ts, description.ts
 scripts/local-system/system-definition.ts, served-contracts.ts, start-system.ts   # parts, ports, contracts (CR-F039-05)
 mocks/ring-fence-probe/                       # record-door adapters for app actions and Dynamics routes
 data/synthetic/f039-items.ts, f039-answer-key.ts   # NEW generator modules (DSB, PCB, PSB rules)
@@ -336,7 +336,7 @@ None. The web app calls no Dynamics 365, Power Pages or Power Apps service or mo
 | SYS-015 Dynamics 365 | catalogue `<must be Australia>`; radar `trial` | none approved | **Not recorded** (OI-01) | **Not recorded**: refused in every mode |
 | SYS-019 Power Pages | catalogue `<must be Australia>`; radar `trial` | none approved | **Not recorded** (OI-01) | **Not recorded**: refused in every mode |
 | SYS-024 Power Apps | catalogue "Australia geography"; radar `trial` | none approved | Australia geography | Yes |
-| Three mocks | radar: mock services (simulation only) | synthetic | Loopback 3455 to 3457 | Yes (no hub data) |
+| Three mocks | radar: mock services (simulation only) | synthetic | Loopback 3464 to 3466 | Yes (no hub data) |
 | Pack generator and seeds | F-003 | synthetic | Repository / workstation | Yes |
 | Build-time writer (coding agent) of six submission templates | WVR-002 | synthetic content only | Outside Australia, outside the hub boundary | No; covered by WVR-002, no hub data |
 | Logs and diagnostics | F-002 payload-free | `general` | as the process | Yes |
@@ -432,7 +432,7 @@ Owners are roles. Under WVR-001 the product owner holds the tech lead, architect
 | DEC-F039-12 | [Confirm] vendor facts (columns, `azp`, error codes, role names, hosts) | Architect (a person confirms) | Before the first sandbox run | **Open** |
 | DEC-F039-13 | Caller rule fails closed. Web routes (`/api/v1/register/*` and the rest) and Dynamics routes (`/api/v1/dynamics/*`) accept only a token classed `web-app`. `unknown` and `power-app` are refused with `403 not_allowed`, log reason `caller_not_allowed_on_route`. An `azp` not in `CON20_POWER_APP_CLIENT_IDS` is not let through. An empty or mistyped list refuses; it never allows | Security lead | G3 | **Decided** at plan feedback 1 (coordinator, DLG-001, most restrictive option); the security lead confirms at G3. Tests T-CALLER-01 to 07 |
 | DEC-F039-14 | Per-user rate limit for Power App callers | Tech lead | Before sandbox | **Open** |
-| DEC-F039-15 | Mock ports 3455, 3456, 3457 | Tech lead | G3 | Proposed |
+| DEC-F039-15 | Mock ports 3464, 3465, 3466 (moved from 3455 to 3457 after F-042 took them; CR-F039-PORTS-01) | Tech lead | G3 | Proposed |
 | DEC-F039-16 | Seed build rules DSB-01 to 04, PCB-01, PSB-01 to 02 | Data designer; product owner | G3 | Proposed |
 | DEC-F039-17 | Contract lint not run (Spectral not installed); GTE-ARCH-03 not marked passed | Tech lead | G5 | **Open** |
 | OI-01 | Data classes for SYS-015, SYS-024, SYS-019; locations for SYS-015, SYS-019 | Architect, compliance owner, catalogue owner | Before any sandbox use | **Open** |

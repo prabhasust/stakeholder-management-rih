@@ -173,12 +173,12 @@ describe("t_seed_07 nothing else changes", () => {
   // Pr feedback 6, re-recorded once after the last regeneration of the round: sys-006 and sys-016 and sys-026 changed by F-042
   // (the own-G commitment is now due 2027-03-31; sys-006 also holds F-031's PACK-DQ rows), sys-008 changed by F-042 (its report rows follow
   // sys-006), sys-001 and sys-001-changes changed by F-042 (generation and review ids). sys-025 is F-042's, unchanged this round.
-  // F-039 (pack 2.34.0), merged with the base that holds F-031 (pr-feedback-2, point 5), re-records the fixture once, after its last
-  // regeneration, and the files that moved are: sys-006 and sys-008 (changed by F-031: its PACK-DQ records and the reports rows made
-  // from them, which the fixture did not yet hold); sys-001 and sys-001-changes (changed by F-039: the generation and review ids
-  // GEN-036 and GEN-009-R26, after the renumber); and the volume V-UNVERIFIED-AT-T from 3 to 17 (changed by F-031: 14 unverified
-  // external people and organisations, its FR-025 count). F-039's own seeds sys-015, sys-019 and sys-024 are unchanged in the fixture:
-  // they were already recorded, and their viewers did not change (point 1 of the same feedback).
+  // F-039 (pack 2.34.0), merged with the base that holds F-031 and F-042 (pr-feedback-3, point 6), re-records the fixture once, after
+  // its last regeneration. Five files differ from the base's copy: sys-001 and sys-001-changes (changed by F-039: the generation and
+  // review ids GEN-037 and GEN-009-R27, after the renumber) and F-039's own seeds sys-015, sys-019 and sys-024 (the viewers of its
+  // items, PACK_VIEWERS in f039-items.ts). sys-006 and sys-008 already match the base's copy, which holds F-031's and F-042's rows. The
+  // volume V-UNVERIFIED-AT-T is 17 (F-031: 14 unverified external people and organisations). The other 19 of the 24 seed files are the
+  // base's, unchanged. The five hashes were copied from this test's own diff after the last `npm run generate`.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

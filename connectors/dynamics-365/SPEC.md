@@ -78,7 +78,7 @@
 
 | Mode | Address (setting) | Data | Available? |
 |---|---|---|---|
-| simulated | `CON19_BASE_URL` (default `https://127.0.0.1:3455`, loopback only) | synthetic | Built. **Disabled while OI-01 is open** |
+| simulated | `CON19_BASE_URL` (default `https://127.0.0.1:3464`, loopback only) | synthetic | Built. **Disabled while OI-01 is open** |
 | sandbox | `CON19_BASE_URL` (Evo-Sim environment) | synthetic | Only if UST holds a licence (SIM Q12). Run by a person |
 | live | — | real | Client environments only; refused here |
 

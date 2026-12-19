@@ -23,7 +23,7 @@ export function simulatedDynamicsSettings(overrides: Partial<DynamicsSettings> =
   return {
     mode: "simulated",
     environment: "simulation",
-    baseUrl: "https://127.0.0.1:3455",
+    baseUrl: "https://127.0.0.1:3464",
     minTlsVersion: MINIMUM_TLS_VERSION,
     ...SIMULATED_LIMITS,
     ...overrides,

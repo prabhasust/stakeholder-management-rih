@@ -58,6 +58,14 @@ Files outside F-039 that this branch changed, for a person to confirm:
 ## 6. Changes since last approval
 G3 documents changed by the tasks that named them: `docs/architecture/architecture.md` §32, ADR-F039-03 ("Built as"), CON-19, CON-20 and CON-21 specifications, the F-004 identity contract. G4: `tasks.md` changed by ticks only (**Observed**: the diff holds no other line).
 
+### Update, pr gate round 3 (pack 2.34.0, GEN-037, GEN-009-R27; full detail in `implementation-notes.md`, "round 3")
+**Ready for review.** This update supersedes the "Blocked" line at the top and items 1 and 2 of section 5.
+- **Probe:** `sendOnce` is reverted (open item OI-F039-PROBE-REUSE for the product owner); the register plan keeps every target.
+- **Timeout changes and why:** `access-probe-register` 600 s to 1,200 s (F-039 added doors, so the probe asks more questions; Observed alone 607.5 s); `access-probe-risks` 1,200 s (same reason; Observed alone 427.7 s); `local-start` six tests 5 s to 120 s (the start takes about 6 s with F-039's three mocks; Observed 11 of 11 pass).
+- **Ports (CR-F039-PORTS-01):** Dynamics 365 mock 3464, portal site mock 3465, app client mock 3466 (F-042 holds 3455 to 3457). `tasks.md` still names the old ports in T022, T024, T026, T028 and T050 (ticks only); re-approve at the code gate.
+- **Base failure:** `assistant-offline` fails alone on the base commit 39aace2a92 (coordinator, Observed); T063 and T066 are ticked.
+- **Checks:** the 15 files named in feedback point 9 each pass alone; build, lint, type check pass; full `npm test` not run (the coordinator runs the gate suite).
+
 ## 7. Agent self-check (`prompts/author-self-check.md`, implement list)
 - Counts match the spec: 25 seeds, 22 untouched but for version, generation and review ids; 20 scripted app calls; 4 offered actions; 8 probe doors. **Observed** by tests.
 - Behaviour is implemented, not named: each requirement was followed to the caller's response in the integration tests. **Observed**.

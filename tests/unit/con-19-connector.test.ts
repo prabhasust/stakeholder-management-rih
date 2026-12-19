@@ -215,7 +215,7 @@ describe("what the connector sends and gives under the view", () => {
     expect(result).toMatchObject({ status: "success", value: { items: [{ accountId: ACCOUNT_ID, organisationName: "Synthetic Directorate", website: null, city: null }], nextPageToken: null } });
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({ method: "GET" });
-    expect(requests[0].url.startsWith("https://127.0.0.1:3455/api/data/v9.2/accounts?")).toBe(true);
+    expect(requests[0].url.startsWith("https://127.0.0.1:3464/api/data/v9.2/accounts?")).toBe(true);
     expect(decodeURIComponent(requests[0].url)).toContain("$select=accountid,name,websiteurl,address1_city");
     expect(requests[0].headers).toMatchObject({ authorization: `Bearer ${USER_TOKEN}`, "x-ms-client-request-id": REQUEST_ID, prefer: "odata.maxpagesize=20", "odata-version": "4.0" });
   });

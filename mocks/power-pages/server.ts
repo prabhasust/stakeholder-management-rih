@@ -24,7 +24,7 @@ import { PortalStore, type ReceivedCall, type Submission } from "./store";
 import type { PortalIdentity } from "./tokens";
 
 const SEED_NAME = "sys-019";
-export const DEFAULT_PORTAL_MOCK_PORT = 3456;
+export const DEFAULT_PORTAL_MOCK_PORT = 3465;
 export const PORTAL_RUN_PERSONA = "MOCK-TEST-PERSONA";
 const CONTRACT_PATH = "specs/039-dynamics-365-power-apps/contracts/power-pages-submissions.openapi.yaml";
 const ADDRESS = new RegExp(`^/api/data/v9\\.2/${SUBMISSION_ENTITY_SET}(?:\\(([^()/]*)\\))?$`);

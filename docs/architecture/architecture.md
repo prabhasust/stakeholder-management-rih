@@ -112,7 +112,7 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `connectors/power-apps` (CON-20), `/api/v1/app-actions/*` | In the backend-for-frontend process (as above) | F-039 proposal; Power App caller only; reply filter PAR-01 to PAR-06; no record content while SYS-024 has no approved class |
 | `connectors/power-pages` (CON-21), job `portal-submission-read`, handed-on identifier store (memory) | In the background service process (as above) | F-039 proposal; acts as the service; no schedule; **disabled in every mode** while SYS-019's location is a placeholder |
 | `connectors/shared/catalogue-entry.ts`, `connectors/shared/dataverse-read-client.ts` | Inside the processes that import them | F-039 proposal; catalogue reader shared with CON-23 (CR-F039-01); GET-only Dataverse client |
-| `mocks/dynamics-365`, `mocks/power-pages`, `mocks/power-apps-client` | Loopback HTTPS on workstation or CI runner, ports 3455, 3456, 3457 | F-039 proposal; test-only; synthetic; never deployed; replace the generic `mock-SYS-015`, `mock-SYS-019`, `mock-SYS-024` parts |
+| `mocks/dynamics-365`, `mocks/power-pages`, `mocks/power-apps-client` | Loopback HTTPS on workstation or CI runner, ports 3464, 3465, 3466 | F-039 proposal; test-only; synthetic; never deployed; replace the generic `mock-SYS-015`, `mock-SYS-019`, `mock-SYS-024` parts |
 | SYS-015 Dynamics 365, SYS-019 Power Pages | **Not recorded** (catalogue placeholder `<must be Australia>`; F-039 OI-01) | Sandbox only, by a person, after OI-01; never live in this build |
 | SYS-024 Power Apps | Australia geography (catalogue) | Sandbox only, by a person; never live in this build |
 
@@ -8273,12 +8273,12 @@ Revert the F-042 merge commit. The generic `mock-SYS-016`, `mock-SYS-025` and `m
 ### 34.1 Context (delta)
 
 ```text
- Web app user --HTTPS, user token (azp = web client)--> BFF /api/v1/dynamics/* --DynamicsPort--> CON-19 --as the user--> Dynamics 365 (SYS-015) | Dynamics mock :3455
+ Web app user --HTTPS, user token (azp = web client)--> BFF /api/v1/dynamics/* --DynamicsPort--> CON-19 --as the user--> Dynamics 365 (SYS-015) | Dynamics mock :3464
  Power App (outside the hub) --HTTPS, user token (azp in CON20_POWER_APP_CLIENT_IDS)--> BFF /api/v1/app-actions/{actionId}
         --> reused F-014 read handler (as the user; F-006 rules) --> CON-08 --> records (SYS-006) | records mock
         --> CON-20 reply filter (PAR-01..06; SYS-024 catalogue entry)
- Background service job portal-submission-read (no schedule; test-runner) --PortalSubmissionsPort--> CON-21 --as its service identity--> Power Pages table (SYS-019) | portal site mock :3456
- App client mock :3457 (test caller) --as named users, clientApp power-app--> BFF /api/v1/app-actions/*
+ Background service job portal-submission-read (no schedule; test-runner) --PortalSubmissionsPort--> CON-21 --as its service identity--> Power Pages table (SYS-019) | portal site mock :3465
+ App client mock :3466 (test caller) --as named users, clientApp power-app--> BFF /api/v1/app-actions/*
  Every data-carrying call first reads the catalogue entry (connectors/shared/catalogue-entry.ts)
 ```
 

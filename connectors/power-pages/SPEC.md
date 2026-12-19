@@ -63,7 +63,7 @@ As CON-19 §7, with these differences:
 
 | Mode | Address | Data | Available? |
 |---|---|---|---|
-| simulated | `CON21_BASE_URL` (default `https://127.0.0.1:3456`, loopback only) | synthetic | Built. **Disabled while OI-01 is open** |
+| simulated | `CON21_BASE_URL` (default `https://127.0.0.1:3465`, loopback only) | synthetic | Built. **Disabled while OI-01 is open** |
 | sandbox | Evo-Sim Power Pages environment | synthetic | By a person, after OI-01 and the application user exist |
 | live | — | real | Refused |
 

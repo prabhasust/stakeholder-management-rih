@@ -122,7 +122,7 @@ All values are test-only **Proposals** (DEC-F039-11), copied from CON-23's simul
 | Setting | CON-19 | CON-21 | Simulated default |
 |---|---|---|---|
 | Mode | `CON19_MODE` | `CON21_MODE` | `simulated` |
-| Address | `CON19_BASE_URL` | `CON21_BASE_URL` | `https://127.0.0.1:3455` / `https://127.0.0.1:3456` (loopback only in simulated mode) |
+| Address | `CON19_BASE_URL` | `CON21_BASE_URL` | `https://127.0.0.1:3464` / `https://127.0.0.1:3465` (loopback only in simulated mode) |
 | Attempt time limit | `CON19_ATTEMPT_TIMEOUT_MILLISECONDS` | `CON21_ATTEMPT_TIMEOUT_MILLISECONDS` | 2,000 (below the 10-second slow mode) |
 | Call budget | `CON19_TOTAL_BUDGET_MILLISECONDS` | `CON21_TOTAL_BUDGET_MILLISECONDS` | 9,000 |
 | Retries after the first attempt | `CON19_RETRY_LIMIT` | `CON21_RETRY_LIMIT` | 2 |
@@ -177,9 +177,9 @@ The answer key is never loaded into the hub (FR-032): a test-only path, checked 
 
 | Mock | Folder, port | State | Rules |
 |---|---|---|---|
-| Dynamics 365 mock | `mocks/dynamics-365/`, HTTPS `127.0.0.1:3455` | accounts and contacts from `sys-015`, per run | DYN-01 token from the identity mock, user (`idtyp` user) only; a real, app or missing token gets 401. DYN-02 only items whose `permittedViewers` holds the caller. A hidden item's read is 404, the same as a missing one. DYN-03 `$select` limited to the copied columns, otherwise 400. DYN-04 server paging (`Prefer: odata.maxpagesize` ≤ 100, `@odata.nextLink`). DYN-05 any other entity set or method gives 404 or 405 in the OData error format. DYN-06 records every call: method, path, query, caller oid, `x-ms-client-request-id`, field names received |
-| Portal site mock | `mocks/power-pages/`, HTTPS `127.0.0.1:3456` | submissions from `sys-019` | PRT-01 app token of client `srih-sim-portal-reader` only. PRT-02 list and read only; any write method gives 405. PRT-03 paging and `$filter=createdon ge`. PRT-04 the duplicate fault returns one submission twice across pages. PRT-05 the request log has no reply, message or write |
-| App client mock | `mocks/power-apps-client/`, HTTPS `127.0.0.1:3457` | the 20 scripted calls from `sys-024`; the outcomes received | APC-01 tokens for each named user, with `clientApp: "power-app"`, from the identity mock (F-004 contract 1.2.0). APC-02 runs the script against the BFF on request. APC-03 records each reply's status and the **field names and classes** received, never values. APC-04 bad data sends one malformed call (unknown parameter); duplicate sends one call twice |
+| Dynamics 365 mock | `mocks/dynamics-365/`, HTTPS `127.0.0.1:3464` | accounts and contacts from `sys-015`, per run | DYN-01 token from the identity mock, user (`idtyp` user) only; a real, app or missing token gets 401. DYN-02 only items whose `permittedViewers` holds the caller. A hidden item's read is 404, the same as a missing one. DYN-03 `$select` limited to the copied columns, otherwise 400. DYN-04 server paging (`Prefer: odata.maxpagesize` ≤ 100, `@odata.nextLink`). DYN-05 any other entity set or method gives 404 or 405 in the OData error format. DYN-06 records every call: method, path, query, caller oid, `x-ms-client-request-id`, field names received |
+| Portal site mock | `mocks/power-pages/`, HTTPS `127.0.0.1:3465` | submissions from `sys-019` | PRT-01 app token of client `srih-sim-portal-reader` only. PRT-02 list and read only; any write method gives 405. PRT-03 paging and `$filter=createdon ge`. PRT-04 the duplicate fault returns one submission twice across pages. PRT-05 the request log has no reply, message or write |
+| App client mock | `mocks/power-apps-client/`, HTTPS `127.0.0.1:3466` | the 20 scripted calls from `sys-024`; the outcomes received | APC-01 tokens for each named user, with `clientApp: "power-app"`, from the identity mock (F-004 contract 1.2.0). APC-02 runs the script against the BFF on request. APC-03 records each reply's status and the **field names and classes** received, never values. APC-04 bad data sends one malformed call (unknown parameter); duplicate sends one call twice |
 
 All three use F-002's `MockRunManager`, `loadMockSeed` (which refuses another pack version), `MockRequestLog`, `createMockRunStatus`, reset and fault switching. They import the OData helpers of `mocks/record-store/odata-query.ts` and `reply.ts` (reused).
 

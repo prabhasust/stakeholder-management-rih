@@ -6,7 +6,7 @@
 
 | Field | Value |
 |---|---|
-| Mock name | Dynamics 365 mock (`mocks/dynamics-365/`, part `dynamics-365-mock`, HTTPS `127.0.0.1:3455`) |
+| Mock name | Dynamics 365 mock (`mocks/dynamics-365/`, part `dynamics-365-mock`, HTTPS `127.0.0.1:3464`) |
 | Stands in for | `SYS-015` |
 | Serves connector | `CON-19` |
 | Wave | 3 |

@@ -6,7 +6,7 @@
 
 | Field | Value |
 |---|---|
-| Mock name | Portal site mock (`mocks/power-pages/`, part `portal-site-mock`, HTTPS `127.0.0.1:3456`) |
+| Mock name | Portal site mock (`mocks/power-pages/`, part `portal-site-mock`, HTTPS `127.0.0.1:3465`) |
 | Stands in for | `SYS-019` |
 | Serves connector | `CON-21` |
 | Wave | 3 |

@@ -12,7 +12,7 @@ import { describeAppClientMock, type AppClientMockDescription } from "./descript
 import { runScript, type BffTarget, type CallOutcome, type ScriptedCall } from "./script-runner";
 
 const SEED_NAME = "sys-024";
-export const DEFAULT_APP_CLIENT_MOCK_PORT = 3457;
+export const DEFAULT_APP_CLIENT_MOCK_PORT = 3466;
 export const APP_CLIENT_RUN_PERSONA = "MOCK-TEST-PERSONA";
 const CONTRACT_PATH = "specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml";
 const RUN_ROUTE = /^\/_srih\/runs\/([^/]+)\/(script|log)$/;

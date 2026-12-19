@@ -1,7 +1,7 @@
 // T050 (F-039 FR-012, FR-017, NFR-INT-02, NFR-INT-05, NFR-INT-06, SIM-DIR-03): T-MODE-01 part (b) and T-WEB-01. A regression
 // guard: the earlier tasks already refuse live mode and keep the three mocks off the direct-call list, so this test passes on
 // the code as it stands; its mutation shows it can fail.
-// Mutation: an entry `{ service: "dynamics-direct", targetUrl: "https://127.0.0.1:3455" }` in `directCallList` is what the
+// Mutation: an entry `{ service: "dynamics-direct", targetUrl: "https://127.0.0.1:3464" }` in `directCallList` is what the
 // check "no entry of the direct-call list points at an F-039 mock" must find; the test after it runs that on a copy of the list.
 // The simulation settings file is human-owned, so the real file is not edited.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ import { simulatedPortalSettings } from "../../connectors/power-pages/settings";
 import { sendRequest } from "../helpers/identity-mock-harness";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 
-const MOCK_PORTS = ["3455", "3456", "3457"];
+const MOCK_PORTS = ["3464", "3465", "3466"];
 const pointingAtAMock = (list: ReadonlyArray<{ service: string; targetUrl: string }>) =>
   list.filter((entry) => MOCK_PORTS.some((port) => new URL(entry.targetUrl).port === port));
 
@@ -47,7 +47,7 @@ describe("T-WEB-01 [NFR-INT-06, SIM-DIR-03] the web app reaches the three mocks 
   });
 
   it("the check finds an entry that does (the task's mutation, run on a copy of the list)", () => {
-    const mutated = [...system.simulation.environment.settings.directCallList, { service: "dynamics-direct", targetUrl: "https://127.0.0.1:3455", reason: "mutation" }];
+    const mutated = [...system.simulation.environment.settings.directCallList, { service: "dynamics-direct", targetUrl: "https://127.0.0.1:3464", reason: "mutation" }];
     expect(pointingAtAMock(mutated).map((entry) => entry.service)).toEqual(["dynamics-direct"]);
   });
 
@@ -67,7 +67,7 @@ describe("T-WEB-01 [NFR-INT-06, SIM-DIR-03] the web app reaches the three mocks 
     const reply = await sendRequest(system.certificate, `${system.addresses.backend}/api/v1/dynamics/accounts`, { headers: { authorization: `Bearer ${token}` } });
     expect(reply.status).toBe(503);
     expect(reply.headers["content-type"]).toContain("application/problem+json");
-    expect(system.addresses.backend).not.toMatch(/:(3455|3456|3457)$/);
+    expect(system.addresses.backend).not.toMatch(/:(3464|3465|3466)$/);
     expect(system.dynamics.mock.receivedCalls(system.dynamics.runId)).toHaveLength(0);
   }, 60_000);
 });
