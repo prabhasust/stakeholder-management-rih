@@ -1,6 +1,6 @@
 # Data model (Phase 1): Dynamics 365, Power Apps and Power Pages connectors (F-039)
 
-**Ready for review.** Proposal for G3, written 2026-12-18. Every identifier below (operation, outcome, reason, state, setting, rule id, item kind) is spelled the same way in `plan.md`, `contracts/`, the connector and mock specifications, and `docs/architecture/architecture.md` §32. **Source** items cite the spec. Everything else is a **Proposal** with its decision id from `plan.md` "Decisions and waivers".
+**Ready for review.** Proposal for G3, written 2026-12-18. Every identifier below (operation, outcome, reason, state, setting, rule id, item kind) is spelled the same way in `plan.md`, `contracts/`, the connector and mock specifications, and `docs/architecture/architecture.md` §33. **Source** items cite the spec. Everything else is a **Proposal** with its decision id from `plan.md` "Decisions and waivers".
 
 ## 1. Outcomes, reasons and states (one list, reused)
 

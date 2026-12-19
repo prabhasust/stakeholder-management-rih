@@ -13,7 +13,7 @@ Fix the one blocking finding. Make the caller-application rule fail closed, and 
    - Update description (2) and `securitySchemes`.
    - Give each 403 on the Dynamics routes a description. The causes are a `power-app` or `unknown` caller, or the target refusing the user. A disabled connector is 503.
 5. `test-strategy.md` and the `plan.md` test map: add a test that an `unknown` `azp` gets 403 on every web route. Also test a second Power App client ID and an empty list. Keep T-CALLER-01 to 05.
-6. `docs/architecture/architecture.md` §32: update it to match.
+6. `docs/architecture/architecture.md` §33: update it to match.
 
 Also fix these "Worth fixing" items from the review:
 - `governance/packs/039-dynamics-365-power-apps/G3-pack.md` §3: change "The one direct call is checked against NFR-INT-06" to "no direct call". Keep the DEC-F039-07 "before any hosted run" gate visible in the pack. State that the contracts are unlinted (DEC-F039-17) and that E12 has not been run.
