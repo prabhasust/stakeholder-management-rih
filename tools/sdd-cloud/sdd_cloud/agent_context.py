@@ -23,9 +23,11 @@ def in_agent_session(environ) -> bool:
     return environ.get(AGENT_SESSION_VARIABLE) == "1"
 
 
-def delegation_refusal(repo: Path, driver: Path, feature_id: str, gate: str, by: str | None) -> str | None:
+def delegation_refusal(repo: Path, driver: Path, feature_id: str, gate: str, by: str | None,
+                       manifest: Path) -> str | None:
     """Why `decide` may not record this decision from an agent session, or None if DLG-001 allows
-    it. The login and expiry rule is the driver's own (sdd_governed.delegated_agent)."""
+    it. The login and expiry rule is the driver's own (sdd_governed.delegated_agent). `manifest` is
+    the repository's features.yml, which gives the feature's wave."""
     if by != COORDINATOR:
         return (f"in a Claude Code session, decide accepts only --by {COORDINATOR}, within DLG-001. "
                 "The owner decides from their own terminal.")
@@ -35,11 +37,29 @@ def delegation_refusal(repo: Path, driver: Path, feature_id: str, gate: str, by:
         return f"there is no DLG-001 ({governed.DELEGATION}), so no decision is delegated to {COORDINATOR}."
     if not governed.delegated_agent(by, Path(repo)):
         return f"DLG-001 does not name {by}, or it has expired. The owner decides."
-    if feature_id not in (yaml.safe_load(text).get("features_named") or []):
-        return f"DLG-001 does not name {feature_id}. The owner decides."
+    wave = feature_waves(manifest).get(feature_id)
+    if not named_by_dlg001(yaml.safe_load(text) or {}, feature_id, wave):
+        return f"DLG-001 does not name {feature_id}" + (f" or its wave {wave}" if wave else "") + ". The owner decides."
     if gate in NOT_DELEGATED_GATES:
         return f"DLG-001 does not delegate the {gate} gate. The owner decides."
     return None
+
+
+def named_by_dlg001(record: dict, feature_id: str, wave: str | None) -> bool:
+    """DLG-001 names a feature by itself (`features_named`) or by its wave (`waves_named`): Q18: B,
+    the proposal the owner applied on 18 Dec 2026 (docs/proposals/dlg-001-waves-named.md)."""
+    return feature_id in (record.get("features_named") or []) or wave in (record.get("waves_named") or [])
+
+
+def feature_waves(manifest: Path) -> dict[str, str]:
+    """Each feature's wave as the driver reads it (tools/sdd.py, load_manifest): its `wave` or
+    `phase`, else the first wave, which is W1 when the manifest lists none. Empty with no manifest."""
+    data = yaml.safe_load(Path(manifest).read_text()) if Path(manifest).is_file() else None
+    if not isinstance(data, dict):
+        return {}
+    first = (data.get("waves") or data.get("phases") or [{"id": "W1"}])[0]["id"]
+    return {str(feature["id"]): feature.get("wave") or feature.get("phase") or first
+            for feature in data.get("features") or []}
 
 
 def delegation_text(repo: Path, governed) -> str | None:

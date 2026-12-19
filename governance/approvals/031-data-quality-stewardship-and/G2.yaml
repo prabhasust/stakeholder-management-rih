@@ -1,0 +1,12 @@
+gate: G2
+feature: 031-data-quality-stewardship-and
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-15"
+conditions: []
+artifacts:
+  - path: specs/031-data-quality-stewardship-and/spec.md
+    sha256: "da35b4f06d3220fe54a773158346eaf837cbebc0a31ee7750fb03057cdc6a875"
+notes: "Product owner, also security lead and compliance owner under WVR-001, 15 Dec 2026. Approved. Q1: NFR-DAT-09 dropped parts and carriers F-016, F-021, F-022, F-023, F-024, F-034 confirmed. Q2: OI-04 raised as a G3 change request at plan; OI-07 steward exception rejected, Moved is cleared only by F-009 and F-014 stands. Q3: G02 FS-DQ-01 v F-006 FR-006 decided as option C, the hub administrator sees nothing of the stewardless list, not even a count; a baseline change note follows. Digest and notice contents FR-016 to FR-018, Q1 and Q8 confirmed as written. Q5: features.yml OI-02 edit done; no human-owned file changed on the branch."

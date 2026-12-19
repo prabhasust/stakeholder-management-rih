@@ -78,10 +78,13 @@ describe("T-DM-08 the responsible person and the owning team", () => {
     expect(await teamOf({ scope: "retail-facing" })).not.toBe(networkGeneral);
   });
 
-  it("holds a steward on an organisation and a person only, and refuses the owning team from the hub", async () => {
+  it("holds a steward on an organisation, a person, an issue and a position, and refuses the owning team from the hub", async () => {
     const steward = ok(await harness.connector.createRecord(context(), "organisation", sample.organisation({ steward: EXECUTIVE_USER_ID })));
     expect(ok(await harness.connector.readRecord(context(), "organisation", steward.id, ["steward"])).steward).toBe(EXECUTIVE_USER_ID);
-    expect(refusalOf(await harness.connector.createRecord(context(), "issue", sample.issue({ steward: EXECUTIVE_USER_ID }))).fieldName).toBe("steward");
+    // CR-F031-02 (option 1, parts A to C, task T009): the owner put `steward` on issue and position,
+    // so an issue created with a steward is accepted and reads back its steward.
+    const issue = ok(await harness.connector.createRecord(context(), "issue", sample.issue({ steward: EXECUTIVE_USER_ID })));
+    expect(ok(await harness.connector.readRecord(context(), "issue", issue.id, ["steward"])).steward).toBe(EXECUTIVE_USER_ID);
     expect(refusalOf(await harness.connector.createRecord(context(), "issue", sample.issue({ owningTeam: EXECUTIVE_USER_ID }))).fieldName).toBe("owningTeam");
   });
 });

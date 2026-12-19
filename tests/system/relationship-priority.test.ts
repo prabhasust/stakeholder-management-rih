@@ -82,5 +82,6 @@ describe("TS-13 the priority list (FR-009, FR-011)", () => {
       expect(reply.status, path).toBe(200);
       expect(reply.text, path).not.toMatch(FORBIDDEN_NAMES);
     }
-  });
+    // DEC-F031-PACK-01: the pack holds more records now, so six reads take longer than the 5 s default; no rule or threshold changed.
+  }, 30_000);
 });

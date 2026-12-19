@@ -40,5 +40,6 @@ describe("T-AREA-02 escalated risks", () => {
     hub.system.records.reset();
 
     expect(after.map((row) => row.riskId)).toEqual(before.slice(1).map((row) => row.riskId));
-  });
+    // Each view reads the whole seed, which F-031 grew (pack 2.32.0); the default five seconds is too tight, the check is unchanged.
+  }, 60_000);
 });

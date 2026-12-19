@@ -20,6 +20,7 @@ const input: InteractionInput = {
   topics: [], scope: "network", sensitivity: "general",
 };
 const idOf = (part: string): string => `id:${part}`;
+const NOW = new Date("2026-12-01T10:00:00.000Z");
 
 const links = (writes: ReturnType<typeof newInteractionWrites>) =>
   writes.flatMap((write) => (write.action === "create" && write.table === "link" ? [write.fields] : []));
@@ -33,13 +34,14 @@ describe("CR-F020-04 the role source of each link", () => {
   });
 
   it("fr_013 a confirm that passes no decision writes `user` for every link, and no sentiment", () => {
-    const writes = confirmedInteractionWrites(input, OWNER, { kind: "none" }, null, idOf);
+    const writes = confirmedInteractionWrites(input, OWNER, { kind: "none" }, null, idOf, NOW);
     expect(links(writes).map((link) => link.roleSource)).toEqual(["user", "user", "user"]);
     expect(interactionRow(writes)).not.toHaveProperty("sentiment");
+    expect(interactionRow(writes)).toMatchObject({ confirmedOn: NOW.toISOString() });
   });
 
   it("fr_013 capture's decision marks only the link it names `ai-confirmed`", () => {
-    const writes = confirmedInteractionWrites(input, OWNER, { kind: "none" }, null, idOf, {
+    const writes = confirmedInteractionWrites(input, OWNER, { kind: "none" }, null, idOf, NOW, {
       roleSourceOf: (link) => (link.person === OFFICIAL && link.role === ROLE_A ? "ai-confirmed" : "user"),
     });
     expect(links(writes).map((link) => [link.person, link.role, link.roleSource])).toEqual([
@@ -48,12 +50,12 @@ describe("CR-F020-04 the role source of each link", () => {
   });
 
   it("fr_022 a sentiment capture passes is written to the interaction row", () => {
-    const writes = confirmedInteractionWrites(input, OWNER, { kind: "none" }, null, idOf, { roleSourceOf: () => "user", sentiment: "negative" });
+    const writes = confirmedInteractionWrites(input, OWNER, { kind: "none" }, null, idOf, NOW, { roleSourceOf: () => "user", sentiment: "negative" });
     expect(interactionRow(writes)).toMatchObject({ status: "confirmed", sentiment: "negative" });
   });
 
   it("fr_022 a decision with no sentiment writes none", () => {
-    const writes = confirmedInteractionWrites(input, OWNER, { kind: "none" }, null, idOf, { roleSourceOf: () => "user" });
+    const writes = confirmedInteractionWrites(input, OWNER, { kind: "none" }, null, idOf, NOW, { roleSourceOf: () => "user" });
     expect(interactionRow(writes)).not.toHaveProperty("sentiment");
   });
 });

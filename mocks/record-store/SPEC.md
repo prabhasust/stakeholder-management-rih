@@ -85,6 +85,10 @@ A refusal of a write is a 400 (or 403 for an access rule) whose message starts `
 
 **F-027 (CR-F027-01, as built; contract 1.5.0).** The owner-only table `srih_personalviews` (a user's saved list filters). RS-21 applies to it as to the capture tables; its owner column is `srih_responsibleperson`. A view is archived, never deleted.
 
+**F-031 (CR-F031-02, as built; contract 1.8.0, after F-022's 1.7.0).** Five columns and one table. `srih_steward` on `srih_issues` and `srih_positions`; `srih_confirmedon` on `srih_interactions`; `srih_lastrecertifiedon` on `accounts`, `contacts` and `srih_positions`; and the owner-only table `srih_digestchoices` (owner column `_srih_user_value`; RS-21 applies as for the capture tables; a user's channel `teams` or `email` and day). The audited columns gain `steward`, `nextReviewDate`, `lastRecertifiedOn` (and a person's `personStatus`), each kept with earlier and new values (RS-19).
+- **RS-46 (F-031; RS-45 is held for the no-user read, which is not built), `checkStamps` in `record-rules.ts`:** a write naming `srih_confirmedon` is refused (400) unless it also sets `srih_status` to `confirmed`, and a value already stored is never changed; a write naming `srih_lastrecertifiedon` is refused (400) unless it also names `srih_nextreviewdate`. ASSUMPTION: the store holds no caller kind that tells a confirm path or the recertify door from another user, so the rule judges the write itself; the door refuses a user body that names either (T078, T049).
+- A copy of the access rule for `srih_digestchoices` is in `role-rights-copy.ts` (class business). Early warning only (NFR-INT-11).
+
 **The RS-14 id clash.** F-006's overlay contract names the bound action RS-14 and its refusals `SRIH:RS-14:<column>`. F-008's merged mock already uses RS-14 for its table privileges. Both are built under that id, and neither is renamed until CR-F006-02 is decided (`specs/006-access-model/change-requests.md`; the agent's proposal is that F-006's ids move).
 
 **Not carried:** a Document's `moveStatus`. The overlay contract has no column for it, so a Document read does not say it is held (contract gap; F-006 T074, T075 open).

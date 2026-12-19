@@ -6,9 +6,11 @@ import { describe, expect, it } from "vitest";
 import { CITATION_MAX_COUNT } from "../../connectors/assistant/port";
 import type { AssistantQuestion } from "../../data/synthetic/assistant-question-set";
 import type { MockSeed, MockSeedItem } from "../../data/synthetic/seed-access";
+import { isF031Item } from "../support/f031-pack-items";
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
-const records = readJson<MockSeed>("data/synthetic/seeds/sys-006.json").records.filter((record) => typeof record.mockSeedForm.faultFixtureId !== "string");
+// F-031's own rows (PACK-DQ-nnnn, a named list) are set aside: the question leaves them out by id, so no earlier answer changes.
+const records = readJson<MockSeed>("data/synthetic/seeds/sys-006.json").records.filter((record) => typeof record.mockSeedForm.faultFixtureId !== "string" && !isF031Item(record.itemId));
 const sixWeek = readJson<{ questionSet: AssistantQuestion[] }>("data/synthetic/seeds/sys-009.json").questionSet
   .find((question) => question.questionKind === "six-week")!;
 

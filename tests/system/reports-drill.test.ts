@@ -56,7 +56,8 @@ describe("T-DRILL-01 drill-through", () => {
     const second = await hub.get("V4-EXEC-RES", rowsPath("executive", figure, { ...WIDEST_QUERY, pageSize: "1", cursor: first.body.nextCursor }));
     expect(second.body.rows[0].id).not.toBe(first.body.rows[0].id);
     expect(count).toBeGreaterThan(1);
-  });
+    // Each call reads the whole seed, which F-031 grew (pack 2.32.0); the default five seconds is too tight, the check is unchanged.
+  }, 60_000);
 
   it.each(["", "nothing", "key-relationships/org:not-an-id:interactions", "current-risks/band:"])("refuses the figure %j with 400", async (figure) => {
     const reply = await hub.get("V4-EXEC-RES", rowsPath("executive", figure));
