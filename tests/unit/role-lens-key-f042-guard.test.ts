@@ -6,15 +6,24 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
+import { isBriefingItem } from "../support/briefing-pack";
 import { F042_OWN_G_ITEM_ID } from "../support/f042-added-rows";
 
 /** The base F-042 merged: it holds F-031 (second parent of the merge 44d46b791f2). */
 const BASE_COMMIT = "ce3828c29ce";
 const ROLE_LENS_PATH = "data/synthetic/answer-key/role-lens-answer-key.json";
 
-/** Takes the id out of every array that lists it, wherever the array is. Everything else is left as it is. */
+/** F-042's own id, or one of F-030's briefing ids: the two features that add to this answer after the base. F-030's are set aside. */
+const isSetAside = (entry: unknown, id: string): boolean => {
+  if (typeof entry === "string") return entry === id || isBriefingItem(entry);
+  // F-030 adds one whole surface, for its own subject (PACK-PER-30001): it is set aside with its ids.
+  const subject = (entry as { subject?: unknown } | null)?.subject;
+  return typeof subject === "string" && isBriefingItem(subject);
+};
+
+/** Takes the id, and F-030's ids, out of every array that lists them, wherever the array is. Everything else is left as it is. */
 function withoutId(value: unknown, id: string): unknown {
-  if (Array.isArray(value)) return value.filter((entry) => entry !== id).map((entry) => withoutId(entry, id));
+  if (Array.isArray(value)) return value.filter((entry) => !isSetAside(entry, id)).map((entry) => withoutId(entry, id));
   if (value !== null && typeof value === "object") {
     return Object.fromEntries(Object.entries(value).map(([name, inner]) => [name, withoutId(inner, id)]));
   }

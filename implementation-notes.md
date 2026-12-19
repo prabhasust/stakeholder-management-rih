@@ -345,3 +345,9 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 - **Observed:** this session, `npm run lint` and `npm run type-check` pass. `npx vitest run --changed main` finds no changed test files.
 - I did not run the full `npm test`, which fix-failures rules reserve for the G5 pack round.
 - **Next human action:** re-run verification with a longer test time budget, or run the full suite once in the G5 round.
+
+## Verification failure, fix-failures round (2026-12-19)
+
+- Lint and type check passed. The full `vitest run` in `.sdd-verify/verify.log` failed in many suites unrelated to F-030 (start-all, seed loading, build-hash, BFF `/api/me`); the failures there are 5 s test timeouts (5000–11000 ms) under whole-suite load, not assertion errors. No code or test was changed.
+- Under WVR-E2E-01, `npx vitest run --changed main` was re-run: 9 files, all passed (observed).
+- The full suite was not re-run (per the waiver). It runs once in the G5 pack round; a person should see whether those timeouts recur on a quieter machine.

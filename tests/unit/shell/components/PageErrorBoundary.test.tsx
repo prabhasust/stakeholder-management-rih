@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Shell } from "../../../../apps/web/src/features/shell/components/Shell";
 import type { ShellSession } from "../../../../apps/web/src/features/shell/hooks/useShellSession";
 import { allowedItemKeys } from "../../../../packages/navigation-catalogue";
+import { NOT_READY_TEST_KEY, rowsWithNotReadyItem } from "../../../helpers/not-ready-catalogue";
 import { webSettingsFixture } from "../../../helpers/web-settings-fixture";
 
 // Home is the page that faults: it throws while `homeFaults.on` is true.
@@ -17,7 +18,28 @@ vi.mock("../../../../apps/web/src/features/shell/components/pages/HomePage", () 
   },
 }));
 
-const settings = webSettingsFixture("simulated");
+// No real item is left without a screen, so the Shell is given a test-only copy of the catalogue that adds one item that
+// is not built (tests/helpers/not-ready-catalogue.ts). The real catalogue and the product settings are not changed.
+vi.mock("../../../../packages/navigation-catalogue", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../../../packages/navigation-catalogue")>();
+  const helper = await import("../../../helpers/not-ready-catalogue");
+  const catalogue = helper.catalogueWithNotReadyItem(real.NAVIGATION_CATALOGUE);
+  // The two functions of the package that read the catalogue are given the same test copy.
+  const allowedItemKeys = (roles: readonly string[], rows: ReadonlyArray<{ itemKey: string; roles: string[] }>) => {
+    const allowed = new Set(rows.filter((row) => row.roles.some((role) => roles.includes(role))).map((row) => row.itemKey));
+    return catalogue.filter((item) => allowed.has(item.itemKey)).map((item) => item.itemKey);
+  };
+  const allowedGroups = (keys: readonly string[]) => real.NAVIGATION_GROUPS
+    .map((group) => ({ ...group, items: catalogue.filter((item) => item.groupKey === group.groupKey && keys.includes(item.itemKey)) }))
+    .filter((group) => group.items.length > 0);
+  return { ...real, NAVIGATION_CATALOGUE: catalogue, allowedItemKeys, allowedGroups };
+});
+
+const baseSettings = webSettingsFixture("simulated");
+const settings = {
+  ...baseSettings,
+  shell: { ...baseSettings.shell, navigation: rowsWithNotReadyItem(baseSettings.shell.navigation) },
+};
 const sessionFor = (roles: ShellSession["view"]["roles"]): ShellSession => ({
   view: { displayName: "Synthetic Person", roles },
   allowedItemKeys: allowedItemKeys(roles, settings.shell.navigation),
@@ -77,10 +99,9 @@ describe("PageErrorBoundary around the page area", () => {
   });
 
   it("moving to another page clears the fault", () => {
-    // F-030 (CR-F030-05) builds Briefings, so the not-ready-yet page is opened at Data quality, the one item still without a screen, which
-    // only a lead or a steward is shown. What the test checks is unchanged.
+    // The not-ready-yet page is opened at the test-only item that is not built. What the test checks is unchanged.
     renderShell(["se_lead"]);
-    act(() => fireEvent.click(screen.getByTestId("nav-item-data-quality")));
+    act(() => fireEvent.click(screen.getByTestId(`nav-item-${NOT_READY_TEST_KEY}`)));
     expect(screen.getByTestId("page-message").textContent).toBe("This part of the hub is not ready yet. Go to Home.");
   });
 });

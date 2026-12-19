@@ -182,6 +182,11 @@ describe("t_seed_07 nothing else changes", () => {
   // key by key: F-042's fingerprints for sys-016, sys-025 and sys-026 (only F-042 changed them), F-030's for sys-009, sys-021 and
   // V-UNVERIFIED-AT-T (only F-030's side changed them), sys-001 and sys-001-changes equal on both sides. sys-006 and sys-008 changed on
   // both sides, so they are re-recorded after the regeneration (F-030's value stands in until then).
+  // Pr feedback 14, ruling 5: seeds-before.json re-recorded after the last regeneration (nothing was regenerated this round), six
+  // fingerprints, each changed by the feature named: sys-006 changed by F-030 (its briefing rows, with F-031's PACK-DQ rows and F-042's
+  // own-G commitment), sys-008 changed by F-030 (its report rows follow sys-006), sys-016 and sys-026 changed by F-030 (the warehouse and
+  // reporting seeds F-042 builds now carry F-030's briefing commitments and risks), sys-001 and sys-001-changes changed by F-030
+  // (generation and review ids GEN-037 and GEN-009-R27). Every other fingerprint and volume is unchanged.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

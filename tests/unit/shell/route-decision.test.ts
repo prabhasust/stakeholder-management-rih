@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NAVIGATION_CATALOGUE, type HubRoleId, type NavigationSettingRow } from "../../../packages/navigation-catalogue";
+import { catalogueWithNotReadyItem, NOT_READY_TEST_PATH, rowsWithNotReadyItem } from "../../helpers/not-ready-catalogue";
 import { decideRoute } from "../../../apps/web/src/shared/shell/route-decision";
 
 const rows = (JSON.parse(readFileSync("tests/fixtures/environment-profiles/simulated.json", "utf8")) as {
@@ -9,6 +10,10 @@ const rows = (JSON.parse(readFileSync("tests/fixtures/environment-profiles/simul
 }).shell.navigation;
 
 const decide = (path: string, roles: HubRoleId[]) => decideRoute(path, roles, NAVIGATION_CATALOGUE, rows);
+// No real item is left without a screen (F-030 built Briefings, F-031 built Data quality), so the "not ready yet" cases
+// use a test-only item that is not built, with the same roles as Briefings.
+const decideNotReady = (path: string, roles: HubRoleId[]) =>
+  decideRoute(path, roles, catalogueWithNotReadyItem(NAVIGATION_CATALOGUE), rowsWithNotReadyItem(rows));
 
 describe("decideRoute", () => {
   it("shows Home at / for every role", () => {
@@ -17,10 +22,9 @@ describe("decideRoute", () => {
     }
   });
 
-  // F-014 CR-F014-03 built Stakeholders and F-025 CR-F025-05 builds Priority map, so an item that is still not built is the example;
-  // F-022 (CR-F022-06) built Issues and F-030 builds Briefings, so the example moved on to Data quality (a lead or a steward is allowed it).
+  // The example is the test-only item from tests/helpers/not-ready-catalogue.ts.
   it("shows the not-ready-yet page for an allowed item that has no screen", () => {
-    expect(decide("/data-quality", ["se_lead"])).toMatchObject({ kind: "not_ready_yet", item: { itemKey: "data-quality" } });
+    expect(decideNotReady(NOT_READY_TEST_PATH, ["se_lead"])).toMatchObject({ kind: "not_ready_yet", item: { itemKey: "test-only-not-ready" } });
     // F-034 (CR-07) builds Admin: a hub administrator's /admin is the item's page now, no longer "not ready yet".
     expect(decide("/admin", ["hub_administrator"]).kind).toBe("item_page");
   });
@@ -47,8 +51,8 @@ describe("decideRoute", () => {
   });
 
   it("ignores a trailing slash, a query and a fragment", () => {
-    expect(decide("/data-quality/", ["se_lead"]).kind).toBe("not_ready_yet");
-    expect(decide("/data-quality?x=1", ["se_lead"]).kind).toBe("not_ready_yet");
+    expect(decideNotReady(`${NOT_READY_TEST_PATH}/`, ["se_lead"]).kind).toBe("not_ready_yet");
+    expect(decideNotReady(`${NOT_READY_TEST_PATH}?x=1`, ["se_lead"]).kind).toBe("not_ready_yet");
     expect(decide("/admin#top", ["engager"]).kind).toBe("refused");
   });
 
@@ -58,7 +62,7 @@ describe("decideRoute", () => {
   });
 
   it("allows an item to a role that holds only one of several roles in its row", () => {
-    expect(decide("/data-quality", ["data_steward"]).kind).toBe("not_ready_yet");
+    expect(decideNotReady(NOT_READY_TEST_PATH, ["data_steward"]).kind).toBe("not_ready_yet");
   });
 
   it("makes no call: it is a plain function of its arguments", () => {

@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { NAVIGATION_CATALOGUE, type HubRoleId, type NavigationSettingRow } from "../../../packages/navigation-catalogue";
+import { catalogueWithNotReadyItem, NOT_READY_TEST_PATH, rowsWithNotReadyItem } from "../../helpers/not-ready-catalogue";
 import { pageFor } from "../../../apps/web/src/features/shell/components/Shell";
 import { featurePageOf, registerFeaturePage, subPathOwners } from "../../../apps/web/src/shared/shell/feature-pages";
 import { decideRoute } from "../../../apps/web/src/shared/shell/route-decision";
@@ -89,8 +90,9 @@ describe("TS-36 feature pages (CR-F014-03)", () => {
   });
 
   it("fr_001 an item that is not built still shows the not-ready-yet page", () => {
-    // F-030 builds Briefings, so the example is Data quality (allowed to a lead or a steward).
-    expect(decide("/data-quality", ["se_lead"]).kind).toBe("not_ready_yet");
+    // No real item is left without a screen, so the example is a test-only item that is not built (same roles as Briefings).
+    const decision = decideRoute(NOT_READY_TEST_PATH, ["se_lead"], catalogueWithNotReadyItem(NAVIGATION_CATALOGUE), rowsWithNotReadyItem(rows), subPathOwners());
+    expect(decision.kind).toBe("not_ready_yet");
   });
 
   it("fr_004 a sub-path of an item whose registration does not own sub-paths, or that has none, is still not found", () => {

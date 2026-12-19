@@ -405,3 +405,16 @@ Observed, run alone, still failing by assertion (7 files together: 8 failed, 74 
 - `document-store-calls.test.ts` "a role filter stays within 25": over budget with F-030's rows. Same kind of budget decision.
 - `data-quality-reviews-due.test.ts` leadA and leadB "all": the key holds 17 own cases, the spec number is 15. Inferred, not proved: two records from F-030 or another merged feature have past review dates and are not in `F022_RECORD_IDS`. Not checked against the base.
 No test was deleted, skipped or weakened. No commits.
+
+## Round 15 (pr-feedback-14, coordinator under DLG-001)
+Test files only; no product code, no `tasks.md` edit, no setting changed. Nothing committed (guardrails: the workflow commits). Feedback item 7 asks for commits by cause; they are left for the workflow.
+- **Item 1, shell "not ready yet".** New `tests/helpers/not-ready-catalogue.ts`: a test-only copy of the catalogue with one made-up item (`test-only-not-ready`, `built: false`, Briefings' roles). Used by `route-decision.test.ts`, `feature-pages.test.tsx` (fr_001) and `PageErrorBoundary.test.tsx`. Every check kept. `packages/navigation-catalogue` untouched; `navigation-catalogue.test.ts` needed no change (passes).
+- **Item 2, design screen list row 6.** `tests/e2e/design-screens.ts`: row 6 is listed in `NOT_ON_THE_BASE` with the reason (no item is left unbuilt). The row is not removed from the plan. Not run in a browser.
+- **Item 3.** `data-quality-reviews-due.test.ts` fr_005 sets aside F-030's ids (`isBriefingItem`) where it counts F-031's own cases; F-031's counts are unchanged (15 and 15).
+- **Item 4.** `role-lens-key-f042-guard`, `wider-backend-seeds` T-SEED-06 and `wider-backends-export-logging` T-EXP-03 set aside F-030's rows and keep F-042's checks. In T-EXP-03 the table's own rows must still fit one entry (at most `IDS_PER_ENTRY` ids); with F-030's rows the table has one entry per `IDS_PER_ENTRY` ids.
+- **Item 5.** `tests/fixtures/messaging-seed/seeds-before.json` re-recorded; the test comment names the feature that changed each fingerprint.
+- Stale approvals, carried on per AGENTS.md: G3 (plan.md, data-model.md, quickstart.md, briefing-bff.openapi.yaml) and G4 (tasks.md) are STALE from the driver's "renumber after the base" merge-step commits, not from this round. A person re-approves at the code gate.
+- Not done: T001, T036 (`npm run probe` gave result=incomplete) and T040 stay unticked, as before.
+- gitleaks: five generic-api-key findings in `tests/security/briefing-meetings.test.ts` are in history; not rewritten (the product owner decides).
+
+Observed, each run alone and passing: route-decision 9, feature-pages 16, PageErrorBoundary 4, navigation-catalogue 4, design-screen-list 6, data-quality-reviews-due 7, role-lens-key-f042-guard 2, wider-backend-seeds 17, wider-backends-export-logging 4, wider-backends-offline 2, messaging-seed 14, earlier-keys-only-gain-briefing-ids (in a 53-test run with three others), briefing-pack-seeds and f009-pack 41 together. `npm run build`, `lint` and `type-check` pass. Not run: full `npm test` and browser specs (the coordinator runs the gate suite), security scan, `npm run probe`.
