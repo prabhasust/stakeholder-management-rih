@@ -285,8 +285,13 @@ The owner approved the spec (G2) and the plan (G3) on 18 Dec 2026. Each task is 
 - [x] T141 [FR-69] **(found 19 Dec 2026, the T133 end-to-end; owner's OK: "Yes, change it")** Driver change DR2 as a patch for the owner, `docs/proposals/defer-wave-replan.patch` (22 lines in `tools/sdd.py`): with `SDD_DEFER_REPLAN=1`, the wave's last feature closing records R-W<n> as ready instead of starting it on the laptop, and `sdd replan W<n>` starts it. The starter sends a ready R-W<n> to the cloud like R-F-NNN; its gate stays the owner's. — `sdd_cloud/starter.py`, `docs/proposals/defer-wave-replan.md`, `docs/runbook.md` 9.6 — verified by: tests (19 Dec 2026: 879 passed, 10 skipped, with bytecode writing on. `tests/test_defer_wave_replan_proposal.py`, 9 tests on a patched copy of the driver; 7 failed with the patch held back. Not run: the suite on the patched real driver, which the owner runs after applying it)
 - [x] T142 [FR-69] **(found 19 Dec 2026 by the owner's suite run after applying DR2: 1 failed, 878 passed)** DR1's patch check finds DR1 under DR2: DR2 changes `sdd replan`, which DR1 added, so DR1's patch matched the driver neither way. The check now takes DR2 off a scratch copy and looks underneath. — `tests/test_defer_replan_proposal.py` — verified by: tests (19 Dec 2026: 880 passed, 10 skipped, with bytecode writing on. `test_t142_dr1_is_found_once_dr2_is_applied_on_top` applies DR2 to a copy of the driver; it failed with the old check, as the owner's run did)
 
+## Phase 7 spec (T143)
+
+- [ ] T143 [SC-15] Draft the phase 7 spec addendum from the owner's three items of 19 Dec 2026: an intake folder of files in many formats, two approvals per wave, and design inputs for screens. It holds success criteria, requirements, the owner's acts that stay, the rule changes only the owner can make, entry criteria, open questions and traceability. Proposals only. — `docs/phase7-waves-and-rich-inputs.md` — verified by: the owner's review (G2)
+
 | Requirement | Tasks |
 |---|---|
+| FR-78 to FR-98, SC-15 to SC-19 (phase 7, draft) | T143 |
 | FR-01 to FR-05 (image) | T004, T019, T067, T068, T073, T074 |
 | FR-06 to FR-12 (Terraform) | T008, T013, T014, T035, T046, T049, T055, T063, T064, T069, T070 |
 | FR-13 to FR-22 (transport and state) | T003, T005, T006, T007, T009, T010, T017, T018, T033, T034, T108 |
