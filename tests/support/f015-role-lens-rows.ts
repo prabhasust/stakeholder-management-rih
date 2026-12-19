@@ -16,6 +16,8 @@ const PACK_PATH = "data/synthetic/generated/pack.json";
 const RECORDS_SEED_PATH = "data/synthetic/seeds/sys-006.json";
 /** The four kinds of item F-015 adds: its placeholder role, interactions, role suggestions and links. */
 const ROLE_LENS_ITEM_ID = /^PACK-(ROL|INT|AIS|LNK)-\d+$/;
+/** The items F-042 adds after them: the 300 reference rows and the test items. */
+const F042_ITEM_ID = /^(REF-(PRJ|SITE)-\d+|PACK-REF-9\d{4})$/;
 /** The tables of those rows, in the order they are taken out of a run: the rows that point at others first. */
 const REMOVAL_ORDER = ["srih_aisuggestions", "srih_links", "srih_interactions", "srih_roles"];
 
@@ -33,9 +35,10 @@ export function firstRoleLensIndex(items: readonly Item[]): number {
 export function roleLensItemsAtEnd<T extends Item>(items: readonly T[]): T[] {
   const start = firstRoleLensIndex(items);
   if (start < 0) throw new Error("f015-role-lens-rows: the list holds no role lens items");
-  // F-031 appends its items (the named list of tests/support/f031-pack-items.ts) after F-015's, and F-039 its own after F-031's
-  // (tests/support/f039-pack-items.ts), so both are left out here; any other stranger is still an error.
-  const added = items.slice(start).filter((item) => !isF031Item(item.itemId) && !isF039Item(item.itemId));
+  // F-031 appends its items (the named list of tests/support/f031-pack-items.ts) after F-015's, F-042 (pack 2.33.0) puts its
+  // reference rows and test items after F-031's (generate-pack.ts), and F-039 (pack 2.34.0) its own after F-042's, at the very end
+  // of the pack (tests/support/f039-pack-items.ts). All three are left out here; any other stranger is still an error.
+  const added = items.slice(start).filter((item) => !isF031Item(item.itemId) && !F042_ITEM_ID.test(item.itemId) && !isF039Item(item.itemId));
   const stranger = added.find((item) => !ROLE_LENS_ITEM_ID.test(item.itemId));
   if (stranger !== undefined) throw new Error(`f015-role-lens-rows: ${stranger.itemId} follows the role lens items`);
   return added;

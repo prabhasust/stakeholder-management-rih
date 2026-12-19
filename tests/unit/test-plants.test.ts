@@ -29,6 +29,35 @@ describe("FR-002 plants at their exact counts", () => {
   });
 });
 
+// F-042 (data-model section 8): the filter plants of CON-24 and CON-26 gain `hubRecord` (the canonical record the hub would
+// read) and `mustExclude: true` in their seed form. Their counts do not change: 4 for each target.
+describe("F-042 filter plants of the warehouse and reporting seeds", () => {
+  const seedOf = (sysId: string) => builtLocalPack().seeds.find((seed) => seed.targetSysId === sysId);
+
+  it("keeps 4 filter plants for each of CON-24 and CON-26", () => {
+    for (const conId of ["CON-24", "CON-26"]) expect(plants.filterPlants.filter((plant) => plant.targetConId === conId), conId).toHaveLength(4);
+  });
+
+  it("gives each of those plants hubRecord and mustExclude in its seed form", () => {
+    for (const [sysId, conId] of [["SYS-016", "CON-24"], ["SYS-026", "CON-26"]]) {
+      for (const plant of plants.filterPlants.filter((candidate) => candidate.targetConId === conId)) {
+        const record = seedOf(sysId!)?.records.find((candidate) => candidate.itemId === plant.itemId);
+        expect(record?.mockSeedForm.mustExclude, plant.plantId).toBe(true);
+        expect(record?.mockSeedForm.hubRecord, plant.plantId).toMatchObject({ table: expect.stringMatching(/^(interaction|commitment|risk)$/), fields: expect.any(Object) });
+      }
+    }
+  });
+
+  it("makes a restricted plant a commitment at level restricted and an opinion plant an interaction holding a sentiment", () => {
+    for (const plant of plants.filterPlants.filter((candidate) => ["CON-24", "CON-26"].includes(candidate.targetConId))) {
+      const record = seedOf(plant.targetConId === "CON-24" ? "SYS-016" : "SYS-026")?.records.find((candidate) => candidate.itemId === plant.itemId);
+      const hub = record?.mockSeedForm.hubRecord as { table: string; fields: Record<string, unknown> };
+      if (plant.content === "restricted-record") expect([hub.table, record?.sensitivity], plant.plantId).toEqual(["commitment", "restricted"]);
+      else expect([hub.table, hub.fields.sentiment !== undefined && hub.fields.sentiment !== null], plant.plantId).toEqual(["interaction", true]);
+    }
+  });
+});
+
 describe("SYN-CHK-09 canaries", () => {
   it("sits each canary in a restricted or retail-facing item, and only there", () => {
     for (const canary of plants.canaries) {

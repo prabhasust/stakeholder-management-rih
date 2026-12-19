@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "reports": [
+    {
+      "reportId": "RPT-EXEC-001",
+      "datasetId": "DS-EXEC-001",
+      "tables": ["commitment", "risk"],
+      "audience": { "scopes": ["network"], "highestSensitivity": "general" }
+    }
+  ]
+}

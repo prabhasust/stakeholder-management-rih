@@ -123,6 +123,18 @@ function withF022ChangesTakenBack(item: SourceItem): SourceItem {
   return copy;
 }
 
+/**
+ * F-042 (pack 2.33.0, data-model section 8): the warehouse and reporting seeds now hold every interaction, commitment and risk,
+ * so the 150 earlier interactions and the 63 earlier risks name SYS-016 (and, for risks, SYS-026) in `seedTargets` besides
+ * SYS-006. Nothing else of those items changes (Observed by diff against the base pack). Those two targets are taken back
+ * from the interaction and risk items, and every other field is still hashed.
+ */
+function withF042ChangesTakenBack(item: SourceItem): SourceItem {
+  const copy = JSON.parse(JSON.stringify(item)) as SourceItem & { kind?: string; seedTargets?: string[] };
+  if (copy.kind === "interaction" || copy.kind === "risk") copy.seedTargets = copy.seedTargets?.filter((target) => target !== "SYS-016" && target !== "SYS-026");
+  return copy;
+}
+
 const UPLOAD_CASES = [
   "UPL-DOCX-OK", "UPL-XLSX-OK", "UPL-PPTX-OK", "UPL-PDF-OK", "UPL-TXT-OK", "UPL-EXACT-4MB", "UPL-OVER-4MB", "UPL-EMPTY",
   "UPL-TYPE-NOT-ALLOWED", "UPL-NAME-REFUSED", "UPL-INJECTION-TITLE", "UPL-MISSING-TITLE", "UPL-MISSING-TYPE", "UPL-MISSING-DATE",
@@ -394,7 +406,7 @@ describe("TS-31 the seeds agree (FR-029; SYN-SEED-01, SYN-SEED-04, SYN-TIM-01, S
     const withoutF033 = withoutF020.filter((item) => !F033_REPLACED_PLANTS.includes(item.itemId)).map(withF033ChangesTakenBack);
     // F-022 (pack 2.31.0, T086): the type and status it changes on F-014's six placeholder positions (no version is changed);
     // those two columns are taken back (tests/support/f022-earlier-rows.ts); every other column of those rows is still hashed.
-    const withoutF022 = withoutF033.map(withF022ChangesTakenBack);
+    const withoutF022 = withoutF033.map(withF022ChangesTakenBack).map(withF042ChangesTakenBack);
     const lines = withoutF022.map((item) => `${item.itemId}:${hashCanonicalJson(item)}`);
     expect(createHash("sha256").update(lines.join("\n")).digest("hex")).toBe(EARLIER_ITEMS_DIGEST_WITHOUT_F027_F020_F033_AND_F022);
   });

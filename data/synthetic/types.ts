@@ -43,7 +43,9 @@ export interface PackItem {
     // F-034 (T015): the administration tables of CR-03 and CR-04.
     | "interaction-type" | "rating-value" | "weekly-activity" | "ai-suggestion" | "measure-result"
     // F-022 (T022): the relation of an issue to an interaction.
-    | "issue-interaction";
+    | "issue-interaction"
+    // F-042 (CR-F042-01): a project or site of the reference database (SYS-025, CON-25). Seeded to SYS-025 only.
+    | "reference-row";
   /** `hub-event-record` only: the record and the dated facts its messages follow from (F-040). */
   hubEventRecord?: HubEventRecordDetail;
   /** `hub-event-message` only (F-040). */
@@ -317,7 +319,7 @@ export interface AnswerKeyRecord {
    * Text for most items; F-008's SYS-010 items give the test and the expected result as a pair (FR-035), and F-007's
    * documents seed items add the persona the result is for (DocumentTestResult).
    */
-  expectedConnectorResults: Array<string | { test: string; expected: string } | DocumentTestResult>;
+  expectedConnectorResults: Array<string | { test: string; requester?: string; expected: string } | DocumentTestResult>;
   /** F-007: the folder a documents seed item is in (data-model §7). */
   expectedFolder?: { driveId: string; folderPath: string };
   /** Per-test results for items in the records seed (F-005). Never loaded into the hub or a mock (SYN-KEY-04). */

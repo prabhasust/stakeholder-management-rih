@@ -67,6 +67,8 @@ export interface StartBackendOptions {
   appActions?: BackendOptions["appActions"];
   /** F-027: CON-10 and the viewer's reporting token, built by the caller. Absent, the dashboard routes answer 503. */
   reports?: BackendOptions["reports"];
+  /** F-042: CON-25 and the person's token for the reference database, built by the caller. Absent, the reference-data routes answer `not_available`. */
+  referenceData?: BackendOptions["referenceData"];
   /** Test only (F-018): `createBackendServer` refuses it outside a simulated test harness. */
   calendarMatchingTestSwitch?: boolean;
   /** Test only (F-025): `createBackendServer` refuses it outside a simulated test harness. */
@@ -147,6 +149,7 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     powerAppClientIds: options.powerAppClientIds,
     appActions: options.appActions,
     reports: options.reports,
+    referenceData: options.referenceData,
     calendarMatchingTestSwitch: options.calendarMatchingTestSwitch,
     relationshipClock: options.relationshipClock,
     membership:{ record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },

@@ -15,7 +15,7 @@ import { findCanaries, loadCanaryList } from "./canary-check";
 import { runDocumentDoorProbe, type DocumentDoorRunOptions } from "./document-door-run";
 import { request as httpsRequest } from "node:https";
 import {
-  ASSISTANT_DOOR_ID, DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeAssistantDoor, probeRecordDoors, registerDoorAdapter,
+  ASSISTANT_DOOR_ID, DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeAssistantDoor, probeRecordDoors, probeWiderBackendDoors, registerDoorAdapter,
   type AssistantDoorQuestion, type AssistantDoorReport, type AssistantDoorSender, type DocumentDoorReport, type DoorRequest,
   type OutlookDoorReport, type PublicSourceDoorReport, type RecordDoorReport, type RecordDoorSender, type RecordDoorTarget,
 } from "./door-registry";
@@ -506,6 +506,12 @@ export async function runProbeCli(
     wrapOutlookPorts?: { mail?: (port: MailPort) => MailPort; calendar?: (port: CalendarPort) => CalendarPort };
     /** Test-only: make a public-source sub-door leak, to see the run fail (T-RFP-01). */
     wrapPublicSourcePorts?: PublicSourcePortWrappers;
+    /**
+     * F-042 (T-RFP-01): run the warehouse load, report push and reference read doors, whose adapters the started system's own tests
+     * registered (`registerWiderDoorAdapter`). Absent, the run says nothing of them and its result is unchanged: these doors need a
+     * started system with the records mock, which this command does not start, so they are asked only when a caller gives them.
+     */
+    widerDoors?: Omit<Parameters<typeof probeWiderBackendDoors>[0], "adapterOf">;
   } = {},
 ): Promise<number> {
   const parsed = parseProbeArguments(argv);
@@ -535,11 +541,13 @@ export async function runProbeCli(
     const assistantPart = assistant === "not-tested"
       ? " assistantDoor=not-tested"
       : ` assistantDoor=${assistant.result} assistantReport=${writeAssistantDoorReport(environment.outputFolder, report.probeReportId, assistant)}`;
+    const wider = options.widerDoors === undefined ? undefined : await probeWiderBackendDoors(options.widerDoors);
+    const widerPart = wider === undefined ? "" : ` widerDoors=${wider.result} widerFindings=${wider.attempts.reduce((total, attempt) => total + attempt.findings.length, 0)}`;
     const failed = report.result === "fail" || documents.result === "fail" || outlook.result === "fail" || publicSources.result === "fail"
-      || (records !== "not-tested" && records.result === "fail") || (assistant !== "not-tested" && assistant.result === "fail");
+      || (records !== "not-tested" && records.result === "fail") || (assistant !== "not-tested" && assistant.result === "fail") || wider?.result === "fail";
     // A door the run could not test makes the whole run incomplete, never a pass (B8; FR-034 for the assistant door).
-    const result = failed ? "fail" : records === "not-tested" || assistant === "not-tested" ? "incomplete" : report.result;
-    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport} publicSourceDoors=${publicSources.result} publicSourceReport=${publicSourceReport}${recordPart}${assistantPart} webhookDoor=${webhookDoorResult(report, parsed.webhookPlanPath)} pack=${packIdentifier()}`);
+    const result = failed ? "fail" : records === "not-tested" || assistant === "not-tested" || wider?.result === "incomplete" ? "incomplete" : report.result;
+    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport} publicSourceDoors=${publicSources.result} publicSourceReport=${publicSourceReport}${recordPart}${assistantPart} webhookDoor=${webhookDoorResult(report, parsed.webhookPlanPath)}${widerPart} pack=${packIdentifier()}`);
     // Exit 0 for a pass only; a fail or an incomplete run (F-043's own result word) is 1.
     return result === "pass" ? 0 : 1;
   } finally {

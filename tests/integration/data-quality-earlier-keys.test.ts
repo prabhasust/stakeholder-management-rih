@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { f031RowIds, withoutF031Rows } from "../support/f031-earlier-keys";
+import { F042_OWN_G_ROW_ID } from "../support/f042-added-rows";
 import { PATHS, readJsonIfThere, recordsSeed, type Row } from "../support/register-pack";
 
 /** The base commit this branch was last merged with: its generated files are pack 2.31.0 (F-022), before any F-031 pack change. */
@@ -28,6 +29,17 @@ const WRITTEN_BY_THE_STEP = new Set(["_srih_steward_value", "srih_nextreviewdate
  * are not edited by hand; the test below still pins every other seed file.
  */
 const REGENERATED_SEEDS = new Set(["sys-001-changes.json", "sys-008.json", "sys-009.json"]);
+
+/**
+ * F-042 (pack 2.33.0) regenerates these three seed files, so they differ from the base commit on purpose: sys-016 and sys-025 hold
+ * reference rows, and sys-016 and sys-026 also hold F-042's eight-class items and a copy of the own-G commitment (as the notes say).
+ * The own-G commitment itself is in sys-006, which this list does not cover (the records-seed test above compares sys-006).
+ * Every other seed file is still compared.
+ */
+const F042_REGENERATED_SEEDS = new Set(["sys-016.json", "sys-025.json", "sys-026.json"]);
+
+/** F-042's own new answer keys: they do not exist at the base commit, so there is nothing to compare them with. Named, not caught. */
+const F042_NEW_KEYS = new Set(["export-expectations.json"]);
 
 /**
  * What F-039 (pack 2.34.0) adds, set aside by name; every other file is still compared with the base commit.
@@ -83,7 +95,7 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
   });
 
   it("fr_025 every other seed file is what the base's pack 2.31.0 held, apart from its version", () => {
-    const files = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json") && name !== "sys-006.json" && name !== "sys-001.json" && !REGENERATED_SEEDS.has(name) && !F039_SEEDS.has(name));
+    const files = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json") && name !== "sys-006.json" && name !== "sys-001.json" && !REGENERATED_SEEDS.has(name) && !F042_REGENERATED_SEEDS.has(name) && !F039_SEEDS.has(name));
     expect(files.length).toBeGreaterThan(5);
     const different = files.filter((name) => withoutVersion(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8"))) !== withoutVersion(JSON.parse(atBase(`data/synthetic/seeds/${name}`))));
     expect(different).toEqual([]);
@@ -93,7 +105,7 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
     const dir = "data/synthetic/answer-key";
     const files = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name));
     expect(files.length).toBeGreaterThan(10);
-    const different = files.filter((name) => !REGENERATED_KEYS.has(name) && !F039_KEYS.has(name))
+    const different = files.filter((name) => !REGENERATED_KEYS.has(name) && !F042_NEW_KEYS.has(name) && !F039_KEYS.has(name))
       .filter((name) => withoutVersion(JSON.parse(readFileSync(`${dir}/${name}`, "utf8"))) !== withoutVersion(JSON.parse(atBase(`${dir}/${name}`))));
     expect(different).toEqual([]);
   });
@@ -109,10 +121,13 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
   });
 
   it("fr_026 DEC-F031-PACK-01 ruling B: against the base key, the only differences are F-031's PACK-DQ ids added and the counts that follow", () => {
-    const ids = f031RowIds();
-    expect(ids.size, "F-031's rows are in the records seed").toBeGreaterThan(200);
+    const f031Ids = f031RowIds();
+    expect(f031Ids.size, "F-031's rows are in the records seed").toBeGreaterThan(200);
+    // F-042's own row (the own-G commitment) is set aside the same way, so the only allowed differences stay counts that grew and
+    // lists that gained entries.
+    const ids = new Set([...f031Ids, F042_OWN_G_ROW_ID]);
     const dir = "data/synthetic/answer-key";
-    const names = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name) && !F039_KEYS.has(name));
+    const names = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name) && !F042_NEW_KEYS.has(name) && !F039_KEYS.has(name));
     const problems: string[] = [];
     let grewBy = 0;
     for (const name of names) {

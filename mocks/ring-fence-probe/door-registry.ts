@@ -5,6 +5,8 @@ import type { ConnectorResult } from "../../connectors/shared/result";
 import type { DoorId } from "../../data/synthetic/simulation-cast";
 import { classifyAttempt, type AttemptResult, type DoorReply } from "./attempt-classifier";
 export type { DoorReply } from "./attempt-classifier";
+// F-042 T034 (DEC-F042-16): the warehouse load, report push and reference read sub-doors of `connector-endpoints`.
+export * from "./wider-backend-doors";
 
 export type { DoorId };
 

@@ -109,6 +109,7 @@ import { dashboardRouteOf, serveDashboards } from "./reports/dashboard-routes";
 import { exportRouteOf, sendExport, serveExport, type ExportReplies, type KeptExport } from "./reports/export-routes";
 import { personalViewRouteOf, servePersonalViews } from "./reports/personal-view-routes";
 import type { ReportsServices } from "./reports/report-types";
+import { referenceDataRouteOf, serveReferenceData, type ReferenceDataServices } from "./api/reference-data";
 import { createWebhookEntryPoint, SAAS_WEBHOOK_PATH } from "./saas/webhook-route";
 // F-033: the four new areas, each with its own routes and enable switch (T015).
 import { MIGRATION_DOORS } from "./migration/migration-doors";
@@ -193,6 +194,11 @@ export interface BackendOptions {
   appActions?: AppActionServices;
   /** F-027: CON-10 and the viewer's reporting token. Without them the dashboard routes answer 503 (fail closed). */
   reports?: ReportsServices;
+  /**
+   * F-042: CON-25 and the person's token for the reference database. Without it (any mode but simulated) the reference-data
+   * routes answer 200 `not_available` and no gateway is built (fail closed).
+   */
+  referenceData?: ReferenceDataServices;
   /**
    * Test only (F-018 data-model §3.1): switches calendar matching on. Refused at start unless the mode is `simulated`
    * and the test harness variable is set, so no other build can read a calendar before DEC-F018-27 is decided.
@@ -347,7 +353,9 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "activity-read" | "activity-write"
   | "data-quality-query" | "data-quality-read" | "data-quality-write"
   | "admin-read" | "admin-query" | "admin-write"
-  | "role-lens-read" | "f039-read";
+  | "role-lens-read"
+  | "reference-read" | "reference-query"
+  | "f039-read";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -355,6 +363,9 @@ const SAAS_CHANGES_PATH = "/api/v1/saas/changes";
 const SAAS_HEALTH_PATH = "/api/v1/saas/health";
 
 function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefined {
+  // F-042's reference-data routes: a table page (a GET with `after`) and a named query (a POST with a body).
+  const referenceRoute = referenceDataRouteOf(method ?? "", path);
+  if (referenceRoute) return referenceRoute.operation === "readReferencePage" ? "reference-read" : "reference-query";
   // F-027's dashboard reads.
   if (dashboardRouteOf(method ?? "", path)) return "dashboards";
   if (exportRouteOf(method ?? "", path)) return "dashboard-export";
@@ -449,10 +460,10 @@ const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
   "capture-write", "document-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "admin-write",
-  "issue-write", "position-write",
+  "issue-write", "position-write", "reference-query",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "issue-write", "position-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "issue-write", "position-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "reference-query"];
 /** A relationship body holds a comment of 4,000 characters and a few short fields; over this is 413 (contract TooLarge). */
 const MAX_RELATIONSHIP_BODY_CHARACTERS = 8_000;
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
@@ -464,7 +475,8 @@ const MAX_UPLOAD_BODY_CHARACTERS = 5_600_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = [
   "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "issue-read", "position-read", "accountability-read", "saas-changes",
-  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read", "data-quality-query", "admin-query", "role-lens-read", "f039-read",
+  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read", "data-quality-query", "admin-query", "role-lens-read", "reference-read",
+  "f039-read",
 ];
 /** A saved view holds up to 20 filters of up to 200 characters each. */
 const MAX_PERSONAL_VIEW_BODY_CHARACTERS = 8_000;
@@ -586,6 +598,7 @@ export function createBackendServer(options: BackendOptions): Server {
   }
 
   async function handleApi(request: IncomingMessage, response: ServerResponse, url: URL): Promise<void> {
+    const requestStartedAt = Date.now();
     const { requestId, invalid } = resolveRequestId(request.headers["x-request-id"]);
     response.setHeader("x-content-type-options", "nosniff");
     if (invalid) return refuse(response, "bad_request", "bad_request", requestId);
@@ -1003,6 +1016,16 @@ export function createBackendServer(options: BackendOptions): Server {
       const { kind, retryAfterSeconds, field } = served.problem;
       // A stale settings If-Match is 412; a reused Idempotency-Key names itself in `field` and stays 409 (contract KeyReused).
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: field === undefined ? 412 : undefined });
+    }
+    if (apiRoute === "reference-read" || apiRoute === "reference-query") {
+      const served = await serveReferenceData(
+        { access, settingsReader, diagnostics: accessDiagnostics, referenceData: options.referenceData, securityEvents: options.securityEvents },
+        { route: referenceDataRouteOf(request.method ?? "", url.pathname)!, query: url.searchParams, claims: outcome.claims, requestId, body, startedAt: requestStartedAt },
+      );
+      if (served.kind === "ok") return sendJson(response, served.body, requestId);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
     }
     if (apiRoute === "dashboards") {
       // A hosted backend with no shared cursor key serves no paged read (F-013 R-09).

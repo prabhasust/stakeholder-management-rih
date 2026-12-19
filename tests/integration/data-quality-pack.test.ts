@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { rowIdOf } from "../../data/synthetic/hub-records";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F031_ITEM_IDS } from "../support/f031-pack-items";
+import { withoutF042PackItems } from "../support/f042-added-rows";
 import { isF039Item } from "../support/f039-pack-items";
 import { hubUsers, identitySeed, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
@@ -235,7 +236,7 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
     const seedFiles = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
     expect(seedFiles.length).toBeGreaterThan(5);
     for (const name of seedFiles) expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")).packVersion, name).toBe(PACK_VERSION);
-    // Later features raise the version (F-039 made it 2.33.0), so the pack file is compared with PACK_VERSION, not a fixed number.
+    // F-031 took 2.32.0, F-042 took 2.33.0 and F-039 2.34.0 (merge-step renumbers), so the version is read from the helper, never written here.
     expect(JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")).packVersion).toBe(PACK_VERSION);
   });
 
@@ -266,14 +267,19 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
     for (const name of names.filter((value) => /^Synth /.test(value))) expect(report).not.toContain(name);
   });
 
-  it("syn_seed_01 the named list of F-031's items (tests/support/f031-pack-items.ts) is the pack's PACK-DQ items, in order, and they are its last", () => {
-    // F-039 appends its own items after F-031's (pr-feedback-2, point 4), named in tests/support/f039-pack-items.ts; they are set aside, nothing else.
+  it("syn_seed_01 the named list of F-031's items (tests/support/f031-pack-items.ts) is the pack's PACK-DQ items, in order and together, with only F-042's own items after them", () => {
+    // F-039 appends its own items after F-042's (pr-feedback-2, point 4), named in tests/support/f039-pack-items.ts; they are set aside, nothing else.
     const items = (JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Array<{ itemId: string }> }).items
       .map((item) => item.itemId).filter((itemId) => !isF039Item(itemId));
     const own = items.filter((itemId) => /^PACK-DQ-/.test(itemId));
     expect(own.length).toBeGreaterThan(0);
     expect(own).toEqual([...F031_ITEM_IDS]);
-    expect(items.slice(-own.length)).toEqual(own);
+    // CR-F042-01: F-042 puts its reference rows and test items after F-031's, so F-031's items are no longer last. They stay one
+    // unbroken run, and whatever follows the run is F-042's own items (withoutF042PackItems) and nothing else.
+    const start = items.indexOf(own[0]);
+    expect(items.slice(start, start + own.length), "F-031's items sit together").toEqual(own);
+    const after = items.slice(start + own.length).map((itemId) => ({ itemId }));
+    expect(withoutF042PackItems(after), "nothing but F-042's items follows").toEqual([]);
   });
 
   it("syn_chk_19 the records seed rows of the step are in the seed once each, with ids that do not clash", () => {
