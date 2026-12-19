@@ -187,3 +187,10 @@ No code changed. Verification failed in 9 files. Each failure traces to a block 
 - New: `specs/042-.../sandbox-handoff.md`, `docs/runbook-f042.md`, `docs/release-notes/F-042.md`, `connectors/reporting-tool/SPEC.md`, `docs/architecture/architecture.md` §33.6a (as built).
 - F-006 `services/bff/src/access/access-exports.ts` and `access-logging-steps.ts` (`logReturnedRows`), by CR-F042-03.
 - Earlier features' tests and keys (see the G5 pack for each reason): activity-pack, capture-pack, mock-seed-loader, connector-readiness and access-exports tests.
+
+## pr-feedback-5 round
+
+- **Cause of the failing earlier-keys test:** the accountability board lists 25 rows a column (`PAGE` in `data/synthetic/accountability-answer-key.ts`). The own-G commitment was due 2026-12-15, so it sorted into the first 25 of those columns and pushed the base's 25th row off the page. The cap is intended; the generator was not changed.
+- **Fix (behaviour, in the seed item):** `ownGCommitmentItem()` in `data/synthetic/wider-backend-forms.ts` is now due 2027-03-31, after every earlier commitment (the latest is 2027-01-25), so it sorts last in its column and every base row stays. Dropping the due date was tried first and rejected: it moved the admin answer key measure `measures[3].value.percent` from 99 to 98. The pack was regenerated (`npm run generate`); the check was not loosened.
+- **`tests/unit/role-lens-key-f042-guard.test.ts`:** the comment now says the hash is a snapshot. The snapshot hash (00843d21...) no longer matched the key because the merge of the base (44d46b79) brought F-031's ids into it; it was already failing before this round. Updated to 0ea845db... (the key minus the own-G id at HEAD). OPEN QUESTION for the owner: confirm the snapshot may be refreshed this way.
+- **`tests/integration/data-quality-earlier-keys.test.ts`:** the comment on `F042_REGENERATED_SEEDS` now names what each seed holds.

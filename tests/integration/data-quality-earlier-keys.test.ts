@@ -31,8 +31,10 @@ const WRITTEN_BY_THE_STEP = new Set(["_srih_steward_value", "srih_nextreviewdate
 const REGENERATED_SEEDS = new Set(["sys-001-changes.json", "sys-008.json", "sys-009.json"]);
 
 /**
- * F-042 (pack 2.33.0) regenerates these three seed files (reference rows and the own-G item), so they differ from the base commit on
- * purpose. They are set aside by name here; every other seed file is still compared.
+ * F-042 (pack 2.33.0) regenerates these three seed files, so they differ from the base commit on purpose: sys-016 and sys-025 hold
+ * reference rows, and sys-016 and sys-026 also hold F-042's eight-class items and a copy of the own-G commitment (as the notes say).
+ * The own-G commitment itself is in sys-006, which this list does not cover (the records-seed test above compares sys-006).
+ * Every other seed file is still compared.
  */
 const F042_REGENERATED_SEEDS = new Set(["sys-016.json", "sys-025.json", "sys-026.json"]);
 

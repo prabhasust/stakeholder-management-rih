@@ -232,7 +232,8 @@ export function ownGCommitmentItem(): PackItem {
     _srih_responsibleperson_value: OWN_G_USER_ID,
     _srih_sourceinteraction_value: OWN_G_SOURCE_INTERACTION,
     srih_title: "Confirm the synthetic site visit date.",
-    srih_duedate: "2026-12-15",
+    // Due after every earlier commitment, so the accountability board (25 rows a column) lists it last and no earlier row drops off a page.
+    srih_duedate: "2027-03-31",
     srih_madeby: "client",
     srih_status: "open",
   };
