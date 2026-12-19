@@ -14,9 +14,11 @@ from gitrepo import BASE_BRANCH, git
 from test_round_trip import CONFIG
 from test_wave_approvals_switch import ALLOWED, TODAY, config_with
 
+from sdd_cloud.coordinate import coordination_features
 from sdd_cloud.delegated import CLOUD_GATES, cloud_gates_for, run_wave, wave_outcome
 from sdd_cloud.waves import wave_assumptions, wave_branch
 
+RECORD = "governance/decisions/agent-delegation.yaml"
 MANIFEST = """\
 waves:
   - {id: W1, name: First wave}
@@ -70,3 +72,17 @@ def test_t159_the_end_pack_gathers_every_assumption_the_wave_recorded(tmp_path):
         "specs/001-first/plan.md:3: ASSUMPTION: the sample data has 40 records.",
         "specs/001-first/spec.md:4: ASSUMPTION: the list shows 25 rows a page.",
     ]
+
+
+def test_t173_under_wave_approvals_the_dispatcher_asks_for_each_named_wave_s_replan_draft(tmp_path):
+    """Found by the phase 7 end-to-end test (T173): R-W<n>'s replan gate is a cloud gate under wave
+    approvals, so the dispatcher must ask for its draft as it does for the wave's features."""
+    repo = tmp_path / "repo"
+    (repo / "governance" / "decisions").mkdir(parents=True)
+    (repo / "features.yml").write_text(MANIFEST)
+    (repo / RECORD).write_text("id: DLG-001\nwave_approvals: true\nfeatures_named: []\nwaves_named: [W1]\n")
+    off = config_with(tmp_path, f"coordination: {{mode: delegated, features_from: {RECORD}}}\n")
+    on = config_with(tmp_path, f"coordination: {{mode: delegated, features_from: {RECORD}, wave_approvals: true}}\n")
+
+    assert coordination_features(repo, on) == ["F-901", "R-W1"]
+    assert coordination_features(repo, off) == ["F-901"]

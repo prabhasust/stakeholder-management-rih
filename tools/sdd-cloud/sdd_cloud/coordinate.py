@@ -60,8 +60,11 @@ def coordination_features(repo: Path, config) -> list[str]:
     record = yaml.safe_load(path.read_text()) or {}
     named = [str(feature) for feature in record.get("features_named") or []]
     waves = feature_waves(Path(repo) / config.manifest)
+    # Phase 7, FR-90 (found by T173): under wave approvals each named wave's own replanning is decided in
+    # the cloud too, so the dispatcher asks for its draft. The guard still checks the wave at the decision.
+    replans = [f"R-{wave}" for wave in record.get("waves_named") or []] if settings.get("wave_approvals") else []
     return named + [feature for feature, wave in waves.items()
-                    if feature not in named and named_by_dlg001(record, feature, wave)]
+                    if feature not in named and named_by_dlg001(record, feature, wave)] + replans
 
 
 def waiting_gate(store, lease_data: dict) -> str | None:
