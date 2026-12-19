@@ -219,8 +219,10 @@ function deriveF039SeedItem(item: PackItem, kind: F039Kind): MockSeedItem {
     scope: item.scope,
     sensitivity: item.sensitivity,
     responsiblePersonId: item.responsiblePersonId ?? "MOCK-READONLY-PERSONA",
-    // The pack item names the two personas; the seed keeps who may really see the record (data-model section 8).
-    permittedViewers: seedViewersOf(item),
+    // `permittedViewers` is the pack item's own (the two personas), so the seed agrees with its item (seed-routing FR-007).
+    // `seedViewers` is who may really see the record; the mocks read it, so no one's access changes (data-model section 8).
+    permittedViewers: item.permittedViewers,
+    seedViewers: seedViewersOf(item),
     dateOffset: item.dateOffsetDays,
     realInterfaceForm: item.realInterfaceForm,
     mockSeedForm: item.mockSeedForm,

@@ -14,6 +14,7 @@ interface SeedRecord {
   sensitivity: string;
   responsiblePersonId: string;
   permittedViewers: string[];
+  seedViewers: string[];
   dateOffset: number;
   simulatedMarking: boolean;
   realInterfaceForm: Record<string, unknown>;
@@ -133,7 +134,7 @@ describe("t_seed_01 sys-019: portal submissions (FR-029; PSB-01, PSB-02)", () =>
 
   it("is hub-wide and general, viewed by the CON-21 service identity only", () => {
     for (const submission of submissions) {
-      expect([submission.scope, submission.sensitivity, submission.permittedViewers]).toEqual(["hub-wide", "general", [SERVICE_VIEWER]]);
+      expect([submission.scope, submission.sensitivity, submission.seedViewers]).toEqual(["hub-wide", "general", [SERVICE_VIEWER]]);
     }
   });
 });
@@ -147,7 +148,9 @@ describe("t_seed_02 every item of the three seeds (FR-028, FR-031; SYN-SEED-02, 
       expect(["network", "hub-wide"]).toContain(item.scope);
       expect(["general", "sensitive"]).toContain(item.sensitivity);
       expect(item.responsiblePersonId.length).toBeGreaterThan(0);
-      expect(item.permittedViewers.length).toBeGreaterThan(0);
+      // permittedViewers is the pack item's own (the two personas); seedViewers is who the mock lets read it.
+      expect(item.permittedViewers).toEqual(["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"]);
+      expect(item.seedViewers.length).toBeGreaterThan(0);
       expect(Number.isInteger(item.dateOffset)).toBe(true);
       expect(item.simulatedMarking).toBe(true);
     }
@@ -155,7 +158,7 @@ describe("t_seed_02 every item of the three seeds (FR-028, FR-031; SYN-SEED-02, 
 
   it("names only seeded users or the CON-21 service identity as viewers", () => {
     for (const item of all) {
-      for (const viewer of item.permittedViewers) expect(seededHubUserIds.has(viewer) || viewer === SERVICE_VIEWER).toBe(true);
+      for (const viewer of item.seedViewers) expect(seededHubUserIds.has(viewer) || viewer === SERVICE_VIEWER).toBe(true);
     }
   });
 

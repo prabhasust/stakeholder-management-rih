@@ -25,6 +25,8 @@ export interface MockSeedItem {
   sensitivity: Sensitivity;
   responsiblePersonId: string;
   permittedViewers: string[];
+  /** F-039 seeds only: who the mock lets read the record, where `permittedViewers` holds the pack item's two personas. */
+  seedViewers?: string[];
   /** F-033 notes and workbooks seeds only: whose notebook or drive holds the item, and the Graph role per viewer. */
   ownerUserId?: string;
   notebookRole?: Record<string, "Owner" | "Contributor" | "Reader">;

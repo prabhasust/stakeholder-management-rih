@@ -34,7 +34,7 @@ Any other method gives 405 and any other entity set gives 404 (PRT-02). Contract
 | Rule copied | How |
 |---|---|
 | Only CON-21's application user may read | PRT-01: app token of client `srih-sim-portal-reader` only. A user token, another client's token, or no token gives 401 |
-| The service sees the whole table | `permittedViewers` = `SERVICE-CON-21` on every item |
+| The service sees the whole table | `seedViewers` = `SERVICE-CON-21` on every item (`permittedViewers` holds the pack item's two personas) |
 
 ## 5. Fault modes
 

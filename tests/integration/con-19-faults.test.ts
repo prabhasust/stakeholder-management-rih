@@ -8,15 +8,15 @@ import type { DynamicsCallContext } from "../../connectors/dynamics-365/port";
 import { simulatedDynamicsSettings } from "../../connectors/dynamics-365/settings";
 import { createStandaloneIdentity, startDynamicsMockAlone, type RunningDynamicsMock, type StandaloneIdentity } from "../helpers/f039-mock-harness";
 
-interface SeedRecord { kind: string; permittedViewers: string[]; mockSeedForm: { faultFixtureId?: string }; realInterfaceForm: Record<string, unknown> }
+interface SeedRecord { kind: string; seedViewers: string[]; mockSeedForm: { faultFixtureId?: string }; realInterfaceForm: Record<string, unknown> }
 const records = (JSON.parse(readFileSync("data/synthetic/seeds/sys-015.json", "utf8")) as { records: SeedRecord[] }).records
   .filter((record) => record.mockSeedForm.faultFixtureId === undefined);
 const accounts = records.filter((record) => record.kind === "dynamics-account");
-const viewers = [...new Set(accounts.flatMap((record) => record.permittedViewers))];
+const viewers = [...new Set(accounts.flatMap((record) => record.seedViewers))];
 // The user who sees the most accounts, so the paging tests have pages to read.
 const USER = viewers.sort((left, right) => countFor(right) - countFor(left))[0];
-function countFor(user: string): number { return accounts.filter((record) => record.permittedViewers.includes(user)).length; }
-const visibleAccountIds = accounts.filter((record) => record.permittedViewers.includes(USER)).map((record) => String(record.realInterfaceForm.accountid)).sort();
+function countFor(user: string): number { return accounts.filter((record) => record.seedViewers.includes(user)).length; }
+const visibleAccountIds = accounts.filter((record) => record.seedViewers.includes(USER)).map((record) => String(record.realInterfaceForm.accountid)).sort();
 const VIEW = { dataClasses: ["public", "general", "general-personal"], residency: "Australia" };
 
 let mock: RunningDynamicsMock;

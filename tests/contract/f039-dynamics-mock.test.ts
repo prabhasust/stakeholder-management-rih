@@ -13,7 +13,7 @@ interface SeedRecord {
   kind: string;
   sensitivity?: string;
   responsiblePersonId: string;
-  permittedViewers: string[];
+  seedViewers: string[];
   realInterfaceForm: Record<string, unknown>;
   mockSeedForm: Record<string, unknown>;
 }
@@ -22,7 +22,7 @@ const seedRecords = (JSON.parse(readFileSync("data/synthetic/seeds/sys-015.json"
 const realItems = seedRecords.filter((record) => record.mockSeedForm.faultFixtureId === undefined);
 const accounts = realItems.filter((record) => record.kind === "dynamics-account");
 const contacts = realItems.filter((record) => record.kind === "dynamics-contact");
-const seededUsers = [...new Set(realItems.flatMap((record) => record.permittedViewers))];
+const seededUsers = [...new Set(realItems.flatMap((record) => record.seedViewers))];
 const OUTSIDER = "0e5a1000-0000-5000-8000-ffffffffffff";
 const OTHER_ID = "00000000-0000-4000-8000-000000000000";
 
@@ -34,7 +34,7 @@ beforeEach(() => { running.manager.setFault(running.runId, "none"); });
 const asUser = (hubUserId: string) => ({ token: running.identity.userToken(hubUserId) });
 const idsOf = (rows: Array<Record<string, unknown>>, key: string) => rows.map((row) => String(row[key])).sort();
 const seededIds = (items: SeedRecord[], viewer: string, key: string) =>
-  items.filter((item) => item.permittedViewers.includes(viewer)).map((item) => String(item.realInterfaceForm[key])).sort();
+  items.filter((item) => item.seedViewers.includes(viewer)).map((item) => String(item.realInterfaceForm[key])).sort();
 
 describe("T-MCK-02 DYN-01 only a user's token from the identity mock is accepted", () => {
   it.each([
@@ -59,7 +59,7 @@ describe("T-MCK-03 DYN-02 each user gets exactly the seed's view", () => {
     expect(seededUsers.length).toBeGreaterThan(1);
   });
 
-  it("lists, over all pages, the accounts and contacts whose permittedViewers hold the caller, for every seeded user", async () => {
+  it("lists, over all pages, the accounts and contacts whose seedViewers hold the caller, for every seeded user", async () => {
     for (const user of seededUsers) {
       const listedAccounts = await readEveryPage(running, `${ACCOUNTS_PATH}`, asUser(user));
       const listedContacts = await readEveryPage(running, CONTACTS_PATH, { ...asUser(user), prefer: "odata.maxpagesize=7" });
@@ -70,7 +70,7 @@ describe("T-MCK-03 DYN-02 each user gets exactly the seed's view", () => {
 
   it("gives a user the seed's columns and values, nothing more", async () => {
     const user = seededUsers[0];
-    const visible = accounts.find((account) => account.permittedViewers.includes(user))!;
+    const visible = accounts.find((account) => account.seedViewers.includes(user))!;
     const reply = await callDynamics(running, `/api/data/v9.2/accounts(${String(visible.realInterfaceForm.accountid)})?$select=${ACCOUNT_SELECT}`, asUser(user));
     expect(reply.status).toBe(200);
     const { "@odata.etag": _etag, "@odata.context": _context, ...columns } = reply.json;
@@ -79,7 +79,7 @@ describe("T-MCK-03 DYN-02 each user gets exactly the seed's view", () => {
 
   it("gives a stranger no records, and a hidden record and a missing one the same 404", async () => {
     expect((await readEveryPage(running, ACCOUNTS_PATH, asUser(OUTSIDER)))).toEqual([]);
-    const hidden = [...accounts, ...contacts].find((item) => !item.permittedViewers.includes(seededUsers[0]));
+    const hidden = [...accounts, ...contacts].find((item) => !item.seedViewers.includes(seededUsers[0]));
     const hiddenToSomeone = hidden ?? accounts[0];
     const hiddenPath = (item: SeedRecord) => item.kind === "dynamics-account"
       ? `/api/data/v9.2/accounts(${String(item.realInterfaceForm.accountid)})?$select=${ACCOUNT_SELECT}`
@@ -103,7 +103,7 @@ describe("edge case (P7) an item with no readable sensitivity is treated as the 
     const copy = await startDynamicsMockAlone({ seedsFolder: folder });
     try {
       const path = `/api/data/v9.2/accounts(${String(target.realInterfaceForm.accountid)})?$select=${ACCOUNT_SELECT}`;
-      const others = target.permittedViewers.filter((viewer) => viewer !== target.responsiblePersonId);
+      const others = target.seedViewers.filter((viewer) => viewer !== target.responsiblePersonId);
       expect(others.length).toBeGreaterThan(0);
       expect((await callDynamics(copy, path, { token: copy.identity.userToken(target.responsiblePersonId) })).status).toBe(200);
       const missing = await callDynamics(copy, `/api/data/v9.2/accounts(${OTHER_ID})?$select=${ACCOUNT_SELECT}`, { token: copy.identity.userToken(others[0]) });
@@ -157,7 +157,7 @@ describe("T-MCK-04 the five fault modes", () => {
 
   it("duplicate repeats an item on two pages", async () => {
     running.manager.setFault(running.runId, "duplicate");
-    const everyone = seededUsers.find((candidate) => accounts.every((account) => account.permittedViewers.includes(candidate))) ?? user;
+    const everyone = seededUsers.find((candidate) => accounts.every((account) => account.seedViewers.includes(candidate))) ?? user;
     const rows = await readEveryPage(running, ACCOUNTS_PATH, { ...asUser(everyone), prefer: "odata.maxpagesize=3" });
     const counts = new Map<string, number>();
     for (const row of rows) counts.set(String(row.accountid), (counts.get(String(row.accountid)) ?? 0) + 1);
@@ -178,8 +178,8 @@ describe("T-CTR-01 every reply fits the contract, with no undeclared property", 
   });
 
   it("a single account and a single contact", async () => {
-    const account = accounts.find((item) => item.permittedViewers.includes(user))!;
-    const contact = contacts.find((item) => item.permittedViewers.includes(user))!;
+    const account = accounts.find((item) => item.seedViewers.includes(user))!;
+    const contact = contacts.find((item) => item.seedViewers.includes(user))!;
     const readAccount = await callDynamics(running, `/api/data/v9.2/accounts(${String(account.realInterfaceForm.accountid)})?$select=${ACCOUNT_SELECT}`, asUser(user));
     const readContact = await callDynamics(running, `/api/data/v9.2/contacts(${String(contact.realInterfaceForm.contactid)})?$select=${CONTACTS_PATH.split("$select=")[1]}`, asUser(user));
     expect(contractProblems(DYNAMICS_CONTRACT, "Account", readAccount.json)).toEqual([]);

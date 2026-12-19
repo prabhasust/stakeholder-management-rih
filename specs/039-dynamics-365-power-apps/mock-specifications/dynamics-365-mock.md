@@ -38,7 +38,7 @@ A seed from another pack version is refused and the mock does not serve (F-002 `
 | Rule copied | How |
 |---|---|
 | Only the user's own token works | DYN-01: the identity mock's user token (`idtyp` user), verified with the run's keys (`verifyMockToken`). An app token, a missing token or a foreign token gives 401 |
-| A user sees only records Dynamics 365 would show them | DYN-02: the item's `permittedViewers` must hold the caller's `oid`. Otherwise it is left out of lists, and a read gives 404 |
+| A user sees only records Dynamics 365 would show them | DYN-02: the item's `seedViewers` (the seed's own list of seeded users; `permittedViewers` holds the pack item's two personas) must hold the caller's `oid`. Otherwise it is left out of lists, and a read gives 404 |
 | Missing or unreadable sensitivity | The item is treated as the most restrictive level (P7) and only its responsible person sees it. The seed check also fails (T-SEED-02) |
 
 ## 5. Fault modes

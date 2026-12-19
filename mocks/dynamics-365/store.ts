@@ -32,7 +32,7 @@ interface SeedItem {
   kind: string;
   sensitivity?: unknown;
   responsiblePersonId: string;
-  permittedViewers: string[];
+  seedViewers: string[];
   realInterfaceForm: Record<string, unknown>;
   mockSeedForm: Record<string, unknown>;
 }

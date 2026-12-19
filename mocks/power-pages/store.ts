@@ -25,7 +25,7 @@ interface SeedItem {
   itemId: string;
   sensitivity?: unknown;
   responsiblePersonId: string;
-  permittedViewers: string[];
+  seedViewers: string[];
   realInterfaceForm: Record<string, unknown> & { createdonOffsetMinutes?: number };
   mockSeedForm: Record<string, unknown>;
 }

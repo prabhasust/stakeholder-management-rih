@@ -20,7 +20,8 @@ export function isUserToken(claims: Record<string, unknown>): boolean {
 /** What the mock needs of a seeded item to decide who sees it. */
 export interface JudgedRecord {
   sensitivity?: unknown;
-  permittedViewers: readonly string[];
+  /** The seeded users cleared for the record. `permittedViewers` holds the two mock personas and is not read here. */
+  seedViewers: readonly string[];
   responsiblePersonId: string;
 }
 
@@ -30,5 +31,5 @@ export interface JudgedRecord {
  */
 export function viewersOf(record: JudgedRecord): readonly string[] {
   const readable = (SENSITIVITY_LEVELS as readonly unknown[]).includes(record.sensitivity);
-  return readable ? record.permittedViewers : [record.responsiblePersonId];
+  return readable ? record.seedViewers : [record.responsiblePersonId];
 }

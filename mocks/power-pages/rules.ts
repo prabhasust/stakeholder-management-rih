@@ -30,7 +30,8 @@ export function createdOnFilter(text: string): number | undefined {
 
 export interface JudgedSubmission {
   sensitivity?: unknown;
-  permittedViewers: readonly string[];
+  /** Who may read it: the CON-21 service identity. `permittedViewers` holds the two mock personas and is not read here. */
+  seedViewers: readonly string[];
   responsiblePersonId: string;
 }
 
@@ -41,5 +42,5 @@ export interface JudgedSubmission {
  */
 export function viewersOf(submission: JudgedSubmission): readonly string[] {
   const readable = (SENSITIVITY_LEVELS as readonly unknown[]).includes(submission.sensitivity);
-  return readable ? submission.permittedViewers : [submission.responsiblePersonId];
+  return readable ? submission.seedViewers : [submission.responsiblePersonId];
 }

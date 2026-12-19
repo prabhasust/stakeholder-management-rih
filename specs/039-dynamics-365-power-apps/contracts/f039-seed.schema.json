@@ -24,6 +24,7 @@
         "sensitivity": { "enum": ["general", "sensitive"] },
         "responsiblePersonId": { "type": "string", "minLength": 1, "maxLength": 64 },
         "permittedViewers": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+        "seedViewers": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1, "maxLength": 64 }, "description": "Who the mock lets read the record: the seeded users cleared for its scope and sensitivity, or the CON-21 service identity for a portal submission. Absent on a fault fixture. permittedViewers is the pack item's own (the two mock personas)." },
         "dateOffset": { "type": "integer" },
         "simulatedMarking": { "const": true }
       }

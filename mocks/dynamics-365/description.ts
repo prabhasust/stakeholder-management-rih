@@ -15,7 +15,7 @@ export function describeDynamicsMock(settings: { slowDelayMilliseconds: number; 
     copies: "Dataverse Web API v9.2 for Dynamics 365 Customer Engagement apps, slice dynamics-365-webapi.openapi.yaml 1.0.0 [Confirm the version at the first sandbox run]",
     rules: [
       { id: "DYN-01", summary: "Only a user token signed by the identity mock's keys; no token, a foreign, real-looking or application token is 401." },
-      { id: "DYN-02", summary: "A user sees only records whose permittedViewers hold them; a hidden record and a missing one are the same 404. No readable sensitivity means only the responsible person." },
+      { id: "DYN-02", summary: "A user sees only records whose seedViewers hold them; a hidden record and a missing one are the same 404. No readable sensitivity means only the responsible person." },
       { id: "DYN-03", summary: "$select must be exactly the mapped columns; anything else is 400." },
       { id: "DYN-04", summary: "Server paging: Prefer odata.maxpagesize up to 100 and @odata.nextLink on the mock's own address." },
       { id: "DYN-05", summary: "Any other entity set is 404 and any method but GET is 405, in the OData error format." },
