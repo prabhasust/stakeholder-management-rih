@@ -15,7 +15,7 @@ import { callBackend } from "../helpers/record-doors";
 import type { StartedSystem } from "../helpers/started-system";
 import { raiseReminderFor, resetJobWorld, runSendJob, sendsToTeams, startJobWorld } from "../support/notification-job-world";
 import { seedTable, userMayOpen, type SeedRow } from "../support/seed-rows";
-import { con04Plants, readJson, readPack } from "../support/teams-seed-files";
+import { con04Plants, readJson, readPack, readTeamsSeed } from "../support/teams-seed-files";
 
 vi.setConfig({ testTimeout: 120_000 });
 
@@ -65,6 +65,21 @@ describe("T-MCK-09 CON-04 access plants", () => {
   it("is wired: the started system serves the Teams mock, the send job and the in-hub list", () => {
     expect(system.teamsMock.requestLog).toBeTypeOf("function");
     expect(system.background.service.runner.getJob("notification-send")).toBeDefined();
+  });
+
+  it("states what the plant requires: only its permitted viewer may open it, and the other user is not among its viewers", () => {
+    // The plant requires that the hidden user may not open the record (FR-035). Asserted here on the plant's own permitted viewers, in the seed
+    // and in the pack. The access rule itself cannot be asserted: both users are engagers in the Network scope, and F-006's rule lets such a user
+    // open a General Network record (see the "not told" test below, and OI-F032-PLANT-ACCESS in implementation-notes.md).
+    const seed = readTeamsSeed();
+    for (const plant of plants) {
+      const seeded = seed.records.find((record) => record.itemId === plant.itemId);
+      expect(seeded, `${plant.plantId} is in the Teams seed`).toBeDefined();
+      expect(seeded!.permittedViewers, `${plant.plantId} permitted viewers in the seed`).toEqual([plant.visibleTo]);
+      expect(seeded!.permittedViewers, `${plant.plantId} the hidden user may not open it`).not.toContain(plant.hiddenFrom);
+      const packed = readPack().items.find((item) => item.itemId === plant.itemId) as { permittedViewers?: string[] } | undefined;
+      expect(packed?.permittedViewers, `${plant.plantId} permitted viewers in the pack`).toEqual([plant.visibleTo]);
+    }
   });
 
   it("sends no plant value and no record fact to any recipient, and gives the in-hub entry only to the permitted viewer", async () => {

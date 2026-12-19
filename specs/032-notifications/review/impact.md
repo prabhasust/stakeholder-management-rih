@@ -45,3 +45,10 @@ No `tasks.md` or `analysis.md` exists yet, so nothing downstream needs rework. F
 
 - `plan.md` (T122 line 476; DEC-F032-10 time zone wording), `data-model.md` (T123: eventKey, reminderTimes, the reminder key), `contracts/notification-settings.schema.json` (T123: description only), `test-strategy.md` (T124 T-PIC-01; T125 sandbox section), `nfr-verification-plan.md` (T113: a results section), `docs/architecture/architecture.md` section 32 (T116: status and 32.8).
 - Earlier features' files touched: the eight `tests/fixtures/environment-profiles/*.json` (one added notice paragraph); `mocks/ring-fence-probe/door-registry.ts` and `tests/security/ring-fencing-surfaces.ts` (additive).
+
+## pr feedback 3 (19 Dec 2026), for re-approval at G5
+
+- F-005's `contracts/record-store-webapi.openapi.yaml`: version 1.8.0 to 1.9.0 for F-032 (1.8.0 stays F-031's). Pinned in `connectors/record-store/SPEC.md`, `mocks/record-store/SPEC.md`, `tests/contract/record-store-contract-file.test.ts` and `tests/unit/records-mock-description.test.ts`.
+- New `docs/adr/ADR-008-optional-text-check-on-setting-definition.md` (Proposed). It concerns F-034's `kinds.ts`; F-034's owner decides at G5.
+- F-022's `tests/system/f022-store-budgets.test.ts` fails on purpose (OI-F032-BUDGETS in `implementation-notes.md`); the budget is not raised.
+- F-031's `tests/integration/data-quality-earlier-keys.test.ts` and `tests/unit/messaging-seed.test.ts` (with its fixture) name F-032's own changes; no earlier check was dropped.

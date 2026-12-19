@@ -6,34 +6,34 @@
     "commitment-reminder": {
       "rows": 1,
       "inHubToTeamsMs": [
-        902
+        248
       ],
       "eventToTeamsMs": [
-        918
+        284
       ]
     },
     "owner-changed": {
       "rows": 2,
       "inHubToTeamsMs": [
-        349,
-        353
+        312,
+        320
       ],
       "eventToTeamsMs": [
-        355,
-        355
+        353,
+        353
       ]
     },
     "risk-escalated": {
       "rows": 3,
       "inHubToTeamsMs": [
-        230,
-        237,
-        241
+        198,
+        200,
+        202
       ],
       "eventToTeamsMs": [
-        243,
-        243,
-        243
+        204,
+        204,
+        204
       ]
     },
     "position-submitted": {
@@ -42,25 +42,25 @@
         83
       ],
       "eventToTeamsMs": [
-        85
+        84
       ]
     },
     "position-approved": {
       "rows": 1,
       "inHubToTeamsMs": [
-        92
+        103
       ],
       "eventToTeamsMs": [
-        93
+        104
       ]
     },
     "position-returned": {
       "rows": 1,
       "inHubToTeamsMs": [
-        57
+        52
       ],
       "eventToTeamsMs": [
-        59
+        54
       ]
     }
   }

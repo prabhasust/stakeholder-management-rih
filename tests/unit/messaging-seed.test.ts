@@ -168,6 +168,9 @@ describe("t_seed_07 nothing else changes", () => {
   // review ids (GEN-035 and its review record), and sys-003 holds the ten notification setting rows F-032 added (data-model section 5).
   // No volume moved. The sys-003 fingerprint was re-recorded once more after diffing: its two fault fixtures (duplicate and
   // malformed) each gained a faultFixtureId in their mock seed form, and nothing else in the file moved.
+  // F-032 round 3 (merge 794d2c8b6ef) re-records five values after diffing. Changed by F-031 (pack 2.32.0, data quality step): sys-006 (the records seed, which gained
+  // its PACK-DQ records), sys-008 (the reports rows worked out from it) and the volume V-UNVERIFIED-AT-T, 3 to 17. Changed by F-031 and
+  // again by F-032's renumber to pack 2.33.0 (GEN-036, GEN-009-R26): sys-001 and sys-001-changes (directory rows, change list, generation ids).
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

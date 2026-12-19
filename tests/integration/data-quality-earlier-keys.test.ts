@@ -40,6 +40,28 @@ const REGENERATED_KEYS = new Set([
   "migration-answer-key.json", "activity-answer-key.json",
 ]);
 
+/**
+ * F-032 (pack 2.33.0, merge 794d2c8b6ef): the seed files F-032 changes. It adds the Teams notification items (TEAMS-*) and the two Teams
+ * fault fixtures to sys-003, so that file is compared with F-032's own records set aside (`withoutF032Records`); every other record in it
+ * must still equal the base. Any other seed file F-032 touched changed only its version.
+ */
+const F032_SEEDS = new Set(["sys-003.json"]);
+
+/** F-032's own seed records: the Teams notification items and the two Teams fault fixtures (data/synthetic/teams-items.ts). */
+const isF032Record = (itemId: string): boolean => itemId.startsWith("TEAMS-") || itemId.startsWith("FAULT-SYS-003-") || itemId === F032_PLANT;
+
+/**
+ * F-032 (FR-035, T022): the Teams access plant is the one earlier record F-032 replaces. It was a Sensitive "chat message" and is now a
+ * General notification naming two seeded hub users (data/synthetic/test-plants.ts). Named here so no other earlier record can change.
+ */
+const F032_PLANT = "PLANT-ACCESS-007";
+
+/**
+ * F-032: the answer keys that are not at the base commit 7ceccb8984 because F-032 creates them. They are named here, so a missing key
+ * of any other feature still fails; the git error is not caught.
+ */
+const F032_KEYS = ["teams-answer-key.json"];
+
 const atBase = (path: string): string => execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 });
 const withoutVersion = (value: unknown): string => canonicalJson(JSON.parse(JSON.stringify(value).replace(/"packVersion":"[\d.]+"/g, '"packVersion":""')));
 const shown = (rows: readonly unknown[]) => rows.slice(0, 3).map((row) => JSON.stringify(row).slice(0, 200));
@@ -77,13 +99,17 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
   it("fr_025 every other seed file is what the base's pack 2.31.0 held, apart from its version", () => {
     const files = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json") && name !== "sys-006.json" && name !== "sys-001.json" && !REGENERATED_SEEDS.has(name));
     expect(files.length).toBeGreaterThan(5);
-    const different = files.filter((name) => withoutVersion(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8"))) !== withoutVersion(JSON.parse(atBase(`data/synthetic/seeds/${name}`))));
+    const read = (text: string, name: string): unknown => {
+      const seed = JSON.parse(text) as { records?: Array<{ itemId: string }> };
+      return F032_SEEDS.has(name) ? { ...seed, records: (seed.records ?? []).filter((record) => !isF032Record(record.itemId)) } : seed;
+    };
+    const different = files.filter((name) => withoutVersion(read(readFileSync(`data/synthetic/seeds/${name}`, "utf8"), name)) !== withoutVersion(read(atBase(`data/synthetic/seeds/${name}`), name)));
     expect(different).toEqual([]);
   });
 
   it("fr_026 an earlier answer key that is not regenerated from the final seeds is what the base's pack 2.31.0 held, apart from its version", () => {
     const dir = "data/synthetic/answer-key";
-    const files = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name));
+    const files = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name) && !F032_KEYS.includes(name));
     expect(files.length).toBeGreaterThan(10);
     const different = files.filter((name) => !REGENERATED_KEYS.has(name))
       .filter((name) => withoutVersion(JSON.parse(readFileSync(`${dir}/${name}`, "utf8"))) !== withoutVersion(JSON.parse(atBase(`${dir}/${name}`))));
@@ -104,12 +130,13 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
     const ids = f031RowIds();
     expect(ids.size, "F-031's rows are in the records seed").toBeGreaterThan(200);
     const dir = "data/synthetic/answer-key";
-    const names = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name));
+    const names = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name) && !F032_KEYS.includes(name));
     const problems: string[] = [];
     let grewBy = 0;
     for (const name of names) {
-      const before = withoutF031Rows(JSON.parse(withoutVersion(JSON.parse(atBase(`${dir}/${name}`)))), ids);
-      const after = withoutF031Rows(JSON.parse(withoutVersion(JSON.parse(readFileSync(`${dir}/${name}`, "utf8")))), ids);
+      // F-032 (ruling B): its own Teams ids are set aside as well as F-031's, so only the earlier entries are compared.
+      const before = withoutF032Rows(withoutF031Rows(JSON.parse(withoutVersion(JSON.parse(atBase(`${dir}/${name}`)))), ids));
+      const after = withoutF032Rows(withoutF031Rows(JSON.parse(withoutVersion(JSON.parse(readFileSync(`${dir}/${name}`, "utf8")))), ids));
       for (const difference of differencesOf(before, after, name)) {
         if (difference.kind === "count-grew") grewBy += 1;
         else problems.push(difference.text);
@@ -121,7 +148,17 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
   }, 120_000);
 });
 
-type Difference = { kind: "count-grew" | "problem"; text: string };
+/** F-032: a copy of a key's JSON with array elements and object keys that name one of F-032's Teams records removed. */
+function withoutF032Rows(value: unknown): unknown {
+  const names = (text: string): boolean => /TEAMS-|FAULT-SYS-003-/.test(text) || text.includes(F032_PLANT);
+  return JSON.parse(JSON.stringify(value, (_name, inner) => {
+    if (Array.isArray(inner)) return inner.filter((element) => !(typeof element === "string" ? names(element) : typeof element === "object" && element !== null && Object.values(element).some((one) => typeof one === "string" && names(one))));
+    if (typeof inner === "object" && inner !== null) return Object.fromEntries(Object.entries(inner).filter(([name]) => !names(name)));
+    return inner;
+  }));
+}
+
+type Difference ={ kind: "count-grew" | "problem"; text: string };
 
 /**
  * What may differ between a base key and the regenerated one once F-031's own entries are set aside (DEC-F031-PACK-01, ruling B):

@@ -1,7 +1,7 @@
 // RS-47 retention (F-032 OI-F032-RETENTION, FR-014; T020): a user's list leaves out a notification older than the setting
 // `notification.listRetentionDays` (30 days by default), but the row stays in the store. In its own small file so
 // `operation-context.ts` can use it without importing the writers' rules, which import `operation-context.ts`.
-import { LIST_RETENTION_DAYS_KEY, readListRetentionDays } from "../../packages/access-model/setting-validators";
+import { LIST_RETENTION_DAYS_KEY, readListRetentionDays } from "./notification-settings-copy";
 import type { RecordStore, StoredRow } from "./store";
 
 export const NOTIFICATIONS = "srih_notifications";

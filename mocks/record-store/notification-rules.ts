@@ -11,7 +11,7 @@
 //          contract's enum for the column.
 //
 // The job identity has its own file (notification-job-rule.ts); it shares `namedUsersOf` and `teamsAllowedOfRecord`.
-import { readRingFencedScopes, RING_FENCED_SCOPES_KEY } from "../../packages/access-model/setting-validators";
+import { readRingFencedScopes, RING_FENCED_SCOPES_KEY } from "./notification-settings-copy";
 import { teamsAllowedFor } from "../../packages/notification-rules/teams-allowed";
 import { entitySetOfTable, scopeKeyOf, sensitivityKeyOf } from "./columns";
 import { hubUserOf } from "./draft-rule";

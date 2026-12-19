@@ -24,7 +24,8 @@ const ROW_NOT_READY_YET = 6;
 // `activity` is F-035's feed, Following list and record activity page, opened from the navigation item `feed` (CR-F035-05 A); they are
 // counted under row 27 as the later features' pages are. F-051's plan is not edited here; see F-035 implementation-notes.md.
 // `data-quality` and `digest` are F-031's Data quality page and weekly digest page, "any other screen on the base" (row 27); F-051's plan is not edited here.
-const FEATURES_WITH_ROWS = ["accountability", "activity", "admin", "ask", "capture", "commitments", "dashboards", "data-quality", "digest", "documents", "framework-proving", "interactions", "issues", "message-library", "migration", "register", "relationships", "risks", "shell", "style-guide"];
+// `notifications` is F-032's bell, list panel and Profile section: the pages are "any other screen on the base" (row 27); F-051's plan is not edited here.
+const FEATURES_WITH_ROWS = ["accountability", "activity", "admin", "ask", "capture", "commitments", "dashboards", "data-quality", "digest", "documents", "framework-proving", "interactions", "issues", "message-library", "migration", "notifications", "register", "relationships", "risks", "shell", "style-guide"];
 
 const SOURCE = "apps/web/src";
 
