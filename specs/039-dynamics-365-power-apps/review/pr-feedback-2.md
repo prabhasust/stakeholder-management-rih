@@ -1,6 +1,6 @@
 # pr gate feedback #2
 
-PR gate, round 2: decided by the coordinator under DLG-001, taking the most restrictive option where the draft left a choice. The branch is merged with the base that holds F-031 (merge d598a2baf; F-039 renumbered to pack 2.33.0, GEN-036, GEN-009-R26, architecture section 33). Do not merge the base again and do not renumber. Observed: no human-owned file differs between F-039's merge base and the branch; the files the pack listed are base drift.
+PR gate, round 2: decided by the coordinator under DLG-001, taking the most restrictive option where the draft left a choice. The branch is merged with the base that holds F-031 (merge d598a2baf; F-039 renumbered to pack 2.34.0, GEN-036, GEN-009-R26, architecture section 33). Do not merge the base again and do not renumber. Observed: no human-owned file differs between F-039's merge base and the branch; the files the pack listed are base drift.
 
 1. tests/unit/access-plants.test.ts:104 (permittedViewers of 25 seeded users): option (b). Keep the test unchanged. Change F-039's data model and seed derivation so its items' permittedViewers meet the test's rule. Do not widen anyone's access, and do not add exceptions to the test.
 2. assistant-offline and assistant-outside-send:

@@ -8072,11 +8072,11 @@ B4 is removed; the backend forwards copies of the settings and choices to the ba
 its own ADR). The sync has no scope mapping, so S5 cannot mark Moved, and FR-009's mover rule is reported not met for the
 owner's decision. S1 to S3 and S6 do not change.
 
-## 33. F-039 Dynamics 365, Power Apps and Power Pages connectors (built in simulated mode; awaiting G5)
+## 34. F-039 Dynamics 365, Power Apps and Power Pages connectors (built in simulated mode; awaiting G5)
 
 **Source:** `specs/039-dynamics-365-power-apps/` (spec approved at G2; plan, data model, contracts, ADR-F039-01 to ADR-F039-04). **Status:** Built in simulated mode at the implement stage; the sequences below were checked against the code at T058. Identifiers (operations, reasons, rules PAR, DYN, PRT, APC, settings `CON19_*`, `CON20_*`, `CON21_*`) are those of the F-039 data model. **Built fail-closed** (DEC-F039-F042-FAIL-CLOSED, 2026-12-18): with OI-01 open, CON-19 and CON-21 are disabled in every mode, and CON-20 replies hold no record content.
 
-### 33.1 Context (delta)
+### 34.1 Context (delta)
 
 ```text
  Web app user --HTTPS, user token (azp = web client)--> BFF /api/v1/dynamics/* --DynamicsPort--> CON-19 --as the user--> Dynamics 365 (SYS-015) | Dynamics mock :3455
@@ -8088,7 +8088,7 @@ owner's decision. S1 to S3 and S6 do not change.
  Every data-carrying call first reads the catalogue entry (connectors/shared/catalogue-entry.ts)
 ```
 
-### 33.2 Containers and trust boundaries
+### 34.2 Containers and trust boundaries
 
 ```text
 +------------+  B1 HTTPS user token  +------------------------------------------------------------+
@@ -8124,11 +8124,11 @@ owner's decision. S1 to S3 and S6 do not change.
 2. **App action**: BFF caller check → offered-action check → reused handler (role, scope, sensitivity, masking) → PAR-01 to PAR-06 → reply.
 3. **Submissions**: job → CON-21 → list pages → skip handed-on and duplicate ids → validate → filter by the catalogue → record the ids → return to the job → the job keeps counts only.
 
-### 33.3 Processing locations
+### 34.3 Processing locations
 
 See section 3 (the F-039 rows). SYS-015 and SYS-019 are not recorded, so CON-19 and CON-21 are refused in every mode until a person records an Australian location (OI-01).
 
-### 33.4 Text sequences (each with its failure path)
+### 34.4 Text sequences (each with its failure path)
 
 **S1: Dynamics read with the catalogue as it stands (fail closed)**
 
@@ -8212,7 +8212,7 @@ start-system: CON19_MODE, CON20_MODE, CON21_MODE must be simulated   [live: Loca
 factories: testOnlyCatalogueEntry passed?  [only when mode simulated and NODE_ENV=test; never by startSystem()]
 ```
 
-### 33.5 Rollback (F-039)
+### 34.5 Rollback (F-039)
 
 Revert the F-039 merge. This removes:
 - the three connectors, the two shared modules, the app-action and Dynamics routes, the caller-application check and the `azp` claim;
@@ -8222,7 +8222,7 @@ Revert the F-039 merge. This removes:
 
 It also restores the previous pack version and seeds (`npm run generate` to confirm). CON-23 goes back to its own catalogue functions. No hub table, cloud resource or migration exists.
 
-### 33.6 Sources
+### 34.6 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|

@@ -30,7 +30,7 @@ const WRITTEN_BY_THE_STEP = new Set(["_srih_steward_value", "srih_nextreviewdate
 const REGENERATED_SEEDS = new Set(["sys-001-changes.json", "sys-008.json", "sys-009.json"]);
 
 /**
- * What F-039 (pack 2.33.0) adds, set aside by name; every other file is still compared with the base commit.
+ * What F-039 (pack 2.34.0) adds, set aside by name; every other file is still compared with the base commit.
  * F039_SEEDS: F-039's own seeds (Dynamics 365 sys-015, Power Pages sys-019, Power Apps sys-024), which the base does not have.
  * F039_KEYS: the new answer keys that are not at the base commit.
  */

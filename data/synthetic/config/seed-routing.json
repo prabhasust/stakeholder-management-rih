@@ -13,10 +13,10 @@
     {"ruleId": "R14", "kinds": ["hub-event-record", "hub-event-message"], "seedTargets": ["SYS-020"]},
     {"ruleId": "R15", "kinds": ["notes-page"], "seedTargets": ["SYS-005"]},
     {"ruleId": "R16", "kinds": ["workbook"], "seedTargets": ["SYS-022"]},
-    {"ruleId": "R17", "kinds": ["dynamics-account"], "seedTargets": ["SYS-015"]},
-    {"ruleId": "R18", "kinds": ["dynamics-contact"], "seedTargets": ["SYS-015"]},
-    {"ruleId": "R19", "kinds": ["power-app-call"], "seedTargets": ["SYS-024"]},
-    {"ruleId": "R20", "kinds": ["portal-submission"], "seedTargets": ["SYS-019"]}
+    {"ruleId": "R20", "kinds": ["dynamics-account"], "seedTargets": ["SYS-015"]},
+    {"ruleId": "R21", "kinds": ["dynamics-contact"], "seedTargets": ["SYS-015"]},
+    {"ruleId": "R22", "kinds": ["power-app-call"], "seedTargets": ["SYS-024"]},
+    {"ruleId": "R23", "kinds": ["portal-submission"], "seedTargets": ["SYS-019"]}
   ],
   "plantRules": {"access": "R5", "filter": "R6", "writeAttempt": "R8", "faultFixture": "R9"},
   "connectorSystems": {

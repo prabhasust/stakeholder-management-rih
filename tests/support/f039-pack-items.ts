@@ -1,4 +1,4 @@
-// The items F-039 adds to the pack (pack 2.33.0), as a named list of ids, so a check an earlier feature wrote can set them aside
+// The items F-039 adds to the pack (pack 2.34.0), as a named list of ids, so a check an earlier feature wrote can set them aside
 // by name, as tests/support/f031-pack-items.ts does for F-031. Nothing else is tolerated: an earlier item that changed is still a failure.
 // F-039 puts them after F-031's, so no earlier item moves (pr-feedback-2, point 4). tests/unit/f039-seed-items.test.ts checks the
 // counts (10 accounts, 40 contacts, 20 calls, 30 submissions), so a count that moves is found there and not hidden here.

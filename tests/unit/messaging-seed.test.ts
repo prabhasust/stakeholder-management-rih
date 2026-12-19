@@ -164,7 +164,7 @@ describe("t_seed_07 nothing else changes", () => {
   // F-031 (pack 2.32.0, DEC-F031-PACK-01) re-records four after diffing: sys-006 and sys-008 add its PACK-DQ records and the reports rows
   // made from them (tests/integration/data-quality-earlier-keys.test.ts compares every earlier row with the base's), and sys-001 and
   // sys-001-changes differ in the generation and review ids (GEN-035 and GEN-009-R25). Every other fingerprint and volume is unchanged.
-  // F-039 (pack 2.33.0), merged with the base that holds F-031 (pr-feedback-2, point 5), re-records the fixture once, after its last
+  // F-039 (pack 2.34.0), merged with the base that holds F-031 (pr-feedback-2, point 5), re-records the fixture once, after its last
   // regeneration, and the files that moved are: sys-006 and sys-008 (changed by F-031: its PACK-DQ records and the reports rows made
   // from them, which the fixture did not yet hold); sys-001 and sys-001-changes (changed by F-039: the generation and review ids
   // GEN-036 and GEN-009-R26, after the renumber); and the volume V-UNVERIFIED-AT-T from 3 to 17 (changed by F-031: 14 unverified

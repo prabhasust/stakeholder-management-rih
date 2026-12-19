@@ -32,7 +32,7 @@ Blocking finding, what the fix changed:
   - T-CALLER-06: an `unknown` `azp` gets 403 on every route in the route table, including app-actions. The route list is built from the table. The test value is `test-azp-not-listed`, an obvious fake.
   - T-CALLER-07: two listed client ids, a third unlisted id, and a `web-app` token that still gets 200.
   - T-CALLER-01 to 04 are kept. The plan test map for FR-006 cites T-CALLER-05 to 07.
-- `architecture.md` §33 trust boundary B1, the Dynamics sequence and S4 match the rule.
+- `architecture.md` §34 trust boundary B1, the Dynamics sequence and S4 match the rule.
 - I found no test value that looks like a credential.
 - The pack hashes for the 10 changed files all equal the files as they stand (**Observed**, `sha256sum` against the pack). `spec.md` is unchanged.
 
