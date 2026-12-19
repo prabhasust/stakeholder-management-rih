@@ -11,7 +11,7 @@ import { decideWatchChange } from "./access";
 import { writeWatchChange } from "./audit";
 import { watchItemPage } from "./get-watch-item";
 import { decideAgainAfterFirst, servedOnce } from "./idempotency";
-import type { PolicyWatchDoorCall, PolicyWatchDoorServices } from "./routes";
+import type { PolicyWatchDoorCall, PolicyWatchDoorServices } from "./types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ITEM_FIELDS = ["kind", "title", "organisationName", "sensitivity"];

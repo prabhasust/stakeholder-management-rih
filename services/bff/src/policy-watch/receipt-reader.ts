@@ -7,7 +7,7 @@
 //   - The receipt id is never put in an error or a log line: it is handled as not published (DEC-F037-16).
 import type { ConsultationPortalPort, PublicSourceCallContext, SubmissionReceipt } from "../../../../connectors/public-sources/port";
 import type { RegisterReader } from "../register/register-reads";
-import type { ReceiptPortalServices } from "./routes";
+import type { ReceiptPortalServices } from "./types";
 
 declare const sightBrand: unique symbol;
 

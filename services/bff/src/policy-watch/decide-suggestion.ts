@@ -19,7 +19,7 @@ import type { RegisterReader } from "../register/register-reads";
 import { decideWatchChange } from "./access";
 import { writeWatchChange } from "./audit";
 import { servedOnce } from "./idempotency";
-import type { PolicyWatchDoorCall, PolicyWatchDoorServices } from "./routes";
+import type { PolicyWatchDoorCall, PolicyWatchDoorServices } from "./types";
 import { suggestionReadersOf } from "./suggestion-reads";
 import { suggestionsForItems } from "./suggestion-rule";
 import { watchItemPage } from "./get-watch-item";

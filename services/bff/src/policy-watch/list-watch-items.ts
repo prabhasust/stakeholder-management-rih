@@ -16,7 +16,7 @@ import { createRegisterReader, type RegisterReader } from "../register/register-
 import { holdsQ4Role } from "./access";
 import { MOST_PORTAL_CALLS_PER_LIST, portalCallCap } from "./receipt-reader";
 import { readStoredReceipts, receiptViewsOf } from "./receipts";
-import type { PolicyWatchDoorCall, PolicyWatchDoorServices } from "./routes";
+import type { PolicyWatchDoorCall, PolicyWatchDoorServices } from "./types";
 import { suggestionReadersOf } from "./suggestion-reads";
 import { suggestionsForItems, type SuggestionItem } from "./suggestion-rule";
 import { LIST_ROW_FIELDS, watchItemFieldsOf, type WatchItemFieldsView } from "./watch-item-view";

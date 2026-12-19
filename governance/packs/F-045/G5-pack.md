@@ -1,36 +1,35 @@
 # G5 pack: F-045 Policy and consultation watch
 
-**Needs input.** 110 of 113 tasks are ticked. Behaviour is built and proved in simulation. T035, T060 and T113 stay open, and each waits on a person. The full test run and the scans also wait for a person.
+**Ready for review**, with three things left to a person: T035, T113 and T117/T118 (below). PR gate round 1 feedback is applied (`specs/045-policy-and-consultation-watch/review/pr-feedback-1.md`; details in `implementation-notes.md`, "PR feedback 1 applied"). The branch stays merged with the base that holds F-031 (pack 2.33.0, GEN-036, GEN-009-R26, record-store contract 1.9.0). No base merge, no renumber.
 
 ## What changed
-Policy watch list and item screens, suggestions (accept, reject, link, unlink), receipt recording and refresh, the watch read job with failure handling and read health, the approved-source rule, the start path, docs. Read `specs/045-policy-and-consultation-watch/implementation-notes.md` ("How to read this change", "Security close", "Plan documents updated").
+Policy watch list and item screens, suggestions (accept, reject, link, unlink), receipt recording and refresh, the watch read job with failure handling and read health, the approved-source rule, the start path, docs. Read `implementation-notes.md` ("How to read this change", "Security close", "Plan documents updated"). This round: store-request ceilings set to the measured counts (T114), contract views closed by inlining (T115), F-034 settings contract (T116, no change needed), record-store 1.9.0 pins and SPEC lines, three F-031 tests that fail on later features, `reviewRecordId` GEN-009-R26.
 
 ## Evidence (Observed, this session, 2026-12-19)
-- Gate check: `check_gate.py --feature 045 --gate G4` reports G3 STALE for `plan.md` only. T112 told the implementer to update `plan.md`, so this is expected. A person re-approves it at this gate.
-- `npm run build` ✔, `npm run lint` ✔ ("token-use: 0 findings"). `npm run type-check` printed no error lines; I did not capture its exit code.
-- `check_residency.py` ✔ (0 region problems, 12 unrecorded locations, existing). `check_graph_scopes.py` ✔.
-- `npx vitest run tests/integration/policy-watch/store-budgets.test.ts tests/unit/f022-store-budgets.test.ts`: **5 failed**, the known budget conflict (below).
-- Tests run this round: the two budget files only. Not re-run: `--changed`, browser specs, the smoke set and the full `npm test`. The full `--changed` run needs an idle machine (it took 4,846 s last time) and was not repeated. The earlier rounds' results are in `implementation-notes.md`.
-- Security scan, secret scan, Spectral: **not run** (no scan command; the secret scan and Spectral are a person's, per the coordinator's ruling 4).
+- Files run on their own, never the full `npm test`: 13 files, 363 tests, all passed: store-budgets, record-door-conventions, admin-live-replies, record-store-contract-file, records-mock-description, records-mock-rules, canonical-model, record-store-mapping, f009-pack, data-quality-pack, data-quality-earlier-keys, messaging-seed, generator-access-cases, navigation-catalogue (the last also includes the unit and `policy-watch` copies where both exist). `policy-watch-contract-files` and `policy-watch-canonical-model` also passed.
+- `npm run build` passed. `npm run lint` passed ("token-use: 0 findings").
+- `npm run type-check` ran with no output and no failure reported, but its exit code was not captured, so it is **not recorded as Observed**.
+- Not run, by the feedback: the full `npm test`, `--changed`, browser specs, the smoke set.
+- Spectral (DEC-F045-16, H4): **not run**, the owner's. Command: `npx spectral lint specs/045-policy-and-consultation-watch/contracts/policy-watch-bff.openapi.yaml --ruleset .spectral.yaml`. gitleaks: not run: coordinator gate suite.
 
-## Open item OI-F045-BUDGETS (for the product owner)
-Budgets are not raised (DEC-F022-BUDGETS; coordinator ruling 3). The reads are batched through F-006 as the user.
+## Store-request ceilings (NFR-PERF-10, FR-006; OI-F045-BUDGETS closed)
+The product owner ruled on 19 Dec 2026, verbatim: "Raise to measured, both". Each ceiling is the count measured for that case alone, and a later rise fails. The same numbers are in `plan.md`, `nfr-verification-plan.md`, `test-strategy.md`, the test and the G6 pack.
 
-| Case | Budget | Measured |
+| Case | Ceiling (measured) | Old budget |
 |---|---|---|
-| list, 1 row | 10 | 11 |
-| list, 50 rows | same as 1 row, within 10 | 21 |
-| item page, 50 people and 50 issues | 9 | 18 |
+| list | 14 | 10 |
+| item page, read-only / Q4 viewer | 12 / 12 | 9 / 11 |
+| decide: accept / reject / lost race | 32 / 28 / 22 | 13 / 11 / 14 |
+| link / unlink / linked-to | 23 / 18 / 4 | 6 / 4 / 3 |
+| list of 50 rows (one row 11) | 21 | 10 |
+| item page, 50 people and 50 issues | 13 | 9 |
 
-Causes: the settings read, the one access-log entry, and the store's 30-value limit on a non-id `whereIn` (`SHARED_VALUE_BATCH_SIZE`), which splits 50 values into two requests.
-Options: (a) raise the budgets to the measured counts; (b) keep the budgets and cut store calls (for example by changing F-006's reads, which is another feature's interface).
-T060 and the budget cases of T058 stay unticked.
+Reviewer notes (full text in `implementation-notes.md`): "50 rows cost the same as one" cannot hold (21 against 11), so it is now two pinned numbers; the item-page case opens an item the earlier cases leave alone, because the count depended on case order (18 in order, 14 alone on the old item); T116 needed no change because F-031's CR-F031-07 already widened `SettingLimits.allowed`.
 
 ## Needs a person
-- T035: a clean full `npx vitest run --changed main` on an idle machine. Nine failures from the last 233-file re-run were never named.
-- Not fixed earlier: `record-door-conventions` sc_010 (14 findings on `policy-watch-bff.openapi.yaml`, RDC-12 and RDC-06), and the 5000 ms timeouts in `generation-log.test.ts` and `generate-directory.test.ts`.
-- T113: Spectral findings (H4), then CR-F045-13.
-- H6: re-approve the plan documents listed under "Plan documents updated".
+- T035 and T117: a clean `npx vitest run --changed main` on an idle machine.
+- T113 and T118: Spectral findings (H4), then CR-F045-13.
+- H6: re-approve the plan documents listed under "Plan documents updated" (`plan.md`, `nfr-verification-plan.md`, `test-strategy.md`, the BFF contract).
 
 ## Human gate
 A person reviews this pack and approves or rejects G5. The agent does not approve, merge or mark the gate passed.
@@ -40,4 +39,5 @@ A person reviews this pack and approves or rejects G5. The agent does not approv
 |---|---|---|
 | specs/045-policy-and-consultation-watch/tasks.md | as in branch | not computed |
 | specs/045-policy-and-consultation-watch/implementation-notes.md | as in branch | not computed |
+| specs/045-policy-and-consultation-watch/review/pr-feedback-1.md | round 1 | not computed |
 | specs/045-policy-and-consultation-watch/review/coordinator-g10-decision.md | 2026-12-18 | not computed |

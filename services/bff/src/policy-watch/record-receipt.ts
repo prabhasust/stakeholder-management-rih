@@ -15,7 +15,7 @@ import { writeWatchChange } from "./audit";
 import { watchItemPage } from "./get-watch-item";
 import { decideAgainAfterFirst, servedOnce } from "./idempotency";
 import { decidedSightOfReadRow, readReceiptAcrossPorts, receiptTraceOf } from "./receipt-reader";
-import type { PolicyWatchDoorCall, PolicyWatchDoorServices } from "./routes";
+import type { PolicyWatchDoorCall, PolicyWatchDoorServices } from "./types";
 import { receiptRecordOf } from "./watch-input";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -7,7 +7,7 @@ import type { StoredRecord } from "../../../../connectors/record-store/port";
 import type { RegisterDoorOutcome } from "../api/register-door-call";
 import { problemOfStoreFailure } from "../api/register-problems";
 import { createRegisterReader } from "../register/register-reads";
-import type { PolicyWatchDoorCall, PolicyWatchDoorServices } from "./routes";
+import type { PolicyWatchDoorCall, PolicyWatchDoorServices } from "./types";
 import { LIST_ROW_FIELDS, watchItemFieldsOf } from "./watch-item-view";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -47,3 +47,7 @@ Plan documents that now differ from their G3 approval, for re-approval at the co
 - FR-010 and US3-1 show the receipt identifier. Under DEC-F045-08 it is shown to Q4 roles only.
 
 Both only restrict, so this is the restrictive choice. The approver re-approves the spec text, or confirms the plan wording stands, at G4 (human action H8 in `tasks.md`).
+
+## Impact of PR feedback 1
+
+Plan documents changed: `plan.md` (store-call budget row), `nfr-verification-plan.md` (budget table), `test-strategy.md` (T-SPEED-02, T-SPEED-05) and `contracts/policy-watch-bff.openapi.yaml` (shared fields written out per view, `additionalProperties: false`, `sort` description). The contract change keeps every property name and type; only the way the views are closed changes. A person re-approves them at the code gate. Other contracts: record-store 1.9.0 (version pins in two tests, one line in each SPEC). `spec.md`, `tasks.md` (ticks only) and F-013's and F-034's contracts are unchanged. The G5 and G6 packs now state the new ceilings.

@@ -13,7 +13,7 @@ import type { ReadResult } from "../register/visible-organisation";
 import { writeWatchChange } from "./audit";
 import { WATCH_MESSAGES } from "./messages";
 import { readReceiptAcrossPorts, decidedSightOfReadRow, receiptTraceOf, type PortalCallCap, type ReceiptFailureKind } from "./receipt-reader";
-import type { PolicyWatchDoorServices } from "./routes";
+import type { PolicyWatchDoorServices } from "./types";
 
 /** A row lists its first 10 receipts; the item page lists all of them, up to 20 (contract `WatchListRow.receipts`, `WatchItemView.receipts`). */
 export const MOST_RECEIPTS_PER_ROW = 10;

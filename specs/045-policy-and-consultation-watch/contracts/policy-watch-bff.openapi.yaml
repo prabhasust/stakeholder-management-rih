@@ -58,7 +58,11 @@ paths:
         - {name: kind, in: query, required: false, schema: {$ref: '#/components/schemas/WatchItemKind'}}
         - {name: organisation, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 200, x-data-class: public}}
         - {name: consultationStatus, in: query, required: false, schema: {$ref: '#/components/schemas/ConsultationStatus'}}
-        - {name: sort, in: query, required: false, schema: {type: string, enum: [published-newest, closing-soonest, closing-latest], default: published-newest, x-data-class: general}}
+        - name: sort
+          in: query
+          required: false
+          description: RDC-06 - one of three fixed orders of this door. It names no field of a table, so there is no record-door-fields list to point to.
+          schema: {type: string, enum: [published-newest, closing-soonest, closing-latest], default: published-newest, x-data-class: general}
         - {name: cursor, in: query, required: false, schema: {type: string, minLength: 1, maxLength: 2048, x-data-class: general}}
         - {name: pageSize, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 50, default: 25, x-data-class: general}}
       responses:
@@ -356,16 +360,12 @@ components:
         failureKind: {$ref: '#/components/schemas/ReceiptFailureKind'}
         statusStored: {type: boolean, description: False when the fresh status was shown but not stored (read-only viewer, the list door, an unchanged recent status, or a failed log write or store; DEC-F045-04, DEC-F045-22)., x-data-class: general}
         statusNote: {type: string, minLength: 1, maxLength: 300, description: Plain English, only when the log write or the store failed and the fresh status was therefore not stored (UI-F045-12). Never repeats the receipt id., x-data-class: general}
+    # CR-F045-13 option (a): the fields every watch item view shares (id to consultationStatus) are written out in each
+    # of the three schemas below, and each closes with additionalProperties false. The record-door check (RDC-12) does
+    # not follow allOf, so a shared open schema cannot be closed from outside. Keep the three lists the same.
     WatchItemSummary:
-      description: Closed form of WatchItemFields (used alone in LinkedWatchItems).
-      allOf:
-        - {$ref: '#/components/schemas/WatchItemFields'}
-      unevaluatedProperties: false
-    WatchItemFields:
-      description: >
-        The fields every watch item view shares. Open on purpose so WatchItemSummary, WatchListRow and WatchItemView
-        can each close it with unevaluatedProperties false (JSON Schema 2020-12, as OpenAPI 3.1 uses).
       type: object
+      additionalProperties: false
       required: [id, kind, title, organisationName, publishedAt]
       properties:
         id: {type: string, format: uuid, x-data-class: general}
@@ -377,12 +377,18 @@ components:
         closesAt: {type: string, format: date-time, x-data-class: public}
         consultationStatus: {$ref: '#/components/schemas/ConsultationStatus'}
     WatchListRow:
-      allOf:
-        - {$ref: '#/components/schemas/WatchItemFields'}
       type: object
-      unevaluatedProperties: false
-      required: [suggestionCount]
+      additionalProperties: false
+      required: [id, kind, title, organisationName, publishedAt, suggestionCount]
       properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        kind: {$ref: '#/components/schemas/WatchItemKind'}
+        title: {type: string, minLength: 1, maxLength: 300, x-data-class: public}
+        organisationName: {type: string, minLength: 1, maxLength: 200, x-data-class: public}
+        publishedAt: {type: string, format: date-time, x-data-class: public}
+        opensAt: {type: string, format: date-time, x-data-class: public}
+        closesAt: {type: string, format: date-time, x-data-class: public}
+        consultationStatus: {$ref: '#/components/schemas/ConsultationStatus'}
         suggestionCount: {type: integer, minimum: 0, maximum: 100, description: People and issues suggested to this caller now., x-data-class: general}
         receipts:
           type: array
@@ -442,12 +448,18 @@ components:
         - {required: [person, roleName]}
         - {required: [issue]}
     WatchItemView:
-      allOf:
-        - {$ref: '#/components/schemas/WatchItemFields'}
       type: object
-      unevaluatedProperties: false
-      required: [link, sensitivity, suggestions, links, receipts, actions]
+      additionalProperties: false
+      required: [id, kind, title, organisationName, publishedAt, link, sensitivity, suggestions, links, receipts, actions]
       properties:
+        id: {type: string, format: uuid, x-data-class: general}
+        kind: {$ref: '#/components/schemas/WatchItemKind'}
+        title: {type: string, minLength: 1, maxLength: 300, x-data-class: public}
+        organisationName: {type: string, minLength: 1, maxLength: 200, x-data-class: public}
+        publishedAt: {type: string, format: date-time, x-data-class: public}
+        opensAt: {type: string, format: date-time, x-data-class: public}
+        closesAt: {type: string, format: date-time, x-data-class: public}
+        consultationStatus: {$ref: '#/components/schemas/ConsultationStatus'}
         link: {type: string, format: uri, maxLength: 500, x-data-class: public}
         sensitivity: {type: string, enum: [general, sensitive, restricted], x-data-class: general}
         questions: {type: array, maxItems: 30, items: {type: string, minLength: 1, maxLength: 500, x-data-class: public}}

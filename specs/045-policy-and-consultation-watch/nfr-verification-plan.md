@@ -23,18 +23,20 @@ holds the architect, tech lead, security lead and compliance owner roles until 2
 | NFR-PERF-10 (IA-11) | Within request limits with 50 % headroom | T-SPEED-02 (store-call budgets below) and T-SPEED-03 (portal calls ≤ 10 per list request whatever the rows; ≤ 20 per item page), T-SPEED-04 (showcase tries, own budget), T-SPEED-05 (suggestion-rule cost does not grow with rows); public-source headroom is F-036's (A-05 of F-037) | simulated | G5 | suite run | Tech lead |
 | SC-008 | Find and link a new consultation in under 2 minutes | Usability walk-through on the showcase data (Proposal; owner product owner) | simulated | G5 | walk-through note | Product owner |
 
-## Store-call budgets per door (Proposal; counted in the records mock request log, access-log writes included)
+## Store-call budgets per door (counted in the records mock request log, access-log writes included)
 
-| Door | Store requests, worst case | What they are |
+Ceilings set by the product owner on 19 Dec 2026, verbatim: "Raise to measured, both" (OI-F045-BUDGETS). Each is the count measured for that case alone, in `tests/integration/policy-watch/store-budgets.test.ts`; a later rise fails. A list of 50 rows is 21 (one row is 11); an item page with 50 people and 50 issues is 13. The "What they are" column is the original design breakdown, kept for the reader; the extra requests over it are the settings read, the access-log entry and the store's 30-value limit on a non-id `whereIn`.
+
+| Door | Store requests, ceiling | What they are |
 |---|---|---|
-| `listWatchItems` | 10 | items page 1, read position 1, organisations 1, people 1, person links 1, issues 1, decisions 1, watch links 2 (issue and person), receipts of the page 1. No store write, no log write (never stores a status) |
-| `getWatchItem`, read-only viewer | 9 | item 1, organisations 1, people 1, person links 1, issues 1, decisions 1, watch links 2, receipts 1. No write |
-| `getWatchItem`, Q4 viewer | 11 | the 9 reads, plus, only when a status is stored (changed, or stored time at least 5 minutes old): receipt status store 1 (one change set for every receipt refreshed in the request), log 1 |
-| `decideSuggestion` | 13 | the 9 reads of `getWatchItem` (receipts read from the store, no CON-16), link 1, decision 1, log 2 (accept; reject is 11: no link, 1 log; 14 on a lost race that archives the link just made) |
-| `linkWatchItem` | 6 | item 1, target 1, issue edit check 1, existing link 1, link 1, log 1 |
-| `removeWatchLink` | 4 | item 1, link 1, archive 1, log 1 |
+| `listWatchItems` | 14 | items page 1, read position 1, organisations 1, people 1, person links 1, issues 1, decisions 1, watch links 2 (issue and person), receipts of the page 1. No store write, no log write (never stores a status) |
+| `getWatchItem`, read-only viewer | 12 | item 1, organisations 1, people 1, person links 1, issues 1, decisions 1, watch links 2, receipts 1. No write |
+| `getWatchItem`, Q4 viewer | 12 | the 9 reads, plus, only when a status is stored (changed, or stored time at least 5 minutes old): receipt status store 1 (one change set for every receipt refreshed in the request), log 1 |
+| `decideSuggestion` | 32 | the 9 reads of `getWatchItem` (receipts read from the store, no CON-16), link 1, decision 1, log 2 (accept; reject is 28, no link, 1 log; a lost race that archives the link just made is 22) |
+| `linkWatchItem` | 23 | item 1, target 1, issue edit check 1, existing link 1, link 1, log 1 |
+| `removeWatchLink` | 18 | item 1, link 1, archive 1, log 1 |
 | `recordReceipt` | 5 | item 1, existing receipt 1, receipt 1, log 1, read back 1 |
-| `listLinkedWatchItems` | 3 | issue or person 1, links 1, items 1 |
+| `listLinkedWatchItems` | 4 | issue or person 1, links 1, items 1 |
 | Watch read (per run, per source) | 2 + items | read state 1, one upsert per item, position 1 |
 
 CON-16 calls, **started system** (one credential, so one call per receipt): `getWatchItem` ≤ 20 (one per recorded receipt,
