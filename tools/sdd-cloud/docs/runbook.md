@@ -11,7 +11,7 @@ How to set up, run, repair and remove sdd-cloud (tasks T057; spec NFR-15). Each 
 - **Section 5:** its release step was tried on 18 Dec 2026, and correctly refused because the run was still going.
 - **Read, not followed:** sections 2, 4 and 7. Following them would change the live setup. The owner read them on 18 Dec 2026, which closed T057 as the owner changed it that day. Section 4 is followed in T134, under the sample repository's own prefix.
 - **Section 9 (phase 6, written 19 Dec 2026, T132):** not followed yet. The owner follows it in T134, on the sample repository. Its steps are the ones `tests/test_phase6_end_to_end.py` (T133) takes with the folder bucket and the stand-in Claude.
-- **Section 10 (phase 7, started 19 Dec 2026):** 10.1, the GitHub App and branch rules, is written (T148) and not followed yet. The rest comes with T172.
+- **Section 10 (phase 7, written 19 Dec 2026, T148 and T172):** not followed yet. The owner follows it in T174, on the sample repository. Sections 10.3 to 10.6 are the steps `tests/test_phase7_end_to_end.py` (T173) takes with the folder bucket and the stand-in Claude. 10.7 waits for the T171 decision.
 
 ## Before any procedure
 
@@ -537,7 +537,15 @@ The feature stays merged in the driver's state; the driver's own `reset` does no
 
 ## 10. Two approvals per wave (phase 7)
 
-**Not built yet (19 Dec 2026).** Section 10.1 is the set up the owner does first (tasks T148). The rest of this section comes with the commands, in T172.
+**When:** you start a product, or a new body of work, from an intake folder, and want the cloud to run each wave from its start to its pull request with no act of yours in between.
+
+**What stays yours:** two acts per wave (spec FR-85, FR-93; SC-15), each in your own terminal and each refused in an agent session.
+1. **The start approval** (10.4): `sdd-cloud wave approve-start W<n> -m "your words"`. For the first wave it is also G0 and the constitution.
+2. **The end approval** (10.6): `sdd-cloud wave land W<n> -m "your words"`, the wave's G5.
+
+**What the cloud does between them** (10.5): the spec, plan, tasks, pr and replan gates under DLG-001; merges into the wave branch; seed records; pushes to `sdd/*` branches; the design check; retries; and the wave's pull request. It never pushes to the base or `main`.
+
+**Not built yet:** rejecting named features of a wave at its end, `wave reject` (task T171). It waits for your decision in `governance/stops/2026-12-19-sdd-cloud-T171-wave-reject.md`. Until then, 10.7 says what to do instead.
 
 ### 10.1 Before you start: the GitHub App and the branch rules
 
@@ -585,3 +593,124 @@ The feature stays merged in the driver's state; the driver's own `reset` does no
 - `gcloud secrets versions list` on the app's secret shows one enabled version.
 
 **Undo, in words:** uninstall the app from the repository and delete it in Developer settings. Disable the secret's versions. Delete the ruleset. The cloud then cannot push: each push it tries is refused, with the reason in `sdd-cloud status` (T164).
+
+### 10.2 Before you start: the rule changes, the driver and the cloud
+
+**When:** once, after 10.1, before the first wave. Each step is yours; the cloud never makes these changes.
+
+1. **The rule changes** (task T146). Read [`proposals/phase7-rule-changes.md`](proposals/phase7-rule-changes.md): constitution Article 2.1 as an amendment, AGENTS.md's G5 rule, A1 rule 8 and the authority matrix. If you agree, apply its patch from the repository root and commit it:
+   ```
+   git apply tools/sdd-cloud/docs/proposals/phase7-rule-changes.patch
+   ```
+2. **DLG-001's new version** (task T147). Read [`proposals/dlg-001-wave-approvals.md`](proposals/dlg-001-wave-approvals.md): `wave_approvals: true`, the gates it delegates, and its `expires` date. If you agree, apply it and commit it:
+   ```
+   git apply tools/sdd-cloud/docs/proposals/dlg-001-wave-approvals.patch
+   ```
+3. **The driver** has DR1 and DR2 (section 9, "Before you start"; [`proposals/defer-wave-replan.md`](proposals/defer-wave-replan.md)). No other driver change is needed.
+4. **The switch.** In `sdd-cloud.yaml`, set `coordination.mode` to `delegated` and `coordination.wave_approvals` to `true`, and commit it. Both the switch and DLG-001's `wave_approvals: true` must hold, on the base, or each of the cloud's wave acts refuses with its reason (T155). Leave `auto_start.enabled` on: the starter sends each wave's features.
+5. **Terraform** after T165 (section 3, its Terraform step): the GitHub App's secret and the coordinator's own identity.
+6. **The image** after T167 (section 3): it carries `prompts/intake.md`, `prompts/resolve-merge.md` and `prompts/design-check.md`.
+7. Push the base and run `sdd-cloud sync-base`, so the cloud reads the new rules and settings.
+
+**Check:**
+- Both files on the base say `wave_approvals: true`:
+  ```
+  git grep -n "wave_approvals" HEAD -- sdd-cloud.yaml governance/decisions/agent-delegation.yaml
+  ```
+- The driver check of section 9, "Before you start", passes.
+
+**Undo, in words:** set `coordination.wave_approvals` back to `false` and sync the base. The cloud then decides only the gates of phase 6 and leaves the rest to you. To go further, revert the commits of steps 1 and 2.
+
+### 10.3 Send the intake folder
+
+**What goes in the folder:**
+- **`intent.md` at its top:** the intent, with this line, as is:
+
+  > Synthetic data only: this file names no real person, organisation, address, domain, record or secret.
+
+- **Any other files, in subfolders if you like.** Accepted kinds: text (`.md`, `.txt`, `.yaml`, `.yml`, `.json`, `.csv`, `.html`, `.css`), pictures (`.png`, `.jpg`, `.webp`, `.svg`), `.pdf`, `.docx`, `.pptx` and `.xlsx`. Each file is typed by its first bytes as well as its name.
+- **`design/`, for screens** (FR-95): themes (design tokens in JSON, YAML or CSS, or a style guide in PDF or PowerPoint), mockups (pictures or PDF) and sample screens (pictures, or HTML and CSS).
+
+**Refused, each with its reason, before anything is sent:** an `intent.md` without that line; macro-enabled and password-protected files, archives, programs and older Office formats (`.doc`, `.xls`, `.ppt`: save them as `.docx`, `.xlsx` or `.pptx`); and any text the secret scan flags. Hidden sheets, rows, columns and slides, speaker notes, comments and tracked changes are kept and marked as hidden, not dropped.
+
+Run, in your own terminal, `sdd-cloud intake` followed by the folder's path. The laptop converts each document to Markdown (ADR-SDDC-18), scans every text, writes the index and sends it all. An intake run then drafts, on `sdd/I-<id>`:
+- the baseline, `features.yml` with each feature's wave, and the DLG-001 change naming the new waves;
+- the G0 pack, and the start pack of the first wave (`start-pack.md`);
+- the constitution and `docs/roadmap.md`, only when the repository has none;
+- `design/` with `design/screens.yaml`, which names each sample screen's file and the screens each feature builds.
+
+The drafts cite the file, and its page, slide or sheet, for what they take from it, and list conflicts between files.
+
+**Check:** `sdd-cloud status` lists `I-<id>`. As in 9.1, it ends `awaiting g0` or `failed at <check>`; phase 7 adds the checks `design-screens` (each screen's file, each feature named) and `start-pack` (each screen-building feature and its screens named).
+
+### 10.4 Approve the wave's start (act 1 of 2)
+
+**Read first:** the G0 pack and the start pack. For the first wave they are on `sdd/I-<id>`: `sdd-cloud pull I-<id>` brings them to the laptop to read. For a later wave, the start pack is `governance/packs/waves/W<n>/start-pack.md`, which the previous wave's land wrote (10.6).
+
+**Run,** in your own terminal, with the base checked out and clean: `sdd-cloud wave approve-start W1 -m` followed by your own words in quotes. They are kept in the commit, the approval records and the audit trail.
+
+**For the first wave, it:**
+1. brings back `sdd/I-<id>` and moves the drafts into place. A draft that would replace a different file already on the base is refused, before anything moves: merge that file by hand, then run it again;
+2. sets the hashes in the baseline manifest;
+3. records G0 and G1 with your words, and checks them with the repository's `check_gate.py`;
+4. adopts the constitution (`sdd constitution --skip`);
+5. names the wave in DLG-001;
+6. commits once, as you, with your words, and shows the push and asks y/N;
+7. pushes the base, sends it to the cloud (`sync-base`) and makes `sdd/W1` from it, with your approval recorded.
+
+When more than one intake waits, or the intake is already on the laptop, it says so: add `--intake I-<id>`.
+
+**For a later wave,** it refuses until the wave before it has landed (FR-94). Then it only names the wave in DLG-001, commits the start pack, and does steps 6 and 7.
+
+**Without a yes,** the commit stays on the laptop, and nothing is pushed. Running the same command again goes on from the push.
+
+**Check:** `sdd-cloud status` shows the wave with its start approval. After the starter's next pass, it also shows the wave's first features in the cloud.
+
+**Undo, in words:** before the push, reset the base to the commit before the start. After it, revert that commit, push and run `sdd-cloud sync-base`; then ask the cloud to stop the wave's features with `sdd-cloud hold`, feature by feature.
+
+### 10.5 While the wave runs: what the cloud does
+
+Nothing in this section needs you. It is here so you can follow `sdd-cloud status` and the audit trail.
+
+- **Gates.** The coordinator decides spec, plan, tasks, pr and replan under DLG-001, with its rule cited in each decision. A pr approval also needs the gate suite passing on the feature's head and, for a feature that builds screens, the design check passing.
+- **The design check** (FR-98). Before a screen-building feature's pr draft, a read-only review sets the feature's pictures beside its sample screens and writes `.sdd/review/F-NNN/design-check.md`. A blocking difference (a missing element or state, a wrong token, order or layout) or a check that could not run stops the pr approval.
+- **Rejects and holds.** A reject queues a revise round. The third failed attempt at one gate (G04) holds the feature with its reason and next command; the rest of the wave goes on.
+- **Merges.** After a pr approval, the cloud merges the feature into `sdd/W<n>`, writes its seed records and pushes the wave branch. Each stage first merges the wave's newest base into the feature's branch; a conflict gets a `resolve-merge` run.
+- **The end.** Once every feature is closed or held, R-W<n> replans, and the end pack is written: each feature's gate packs, evidence and "How to read this change" note, every decision with its rule, every assumption, the pictures, the held features and R-W<n>'s proposal. The cloud then opens one pull request from `sdd/W<n>` into the base, with the end pack as its text. It never opens one into `main`: with `main` as the base, `wave land` shows you the end pack instead.
+
+**When something waits for you anyway:** a held feature, a refused push (a "push-refused" event, with its reason), or an expired DLG-001. `sdd-cloud status` and `sdd-cloud watch` show each with its reason.
+
+### 10.6 Approve the wave's end (act 2 of 2)
+
+**Read first:** the wave's pull request, which holds its end pack. `wave land` also shows the end pack before it asks.
+
+**Run,** in your own terminal, with the base checked out and clean: `sdd-cloud wave land W1 -m` followed by your own words in quotes. They are kept in the merge commit, the end approval and the audit trail.
+
+**It refuses, changing nothing,** in an agent session, while the wave switch is off, before the wave's start approval, after its land, or while the cloud has not closed the wave (R-W<n> not merged into it).
+
+**Then it:**
+1. brings back `sdd/W<n>` and its driver state, by fast-forward only;
+2. runs the laptop pictures check over every picture the wave changed, when a feature of the wave builds screens (D27). It runs the repository's screenshot scripts in a worktree of the wave branch, removed afterwards, and writes `.sdd/review/W<n>/pictures-check.md`. A refused check stops the land;
+3. shows the end pack and the check's result, and asks y/N;
+4. merges the wave into the base as one commit, as you, with your words, and takes the wave's driver state;
+5. pushes the base, sends it to the cloud (`sync-base`) and records the end approval;
+6. writes the next wave's start pack, `governance/packs/waves/W<n+1>/start-pack.md`, for 10.4.
+
+**Without a yes,** nothing is merged; the wave branch stays on the laptop for you to look at. **After a failed push,** the merge stays on the laptop; bring the base up to date and run the same command again, which goes on from the push.
+
+**Check:**
+- The newest commit on the base's remote is "Land W<n> (wave land)".
+- `sdd-cloud status` shows the wave's end approval.
+- The wave's pull request shows as merged on GitHub, which marks it so once the base holds its head commit.
+
+**Undo, in words:** revert the land's merge commit on the base, push it and run `sdd-cloud sync-base`. The wave stays landed in the driver's state.
+
+### 10.7 When the end pack is not right
+
+`wave reject` is not built yet (see the note at the top of section 10). By the end approval, the wave's features are merged into `sdd/W<n>` and closed, and the driver's revise round only works for a feature paused at a gate.
+
+Until it is built: do not land the wave, and choose one of the stop note's options (a driver change to reopen a feature, a new feature for the fix, or a rejection that only records your words). The wave waits, closed and not landed, until you do; the next wave cannot start before it lands.
+
+### 10.8 The next wave
+
+The previous land wrote the next wave's start pack (10.6, step 6). Read it, then approve it with `wave approve-start W<n+1>` (10.4). There is no new intake: the features are already in `features.yml`. Send a new intake folder (10.3) only for a new body of work.
