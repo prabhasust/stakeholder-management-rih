@@ -1,35 +1,34 @@
 # Independent review: pr gate
 
-Pass: 10
+Pass: 11
 
-Blocking findings: 2
+Blocking findings: 0
 
-Gate state: I did not run the G5 check (the gate under review). Expected for the person to re-approve: G3 STALE for plan documents the tasks told the run to update, and G4 STALE because `tasks.md` changed (renumber merge-step commits). Observed by me this pass: four test files run (below). Build, lint, type check, scan, the full suite and browser specs: **not run** (the coordinator runs the gate suite).
+Gate state: I did not run the G5 check (the gate under review). Expected for the person to re-approve: G3 STALE for plan documents the tasks told the run to update, and G4 STALE because `tasks.md` changed (renumber merge-step commits). Observed by me this pass: seven test files run, each on its own (below). Build, lint, type check, scan, the full suite and browser specs: **not run** (the coordinator runs the gate suite).
 
-## Earlier findings (pass 9)
+## Earlier findings (pass 10)
 | Finding | Status |
 |---|---|
-| Blocking 1: listIssues and updateInteraction budgets | **Fixed in part.** Commit 0782311a moves the listIssues budget 20 to 23 (the notes say under the owner's ruling). `f022-store-budgets` passes per the notes; I did not re-run it. |
-| Blocking 2: round 9 work uncommitted | Rounds 9 and 10 are committed. Round 11's work is again uncommitted (Blocking 2 below). |
-| Worth fixing 1: `test-results/` modified | **Not fixed.** `interaction-store-calls.json` and `register-duplicate-timing.json` are modified again. |
-| Worth fixing 2 to 7 | Carried; not re-raised. |
+| Blocking 1: `earlier-keys-only-gain-briefing-ids` 13 of 40 failing | **Fixed.** Coordinator re-took the base keys from 7e1e0652674 (commit 54231b8d) and the round 12 F-031 set-aside is removed. Observed: 40 of 40 pass. |
+| Blocking 2: round 11 work uncommitted | **Fixed** for rounds up to 12 (committed in the log). Round 13/14 work is staged, not committed (Worth fixing 1). The feedback allows this when tools refuse, so it is not blocking. |
+| Worth fixing 1 to 4 | Carried; not re-raised, except `test-results/` (Worth fixing 2). |
 
 ## Blocking
-1. `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` (line 173, via `tests/fixtures/base-keys/`): Observed, run alone, **13 of 40 cases fail** (`[4113]/safetyDecisionIds: added element that is not an F-030 record`, and the same for `generatedOutput`, `itemId`, `promptText`, `writingRunId`; other cases are the access, admin, main, framework, migration, register, relationship, reports and role-lens keys, sys-008 and writing-audit). The cause is F-031's rows that came in with the merge, which this F-030 guard does not set aside. The feedback's three-file list did not include this file, so round 11 left it red and the implementation notes (Round 12) say a person must choose between (a) re-taking `tests/fixtures/base-keys/` from the base that holds F-031 and (b) letting the guard set F-031's rows aside as `tests/support/f031-earlier-keys.ts` does. This is an open decision on a guard that protects earlier packs, and approving leaves a red test that the pack does not list. Fix: the person decides (a) or (b) and a round applies it; option (b) is the smaller change, because it keeps the base keys unchanged and reuses `f031RowIds`/`withoutF031Rows`. Name the choice in the pack.
-2. Working tree: the round 11 changes (`data-quality-pack.test.ts`, `data-quality-earlier-keys.test.ts`, `messaging-seed.test.ts`, `seeds-before.json`, `implementation-notes.md`) and `pr-feedback-10.md` are uncommitted, with two `test-results/` files also modified. `AGENTS.md` requires one task per commit. Fix: `git checkout HEAD -- test-results/`, then commit the round 11 files by cause (syn_seed_03; earlier-keys; messaging-seed fingerprints).
+None.
 
 ## Worth fixing
-1. `tests/integration/data-quality-earlier-keys.test.ts`: `F030_REGENERATED_KEYS` sets `risk-answer-key.json` aside from the fr_026 byte-identical check on an ASSUMPTION (notes). Ruling B still compares it, so the control stays, but the approver should accept the assumption knowingly.
-2. `f030RowIds()` is called inside the ruling B test using `recordsSeed()`; fine, but the comment on line "F-030's briefing rows are set aside" could name the ruling letter for a reader. Minor.
-3. Round 11 evidence is the author's own run (notes list ten files passing). I re-ran three and they pass; the other seven I did not.
-4. Open from earlier passes: `replies.json` regenerates on each run; plan documents not reworded for the volume change; `not-a-list` markers; OI-F030-AI-WORDS; DEC-F030-19 caps.
+1. Round 13/14 work is staged but not committed (`generate-pack.ts`, `writing-audit.json`, the guard test, `implementation-notes.md`, `pr-feedback-13.md`). `implementation-notes.md` also has unstaged edits on top of the staged ones. Fix: commit by cause (generator order with its regenerated key; guard set-aside removal; notes), format `T### [FR-###] summary`.
+2. `test-results/interaction-store-calls.json`, `test-results/register-duplicate-timing.json` and `tests/fixtures/briefing-web/replies.json` are modified in the working tree by test runs (run output, not a change to make). Fix: `git checkout -- test-results/ tests/fixtures/briefing-web/replies.json` before committing so they do not reach the PR.
+3. `data/synthetic/generate-pack.ts` (`STATIC_CONTENT_FILES`): the order now matters for run numbers. The comment says so, which is enough for a reader; a test that pins F-031's `WRITE-RUN-STATIC-020` would stop a later reorder. Minor.
+4. Open from earlier passes: `risk-answer-key.json` set aside on an assumption; `replies.json` regenerating on each run; plan documents not reworded for the volume change; `not-a-list` markers; OI-F030-AI-WORDS; DEC-F030-19 caps.
 
 ## Checked and found sound
-- Observed: `data-quality-pack` 19/19, `messaging-seed` 14/14 and `data-quality-earlier-keys` 6/6 pass, run together.
-- Ruling 1: `syn_seed_03` now compares `pack.json` with `PACK_VERSION` and keeps the comment on 2.32.0 versus 2.33.0. The earlier line `expect(PACK_VERSION).toBe("2.32.0")` is removed; the seed loop still checks every seed file against `PACK_VERSION`, so the version check is not weakened.
-- Ruling 2: base commit and all checks kept. Named sets `F030_SEEDS` and `F030_KEYS` replace catching a git error; ruling B removes F-030's briefing row ids with F-031's, so only grown counts and added list entries stay allowed.
-- Ruling 3: `seeds-before.json` changes only sys-001, sys-001-changes, sys-006, sys-008, sys-009 and V-UNVERIFIED-AT-T (17 to 19), each attributed to a feature in the comment.
-- No change in the round to `.github/`, `AGENTS.md`, `CLAUDE.md` or `governance/`; no credential-like value in the diff.
+- Observed, each file run alone: `earlier-keys-only-gain-briefing-ids` 40/40; `data-quality-earlier-keys` 6/6; `briefing-pack-seeds`, `data-quality-pack`, `f022-store-budgets`, `f009-pack` and `messaging-seed` pass together (5 files, 86 tests).
+- Ruling 1: the guard test now compares every row, F-031's included, against base copies that hold F-031's rows. Its rule (`disallowedDifferences`) is unchanged. The comment names 7e1e0652674. The guard is stricter than in round 12, not weaker.
+- Ruling 2: the one real difference was F-031's static writing run number, caused by F-030's file sitting before F-031's in `STATIC_CONTENT_FILES`. The fix moves F-030's file last in the generator, as asked ("fix in the generator, not the guard"). `writing-audit.json` changes by one line. No item moved in the pack.
+- Ruling 3: `npm run generate` changed only `writing-audit.json`, as the notes say.
+- Notes entry for round 13/14 is present and matches the diff.
+- No change in this round to `.github/`, `AGENTS.md`, `CLAUDE.md` or `governance/`; no credential-like value in the diff. (I could not diff against the base branch, as the variable was not available to me; the round's own diff against 54231b8d touches none of these.)
 
 ## Assumed defaults for the approver
 | Item | Default taken |

@@ -281,8 +281,9 @@ const STATIC_CONTENT_FILES = [
   DOCUMENT_PLAN_PATH,
   PUBLIC_SOURCES_TEMPLATES_PATH,
   ACTIVITY_PLAN_PATH,
-  BRIEFING_PLAN_PATH,
   DATA_QUALITY_PLAN_PATH,
+  // F-030's file goes after F-031's, so F-031's file keeps its base run number (round 13/14).
+  BRIEFING_PLAN_PATH,
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
