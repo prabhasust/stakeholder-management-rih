@@ -8,6 +8,6 @@ import type { PackItem } from "./types";
 /** The feed and portal items first (72nnnn, 73nnnn, 74nnnn), then the records rows (people, issues, links), in plan order. */
 export function createPolicyWatchItems(plan: PolicyWatchPlan): Array<Omit<PackItem, "seedTargets">> {
   const feed = createPublicSourcesItems({ items: plan.feed, dataStewardId: plan.dataStewardId });
-  const rows = plan.rows.map(({ seedTargets: _unrouted, ...item }) => item);
+  const rows = [...plan.rows, ...plan.settingRows].map(({ seedTargets: _unrouted, ...item }) => item);
   return [...feed, ...rows];
 }

@@ -385,7 +385,7 @@ components:
           maxItems: 30
           items:
             type: string
-            enum: [home, capture-inbox, stakeholders, person, organisation, interaction, timeline, commitments, issues, positions, risks, accountability, priority-map, dashboards, briefing-pack, ask, data-quality, admin, migration-review, profile, activity-feed, access-log, operations]
+            enum: [home, capture-inbox, stakeholders, person, organisation, interaction, timeline, commitments, issues, positions, risks, accountability, priority-map, dashboards, briefing-pack, ask, data-quality, admin, migration-review, profile, activity-feed, access-log, operations, policy-watch]
           x-data-class: general
         actions:
           type: object

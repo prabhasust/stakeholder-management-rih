@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-033" | "F-034" | "F-035" | "F-040" | "F-045" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -462,6 +462,22 @@ export const MESSAGE_LIBRARY_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "The blocked reply says only that a change is in progress, and offers the blind discard to an S&E Lead with scope and clearance only" },
   { id: "wording-to-use", builtBy: "F-022", checkedBy: "tests/unit/f022-wording-to-use.test.ts",
     roleRule: "A function for later features, not a route: the current approved version, read as the user" },
+];
+
+/**
+ * F-045's policy and consultation watch surfaces (FR-005, ring-fencing-residency.md section 1; CR-F045-11). In their own list, as F-022's are, so
+ * earlier lists stay as their features built them. `tests/security/policy-watch-ring-fence.test.ts` runs every door as every seeded user and
+ * `tests/security/policy-watch-probe.test.ts` runs the three read doors through `npm run probe`.
+ */
+export const POLICY_WATCH_SURFACES: readonly RingFencingSurface[] = [
+  { id: "policy-watch-list", builtBy: "F-045", checkedBy: "tests/security/policy-watch-ring-fence.test.ts",
+    roleRule: "F-006 read as the user: only watch items the user may open are listed and counted; organisation filter values come from those items only; a user with no hub role is refused" },
+  { id: "policy-watch-item", builtBy: "F-045", checkedBy: "tests/security/policy-watch-ring-fence.test.ts",
+    roleRule: "An item the user may not open is the same 404 as a missing id; each suggestion, link and receipt is shown only when the user may open its target" },
+  { id: "policy-watch-linked", builtBy: "F-045", checkedBy: "tests/security/policy-watch-ring-fence.test.ts",
+    roleRule: "The watch items linked to an issue or a person, only when the user may open the issue or person and each item; a hidden record is the same 404 as a missing one" },
+  { id: "policy-watch-access-log", builtBy: "F-045", checkedBy: "tests/integration/policy-watch/audit-idempotency.test.ts",
+    roleRule: "Who, when and which record; no title, no receipt id, no content; read by F-006 audit readers only" },
 ];
 
 export function seededUsersPerScope(): Record<TeamScope, string[]> {

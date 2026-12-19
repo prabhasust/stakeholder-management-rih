@@ -308,7 +308,7 @@ function visibilityRows(users: readonly SeededHubUserEntry[], records: readonly 
 // Data-model section 4: menu areas
 
 const BUSINESS_AREAS = ["home", "capture-inbox", "stakeholders", "person", "organisation", "interaction", "timeline", "commitments", "issues",
-  "positions", "risks", "accountability", "priority-map", "dashboards", "briefing-pack", "ask", "data-quality", "migration-review", "activity-feed"];
+  "positions", "risks", "accountability", "priority-map", "dashboards", "briefing-pack", "ask", "data-quality", "migration-review", "activity-feed", "policy-watch"];
 
 function areasOf(user: SeededHubUserEntry): string[] {
   if (user.roles.length === 0) return [];

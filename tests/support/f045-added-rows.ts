@@ -7,6 +7,8 @@ const F045_ADDED_ITEM_IDS: ReadonlySet<string> = new Set([
   "PACK-PER-80001",
   "PACK-ISS-80001", "PACK-ISS-80002", "PACK-ISS-80003", "PACK-ISS-80004",
   "PACK-LNK-80001", "PACK-LNK-80002", "PACK-LNK-80003", "PACK-LNK-80004",
+  // The five policyWatch.* settings rows (planSettingRows), seeded at each definition's default so a started system can read.
+  "PACK-SET-80001", "PACK-SET-80002", "PACK-SET-80003", "PACK-SET-80004", "PACK-SET-80005",
 ]);
 
 /**

@@ -9,7 +9,17 @@ import {
   type AnswerKeyEntry, type SeedRecord,
 } from "../helpers/public-sources-data";
 
-const allRecords = (): SeedRecord[] => [...feedsSeed().records, ...portalSeed().records];
+/** F-045 adds feed and portal items to the same seeds; its own key (policy-watch-answer-key.json) covers them, not this one. */
+const policyWatchOwnItemIds = (): Set<string> => {
+  const own = JSON.parse(readFileSync("data/synthetic/answer-key/policy-watch-answer-key.json", "utf8")) as { entries: Array<{ itemIds: string[] }> };
+  return new Set(own.entries.flatMap((entry) => entry.itemIds));
+};
+
+const allRecords = (): SeedRecord[] => {
+  const keyed = new Set((answerKey()?.entries ?? []).map((entry) => entry.itemId));
+  const otherKey = policyWatchOwnItemIds();
+  return [...feedsSeed().records, ...portalSeed().records].filter((record) => keyed.has(record.itemId) || !otherKey.has(record.itemId));
+};
 
 /** The entry of one item, or undefined when the key has none. */
 const entryOf = (itemId: string): AnswerKeyEntry | undefined => answerKey()?.entries.find((entry) => entry.itemId === itemId);

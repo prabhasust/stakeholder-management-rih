@@ -67,6 +67,8 @@ export interface PolicyWatchPlan {
   feed: PlannedItem[];
   /** New SYS-006 rows (people, issues, links), complete. */
   rows: PackItem[];
+  /** The five `policyWatch.*` settings rows, at each definition's default (DEC-F045-06). Kept apart from `rows` so the case rows keep their count. */
+  settingRows: PackItem[];
   dataStewardId: string;
   cohort: PolicyWatchCohort;
   cases: PolicyWatchCase[];
@@ -125,6 +127,25 @@ function linkPlacement(person: { scope: string; sensitivity: Sensitivity }, issu
   const scope = person.scope === issue.scope ? issue.scope : "network-and-retail-facing";
   const sensitivity = rank[person.sensitivity] >= rank[issue.sensitivity] ? person.sensitivity : issue.sensitivity;
   return placementOf(scope, sensitivity, users, -1);
+}
+
+/**
+ * The five settings of the watch at their definitions' defaults (`packages/settings-catalogue/definitions/policy-watch.ts`; a test keeps the two
+ * together). The job reads them from the records seed and stores nothing while one is missing, so a started system needs them; an administrator
+ * changes them afterwards. ASSUMPTION (implementation-notes.md, decisions taken by default): seeded here, as every other feature seeds its own.
+ */
+function planSettingRows(users: readonly SeededHubUserEntry[], responsiblePersonId: string) {
+  const defaults: Array<[string, string, string]> = [
+    ["policyWatch.readIntervalDays", "1", "Days between reads of the approved sources."],
+    ["policyWatch.approvedSources", JSON.stringify(["SYS-013-feeds-mock", "SYS-023-portal-mock"]), "The sources the watch may read."],
+    ["policyWatch.itemScope", "network", "The scope a newly stored watch item takes."],
+    ["policyWatch.itemSensitivity", "general", "The sensitivity a newly stored watch item takes."],
+    ["policyWatch.itemResponsiblePerson", responsiblePersonId, "The hub user a newly stored watch item is responsible to."],
+  ];
+  return defaults.map(([key, value, description], index) =>
+    makeHubRecordItem("setting", FIRST_NEW_ROW + index, { srih_key: key, srih_value: value, srih_description: `${description} Synthetic test data (F-045).` },
+      // Hub-wide, as every other setting row is: F-034's settings door reads and changes only rows of that scope, and would add a second row beside one placed elsewhere.
+      placementOf("hub-wide", "general", users, -(20 + index)), "general"));
 }
 
 /** The new SYS-006 rows: four issues, one Retail-facing person and four links (the number of each is its row number, from 80001). */
@@ -247,7 +268,7 @@ export function planPolicyWatch(inputs: PolicyWatchInputs): PolicyWatchPlan {
     { caseId: "portal-fault-modes-on-open", itemIds: [ids.b4Consultation, ids.seededSubmission], seededBackends: ["SYS-013", "SYS-023"] },
     { caseId: "feeds-fault-fixtures-and-modes", itemIds: ["FAULT-SYS-013-DUPLICATE", "FAULT-SYS-013-MALFORMED"], seededBackends: ["SYS-013"] },
   ];
-  const plan: PolicyWatchPlan = { feed, rows: rowItems, dataStewardId: steward.hubUserId, cohort, cases, model, ids, noPeopleOrganisation };
+  const plan: PolicyWatchPlan = { feed, rows: rowItems, settingRows: planSettingRows(users, steward.hubUserId), dataStewardId: steward.hubUserId, cohort, cases, model, ids, noPeopleOrganisation };
   const problems = caseProblems(plan, b4Organisation, closedOnlyOrganisation, publishOrganisation);
   if (problems.length > 0) throw new Error(`${NOT_REAL_ORGANISATION_MESSAGE} a case does not hold in the pack: ${problems.join("; ")}`);
   return plan;
