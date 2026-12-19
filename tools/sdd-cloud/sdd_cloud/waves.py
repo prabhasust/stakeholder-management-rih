@@ -39,7 +39,10 @@ from sdd_cloud.state_of_record import pack_driver_state, unpack_driver_state
 # result for one feature, which T167's light step writes beside the driver's review packs.
 SCREENS = "design/screens.yaml"
 DESIGN_CHECK = "design-check.md"
-NO_BLOCKING_DIFFERENCES = "## Blocking differences: none"
+BLOCKING_DIFFERENCES = "## Blocking differences: "
+NO_BLOCKING_DIFFERENCES = BLOCKING_DIFFERENCES + "none"
+COULD_NOT_RUN = BLOCKING_DIFFERENCES + "unknown"   # T167: the check could not run; the file says why
+COMMIT_CHECKED = "Commit checked: "                 # T167: the feature's commit the check looked at
 
 
 def wave_branch(wave: str) -> str:
@@ -168,20 +171,42 @@ def pr_gate_check(store, repo: Path, inputs: dict, config, feature_id: str, run_
 
 def design_check_refusal(repo: Path, feature_id: str) -> str | None:
     """FR-87, FR-97: for a feature design/screens.yaml names, the design check must have run and found
-    no blocking difference. None for a feature that builds no screen."""
-    screens_file = Path(repo) / SCREENS
-    screens = (yaml.safe_load(screens_file.read_text()) or {}) if screens_file.is_file() else {}
-    builds = (screens.get("features") or {}).get(feature_id)
+    no blocking difference. None for a feature that builds no screen. A check that could not run (T167)
+    is a stop for the owner, not a difference a revise round can fix."""
+    builds = screens_built(repo, feature_id)
     if not builds:
         return None
-    result = Path(".sdd") / "review" / feature_id / DESIGN_CHECK
+    result = design_check_path(feature_id)
     if not (Path(repo) / result).is_file():
         return f"the design check has not run for {feature_id}, which builds screens {', '.join(builds)}"
     headings = [line.strip() for line in (Path(repo) / result).read_text().splitlines()
-                if line.startswith("## Blocking differences")]
+                if line.startswith(BLOCKING_DIFFERENCES.strip())]
+    if headings and headings[-1].startswith(COULD_NOT_RUN):
+        return f"the design check could not run for {feature_id}: {result.as_posix()} says why"
     if not headings or headings[-1] != NO_BLOCKING_DIFFERENCES:
         return f"the design check found blocking differences: {result.as_posix()}"
     return None
+
+
+def screens_built(repo: Path, feature_id: str) -> dict:
+    """The screens design/screens.yaml says the feature builds, each with its sample screen's file; empty
+    for a feature that builds none."""
+    screens_file = Path(repo) / SCREENS
+    screens = (yaml.safe_load(screens_file.read_text()) or {}) if screens_file.is_file() else {}
+    files = screens.get("screens") or {}
+    return {screen: files.get(screen) for screen in (screens.get("features") or {}).get(feature_id) or []}
+
+
+def design_check_path(feature_id: str) -> Path:
+    """Where the design check's result sits, beside the pr gate's review pack, from the repository's root."""
+    return Path(".sdd") / "review" / feature_id / DESIGN_CHECK
+
+
+def checked_commit(repo: Path, feature_id: str) -> str | None:
+    """The commit the feature's last design check looked at (T167), or None if it has none."""
+    path = Path(repo) / design_check_path(feature_id)
+    lines = path.read_text().splitlines() if path.is_file() else []
+    return next((line.removeprefix(COMMIT_CHECKED).strip() for line in lines if line.startswith(COMMIT_CHECKED)), None)
 
 
 def queue_suite(store, repo: Path, inputs: dict, config, feature_id: str, run_id: str, priority: int) -> str:

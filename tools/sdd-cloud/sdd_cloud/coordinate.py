@@ -88,8 +88,11 @@ class Drafted:
     key: str | None = None
 
 
-def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, environ: dict, execution: str) -> Drafted:
-    """The `sdd-coordinate` job: draft the decision for the gate run `run_id` stopped at."""
+def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, environ: dict, execution: str,
+                first=None) -> Drafted:
+    """The `sdd-coordinate` job: draft the decision for the gate run `run_id` stopped at. `first(repo, inputs)`
+    runs on the rebuilt gate before Claude is asked; a line from it means something else comes first, and
+    nothing is drafted now (phase 7, T167: the design check before a pr draft)."""
     key = draft_key(feature_id, run_id, gate)
     if store.list(key):   # an earlier attempt wrote it (spec FR-32): it stands
         return Drafted(f"{feature_id}: the {gate} gate of run {run_id} already has a draft ({key}); nothing to do")
@@ -98,6 +101,9 @@ def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, envi
         return Drafted(f"{feature_id}: run {run_id} is not at the {gate} gate in the cloud now, so no draft")
 
     repo, inputs = restore_gate(store, feature_id, run_id, work)
+    said = first(repo, inputs) if first else None
+    if said:
+        return Drafted(said)
     env = keep_only(dict(environ), mode_in(environ))   # one credential only (plan section 7.3)
     env.update(DISABLE_UPDATES="1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
     answer = ask_claude(repo, fill_prompt(feature_id, run_id, gate), env)
@@ -154,10 +160,11 @@ def fill_prompt(feature_id: str, run_id: str, gate: str) -> str:
     return text
 
 
-def ask_claude(repo: Path, prompt: str, env: dict) -> subprocess.CompletedProcess:
-    """Claude Code with read tools only: no Bash, Edit or Write, and no MCP server's tools."""
+def ask_claude(repo: Path, prompt: str, env: dict, max_turns: str = MAX_TURNS) -> subprocess.CompletedProcess:
+    """Claude Code with read tools only: no Bash, Edit or Write, and no MCP server's tools. The design
+    check (T167) passes its own `max_turns`."""
     return subprocess.run(["claude", "-p", prompt, "--tools", READ_ONLY_TOOLS, "--strict-mcp-config",
-                           "--max-turns", MAX_TURNS, "--output-format", "text"],
+                           "--max-turns", max_turns, "--output-format", "text"],
                           cwd=repo, env=env, capture_output=True, text=True)
 
 

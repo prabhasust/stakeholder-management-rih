@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud, for sdd_cloud
 
-from sdd_cloud.actions import RESOLVE_MERGE, WAVE_MERGE, driver_arguments          # noqa: E402
+from sdd_cloud.actions import DESIGN_CHECK, RESOLVE_MERGE, WAVE_MERGE, driver_arguments  # noqa: E402
 from sdd_cloud.backends import open_runner, open_store                             # noqa: E402
 from sdd_cloud.backends.base import AlreadyExists, NotFound                         # noqa: E402
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
@@ -44,6 +44,7 @@ from sdd_cloud.delegated import decide_in_cloud, hold_feature, use_owner_calenda
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
 from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gate_suite import run_task                                         # noqa: E402
+from sdd_cloud.design_check import check_design, queue_if_due                    # noqa: E402
 from sdd_cloud.github_push import PushRefused, push_wave                         # noqa: E402
 from sdd_cloud.gitops import GitError, commit_wip, create_bundle, run_git, tree_hash  # noqa: E402
 from sdd_cloud.intake import draft_from_intent, restore_for_intake                # noqa: E402
@@ -190,7 +191,12 @@ def coordinate_job() -> int:
     if os.environ.get("SDD_DECIDE") == "1":   # phase 7, T157: the gate suite it waited for has ended
         drafted = draft_to_decide(store, feature_id, run_id, gate, work)
     else:
-        drafted = write_draft(store, feature_id, run_id, gate, work, dict(os.environ), execution)
+        def design_check_first(repo: Path, inputs: dict) -> str | None:   # phase 7, T167
+            try:
+                return queue_if_due(store, repo, inputs, gate, driver_path(repo, inputs), execution)
+            except LeaseError as error:   # the owner pulled the feature meanwhile: nothing more to do
+                return f"{feature_id}: no design check queued: {error}"
+        drafted = write_draft(store, feature_id, run_id, gate, work, dict(os.environ), execution, first=design_check_first)
     print(f"sdd-cloud coordinate: {drafted.line}")
     if drafted.repo is not None:   # a draft written now; delegated mode may act on it (spec FR-50)
         driver = driver_path(drafted.repo, drafted.inputs)
@@ -265,6 +271,8 @@ def step_job() -> int:
             return wave_merge_run(store, lease, inputs, work, execution, attempt)
         if inputs["action"] == RESOLVE_MERGE:   # phase 7, D26: no driver stage; a conflict with the wave
             return resolve_merge_run(store, lease, inputs, work, execution, attempt)
+        if inputs["action"] == DESIGN_CHECK:   # phase 7, FR-98: no driver stage; the pictures against the screens
+            return design_check_run(store, lease, inputs, work, execution, attempt)
         intake = inputs["action"] == "intake"   # phase 6, FR-65: drafts from an intent, no driver stage
         wave_run = not intake and is_wave_run(inputs)
         repo = (restore_for_intake if intake else restore)(inputs, work / "inputs", work / "repo")
@@ -604,6 +612,25 @@ def resolve_merge_run(store, lease, inputs: dict, work: Path, execution: str, at
         said = f"nothing queued after the resolve-merge run: {error}"
     print(f"sdd-cloud job: {said}")
     return 0
+
+
+def design_check_run(store, lease, inputs: dict, work: Path, execution: str, attempt: int) -> int:
+    """Phase 7, T167: a design-check run (design_check.py). It writes design-check.md beside the pr gate's
+    review pack and changes no file of the feature. It ends where it started, at the pr gate, with the
+    outputs a stage leaves, so the coordinator's draft follows it."""
+    feature_id, run_id = inputs["feature"], inputs["run_id"]
+    repo = restore(inputs, work / "inputs", work / "repo")
+    env = job_environment(repo, inputs, execution)
+    deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
+    apply_repository_settings(repo, env)
+    driver = driver_path(repo, inputs)
+    print(f"sdd-cloud job: {feature_id} run {run_id}, attempt {attempt}: design-check")
+    publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
+    at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    print(f"sdd-cloud job: {check_design(repo, inputs, env, stage_log(repo, feature_id), execution, at)}")
+    outcome = classify(stage_status(repo, env, driver, feature_id), "", [])   # the driver still says awaiting pr
+    finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, False)
+    return outcome.exit_code()
 
 
 def log_text(log: Path, last_line: str) -> str:
