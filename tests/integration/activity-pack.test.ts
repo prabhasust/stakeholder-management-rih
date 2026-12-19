@@ -178,7 +178,7 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     expect(canonicalJson(createActivityItems())).toBe(canonicalJson(first));
     // F-035 took 2.27.0; F-034, merged after it, took 2.29.0, and F-015, merged after F-034, took 2.30.0 (pack-version.ts).
     // F-022, merged after F-015, took 2.31.0. F-045 (T035) takes 2.32.0: it adds feed items 720003, 720004, 730004 and 740004.
-    expect(PACK_VERSION).toBe("2.32.0");
+    expect(PACK_VERSION).toBe("2.33.0");
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
     for (const item of first) expect(canonicalJson(seeded.get(item.itemId)?.mockSeedForm), item.itemId).toBe(canonicalJson(item.mockSeedForm));
@@ -208,7 +208,7 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     // Drops the fields a version bump or a new seed row must change; everything else has to be equal.
     // F-022 (pack 2.31.0, T086) adds its own issues (rows 60001 and up), which the register key lists where they link to a
     // person or organisation. They are dropped from both sides, so every earlier entry still has to be equal.
-    // F-045 (pack 2.32.0, T035) does the same with its issues 80001 to 80004 (F045_ROW_ID): the register key lists two of them on person 3003.
+    // F-045 (pack 2.33.0, T035) does the same with its issues 80001 to 80004 (F045_ROW_ID): the register key lists two of them on person 3003.
     const isF022Row = (inner: unknown): boolean => {
       const id = String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner);
       return F022_ROW_ID.test(id) || F045_ROW_ID.test(id);

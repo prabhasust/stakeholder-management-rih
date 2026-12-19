@@ -26,6 +26,6 @@ Ruling: run `npm run lint` again. If it passes, carry on. If it fails again with
 4. **T113 (Spectral) and the secret scan** are a person's. Record them as `not run` and leave T113 unticked.
 5. **H7, the size of the 113 tasks:** decided by the coordinator under DLG-001. F-045 is built as one feature of 113 tasks, as approved at G4. Record this under "Base facts" in place of the ASSUMPTION.
 6. **Full `npm test`:** do not run it in this round (WVR-E2E-01). The coordinator runs the gate suite at the pr gate. T108 records the full suite as "not run (coordinator gate suite at G5)".
-7. **Pack numbering:** F-045 holds packVersion 2.32.0, GEN-035 and GEN-009-R25 on its branch. Other features hold the same numbers on theirs. Do not renumber; the second branch to merge renumbers at merge-step. The record-store rule ids RS-45 to RS-50 may collide in the same way, and that is handled the same way.
+7. **Pack numbering:** F-045 holds packVersion 2.32.0, GEN-035 and GEN-009-R25 on its branch. Other features hold the same numbers on theirs. Do not renumber; the second branch to merge renumbers at merge-step. The record-store rule ids RS-47 to RS-52 may collide in the same way, and that is handled the same way.
 
 Test values: no credential-like values anywhere. Use obvious fakes such as "test-token-not-a-secret".

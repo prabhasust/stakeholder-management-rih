@@ -48,7 +48,7 @@ export const PARENT_COLUMN: Record<string, string> = {
   srih_follows: "srih_record",
   srih_mentions: "srih_record",
   srih_notedmarks: "srih_record",
-  // F-045 (RS-49): a receipt takes its watch item's scope and level.
+  // F-045 (RS-51): a receipt takes its watch item's scope and level.
   srih_watchreceipts: "srih_watchitem@odata.bind",
 };
 
@@ -321,7 +321,7 @@ function checkSuggestionUnchanged(row: StoredRow, body: ColumnValues): Reply | u
 
 function applyScopeRule(context: OperationContext, entitySet: string, body: ColumnValues): RuleOutcome {
   const rule = scopeRuleOf(entitySet);
-  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("pair-stricter") ? (entitySet.startsWith("srih_watch") ? "RS-49" : "RS-43") : rule.startsWith("suggestion-stricter") ? "RS-31" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
+  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("pair-stricter") ? (entitySet.startsWith("srih_watch") ? "RS-51" : "RS-43") : rule.startsWith("suggestion-stricter") ? "RS-31" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
   if (rule === "no-parent") {
     for (const column of ["srih_scope", "srih_sensitivity"]) {
       if (body[column] === undefined) return { refusal: ruleRefusal(ruleId, column, "A value is required when the record is created."), body };

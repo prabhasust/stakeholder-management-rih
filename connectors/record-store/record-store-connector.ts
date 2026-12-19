@@ -871,7 +871,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     });
   }
 
-  // ----- F-045 CR-F045-02 / RS-45 to RS-47: the policy watch read's three operations -----
+  // ----- F-045 CR-F045-02 / RS-47 to RS-49: the policy watch read's three operations -----
 
   /**
    * Runs one watch operation: refused `not_allowed` before a request is built unless the context was made by
@@ -883,7 +883,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     return this.runChecked(operation, context, refusal, () => work({ identity: context.identity, userToken: context.policyWatchToken, requestContext: context.requestContext }));
   }
 
-  /** The one stored row of a watch table that has these key terms, or nothing. The store allows no other list filter (RS-45). */
+  /** The one stored row of a watch table that has these key terms, or nothing. The store allows no other list filter (RS-47). */
   private async findWatchRow(sender: CallContext, table: "watch-item" | "watch-read-position", terms: string[], fields: readonly string[]): Promise<Json | undefined> {
     const page = await this.readPage(sender, table, { $select: selectOf(table, fields), $filter: terms.join(" and ") }, "odata.maxpagesize=2");
     return page.entries[0];
@@ -933,7 +933,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         await this.write(sender, "watch-item", id, { method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("watch-item")}(${id})`, headers: { "If-None-Match": "*" }, body }, body);
         return { id, created: true };
       } catch (error) {
-        // A second writer stored the same source item between our read and our create (RS-47, 412): read again and update it.
+        // A second writer stored the same source item between our read and our create (RS-49, 412): read again and update it.
         if (!(isConnectorFailure(error) && error.category === "conflict")) throw error;
         const raced = await this.findWatchRow(sender, "watch-item", keyTerms, ["sourceId", "sourceItemId"]);
         const racedId = raced === undefined ? undefined : (fromRow("watch-item", raced) as { id?: string }).id;
@@ -951,7 +951,7 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
       const existingId = existing === undefined ? undefined : (fromRow("watch-read-position", existing) as { id?: string }).id;
       const entitySet = entitySetOf("watch-read-position");
       if (typeof existingId === "string") {
-        // A success clears the failure category of the attempt before it. Scope and sensitivity are fixed at create (RS-46).
+        // A success clears the failure category of the attempt before it. Scope and sensitivity are fixed at create (RS-48).
         const changes = pickDefined({ ...fields, ...(position.lastOutcome === "succeeded" ? { lastFailureCategory: "" } : {}) }, READ_POSITION_CHANGEABLE_FIELDS);
         const body = toWriteBody("watch-read-position", this.approvedFields("watch-read-position", changes));
         await this.write(sender, "watch-read-position", existingId, { method: "PATCH", path: `${DATA_API_PATH}/${entitySet}(${existingId})`, headers: { "If-Match": "*" }, body }, body);
@@ -1307,7 +1307,7 @@ function directoryFieldsOf(person: InternalPersonFields): RecordFields {
 const READ_POSITION_FIELDS = [
   "sourceId", "feed", "since", "seenAtSince", "lastSuccessAt", "lastAttemptAt", "lastOutcome", "lastFailureCategory", "scope", "sensitivity",
 ] as const;
-/** The columns of a read position an update may carry: the key, scope and sensitivity are fixed at create (RS-46). */
+/** The columns of a read position an update may carry: the key, scope and sensitivity are fixed at create (RS-48). */
 const READ_POSITION_CHANGEABLE_FIELDS = ["since", "seenAtSince", "lastSuccessAt", "lastAttemptAt", "lastOutcome", "lastFailureCategory"] as const;
 const WATCH_ITEM_FIELDS: ReadonlySet<string> = new Set([...WATCH_ITEM_CHANGEABLE_FIELDS, "sourceId", "sourceItemId", "scope", "sensitivity", "responsiblePerson"]);
 

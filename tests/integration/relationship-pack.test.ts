@@ -270,7 +270,7 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     // F-022 (pack 2.31.0, T086) adds its own issues (rows 60001 and up), listed where they link; dropped the same way.
     const isF022Row = (inner: unknown): boolean =>
       F022_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
-    // F-045 (pack 2.32.0, T035) adds its own issues (rows 80001 to 80004), listed where they link to person 3003; dropped the same way.
+    // F-045 (pack 2.33.0, T035) adds its own issues (rows 80001 to 80004), listed where they link to person 3003; dropped the same way.
     const isF045Row = (inner: unknown): boolean =>
       F045_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
     // F-022's own interactions also change four derived values of the interaction key's earlier cases (see withoutF022InteractionEffects).

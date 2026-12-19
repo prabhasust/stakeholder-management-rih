@@ -1,6 +1,6 @@
 // F-045 T046 (FR-001, FR-016, FR-017; policy-watch-ports.md sections 1 and 3): what the policy watch read job reads and writes through in a
 // simulated start. CON-15 reads the started feeds mock (or, on a tick, the engine's own run of it, by the credential the tick carries),
-// CON-08 is the records mock as the watch read's own identity (its fixed persona token, RS-45 to RS-47), and the five settings are read from
+// CON-08 is the records mock as the watch read's own identity (its fixed persona token, RS-47 to RS-49), and the five settings are read from
 // the settings rows of the pack's records seed, as the commitment reminder check's are (start-background-simulated.ts). It lives in
 // scripts/, not services/, because it builds connectors against the started mocks; the background service imports neither.
 // ASSUMPTION: the seed read stands for the stored settings, because no service identity may list the settings table through CON-08 (the

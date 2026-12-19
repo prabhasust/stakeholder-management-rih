@@ -292,7 +292,7 @@ function judgeWrite(context: OperationContext, entitySet: string, id: string, bo
   // RS-28a: a user token never writes the AI Suggestion log, whatever the role or the record.
   const logRefusal = refuseUserWriteOfLog(context.store, entitySet, id);
   if (logRefusal) return logRefusal;
-  // RS-46, RS-48, RS-49 (F-045): a user's write to a watch table, and the columns the store sets from the caller.
+  // RS-48, RS-50, RS-51 (F-045): a user's write to a watch table, and the columns the store sets from the caller.
   const existing = isCreate ? undefined : findVisibleRow(context, entitySet, id);
   const watch = judgeWatchWrite(context, entitySet, existing, body, isCreate);
   if (watch.refusal) return watch.refusal;

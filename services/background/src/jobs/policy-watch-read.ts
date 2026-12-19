@@ -2,7 +2,7 @@
 // public feeds (CON-15) from where it last stopped and stores one watch item for each policy item and consultation (CON-08, as its
 // own listed identity). It is the only thing in the hub that writes a watch item.
 //   - It never calls CON-16 and never reads a person, organisation, issue, link, decision or receipt: its store port offers no such
-//     operation, and the records mock refuses it (RS-45).
+//     operation, and the records mock refuses it (RS-47).
 //   - It has no access-log writer and writes no hub record other than watch items and its own read position (DEC-F045-21).
 //   - The read position moves only after every item is stored, so a failed read is read again from the same place; the store keeps one
 //     row for each (source, source item), so the repeat stores each item once (NFR-INT-03).

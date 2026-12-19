@@ -199,7 +199,7 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     // F-033 merged after F-020 and took 2.24.0; F-035 merged after F-033 and took 2.27.0; F-034 merged after F-035 and took
     // 2.29.0, so F-015, merged next, takes 2.30.0, and F-022 takes 2.31.0 (pack-version.ts). F-045 (T035) takes 2.32.0: it adds
     // the policy items 720003 and 720004, the consultation 730004 and the submission 740004, so the pack moves one minor version.
-    expect(PACK_VERSION).toBe("2.32.0");
+    expect(PACK_VERSION).toBe("2.33.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
     }

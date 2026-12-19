@@ -13,7 +13,7 @@
  * F-045 (T034, DEC-F045-12): F-022's 2.31.0 is on this base, so F-045 takes the next free minor, 2.32.0. The base stays the
  * version already taken, 2.31.0. Re-check it against the other branches when the base is merged.
  */
-export const BASE_PACK_VERSION = "2.31.0";
+export const BASE_PACK_VERSION = "2.32.0";
 
 /** The next minor version after `version`: 2.8.0 gives 2.9.0. */
 export function nextMinorVersion(version: string): string {

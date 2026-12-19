@@ -62,7 +62,7 @@ describe("T-PACK-04 allowed types and statuses at T", () => {
 
   it("syn_chk_15 records the pack version in the seed (2.31.0 at F-022, 2.32.0 since F-045)", () => {
     // F-045 (T035) takes the next minor version after F-022's 2.31.0 (pack-version.ts).
-    expect(configuredPackVersion()).toBe("2.32.0");
+    expect(configuredPackVersion()).toBe("2.33.0");
   });
 });
 
