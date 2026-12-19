@@ -52,3 +52,13 @@ No `tasks.md` or `analysis.md` exists yet, so nothing downstream needs rework. F
 - New `docs/adr/ADR-008-optional-text-check-on-setting-definition.md` (Proposed). It concerns F-034's `kinds.ts`; F-034's owner decides at G5.
 - F-022's `tests/system/f022-store-budgets.test.ts` fails on purpose (OI-F032-BUDGETS in `implementation-notes.md`); the budget is not raised.
 - F-031's `tests/integration/data-quality-earlier-keys.test.ts` and `tests/unit/messaging-seed.test.ts` (with its fixture) name F-032's own changes; no earlier check was dropped.
+
+## pr feedback 6 (19 Dec 2026), for re-approval at G5
+
+- F-048's pack: nothing of F-032 is left in it. `specs/048-local-data-pack-at/contracts/plants.schema.json` equals the base; `sys-003.json` equals the base but for the pack version. F-032's Teams records are in `data/synthetic/generated/teams-notifications.json` (Reviewer note in `implementation-notes.md`). `tests/fixtures/messaging-seed/seeds-before.json` holds the base's fingerprint for `sys-003.json` again.
+- F-032's `contracts/teams-answer-key.schema.json`: `recipient` is no longer required (the base plant has none). Plan document, re-approved at G5.
+- F-013's `apps/web/src/features/framework-proving/ProvingPage.tsx` is split: titles stay, the content is the new lazy `ProvingContent.tsx`. Cause: the first-load budget (179,913 B against 180,000 B). Behaviour is the same, but the loading fallback sits outside the page frame. F-013's owner may want to look.
+- F-018's `ProfilePage.tsx` and the shell's `UserMenu.tsx`, `Shell.tsx` load F-032's notification parts lazily; the notification session provider is gone and `App.tsx` is the base's.
+- F-043's `scripts/start-background-simulated.ts`: the daily reminder check no longer runs at start-up (anchor 24 h ahead); the per-minute notification-send job covers the start. F-016's reminder reader reads informed and consulted together. `commitment-rules/canberra-date.ts` builds its formatter inside the function.
+- Base failures left alone (no change): `document-store-calls` role-filter case, `role-lens-call-budget` nfr_001, `relationship-budgets`, `mock-boundary` T-13, `assistant-offline`, `assistant-outside-send`, and `local-start-simulation` FR-030 for `sys-016` (F-042's table row missing; Inferred).
+- `tasks.md` T039, T043 and T055 still name port 3455; the code uses 3458 (CR-F032-10). Not edited: only ticks change in `tasks.md`.

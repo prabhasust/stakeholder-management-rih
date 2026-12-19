@@ -1,17 +1,25 @@
 // F-032 T036 and T037 (FR-033 to FR-037, data-model section 8): the Teams seed (SYS-003, content types 5, 6 and 28).
 //
-// Why this is not a new pack item kind: a new `kind` would change F-048's pack contract. So the notifications are built here,
-// by script, from records the pack already holds (a commitment, a position, a risk, a person, a capture item), and the seed
-// of SYS-003 is made from them (derive-seeds.ts), the way the messaging and reports seeds are. The one pack item the seed
-// takes as it is, is the CON-04 access plant, which test-plants.ts places.
+// Why the notifications are not pack items: a new `kind` would change F-048's pack contract and every earlier feature's count of
+// the pack's items, and the seed of SYS-003 must hold exactly the items the pack routes to it and its two fixtures (the seed
+// reconciliation, tests/unit/flows-seed-reconcile.test.ts). So the two files are kept apart, as F-009 keeps its planned changes
+// beside the identity seed:
+//   - `sys-003.json` is the base's seed, byte for byte but for the pack version: the CON-04 access plant (PLANT-ACCESS-007) the pack
+//     routes there, and the generic fixtures. F-032 adds no plant and routes no item of its own (pr feedback 6, item 1).
+//   - `generated/teams-notifications.json` holds F-032's records: ten notifications built here, by script, from records the pack
+//     already holds (a commitment, a position, a risk, a person, a capture item), and F-032's own two fixtures. It has the shape of a
+//     seed of SYS-003 but is kept out of the seeds folder, whose files earlier features count.
+// The Teams mock reads both (mocks/teams/server.ts) and so does every test that reads "the Teams seed" (tests/support/teams-seed-files.ts).
 //
-// Every item is at or below `general`. A notification says only its kind in words (words.ts), so it holds no record fact.
+// Every record of F-032's file is at or below `general`. A notification says only its kind in words (words.ts), so it holds no record fact.
 import { kindWordsOf } from "../../packages/notification-rules/words";
 import type { NotificationKind } from "../../packages/notification-rules/kinds";
 import type { MockSeedItem } from "./seed-access";
 import type { PackItem } from "./types";
 
 export const TEAMS_TARGET = "SYS-003";
+/** F-032's records. Not in the seeds folder: earlier features' tests count the files there (tests/contract/pack-version-seeds.test.ts). */
+export const TEAMS_NOTIFICATIONS_FILE = "teams-notifications.json";
 export const DUPLICATE_FIXTURE_ID = "FAULT-SYS-003-DUPLICATE";
 export const MALFORMED_FIXTURE_ID = "FAULT-SYS-003-MALFORMED";
 /** The one fixed link every message carries: the recipient's own in-hub notification list (FR-011). A simulation domain. */
@@ -128,10 +136,31 @@ export function createTeamsFaultFixtures(notifications: readonly MockSeedItem[])
   return [duplicate, malformed];
 }
 
-/** F-032's own records of the SYS-003 seed: the notifications and the two fixtures. The CON-04 plant is the base's, added by derive-seeds.ts. */
-export function deriveTeamsSeedRecords(allItems: readonly PackItem[]): MockSeedItem[] {
+/** F-032's own records of the Teams seed (teams-notifications.json): the ten notifications, then the two fixtures. */
+export function deriveTeamsNotificationRecords(allItems: readonly PackItem[]): MockSeedItem[] {
   const notifications = deriveTeamsNotifications(allItems);
   return [...notifications, ...createTeamsFaultFixtures(notifications)];
+}
+
+/**
+ * The records of `sys-003.json` that F-032 depends on and does not change: the items the pack routes to SYS-003, which are the CON-04
+ * access plant (PLANT-ACCESS-007), made the way every seed makes a routed item (derive-seeds.ts). The notifications are in the other file.
+ */
+export function deriveTeamsSeedRecords(allItems: readonly PackItem[]): MockSeedItem[] {
+  return allItems.filter((item) => item.seedTargets.includes(TEAMS_TARGET)).map((item) => ({
+    itemId: item.itemId,
+    scope: item.scope,
+    sensitivity: item.sensitivity,
+    responsiblePersonId: item.plant?.plantKind === "access" ? item.responsiblePersonId ?? "MOCK-TEST-PERSONA" : "MOCK-READONLY-PERSONA",
+    permittedViewers: item.permittedViewers,
+    dateOffset: item.dateOffsetDays,
+    realInterfaceForm: item.realInterfaceForm,
+    mockSeedForm: item.mockSeedForm,
+    rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
+    simulatedMarking: true as const,
+    sentiment: item.sentiment ?? null,
+    dataClass: item.dataClass,
+  }));
 }
 
 /**

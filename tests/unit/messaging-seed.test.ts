@@ -182,6 +182,8 @@ describe("t_seed_07 nothing else changes", () => {
   // and its two fixtures. Pr feedback 5 re-recorded after the last regeneration, three files, each changed by F-032: sys-003 (the Teams
   // seed, as above) and sys-001 and sys-001-changes (F-032's renumber after F-042: generation id GEN-037 and review id GEN-009-R27).
   // sys-006, sys-008, sys-016, sys-025 and sys-026 are unchanged: they are F-031's and F-042's and F-032 did not touch them.
+  // Pr feedback 6 (item 1), the last word on sys-003: it is back as the base holds it (the fingerprint is the base's), and F-032's ten
+  // notifications and two fixtures are in data/synthetic/generated/teams-notifications.json, outside the seeds folder.
   // F-032 round 3 (merge 794d2c8b6ef) re-records five values after diffing. Changed by F-031 (pack 2.32.0, data quality step): sys-006 (the records seed, which gained
   // its PACK-DQ records), sys-008 (the reports rows worked out from it) and the volume V-UNVERIFIED-AT-T, 3 to 17. Changed by F-031 and
   // again by F-032's renumber to pack 2.34.0 (GEN-036, GEN-009-R26): sys-001 and sys-001-changes (directory rows, change list, generation ids).

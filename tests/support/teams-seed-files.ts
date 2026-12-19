@@ -50,18 +50,25 @@ export function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;
 }
 
-export const readTeamsSeed = (): TeamsSeed => readJson<TeamsSeed>("data/synthetic/seeds/sys-003.json");
-
 /**
- * The base's CON-04 access plant. It is in the SYS-003 seed exactly as the base holds it: a mock-persona, sensitive record, so it does
+ * The base's CON-04 access plant. It is in `sys-003.json` exactly as the base holds it: a mock-persona, sensitive record, so it does
  * not follow F-032's seed profile (general, seeded hub users). F-032 adds no plant of its own (pr feedback 5, item 1).
  */
 export const BASE_PLANT_ITEM_ID = "PLANT-ACCESS-007";
 
-/** The seed without the base's plant: F-032's own records, which the seed profile describes. */
+/** F-032's records beside `sys-003.json`: the ten notifications and F-032's two fixtures, which the seed profile describes. */
 export function readOwnTeamsSeed(): TeamsSeed {
-  const whole = readTeamsSeed();
-  return { ...whole, records: whole.records.filter((record) => record.itemId !== BASE_PLANT_ITEM_ID) };
+  return readJson<TeamsSeed>("data/synthetic/generated/teams-notifications.json");
+}
+
+/**
+ * What the Teams mock holds: the base plant from `sys-003.json`, then F-032's records. The base seed's own two generic fixtures
+ * share their ids with F-032's, so the mock reads F-032's and these tests do the same.
+ */
+export function readTeamsSeed(): TeamsSeed {
+  const base = readJson<TeamsSeed>("data/synthetic/seeds/sys-003.json");
+  const own = readOwnTeamsSeed();
+  return { ...base, records: [...base.records.filter((record) => record.itemId === BASE_PLANT_ITEM_ID), ...own.records] };
 }
 export const readPack = (): PackFile => readJson<PackFile>("data/synthetic/generated/pack.json");
 

@@ -61,7 +61,9 @@ describe("T-MODE-09 the test-only limit holds back extra calls and loses none", 
       await new Promise((resolve) => setTimeout(resolve, wait + 50));
       const again = await harness.connector.sendNotification({ requestId: "f032-lim-09b" }, { recipient: first, kind: "owner-changed" });
       expect(again.status).toBe("success");
-      await new Promise((resolve) => setTimeout(resolve, wait + 50));
+      // Why a whole window and not `wait` again: `wait` was what was left of the window after the first call. The send above opened a new
+      // window, so a slow run (the offline run) that makes `wait` shorter than the window would send into it. 1 a second is a 1000 ms window.
+      await new Promise((resolve) => setTimeout(resolve, 1000 + 50));
       expect((await harness.connector.sendNotification({ requestId: "f032-lim-09c" }, { recipient: second, kind: "owner-changed" })).status).toBe("success");
       expect(harness.mock.messagesOf(harness.runId, first)).toHaveLength(2);
       expect(harness.mock.messagesOf(harness.runId, second)).toHaveLength(1);

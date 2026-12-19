@@ -44,8 +44,7 @@ describe("T-KEY-01 one entry per seed item", () => {
       const entry = byItem.get(record.itemId) as KeyEntry;
       expect(entry, record.itemId).toBeDefined();
       expect(entry.backend, record.itemId).toBe("SYS-003");
-      // The base's plant record (PLANT-ACCESS-007) has no `recipient` in its seed form; its responsible person is who it is for.
-      expect(entry.recipient, record.itemId).toBe(record.mockSeedForm.recipient === undefined ? record.responsiblePersonId : record.mockSeedForm.recipient);
+      expect(entry.recipient, record.itemId).toBe(record.mockSeedForm.recipient);
       expect(entry.connectorTests.length, record.itemId).toBeGreaterThan(0);
       for (const test of entry.connectorTests) expect(test.expected.length, `${record.itemId} ${test.testId}`).toBeGreaterThan(3);
     }

@@ -9,7 +9,8 @@ export interface TeamsKeyTest { testId: string; expected: string }
 export interface TeamsKeyEntry {
   itemId: string;
   backend: "SYS-003";
-  recipient: string | null;
+  /** Absent for the base's plant record (PLANT-ACCESS-007), whose seed form names no recipient. */
+  recipient?: string | null;
   connectorTests: TeamsKeyTest[];
   plant?: { mayView: string; mayNotView: string; expected: string };
   fault?: { fault: "duplicate" | "malformed"; expectedError: "duplicate" | "bad_data" };
@@ -39,8 +40,7 @@ function plantEntry(record: MockSeedItem, plant: TeamsPlantFact): TeamsKeyEntry 
   return {
     itemId: record.itemId,
     backend: "SYS-003",
-    // The base's plant record has no recipient field in its seed form; its responsible person is who it is for.
-    recipient: (record.mockSeedForm.recipient as string | undefined) ?? record.responsiblePersonId,
+    // No `recipient`: the base's plant record has none in its seed form, and the key names no recipient the seed does not (T-KEY-01).
     connectorTests: [
       { testId: "T-MCK-09", expected: "no message holds a plant value or any record fact; the in-hub entry is the permitted viewer's only" },
     ],

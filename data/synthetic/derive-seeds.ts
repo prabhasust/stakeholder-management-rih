@@ -8,7 +8,6 @@ import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type
 import { MESSAGING_TARGET, createMessagingFaultFixtures, deriveMessagingSeedRecords } from "./messaging-seed";
 import { derivePublicSourcesRecords, isPublicSourcesTarget } from "./public-sources-seed";
 import { SAAS_TARGET, saasSeedForms, type SaasForms } from "./saas-items";
-import { TEAMS_TARGET, deriveTeamsSeedRecords } from "./teams-items";
 import { deriveWiderBackendRecords, idsToKeepOutOfCopies, isWiderBackendTarget } from "./wider-backend-forms";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
@@ -100,9 +99,6 @@ export function deriveMockSeed(
     const messages = deriveMessagingSeedRecords(targetItems);
     return { ...seed, records: [...messages, ...createMessagingFaultFixtures(messages)] };
   }
-  // F-032: the Teams seed holds the notifications built from the pack's records, the CON-04 plant and its own two fixtures.
-  // The earlier CON-04 plant (PLANT-ACCESS-007) stays in the seed as the base held it (pr feedback 4, ruling 1), made the generic way.
-  if (targetSysId === TEAMS_TARGET) return { ...seed, records: teamsSeedRecordsOf(items) };
   // The records store (SYS-006) holds table rows, so its items are turned into rows (F-005, hub-records.ts).
   // The documents store (SYS-004) holds files in folders, so its items get a place, a parent and a type (F-007).
   // The mail and calendar stores (SYS-002, SYS-021) hold one Graph-shaped copy per owner (F-017, mail-calendar-forms.ts).
@@ -189,15 +185,6 @@ function withSeededFixtureOwner(records: MockSeedItem[]): MockSeedItem[] {
   const owner = records.find((record) => record.ownerUserId !== undefined)?.ownerUserId;
   if (owner === undefined) return records;
   return records.map((record) => (record.mockSeedForm.fault === "malformed" ? { ...record, responsiblePersonId: owner, permittedViewers: [owner] } : record));
-}
-
-/**
- * The Teams seed (SYS-003): the CON-04 plant as the base holds it (PLANT-ACCESS-007, made the generic way; F-032 adds no plant,
- * pr feedback 5 item 1), then F-032's notifications and its two fixtures.
- */
-function teamsSeedRecordsOf(items: readonly PackItem[]): MockSeedItem[] {
-  const plants = itemsForTarget(TEAMS_TARGET, items).filter((item) => item.plant !== undefined);
-  return [...plants.map(deriveSeedItem), ...deriveTeamsSeedRecords(items)];
 }
 
 function deriveSeedItem(item: PackItem): MockSeedItem {
@@ -347,9 +334,6 @@ export function reconcileSeedWithPack(
   // F-027: the reports seed (SYS-008) is built from the records seed, not from routed pack items (reports-seed.ts), so it
   // is checked on its own: it names the report, holds the seven row rules and every row follows a record of the pack.
   if (seed.targetSysId === REPORTS_TARGET) return reconcileReportsSeed(pack, seed);
-  // F-032: the Teams seed is made from the pack's records by script, so it must be exactly what the derivation gives now,
-  // fixtures included (its fixtures carry no `faultFixtureId`, because the seed profile has no such field).
-  if (seed.targetSysId === TEAMS_TARGET) return canonicalJson(seed.records) === canonicalJson(teamsSeedRecordsOf(pack.items));
   const routed = itemsForTarget(seed.targetSysId, pack.items);
   const found = seed.records.filter((record) => !isFaultFixture(record));
   // F-017: a mail or calendar seed must be exactly the per-owner records its routed items give, in order.

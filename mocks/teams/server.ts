@@ -6,12 +6,13 @@
 //
 // One call goes: find the route -> check the token and its kind (TM-01) -> the request limit (TM-04) -> the run's fault ->
 // the recipient (TM-03) -> the body against the contract -> hold the message under its recipient (TM-02) -> the log -> the reply.
+import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { loadOpenApiContract } from "../../connectors/shared/openapi-contract";
 import { bearerToken, listenOnLoopback, requestIdOf, type ListeningOutlookMock } from "../outlook-mail/server";
 import { issueMockCredential } from "../shared/persona";
 import type { MockRun, MockRunManager } from "../shared/run-manager";
-import { loadMockSeed } from "../shared/seed-loader";
+import { assertSeedPackVersion, loadMockSeed, type MockSeed } from "../shared/seed-loader";
 import { isServiceKind, standingOf } from "./access-rules";
 import { describeTeamsMock, type TeamsMockDescription } from "./description";
 import { takeInMeeting } from "./engine-intake";
@@ -23,6 +24,20 @@ import { DEFAULT_REQUEST_LIMIT, RequestLimiter, type RequestLimit } from "./self
 
 const SEED_NAME = "sys-003";
 const SYSTEM_ID = "SYS-003";
+/** F-032's records, held beside the base's `sys-003.json` (data/synthetic/teams-items.ts says why). */
+const NOTIFICATIONS_PATH = "data/synthetic/generated/teams-notifications.json";
+
+/**
+ * What a run holds: the base seed's records, then F-032's. The base seed's two generic fixtures are left out, because F-032's
+ * own two fixtures have the same ids and feed the fault modes (duplicate, malformed). A file of another pack version stops the run.
+ */
+function withNotifications(base: MockSeed): MockSeed {
+  const own = JSON.parse(readFileSync(NOTIFICATIONS_PATH, "utf8")) as MockSeed;
+  if (own.marker !== "SIMULATED DATA" || !Array.isArray(own.records)) throw new Error("The Teams notification records are invalid");
+  assertSeedPackVersion(SEED_NAME, own.packVersion);
+  const baseRecords = (base.records ?? []).filter((record) => !String((record as { itemId?: unknown }).itemId).startsWith("FAULT-"));
+  return { ...base, records: [...baseRecords, ...own.records] };
+}
 const CONTRACT_PATH = "specs/032-notifications/contracts/teams-activity-graph.openapi.yaml";
 /** 3458, not 3455: F-042's warehouse mock took 3455 first, and the start command fails if two parts share a port (CR-F032-10). */
 export const DEFAULT_TEAMS_MOCK_PORT = 3458;
@@ -134,7 +149,7 @@ export function createTeamsMock(options: TeamsMockOptions): TeamsMock {
   const retryAfter = options.retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS;
   const limit = options.requestLimit ?? DEFAULT_REQUEST_LIMIT;
   const contract = loadOpenApiContract(CONTRACT_PATH);
-  manager.registerStateFactory(SEED_NAME, (seed, simulationNow) => new TeamsStore(seed, simulationNow));
+  manager.registerStateFactory(SEED_NAME, (seed, simulationNow) => new TeamsStore(withNotifications(seed), simulationNow));
   // The engine reaches every run of this mock through one registration (F-043 FR-011).
   manager.intakeRegistry.register(SYSTEM_ID, "teams.meeting", (event, context) => {
     const store = manager.getBackendState<TeamsStore>(context.runId);

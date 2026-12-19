@@ -82,7 +82,8 @@ export class TeamsStore {
       this.addMessage(recipient, record.realInterfaceForm as unknown as ActivityNotificationBody, "seed", record.date);
     } else if (itemKind === "meeting" && meeting) {
       this.addMeeting({ itemId: record.itemId, host: meeting.host, transcript: meeting.transcript, sensitivity: record.sensitivity, dataClass: record.dataClass, participants: [...record.permittedViewers], origin: "seed" });
-    } else if (itemKind === "plant") {
+    } else if (itemKind === "plant" || (itemKind === undefined && record.itemId.startsWith("PLANT-"))) {
+      // The base's access plant has no itemKind: it is the F-003 plant form (SYN section 9.6).
       this.plants.push({ itemId: record.itemId, permittedViewers: [...record.permittedViewers] });
     }
   }

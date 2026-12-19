@@ -16,11 +16,14 @@ export function canberraDateOf(instant: Date): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
-const CANBERRA_TIME_PARTS = new Intl.DateTimeFormat("en-CA", { timeZone: CANBERRA_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-
-/** The time on a Canberra clock at this instant, as "HH:MM" on a 24-hour clock (F-032: when a reminder step's time has come). */
+/**
+ * The time on a Canberra clock at this instant, as "HH:MM" on a 24-hour clock (F-032: when a reminder step's time has come).
+ * The formatter is made here, not at the top of the file: a top-level `new` cannot be dropped from the web app's first load
+ * when nothing there uses it (F-010's budget), and the background job asks for the time once a minute only.
+ */
 export function canberraTimeOf(instant: Date): string {
-  const parts = Object.fromEntries(CANBERRA_TIME_PARTS.formatToParts(instant).map((part) => [part.type, part.value]));
+  const timeParts = new Intl.DateTimeFormat("en-CA", { timeZone: CANBERRA_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const parts = Object.fromEntries(timeParts.formatToParts(instant).map((part) => [part.type, part.value]));
   return `${parts.hour}:${parts.minute}`;
 }
 

@@ -80,7 +80,11 @@ function saasJobs(saas: SimulatedSaasServices | undefined, alerts: SupportAlertS
 function reminderJobs(reminders: SimulatedBackgroundOptions["reminders"], alerts: SupportAlertSink): Job[] {
   if (!reminders) return [];
   const sources = createCommitmentReminderReader({ ...reminders, settingsStore: seededSettingsStore() });
-  const oncePerDay = { anchor: new Date().toISOString(), everyMinutes: 24 * 60 };
+  // F-032: the first run is a day after the start, not at the start. At start-up the system is busy (the first run took about 2.5
+  // seconds), so a person who started the check by hand soon after, through job control, met that run still going and got
+  // `skipped-overlap` with no counts. The notification-send job raises due reminders itself every minute (notification-reminders.ts),
+  // so nothing waits for a start-up run of this check; it still runs when job control starts it.
+  const oncePerDay = { anchor: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), everyMinutes: 24 * 60 };
   return [createCommitmentRemindersCheckJob({ sources, alerts, now: () => new Date() }, oncePerDay)];
 }
 

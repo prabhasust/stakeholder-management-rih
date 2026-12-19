@@ -67,12 +67,18 @@ export function createCommitmentReminderReader(dependencies: CommitmentReminderR
           const commitments: ReminderCommitment[] = [];
           for (const facts of inWindow) {
             factsById.set(facts.id, facts);
+            // The informed and the consulted users are asked for together: the consulted read is F-032's, and asking one after the
+            // other doubled the time of the whole check, which a manual start through job control then met still running (skipped-overlap).
+            const [informedRead, consultedRead] = await Promise.all([
+              port.readReminderInformed(context(), facts.id),
+              readConsulted ? port.readReminderConsulted(context(), facts.id) : undefined,
+            ]);
             commitments.push({
               id: facts.id, title: facts.sensitivity === "general" ? titles[facts.id] ?? null : null, dueDate: facts.dueDate, dueDateSetOn: facts.dueDateSetOn,
               // The store leaves `removal` out of a row that was never removed; the rule's "not removed" is null.
               status: facts.status, removal: facts.removal ?? null, sensitivity: facts.sensitivity, owner: facts.responsiblePerson,
-              informed: valueOf(await port.readReminderInformed(context(), facts.id)),
-              consulted: readConsulted ? valueOf(await port.readReminderConsulted(context(), facts.id)) : [], scope: facts.scope,
+              informed: valueOf(informedRead),
+              consulted: consultedRead === undefined ? [] : valueOf(consultedRead), scope: facts.scope,
             });
           }
           return commitments;
