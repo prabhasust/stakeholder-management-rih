@@ -339,7 +339,7 @@ Observed in this session. No code or test changed.
 
 ## PR feedback 1 applied (2026-12-19)
 
-Feedback: `review/pr-feedback-1.md`. Coordinator round under DLG-001. The branch stays merged with the base that holds F-031 (a9b9b816d): pack 2.33.0, GEN-036, GEN-009-R26, architecture section 33, RS-47 to RS-52, record-store contract 1.9.0. No base merge and no renumber was made.
+Feedback: `review/pr-feedback-1.md`. Coordinator round under DLG-001. The branch stays merged with the base that holds F-031 (a9b9b816d): pack 2.34.0, GEN-036, GEN-009-R26, architecture section 33, RS-47 to RS-52, record-store contract 1.9.0. No base merge and no renumber was made.
 
 ### How to read this change
 - Item 1 (budgets): `tests/integration/policy-watch/store-budgets.test.ts` now holds one `BUDGET` table. Each value is the count measured for that case alone, with the product owner's ruling quoted in a comment. The same numbers are in `plan.md` (budget row), `nfr-verification-plan.md` and `test-strategy.md`.

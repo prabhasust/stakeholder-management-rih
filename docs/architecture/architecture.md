@@ -8065,11 +8065,11 @@ B4 is removed; the backend forwards copies of the settings and choices to the ba
 its own ADR). The sync has no scope mapping, so S5 cannot mark Moved, and FR-009's mover rule is reported not met for the
 owner's decision. S1 to S3 and S6 do not change.
 
-## 33. F-045 policy and consultation watch (built in simulated mode; awaiting G5)
+## 34. F-045 policy and consultation watch (built in simulated mode; awaiting G5)
 
 **Source:** F-045 spec (G2 approved 2026-12-18, `1daa23bb656d`) and plan (`specs/045-policy-and-consultation-watch/plan.md`), ADR-F045-01 to ADR-F045-05, CR-F045-01 to CR-F045-12. **Status:** built in simulated mode, with the open items in `specs/045-policy-and-consultation-watch/implementation-notes.md`. Labels as in the plan. The no-user watch read is listed in the Catalogue (OI-F045-SVC closed); the background service registers the job only while the Catalogue lists it (fail closed), and `tests/integration/policy-watch/start-registration.test.ts` proves both cases. Section 32.7 lists where the build differs from the plan.
 
-### 33.1 Context (delta)
+### 34.1 Context (delta)
 
 ```text
  S&E Lead, Data Steward (act) | Engager, Executive, Approver (read only) | Hub Administrator (settings)
@@ -8095,7 +8095,7 @@ owner's decision. S1 to S3 and S6 do not change.
 
 Nothing is lodged at a portal (FR-011). No direct call from the browser (NFR-INT-06). No AI.
 
-### 33.2 Containers (delta)
+### 34.2 Containers (delta)
 
 | Container | Change |
 |---|---|
@@ -8106,7 +8106,7 @@ Nothing is lodged at a portal (FR-011). No direct call from the browser (NFR-INT
 | CON-15, CON-16, feeds and portal mocks | Unchanged (F-037) |
 | Scenario engine, probe | Grants passed with `tick` (CR-F045-06); three probe doors (CR-F045-11) |
 
-### 33.3 Trust boundaries and data flows
+### 34.3 Trust boundaries and data flows
 
 | Boundary | What crosses | Control |
 |---|---|---|
@@ -8119,7 +8119,7 @@ Nothing is lodged at a portal (FR-011). No direct call from the browser (NFR-INT
 
 Flows: S1 watch read; S2 open the watch list; S3 open a watch item; S4 decide a suggestion; S5 record a receipt; S6 link by hand and remove; S7 change the approved source list. One request id travels browser → BFF → connector → mock.
 
-### 33.4 Text sequences (each with its failure path)
+### 34.4 Text sequences (each with its failure path)
 
 **S1 — watch read (no user)**
 
@@ -8253,7 +8253,7 @@ An item not in allowed -> 400 field value, UI-F045-09 words, list unchanged, acc
 Not an administrator -> 403, logged ; stale If-Match -> 412
 ```
 
-### 33.5 Processing locations added by F-045
+### 34.5 Processing locations added by F-045
 
 | Component | Location | In Australia? |
 |---|---|---|
@@ -8261,11 +8261,11 @@ Not an administrator -> 403, logged ; stale If-Match -> 412
 | Five tables | records mock now; client Dataverse later (SYS-006) | Yes |
 | Real public sources | not in scope (OI-F045-SRC); refused unless recorded Australia | Not recorded |
 
-### 33.6 Rollback (F-045)
+### 34.6 Rollback (F-045)
 
 Revert the F-045 merge. This removes the doors, screens, job, watch persona and rules, five tables, settings definitions, navigation item, probe doors, generator extension and scenario, and the additive CR changes, and restores the previous pack version and seeds in the same revert. No tenant, store or cloud resource is changed. A partial rollback is not supported: seeds and code move together.
 
-### 33.7 Where the build differs from the plan (T107)
+### 34.7 Where the build differs from the plan (T107)
 
 | Plan said | The build | Where |
 |---|---|---|
@@ -8277,7 +8277,7 @@ Revert the F-045 merge. This removes the doors, screens, job, watch persona and 
 | The list makes at most 10 store requests | 14 for a lead (one is the read position for the list's health line); the budget cases fail and are the T058 CONFLICT, which needs a person's ruling | `implementation-notes.md` |
 | One diagnostic category set for the BFF | A failed receipt check writes `{diagnostic: receipt_check_failed, requestId, failureKind}` through the doors' own sink, because the access diagnostics have a closed list of five categories | `services/bff/src/policy-watch/receipt-reader.ts` |
 
-### 33.8 Sources
+### 34.8 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|

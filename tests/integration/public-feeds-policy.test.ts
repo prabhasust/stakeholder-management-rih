@@ -11,7 +11,7 @@ const OPEN_CONSULTATION = "PACK-ITEM-730001";
 const CLOSED_CONSULTATION = "PACK-ITEM-730002";
 const POLICY_ITEM_AT_MINUS_60 = "PACK-ITEM-720001";
 const POLICY_ITEM_AT_MINUS_20 = "PACK-ITEM-720002";
-// F-045 (pack 2.33.0, T035) adds three items to the policy read: the consultation 730004 (published -30, closes +7) and the policy
+// F-045 (pack 2.34.0, T035) adds three items to the policy read: the consultation 730004 (published -30, closes +7) and the policy
 // items 720003 (-10) and 720004 (-6). F-037's answer key does not list them; F-045's own key does (policy-watch-answer-key.json).
 const F045_CONSULTATION_AT_MINUS_30 = "PACK-ITEM-730004";
 const F045_POLICY_ITEM_AT_MINUS_10 = "PACK-ITEM-720003";
