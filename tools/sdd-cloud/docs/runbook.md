@@ -11,6 +11,7 @@ How to set up, run, repair and remove sdd-cloud (tasks T057; spec NFR-15). Each 
 - **Section 5:** its release step was tried on 18 Dec 2026, and correctly refused because the run was still going.
 - **Read, not followed:** sections 2, 4 and 7. Following them would change the live setup. The owner read them on 18 Dec 2026, which closed T057 as the owner changed it that day. Section 4 is followed in T134, under the sample repository's own prefix.
 - **Section 9 (phase 6, written 19 Dec 2026, T132):** not followed yet. The owner follows it in T134, on the sample repository. Its steps are the ones `tests/test_phase6_end_to_end.py` (T133) takes with the folder bucket and the stand-in Claude.
+- **Section 10 (phase 7, started 19 Dec 2026):** 10.1, the GitHub App and branch rules, is written (T148) and not followed yet. The rest comes with T172.
 
 ## Before any procedure
 
@@ -533,3 +534,53 @@ Then, when it has finished, `sdd-cloud pull R-W<n>` and `sdd-cloud land R-W<n>`.
 3. run `sdd-cloud sync-base`.
 
 The feature stays merged in the driver's state; the driver's own `reset` does not undo a merge.
+
+## 10. Two approvals per wave (phase 7)
+
+**Not built yet (19 Dec 2026).** Section 10.1 is the set up the owner does first (tasks T148). The rest of this section comes with the commands, in T172.
+
+### 10.1 Before you start: the GitHub App and the branch rules
+
+**When:** once per repository, before you turn `coordination.wave_approvals` on. The cloud pushes `sdd/*` branches and opens each wave's pull request as a GitHub App, never as you (spec FR-89, Q26: A; plan D23; ADR-SDDC-19). Branch rules stop the app on the base and `main`.
+
+**Make the app (in GitHub, as the repository's owner):**
+1. Open your account's **Settings → Developer settings → GitHub Apps → New GitHub App**. For a repository in an organisation, use the organisation's settings instead.
+2. Fill in:
+   - **GitHub App name:** any free name; it is shown as the author of the cloud's pushes;
+   - **Homepage URL:** the repository's own page;
+   - **Webhook:** untick **Active**. The app receives nothing.
+3. Under **Repository permissions**, set only these two:
+   - **Contents:** Read and write;
+   - **Pull requests:** Read and write.
+
+   Leave everything else as **No access**. Metadata stays read-only, as GitHub requires.
+4. Under **Where can this GitHub App be installed?**, choose **Only on this account**, then **Create GitHub App**.
+5. On the app's page:
+   - note the **App ID**;
+   - under **Private keys**, choose **Generate a private key**. Your browser downloads a `.pem` file.
+6. Choose **Install App**, then your account, then **Only select repositories**, and pick this repository.
+7. The page you land on ends in `/installations/` and a number. Note that number: it is the installation ID.
+
+**Store the key and the two numbers:**
+1. Store the key as a new version of the app's secret. The command reads the newest key in your Downloads folder, and the secret's name from Terraform (T165 adds it):
+   ```
+   gcloud secrets versions add "$(terraform -chdir=/Users/karansai/code/srih-sdd-cloud/tools/sdd-cloud/terraform output -raw github_app_key_secret)" --data-file="$(ls -t ~/Downloads/*.private-key.pem | head -1)"
+   ```
+2. Move the downloaded `.pem` file to the Trash. The secret is now the only copy, and GitHub can make a new key at any time.
+3. In `sdd-cloud.yaml`, under `github`, set `app_id` and `installation_id` to the two numbers. Neither is a secret. Commit the change.
+
+**Add the branch rules (in GitHub, in the repository):**
+1. Open **Settings → Rules → Rulesets → New ruleset → New branch ruleset**.
+2. **Ruleset name:** `base and main: people only`. **Enforcement status:** Active.
+3. **Bypass list:** add the **Repository admin** role, so your own `wave land` can still push. Do not add the app.
+4. **Target branches:**
+   - add **Include default branch**;
+   - add the base branch by name, with **Include by pattern**.
+5. **Branch rules:** tick **Restrict updates**, **Restrict deletions** and **Block force pushes**. Then choose **Create**.
+
+**Check:**
+- The ruleset lists both branches, and its bypass list holds only Repository admin.
+- The app's page shows the two permissions, and it is installed on this repository only.
+- `gcloud secrets versions list` on the app's secret shows one enabled version.
+
+**Undo, in words:** uninstall the app from the repository and delete it in Developer settings. Disable the secret's versions. Delete the ruleset. The cloud then cannot push: each push it tries is refused, with the reason in `sdd-cloud status` (T164).
