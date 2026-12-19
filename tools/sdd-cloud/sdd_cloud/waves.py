@@ -93,6 +93,20 @@ def read_wave_and_generation(store, wave: str) -> tuple[dict, int] | None:
     return json.loads(data), generation
 
 
+def record_wave_approval(store, wave: str, kind: str, approval: dict) -> dict:
+    """Phase 7, T169, T170: add the owner's `start` or `end` approval to the wave's latest.json, which
+    save_wave_base keeps from then on. A wave merge that saves at the same moment makes it read again."""
+    for _ in range(3):
+        record, generation = read_wave_and_generation(store, wave)
+        record["approvals"] = {**(record.get("approvals") or {}), kind: approval}
+        try:
+            store.replace(wave_latest_key(wave), json.dumps(record, indent=2).encode(), generation)
+            return record
+        except GenerationMismatch:
+            continue
+    raise GenerationMismatch(f"{wave_latest_key(wave)} kept changing; the {kind} approval was not recorded")
+
+
 def started_waves(store) -> list[str]:
     """Every wave with a base in the bucket, in order."""
     return sorted(key.split("/")[1] for key in store.list("waves/") if key.endswith("/latest.json"))

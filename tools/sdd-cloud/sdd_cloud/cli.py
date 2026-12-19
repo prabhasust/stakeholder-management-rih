@@ -620,7 +620,8 @@ def main(argv: list[str]) -> int:
     returns 1."""
     args = command_line().parse_args(argv)
     name = " ".join(filter(None, [args.command, getattr(args, "image_command", None),
-                                  getattr(args, "lease_command", None), getattr(args, "pictures_command", None)]))
+                                  getattr(args, "lease_command", None), getattr(args, "pictures_command", None),
+                                  getattr(args, "wave_command", None)]))
     repo = Path(run_git(Path.cwd(), "rev-parse", "--show-toplevel"))
     try:
         report = dispatch(args, repo, load_config(repo / "sdd-cloud.yaml"))
@@ -685,6 +686,9 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return sync_base(repo, config, store)
     if args.command == "land":   # a person only: ask() says no without a terminal
         return land(repo, args.run_id, config, store, driver, ask)
+    if args.command == "wave":   # phase 7, P19: the owner's two acts per wave; ask() says no without a terminal
+        from sdd_cloud.wave_acts import approve_start   # here, as wave_acts uses this module's pull
+        return approve_start(repo, args.wave, args.message, config, store, driver, ask, intake_id=args.intake)
     if args.command == "gate-suite" and args.report is not None:
         return show_report(repo, args.feature_id, args.report or None, store)
     if args.command == "gate-suite":
@@ -816,6 +820,15 @@ def command_line() -> argparse.ArgumentParser:
     check.add_argument("feature_id")
     check.add_argument("--script", action="append", dest="scripts", metavar="NAME",
                        help="run only this package.json script (repeatable); default: every test:e2e:shots-* script")
+    wave = commands.add_parser("wave", help="the owner's two approvals of a wave (phase 7)").add_subparsers(
+        dest="wave_command", required=True)
+    start = wave.add_parser("approve-start", help="approve a wave's start: for the first, bring the intake's drafts "
+                            "into place, record G0, adopt the constitution; name the wave in DLG-001, commit, push "
+                            "after asking, and make sdd/W<n>")
+    start.add_argument("wave", metavar="W<n>")
+    start.add_argument("-m", "--message", required=True, help="your words for the approval, kept in the commit and the audit trail")
+    start.add_argument("--intake", metavar="I-<id>", help="the intake to bring in, when more than one waits or it is "
+                       "already on this laptop")
     image = commands.add_parser("image", help="the job image").add_subparsers(dest="image_command", required=True)
     build = image.add_parser("build", help="build the image in Cloud Build, set its digest in owner.tfvars and "
                                            "run terraform plan; you apply")
