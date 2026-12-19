@@ -1,6 +1,6 @@
 # Phase 7: input files in many formats, two approvals per wave, and design inputs for screens
 
-**Approved (G2).** The owner approved this spec in this session's chat on 19 Dec 2026: "Approve with proposals". The approval also answers Q22 to Q28 with the PROPOSAL in each (section 7). Its requirements are now in `spec.md` (SC-15 to SC-19, US-14, FR-78 to FR-98, Q22 to Q28), and the plan is `plan.md` section 20, for the owner's G3. Nothing is built.
+**Approved (G2).** The owner approved this spec in this session's chat on 19 Dec 2026: "Approve with proposals". The approval also answers Q22 to Q28 with the PROPOSAL in each (section 7). Its requirements are now in `spec.md` (SC-15 to SC-19, US-14, FR-78 to FR-98, Q22 to Q28), and the plan is `plan.md` section 20, which the owner approved the same day (G3): "Approve the plan". The tasks are T145 to T174 in `tasks.md`. Nothing is built.
 - Part B still needs rule changes that only the owner can make (section 5). The code is built switched off and refuses to run until those changes are in the base.
 - Tasks go into `tasks.md` only after the plan's OK (G3).
 

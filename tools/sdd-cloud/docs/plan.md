@@ -813,13 +813,13 @@ With Q15's option B, phase 6 adds no service and no region. Option A, reading Gi
 
 ## 20. Phase 7: input files in many formats, two approvals per wave, design inputs for screens (for G3)
 
-**Ready for review (G3).** The owner approved phase 7's spec on 19 Dec 2026 (G2): "Approve with proposals". That approval also answers Q22 to Q28 with their proposals.
+**Approved (G3).** The owner approved phase 7's spec on 19 Dec 2026 (G2): "Approve with proposals". That approval also answers Q22 to Q28 with their proposals. The owner approved this plan the same day (G3): "Approve the plan".
 
 - **The requirements** are spec SC-15 to SC-19, US-14 and FR-78 to FR-98. The detail is in `phase7-waves-and-rich-inputs.md`.
-- **The decisions:** D20 to D27, all PROPOSAL.
-- **One decision changes an earlier answer of the owner's:** D27 moves the laptop pictures check (Q13: "At each pr gate") to the wave's end approval. A G3 approval of this plan covers D27; say if you want Q13 kept instead.
+- **The decisions:** D20 to D27 stand as proposed. ADR-SDDC-18 (D20) and ADR-SDDC-19 (D23) are written with their packages, P12 and P17.
+- **D27 changes an earlier answer of the owner's,** and is approved with the plan: when wave approvals are on, the laptop pictures check runs in `wave land` instead of at each pr gate (Q13 in `spec.md` notes it).
 - **Part B's code is built switched off.** It refuses to run until the owner's rule changes (P11) are in the base.
-- **The tasks** follow after G3. Nothing is built.
+- **The tasks** are T145 to T174 in `tasks.md`, for the owner's G4. Nothing is built.
 
 ### 20.1 The flow
 
