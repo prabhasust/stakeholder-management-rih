@@ -38,7 +38,7 @@ from sdd_cloud.backends.base import AlreadyExists, NotFound                     
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
                                        trust_repository)
 from sdd_cloud.config import DEFAULT_SLOTS                                         # noqa: E402
-from sdd_cloud.coordinate import write_draft                                       # noqa: E402
+from sdd_cloud.coordinate import draft_to_decide, write_draft                      # noqa: E402
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
 from sdd_cloud.delegated import decide_in_cloud, use_owner_calendar               # noqa: E402
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
@@ -155,13 +155,18 @@ def gate_suite_job() -> int:
 def coordinate_job() -> int:
     """The `sdd-coordinate` job, which the dispatcher starts for a gate waiting in the cloud (spec
     FR-49). It writes a draft; in delegated mode it may then approve the gate (delegated.py, FR-50).
+    With SDD_DECIDE=1 (phase 7, T157) it decides on the draft already written, once the gate suite
+    the decision waited for has ended.
     A fault of the job itself exits 1, for Cloud Run's one retry; that retry keeps any draft the
     first attempt wrote, and leaves the decision to the owner."""
     run_id, feature_id, gate = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"], os.environ["SDD_GATE"]
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
     store = open_job_store()
-    drafted = write_draft(store, feature_id, run_id, gate, work, dict(os.environ), execution)
+    if os.environ.get("SDD_DECIDE") == "1":   # phase 7, T157: the gate suite it waited for has ended
+        drafted = draft_to_decide(store, feature_id, run_id, gate, work)
+    else:
+        drafted = write_draft(store, feature_id, run_id, gate, work, dict(os.environ), execution)
     print(f"sdd-cloud coordinate: {drafted.line}")
     if drafted.repo is not None:   # a draft written now; delegated mode may act on it (spec FR-50)
         driver = driver_path(drafted.repo, drafted.inputs)

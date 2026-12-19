@@ -114,6 +114,20 @@ def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, envi
     return Drafted(f"{feature_id}: drafted {decision} for the {gate} gate: {key}", repo, inputs, decision, key)
 
 
+def draft_to_decide(store, feature_id: str, run_id: str, gate: str, work: Path) -> Drafted:
+    """Phase 7, T157: the draft already written for this gate, on the gate rebuilt again, so the delegated step
+    can decide on it once the gate suite it waited for has ended. Claude Code is not asked again."""
+    key = draft_key(feature_id, run_id, gate)
+    lease = read_lease(store, feature_id)
+    if not store.list(key):
+        return Drafted(f"{feature_id}: the {gate} gate of run {run_id} has no draft to decide on")
+    if lease is None or lease.data["run_id"] != run_id or waiting_gate(store, lease.data) != gate:
+        return Drafted(f"{feature_id}: run {run_id} is not at the {gate} gate in the cloud now, so no decision")
+    repo, inputs = restore_gate(store, feature_id, run_id, work)
+    decision = draft_decision(store.read(key)[0].decode())
+    return Drafted(f"{feature_id}: deciding the {gate} gate on its draft {key}", repo, inputs, decision, key)
+
+
 def restore_gate(store, feature_id: str, run_id: str, work: Path) -> tuple[Path, dict]:
     """The repository as `pull` would leave it on the laptop: the base branch, the feature's worktree
     on the branch the stage left, and the driver state with the gate's review pack."""

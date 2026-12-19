@@ -2,6 +2,9 @@
 FR-83; plan D24; tasks T156). Later tasks add to it: the end pack (T159, T162), the wave merge (T160)
 and the approval commands (T169 to T171).
 
+T157 adds the pr gate's two extra conditions under wave approvals (FR-87): the design check, and
+the gate suite on the feature's head (pr_gate_check).
+
 Under wave approvals, each wave is built on its own branch, sdd/W<n>, which the owner's start
 approval makes from the base. The bucket keeps that branch's newest commit, with the driver state
 that goes with it, as it keeps the repository's base (ADR-SDDC-17):
@@ -16,13 +19,25 @@ copies for the owner to follow (D24).
 from __future__ import annotations
 
 import dataclasses
+import datetime as dt
 import json
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
+from sdd_cloud.dispatch import enqueue_suite
+from sdd_cloud.gate_suite import suite_for_head, suite_report, upload_suite
 from sdd_cloud.gitops import create_bundle, run_git
-from sdd_cloud.layout import wave_bundle_key, wave_latest_key, wave_state_key
+from sdd_cloud.layout import feature_branch, suite_wait_key, wave_bundle_key, wave_latest_key, wave_state_key
 from sdd_cloud.state_of_record import pack_driver_state, unpack_driver_state
+
+# The design reference the start approval commits into the base (D25), and the design check's
+# result for one feature, which T167's light step writes beside the driver's review packs.
+SCREENS = "design/screens.yaml"
+DESIGN_CHECK = "design-check.md"
+NO_BLOCKING_DIFFERENCES = "## Blocking differences: none"
 
 
 def wave_branch(wave: str) -> str:
@@ -94,3 +109,76 @@ def wave_line(record: dict) -> str:
     return (f"wave {record['wave']}: {record['branch']} at {record['commit'][:12]}, saved {record['saved_at']}; "
             f"start: {'approved ' + start['at'] if start else 'not recorded'}; "
             f"end: {'approved ' + end['at'] if end else 'waiting'}")
+
+
+# The pr gate under wave approvals (T157, FR-87) ------------------------------------------------------
+
+@dataclass
+class PrCheck:
+    """What the pr gate's extra conditions say: wait (the gate suite is queued or running), refuse, or
+    neither, when the decision goes on."""
+    waiting: str | None = None
+    refusal: str | None = None
+
+
+def pr_gate_check(store, repo: Path, inputs: dict, config, feature_id: str, run_id: str, gate: str,
+                  priority: int) -> PrCheck:
+    """FR-87: a pr approval in the cloud also needs the design check passed (for a feature that builds
+    screens) and the gate suite passed on the feature's head. With no suite for the head yet, one is
+    uploaded and queued, and the decision waits for it. `repo` is the gate as restore_gate rebuilt it."""
+    design = design_check_refusal(repo, feature_id)
+    if design:
+        return PrCheck(refusal=design)
+    if not config.gate_suite:
+        return PrCheck(refusal="sdd-cloud.yaml has no gate_suite settings, so the gate suite cannot run")
+    head = run_git(Path(repo), "rev-parse", feature_branch(feature_id))
+    suite_id = suite_for_head(store, feature_id, head)
+    if suite_id is None:
+        suite_id = queue_suite(store, repo, inputs, config, feature_id, run_id, priority)
+        wait_for(store, feature_id, run_id, gate, suite_id, head)
+        return PrCheck(waiting=f"the gate suite {suite_id} is queued for {head[:12]}; the decision follows when it ends")
+    verdict = suite_report(store, suite_id)["verdict"]
+    if verdict == "running":
+        wait_for(store, feature_id, run_id, gate, suite_id, head)   # a suite the laptop started is waited for too
+        return PrCheck(waiting=f"the gate suite {suite_id} is still running on {head[:12]}")
+    if verdict != "passed":
+        return PrCheck(refusal=f"the gate suite {suite_id} {verdict} on {head[:12]}: "
+                               f"sdd-cloud gate-suite {feature_id} --report {suite_id}")
+    return PrCheck()
+
+
+def design_check_refusal(repo: Path, feature_id: str) -> str | None:
+    """FR-87, FR-97: for a feature design/screens.yaml names, the design check must have run and found
+    no blocking difference. None for a feature that builds no screen."""
+    screens_file = Path(repo) / SCREENS
+    screens = (yaml.safe_load(screens_file.read_text()) or {}) if screens_file.is_file() else {}
+    builds = (screens.get("features") or {}).get(feature_id)
+    if not builds:
+        return None
+    result = Path(".sdd") / "review" / feature_id / DESIGN_CHECK
+    if not (Path(repo) / result).is_file():
+        return f"the design check has not run for {feature_id}, which builds screens {', '.join(builds)}"
+    headings = [line.strip() for line in (Path(repo) / result).read_text().splitlines()
+                if line.startswith("## Blocking differences")]
+    if not headings or headings[-1] != NO_BLOCKING_DIFFERENCES:
+        return f"the design check found blocking differences: {result.as_posix()}"
+    return None
+
+
+def queue_suite(store, repo: Path, inputs: dict, config, feature_id: str, run_id: str, priority: int) -> str:
+    """Upload the gate suite for the feature's head, measured from the branch it left (the wave's), and
+    queue it for the dispatcher. Returns the suite id."""
+    suite_config = dataclasses.replace(config, base_branch=inputs["base_branch"])
+    suite_id, _ = upload_suite(Path(repo), feature_id, feature_branch(feature_id), suite_config, store)
+    enqueue_suite(store, feature_id, run_id, suite_id, priority, now_text())
+    return suite_id
+
+
+def wait_for(store, feature_id: str, run_id: str, gate: str, suite_id: str, head: str) -> None:
+    """Record the suite the decision waits for: the dispatcher queues the decision again once it ends."""
+    store.put_bytes(suite_wait_key(feature_id, run_id, gate),
+                    json.dumps({"suite": suite_id, "head": head, "at": now_text()}).encode())
+
+
+def now_text() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")

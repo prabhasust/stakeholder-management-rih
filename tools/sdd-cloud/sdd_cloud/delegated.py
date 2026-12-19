@@ -8,7 +8,9 @@ base commit says `coordination: {mode: delegated}`, this module:
    not expired, by the owner's calendar (the same rule the driver and `decide` use);
 2. checks that the cloud may take it: the draft is an approval, the gate is spec, plan, tasks or
    convergence, the review pack lists no blocking checks, the change touches no human-owned file
-   and amends no constitution, and the owner has not put the feature on hold;
+   and amends no constitution, and the owner has not put the feature on hold. Under wave approvals
+   (phase 7, FR-87), pr too, once the design check and the gate suite on the feature's head have
+   passed; while the suite is queued or running, the decision waits (waves.pr_gate_check);
 3. approves through the driver, `sdd approve F-NNN <gate> --by claude-coordinator`, in the gate
    the job rebuilt;
 4. queues the next stage from there: new inputs, the lease moved `held` -> `queued` on the new run
@@ -34,7 +36,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from sdd_cloud.actions import ActionRefused, choose_action, row_for
-from sdd_cloud.agent_context import COORDINATOR, delegation_refusal, delegation_text, load_sdd_governed
+from sdd_cloud.agent_context import COORDINATOR, delegation_refusal, delegation_text, feature_waves, load_sdd_governed
 from sdd_cloud.backends.base import AlreadyExists
 from sdd_cloud.cli import CliRefusal, driver_status, new_run_id, upload_run_inputs
 from sdd_cloud.config import ConfigError, load_config
@@ -47,11 +49,16 @@ from sdd_cloud.lease import LeaseError, move_lease, read_lease
 from sdd_cloud.lease_commands import on_hold
 from sdd_cloud.redact import credential_values, redact_text
 from sdd_cloud.state_archive import FeatureState
+from sdd_cloud.waves import pr_gate_check
 
 # The gates the cloud may approve. Never constitution (DLG-001 does not delegate amendments),
 # never pr (the laptop's pictures check comes first, NFR-14, and G5 is a person's code review),
 # never replan (it does not run in the cloud).
 CLOUD_GATES = ("spec", "plan", "tasks", "convergence")
+# Phase 7, FR-87: under wave approvals, also pr, after the design check and the gate suite (T157); the
+# owner's end approval of the wave is the person's review, and the pictures check runs at `wave land`
+# (D27). T159 adds replan.
+WAVE_GATES = ("pr",)
 # DLG-001's dates are the owner's. The job's clock is UTC, up to 11 hours behind Sydney.
 OWNER_TIMEZONE = "Australia/Sydney"
 # The driver's review pack says this when nothing blocks (tools/sdd.py build_pack).
@@ -59,14 +66,15 @@ NO_BLOCKING_CHECKS = "## Blocking checks: none"
 
 
 def gate_refusal(gate: str, decision: str | None, review_pack: str, changed: list, protected_by,
-                 governed) -> str | None:
+                 governed, cloud_gates: tuple = CLOUD_GATES) -> str | None:
     """Why the cloud may not approve this gate, or None. `protected_by(path)` names the rule that
     makes a path human-owned, or returns None. `governed` is the driver's governance library
     (sdd_governed.py): it names the folder of approval records and the constitution draft's path,
-    so another repository's driver is followed as DLG-001's path is (T103)."""
+    so another repository's driver is followed as DLG-001's path is (T103). `cloud_gates` are the
+    gates the cloud may decide for this feature (cloud_gates_for)."""
     if decision != "approve":
         return f"the draft says {decision}"
-    if gate not in CLOUD_GATES:
+    if gate not in cloud_gates:
         return f"the {gate} gate is never decided in the cloud"
     if not review_pack:
         return "the review pack could not be read"
@@ -119,6 +127,14 @@ def wave_refusal(config, record: dict, wave: str, today: dt.date) -> str | None:
     return None
 
 
+def cloud_gates_for(config, record: dict, wave: str | None, today: dt.date) -> tuple:
+    """The gates the cloud may decide for a feature of `wave`: the wave gates too, while the guard
+    allows wave approvals for that wave (FR-84, FR-87)."""
+    if wave and wave_refusal(config, record, wave, today) is None:
+        return CLOUD_GATES + WAVE_GATES
+    return CLOUD_GATES
+
+
 def decide_in_cloud(store, drafted: Drafted, feature_id: str, run_id: str, gate: str, driver: Path,
                     execution: str) -> str:
     """Steps 1 to 5 of the module docstring, after a draft. Returns a line for the job's log."""
@@ -128,6 +144,13 @@ def decide_in_cloud(store, drafted: Drafted, feature_id: str, run_id: str, gate:
         return f"{feature_id}: draft mode, so the decision is the owner's"
     use_owner_calendar()
     reason = refusal(store, repo, inputs, config, driver, feature_id, gate, drafted.decision)
+    if reason is None and gate == "pr":   # phase 7, FR-87: the design check and the gate suite first
+        lease = read_lease(store, feature_id)
+        check = pr_gate_check(store, repo, inputs, config, feature_id, run_id, gate, lease.data["priority"])
+        if check.waiting:
+            publish(store, "decision-waiting", feature_id, run_id, execution, {"gate": gate, "reason": check.waiting})
+            return f"{feature_id}: the {gate} decision waits: {check.waiting}"
+        reason = check.refusal
     if reason is None:
         reason = approve(repo, config, driver, feature_id, gate, drafted.key, execution)
     next_run = None
@@ -173,10 +196,12 @@ def refusal(store, repo: Path, inputs: dict, config, driver: Path, feature_id: s
     """Steps 1 and 2."""
     if on_hold(store, feature_id):
         return f"the owner put {feature_id} on hold, so no next stage starts by itself"
+    wave = feature_waves(Path(repo) / config.manifest).get(feature_id)
+    cloud_gates = cloud_gates_for(config, delegation_record(repo, driver), wave, owner_today())
     return (delegation_refusal(repo, driver, feature_id, gate, COORDINATOR, manifest=Path(repo) / config.manifest)
             or gate_refusal(gate, decision, review_pack(repo, feature_id, gate),
                             changed_files(repo, inputs, feature_id), protected_rule(repo),
-                            load_sdd_governed(driver)))
+                            load_sdd_governed(driver), cloud_gates))
 
 
 def review_pack(repo: Path, feature_id: str, gate: str) -> str:

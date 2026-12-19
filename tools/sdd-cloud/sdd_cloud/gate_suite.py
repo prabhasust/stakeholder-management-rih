@@ -36,7 +36,7 @@ from pathlib import Path
 from sdd_cloud.credentials import keep_only
 from sdd_cloud.gitops import GitError, create_bundle, run_git
 from sdd_cloud.layout import feature_branch, gate_suite_folder, gate_suite_task_folder
-from sdd_cloud.nightly import read_json
+from sdd_cloud.coordinate import read_json   # not nightly's copy: nightly imports dispatch, which imports this
 from sdd_cloud.redact import credential_values, redact_text, scan_commits, scan_config
 from sdd_cloud.repositories import prefix_overrides
 
@@ -119,6 +119,24 @@ def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, 
     """Send the head of `branch` for `feature_id` and start one execution. A train car (FR-63) passes its own branch
     and `train` ({train, car, features}), which the request and the report carry. Returns (the suite id, what it
     did and the next command)."""
+    suite_id, request = upload_suite(repo, feature_id, branch, config, store, train)
+    settings, specs, balance = config.gate_suite, request["specs"], request["balance"]
+    head, merge_base = request["head"], request["merge_base"]
+    execution = runner.run(SUITE_JOB, {"SDD_GATE_SUITE": suite_id, **prefix_overrides(store)})   # phase 6, SC-11
+    return suite_id, "\n".join([
+        f"gate suite {suite_id} started for {feature_id}: {branch} at {head[:12]}, merge base {merge_base[:12]} "
+        f"on {config.base_branch}.",
+        f"It runs {settings['shards']} shards of the unit and integration suite, then gitleaks and {len(specs)} browser "
+        f"specs ({', '.join(specs)}), as execution {execution.rsplit('/', 1)[-1]}.",
+        split_text(settings, balance),
+        f"Next, in about 20 minutes: sdd-cloud gate-suite {feature_id} --report {suite_id}",
+    ])
+
+
+def upload_suite(repo: Path, feature_id: str, branch: str, config, store, train: dict | None = None) -> tuple[str, dict]:
+    """Upload the head of `branch` and the request that names it, for one suite of `feature_id`. Something else
+    starts it: send_suite on the laptop, or the dispatcher for a wave's pr gate (phase 7, T157). Returns (the suite
+    id, the request)."""
     settings = config.gate_suite
     extra = extra_branch_heads(Path(repo), settings.get("extra_branches", []))
     head = run_git(Path(repo), "rev-parse", "--verify", "-q", f"refs/heads/{branch}")
@@ -140,15 +158,16 @@ def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, 
     if train:
         request["train"] = train
     store.put_bytes(f"{folder}/request.json", json.dumps(request, indent=2).encode())
-    execution = runner.run(SUITE_JOB, {"SDD_GATE_SUITE": suite_id, **prefix_overrides(store)})   # phase 6, SC-11
-    return suite_id, "\n".join([
-        f"gate suite {suite_id} started for {feature_id}: {branch} at {head[:12]}, merge base {merge_base[:12]} "
-        f"on {config.base_branch}.",
-        f"It runs {settings['shards']} shards of the unit and integration suite, then gitleaks and {len(specs)} browser "
-        f"specs ({', '.join(specs)}), as execution {execution.rsplit('/', 1)[-1]}.",
-        split_text(settings, balance),
-        f"Next, in about 20 minutes: sdd-cloud gate-suite {feature_id} --report {suite_id}",
-    ])
+    return suite_id, request
+
+
+def suite_for_head(store, feature_id: str, head: str) -> str | None:
+    """The newest suite of `feature_id` sent for the commit `head`, or None (phase 7, T157)."""
+    suites = sorted({key.split("/")[1] for key in store.list(f"gate-suite/{feature_id}-") if key.endswith("/request.json")})
+    for suite_id in reversed(suites):   # newest first: suite ids start with the time
+        if (read_json(store, f"{gate_suite_folder(suite_id)}/request.json") or {}).get("head") == head:
+            return suite_id
+    return None
 
 
 def earlier_times(repo: Path) -> tuple[dict, list]:

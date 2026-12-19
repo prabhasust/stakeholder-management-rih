@@ -105,6 +105,18 @@ def draft_request_key(feature_id: str, run_id: str, gate: str) -> str:
     return f"{drafts_prefix(feature_id)}{run_id}-{gate}.requested.json"
 
 
+def suite_wait_key(feature_id: str, run_id: str, gate: str) -> str:
+    """Phase 7, T157: the gate suite a pr decision waits for, written when the coordinator queues it.
+    It sits beside the draft, not with the decisions: `pull` copies every decision object into the
+    owner's decision log."""
+    return f"{drafts_prefix(feature_id)}{run_id}-{gate}.suite.json"
+
+
+def decide_request_key(feature_id: str, run_id: str, gate: str) -> str:
+    """Written once when the dispatcher queues that decision again, after the suite ends."""
+    return f"{drafts_prefix(feature_id)}{run_id}-{gate}.decide-requested.json"
+
+
 def decisions_prefix(feature_id: str) -> str:
     """The coordinator job's delegated decisions for one feature (spec FR-50)."""
     return f"features/{feature_id}/decisions/"
