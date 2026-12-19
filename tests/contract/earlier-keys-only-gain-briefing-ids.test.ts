@@ -10,6 +10,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { f031RowIds, withoutF031Rows } from "../support/f031-earlier-keys";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -166,8 +167,11 @@ describe("DEC-F031-PACK-01: an earlier key gains only F-030's ids and the counts
 
   for (const key of keys) {
     it(`${key.file} differs from the base only by F-030's ids and counts`, () => {
-      const base = JSON.parse(gunzipSync(readFileSync(`${FOLDER}/${key.file}.gz`)).toString("utf8")) as Json;
-      const now = JSON.parse(readFileSync(key.now, "utf8")) as Json;
+      const f031Rows = f031RowIds();
+      const base = withoutF031Rows(JSON.parse(gunzipSync(readFileSync(`${FOLDER}/${key.file}.gz`)).toString("utf8")), f031Rows) as Json;
+      // Option (b): F-031's rows are set aside, as the data-quality guard does, so only F-030's additions are judged here.
+      // Both sides lose the same rows, so a base copy that already holds one cannot fail; every other row, F-030's included, is still compared.
+      const now = withoutF031Rows(JSON.parse(readFileSync(key.now, "utf8")), f031Rows) as Json;
       // The list key states its own page size; every other key has none and takes the default (it holds no paged rows).
       const pageSize = isObject(now) && typeof now.pageSize === "number" ? now.pageSize : undefined;
       expect(disallowedDifferences(base, now, "", pageSize).slice(0, 20)).toEqual([]);

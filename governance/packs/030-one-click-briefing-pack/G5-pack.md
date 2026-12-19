@@ -199,6 +199,16 @@ Updated after `specs/030-one-click-briefing-pack/review/pr-feedback-2.md`. **Sti
 - `test-results/`: the seven deleted tracked files were restored to their committed state in this job (written from `git show HEAD:<path>`); no run output is added.
 - Real-store control for the new AI rows: T-HAND-03, run by the tester.
 
+## 3a. Round 12 (pr-feedback-11)
+
+Needs input. Item 1 is only partly done; item 2 was not done.
+
+- **Item 1, guard fix (Observed):** option (b), F-031 rows set aside. `tests/contract/earlier-keys-only-gain-briefing-ids.test.ts` now passes both the base copy and the regenerated key through `withoutF031Rows(…, f031RowIds())`. F-030's briefing-row check and every other rule are unchanged, and `tests/fixtures/base-keys/` is not re-taken. Run alone it gives **34 of 40 pass** (was 27); the feedback asked for 40.
+- **Still failing (Observed, re-run in this job):** access, access-change, framework, reports, sys-008 and writing-audit. With F-031's rows set aside the lengths match, but earlier rows have different values (for example `actionOutcomes[5363]`). That is a change to an earlier row's value, not an added row. Passing it needs either re-taking the base copies (the feedback says not to) or weakening the guard (the feedback says not to). Inferred, not proved: the base copies predate F-022 rule changes that came with the base merge. **A person decides:** re-take those six fixtures, or rule on the changed values.
+- **Item 2, commits (not done):** the implement guardrails say do not commit, so nothing is committed. The working tree holds the guard fix, the round 12 entry in `implementation-notes.md` and `review/pr-feedback-11.md`. `test-results/` is already clean (no modified tracked files) and the other test files named in the feedback are not modified in the tree, so there was nothing to drop or split. A person or the coordinator commits.
+- **Unticked tasks, each with its reason:** T001 (needs build, test, validate, reconcile and probe on the base; the full suite is the coordinator's gate suite). T036 (`npm run probe` prints `result=incomplete`; gitleaks not run). T040 (needs the full `npm test`, `npm run test:e2e`, `validate`, `reconcile` and `probe`). T039 is ticked, on browser specs only (Inferred; the quickstart UI scenarios were not walked by hand). No task was ticked this round.
+- **Checks this job:** lint ✔ (`npm run lint`); the guard file alone ✘ (34/40). Build, typecheck, scan, the full `npm test` and `--changed` not run. G3 is STALE for the plan documents the tasks told the implementer to update, and G4 for `tasks.md` ticks; both are re-approved at the code gate.
+
 ## 4. Sources used
 
 | Path | Version | Hash |
