@@ -157,6 +157,11 @@ def repository_config(repo: Path):
         return None
 
 
+def owner_today() -> dt.date:
+    """Today by the owner's calendar, which DLG-001's dates use."""
+    return dt.datetime.now(ZoneInfo(OWNER_TIMEZONE)).date()
+
+
 def use_owner_calendar() -> None:
     """So `date.today()`, in the driver's DLG-001 rule and in the driver itself, is the owner's day."""
     os.environ["TZ"] = OWNER_TIMEZONE

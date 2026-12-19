@@ -144,6 +144,24 @@ def feature_branch(feature_id: str) -> str:
     return f"sdd/{feature_id}"
 
 
+# Phase 7, FR-83, D24: a wave's own base, kept as the repository's base is (waves.py).
+def wave_folder(wave: str) -> str:
+    return f"waves/{wave}"
+
+
+def wave_latest_key(wave: str) -> str:
+    """Names the wave's newest commit, its bundle and its driver state; written last."""
+    return f"{wave_folder(wave)}/latest.json"
+
+
+def wave_bundle_key(wave: str, commit: str) -> str:
+    return f"{wave_folder(wave)}/base/{commit}.bundle"
+
+
+def wave_state_key(wave: str, commit: str) -> str:
+    return f"{wave_folder(wave)}/state/{commit}.tar.gz"
+
+
 def local_lease_copy(root: Path, feature_id: str) -> Path:
     """The laptop's copy of the lease. The driver reads it to show the feature as `cloud` (adapter A3)."""
     return Path(root) / ".sdd" / "cloud" / "leases" / f"{feature_id}.json"

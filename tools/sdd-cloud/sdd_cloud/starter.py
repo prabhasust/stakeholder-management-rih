@@ -12,7 +12,9 @@ One pass of the starter:
    ready features of `auto_start.waves` that DLG-001 names, by feature or by wave (Q18), while
    places are free: no more features in the cloud than `max_running`, and no more queued or
    running than the slots (Q21: no other cap). A replanning run follows the owner's own `land`,
-   so DLG-001 is not asked (ASSUMPTION; plan section 19.1);
+   so DLG-001 is not asked (ASSUMPTION; plan section 19.1). With wave approvals on (phase 7,
+   T156), a wave's features start instead from the wave's own base, once the owner's start
+   approval has put it in the bucket, and only while the guard allows (start_wave_features);
 5. writes what it started, and why it started nothing else, for `sdd-cloud status` (FR-72).
 
 Each start does what `sdd-cloud run` does on the laptop: the run's inputs from the rebuilt
@@ -39,7 +41,7 @@ from sdd_cloud.agent_context import COORDINATOR, delegation_text, load_sdd_gover
 from sdd_cloud.backends.base import AlreadyExists, GenerationMismatch, NotFound
 from sdd_cloud.cli import new_run_id, upload_run_inputs
 from sdd_cloud.cloud_status import SnapshotStale, rebuild_base, status_rows
-from sdd_cloud.delegated import repository_config
+from sdd_cloud.delegated import owner_today, repository_config, wave_refusal
 from sdd_cloud.dispatch import enqueue
 from sdd_cloud.gitops import run_git
 from sdd_cloud.layout import STARTER_LOCK_KEY, STARTER_REPORT_KEY
@@ -47,6 +49,7 @@ from sdd_cloud.lease import LeaseExists, create_lease
 from sdd_cloud.lease_commands import on_hold
 from sdd_cloud.monitoring import all_leases
 from sdd_cloud.state_archive import FeatureState
+from sdd_cloud.waves import config_for_wave, read_wave, rebuild_wave_base
 
 # Who started the run, in its lease and inputs: the owner's `auto_start` setting, not a person.
 STARTED_BY = "auto-start"
@@ -127,7 +130,10 @@ def start_with_lock(store, work: Path, config, driver: Path | None) -> StartRepo
     if not any(row["id"] == CONSTITUTION_ID for row in rows):
         return start_constitution(store, repo, config, driver, places)
     replanned = start_replanning(store, repo, config, rows, places)   # before features (plan section 19.1)
-    features = start_features(store, repo, config, driver, rows, places)
+    if config.coordination.get("wave_approvals"):
+        features = start_wave_features(store, repo, config, driver, rows, places, work)
+    else:
+        features = start_features(store, repo, config, driver, rows, places)
     return StartReport(replanned.started + features.started, replanned.not_started + features.not_started)
 
 
@@ -177,6 +183,43 @@ def start_features(store, repo: Path, config, driver: Path, rows: list[dict], pl
         reason = refusal(store, row, config, record, names_nothing)
         try_start(store, repo, config, row["id"], lambda: choose_action(row, config), reason, places, report)
     return report
+
+
+def start_wave_features(store, repo: Path, config, driver: Path, rows: list[dict], places: Places,
+                        work: Path) -> StartReport:
+    """Phase 7, FR-83, FR-84: with wave approvals on, a wave's features start from the wave's own
+    base. The owner's start approval puts that base in the bucket, so it, not `auto_start.waves`,
+    says which waves run (ASSUMPTION, T156). A wave's readiness comes from its own driver state,
+    as its features are built and merged there. A wave with no base, or one the guard refuses
+    (delegated.wave_refusal), starts nothing, and the report says why."""
+    report = StartReport()
+    record, names_nothing = delegation(repo, driver)
+    waiting = [row for row in rows if row["status"] == "ready" and not row["id"].startswith(REPLAN_PREFIX)]
+    for wave in sorted({row["wave"] for row in waiting}):
+        reason = wave_start_refusal(store, config, record, names_nothing, wave)
+        if reason:
+            report.not_started += [f"{row['id']}: not started: {reason}" for row in waiting if row["wave"] == wave]
+            continue
+        wave_work = Path(work) / "waves" / wave
+        wave_repo = rebuild_wave_base(store, wave_work, wave)
+        wave_config = config_for_wave(config, wave)
+        for row in status_rows(store, wave_repo, wave_config, wave_work, driver):
+            if row["wave"] != wave or row["status"] != "ready" or row["id"].startswith(REPLAN_PREFIX):
+                continue
+            held = f"it is on hold (allow it with: sdd-cloud release {row['id']})." if on_hold(store, row["id"]) else None
+            try_start(store, wave_repo, wave_config, row["id"], lambda: choose_action(row, wave_config), held, places,
+                      report)
+    return report
+
+
+def wave_start_refusal(store, config, record: dict, names_nothing: str | None, wave: str) -> str | None:
+    """Why no feature of `wave` starts now, or None: no start approval yet, then the guard."""
+    if read_wave(store, wave) is None:
+        return f"its wave {wave} has no start approval yet (the owner runs: sdd-cloud wave approve-start {wave})."
+    if names_nothing:
+        return names_nothing
+    reason = wave_refusal(config, record, wave, owner_today())
+    return f"{reason}." if reason else None
 
 
 def try_start(store, repo: Path, config, run_for: str, choose, reason: str | None, places: Places,
