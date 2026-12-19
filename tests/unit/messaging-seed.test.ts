@@ -161,6 +161,10 @@ describe("t_seed_07 nothing else changes", () => {
   // Pr feedback 5 ruling 5: the sys-006, sys-008 and sys-009 fingerprints were re-recorded again, because F-022 gave its own
   // INT-L interactions different attendees (message-library-plan.json) so no earlier person's priority moves; only F-022's rows moved.
   // and sys-001 and sys-001-changes differ in the pack version and the generation and review ids (GEN-034 and GEN-009-R24).
+  // F-032 (pack 2.32.0) re-records three after diffing: sys-001 and sys-001-changes differ in the pack version and the generation and
+  // review ids (GEN-035 and its review record), and sys-003 holds the ten notification setting rows F-032 added (data-model section 5).
+  // No volume moved. The sys-003 fingerprint was re-recorded once more after diffing: its two fault fixtures (duplicate and
+  // malformed) each gained a faultFixtureId in their mock seed form, and nothing else in the file moved.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

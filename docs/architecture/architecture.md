@@ -7848,11 +7848,13 @@ the reverse) is not supported: the parity test ties them.
 | `specs/022-issues-positions-and-message/plan.md` | plan stage | see G3 pack |
 | `specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 
-## 32. F-032 notifications (proposal, plan stage)
+## 32. F-032 notifications (built in simulated mode; read against the code at T116; awaiting G5)
 
 **Source**: `specs/032-notifications/plan.md`, ADR-F032-01 to ADR-F032-05, CR-F032-01 to CR-F032-09, contracts
-`teams-activity-graph.openapi.yaml`, `notifications-bff.openapi.yaml`, `teams-ports.md`. **Status**: Proposal for G3;
-**blocked** until OI-F032-SVC-TEAMS is closed in the catalogue. This section replaces, for F-032, the forward notes in
+`teams-activity-graph.openapi.yaml`, `notifications-bff.openapi.yaml`, `teams-ports.md`. **Status**: built and run in simulated
+mode only; sandbox is a person's (`connectors/teams/SANDBOX-HANDOFF.md`). The catalogue lines OI-F032-SVC-TEAMS and
+OI-F032-SVC-OUTBOX are closed and the consulted users are in the reminder read (OI-F032-CONSULTED closed). Where this section
+and the code differ, the code is right: the differences found at T116 are listed in 32.8. This section replaces, for F-032, the forward notes in
 §15 ("F-032 (later; reads escalation-event rows)"), §19 ("Teams and mail") and §31: F-032 reads no event row and sends
 no mail (Ruling 1, ADR-F032-04).
 
@@ -8066,3 +8068,17 @@ drops the two tables; nothing refers to them.
 | `specs/032-notifications/plan.md` | plan stage | see G3 pack |
 | `specs/032-notifications/contracts/notifications-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 | `specs/032-notifications/contracts/teams-activity-graph.openapi.yaml` | 1.0.0 | see G3 pack |
+
+### 32.8 Differences found when this section was read against the code (T116)
+
+Components, the five trust boundaries (B1 to B5) and the eight sequences with their failure paths stand as written. Three
+points are worded differently in the code:
+
+1. **Where position rows are raised.** S1 names `api/position-write-doors.ts`; the rows for submit, approve and return are built by
+   `notifications/position-events.ts` and written from `api/position-version-doors.ts` (the door that changes a version's state).
+   `api/register-owner-doors.ts` (owner change) and `api/risk-escalation-doors.ts` (escalation) are as written.
+2. **The reminder step is its own file.** S2's raise runs from `jobs/notification-reminders.ts`, called by `jobs/notification-send.ts`
+   on each of its 60-second runs; the step reads the clock the start-up gives it (a test sets one).
+3. **"Canberra" in S2 and 32.3 item 2 means the hub's configured time zone.** The hub has one zone today, F-021's
+   (`packages/commitment-rules/canberra-date.ts`); no separate time-zone setting exists, so `notification.reminderTimes` is read in
+   that zone. Spec A-02 and `data-model.md` now say "the hub's configured time zone".

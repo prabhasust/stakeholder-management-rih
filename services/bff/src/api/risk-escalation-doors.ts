@@ -6,7 +6,8 @@ import { withChangeLogged } from "../access/access-logging-steps";
 import { factsOf, storeTableOf } from "../access/record-facts";
 import { accessOfNamedUser } from "../register/owners";
 import type { RegisterReader } from "../register/register-reads";
-import { clearWrites, escalateWrites, mayChangeEscalation, type EscalationLevel } from "../risks/escalation";
+import { escalationNotificationWrites } from "../notifications/escalation-rows";
+import { clearWrites, escalateWrites, eventIdOf, mayChangeEscalation, type EscalationLevel } from "../risks/escalation";
 import { recipientsOf, type Recipients } from "../risks/escalation-recipients";
 import { matchingRisks } from "../risks/risk-lists";
 import { matrixInUse } from "../risks/risk-reference";
@@ -65,7 +66,9 @@ export async function escalateRiskDoor(services: RiskDoorServices, call: RiskDoo
     if (row.escalated === true && row.escalatedTo === level) return resultAfter(services, call, id, false, NOBODY_NEW);
     const told = await toldAbout(reader, groupsOfNamedUser, level, stored);
     const act = { by: (await reader.user()).hubUserId, on: clock(services).toISOString() };
-    return await writeEscalation(reader, call.route.operation, id, escalateWrites(row, level, act, told))
+    // F-032: one notification row for each recipient of the event, in the same change set as the flag, its history and the event.
+    const notifications = await escalationNotificationWrites(reader, row, eventIdOf(row), told.recipients, act);
+    return await writeEscalation(reader, call.route.operation, id, escalateWrites(row, level, act, told, notifications))
       ?? resultAfter(services, call, id, true, told);
   }, ownerOrApprover(call));
 }

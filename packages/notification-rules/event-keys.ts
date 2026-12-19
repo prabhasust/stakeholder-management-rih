@@ -27,8 +27,12 @@ export function escalationEventKey(escalationEventId: string): string {
   return `escalation:${part(escalationEventId)}`;
 }
 
-export function ownerChangeEventKey(stakeholderId: string, stakeholderVersionAfter: number): string {
-  return `owner-change:${part(stakeholderId)}:${part(stakeholderVersionAfter)}`;
+/**
+ * `stakeholderVersion` is the stakeholder's version the change is made on (the If-Match the user sent): a second change must be made on a later
+ * version, so it is a new event, and a repeat of the same send is the same event. It is text because the store's versions are opaque.
+ */
+export function ownerChangeEventKey(stakeholderId: string, stakeholderVersion: number | string): string {
+  return `owner-change:${part(stakeholderId)}:${part(stakeholderVersion)}`;
 }
 
 /** UUID version 5 (RFC 4122 section 4.3): SHA-1 of the namespace bytes then the name, with version and variant bits set. */

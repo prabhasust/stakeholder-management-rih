@@ -16,6 +16,14 @@ export function canberraDateOf(instant: Date): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+const CANBERRA_TIME_PARTS = new Intl.DateTimeFormat("en-CA", { timeZone: CANBERRA_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** The time on a Canberra clock at this instant, as "HH:MM" on a 24-hour clock (F-032: when a reminder step's time has come). */
+export function canberraTimeOf(instant: Date): string {
+  const parts = Object.fromEntries(CANBERRA_TIME_PARTS.formatToParts(instant).map((part) => [part.type, part.value]));
+  return `${parts.hour}:${parts.minute}`;
+}
+
 /** A "YYYY-MM-DD" date moved by whole days. Worked out in UTC so no clock or zone is involved. */
 export function addDaysTo(date: string, days: number): string {
   const moved = new Date(`${date}T00:00:00Z`);

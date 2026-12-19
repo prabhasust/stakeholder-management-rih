@@ -29,7 +29,7 @@ record" (FR-042). It holds references only, no record content (D12).
 | Column | Type | Class | Rule |
 |---|---|---|---|
 | `id` | uuid | general | UUID v5 of `eventKey` + `:` + `recipient` (namespace `NOTIFICATION_NAMESPACE`). Alternate key: a second create is refused, which is the in-hub once-only rule (FR-008) |
-| `eventKey` | text ≤ 200 | general | §4. Never holds a title, name or date other than a Canberra day |
+| `eventKey` | text ≤ 200 | general | §4. Never holds a title, name or date other than a calendar day in the hub's configured time zone |
 | `kind` | `NotificationKind` | general | |
 | `recordTable` | `commitment`, `position`, `risk`, `person`, `organisation` | general | |
 | `record` | uuid | general | The record's id. Not a lookup column, so the row never widens what the record shows |
@@ -86,7 +86,7 @@ Never: title, description, comment, return comment, name, email, due date, ratin
 
 | Kind | `eventKey` | Raised by | Recipients | Not notified when |
 |---|---|---|---|---|
-| `commitment-reminder` | `reminder:<commitmentId>:<canberraDay>` | the job, from `dueRemindersOn(day)` (listed SYS-006 read) | `Reminder.recipients` (owner; informed and, after CR-F032-03 and OI-F032-CONSULTED, consulted users for `overdue`) | F-021 filters by `mayOpen`; not a hub user (job) |
+| `commitment-reminder` | `reminder:<commitmentId>:<day>` (the day in the hub's configured time zone) | the job, from `dueRemindersOn(day)` (listed SYS-006 read) | `Reminder.recipients` (owner; informed and, after CR-F032-03 and OI-F032-CONSULTED, consulted users for `overdue`) | F-021 filters by `mayOpen`; not a hub user (job) |
 | `position-submitted` | `position:<positionId>:<versionId>:submitted:<submissionNumber>` | F-022 store action, as the author | the named approver | not a hub user, may not open (counted) |
 | `position-approved` / `position-returned` | `position:<positionId>:<versionId>:<approved\|returned>:<submissionNumber>` | F-022 store action, as the approver | the version's authors and the position's `responsiblePerson`, once each | same |
 | `risk-escalated` | `escalation:<escalationEventId>` (F-023's id, reused) | F-023 change set, as the escalating user | the event row's `recipients` | F-023 already leaves out who may not open (its `notNotifiedCount`) |
@@ -117,7 +117,7 @@ The in-hub entry exists in every state (FR-042). A `risk-escalated` row held asi
 | `notification.default.<kind>` | F-034 channel values | as F-034 (FS 6.17) | F-034, reused; F-032 reads "includes Teams" only |
 | `risks.escalationContacts.<level>` | F-023 schema | none | F-023, reused |
 | `commitment.reminders` | F-021 schema | `{"offsetsDays":[-7,-1,0],"overdueEveryDays":7}` | F-021, reused |
-| `notification.reminderTimes` | `{"dueInDays":"HH:MM","dueTomorrow":"HH:MM","dueToday":"HH:MM","overdue":"HH:MM"}` Canberra time | `09:00` each (P-07) | **new** (CR-F032-07, F-034 catalogue) |
+| `notification.reminderTimes` | `{"dueInDays":"HH:MM","dueTomorrow":"HH:MM","dueToday":"HH:MM","overdue":"HH:MM"}` in the hub's configured time zone | `09:00` each (P-07) | **new** (CR-F032-07, F-034 catalogue) |
 | `notification.ringFencedScopes` | list of scope values | `["retail-facing"]` (**Proposal**, OI-F032-RESTRICTED) | **new** |
 | `notification.wording.<kind>` (camel case: `commitmentReminder`, `positionSubmitted`, `positionApproved`, `positionReturned`, `riskEscalated`, `ownerChanged`; F-034's key pattern allows no hyphen) | text of placeholders only (`{whatHappened}`, `{recordKind}`, `{date}`, `{title}`), ≤ 200 | one fixed template per kind | **new** |
 | `notification.listRetentionDays` | integer 1 to 90 | 30 (**Proposal**, P-01) | **new** |

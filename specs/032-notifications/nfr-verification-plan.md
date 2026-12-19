@@ -15,6 +15,14 @@
 | — | NFR-INT-03, NFR-AVL-11 | nothing lost or doubled | fault modes, retries, repeat runs | simulated | test log | T-CON-04 to T-CON-12, T-REM-04 | tech lead | — |
 | — | NFR-INT-09 / SIM-MCK-14 | all mocks ready within 5 minutes | one start command | simulated | start log | T-MCK-01, T-START-01 | tech lead | — |
 
+## Results (T113; the table above has no results column, so they are here) — Observed, simulated mode
+
+| NFR | Result |
+|---|---|
+| NFR-001, NFR-PERF-08 | One delivery of each of the 6 kinds, through the doors and the job (`tests/system/notifications-perf-kinds.test.ts`, 7 of 7 pass). From the row's `raisedOn` to the Teams message: every kind under 0.3 s against a limit of 300,000 ms (reminder 124 ms; owner change 200 and 202 ms; risk escalation 156 to 162 ms; the position kinds are in `evidence/notification-delivery.json`, which the test writes). The job runs every 60 s and each Teams call is bounded at 30,000 ms, so the worst case is one interval plus one call bound, inside 5 minutes. |
+| NFR-PERF-10 | The connector's own limiter holds back extra calls and loses none (T-MODE-09, `tests/integration/teams-modes.test.ts`). |
+| Load | Load runs go to the end-to-end pass under WVR-PERF-01; the 50% headroom measure against Teams' real limit is F-036's. Single deliveries on a mock are early warning, not proof (NFR-INT-11). |
+
 ## Sources used
 
 As `plan.md` "Sources used".

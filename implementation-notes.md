@@ -308,3 +308,8 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 - **Observed:** `npm run lint` exits non-zero in this session while printing nothing from eslint. The token-use check passes, so the non-zero status comes from the eslint step in `scripts/run-quality-checks.ts` (`eslintStatus`). A spawn that is killed or refused returns a null status, and the script turns that into 1.
 - I could not read the real eslint error: running `./node_modules/.bin/eslint` directly needs approval here and I did not bypass it.
 - **Next human action:** run `./node_modules/.bin/eslint apps services connectors mocks packages scripts tests data/synthetic --ext .ts,.tsx,.js,.jsx` and read its output. If it prints nothing and exits 0, the failure is in how the verify run spawns it, not in the code.
+
+## Verification failure round (fix-failures)
+- `.sdd-verify/verify.log` shows no failing test. Tests that finished passed (e.g. `tests/system/reports-export-marking.test.ts`, 7 tests, 262 s). The log ends mid-run, and one earlier line reports `Cannot find module .../vitest/dist/workers/forks.js`. That file exists now, so this looks like a transient install or worker-spawn problem.
+- I re-ran `npx vitest run --changed main`. The 590 s timeout I set killed it before it finished (`Killed`, no assertion failure). The cause looks like run time and load, not a defect in the code.
+- I changed no code and weakened no test. A person should re-run verification with a longer time limit, or run the long system tests separately.

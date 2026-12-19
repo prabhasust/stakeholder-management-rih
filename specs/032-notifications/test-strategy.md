@@ -49,7 +49,21 @@ Playwright `tests/e2e`. Faults are set with the Teams mock's fault switch (F-002
 | T-OFF-01 | NFR-003 | CI | suite passes with network blocked | needs network |
 | T-SEC-01 | FR-032 | security | `mocks/teams/` and `connectors/teams/` separate; mock absent from the deployment inventory; no product import of `mocks/` | any |
 | T-LOG-01 | FR-021, FR-042 | security | no notification text or recipient id in any log, diagnostic or run history | any |
-| T-PIC-01 | P21; FR-017 | e2e | pictures of header control and profile section at 1440×900 and 390×844, light theme, states empty, unread, all read, loading, error, risk-escalation fixed toggle; compared with `design/design-system.md`; each difference fixed or recorded | a difference not fixed or recorded |
+| T-PIC-01 | P21; FR-017 | e2e | pictures at 1440×900 and 390×844 from the system started by `npm run start:local`, in the light theme of `design/design-system.md`, in all seven states (loading, empty, unread, all read, error, capture summary shown, risk escalation fixed); compared with `design/design-system.md`; each difference fixed or recorded | a difference not fixed or recorded |
+
+## Tests a person runs in sandbox mode (T125; E05 check 7)
+
+An agent runs every test above in simulated mode only. The tests below are **run by a person** in sandbox mode (the UST tenant or a
+vendor test system), with the settings of `connectors/teams/SANDBOX-HANDOFF.md`. A simulated pass of any of them is early warning,
+never proof (NFR-INT-11).
+
+| Test | What the person runs | Why a mock cannot show it |
+|---|---|---|
+| T-CON-01 to T-CON-03, T-CON-04 to T-CON-09 | `teams-connector-send.test.ts` and `teams-connector-faults.test.ts`, unchanged, with the sandbox settings | the real Graph answers, errors and limits |
+| T-MODE-04 (parity) | one notification of each of the six kinds, results and Graph error mapping compared with the mock's | parity needs the real service |
+| T-RF-01, T-RF-06, T-MCK-09 (real access rules) | only the recipient sees the message; a guest and a non-hub user are refused | the mock applies a copy of the rules |
+| T-CON-04, T-CON-05 (Teams limits) | the real request limit and `Retry-After`, against the Proposal values (30 requests per 1,000 ms, retry after 1 s) | the mock's limit is the Proposal value |
+| OI-01, OI-03, OI-F032-RETENTION | the Teams app and Graph permission approvals, and how long Teams keeps a message | only a person can close them |
 
 ## Success criteria to tests
 

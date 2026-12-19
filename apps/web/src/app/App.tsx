@@ -16,6 +16,7 @@ import { createRegisterClient } from "../features/register/register-client";
 import { RegisterSessionProvider } from "../features/register/register-session";
 import { RelationshipSessionProvider } from "../features/relationships/relationship-session-provider";
 import { ActivitySessionProvider } from "../features/activity/activity-session-provider";
+import { NotificationsSessionProvider } from "../features/notifications/notifications-session-provider";
 import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
 import { DocumentSessionProvider } from "../features/documents/document-session-provider";
 import { MigrationSessionProvider } from "../features/migration/migration-session-provider";
@@ -119,9 +120,12 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
                         <MigrationSessionProvider signIn={riskSignIn}>
                           {/* F-035: the activity screens sign in the same way; their client is built when one of them is opened. */}
                           <ActivitySessionProvider signIn={riskSignIn}>
-                            <AdminSessionProvider client={admin}>
-                              <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
-                            </AdminSessionProvider>
+                            {/* F-032: the notifications control and the profile choices sign in the same way. */}
+                            <NotificationsSessionProvider signIn={riskSignIn}>
+                              <AdminSessionProvider client={admin}>
+                                <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                              </AdminSessionProvider>
+                            </NotificationsSessionProvider>
                           </ActivitySessionProvider>
                         </MigrationSessionProvider>
                       </DocumentSessionProvider>

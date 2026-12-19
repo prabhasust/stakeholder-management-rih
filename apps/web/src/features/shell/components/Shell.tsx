@@ -9,6 +9,8 @@ import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-cata
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { CaptureShellParts, captureProfilePage, registerCapturePages } from "../../capture/capture-registrations";
 import { useCaptureSignIn } from "../../capture/capture-sign-in";
+import { NotificationShellParts, notificationsProfilePage } from "../../notifications/notifications-registrations";
+import { useNotificationsSignIn } from "../../notifications/notifications-session-provider";
 import { registerDashboardsPage } from "../../dashboards/dashboards-registrations";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
@@ -211,7 +213,10 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const styleGuide = decision.kind === "not_found" ? styleGuideRouteOf(path, settings.environmentMode) : undefined;
   const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
   // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here for capture users.
-  const profile = captureProfilePage(path, useCaptureSignIn());
+  // F-032: a user with no capture still has the notification choices on "Your profile", so the page is answered for them too.
+  const captureSignIn = useCaptureSignIn();
+  const notificationsSignIn = useNotificationsSignIn();
+  const profile = captureProfilePage(path, captureSignIn) ?? notificationsProfilePage(path, notificationsSignIn);
   // F-024 (FR-017): a document's page is not a menu item either; its address is answered here.
   const documentView = decision.kind === "not_found" ? documentPage(path) : undefined;
   const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? documentView ?? pageFor(decision, path, home);
@@ -282,6 +287,8 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
       {paletteWanted && CommandPalette && <CommandPalette allowedKeys={session.allowedItemKeys} openAtStart />}
       {/* F-018: the session tick and the inbox count, for capture users only. */}
       <CaptureShellParts />
+      {/* F-032: the notifications control in the header, for every signed-in user. */}
+      <NotificationShellParts />
     </div>
   );
 }

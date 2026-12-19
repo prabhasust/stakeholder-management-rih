@@ -60,7 +60,8 @@ export function namedUsersOf(store: RecordStore, record: StoredRow): Set<string>
   }
   for (const event of store.rowsOf("srih_escalationevents")) {
     if (event.columns._srih_risk_value !== record.id) continue;
-    String(event.columns.srih_recipients ?? "").split(/[\s,;]+/).forEach(add);
+    // The recipients are stored as a JSON list of ids (F-023 escalateWrites), so the ids are picked out by their shape, not split on commas.
+    (String(event.columns.srih_recipients ?? "").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) ?? []).forEach(add);
   }
   return named;
 }

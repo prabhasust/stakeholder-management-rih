@@ -9,7 +9,7 @@ export {
   NOTIFICATION_NAMESPACE, escalationEventKey, notificationRowId, ownerChangeEventKey, positionEventKey, reminderEventKey, uuidV5,
   type PositionOutcome,
 } from "./event-keys";
-export { teamsDefaultIsOn, teamsIsOn } from "./channel-defaults";
+export { channelSettingKeyOf, teamsDefaultIsOn, teamsIsOn } from "./channel-defaults";
 export {
   BUILT_IN_WORDING, WORDING_MAX_LENGTH, changeWording, checkWording, wordingSettingKey,
   type WordingAuditEntry, type WordingChange, type WordingChangeRequest, type WordingCheck,

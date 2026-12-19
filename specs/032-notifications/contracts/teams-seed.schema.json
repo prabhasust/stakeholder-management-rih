@@ -78,7 +78,8 @@
                 "transcript": { "type": "string", "maxLength": 4000 }
               }
             },
-            "fault": { "enum": ["duplicate", "malformed"] }
+            "fault": { "enum": ["duplicate", "malformed"] },
+            "faultFixtureId": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Marks a fault fixture so every reader of a seed leaves it out of the ordinary records (the same key the other seeds use)" }
           }
         },
         "rebasingRuleId": { "type": "string", "minLength": 1 },

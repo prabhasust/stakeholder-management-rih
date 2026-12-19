@@ -45,6 +45,7 @@
     "test:e2e:shots-theme-v3-after": "THEME_V3_SHOTS=after playwright test --config tests/e2e/playwright.config.ts theme-v3-screenshots.spec.ts",
     "layout:compare": "tsx scripts/compare-layout.ts",
     "evidence:names": "tsx scripts/check-evidence-names.ts",
+    "test:e2e:shots-notifications": "NOTIFICATION_SHOTS=take playwright test --config tests/e2e/playwright.config.ts notifications.spec.ts",
     "test:e2e:shots-risks": "RISK_SHOTS=take playwright test --config tests/e2e/playwright.config.ts risk-screenshots.spec.ts",
     "test:e2e:shots-documents": "DOCUMENT_SHOTS=take playwright test --config tests/e2e/playwright.config.ts document-screenshots.spec.ts",
     "test:e2e:shots-relationships": "RELATIONSHIP_SHOTS=take playwright test --config tests/e2e/playwright.config.ts relationship-screenshots.spec.ts",

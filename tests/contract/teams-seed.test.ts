@@ -144,7 +144,8 @@ describe("T-MCK-11 real-interface form and seed form agree, and a rebuild is ide
     const derive = () => deriveMockSeed("SYS-003", "CON-04", built.pack.packVersion, built.pack.packId, built.pack.items as PackItem[]);
     expect(canonicalJson(derive())).toBe(canonicalJson(derive()));
     expect(canonicalJson(built.seeds.find((candidate) => candidate.targetSysId === "SYS-003"))).toBe(canonicalJson(readJson("data/synthetic/seeds/sys-003.json")));
-  });
+    // Building the whole pack takes about 5 seconds, which is vitest's whole limit; this one test is given room.
+  }, 30_000);
 });
 
 describe("T-MCK-12 safety scan", () => {

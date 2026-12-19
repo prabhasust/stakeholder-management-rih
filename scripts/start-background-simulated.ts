@@ -14,6 +14,7 @@ import type { Job } from "../services/background/src/domain/job";
 import type { SupportAlert, SupportAlertSink } from "../services/background/src/domain/ports/support-alert-sink";
 import { createCommitmentReminderReader, type CommitmentReminderReaderDependencies } from "../services/background/src/adapters/commitment-reminder-reader";
 import { createCommitmentRemindersCheckJob } from "../services/background/src/jobs/commitment-reminders-check";
+import { createNotificationSendJob, type NotificationSendDependencies } from "../services/background/src/jobs/notification-send";
 import { createSaasSendJob } from "../services/background/src/jobs/saas-send";
 import { createSaasReadbackJob } from "../services/background/src/jobs/saas-webhook-readback";
 import { startBackgroundService, type BackgroundService } from "../services/background/src/main";
@@ -46,6 +47,10 @@ export interface SimulatedBackgroundOptions {
   saas?: SimulatedSaasServices;
   /** F-021 (CR-F021-06): what the commitment reminder check reads through. Without it the job is not registered. */
   reminders?: Omit<CommitmentReminderReaderDependencies, "settingsStore">;
+  /** F-032 (CR-F032-08): what the `notification-send` job works with. Without it the job is not registered. */
+  notifications?: Omit<NotificationSendDependencies, "log">;
+  /** Test harness only (F-032 T101): the clock the reminder step uses. Without it, the real time. */
+  reminderClock?: () => Date;
 }
 
 export interface SimulatedBackground {
@@ -79,6 +84,17 @@ function reminderJobs(reminders: SimulatedBackgroundOptions["reminders"], alerts
   return [createCommitmentRemindersCheckJob({ sources, alerts, now: () => new Date() }, oncePerDay)];
 }
 
+/** F-032's job, every minute (plan: the job runs every 60 s). Without its dependencies the job is left out. */
+function notificationJobs(notifications: SimulatedBackgroundOptions["notifications"], reminders: SimulatedBackgroundOptions["reminders"], clock: () => Date): Job[] {
+  if (!notifications) return [];
+  const everyMinute = { anchor: new Date().toISOString(), everyMinutes: 1 };
+  // The job raises the due commitment reminders itself when the listed reminder read is available (F-032 T101, DEC-F032-10).
+  const reminderRaising = reminders
+    ? { sources: createCommitmentReminderReader({ ...reminders, settingsStore: seededSettingsStore() }), now: clock }
+    : undefined;
+  return [createNotificationSendJob({ ...notifications, ...(reminderRaising === undefined ? {} : { reminderRaising }) }, everyMinute)];
+}
+
 /** Starts the background service in simulated mode and prints nothing. */
 export async function startSimulatedBackground(options: SimulatedBackgroundOptions = {}): Promise<SimulatedBackground> {
   const env = options.env ?? process.env;
@@ -108,7 +124,7 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
       CON09_BASE_URL: options.flowsUrl ?? env.CON09_BASE_URL,
     },
     port: options.port,
-    jobs: [...saasJobs(options.saas, alerts), ...reminderJobs(options.reminders, alerts)],
+    jobs: [...saasJobs(options.saas, alerts), ...reminderJobs(options.reminders, alerts), ...notificationJobs(options.notifications, options.reminders, options.reminderClock ?? (() => new Date()))],
     stores: { alerts },
     jobCircuits: options.saas && { "CON-23": options.saas.connector.circuitState },
     con09: { limits, credentialSource: createLocalStoreCredentialSource(CON09_KEY_NAME, (name) => keyStore[name]) },

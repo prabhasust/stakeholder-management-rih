@@ -40,3 +40,8 @@ No `tasks.md` or `analysis.md` exists yet, so nothing downstream needs rework. F
 - New open item OI-F032-RETENTION (compliance owner, before sandbox). OI-F032-SVC-TEAMS is closed by commit `19ea4778f`.
 - Changed files: plan, data-model (RS-45), threat-model (S-06, S-07, C-01, RR-02), test-strategy, open-items, cost-model,
   privacy-assessment, research, CON-04, the Teams contract note and the settings schema description. The G3 pack is refreshed.
+
+## pr-feedback 2, final part (2026-12-18): plan documents changed by tasks, for re-approval at G5
+
+- `plan.md` (T122 line 476; DEC-F032-10 time zone wording), `data-model.md` (T123: eventKey, reminderTimes, the reminder key), `contracts/notification-settings.schema.json` (T123: description only), `test-strategy.md` (T124 T-PIC-01; T125 sandbox section), `nfr-verification-plan.md` (T113: a results section), `docs/architecture/architecture.md` section 32 (T116: status and 32.8).
+- Earlier features' files touched: the eight `tests/fixtures/environment-profiles/*.json` (one added notice paragraph); `mocks/ring-fence-probe/door-registry.ts` and `tests/security/ring-fencing-surfaces.ts` (additive).

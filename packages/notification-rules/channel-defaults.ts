@@ -4,6 +4,21 @@ import { FIXED_ON_KIND, type NotificationKind } from "./kinds";
 
 const TEAMS_VALUES = ["teams", "teams-and-email"];
 
+/**
+ * F-034's channel setting of each kind (research R-07), the part after `notification.default.`. One table here, so the send job
+ * and the backend's choices door read the same setting for the same kind.
+ */
+const CHANNEL_SETTING_OF_KIND: Record<NotificationKind, string> = {
+  "commitment-reminder": "commitmentDue",
+  "position-submitted": "positionSubmitted",
+  "position-approved": "positionDecided",
+  "position-returned": "positionDecided",
+  "risk-escalated": "riskEscalated",
+  "owner-changed": "ownerChanged",
+};
+
+export const channelSettingKeyOf = (kind: NotificationKind): string => `notification.default.${CHANNEL_SETTING_OF_KIND[kind]}`;
+
 /** Reads one F-034 channel value (`notification.default.<kind>`). */
 export function teamsDefaultIsOn(f034Value: string | undefined): boolean {
   return f034Value !== undefined && TEAMS_VALUES.includes(f034Value);

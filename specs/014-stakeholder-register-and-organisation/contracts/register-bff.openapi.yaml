@@ -1202,6 +1202,14 @@ components:
       properties:
         version: {type: string, maxLength: 100, x-data-class: general}
         owners: {$ref: '#/components/schemas/OwnersSection'}
+        notNotifiedCount:
+          type: integer
+          minimum: 0
+          maximum: 50
+          x-data-class: general
+          description: >
+            F-032 (CR-F032-06). Only changePrimaryOwner carries it: how many of the old and new primary owner got no notification because they
+            are not hub users or may not open the stakeholder. Never who. Absent on a secondary owner change.
     WriteResult:
       type: object
       additionalProperties: false

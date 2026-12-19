@@ -134,14 +134,14 @@ export function createTeamsFaultFixtures(notifications: readonly MockSeedItem[])
     recipient: first.responsiblePersonId,
     dateOffset: first.dateOffset as number,
     realInterfaceForm: structuredClone(first.realInterfaceForm),
-    mockSeedForm: { ...structuredClone(first.mockSeedForm), itemKind: "fault-fixture", fault: "duplicate" },
+    mockSeedForm: { ...structuredClone(first.mockSeedForm), itemKind: "fault-fixture", fault: "duplicate", faultFixtureId: DUPLICATE_FIXTURE_ID },
   });
   const malformed = recordOf({
     itemId: MALFORMED_FIXTURE_ID,
     recipient: first.responsiblePersonId,
     dateOffset: 0,
     realInterfaceForm: { rawBody: MALFORMED_BODY },
-    mockSeedForm: { itemKind: "fault-fixture", contentType: 28, recipient: null, fault: "malformed" },
+    mockSeedForm: { itemKind: "fault-fixture", contentType: 28, recipient: null, fault: "malformed", faultFixtureId: MALFORMED_FIXTURE_ID },
   });
   return [duplicate, malformed];
 }

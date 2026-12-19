@@ -255,6 +255,8 @@ export interface ReminderCheckPort {
   readReminderFacts(context: ReminderCheckCallContext): Promise<ConnectorResult<ReminderFacts[]>>;
   /** The hub user ids of the commitment's informed people. */
   readReminderInformed(context: ReminderCheckCallContext, commitmentId: string): Promise<ConnectorResult<string[]>>;
+  /** F-032 (CR-F032-03, FS-COM-02): the hub user ids of the commitment's consulted people, read the same way and nothing more about them. */
+  readReminderConsulted(context: ReminderCheckCallContext, commitmentId: string): Promise<ConnectorResult<string[]>>;
   /** The text of the setting `commitment.reminders`, or nothing when there is no row. */
   readReminderSetting(context: ReminderCheckCallContext): Promise<ConnectorResult<string | undefined>>;
   /** The titles of general commitments, by commitment id. A commitment above general is refused, not left out. */
@@ -518,11 +520,28 @@ export interface OpenVersionState {
   canDiscardUnseen: boolean;
 }
 
+/**
+ * F-032 (CR-F032-04, ADR-F032-04): one notification the store writes in the same step as a submit, approve or return. It holds references
+ * only: the ids, the event key and the kind, never a title, a name or a comment (D12). The store works out `teamsAllowed` itself (RS-45).
+ */
+export interface PositionNotificationRow {
+  id: string;
+  eventKey: string;
+  kind: "position-submitted" | "position-approved" | "position-returned";
+  recipient: string;
+  /** The causing user, who is also the signed-in caller (RS-45). */
+  raisedBy: string;
+  /** An ISO date-time. */
+  raisedOn: string;
+}
+
 /** One lifecycle change `changePositionState` can make, with the inputs it needs (record-store-f022.openapi.yaml x-srih-inputs-by-change). */
 export type PositionStateRequest =
-  | { change: "submit" | "discard"; versionId: string }
-  | { change: "approve"; versionId: string; submissionNumber: number }
-  | { change: "return" | "return-to-draft"; versionId: string; comment: string }
+  | { change: "submit"; versionId: string; notifications?: PositionNotificationRow[] }
+  | { change: "discard"; versionId: string }
+  | { change: "approve"; versionId: string; submissionNumber: number; notifications?: PositionNotificationRow[] }
+  | { change: "return"; versionId: string; comment: string; notifications?: PositionNotificationRow[] }
+  | { change: "return-to-draft"; versionId: string; comment: string }
   | { change: "retire" }
   | { change: "name-approver"; approver: string };
 

@@ -431,7 +431,7 @@ handling, residency and cost, which stay open items.
 | DEC-F032-07 | P-03 mock self-throttle 30 requests per 1,000 ms, Retry-After 1 (F-017's value) | Tech lead | G3 | Proposed |
 | DEC-F032-08 | F-034 defaults read as "includes Teams"; kind-to-setting map (research R-07) | Product owner | G3 | Proposed |
 | DEC-F032-09 | `notification.ringFencedScopes` default `["retail-facing"]`; unreadable → all | Compliance owner | Before G5 (OI-F032-RESTRICTED) | **Proposal** |
-| DEC-F032-10 | Reminders raised by the job; step times 09:00 Canberra each (P-07); null kind uses the earliest | Product owner | G3 | Proposed (P-07 accepted at G2) |
+| DEC-F032-10 | Reminders raised by the job; step times 09:00 each in the hub's configured time zone (P-07; spec A-02); null kind uses the earliest | Product owner | G3 | Proposed (P-07 accepted at G2) |
 | DEC-F032-11 | In-hub list hides entries after 30 days (P-01); count reads ≤ 200. **Hiding is not deleting**: nothing is deleted by a no-user job (a deletion job would be a service use the catalogue does not list). Store retention is OI-F032-RETENTION | Compliance owner | Before sandbox | **Proposal** |
 | DEC-F032-12 | Teams text = fixed kind words; in-hub wording of placeholders only (P-06) | Product owner | G3 | Proposed |
 | DEC-F032-13 | Pack 2.31.0 (base `4cde90b3`) → 2.32.0; re-read the base first | Product owner (merge order) | Before implement | Proposed |
@@ -473,7 +473,7 @@ enum and start, F-013 parts), CR-F032-09 (F-003 pack, F-043 intake and probe). N
 | `notification-send` job | FR-002, FR-007, FR-042, FR-045 | Sending inside the user's request (no retries, slow requests, IA-07) |
 | CON-04 | FR-018 to FR-029 | None; CF-17 requires a connector |
 | Teams mock | FR-030 to FR-032, FR-044 | Generic seeded part (no Graph shapes or rules) |
-| Five doors and two screens | FR-006, FR-014, FR-015, FR-017 | None smaller |
+| Six operations on five paths and two screens | FR-006, FR-014, FR-015, FR-017 | None smaller |
 | Generator extension | FR-033 to FR-039 | Hand-written seed (forbidden, SYN-SEED-01) |
 
 Not added: email, a digest, a scheduled capture summary push, a bot, a chat or channel post, a cache, a queue, a new

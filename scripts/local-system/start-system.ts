@@ -55,6 +55,8 @@ export interface StartOptions {
   reportsHarness?: ReportsHarness;
   /** Test harness only (F-041 data-model §7.1): a test-only approved list, location and source reader. */
   saas?: SaasHarnessOptions;
+  /** Test harness only (F-032 T101): the clock the `notification-send` job raises reminders by. */
+  reminderClock?: () => Date;
   env?: Record<string, string | undefined>;
 }
 
@@ -153,7 +155,7 @@ async function createContext(options: StartOptions, env: Record<string, string |
   if (options.ports === "free") {
     ports = {
       mockControl: 0, identity: await freePort(), records: 0, documents: 0, assistant: 0, reports: 0, messaging: 0, outlookMail: 0, outlookCalendar: 0,
-      onenoteNotes: 0, excelWorkbooks: 0, publicFeeds: 0, consultationPortal: 0, saas: 0, proxy: 0, engine: 0, backend: 0, flows: 0, background: await freePort(), web: await freePort(),
+      onenoteNotes: 0, excelWorkbooks: 0, teams: 0, publicFeeds: 0, consultationPortal: 0, saas: 0, proxy: 0, engine: 0, backend: 0, flows: 0, background: await freePort(), web: await freePort(),
     };
     profilePath = profileForFreePorts(chosenProfile, ports);
   }
@@ -174,6 +176,7 @@ async function createContext(options: StartOptions, env: Record<string, string |
     reportsHarness: options.reportsHarness,
     env,
     saasHarness: options.saas,
+    reminderClock: options.reminderClock,
     addresses: {},
   };
 }

@@ -116,6 +116,9 @@ export const RECORD_DOORS = [
   // F-022 T062 (CR-F022-09): the eight read doors of the issues and message library contract. The page doors take the target's id (a hidden or
   // wrong-kind id answers 404); the prefill is asked with the target's id as the interaction.
   "issue-list", "issue-search", "issue-page", "issue-prefill", "library", "library-search", "position-page", "eligible-approvers",
+  // F-032 T106 (FR-041): the three notification read doors. The list and the count take no id and are asked for every target;
+  // the choices door is the user's own, so it too must hold nothing about a record. None may carry the hidden target.
+  "notifications-list", "notifications-count", "notification-choices",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -285,6 +288,10 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "activity-following") return send("GET", "/api/v1/activity/following?pageSize=100", token);
   if (door === "activity-social") return send("GET", `/api/v1/activity/records/${activityKind}/${id}/social`, token);
   if (door === "activity-colleagues") return send("GET", `/api/v1/activity/colleagues?q=${encodeURIComponent(target.searchTerm.slice(0, 60))}`, token);
+  // F-032's three notification read doors (the mark-read writes are not asked: the probe only reads).
+  if (door === "notifications-list") return send("GET", "/api/v1/notifications?pageSize=100", token);
+  if (door === "notifications-count") return send("GET", "/api/v1/notifications/unread-count", token);
+  if (door === "notification-choices") return send("GET", "/api/v1/me/notification-choices", token);
   // F-034's read doors: each answers a hub administrator with settings and totals only, and every other user with 403.
   if (door === "admin-settings") return send("GET", "/api/v1/admin/settings", token);
   if (door === "admin-setting-one") return send("GET", "/api/v1/settings/stale.days", token);

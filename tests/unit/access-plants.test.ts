@@ -49,8 +49,12 @@ describe("FR-002 / FR-022 access plants", () => {
   // F-033 re-points its two plants, CON-06 and CON-07, to seeded hub users (CR-F033-06 C); tests/unit/notes-workbooks-seeds.test.ts checks them.
   const isNotesOrWorkbookPlant = (plant: { targetConId: string }) => plant.targetConId === "CON-06" || plant.targetConId === "CON-07";
 
+  // F-032 re-points its CON-04 (Teams) plants to seeded hub users, because a notification goes only to a seeded user;
+  // tests/contract/teams-seed.test.ts checks them.
+  const isTeamsPlant = (plant: { targetConId: string }) => plant.targetConId === "CON-04";
+
   it("keeps the two mock personas for the plants of the other connectors (their features re-point them)", () => {
-    for (const plant of plants.accessPlants.filter((candidate) => !isRecordsPlant(candidate) && !isAssistantPlant(candidate) && !isNotesOrWorkbookPlant(candidate))) {
+    for (const plant of plants.accessPlants.filter((candidate) => !isRecordsPlant(candidate) && !isAssistantPlant(candidate) && !isNotesOrWorkbookPlant(candidate) && !isTeamsPlant(candidate))) {
       expect(plant.visibleTo, plant.plantId).toBe("MOCK-TEST-PERSONA");
       expect(plant.hiddenFrom, plant.plantId).toBe("MOCK-READONLY-PERSONA");
       expect(itemById.get(plant.itemId)?.permittedViewers, plant.plantId).toEqual(["MOCK-TEST-PERSONA"]);

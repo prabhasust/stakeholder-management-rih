@@ -102,6 +102,7 @@ import type { MockSeed } from "./seed-access";
 import { buildScreeningRecord, renderNameScreenReport } from "./screening-record";
 import { placePlants, plantReportsOpinionMarker } from "./test-plants";
 import { countMeetingItemsAboveGeneral, TEAMS_TARGET } from "./teams-items";
+import { createTeamsAnswerKey, type TeamsAnswerKey } from "./teams-answer-key";
 import { assertReportsSeed, deriveReportsSeed, repointReportsAccessPlant } from "./reports-seed";
 import { createReportsAnswerKey, type ReportsAnswerKey } from "./reports-answer-key";
 import type { PlantsFile, PlacedPlants } from "./test-plants";
@@ -171,7 +172,7 @@ export interface BuiltPack {
   /** F-027 (FR-045): the reports answer key, written beside the others; test material only. */
   reports: { answerKey: ReportsAnswerKey };
   /** F-032: what the Teams seed holds and what it leaves out (types 5 and 6 above general are counted, not seeded, P-09). */
-  teams: { generationLog: TeamsGenerationLog };
+  teams: { generationLog: TeamsGenerationLog; answerKey: TeamsAnswerKey };
   /** F-035: the activity answer key, written before the activity items, and the log of that order. */
   activity: { answerKey: ActivityAnswerKey; generationLog: ActivityGenerationLog };
   /** F-018: the capture answer key, made before the capture items, and the log of that order (SYN-KEY-04). */
@@ -953,6 +954,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     meetingItemsAboveGeneralNotSeeded: meetingCounts.aboveGeneralNotSeeded,
     entries: [{ step: "teams-seed", order: 1, sha256: hashCanonicalJson(teamsSeed.records) }],
   };
+  // F-032 (FR-039, SYN-KEY-06): the Teams answer key, from the Teams seed and the CON-04 plants. Test material only.
+  const teamsKey = createTeamsAnswerKey(pack.packVersion, teamsSeed.records, plants.accessPlants.filter((plant) => plant.targetConId === "CON-04"));
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
@@ -1008,7 +1011,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     accountability: { answerKey: accountabilityKey, generationLog: accountabilityGenerationLog },
     documents: { answerKey: documentKey, generationLog: documentGenerationLog, uploads: uploadFiles },
     reports: { answerKey: reportsKey },
-    teams: { generationLog: teamsGenerationLog },
+    teams: { generationLog: teamsGenerationLog, answerKey: teamsKey },
     roleLens: { answerKey: roleLensKey, generationLog: roleLensGenerationLog },
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
@@ -1248,6 +1251,7 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.answerKeyPath, "reports-answer-key.json"), built.reports.answerKey);
   // F-032 (FR-033): the Teams seed's counts and what it leaves out; the seed's own file has no room for them.
   file(join(places.outputPath, "teams-generation-log.json"), built.teams.generationLog);
+  file(join(places.answerKeyPath, "teams-answer-key.json"), built.teams.answerKey);
   // F-033 (FR-054): the migration answer key, before the notes pages and workbooks it describes, its log, and the files
   // (ARIA CSV files and the transcript) that are never pack items or seed records (NFR-DAT-07).
   file(join(places.answerKeyPath, "migration-answer-key.json"), built.migration.answerKey);

@@ -49,6 +49,8 @@ paths:
         is 403 with nothing read.
       x-srih-door-kind: read
       x-srih-access-probe: notifications-list
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the caller's own notifications, one row per event, not a list of the six record types"
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
         - $ref: '#/components/parameters/PageSize'
@@ -79,6 +81,8 @@ paths:
         caller may not open now is not counted (Story 5 scenario 8).
       x-srih-door-kind: read
       x-srih-access-probe: notifications-count
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "a count of the caller's own unread notifications, not a list"
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
       responses:
@@ -154,6 +158,8 @@ paths:
         (Ruling 3).
       x-srih-door-kind: read
       x-srih-access-probe: notification-choices
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the caller's own notification settings, not a list of the six record types"
       parameters:
         - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
       responses:

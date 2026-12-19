@@ -827,16 +827,24 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
 
   /** Step 1: the hub user ids of the people a commitment names as informed. */
   public async readReminderInformed(context: ReminderCheckCallContext, commitmentId: string): Promise<ConnectorResult<string[]>> {
-    return this.runReminderRead("readReminderInformed", context, async (sender) => {
-      if (!isRecordId(commitmentId)) refuse("id");
-      const related = relatedOf("commitment", "informed");
-      if (!related) refuse("relationship");
-      const page = await this.readPage(sender, related.relatedTable, { $select: selectOf(related.relatedTable, ["hubUser"]) }, `odata.maxpagesize=${MAX_PAGE_SIZE}`,
-        `${DATA_API_PATH}/${entitySetOf("commitment")}(${commitmentId})/${related.navigation}`);
-      return page.entries.flatMap((entry) => {
-        const hubUser = (fromRow(related.relatedTable, entry) as { hubUser?: unknown }).hubUser;
-        return typeof hubUser === "string" ? [hubUser] : [];
-      });
+    return this.runReminderRead("readReminderInformed", context, (sender) => this.readNamedHubUsers(sender, commitmentId, "informed"));
+  }
+
+  /** Step 1 (F-032 CR-F032-03, FS-COM-02): the hub user ids of the people a commitment names as consulted. */
+  public async readReminderConsulted(context: ReminderCheckCallContext, commitmentId: string): Promise<ConnectorResult<string[]>> {
+    return this.runReminderRead("readReminderConsulted", context, (sender) => this.readNamedHubUsers(sender, commitmentId, "consulted"));
+  }
+
+  /** The hub user ids of the people a commitment names under one relationship, and nothing else about them. */
+  private async readNamedHubUsers(sender: CallContext, commitmentId: string, relationship: "informed" | "consulted"): Promise<string[]> {
+    if (!isRecordId(commitmentId)) refuse("id");
+    const related = relatedOf("commitment", relationship);
+    if (!related) refuse("relationship");
+    const page = await this.readPage(sender, related.relatedTable, { $select: selectOf(related.relatedTable, ["hubUser"]) }, `odata.maxpagesize=${MAX_PAGE_SIZE}`,
+      `${DATA_API_PATH}/${entitySetOf("commitment")}(${commitmentId})/${related.navigation}`);
+    return page.entries.flatMap((entry) => {
+      const hubUser = (fromRow(related.relatedTable, entry) as { hubUser?: unknown }).hubUser;
+      return typeof hubUser === "string" ? [hubUser] : [];
     });
   }
 
@@ -1207,6 +1215,13 @@ function stateBodyOf(request: PositionStateRequest): Json {
   const body: Json = { Change: wanted.change };
   const inputs: Array<[string, string]> = [["versionId", "VersionId"], ["submissionNumber", "SubmissionNumber"], ["comment", "Comment"], ["approver", "Approver"]];
   for (const [field, name] of inputs) if (wanted[field] !== undefined) body[name] = wanted[field];
+  // F-032: the notifications the change raises go in the same action, named as the contract names them. An empty list is left out.
+  const notifications = wanted.notifications as Array<Record<string, string>> | undefined;
+  if (notifications !== undefined && notifications.length > 0) {
+    body.Notifications = notifications.map((row) => ({
+      Id: row.id, EventKey: row.eventKey, Kind: row.kind, Recipient: row.recipient, RaisedBy: row.raisedBy, RaisedOn: row.raisedOn,
+    }));
+  }
   return body;
 }
 

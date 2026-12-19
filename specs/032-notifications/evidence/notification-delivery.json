@@ -1,0 +1,67 @@
+{
+  "requirement": "NFR-001, NFR-PERF-08",
+  "limitMs": 300000,
+  "mode": "simulated",
+  "kinds": {
+    "commitment-reminder": {
+      "rows": 1,
+      "inHubToTeamsMs": [
+        902
+      ],
+      "eventToTeamsMs": [
+        918
+      ]
+    },
+    "owner-changed": {
+      "rows": 2,
+      "inHubToTeamsMs": [
+        349,
+        353
+      ],
+      "eventToTeamsMs": [
+        355,
+        355
+      ]
+    },
+    "risk-escalated": {
+      "rows": 3,
+      "inHubToTeamsMs": [
+        230,
+        237,
+        241
+      ],
+      "eventToTeamsMs": [
+        243,
+        243,
+        243
+      ]
+    },
+    "position-submitted": {
+      "rows": 1,
+      "inHubToTeamsMs": [
+        83
+      ],
+      "eventToTeamsMs": [
+        85
+      ]
+    },
+    "position-approved": {
+      "rows": 1,
+      "inHubToTeamsMs": [
+        92
+      ],
+      "eventToTeamsMs": [
+        93
+      ]
+    },
+    "position-returned": {
+      "rows": 1,
+      "inHubToTeamsMs": [
+        57
+      ],
+      "eventToTeamsMs": [
+        59
+      ]
+    }
+  }
+}

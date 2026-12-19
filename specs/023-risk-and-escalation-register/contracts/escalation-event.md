@@ -38,16 +38,19 @@ the store refuses any other column (RS-08).
 - E-4: no F-023 door returns event rows. The risk page shows the escalation history (`srih_riskescalation`), not the
   event. The escalating user sees only `notified` and `notNotifiedCount` in the `escalateRisk` reply.
 
-## What F-032 must do (named for its plan; F-023 does not build it)
+## What F-032 does (replaces "What F-032 must do"; F-032 CR-F032-05, ADR-F032-04)
 
-- Read rows under its own listed identity and design, never as a user's kept reply.
-- **Re-decide each recipient against the risk at delivery time** (the risk's current scope and sensitivity): a recipient
-  who may no longer open the risk gets nothing (spec edge case "sensitivity raised while escalated").
-- **Check the event against the risk before sending**: the risk is escalated now at the event's `level`, and its
-  `escalatedBy` and `escalatedOn` equal `flaggedBy` and `flaggedOn`. A row that does not match is not sent and is
-  reported. A user whose store role may create rows could write one outside the doors (threat T-22).
-- Not allow risk escalation to be muted (FS 6.17) and meet the 5-minute target (FS-NOT-04).
-- Add its own delivery-state storage by its own change request; this table has no delivery column.
+F-032 reads no row of this table, so the threat "a user whose store role may create rows writes one outside the doors"
+(T-22) does not arise for it. Instead:
+
+- `escalateWrites` (`services/bff/src/risks/escalation.ts`) adds one `notification` row for each recipient of the event
+  to the same change set as the flag, the history line and the event. The rows hold ids only: the key
+  `escalation:<escalationEventId>`, the kind `risk-escalated`, the risk and the recipient. Same-level re-flagging writes
+  no event (E-1) and so no row.
+- The in-hub list re-decides access at each read, and a later reclassification of the risk withdraws Teams (RS-48); both
+  are F-032's own rules (`specs/032-notifications/plan.md`, ADR-F032-04).
+- Risk escalation cannot be muted (FS 6.17) and meets the 5-minute target (FS-NOT-04); the delivery state is in F-032's
+  own table, not here (this table has no delivery column).
 
 ## Sources used
 

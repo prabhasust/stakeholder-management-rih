@@ -3,7 +3,7 @@
 // its `render` gives null, so the bar never hints at what the user may not see.
 import { useSyncExternalStore, type ReactNode } from "react";
 
-export type HeaderPlace = "ask" | "capture-inbox";
+export type HeaderPlace = "ask" | "capture-inbox" | "notifications";
 
 export interface HeaderControl {
   place: HeaderPlace;

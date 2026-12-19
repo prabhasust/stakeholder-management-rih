@@ -135,6 +135,31 @@ describe("TS-15 dueRemindersOn: who (R-4)", () => {
     expect(answer.reminders[0].recipients).toEqual(["owner", "informed"]);
   });
 
+  // F-032 CR-F032-03 (FS-COM-02, A-03): from the overdue step on, a consulted user is treated as informed. The tests above are unchanged: they name no consulted user.
+  it("fr_014 after the due date a consulted user is reminded like an informed one, and before it never", async () => {
+    const consulted = commitment({ dueDate: due, informed: ["informed"], consulted: ["advisor"] });
+    expect((await answerOn(addDays(due, 7), [consulted])).reminders[0].recipients).toEqual(["owner", "informed", "advisor"]);
+    expect((await answerOn(addDays(due, -1), [consulted])).reminders[0].recipients).toEqual(["owner"]);
+  });
+
+  it("fr_014 an owner who is also consulted, or a user both informed and consulted, gets one entry", async () => {
+    const both = commitment({ dueDate: due, informed: ["informed", "advisor"], consulted: ["owner", "advisor"] });
+    expect((await answerOn(addDays(due, 7), [both])).reminders[0].recipients).toEqual(["owner", "informed", "advisor"]);
+  });
+
+  it("fr_015 a consulted user who may not open the commitment is left out and only counted", async () => {
+    const consulted = commitment({ dueDate: due, informed: [], consulted: ["advisor"] });
+    const answer = await answerOn(addDays(due, 7), [consulted], DEFAULT, (user) => user !== "advisor");
+    expect(answer.reminders[0].recipients).toEqual(["owner"]);
+    expect(answer.notRemindedCount).toBe(1);
+  });
+
+  it("fr_015 a reminder carries its commitment's sensitivity and scope, whatever the sensitivity", async () => {
+    const restricted = commitment({ dueDate: due, sensitivity: "restricted", scope: "network" });
+    const [reminder] = (await answerOn(addDays(due, -1), [restricted])).reminders;
+    expect([reminder.sensitivity, reminder.scope, reminder.kind, reminder.title]).toEqual(["restricted", "network", null, null]);
+  });
+
   it("fr_015 a recipient who may not open the commitment is left out and only counted", async () => {
     const answer = await answerOn(addDays(due, 7), [commitment({ dueDate: due })], DEFAULT, (user) => user !== "informed");
     expect(answer.reminders[0].recipients).toEqual(["owner"]);

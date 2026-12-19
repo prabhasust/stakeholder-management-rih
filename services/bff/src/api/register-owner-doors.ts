@@ -18,6 +18,7 @@ import type { ConnectorResult } from "../../../../connectors/shared/result";
 import { refusal } from "../../../../packages/access-model";
 import { withChangeLogged } from "../access/access-logging-steps";
 import { entriesFor, type DoorChange } from "../activity/door-entries";
+import { ownerChangeNotifications } from "../notifications/owner-change-rows";
 import type { StoredRecord } from "../../../../connectors/record-store/port";
 import { factsOf, storeTableOf } from "../access/record-facts";
 import { assignmentsOf } from "../register/register-facts";
@@ -93,10 +94,17 @@ export async function changePrimaryOwnerDoor(services: RegisterDoorServices, cal
     if (!assignments.ok) return problemOfWrite(reader, assignments.failure);
     const now = clock(services);
     const earlierPrimaries = currentAssignments(assignments.value.get(id) ?? [], "primary-owner", now);
+    // F-032 (CR-F032-06): the old and the new primary owner are each told, in this same change set. A former owner's row goes first, while the
+    // stakeholder still names them; the new owner's follows the stakeholder's update (owner-change-rows.ts).
+    const told = await ownerChangeNotifications(reader, services, {
+      table, stakeholderId: id, version, facts: factsOf(table, decided.row), earlierOwners: earlierPrimaries.map((row) => String(row.internalUser)),
+      newOwner: input.value.user, changedBy: (await reader.user()).hubUserId, now,
+    });
+    const [update, ...rest] = primaryChangeOf({
+      table, stakeholderId: id, version, assignments: assignments.value.get(id) ?? [], newOwner: input.value.user, newAssignmentId: randomUUID(), now,
+    });
     const writes = [
-      ...primaryChangeOf({
-        table, stakeholderId: id, version, assignments: assignments.value.get(id) ?? [], newOwner: input.value.user, newAssignmentId: randomUUID(), now,
-      }),
+      ...told.beforeChange, update, ...rest, ...told.afterChange,
       // F-035 (CR-F035-03 B): one `owner-removed` for each primary that ends and one `owner-added`, in the same change set.
       ...await entriesFor(reader, [
         ...earlierPrimaries.map((row): DoorChange => ({ recordTable: table, record: id, change: "owner-removed", revision: version, person: String(row.internalUser), ownerRole: "primary" })),
@@ -104,7 +112,9 @@ export async function changePrimaryOwnerDoor(services: RegisterDoorServices, cal
       ], now),
     ];
     const failed = await writeOwners(reader, "changePrimaryOwner", table, id, () => reader.applyChangeSet(writes));
-    return failed ?? ownersAfterChange(services, call, page, id);
+    if (failed) return failed;
+    const after = await ownersAfterChange(services, call, page, id);
+    return after.kind === "ok" ? { ...after, body: { ...(after.body as object), notNotifiedCount: told.notNotifiedCount } } : after;
   });
 }
 
