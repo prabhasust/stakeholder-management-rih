@@ -319,3 +319,20 @@ Observed in this session. No task was completed or ticked.
 - Budget counts (coordinator ruling 3, OI-F045-BUDGETS): list of 1 row 11 requests (budget 10); list of 50 rows 21; item page with 50 people and 50 issues 18 (budget 9). `npx vitest run tests/integration/policy-watch/store-budgets.test.ts tests/unit/f022-store-budgets.test.ts`: 5 failed. No budget raised, no case skipped or loosened. T060 stays unticked.
 - T035 stays unticked: the full `--changed` run needs an idle machine and was not repeated. T113 stays unticked (Spectral is a person's).
 - `governance/packs/F-045/G5-pack.md` is the current pack. `governance/packs/045-policy-and-consultation-watch/G5-pack.md` is an older one (68 of 113 tasks) and is superseded.
+
+## Continuation run 5 (2026-12-19)
+
+Observed in this session. No task was completed or ticked; every unticked task (T035, T060, T113 to T118) waits for a person.
+
+- Gate check: G3 STALE for `plan.md` only (T112 told the implementer to update it; expected, a person re-approves at the code gate).
+- `npm run build`, `npm run lint` (token-use: 0 findings) and `npm run type-check` printed no errors. `check_residency.py` and `check_graph_scopes.py` pass.
+- `npx vitest run` over `tests/integration/policy-watch`, `tests/unit/policy-watch`, `tests/security/policy-watch-ring-fence.test.ts`, `tests/contract/policy-watch-contract-files.test.ts` and `apps/web/src/features/policy-watch` (`--maxWorkers=4 --testTimeout=60000`): 56 of 57 files pass, 1,155 tests pass, 2 skipped, 5 fail. The 5 are the `store-budgets.test.ts` cases (OI-F045-BUDGETS, coordinator ruling 3). No budget raised, no case skipped or loosened.
+- Not run: the `--changed` run (T035/T117, needs an idle machine), the browser smoke set, the full `npm test` (coordinator gate suite at G5, WVR-E2E-01), Spectral (T113/T118), the secret scan.
+
+## Verification fix attempt (2026-12-19)
+
+Observed in this session. No code or test changed.
+
+- `.sdd-verify/verify.log` (full `vitest run`) has many failures. Most are 5-second timeouts in unrelated areas (mock start-up, seed, dependency-cruiser, `/api/me`) under full-suite load. They are not F-045 code, and I did not re-run them (they need an idle machine).
+- The F-045 failures are the five `nfr_perf_10` cases in `tests/integration/policy-watch/store-budgets.test.ts`. Re-run alone they still fail: list 14 store calls (budget 10), accept 32 (13), link 23 (6), 50-row list 21 against 11 for one row, full item page 18 against 9.
+- The cause looks like per-row and per-person store reads in the policy-watch services (an N+1 pattern). Fixing it means batching reads in production code, and the budgets were already ruled on as OI-F045-BUDGETS. I did not raise a budget, skip a case or loosen an assertion. It needs a person's design decision.
