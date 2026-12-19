@@ -31,7 +31,8 @@ from sdd_cloud.backends.base import GenerationMismatch, NotFound
 from sdd_cloud.dispatch import enqueue_suite
 from sdd_cloud.gate_suite import suite_for_head, suite_report, upload_suite
 from sdd_cloud.gitops import create_bundle, run_git
-from sdd_cloud.layout import feature_branch, suite_wait_key, wave_bundle_key, wave_latest_key, wave_state_key
+from sdd_cloud.layout import (feature_branch, hold_key, suite_wait_key, wave_bundle_key, wave_end_pack_key,
+                              wave_latest_key, wave_state_key)
 from sdd_cloud.state_of_record import pack_driver_state, unpack_driver_state
 
 # The design reference the start approval commits into the base (D25), and the design check's
@@ -219,3 +220,58 @@ def wave_assumptions(repo: Path, base: str, branch: str) -> list[str]:
         found += [f"{path}:{number}: {line.strip().lstrip('-* ').strip()}"
                   for number, line in enumerate(text.splitlines(), start=1) if ASSUMPTION in line]
     return found
+
+
+# The end of the wave's build (T162) --------------------------------------------------------------
+
+def record_wave_replan(repo: Path, wave: str) -> None:
+    """R-<wave> as the driver's DR2 records it once every feature of the wave is closed: with no run, so
+    `sdd status` shows it ready and `sdd replan <wave>` starts it. The starter writes it in its rebuilt
+    copy of the wave's state only, when a held feature keeps the driver from writing it (FR-92)."""
+    path = Path(repo) / ".sdd" / "state" / f"R-{wave}.json"
+    if not path.exists():
+        path.write_text(json.dumps({"id": f"R-{wave}", "title": f"Wave {wave} replanning", "origin": wave}, indent=2))
+
+
+def write_end_pack(store, base_repo: Path, wave_repo: Path, wave: str, members: list[dict], replan_run: str) -> str:
+    """The wave's end pack, in the bucket, when R-<wave> starts (FR-90 to FR-93). Each feature is merged
+    or held, a held one with its reason and next command; then the wave's assumptions. The wave's pull
+    request carries it, with the gate packs and pictures later tasks add (T166, T168). Returns the text."""
+    record = read_wave(store, wave)
+    branch = wave_branch(wave)
+    wave_ref = f"refs/remotes/wave/{wave}"
+    run_git(base_repo, "fetch", "-q", str(Path(wave_repo).resolve()), f"+refs/heads/{branch}:{wave_ref}")
+    base = run_git(base_repo, "rev-parse", "--abbrev-ref", "HEAD")
+    lines = ["Ready for review", "", f"# Wave {wave} end pack", "",
+             f"- **Wave branch:** `{branch}` at {record['commit'][:12]}, saved {record['saved_at']}.",
+             f"- **Written:** by the starter when every feature of {wave} was closed or held.", "",
+             "## Features", "", "| Feature | Title | Result | Next |", "|---|---|---|---|"]
+    lines += [feature_line(store, row) for row in members]
+    lines += ["", "## Assumptions (FR-91)", "",
+              "Each question a stage answered with the most restrictive option, from the specs and plans the wave changed:", ""]
+    lines += [f"- {found}" for found in wave_assumptions(base_repo, base, wave_ref)] or ["- none recorded"]
+    lines += ["", "## The wave's replanning (FR-90)", "",
+              f"R-{wave} started as run {replan_run}. Its proposal follows at its replan gate.", ""]
+    text = "\n".join(lines)
+    store.put_bytes(wave_end_pack_key(wave), text.encode())
+    return text
+
+
+def feature_line(store, row: dict) -> str:
+    """One feature's row in the end pack: closed, held (with where, why and the next command), or as `sdd status` says."""
+    try:
+        hold = json.loads(store.read(hold_key(row["id"]))[0])
+    except NotFound:
+        hold = None
+    if hold is None:
+        result = "merged and closed" if row["status"] == "closed" else f"{row['status']} {row['detail']}".strip()
+        return f"| {row['id']} | {cell(row['title'])} | {result} |  |"
+    where = hold.get("where") or (f"the {hold['gate']} gate" if hold.get("gate") else f"the hold {hold['by']} put on it")
+    said = f"held at {where}" + (f": {hold['reason']}" if hold.get("reason") else "")
+    next_command = hold.get("next") or f"sdd-cloud release {row['id']}"
+    return f"| {row['id']} | {cell(row['title'])} | {cell(said)} | {cell(next_command)} |"
+
+
+def cell(text: str) -> str:
+    """Text for a Markdown table cell: one line, with its own bars escaped."""
+    return " ".join(str(text).split()).replace("|", "\\|")

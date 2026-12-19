@@ -14,7 +14,9 @@ One pass of the starter:
    running than the slots (Q21: no other cap). A replanning run follows the owner's own `land`,
    so DLG-001 is not asked (ASSUMPTION; plan section 19.1). With wave approvals on (phase 7,
    T156), a wave's features start instead from the wave's own base, once the owner's start
-   approval has put it in the bucket, and only while the guard allows (start_wave_features);
+   approval has put it in the bucket, and only while the guard allows (start_wave_features). There
+   the replanning runs come from the wave's own state: each feature's, then the wave's once every
+   feature is closed or held, with the end pack (T162);
 5. writes what it started, and why it started nothing else, for `sdd-cloud status` (FR-72).
 
 Each start does what `sdd-cloud run` does on the laptop: the run's inputs from the rebuilt
@@ -45,11 +47,11 @@ from sdd_cloud.delegated import owner_today, repository_config, wave_refusal
 from sdd_cloud.dispatch import enqueue
 from sdd_cloud.gitops import run_git
 from sdd_cloud.layout import STARTER_LOCK_KEY, STARTER_REPORT_KEY
-from sdd_cloud.lease import LeaseExists, create_lease
+from sdd_cloud.lease import LeaseExists, create_lease, read_lease
 from sdd_cloud.lease_commands import on_hold
 from sdd_cloud.monitoring import all_leases
 from sdd_cloud.state_archive import FeatureState
-from sdd_cloud.waves import config_for_wave, read_wave, rebuild_wave_base
+from sdd_cloud.waves import config_for_wave, read_wave, rebuild_wave_base, record_wave_replan, write_end_pack
 
 # Who started the run, in its lease and inputs: the owner's `auto_start` setting, not a person.
 STARTED_BY = "auto-start"
@@ -203,13 +205,45 @@ def start_wave_features(store, repo: Path, config, driver: Path, rows: list[dict
         wave_work = Path(work) / "waves" / wave
         wave_repo = rebuild_wave_base(store, wave_work, wave)
         wave_config = config_for_wave(config, wave)
-        for row in status_rows(store, wave_repo, wave_config, wave_work, driver):
+        wave_rows = status_rows(store, wave_repo, wave_config, wave_work, driver)
+        # T162: each feature's replanning that a wave merge left ready, first, as on the base (plan 19.1)
+        replanned = start_replanning(store, wave_repo, wave_config,
+                                     [row for row in wave_rows if row["id"] != f"{REPLAN_PREFIX}{wave}"], places)
+        report.started += replanned.started
+        report.not_started += replanned.not_started
+        for row in wave_rows:
             if row["wave"] != wave or row["status"] != "ready" or row["id"].startswith(REPLAN_PREFIX):
                 continue
             held = f"it is on hold (allow it with: sdd-cloud release {row['id']})." if on_hold(store, row["id"]) else None
             try_start(store, wave_repo, wave_config, row["id"], lambda: choose_action(row, wave_config), held, places,
                       report)
+        finish_wave(store, repo, wave_repo, wave_config, wave, wave_rows, places, report)
     return report
+
+
+def finish_wave(store, base_repo: Path, wave_repo: Path, config, wave: str, rows: list[dict], places: Places,
+                report: StartReport) -> None:
+    """Phase 7, T162 (FR-90, FR-92): start R-<wave> once every feature of the wave is closed or held, and
+    write the end pack when it starts. The driver records R-<wave> only once every feature is closed
+    (DR2). A held feature is not closed but must not stop the wave, so with one held, the run's copy of
+    the wave's state gets the same record the driver would write (waves.record_wave_replan)."""
+    replan_id = f"{REPLAN_PREFIX}{wave}"
+    members = [row for row in rows if row["wave"] == wave and not row["id"].startswith(REPLAN_PREFIX)]
+    replan = next((row for row in rows if row["id"] == replan_id), None)
+    if replan is not None and replan["status"] != "ready":
+        return   # it has started: its own gate follows
+    open_ones = [row for row in members if row["status"] != "closed" and not on_hold(store, row["id"])]
+    if open_ones:
+        waits_for = ", ".join(f"{row['id']} ({row['status']})" for row in open_ones)
+        report.not_started.append(f"{replan_id}: not started: it waits for {waits_for}.")
+        return
+    if replan is None:
+        record_wave_replan(wave_repo, wave)
+    held = f"{wave} is on hold (allow it with: sdd-cloud release {wave})." if on_hold(store, wave) else None
+    before = len(report.started)
+    try_start(store, wave_repo, config, replan_id, lambda: replan_choice(config), held, places, report)
+    if len(report.started) > before:
+        write_end_pack(store, base_repo, wave_repo, wave, members, read_lease(store, replan_id).data["run_id"])
 
 
 def wave_start_refusal(store, config, record: dict, names_nothing: str | None, wave: str) -> str | None:

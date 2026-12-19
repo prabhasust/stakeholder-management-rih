@@ -530,12 +530,14 @@ def catch_up_first(repo: Path, inputs: dict, env: dict, downloads: Path) -> Outc
 
 
 def catch_up_followed(store, repo: Path, inputs: dict, outcome: Outcome, execution: str) -> None:
-    """Phase 7, T161: after a wave stage's result, what its catch-up needs next (wave_catch_up.after_stage).
-    If the owner pulled the feature meanwhile, nothing is queued: the result stands for `pull`."""
+    """Phase 7, T161, T162: after a wave stage's result, what follows it in the cloud: the wave merge for a
+    finished run, a resolve-merge run for a conflict with the wave, a hold for a stopped catch-up
+    (wave_catch_up.after_stage). If the owner pulled the feature meanwhile, nothing is queued: the
+    result stands for `pull`."""
     try:
         said = after_stage(store, repo, inputs, outcome, execution)
-    except LeaseError as error:
-        said = f"nothing queued after the conflict: {error}"
+    except (LeaseError, WaveMergeStopped) as error:
+        said = f"nothing queued after the result: {error}"
     if said:
         print(f"sdd-cloud job: {said}")
 

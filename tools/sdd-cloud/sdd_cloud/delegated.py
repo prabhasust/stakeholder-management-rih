@@ -446,8 +446,9 @@ def hold_feature(store, feature_id: str, run_id: str, gate: str, reason: str, ex
     where = where or f"the {gate} gate"
     next_command = next_command or f"sdd-cloud pull {feature_id}, then decide the {gate} gate yourself"
     at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    store.put_bytes(hold_key(feature_id), json.dumps({"by": COORDINATOR, "at": at, "gate": gate, "run_id": run_id,
-                                                      "reason": reason, "next": next_command}).encode())
+    store.put_bytes(hold_key(feature_id), json.dumps({"by": COORDINATOR, "at": at, "gate": gate, "where": where,
+                                                      "run_id": run_id, "reason": reason,
+                                                      "next": next_command}).encode())
     key = held_key(feature_id, run_id, gate)
     local = dt.datetime.now(ZoneInfo(OWNER_TIMEZONE))
     entry = (f"<!-- {key} -->\n"

@@ -21,13 +21,17 @@ what the driver or the merge step said.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+from sdd_cloud.actions import REPLAN_PREFIX, wave_merge_choice
+from sdd_cloud.cli import new_run_id
 from sdd_cloud.config import ConfigError, load_config
+from sdd_cloud.delegated import queue_run
 from sdd_cloud.gitops import fetch_from_bundle, run_git
 from sdd_cloud.layout import feature_branch
 from sdd_cloud.merge_step import MergeStepStopped, merge_into
@@ -94,8 +98,9 @@ def merge_environment(repo: Path, inputs: dict, environ: dict) -> dict:
 def finish_and_merge(repo: Path, inputs: dict, env: dict, driver: Path) -> list[str]:
     """Steps 2 to 4 in the rebuilt repository, which is checked out on the wave branch."""
     feature_id = inputs["feature"]
+    replanning = feature_id.startswith(REPLAN_PREFIX)
     said = []
-    if driver_status(repo, env, driver, feature_id) == ("approved", "pr"):
+    if not replanning and driver_status(repo, env, driver, feature_id) == ("approved", "pr"):
         said.append(run_driver(repo, env, driver, "advance", feature_id))
     config = repository_settings(repo)
     if config is not None and config.merge_step:
@@ -105,8 +110,39 @@ def finish_and_merge(repo: Path, inputs: dict, env: dict, driver: Path) -> list[
             said.append(merge_into(repo, worktree, feature_id, feature_branch(feature_id), inputs["base_branch"], config))
         except MergeStepStopped as stopped:
             raise WaveMergeStopped(f"the merge step stopped:\n{stopped}") from None
-    said.append(run_driver(repo, env, driver, "merge", feature_id))
+    if replanning:
+        said.append(close_replanning(repo, env, driver, feature_id))
+    else:
+        said.append(run_driver(repo, env, driver, "merge", feature_id))
     return [line for line in said if line]
+
+
+def close_replanning(repo: Path, env: dict, driver: Path, run_for: str) -> str:
+    """T162: a replanning run (R-F-NNN, R-W<n>) is merged by `sdd advance`, which closes it into the
+    checked-out branch, here the wave's, and closes the feature or wave it follows. The driver skips
+    that in a cloud job (adapter A2), so this one call runs as `land` runs it on the laptop: without
+    SDD_CLOUD_JOB, with replanning deferred. The rebuilt wave repository holds no lease copy, so the
+    driver's refuse_if_cloud has nothing to see."""
+    as_on_the_laptop = {name: value for name, value in env.items() if name != "SDD_CLOUD_JOB"}
+    said = run_driver(repo, as_on_the_laptop, driver, "advance", run_for)
+    status = driver_status(repo, env, driver, run_for)
+    if status[0] != "closed":   # the driver reports a failed close but exits 0 (as land checks)
+        raise WaveMergeStopped(f"sdd advance {run_for} did not close it; sdd status shows it {' '.join(status)}:\n{said}")
+    return said
+
+
+def queue_wave_merge(store, repo: Path, inputs: dict) -> str:
+    """T162: after a wave run the driver finished (`done`: a feature whose policy skips its pr gate, or a
+    replanning run that its clean gate let through), the wave merge follows, as after a pr approval."""
+    feature_id = inputs["feature"]
+    settings = repository_settings(repo)
+    if settings is None:
+        raise WaveMergeStopped("the repository has no sdd-cloud.yaml, so no wave merge can be queued")
+    config = dataclasses.replace(settings, base_branch=inputs["base_branch"])
+    next_run = new_run_id(feature_id)
+    queue_run(store, repo, config, inputs, feature_id, inputs["run_id"], wave_merge_choice(config), next_run,
+              f"wip({feature_id}): finished in the cloud before wave merge run {next_run}")
+    return f"{feature_id}: finished; queued wave merge run {next_run}"
 
 
 def driver_status(repo: Path, env: dict, driver: Path, run_for: str) -> tuple[str, str]:

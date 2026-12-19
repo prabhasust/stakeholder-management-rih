@@ -34,7 +34,7 @@ from sdd_cloud.layout import feature_branch, resolve_record_key
 from sdd_cloud.merge_refs import Conflict, files_with_markers
 from sdd_cloud.merge_step import MergeStepStopped, merge_into
 from sdd_cloud.state_archive import FeatureState
-from sdd_cloud.wave_merge import install_packages, use_run_identity
+from sdd_cloud.wave_merge import install_packages, queue_wave_merge, use_run_identity
 from sdd_cloud.waves import read_wave
 
 WAVE_BRANCH = re.compile(r"sdd/W\d+")
@@ -154,9 +154,12 @@ def resolve_prompt(inputs: dict, files: list) -> str:
 
 
 def after_stage(store, repo: Path, inputs: dict, outcome, execution: str) -> str | None:
-    """After a stage job of a wave feature has written its result: a conflict with the wave queues the
-    first resolve-merge run; a catch-up that stopped otherwise holds the feature. Returns a line for the log."""
+    """After a stage job of a wave feature has written its result: a run the driver finished goes to the
+    wave merge (T162); a conflict with the wave queues the first resolve-merge run; a catch-up that stopped
+    otherwise holds the feature. Returns a line for the log."""
     base = inputs["base_branch"]
+    if outcome.result == "done":
+        return queue_wave_merge(store, repo, inputs)
     if outcome.result == "merge-conflict" and outcome.detail == base:
         resume = {"action": inputs["action"], "stage": inputs["stage"], "class": inputs["class"]}
         return queue_resolve_merge(store, repo, inputs, list(outcome.conflicting_files), resume, 1, execution)
