@@ -7,7 +7,8 @@ One pass of the starter:
 2. rebuilds the base with the laptop's driver state and works out `sdd status` from the bucket
    alone (cloud_status.py), refusing a stale snapshot (ADR-SDDC-17);
 3. starts the constitution run (C-0) if it has never run and G0 is approved;
-4. otherwise starts each replanning run (R-F-NNN) that `land` left ready (FR-69, T123), then the
+4. otherwise starts each replanning run that `land` left ready, a feature's (R-F-NNN; FR-69,
+   T123) or a wave's (R-W<n>; T141, driver change DR2), then the
    ready features of `auto_start.waves` that DLG-001 names, by feature or by wave (Q18), while
    places are free: no more features in the cloud than `max_running`, and no more queued or
    running than the slots (Q21: no other cap). A replanning run follows the owner's own `land`,
@@ -150,15 +151,16 @@ def start_constitution(store, repo: Path, config, driver: Path, places: Places) 
 
 
 def start_replanning(store, repo: Path, config, rows: list[dict], places: Places) -> StartReport:
-    """FR-69: each replanning run that `land` left ready (R-F-NNN, driver change DR1), started or
-    listed with the reason. The owner holds it by holding either the feature or its R- run."""
+    """FR-69: each replanning run that `land` left ready, started or listed with the reason: a
+    feature's (R-F-NNN, driver change DR1) or a wave's (R-W<n>, DR2, T141). The owner holds it by
+    holding either the feature or wave it follows, or its R- run."""
     report = StartReport()
-    features = {row["id"] for row in rows}
+    followed = {row["id"] for row in rows} | {row["wave"] for row in rows}
     for row in rows:
         replan_id = row["id"]
         feature_id = replan_id.removeprefix(REPLAN_PREFIX)
-        if row["status"] != "ready" or replan_id == feature_id or feature_id not in features:
-            continue   # not a replanning run that follows a feature of this repository
+        if row["status"] != "ready" or replan_id == feature_id or feature_id not in followed:
+            continue   # not a replanning run that follows a feature or wave of this repository
         held = next((name for name in (feature_id, replan_id) if on_hold(store, name)), None)
         reason = f"{held} is on hold (allow it with: sdd-cloud release {held})." if held else None
         try_start(store, repo, config, replan_id, lambda: replan_choice(config), reason, places, report)

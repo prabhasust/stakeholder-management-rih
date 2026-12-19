@@ -15,8 +15,9 @@ in, and the first wave's feature comes out at its pr gate, is landed, and its re
 6. The starter starts R-F-900, the replanning, which runs in the cloud. With nothing to amend, its
    gate approves itself and the run ends.
 
-Landing R-F-900 is left out: it would close wave W1, and the driver then starts the wave's own
-replanning on the laptop (an open question for the owner; runbook 9.6).
+Landing R-F-900 is not in this test: it closes wave W1, and until driver change DR2 is applied
+the driver then starts the wave's own replanning on the laptop. test_defer_wave_replan_proposal.py
+goes on from here on the patched driver: R-W1 runs in the cloud and the owner lands it (T141).
 
 The test plays the dispatcher: it runs each queued job itself, in order, against the folder bucket.
 
@@ -103,8 +104,9 @@ G0_RECORD = "governance/approvals/project/G0.yaml"
 class Flow:
     """The sample repository, its remote, the folder bucket, and the human acts so far."""
 
-    def __init__(self, tmp_path):
+    def __init__(self, tmp_path, driver=DRIVER):
         self.tmp = tmp_path
+        self.driver = driver   # the driver the laptop and the jobs run (a patched copy for a proposal)
         self.home = make_sdd_home(tmp_path / "laptop")
         git(self.home, "rm", "-q", "features.yml")   # nothing is planned yet
         (self.home / "sdd-cloud.yaml").write_text(SETTINGS)
@@ -129,7 +131,8 @@ class Flow:
         folder.mkdir(parents=True)
         run_id = read_lease(self.store, run_for).data["run_id"]
         env = job_env(folder, self.tmp / "bucket", run_id, SDD_FEATURE=run_for, SDD_JOB_KIND=kind,
-                      CLOUD_RUN_EXECUTION=f"sdd-{kind}-{self.jobs:02d}", **settings)
+                      CLOUD_RUN_EXECUTION=f"sdd-{kind}-{self.jobs:02d}",
+                      SDD_PACKAGE_DIR=str(self.driver.parents[1]), **settings)
         env["PATH"] = os.pathsep.join([*(str(place) for place in path_first), env["PATH"]])
         done = subprocess.run([sys.executable, str(ENTRYPOINT)], capture_output=True, text=True, env=env)
         assert done.returncode == 0, done.stdout + done.stderr
@@ -137,7 +140,7 @@ class Flow:
 
     def step(self, run_for, **settings):
         """A stage, with the stand-in Spec Kit writing each gate's review pack through the driver."""
-        run_id = self.job(run_for, **{"SDD_STUB_DRIVER": str(DRIVER), **settings})
+        run_id = self.job(run_for, **{"SDD_STUB_DRIVER": str(self.driver), **settings})
         return self.outcome(run_for, run_id)
 
     def coordinator_approves(self, gate):
@@ -155,7 +158,7 @@ class Flow:
     def starter(self):
         number = self.jobs = self.jobs + 1
         return start_pass(self.store, self.tmp / "jobs" / f"{number:02d}-starter", f"sdd-start-{number:02d}",
-                          config=self.config, driver=DRIVER)
+                          config=self.config, driver=self.driver)
 
     def outcome(self, run_for, run_id):
         result = json.loads(self.store.read(result_key(run_for, run_id))[0])
@@ -173,13 +176,13 @@ class Flow:
         return env
 
     def land(self, run_id):
-        land(self.home, run_id, self.config, self.store, DRIVER, lambda question: True, environ=self.terminal())
+        land(self.home, run_id, self.config, self.store, self.driver, lambda question: True, environ=self.terminal())
         self.act(5, f"merge and push {run_id}")
 
 
-def test_sc11_one_intent_file_leads_to_the_first_wave_at_its_pr_gate_with_only_the_five_human_acts(tmp_path):
-    flow = Flow(tmp_path)
-    home, store = flow.home, flow.store
+def to_the_first_replanning(flow):
+    """Steps 1 to 6 above: from the intent file to R-F-900 finished in the cloud."""
+    tmp_path, home, store, driver = flow.tmp, flow.home, flow.store, flow.driver
 
     # 1. Intake ----------------------------------------------------------------------------------
     said = intake(home, write_intent(tmp_path), flow.config, store, runner=None)
@@ -194,7 +197,7 @@ def test_sc11_one_intent_file_leads_to_the_first_wave_at_its_pr_gate_with_only_t
     assert flow.outcome(intake_id, run_id) == "awaiting g0"
 
     # 2. Drafts back; G0 and DLG-001 (acts 1 and 3) ------------------------------------------------
-    report = pull(home, intake_id, flow.config, store, DRIVER)
+    report = pull(home, intake_id, flow.config, store, driver)
     assert "Your next steps" in report
     drafts = home / ".sdd" / "worktrees" / intake_id / "drafts" / "intake" / intake_id.removeprefix("I-")
     for name, place in PLACES.items():
@@ -213,10 +216,10 @@ def test_sc11_one_intent_file_leads_to_the_first_wave_at_its_pr_gate_with_only_t
     assert flow.starter().started == [f"{C0}: started as run {read_lease(store, C0).data['run_id']} (constitution)"]
     assert flow.step(C0) == "awaiting constitution"
     copy_missing_leases(home, store)   # what every sdd-cloud command does first
-    decide(home, C0, "approve", "constitution", flow.config, store, DRIVER, environ={})
+    decide(home, C0, "approve", "constitution", flow.config, store, driver, environ={})
     flow.act(2, "the constitution gate")
     assert flow.step(C0) == "done"
-    pull(home, C0, flow.config, store, DRIVER)
+    pull(home, C0, flow.config, store, driver)
     flow.land(C0)
 
     # 4. The first wave, to its pr gate ------------------------------------------------------------
@@ -230,8 +233,8 @@ def test_sc11_one_intent_file_leads_to_the_first_wave_at_its_pr_gate_with_only_t
         assert flow.step(FEATURE_ID) == f"awaiting {next_gate}"
 
     # 5. The pr review and land (acts 4 and 5) ----------------------------------------------------
-    assert f"{FEATURE_ID}: awaiting pr" in pull_at_pr_gate(home, flow.config, store, DRIVER)
-    decide(home, FEATURE_ID, "approve", "pr", flow.config, store, DRIVER, no_run=True, environ={})
+    assert f"{FEATURE_ID}: awaiting pr" in pull_at_pr_gate(home, flow.config, store, driver)
+    decide(home, FEATURE_ID, "approve", "pr", flow.config, store, driver, no_run=True, environ={})
     flow.act(4, "the pr gate")
     flow.land(FEATURE_ID)
 
@@ -239,6 +242,12 @@ def test_sc11_one_intent_file_leads_to_the_first_wave_at_its_pr_gate_with_only_t
     assert [line.split(":")[0] for line in flow.starter().started] == [REPLAN]
     # Nothing to amend, so the replan gate approves itself (the driver's policy) and the run ends.
     assert flow.step(REPLAN) == "done"
+
+
+def test_sc11_one_intent_file_leads_to_the_first_wave_at_its_pr_gate_with_only_the_five_human_acts(tmp_path):
+    flow = Flow(tmp_path)
+    home, store = flow.home, flow.store
+    to_the_first_replanning(flow)
 
     # What SC-11 counts ----------------------------------------------------------------------------
     assert sorted({number for number, _ in flow.acts}) == [1, 2, 3, 4, 5]
