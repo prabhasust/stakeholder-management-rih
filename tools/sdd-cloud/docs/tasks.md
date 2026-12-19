@@ -288,10 +288,11 @@ The owner approved the spec (G2) and the plan (G3) on 18 Dec 2026. Each task is 
 ## Phase 7 spec (T143)
 
 - [x] T143 [SC-15] Draft the phase 7 spec addendum from the owner's three items of 19 Dec 2026: an intake folder of files in many formats, two approvals per wave, and design inputs for screens. It holds success criteria, requirements, the owner's acts that stay, the rule changes only the owner can make, entry criteria, open questions and traceability. Proposals only. Once approved, its requirements go into `spec.md`. — `docs/phase7-waves-and-rich-inputs.md`, `docs/spec.md` — verified by: the owner's review (G2): "Approve with proposals", 19 Dec 2026, which also answers Q22 to Q28 with their proposals
+- [ ] T144 [SC-15] Draft the phase 7 plan: the flow, work packages P11 to P20 in build order, driver changes (none expected), Terraform, security, residency, cost, rollout, risks and decisions D20 to D27. D27 moves the laptop pictures check from each pr gate to the wave's end, which changes the owner's Q13 answer. — `docs/plan.md` section 20 — verified by: the owner's review (G3)
 
 | Requirement | Tasks |
 |---|---|
-| FR-78 to FR-98, SC-15 to SC-19 (phase 7, draft) | T143 |
+| FR-78 to FR-98, SC-15 to SC-19 (phase 7) | T143, T144 |
 | FR-01 to FR-05 (image) | T004, T019, T067, T068, T073, T074 |
 | FR-06 to FR-12 (Terraform) | T008, T013, T014, T035, T046, T049, T055, T063, T064, T069, T070 |
 | FR-13 to FR-22 (transport and state) | T003, T005, T006, T007, T009, T010, T017, T018, T033, T034, T108 |
