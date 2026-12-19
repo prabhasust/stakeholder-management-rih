@@ -1,7 +1,8 @@
 // F-039 pack items (data-model section 8; FR-028 to FR-031; CR-F039-04): the Dynamics 365 accounts and contacts (SYS-015),
 // the Power App calls (SYS-024) and the portal submissions (SYS-019). Every item is built from the cast, the organisations
 // and the seeded users the pack already holds, so no new name or person is made up (FR-029).
-import { isClearedForRecord, type SeededUser } from "./seeded-users";
+import { computePermittedViewers } from "./seed-access";
+import type { SeededUser } from "./seeded-users";
 import type { OrganisationReference, PackItem, Sensitivity, SyntheticPerson } from "./types";
 
 export const DYNAMICS_TARGET = "SYS-015";
@@ -13,6 +14,11 @@ export const isF039Kind = (kind: string): kind is F039Kind => (F039_KINDS as rea
 
 /** The one reader of the portal table: the CON-21 service identity (data-model section 8). */
 export const SERVICE_VIEWER = "SERVICE-CON-21";
+/**
+ * Who a pack item names as its viewers: the two mock personas, like every other ordinary pack item (tests/unit/access-plants.test.ts).
+ * Who may really see a record is decided when the seed is derived (`seedViewersOf`), so no one's access is widened by this.
+ */
+const PACK_VIEWERS = ["MOCK-READONLY-PERSONA", "MOCK-TEST-PERSONA"];
 /** The consultation every submission is made to (PSB-01): F-037's open consultation. */
 export const OPEN_CONSULTATION_ID = "PACK-ITEM-730001";
 
@@ -52,8 +58,10 @@ const contactUuid = (number: number) => uuid("0392", number);
 const submissionUuid = (number: number) => uuid("0393", number);
 const itemId = (block: number, number: number) => `PACK-ITEM-39${block}${String(number).padStart(3, "0")}`;
 
-const viewersFor = (users: readonly SeededUser[], scope: string, sensitivity: Sensitivity): string[] =>
-  users.filter((user) => isClearedForRecord(user, scope, sensitivity)).map((user) => user.hubUserId);
+/** The viewers a mock seed holds for a pack item (data-model section 8): the seeded users cleared for it, or the CON-21 service identity for a submission. */
+export function seedViewersOf(item: Pick<PackItem, "kind" | "scope" | "sensitivity">): string[] {
+  return item.kind === "portal-submission" ? [SERVICE_VIEWER] : computePermittedViewers(item.scope, item.sensitivity);
+}
 
 function hubUserOf(inputs: F039Inputs, aliasId: string): string {
   const row = inputs.aliases.find((alias) => alias.aliasId === aliasId);
@@ -85,14 +93,13 @@ function accountIds(inputs: F039Inputs): Map<string, string> {
 
 function accountItems(inputs: F039Inputs): PackItem[] {
   const owner = hubUserOf(inputs, "SEED-USER-004");
-  const viewers = viewersFor(inputs.users, "network", "general");
   const ids = accountIds(inputs);
   return stakeholderOrganisations(inputs).map((organisation, index) => {
     // The pack holds no work location or website for an organisation, so both are left empty rather than made up.
     const form = { accountid: ids.get(organisation.organisationId) as string, name: organisation.officialName, websiteurl: null, address1_city: null };
     return baseItem({
       id: itemId(0, index + 1), kind: "dynamics-account", target: DYNAMICS_TARGET, scope: "network", sensitivity: "general", dataClass: "general",
-      responsiblePersonId: owner, permittedViewers: viewers, dateOffsetDays: -(index + 1),
+      responsiblePersonId: owner, permittedViewers: PACK_VIEWERS, dateOffsetDays: -(index + 1),
       realInterfaceForm: form, mockSeedForm: { ...form, organisationId: organisation.organisationId },
     });
   });
@@ -132,7 +139,7 @@ function contactItems(inputs: F039Inputs): PackItem[] {
     };
     return baseItem({
       id: itemId(1, index + 1), kind: "dynamics-contact", target: DYNAMICS_TARGET, scope: "network", sensitivity, dataClass: "general-personal",
-      responsiblePersonId: owner, permittedViewers: viewersFor(inputs.users, "network", sensitivity), dateOffsetDays: -(index + 1),
+      responsiblePersonId: owner, permittedViewers: PACK_VIEWERS, dateOffsetDays: -(index + 1),
       realInterfaceForm: form, mockSeedForm: { ...form, personId: person.personId },
     });
   });
@@ -156,14 +163,13 @@ function callQuery(action: (typeof ACTIONS)[number], position: number, inputs: F
 
 /** PCB-01: five calls for each of the four offered actions; the first call of each action is by the user whose role grants no view. */
 function callItems(inputs: F039Inputs): PackItem[] {
-  const viewers = viewersFor(inputs.users, "hub-wide", "general");
   return ACTIONS.flatMap((action, actionIndex) => Array.from({ length: CALLS_PER_ACTION }, (_, position) => {
     const number = actionIndex * CALLS_PER_ACTION + position + 1;
     const userAlias = position === 0 ? NO_VIEW_ALIAS : (VIEW_ALIASES[(number + position) % VIEW_ALIASES.length] as string);
     const form = { callId: `PAC-${String(number).padStart(2, "0")}`, userAlias, actionId: action, query: callQuery(action, position, inputs) };
     return baseItem({
       id: itemId(2, number), kind: "power-app-call", target: APP_TARGET, scope: "hub-wide", sensitivity: "general", dataClass: "general",
-      responsiblePersonId: hubUserOf(inputs, userAlias), permittedViewers: viewers, dateOffsetDays: -(CALLS_PER_ACTION * ACTIONS.length + 1 - number),
+      responsiblePersonId: hubUserOf(inputs, userAlias), permittedViewers: PACK_VIEWERS, dateOffsetDays: -(CALLS_PER_ACTION * ACTIONS.length + 1 - number),
       realInterfaceForm: form, mockSeedForm: { ...form },
     });
   }));
@@ -182,7 +188,7 @@ function submissionItems(inputs: F039Inputs): PackItem[] {
     };
     return baseItem({
       id: itemId(3, index + 1), kind: "portal-submission", target: PORTAL_TARGET, scope: "hub-wide", sensitivity: "general", dataClass: "general-personal",
-      responsiblePersonId: owner, permittedViewers: [SERVICE_VIEWER], dateOffsetDays,
+      responsiblePersonId: owner, permittedViewers: PACK_VIEWERS, dateOffsetDays,
       realInterfaceForm: form, mockSeedForm: { ...form, personId: person.personId },
     });
   });

@@ -8,7 +8,7 @@ import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type
 import { MESSAGING_TARGET, createMessagingFaultFixtures, deriveMessagingSeedRecords } from "./messaging-seed";
 import { derivePublicSourcesRecords, isPublicSourcesTarget } from "./public-sources-seed";
 import { SAAS_TARGET, saasSeedForms, type SaasForms } from "./saas-items";
-import { isF039Kind, type F039Kind } from "./f039-items";
+import { isF039Kind, seedViewersOf, type F039Kind } from "./f039-items";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
@@ -208,7 +208,8 @@ function deriveF039SeedItem(item: PackItem, kind: F039Kind): MockSeedItem {
     scope: item.scope,
     sensitivity: item.sensitivity,
     responsiblePersonId: item.responsiblePersonId ?? "MOCK-READONLY-PERSONA",
-    permittedViewers: item.permittedViewers,
+    // The pack item names the two personas; the seed keeps who may really see the record (data-model section 8).
+    permittedViewers: seedViewersOf(item),
     dateOffset: item.dateOffsetDays,
     realInterfaceForm: item.realInterfaceForm,
     mockSeedForm: item.mockSeedForm,

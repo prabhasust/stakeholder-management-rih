@@ -37,7 +37,7 @@ async function writeRegisterPlan(): Promise<string> {
     const organisations = unique(seedTable("accounts")).filter((row) => !userMayOpen(user, row)).slice(0, 2).map(organisationTarget);
     // F-016 T050: the two doors by interaction id are asked only for hidden interactions, so the plan names some.
     const targets = [...people, ...organisations, ...hiddenInteractionTargets(user)];
-    if (targets.length > 0) users.push({ user, token: await system.tokenFor(user), targets });
+    if (targets.length > 0) users.push({ user, token: await system.tokenFor(user), powerAppToken: await system.powerAppTokenFor(user), targets });
   }
   const plan: RecordDoorPlan = { backendUrl: system.addresses.backend, certificatePath: certificatePathOf(), users };
   const path = join(mkdtempSync(join(tmpdir(), "srih-register-door-plan-")), "register-door-plan.json");

@@ -145,7 +145,7 @@ Retried: an attempt time-out, 429, 502, 503 and 504 (IA-09). Not retried: 400, 4
 
 ## 8. Seed items and pack kinds (FR-028 to FR-031; CR-F039-04)
 
-New pack item kinds, routed by new rules in `data/synthetic/config/seed-routing.json` (R17 to R20). Each item carries `scope`, `sensitivity`, `responsiblePersonId`, `permittedViewers` (F-003 `computePermittedViewers`), `dateOffsetDays` (→ `dateOffset`), `realInterfaceForm`, `mockSeedForm` and `simulatedMarking: true` (SYN-SEED-02). The profile is `contracts/f039-seed.schema.json`.
+New pack item kinds, routed by new rules in `data/synthetic/config/seed-routing.json` (R17 to R20). Each item carries `scope`, `sensitivity`, `responsiblePersonId`, `permittedViewers` (in the pack, the two mock personas `MOCK-READONLY-PERSONA` and `MOCK-TEST-PERSONA`, as every ordinary pack item does; **pr-feedback-2 point 1**), `dateOffsetDays` (→ `dateOffset`), `realInterfaceForm`, `mockSeedForm` and `simulatedMarking: true` (SYN-SEED-02). The profile is `contracts/f039-seed.schema.json`. **Seed derivation:** the seed record's `permittedViewers` is not copied from the pack item. `seedViewersOf` in `data/synthetic/f039-items.ts` sets it: F-003 `computePermittedViewers` for the item's scope and sensitivity, or the CON-21 service identity alone for a `portal-submission`. The seeds `sys-015`, `sys-019` and `sys-024` are byte-identical to before, so no one's access is widened or narrowed.
 
 | Kind | Seed | Count (Local) | Built from (FR-029) | Access fields |
 |---|---|---|---|---|

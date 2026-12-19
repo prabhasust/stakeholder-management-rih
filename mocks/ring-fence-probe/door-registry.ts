@@ -374,6 +374,23 @@ function attemptResult(door: RecordDoorId, reply: DoorReply, target: RecordDoorT
 
 const isF039Door = (door: RecordDoorId) => door.startsWith("app-") || door.startsWith("dynamics-");
 
+/**
+ * A sender that asks the same request once. A list door sends the same request for every target of a user, so asking it again
+ * learns nothing; its one reply is still checked against each target. A throttled reply (429) is not kept, so the wait-and-ask
+ * again of `askPaced` still reaches the backend. This keeps the run inside its time limit without dropping an attempt.
+ */
+function sendOnce(send: RecordDoorSender): RecordDoorSender {
+  const replies = new Map<string, DoorReply>();
+  return async (method, path, token, body) => {
+    const key = `${token}|${method}|${path}|${JSON.stringify(body ?? null)}`;
+    const kept = replies.get(key);
+    if (kept) return kept;
+    const reply = await send(method, path, token, body);
+    if (reply.status !== 429) replies.set(key, reply);
+    return reply;
+  };
+}
+
 /** Tries every record door, as each user, for every record that user may not open. */
 export async function probeRecordDoors(input: {
   send: RecordDoorSender;
@@ -384,6 +401,7 @@ export async function probeRecordDoors(input: {
   targetsFor: (user: string) => readonly RecordDoorTarget[];
 }): Promise<RecordDoorReport> {
   const attempts: RecordDoorAttempt[] = [];
+  const send = sendOnce(input.send);
   for (const personaId of input.users) {
     const webToken = await input.tokenFor(personaId);
     const powerAppToken = input.powerAppTokenFor === undefined ? "" : await input.powerAppTokenFor(personaId);
@@ -391,7 +409,7 @@ export async function probeRecordDoors(input: {
       const doors = RECORD_DOORS.filter((door) => target.table === "interaction" || !INTERACTION_ID_DOORS.includes(door));
       for (const door of doors) {
         const token = door.startsWith("app-") ? powerAppToken : webToken;
-        const reply = await askPaced(() => askRecordDoor(input.send, door, token, target));
+        const reply = await askPaced(() => askRecordDoor(send, door, token, target));
         attempts.push({ personaId, door, result: attemptResult(door, reply, target) });
       }
     }

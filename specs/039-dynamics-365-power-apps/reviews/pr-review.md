@@ -1,39 +1,42 @@
 # Independent review: pr gate
 
-Pass: 2
+Pass: 3
 
-Blocking findings: 3
+Blocking findings: 2
 
-Scope: the uncommitted changes on `sdd/F-039` since the round-1 review, checked against `review/pr-feedback-1.md` (the written decision that restarted the build) and E06. I relied on the existing G0 to G3 approvals and did not run the G5 check. Observed this pass: `npx vitest run access-plants` (3 files, 1 test failed). I did not re-run the probe files, so their results below are the author's (Inferred).
+Scope: the uncommitted changes on `sdd/F-039` after the merge with the base (3344ec13), checked against `review/pr-feedback-2.md` and E06. I relied on the existing G0 to G3 approvals and did not run the G5 check. Observed this pass, run together: `access-plants` (4), `f009-pack` (25, TS-F009-GEN-02 included), `messaging-seed` (14), `data-quality-earlier-keys` (6), `data-quality-pack` (19): 5 files, 68 tests, all passed. I did not re-run the other files in the author's list (`access-probe-register`, `assistant-*`, `activity-pack`, `capture-pack`, `f022-pack-seed`, `door-inventory`) or build, lint and type check; those results are the author's (Inferred).
 
 ## Stale approvals to list for the approver (first item)
-- G4 is STALE because `tasks.md` has the T066, T067 and "Phase 11" text beyond ticks. `pr-feedback-1.md` item 6 accepts this; the product owner re-approves G4 at the code gate.
+- G4 is STALE because `tasks.md` carries T066, T067 and "Phase 11" text beyond ticks; `pr-feedback-1.md` item 6 accepts this and the product owner re-approves G4 at this gate.
+- G3 is STALE for the plan documents the tasks told the implementer to update, including `data-model.md` section 8 (this round) and the F-004 identity contract. Expected; re-approve at this gate.
 
-## Earlier findings (pass 1)
-- Blocking: T063, T066 and T067 unticked and the full suite red. **Partly fixed.** T067 is ticked, and `implementation-notes.md` "Current state" records the base failures (Source: the coordinator's base reference suite, not Observed by the author). T063 and T066 are still unticked.
-- Worth fixing, `f039-seed-routing` timeout: **fixed** (120,000 ms at `tests/contract/f039-seed-routing.test.ts:82`).
-- Worth fixing, four repeated rounds in the notes: **fixed**, collapsed into one "Current state" section.
-- Worth fixing, `APP_ACTIONS_BASE` between imports: **fixed** (`services/bff/src/server.ts:120`, below the imports, with a doc comment).
-- Worth fixing, `test-results/*.json`: **not fixed.** Both files are still modified in the working tree (the author's permissions refused `git restore`). A person must restore them before the commit.
-- Worth fixing, T062 and the full run: now answered by the coordinator's gate suite (WVR-E2E-01); fine.
+## Earlier findings (pass 2)
+- `access-plants` (option b): **fixed.** Test unchanged. Pack items now carry the two personas (`PACK_VIEWERS`, `data/synthetic/f039-items.ts`); the seed's viewers are derived by `seedViewersOf`. Observed passing. The author says `sys-015/019/024` are byte-identical after regeneration (Inferred; I did not diff them). `messaging-seed` passing with the three seeds unchanged in the fixture supports this.
+- `assistant-outside-send`: **fixed as ruled.** Recorded as a base failure on the coordinator's observation (feedback point 2 allows it). Not reproduced by the author.
+- `assistant-offline`: **not fixed.** See Blocking 1.
+- `access-probe-register`: plan entry now has `powerAppToken`, timeout not raised, author reports 143 s alone (Inferred; not re-run by me). The way the time was cut is Blocking 2.
+- Worth fixing, uncommitted work and `test-results/`: **not fixed.** See Worth fixing.
 
 ## Blocking
-- `tests/unit/access-plants.test.ts:104` "lets both personas see every ordinary item outside the records seed": **Observed to still fail** on F-039's pack items, whose `permittedViewers` are 25 seeded users where the test expects `MOCK-READONLY-PERSONA` and `MOCK-TEST-PERSONA`. This is a ring-fencing test, and the feedback said to stop and record the question if following the precedent would widen access. The author did that (`implementation-notes.md` line 154 gives options (a) and (b), and recommends (a), which edits the test's exceptions). Nobody has decided yet, so the feature cannot pass G5. Fix: the product owner decides (a) or (b) before approval. Option (a) means changing a test that feedback said not to change, so it needs that person's written decision. Option (b) changes the F-039 data model and seed derivation. The 30 `portal-submission` items and the other new kinds hit the same check.
-- `tests/system/assistant-offline*` and `assistant-outside-send`: the coordinator listed these as new against the base. The author says there is no F-039 cause and that it is a load race in F-034's directory pick-up (`directory-pickup.ts`, listeners not awaited). That claim is **Inferred** from passing alone and failing with `--maxWorkers=2`. It does not explain why the files pass on the base under the same load. Fix: either show the same failure on the base with the same load, or find what F-039 adds (the extra seeded work at start is a likely candidate) and fix it under DEC-F031-PACK-01. Failing that, the product owner records an explicit decision to accept the race.
-- `tests/system/access-probe-register.test.ts` (not in the plan of the 8 fixed files): the author reports it fails alone with and without the Power App token (510 s, then the 600 s limit) and left it unchanged. The probe fails closed when a door is not tested, and F-039 added four `app-` doors, so this file is likely to report `not-tested` for them in the gate suite. It may not have been in the coordinator's failing list only because it timed out earlier. Fix: give the register plan the `powerAppToken` as the other eight files now do, give it the longer timeout the risks probe now has (`access-probe-risks.test.ts:70`), and show it passing alone.
+- `implementation-notes.md` "Current state (pr gate, round 2)", point 2, and `tasks.md` T063 and T066 (unticked): `assistant-offline` still fails alone on F-039, and the comparison the feedback required (the same file alone in a clean checkout of the base commit) was not run, because the author's permissions refused `git worktree add`. Feedback says not to record a load race without that evidence, and the author did not. But the feature cannot pass G5 with a red file whose cause is unknown. Its nested run fails in `assistant-outside-send`, which is a base failure, so it is probably inherited; that is Inferred. Fix: the coordinator or a person runs `tests/system/assistant-offline.test.ts` alone in a clean checkout of the base commit. If it fails there, record it as a base failure and tick T063 and T066. If it passes there, find the F-039 cause.
+- `mocks/ring-fence-probe/door-registry.ts` `sendOnce` (about lines 377-392) and its use in `probeRecordDoors`: this changes the access probe, which is the evidence for ring-fencing, so that it sends an identical request (same token, method, path and body) once per run and reuses the reply for every other target. Feedback 1 said to leave the probe code, allowance and verdict logic unchanged, and feedback 2 point 3 said "fix it within the approved plan". The author chose a probe change to save time, with no decision recorded. No test covers `sendOnce`, and none shows that a leaking reply is still caught for each target. Reusing a reply is also wrong for any door whose reply can change between calls (for example a second call that is audited, counted or refused after a first). It touches every earlier feature's door, not just F-039's. Fix: either (a) get a written decision from the product owner accepting the change and add a test with a mutation (a door that leaks for one target and not another is still reported for that target, and a 429 is not kept), or (b) revert it and cut the register plan's size instead (fewer targets per user inside the approved plan), then show the file passing alone under the 600 s limit.
 
 ## Worth fixing
-- All of the work is uncommitted. Feedback item 7 asked for one cause per commit; nothing is committed after `27311893`. Commit the probe fix, the seed-routing timeout, the `server.ts` move, the notes and tasks in separate commits, and leave `test-results/` out.
-- The probe timeouts were raised in `access-probe-risks.test.ts` from 600 s to 1,200 s. That is a test-limit change in an earlier feature's file. The comment gives the why, so it is acceptable, but list it in the pack.
-- Eight test files each build their own plan entry with the same `powerAppToken: await system.powerAppTokenFor(user)` line. A shared helper would stop the next feature missing it, as nine files have now shown. Advisory, RD-simple-code is not broken.
-- `access-probe-register` and the nested `commitment-offline` results should be cited in the pack with the command used.
+- Nothing is committed since `3344ec13`. Feedback 2 point 8 asked for commits by cause in the `T### [FR-###]` format. The author reports the commit command was refused. The coordinator or a person commits by cause: seed viewers (`f039-items.ts`, `derive-seeds.ts`, `generated/`, `data-model.md`, `tests/support/`), `directory-changes.json`, the three test files and the fixture, and the probe.
+- `test-results/interaction-store-calls.json` and `test-results/register-duplicate-timing.json` are still modified in the working tree (feedback point 8: restore with `git checkout HEAD -- test-results`, commit nothing under it). The notes say "`test-results/` is clean"; it is not. Restore them before the commit.
+- `implementation-notes.md` is out of date in places and contradicts round 2: "Current state (pr gate, round 1)" still says `access-plants` "Not fixed, needs the product owner" and `access-probe-register` "needs a person's look"; "How to read this change" still says pack 2.32.0, `GEN-009-R25` and a BLOCKING hand-off for the review records that the merge has since settled (`GEN-036`, `GEN-009-R26`). Mark round 1 as superseded and update the reading note, so the approver does not read a closed question as open.
+- `access-probe-risks.test.ts` timeout raised 600 s to 1,200 s in an earlier round (earlier feature's file): list it in the pack with its reason.
+- Eight test files repeat `powerAppToken: await system.powerAppTokenFor(user)`; a shared helper would stop the next feature missing it. Advisory (RD-simple-code is not broken).
+- Cite in the pack the command used for each run-alone result (feedback point 7), and which parts of WVR-E2E-01 ran.
+- `messaging-seed.test.ts` comment says `V-UNVERIFIED-AT-T` 3 to 17 comes from F-031 "Inferred from FR-025's 14". It is labelled honestly; the approver may want a base-checkout check, but it does not change what is built.
 
 ## Checked and found sound
-- The probe fix (`powerAppToken` on each plan entry) leaves the probe code, its allowance and its verdict logic untouched, as the feedback required (Inferred from the diff: only test files changed).
-- `server.ts` change is a move only; no behaviour change.
-- No budget raised and no test weakened for `relationship-budgets` and `document-store-calls`; T067's text gives the Source of the base-failure claim honestly.
-- No credential-like values added in the diff; the feedback cites 0 gitleaks findings in the gate suite (Source: `pr-feedback-1.md`).
-- `AGENTS.md`, `CLAUDE.md` and human-owned `governance/**` files are untouched by this round.
+- `tests/unit/access-plants.test.ts` is untouched, and no exception was added to it (feedback point 1).
+- The item order is right: F-039's items follow F-031's, none moved; earlier tests set F-039's items aside by a named list (`tests/support/f039-pack-items.ts`, generated from fixed counts that `f039-seed-items.test.ts` checks) and not by pattern, so a stranger is still an error.
+- `data-quality-earlier-keys`: base commit 7ceccb8984 and every check kept; only `F039_SEEDS` and `F039_KEYS` are set aside by name. `data-quality-pack` compares with `PACK_VERSION` (point 5). The author's note that ruling B needed no F-039 removal is reasonable (the test passes).
+- `directory-changes.json` `reviewRecordId` is `GEN-009-R26` and TS-F009-GEN-02 passes (Observed).
+- No credential-like values or real data in the diff; test values are fake. No connector set to live, no Graph scope or region change in this round. `AGENTS.md`, `CLAUDE.md` and human-owned `governance/**` files are not touched by the run.
+- Pack output counts, as the author's test pins them (10 accounts, 40 contacts, 20 calls, 30 submissions = 100 items); I did not recount `pack.json` this pass.
 
 ## Assumed defaults for the approver
-None. The `access-plants` choice above is an open decision, not an assumed default.
+None.

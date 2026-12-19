@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { rowIdOf } from "../../data/synthetic/hub-records";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F031_ITEM_IDS } from "../support/f031-pack-items";
+import { isF039Item } from "../support/f039-pack-items";
 import { hubUsers, identitySeed, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 const KEY_PATH = "data/synthetic/answer-key/data-quality-answer-key.json";
@@ -234,8 +235,8 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
     const seedFiles = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
     expect(seedFiles.length).toBeGreaterThan(5);
     for (const name of seedFiles) expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")).packVersion, name).toBe(PACK_VERSION);
-    expect(PACK_VERSION).toBe("2.32.0");
-    expect(JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")).packVersion).toBe("2.32.0");
+    // Later features raise the version (F-039 made it 2.33.0), so the pack file is compared with PACK_VERSION, not a fixed number.
+    expect(JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")).packVersion).toBe(PACK_VERSION);
   });
 
   it("syn_tim_01 every date the data quality step wrote is a whole-day offset from T within a year (no fixed calendar date)", () => {
@@ -266,7 +267,9 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
   });
 
   it("syn_seed_01 the named list of F-031's items (tests/support/f031-pack-items.ts) is the pack's PACK-DQ items, in order, and they are its last", () => {
-    const items = (JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Array<{ itemId: string }> }).items.map((item) => item.itemId);
+    // F-039 appends its own items after F-031's (pr-feedback-2, point 4), named in tests/support/f039-pack-items.ts; they are set aside, nothing else.
+    const items = (JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Array<{ itemId: string }> }).items
+      .map((item) => item.itemId).filter((itemId) => !isF039Item(itemId));
     const own = items.filter((itemId) => /^PACK-DQ-/.test(itemId));
     expect(own.length).toBeGreaterThan(0);
     expect(own).toEqual([...F031_ITEM_IDS]);
