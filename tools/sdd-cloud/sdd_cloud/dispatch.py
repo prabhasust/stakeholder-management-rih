@@ -80,6 +80,7 @@ class DispatchReport:
     drafting: list = field(default_factory=list)        # (feature, gate, execution)
     decisions_queued: list = field(default_factory=list)  # (feature, gate, suite): phase 7, T157
     suites_started: list = field(default_factory=list)    # (feature, suite, execution): phase 7, T157
+    pushes_started: list = field(default_factory=list)    # (wave, execution): phase 7, T164
     starter_queued: bool = False                         # a start entry was queued this pass
     starting: list = field(default_factory=list)        # executions started as the starter
     requeues_queued: list = field(default_factory=list)  # (feature, result as status says it)
@@ -96,6 +97,7 @@ class DispatchReport:
         lines += [f"{feature}: gate suite {suite} has ended; queued the {gate} decision again"
                   for feature, gate, suite in self.decisions_queued]
         lines += [f"{feature}: gate suite {suite} runs as execution {execution}" for feature, suite, execution in self.suites_started]
+        lines += [f"{wave}: its push runs as execution {execution}" for wave, execution in self.pushes_started]
         lines += [f"{START_ENTRY}: queued the starter"] if self.starter_queued else []
         lines += [f"{START_ENTRY}: the starter runs as execution {execution}" for execution in self.starting]
         lines += [f"{feature}: its run ended {result}; queued a retry check" for feature, result in self.requeues_queued]
@@ -373,6 +375,9 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
         if kind == "suite":   # phase 7, T157: its own job, no slot, as when the laptop starts one
             start_suite_entry(store, runner, key, generation, entry, report)
             continue
+        if kind == "push":   # phase 7, T164: the coordinator's push, no slot: it takes seconds
+            start_push_entry(store, runner, key, generation, entry, report)
+            continue
         if not slot_fits(stage_class, in_use, slots):
             report.waiting.append(feature)
             continue
@@ -411,6 +416,19 @@ def start_suite_entry(store: ObjectStore, runner, key: str, generation: int, ent
     report.suites_started.append((entry["feature"], entry["suite"], execution))
 
 
+def start_push_entry(store: ObjectStore, runner, key: str, generation: int, entry: dict, report: DispatchReport) -> None:
+    """Start the coordinator's push kind for a wave (T164); on a Cloud Run refusal keep the entry for the next pass."""
+    try:
+        execution = short_name(runner.run(COORDINATE_JOB, {"SDD_JOB_KIND": "push", "SDD_WAVE": entry["wave"],
+                                                           "SDD_FEATURE": entry["feature"], "SDD_RUN_ID": entry["run_id"],
+                                                           **prefix_overrides(store)}))
+    except Exception as error:   # any Cloud Run refusal
+        report.errors.append(f"{entry['feature']}: Cloud Run did not start the push of {entry['wave']}: {error}")
+        return
+    remove_entry(store, key, generation)
+    report.pushes_started.append((entry["wave"], execution))
+
+
 def execution_overrides(store: ObjectStore, entry: dict) -> dict:
     """The environment a queue entry's job reads: its run, its feature and its kind, and the
     repository's prefix (phase 6, SC-11), so the job opens the store the entry was queued in."""
@@ -433,8 +451,8 @@ def still_wanted(store: ObjectStore, entry: dict, lease: Lease | None, starting:
     starter while automatic starts are on; a retry check while `retry` still sends its run again."""
     if entry.get("kind") == "start":
         return starting
-    if entry.get("kind") == "suite":   # once queued, a suite runs: its report is evidence whatever the gate does
-        return True
+    if entry.get("kind") in ("suite", "push"):   # once queued, a suite runs (its report is evidence whatever the
+        return True                              # gate does), and a push copies what the bucket already holds
     if lease is None or lease.data["run_id"] != entry["run_id"]:
         return False
     if entry.get("kind") == "coordinate":

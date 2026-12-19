@@ -567,7 +567,8 @@ The feature stays merged in the driver's state; the driver's own `reset` does no
    gcloud secrets versions add "$(terraform -chdir=/Users/karansai/code/srih-sdd-cloud/tools/sdd-cloud/terraform output -raw github_app_key_secret)" --data-file="$(ls -t ~/Downloads/*.private-key.pem | head -1)"
    ```
 2. Move the downloaded `.pem` file to the Trash. The secret is now the only copy, and GitHub can make a new key at any time.
-3. In `sdd-cloud.yaml`, under `github`, set `app_id` and `installation_id` to the two numbers. Neither is a secret. Commit the change.
+3. In `sdd-cloud.yaml`, under `github`, set `app_id` and `installation_id` to the two numbers, and `repository` to the repository's owner and name as in its address (`owner/name`). None of the three is a secret. Commit the change.
+4. Only if you turned the egress allow list on (`enable_egress_allow_list`): add `github.com` and `api.github.com` to `egress_allowed_domains` in your tfvars, so the coordinator can push. Secret Manager is a Google API, which the list already allows.
 
 **Add the branch rules (in GitHub, in the repository):**
 1. Open **Settings → Rules → Rulesets → New ruleset → New branch ruleset**.

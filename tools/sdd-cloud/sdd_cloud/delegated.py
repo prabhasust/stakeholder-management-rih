@@ -51,6 +51,7 @@ from sdd_cloud.config import ConfigError, load_config
 from sdd_cloud.coordinate import Drafted, draft_feedback
 from sdd_cloud.dispatch import enqueue
 from sdd_cloud.events import publish
+from sdd_cloud.github_push import PushRefused, push_after_gate
 from sdd_cloud.gitops import run_git
 from sdd_cloud.layout import decision_audit_key, decision_key, decisions_prefix, feature_branch, held_key, hold_key, rejection_key
 from sdd_cloud.lease import LeaseError, move_lease, read_lease
@@ -188,7 +189,21 @@ def decide_in_cloud(store, drafted: Drafted, feature_id: str, run_id: str, gate:
     key = log_decision(store, repo, driver, feature_id, run_id, gate, drafted.key, next_run, choice, execution)
     publish(store, "delegated-approval", feature_id, run_id, execution,
             {"gate": gate, "decision": "approve", "next_run": next_run, "stage": choice.stage, "log": key})
-    return f"{feature_id}: approved the {gate} gate as {COORDINATOR}; queued run {next_run} ({choice.stage})"
+    pushed = push_quietly(store, repo, config, feature_id, run_id, execution) if cloud_gates != CLOUD_GATES else ""
+    return f"{feature_id}: approved the {gate} gate as {COORDINATOR}; queued run {next_run} ({choice.stage}){pushed}"
+
+
+def push_quietly(store, repo: Path, config, feature_id: str, run_id: str, execution: str) -> str:
+    """Phase 7, T164 (FR-89): after a gate approved under wave approvals, a copy of the feature's branch
+    for the owner to follow. A refused push never undoes the decision: `status` shows its reason."""
+    try:
+        said = push_after_gate(repo, config, feature_branch(feature_id), dict(os.environ),
+                               int(dt.datetime.now(dt.timezone.utc).timestamp()))
+    except (PushRefused, OSError, KeyError, ValueError) as error:   # OSError: the network, as urllib raises it
+        publish(store, "push-refused", feature_id, run_id, execution,
+                {"branch": feature_branch(feature_id), "reason": str(error)})
+        return f"; not pushed: {error}"
+    return f"; {said}"
 
 
 def repository_config(repo: Path):

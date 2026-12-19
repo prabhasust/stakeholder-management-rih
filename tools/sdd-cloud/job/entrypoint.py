@@ -44,7 +44,8 @@ from sdd_cloud.delegated import decide_in_cloud, hold_feature, use_owner_calenda
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
 from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gate_suite import run_task                                         # noqa: E402
-from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
+from sdd_cloud.github_push import PushRefused, push_wave                         # noqa: E402
+from sdd_cloud.gitops import GitError, commit_wip, create_bundle, run_git, tree_hash  # noqa: E402
 from sdd_cloud.intake import draft_from_intent, restore_for_intake                # noqa: E402
 from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
                               quarantine_folder, result_key)
@@ -103,8 +104,9 @@ def main() -> int:
     """The job kind comes from SDD_JOB_KIND: `step` (the default) runs one stage, `dispatch` starts
     queued runs, `nightly` runs the nightly suite on the newest base (plan section 12), `coordinate`
     drafts a gate decision, `gate-suite` runs one task's part of a feature's gate suite (FR-59),
-    `start` starts what is ready while `auto_start` is on (phase 6, FR-71), and `requeue` checks a
-    retry while `retry` is on (phase 6, FR-73)."""
+    `start` starts what is ready while `auto_start` is on (phase 6, FR-71), `requeue` checks a
+    retry while `retry` is on (phase 6, FR-73), and `push` copies a wave's branch to GitHub after a
+    wave merge (phase 7, FR-89)."""
     # Each line reaches Cloud Logging when it is printed. Python otherwise holds a job's output back
     # until the process ends, because it is not a terminal (T036: F-021's implement showed nothing).
     sys.stdout.reconfigure(line_buffering=True)
@@ -122,6 +124,8 @@ def main() -> int:
         return start_job()
     if kind == "requeue":
         return requeue_job()
+    if kind == "push":
+        return push_job()
     return step_job()
 
 
@@ -133,6 +137,22 @@ def start_job() -> int:
     use_owner_calendar()   # DLG-001 expires on a day in the owner's calendar, as for a delegated decision
     report = start_pass(open_job_store(), work, os.environ.get("CLOUD_RUN_EXECUTION", "local"))
     print(f"sdd-cloud start:\n{report.text()}")
+    return 0
+
+
+def push_job() -> int:
+    """Phase 7, T164: the coordinator's `push` kind, which the dispatcher starts after a wave merge. Only
+    the coordinator job has the GitHub App's key (T165). A refused push is a result: `status` shows its
+    reason, the wave goes on in the bucket, and the job exits 0."""
+    wave, work = os.environ["SDD_WAVE"], Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    store = open_job_store()
+    try:
+        said = push_wave(store, work, wave, dict(os.environ), int(time.time()))
+    except (PushRefused, GitError, OSError, KeyError, ValueError) as error:   # OSError: the network, as urllib raises it
+        publish(store, "push-refused", os.environ.get("SDD_FEATURE", wave), os.environ.get("SDD_RUN_ID"),
+                os.environ.get("CLOUD_RUN_EXECUTION", "local"), {"wave": wave, "reason": str(error)})
+        said = f"{wave}: not pushed: {error}"
+    print(f"sdd-cloud push: {said}")
     return 0
 
 

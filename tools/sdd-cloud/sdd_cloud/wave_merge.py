@@ -32,6 +32,7 @@ from sdd_cloud.actions import REPLAN_PREFIX, wave_merge_choice
 from sdd_cloud.cli import new_run_id
 from sdd_cloud.config import ConfigError, load_config
 from sdd_cloud.delegated import queue_run
+from sdd_cloud.github_push import enqueue_push, push_refusal
 from sdd_cloud.gitops import fetch_from_bundle, run_git
 from sdd_cloud.layout import feature_branch
 from sdd_cloud.merge_step import MergeStepStopped, merge_into
@@ -62,6 +63,9 @@ def merge_into_wave(store, inputs: dict, downloads: Path, work: Path, environ: d
         said = finish_and_merge(repo, inputs, env, driver_for(repo))
         saved = save_wave_base(repo, store, wave, at, generation)
         if saved is not None:
+            settings = repository_settings(repo)
+            if settings is not None and push_refusal(settings) is None:   # T164: a copy for the owner to follow
+                enqueue_push(store, inputs["feature"], inputs["run_id"], wave, at)
             return "\n".join([*said, f"{inputs['feature']}: merged into {inputs['base_branch']} at "
                                       f"{saved['commit'][:12]}; the new wave base is in the bucket."])
     raise WaveMergeStopped(f"another merge moved wave {wave} during each of {MERGE_TRIES} tries; queue it again")

@@ -16,7 +16,7 @@ REQUIRED_KEYS = ("base_branch", "driver", "manifest", "region", "driver_inputs",
                  "worktree_ignored_keep", "stage_classes")
 OPTIONAL_KEYS = ("snapshot_exclude", "timeouts", "slots", "records", "nightly", "coordination",
                  "image_extra_tools", "laptop_only", "gate_suite", "merge_step", "train", "bucket_prefix",
-                 "auto_start", "retry")
+                 "auto_start", "retry", "github")
 
 # Defaults from plan section 3 (PROPOSAL values the owner accepted under spec Q11).
 DEFAULT_TIMEOUTS = {"heavy": "24h", "light": "6h"}
@@ -90,6 +90,7 @@ class CloudConfig:
     bucket_prefix: str = ""   # empty: the bucket's own keys, as before phase 6
     auto_start: dict | None = None   # read_auto_start fills it; None only in a CloudConfig built by hand
     retry: dict | None = None        # read_retry fills it; None only in a CloudConfig built by hand
+    github: dict | None = None       # phase 7, FR-89: the GitHub App the coordinator pushes as (T164)
 
 
 def load_config(path: Path) -> CloudConfig:
@@ -126,6 +127,7 @@ def load_config(path: Path) -> CloudConfig:
         bucket_prefix=read_bucket_prefix(raw.get("bucket_prefix")),
         auto_start=read_auto_start(raw.get("auto_start")),
         retry=read_retry(raw.get("retry")),
+        github=read_github(raw.get("github")),
     )
 
 
@@ -277,6 +279,26 @@ def read_merge_step(settings: dict | None) -> dict | None:
     for series in settings["numbers"]:
         check_series(series)
     return settings
+
+
+GITHUB_KEYS = ("app_id", "installation_id", "repository")
+GITHUB_REPOSITORY = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
+
+
+def read_github(settings: dict | None) -> dict | None:
+    """Phase 7, FR-89: the GitHub App the coordinator pushes `sdd/` branches as (runbook 10.1), or None.
+    Its two numbers and the repository's name are not secrets; the app's key is in Secret Manager."""
+    if settings is None:
+        return None
+    check_known_keys("github", settings, GITHUB_KEYS, GITHUB_KEYS)
+    for key in ("app_id", "installation_id"):
+        value = settings[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ConfigError(f"github {key} is '{value}': it must be the number GitHub shows (runbook 10.1).")
+    if not isinstance(settings["repository"], str) or not GITHUB_REPOSITORY.match(settings["repository"]):
+        raise ConfigError(f"github repository is '{settings['repository']}': it must be owner/name, as in the "
+                          "repository's address on GitHub.")
+    return {key: settings[key] for key in GITHUB_KEYS}
 
 
 def read_train(settings: dict | None) -> dict | None:
