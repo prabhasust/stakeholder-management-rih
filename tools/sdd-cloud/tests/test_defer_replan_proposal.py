@@ -16,6 +16,8 @@ on the probe repository with the stand-in Spec Kit.
 import json
 import shutil
 import subprocess
+import tempfile
+from pathlib import Path
 
 import pytest
 from conftest import MODULE_DIR
@@ -23,13 +25,30 @@ from driver import FEATURE_ID, REPO_ROOT, make_sdd_home, run_driver
 from gitrepo import git
 
 PATCH = MODULE_DIR / "docs" / "proposals" / "defer-replan.patch"
+# DR2 (tasks T141) changes lines DR1 added.
+DR2_PATCH = MODULE_DIR / "docs" / "proposals" / "defer-wave-replan.patch"
 REPLAN = f"R-{FEATURE_ID}"
 DEFER = {"SDD_DEFER_REPLAN": "1"}
 
 
-def patch_applies(*options: str) -> bool:
-    return subprocess.run(["git", "apply", "--check", *options, str(PATCH)], cwd=REPO_ROOT,
+def patch_applies(*options: str, patch: Path = PATCH, folder: Path = REPO_ROOT) -> bool:
+    return subprocess.run(["git", "apply", "--check", *options, str(patch)], cwd=folder,
                           capture_output=True).returncode == 0
+
+
+def dr1_found_in(folder: Path) -> bool:
+    """True when DR1's patch applies to the driver in `folder`, or is already in it. A later
+    proposal (DR2) changes lines DR1 added, so when DR2 is in the driver, it is taken off a copy
+    first and DR1 is looked for underneath (tasks T142)."""
+    if patch_applies(folder=folder) or patch_applies("--reverse", folder=folder):
+        return True
+    if not patch_applies("--reverse", patch=DR2_PATCH, folder=folder):
+        return False
+    with tempfile.TemporaryDirectory() as scratch:
+        (Path(scratch) / "tools").mkdir()
+        shutil.copyfile(folder / "tools" / "sdd.py", Path(scratch) / "tools" / "sdd.py")
+        subprocess.run(["git", "apply", "--reverse", str(DR2_PATCH)], cwd=scratch, check=True)
+        return patch_applies("--reverse", folder=Path(scratch))
 
 
 @pytest.fixture(scope="module")
@@ -70,7 +89,18 @@ def audit_events(home):
 
 
 def test_dr1_the_patch_applies_to_the_driver_on_this_branch():
-    assert patch_applies() or patch_applies("--reverse"), "the patch neither applies nor is already applied"
+    assert dr1_found_in(REPO_ROOT), "the patch neither applies nor is already applied"
+
+
+def test_t142_dr1_is_found_once_dr2_is_applied_on_top(tmp_path):
+    # DR2 changes `sdd replan`, which DR1 added, so with DR2 in the driver DR1's patch matches it
+    # neither way. The owner's suite failed here on 19 Dec 2026 after applying DR2.
+    (tmp_path / "tools").mkdir()
+    shutil.copyfile(REPO_ROOT / "tools" / "sdd.py", tmp_path / "tools" / "sdd.py")
+    if patch_applies(patch=DR2_PATCH, folder=tmp_path):
+        subprocess.run(["git", "apply", str(DR2_PATCH)], cwd=tmp_path, check=True)
+
+    assert dr1_found_in(tmp_path)
 
 
 def test_dr1_without_the_variable_merge_starts_replanning_as_today(tmp_path, driver):
