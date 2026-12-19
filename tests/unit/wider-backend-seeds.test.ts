@@ -114,10 +114,11 @@ describe("T-SEED-06 the FR-026 counts, computed from the pack, equal the seeds",
     expect(routing.connectorSystems["CON-25"]).toBe("SYS-025");
   });
 
-  // Counts of the base (T001 and T035, Observed): the seeds the earlier rules feed keep their item counts. The records seed
-  // gains only the one seeded own-G commitment of data-model section 8.
+  // The seeds the earlier rules feed keep their item counts. The records seed gains only the one seeded own-G commitment of
+  // data-model section 8. A count that differs from the base is an F-042 change: report it, do not change the number here.
   it("keeps the item counts of the seeds that routing rules R10 to R16 feed", () => {
-    const base: Record<string, number> = { "SYS-006": 3363, "SYS-010": 116, "SYS-013": 56, "SYS-023": 3, "SYS-020": 18, "SYS-005": 11, "SYS-022": 4 };
+    // Observed at ce3828c29ce (base with F-031)
+    const base: Record<string, number> = { "SYS-006": 3619, "SYS-010": 116, "SYS-013": 56, "SYS-023": 3, "SYS-020": 18, "SYS-005": 11, "SYS-022": 4 };
     const testItemsInRecords = pack.items.filter((item) => isTestItem(item.itemId) && item.seedTargets.includes("SYS-006")).length;
     expect(testItemsInRecords).toBe(1);
     for (const [sysId, count] of Object.entries(base)) {

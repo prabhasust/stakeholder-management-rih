@@ -1,18 +1,16 @@
-// F-042 (DEC-F031-PACK-01, "page follows position"): the role lens answer key of F-015 may gain F-042's one commitment, the own-G
-// test commitment, and nothing else. This guard proves it: take the key as it is now, strip that one id from every list, and the
-// rest must hash to the key at the last F-042 commit that fixed it (the hash below). A new, removed or moved earlier id changes the hash and fails here.
-import { createHash } from "node:crypto";
+// F-042 (DEC-F031-PACK-01, "page follows position"): the role lens answer of F-015 may gain F-042's one commitment, the own-G
+// test commitment, and nothing else. This guard proves it: read the file as the base held it (the base with F-031), take F-042's id
+// out of the file as it is now, and the two must be the same, apart from the pack version stamp.
+// If this fails, F-042 changed an earlier entry. Fix the generator, not this test.
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { F042_OWN_G_ITEM_ID } from "../support/f042-added-rows";
 
-const KEY_PATH = "data/synthetic/answer-key/role-lens-answer-key.json";
-/**
- * SHA-256 of the key file, with the own-G id taken out, as it stands at the last F-042 commit. It is a snapshot, not the base key's hash:
- * the base key (7ceccb8984) lacks F-031's PACK-DQ ids, which the merge of the base added. The earlier-keys test checks the key against
- * the base; this guard checks that F-042 adds nothing but its own id after this point.
- */
-const BASE_KEY_SHA256 = "0ea845db49f9ce3788e7419a1476fd91e2ced9a51018b43136be694503f1ea4f";
+/** The base F-042 merged: it holds F-031 (second parent of the merge 44d46b791f2). */
+const BASE_COMMIT = "ce3828c29ce";
+const ROLE_LENS_PATH = "data/synthetic/answer-key/role-lens-answer-key.json";
 
 /** Takes the id out of every array that lists it, wherever the array is. Everything else is left as it is. */
 function withoutId(value: unknown, id: string): unknown {
@@ -23,15 +21,21 @@ function withoutId(value: unknown, id: string): unknown {
   return value;
 }
 
-describe("the role lens answer key gains F-042's own-G commitment and nothing else", () => {
-  const text = readFileSync(KEY_PATH, "utf8");
+/** The canonical form with the pack version stamp blanked, the only difference a regeneration may make on its own. */
+function withoutVersion(value: unknown): string {
+  return canonicalJson(JSON.parse(JSON.stringify(value).replace(/"packVersion":"[\d.]+"/g, '"packVersion":""')));
+}
+
+describe("the role lens answer gains F-042's own-G commitment and nothing else", () => {
+  const nowText = readFileSync(ROLE_LENS_PATH, "utf8");
 
   it("lists the own-G commitment on at least one surface", () => {
-    expect(text).toContain(`"${F042_OWN_G_ITEM_ID}"`);
+    expect(nowText).toContain(`"${F042_OWN_G_ITEM_ID}"`);
   });
 
-  it("is the base key once that one id is taken out", () => {
-    const stripped = `${JSON.stringify(withoutId(JSON.parse(text), F042_OWN_G_ITEM_ID))}\n`;
-    expect(createHash("sha256").update(stripped).digest("hex")).toBe(BASE_KEY_SHA256);
+  it("is the base's file once that one id is taken out", () => {
+    const baseText = execFileSync("git", ["show", `${BASE_COMMIT}:${ROLE_LENS_PATH}`], { encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 });
+    const now = withoutVersion(withoutId(JSON.parse(nowText), F042_OWN_G_ITEM_ID));
+    expect(now).toBe(withoutVersion(JSON.parse(baseText)));
   });
 });
