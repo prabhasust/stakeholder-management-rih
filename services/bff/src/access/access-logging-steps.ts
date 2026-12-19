@@ -68,6 +68,18 @@ export interface ReturnedRows {
   reportDetail?: { door: string; keys: ReadonlyArray<readonly [string, string]> };
   /** F-027: the rows were read but nothing was given (a file too large to send). The entry says so; no event is sent. */
   outcome?: "failed";
+  /**
+   * F-042 CR-F042-03: when the entry cannot be written, never hold it for later (AM-14) and fail the request instead. A
+   * load or push reads many records on behalf of a person, so even a ring-fenced General read must be on the record
+   * before anything is sent. Unset, the read behaves as before.
+   */
+  neverHold?: boolean;
+  /**
+   * F-042 CR-F042-03: the row count of the whole load or push, which may span several tables. The entry's `recordCount`
+   * and the `record.export` event's `rows` carry this total, so F-008's `mass_export` rule alerts on the total and not
+   * on one table's share. Unset, the count is that of the rows this call names, as before.
+   */
+  totalRows?: number;
 }
 
 /**
@@ -76,7 +88,7 @@ export interface ReturnedRows {
  * the read is general and its entry could be held (AM-14).
  */
 export async function logReturnedRows(request: AccessRequest, returnedRows: ReturnedRows): Promise<ConnectorFailureResult | undefined> {
-  const { operation, action, user, table, rows, refusedRest, alwaysLogged, moreRows, reportDetail, outcome } = returnedRows;
+  const { operation, action, user, table, rows, refusedRest, alwaysLogged, moreRows, reportDetail, outcome, neverHold, totalRows } = returnedRows;
   const named = [{ table, rows }, ...(moreRows ?? [])].flatMap((group): GatheredRow[] => group.rows.map((row) => ({
     id: row.id, facts: factsOf(group.table, row), openedOpinionFields: openedOpinionFieldsOf(user, group.table, row),
     storeTable: storeTableOf(group.table),
@@ -90,7 +102,7 @@ export async function logReturnedRows(request: AccessRequest, returnedRows: Retu
   // An export of no rows still names the table it was of.
   return writeEntry(request, {
     operation, action, user, refusedRest, returned: named, tableWhenNoRows: storeTableOf(table), alwaysLogged,
-    severalTables: moreRows !== undefined, reportDetail, outcome,
+    severalTables: moreRows !== undefined, reportDetail, outcome, neverHold, totalRows,
   });
 }
 
@@ -195,6 +207,8 @@ interface EntryToWrite {
   severalTables?: boolean;
   reportDetail?: ReturnedRows["reportDetail"];
   outcome?: ReturnedRows["outcome"];
+  neverHold?: ReturnedRows["neverHold"];
+  totalRows?: ReturnedRows["totalRows"];
 }
 
 /** The entry's detail: the usual keys, or a report's door and keys. A refused rest is named after them. */
@@ -225,14 +239,14 @@ async function writeEntry(request: AccessRequest, toWrite: EntryToWrite): Promis
     caller: { objectId: caller.objectId }, requestId: caller.requestId, action, outcome: toWrite.outcome ?? "allowed",
     receipt: logged?.logged ? logged.receipt : "action",
     recordTable: severalTables && loggedRows.length > 0 ? tableOfEntry(loggedRows) : tableWhenNoRows ?? tableOfEntry(loggedRows),
-    recordIds: loggedRows.map((row) => row.id), recordCount: loggedRows.length, fieldNames: logged?.fieldNames ?? [],
+    recordIds: loggedRows.map((row) => row.id), recordCount: toWrite.totalRows ?? loggedRows.length, fieldNames: logged?.fieldNames ?? [],
     detail: detailOf(request, toWrite),
   };
   const written = await dependencies.accessLog.write(entry);
   if (!written.written) {
     dependencies.diagnostics.record("log_unavailable", caller.requestId);
     // A read that must always be on the record is not given before its entry is written (F-027 FR-014).
-    if (action === "read" && alwaysLogged !== true && isGeneralReply(returned) && dependencies.accessLog.hold(entry).held) return undefined;
+    if (action === "read" && alwaysLogged !== true && toWrite.neverHold !== true && isGeneralReply(returned) && dependencies.accessLog.hold(entry).held) return undefined;
     return failure(operation, "log_unavailable");
   }
   // Nothing was given, so there is no read or export for an event to tell of.
@@ -242,7 +256,7 @@ async function writeEntry(request: AccessRequest, toWrite: EntryToWrite): Promis
     const records: EventRecord[] = inPart.map((row) => ({ table: row.facts.table, id: row.id, scope: row.facts.scope, sensitivity: row.facts.sensitivity }));
     await sendEventsOf(request, {
       logEntryId: part.logEntryId, partNumber: part.partNumber, actingUser: caller.objectId, action, outcome: "allowed",
-      receipt: entry.receipt, recordCount: loggedRows.length, door: BFF_DOOR, requestId: caller.requestId,
+      receipt: entry.receipt, recordCount: toWrite.totalRows ?? loggedRows.length, door: BFF_DOOR, requestId: caller.requestId,
       target: { kind: "records", records }, adminRole: adminRoleOf(user),
     });
   }

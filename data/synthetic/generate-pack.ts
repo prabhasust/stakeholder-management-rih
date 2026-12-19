@@ -106,6 +106,9 @@ import { buildScreeningRecord, renderNameScreenReport } from "./screening-record
 import { placePlants, plantReportsOpinionMarker } from "./test-plants";
 import { countMeetingItemsAboveGeneral, TEAMS_TARGET } from "./teams-items";
 import { createTeamsAnswerKey, type TeamsAnswerKey } from "./teams-answer-key";
+import { referenceRowItems } from "./reference-rows";
+import { OWN_G_COMMITMENT_ID, REFERENCE_TARGET, REPORTING_TARGET, WAREHOUSE_TARGET, widerBackendTestItems } from "./wider-backend-forms";
+import { addWiderAnswerKey, createWiderAnswerKey, type ExportExpectations } from "./wider-answer-key";
 import { assertReportsSeed, deriveReportsSeed, repointReportsAccessPlant } from "./reports-seed";
 import { createReportsAnswerKey, type ReportsAnswerKey } from "./reports-answer-key";
 import type { PlantsFile, PlacedPlants } from "./test-plants";
@@ -196,6 +199,8 @@ export interface BuiltPack {
   roleLens: { answerKey: RoleLensAnswerKey; generationLog: RoleLensGenerationLog };
   /** F-031: the data quality answer key, written before the data quality items, the log of that order, and the layout's cases (for a test that re-bases the key). */
   dataQuality: { answerKey: DataQualityAnswerKey; generationLog: DataQualityGenerationLog; layout: Pick<DataQualityLayout, "cases" | "leaverParts"> };
+  /** F-042 (FR-029): the rows each warehouse, report and reference test must find. Test material only (written to the answer-key folder). */
+  exportExpectations: ExportExpectations;
   /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
   designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
   /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
@@ -661,8 +666,18 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     note: messageLibraryLayout.plan.review.note, reviewedOn: null, textItemIds: messageLibraryItems.map((item) => item.itemId),
   };
   const itemsBeforeRoleLensInPack: PackItem[] = [...itemsBeforeMessageLibrary, ...messageLibraryItems];
+  // F-042: the reference rows route by rule R17. The own-G commitment is a hub-only row (SYS-006, rule R10) that the warehouse and
+  // the reporting seeds also hold as a test row; each eight-class item names its one seed.
+  const widerBackendItems = [...referenceRowItems(), ...widerBackendTestItems()].map((item) => ({
+    ...item,
+    seedTargets: item.itemId === OWN_G_COMMITMENT_ID ? [...routeItem(item, routing), WAREHOUSE_TARGET, REPORTING_TARGET]
+      : item.seedTargets.length > 0 ? item.seedTargets : routeItem(item, routing),
+  }));
+  // The hub lists the own-G commitment as it lists any commitment, so the role lens key's world holds it too (DEC-F031-PACK-01: an
+  // earlier key gains F-042's id and nothing else). Its place in the pack stays after F-031's data quality items, so no earlier item moves.
+  const ownGCommitmentItem = widerBackendItems.filter((item) => item.itemId === OWN_G_COMMITMENT_ID);
   let roleLensKey = createRoleLensAnswerKey({
-    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf(itemsBeforeRoleLensInPack),
+    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf([...itemsBeforeRoleLensInPack, ...ownGCommitmentItem]),
   });
   const roleLensItems = createRoleLensItems(roleLensLayout.inputs, roleLensLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
   let roleLensGenerationLog: RoleLensGenerationLog = {
@@ -675,6 +690,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-031 (FR-025, FR-027): the data quality step goes last of all, after F-015's role lens items. Its layout reads the records seed
   // of every item before it, only to number its own rows after theirs and to count what they already hold. It writes nothing on an earlier
   // row, so no earlier item, and no answer key made from earlier rows, moves. Its new rows are items of the pack (pr feedback 4, ruling 1).
+  // F-042's wider-backend items go after F-031's in the pack, so this layout does not read them and F-031's numbering does not move. The data
+  // quality key below reads the final records seed, so it holds F-042's own-G commitment too (DEC-F031-PACK-01).
   const itemsBeforeDataQuality: PackItem[] = [...itemsBeforeRoleLensInPack, ...roleLensItems];
   const disabledAccountIds = directory.items.filter((item) => item.directory?.accountKind === "disabled_leaver").map((item) => String(item.realInterfaceForm.id)).sort();
   const dataQualityLayout = layoutDataQuality(access.seededHubUsers, recordsSeedRowsOf(itemsBeforeDataQuality) as DataQualityRow[], disabledAccountIds);
@@ -685,7 +702,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, [...earlierRelationshipRows, ...dataQualityRows]);
   migrationGenerationLog = { ...migrationGenerationLog, entries: migrationGenerationLog.entries.map((entry) => (entry.step === "migration-answer-key" ? { ...entry, sha256: sha256Of(`${canonicalJson(migrationKey)}\n`) } : entry)) };
   roleLensKey = createRoleLensAnswerKey({
-    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: [...recordsSeedRowsOf(itemsBeforeRoleLensInPack), ...dataQualityRows],
+    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: [...recordsSeedRowsOf([...itemsBeforeRoleLensInPack, ...ownGCommitmentItem]), ...dataQualityRows],
   });
   roleLensGenerationLog = { ...roleLensGenerationLog, entries: roleLensGenerationLog.entries.map((entry) => (entry.step === "role-lens-answer-key" ? { ...entry, sha256: sha256Of(`${canonicalJson(roleLensKey)}\n`) } : entry)) };
   const pack: SyntheticDataPack = {
@@ -702,9 +719,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
     // F-034's administration items go after F-035's activity items (F-020, F-033 and F-035 merged first), and F-015's role
     // lens items go last of all (F-034 merged first).
-    // F-032's Teams access plant is a new item. It goes after every earlier feature's items and before F-031's PACK-DQ rows, which stay
-    // last of all, so no earlier item moves (pr feedback 4, ruling 1).
-    items: [...movedToEnd(itemsBeforeDataQuality, F032_PLANT_ITEM_ID), ...dataQualityItems],
+    // F-031's data quality items go after the role lens items. F-042 (CR-F042-01): the 300 reference rows and the four test items go
+    // after F-031's data quality items, last of all, so no earlier item moves and F-031's rows keep their numbers.
+    // F-032's Teams access plant is a new item. It goes after every earlier feature's items and before F-031's PACK-DQ rows, as F-032's
+    // branch placed it (pr feedback 4, ruling 1). Its writing run is counted apart (createWritingAudit), so no F-031 or F-042 run id moves.
+    items: [...movedToEnd(itemsBeforeDataQuality, F032_PLANT_ITEM_ID), ...dataQualityItems, ...widerBackendItems],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
@@ -785,6 +804,14 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-006's key holds a visibility row for every row of the records seed, archived ones included: opening a record by
   // id does not depend on its state. The framework key reads the same rows.
   const accessKey = createAccessAnswerKey(accessKeyInputs);
+  // F-042 (FR-029, SYN-KEY-06): the wider-backend answer key and export-expectations.json, from the records seed and F-006's
+  // key of who sees which record. The three wider seeds were derived above, so their rows are read here, not re-derived.
+  const widerSeedRecords = (sysId: string) => (seeds.find((seed) => seed.targetSysId === sysId) as MockSeed).records;
+  const widerKey = createWiderAnswerKey({
+    packVersion: pack.packVersion, anchorT: config.calendarAnchorT, users: access.seededHubUsers, records: recordsSeed.records,
+    visibility: accessKey.accessExpectations.recordVisibility, ringFencedScopes: access.settings["access.ringFencedScopes"],
+    warehouse: widerSeedRecords(WAREHOUSE_TARGET), reference: widerSeedRecords(REFERENCE_TARGET), reporting: widerSeedRecords(REPORTING_TARGET),
+  });
   // F-017: the mail and calendar plants keep the plants listing's two mock personas (F-048's plants contract); the
   // seeded engagers who own them and may not see them are named in the seed records and the answer key (FR-033).
   const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
@@ -1010,7 +1037,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     pack, plants, seeds, directory: { answerKey: directory.answerKey, log: directoryChanges.log },
     shellAnswerKey: buildShellAnswerKey(directory, { packId: config.packId, packVersion: config.packVersion }, directoryInputs.options.shellConfigPath),
     // F-041 adds each SaaS item's expected results to its entry; F-040's SYS-020 entries come last.
-    answerKey: [...addSaasAnswerKey(addOutlookAnswerKey(answerKeyWithDocuments, seeds, seededHubUsersFile), seeds), ...simulation.answerKey, ...additions.answerKeyEntries, ...createSys020AnswerKeyEntries(pack.items)], questionSet,
+    answerKey: [...addSaasAnswerKey(addOutlookAnswerKey(addWiderAnswerKey(answerKeyWithDocuments, widerKey), seeds, seededHubUsersFile), seeds), ...simulation.answerKey, ...additions.answerKeyEntries, ...createSys020AnswerKeyEntries(pack.items)], questionSet,
     assistantAnswerKey: buildAssistantAnswerKey({
       packVersion: pack.packVersion, questionSet, users: access.loadedForm,
       assistantSeed: seeds.find((seed) => seed.targetSysId === "SYS-009") as MockSeed,
@@ -1066,6 +1093,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     teams: { generationLog: teamsGenerationLog, answerKey: teamsKey },
     roleLens: { answerKey: roleLensKey, generationLog: roleLensGenerationLog },
     dataQuality: { answerKey: dataQualityKey, generationLog: dataQualityGenerationLog, layout: { cases: dataQualityLayout.cases, leaverParts: dataQualityLayout.leaverParts } },
+    exportExpectations: widerKey.exportExpectations,
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
@@ -1257,9 +1285,17 @@ function createWritingAudit(items: readonly PackItem[], inventedNameItemIds: Rea
   });
   // F-040's records and messages hold structured fields only, as a flow run and F-041's SaaS events do.
   const structuredOnly: ReadonlyArray<PackItem["kind"]> = ["flow-run", "directory", "hub-event-record", "hub-event-message"];
-  const itemRecords = items.map((item, index) => structuredOnly.includes(item.kind) || isSaasEventItem(item)
-    ? record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
-    : record(item.itemId, `WRITE-RUN-${String(index + 1).padStart(3, "0")}`, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? "")));
+  // DEC-F031-PACK-01: an earlier item keeps the run number it had before F-032. F-032's Teams access plant sits before F-031's rows in
+  // the pack, so it is numbered on its own from 32001; F-031's and F-042's run numbers do not move.
+  const isF032Item = (item: PackItem) => item.itemId === F032_PLANT_ITEM_ID;
+  let earlierRuns = 0;
+  let f032Runs = 32000;
+  const itemRecords = items.map((item) => {
+    const run = `WRITE-RUN-${String((isF032Item(item) ? f032Runs++ : earlierRuns++) + 1).padStart(3, "0")}`;
+    return structuredOnly.includes(item.kind) || isSaasEventItem(item)
+      ? record(item.itemId, run, `Structured fields for ${item.itemId}; no written text`, "none; structured fields only", "none; fields set by the generator")
+      : record(item.itemId, run, `Approved synthetic storyline plan for ${item.itemId}; public facts only`, item.hubRecord ? hubRecordText(item) : String(item.realInterfaceForm.body ?? ""));
+  });
   const fileRecords = STATIC_CONTENT_FILES.map((path, index) => record(path, `WRITE-RUN-STATIC-${String(index + 1).padStart(3, "0")}`, `F-048 static content file ${path}; invented names and procedural text only`, "static content file; see the file"));
   return [...itemRecords, ...fileRecords];
 }
@@ -1341,6 +1377,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.outputPath, "data-quality-generation-log.json"), built.dataQuality.generationLog);
   file(join(places.outputPath, "data-quality-layout.json"), built.dataQuality.layout);
   file(join(places.answerKeyPath, "role-lens-answer-key.json"), built.roleLens.answerKey);
+  // F-042 (FR-029, SYN-KEY-04): the export expectations, test material only, beside the other answer keys.
+  file(join(places.answerKeyPath, "export-expectations.json"), built.exportExpectations);
   file(join(places.outputPath, "role-lens-generation-log.json"), built.roleLens.generationLog);
   const uploadsFolder = join(places.outputPath, "uploads");
   rmSync(uploadsFolder, { recursive: true, force: true });

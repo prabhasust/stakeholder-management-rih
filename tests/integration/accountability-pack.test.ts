@@ -17,6 +17,7 @@ import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { isF022AddedRow } from "../support/f022-added-rows";
 import { isF031Item } from "../support/f031-pack-items";
 import { isF034Row } from "../support/f034-admin-rows";
+import { isF042Row } from "../support/f042-added-rows";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -60,7 +61,8 @@ describe("TS-16 the accountability cases of the pack (FR-018)", () => {
     // F-022, merged with the base after F-026, adds issues of its own (PACK-ISS-6nnnn); they are left out by id too
     // (tests/support/f022-added-rows.ts, which lists only what F-022 adds).
     // F-031 adds issues of its own (PACK-DQ-nnnn, a named list): they are left out here too.
-    const rowsWithoutLater = (entitySet: string) => recordsOf(entitySet).filter((record) => !isF034Row(record.itemId) && !isF022AddedRow(record.itemId) && !isF031Item(record.itemId));
+    // F-042 adds one hub-only commitment (tests/support/f042-added-rows.ts); it is left out the same way.
+    const rowsWithoutLater = (entitySet: string) => recordsOf(entitySet).filter((record) => !isF034Row(record.itemId) && !isF022AddedRow(record.itemId) && !isF031Item(record.itemId) && !isF042Row(record.itemId));
     expect(rowsWithoutLater("srih_issues")).toHaveLength(EARLIER.srih_issues + 6);
     expect(rowsWithoutLater("srih_commitments")).toHaveLength(EARLIER.srih_commitments + 10);
     expect(rowsWithoutLater("srih_risks")).toHaveLength(EARLIER.srih_risks + 6);
@@ -158,7 +160,7 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // and one interaction of its own (isActivityRow names them). They are left out too. F-034, merged after F-035, adds its
     // administration items (PACK-ADM-nnnn, FR-033) and changes no earlier row; its rows are left out by id as well.
     const added = recordsSeed().records
-      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isActivityRow(record) && !isF034Row(record.itemId) && !isF022AddedRow(record.itemId) && !isF031Item(record.itemId))
+      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isActivityRow(record) && !isF034Row(record.itemId) && !isF022AddedRow(record.itemId) && !isF031Item(record.itemId) && !isF042Row(record.itemId))
       .map((record) => record.itemId);
     expect(new Set(added)).toEqual(newIds);
   });

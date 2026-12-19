@@ -22,6 +22,14 @@ import { pickWebSettings } from "../../apps/web/src/shared/config/web-settings";
 import { LocalVaultStandIn, type SecretStore } from "../../connectors/shared/secret-store";
 import { DEFAULT_ASSISTANT_MOCK_PORT } from "../../mocks/assistant/server";
 import { DEFAULT_REPORTS_MOCK_PORT } from "../../mocks/reports/server";
+import { DEFAULT_WAREHOUSE_MOCK_PORT } from "../../mocks/data-warehouse/server";
+import { DEFAULT_DATABASE_MOCK_PORT } from "../../mocks/reference-database/server";
+import { DEFAULT_REPORTING_MOCK_PORT } from "../../mocks/reporting-tool/server";
+import { seededUsers } from "../../data/synthetic/seeded-users";
+import {
+  createSimulatedWiderBackendServices, startSimulatedDatabaseMock, startSimulatedReportingMock, startSimulatedWarehouseMock,
+  type StartedDatabaseMock, type StartedReportingMock, type StartedWarehouseMock,
+} from "../simulated-wider-backend-services";
 import { DEFAULT_MESSAGING_MOCK_PORT } from "../../mocks/azure-integration/server";
 import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/document-store/server";
 import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
@@ -109,6 +117,10 @@ export interface PortPlan {
   teams: number;
   /** F-041: the SaaS product mock (SYS-017, DEC-F041-14). */
   saas: number;
+  /** F-042: the warehouse mock (SYS-016, 3455), the reference database mock (SYS-025, 3456) and the reporting mock (SYS-026, 3457). */
+  warehouse: number;
+  database: number;
+  reportingTool: number;
   proxy: number;
   engine: number;
   backend: number;
@@ -173,6 +185,12 @@ export interface SystemContext {
   reportsMock?: StartedReportsMock;
   /** F-040: the messaging mock, its run and CON-22's token address. */
   messagingMock?: StartedMessagingMock;
+  /** F-042: the warehouse mock, its run and the identity that signs the person's token for it. */
+  warehouseMock?: StartedWarehouseMock;
+  /** F-042: the reference database mock, its run and the identity that signs the person's token for it. */
+  databaseMock?: StartedDatabaseMock;
+  /** F-042: the reporting mock, its run and the identity that signs the person's token for it. */
+  reportingMock?: StartedReportingMock;
   /** F-019 (T022): the documents mock's address and run, for the backend's reads of a document source as the user. */
   documentsMock?: StartedDocumentsMock;
   /** F-018: the labels mock run that knows each file the documents mock stores, so CON-05 can label it. */
@@ -255,7 +273,9 @@ function seedNames(): string[] {
  * `mock-SYS-005` or `mock-SYS-022` part is made.
  * F-032 (ADR-F032-05): the Teams seed by `teams-mock`, so no generic `mock-SYS-003` part is made.
  */
-const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-003", "sys-005", "sys-008", "sys-009", "sys-013", "sys-017", "sys-020", "sys-022", "sys-023"]);
+// F-042: the warehouse seed (sys-016) by `warehouse-mock`; the database (sys-025) and reporting (sys-026) seeds join below.
+// F-032: the Teams seed (sys-003) by the Teams mock.
+const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-003", "sys-005", "sys-008", "sys-009", "sys-013", "sys-016", "sys-017", "sys-020", "sys-022", "sys-023", "sys-025", "sys-026"]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
 function getStatus(url: string, certificate: Buffer): Promise<number> {
@@ -427,6 +447,66 @@ const reportsMock: SystemPart = {
     return {
       name: "reports-mock", url: started.url, stop: started.close,
       ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The reports mock has no seed loaded."); },
+    };
+  },
+};
+
+/**
+ * F-042's warehouse mock (SYS-016). It trusts the identity mock's run keys, so it starts after the identity mock. Making
+ * its run loads and checks the seed, so a seed of another pack version stops the start.
+ */
+const warehouseMock: SystemPart = {
+  name: "warehouse-mock",
+  async start(context) {
+    const identity = needed(context.identity, "The identity mock");
+    const started = await startSimulatedWarehouseMock({
+      manager: needed(context.manager, "Mock control"),
+      identity,
+      identityUrl: `https://127.0.0.1:${portOf(identity.server)}`,
+      port: context.ports.warehouse,
+    });
+    context.warehouseMock = started;
+    return {
+      name: "warehouse-mock", url: started.url, stop: started.close,
+      ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The warehouse mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-042's reference database mock (SYS-025). It trusts the identity mock's run keys, so it starts after the identity mock. */
+const databaseMock: SystemPart = {
+  name: "database-mock",
+  async start(context) {
+    const identity = needed(context.identity, "The identity mock");
+    const started = await startSimulatedDatabaseMock({
+      manager: needed(context.manager, "Mock control"),
+      identity,
+      identityUrl: `https://127.0.0.1:${portOf(identity.server)}`,
+      port: context.ports.database,
+    });
+    context.databaseMock = started;
+    return {
+      name: "database-mock", url: started.url, stop: started.close,
+      ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The database mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-042's reporting mock (SYS-026). It trusts the identity mock's run keys, so it starts after the identity mock. */
+const reportingMock: SystemPart = {
+  name: "reporting-mock",
+  async start(context) {
+    const identity = needed(context.identity, "The identity mock");
+    const started = await startSimulatedReportingMock({
+      manager: needed(context.manager, "Mock control"),
+      identity,
+      identityUrl: `https://127.0.0.1:${portOf(identity.server)}`,
+      port: context.ports.reportingTool,
+    });
+    context.reportingMock = started;
+    return {
+      name: "reporting-mock", url: started.url, stop: started.close,
+      ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The reporting mock has no seed loaded."); },
     };
   },
 };
@@ -703,9 +783,16 @@ const backend: SystemPart = {
       harness: context.saasHarness,
     });
     Object.assign(context, { saas, accessEventFacts });
+    // F-042: the person's tokens for the three wider-backend mocks, and CON-25. None unless the mode is simulated (fail closed).
+    const wider = createSimulatedWiderBackendServices(context.profile.mode, {
+      warehouse: needed(context.warehouseMock, "The warehouse mock"),
+      database: needed(context.databaseMock, "The database mock"),
+      reporting: needed(context.reportingMock, "The reporting mock"),
+    }, new Set(seededUsers().map((user) => user.hubUserId)));
     const backendOptions = {
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
       access: notedAccess,
+      referenceData: wider?.referenceData,
       saas: saas && {
         gate: saas.connector.gate, product: saas.connector, sources: saas.sources, requests: saas.requests,
         webhook: { inbox: saas.inbox, secrets: needed(context.secrets, "The identity mock"), ...webhookSettingsFromVariables(context.env) },
@@ -833,6 +920,9 @@ export function systemDefinition(): SystemStep[] {
     assistantMock,
     reportsMock,
     messagingMock,
+    warehouseMock,
+    databaseMock,
+    reportingMock,
     outlookMail,
     outlookCalendar,
     publicFeedsMock,
@@ -893,6 +983,9 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     excelWorkbooks: Number(env.EXCEL_WORKBOOKS_MOCK_PORT ?? DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT),
     teams: Number(env.TEAMS_MOCK_PORT ?? DEFAULT_TEAMS_MOCK_PORT),
     saas: Number(env.SAAS_MOCK_PORT ?? DEFAULT_SAAS_MOCK_PORT),
+    warehouse: Number(env.WAREHOUSE_MOCK_PORT ?? DEFAULT_WAREHOUSE_MOCK_PORT),
+    database: Number(env.DATABASE_MOCK_PORT ?? DEFAULT_DATABASE_MOCK_PORT),
+    reportingTool: Number(env.REPORTING_TOOL_MOCK_PORT ?? DEFAULT_REPORTING_MOCK_PORT),
     proxy: settings.proxyPort,
     engine: settings.scenarioEnginePort,
     backend: 4443,

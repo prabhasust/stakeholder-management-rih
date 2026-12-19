@@ -316,6 +316,14 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 - **Inferred:** the 180 failures are 5 s timeouts and worker exits (3 "Worker exited unexpectedly" errors) in a 9457 s run under load. They are not code faults. I did not re-run all 112 files.
 - **Next human action:** re-run the verify step with a longer `testTimeout` or fewer workers. Re-run any file that still fails on its own.
 
+## Fix-failures round (18 Dec 2026, truncated test log)
+
+- I changed no code or test.
+- **Observed:** `.sdd-verify/verify.log` (26902 lines) has lint and type-check passing, then the `test` step stops mid-run in `tests/unit/migration-review-screens.test.tsx`. The log has no failure marker, no assertion text and no summary line, so the run was cut off (likely the time budget of a full run), not failed by a test.
+- **Observed:** this session, `npm run lint` and `npm run type-check` pass. `npx vitest run --changed main` finds no changed test files.
+- I did not run the full `npm test`, which fix-failures rules reserve for the G5 pack round.
+- **Next human action:** re-run verification with a longer test time budget, or run the full suite once in the G5 round.
+
 ## Verification failure round (fix-failures)
 - `.sdd-verify/verify.log` shows no failing test. Tests that finished passed (e.g. `tests/system/reports-export-marking.test.ts`, 7 tests, 262 s). The log ends mid-run, and one earlier line reports `Cannot find module .../vitest/dist/workers/forks.js`. That file exists now, so this looks like a transient install or worker-spawn problem.
 - I re-ran `npx vitest run --changed main`. The 590 s timeout I set killed it before it finished (`Killed`, no assertion failure). The cause looks like run time and load, not a defect in the code.
