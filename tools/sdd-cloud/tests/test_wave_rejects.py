@@ -55,11 +55,11 @@ def test_t158_failures_a_revise_round_can_fix_are_rejected_and_stops_hold():
     for reason in ("the draft says reject", "the review pack lists blocking checks",
                    "the gate suite F-900-20261219T010000-ab12 failed on 0123456789ab: sdd-cloud gate-suite ...",
                    "the design check found blocking differences: .sdd/review/F-901/design-check.md"):
-        assert wave_outcome(reason) == "reject", reason
+        assert wave_outcome(reason, "plan") == "reject", reason
     for reason in ("the draft says owner", "the change touches human-owned files: AGENTS.md",
                    "the change amends the constitution", "the driver refused the approval: no pending gate",
                    "the review pack could not be read"):
-        assert wave_outcome(reason) == "hold", reason
+        assert wave_outcome(reason, "plan") == "hold", reason
     assert G04_LIMIT == 3
 
 

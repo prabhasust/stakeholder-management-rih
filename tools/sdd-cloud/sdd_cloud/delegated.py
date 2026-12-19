@@ -42,7 +42,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from sdd_cloud.actions import ActionRefused, choose_action, row_for
+from sdd_cloud.actions import REPLAN_PREFIX, ActionRefused, choose_action, row_for
 from sdd_cloud.agent_context import COORDINATOR, delegation_refusal, delegation_text, feature_waves, load_sdd_governed
 from sdd_cloud.backends.base import AlreadyExists
 from sdd_cloud.cli import CliRefusal, driver_status, new_run_id, upload_run_inputs
@@ -62,10 +62,10 @@ from sdd_cloud.waves import pr_gate_check
 # never pr (the laptop's pictures check comes first, NFR-14, and G5 is a person's code review),
 # never replan (it does not run in the cloud).
 CLOUD_GATES = ("spec", "plan", "tasks", "convergence")
-# Phase 7, FR-87: under wave approvals, also pr, after the design check and the gate suite (T157); the
-# owner's end approval of the wave is the person's review, and the pictures check runs at `wave land`
-# (D27). T159 adds replan.
-WAVE_GATES = ("pr",)
+# Phase 7, FR-87, FR-90: under wave approvals, also pr, after the design check and the gate suite
+# (T157), and replan (T159): the owner's end approval of the wave is the person's review, and the
+# pictures check runs at `wave land` (D27).
+WAVE_GATES = ("pr", "replan")
 # Phase 7, G04: a gate that fails this many times holds its feature for a person.
 G04_LIMIT = 3
 # The refusals a revise round can fix: under wave approvals the coordinator rejects for these and
@@ -208,9 +208,19 @@ def use_owner_calendar() -> None:
 
 
 def feature_cloud_gates(repo: Path, config, driver: Path, feature_id: str) -> tuple:
-    """The gates the cloud may decide for this feature, from its wave and DLG-001 at the base."""
-    wave = feature_waves(Path(repo) / config.manifest).get(feature_id)
+    """The gates the cloud may decide for this run, from its wave and DLG-001 at the base."""
+    wave = run_wave(Path(repo) / config.manifest, feature_id)
     return cloud_gates_for(config, delegation_record(repo, driver), wave, owner_today())
+
+
+def run_wave(manifest: Path, run_for: str) -> str | None:
+    """The wave a run belongs to: a feature's own; for a replanning run, the wave it follows, R-W<n>
+    itself or R-F-NNN's feature's (T159). None for the constitution run."""
+    followed = run_for.removeprefix(REPLAN_PREFIX)
+    waves = feature_waves(manifest)
+    if followed in waves:
+        return waves[followed]
+    return followed if followed != run_for and followed in set(waves.values()) else None
 
 
 def refusal(store, repo: Path, inputs: dict, config, driver: Path, feature_id: str, gate: str,
@@ -218,7 +228,11 @@ def refusal(store, repo: Path, inputs: dict, config, driver: Path, feature_id: s
     """Steps 1 and 2."""
     if on_hold(store, feature_id):
         return f"the owner put {feature_id} on hold, so no next stage starts by itself"
-    return (delegation_refusal(repo, driver, feature_id, gate, COORDINATOR, manifest=Path(repo) / config.manifest)
+    # A replanning run follows a feature or a wave, so DLG-001 names it through them: under wave
+    # approvals the guard has already checked DLG-001 for that wave (cloud_gates, T159).
+    named = None if gate == "replan" and gate in cloud_gates else delegation_refusal(
+        repo, driver, feature_id, gate, COORDINATOR, manifest=Path(repo) / config.manifest)
+    return (named
             or gate_refusal(gate, decision, review_pack(repo, feature_id, gate),
                             changed_files(repo, inputs, feature_id), protected_rule(repo),
                             load_sdd_governed(driver), cloud_gates))
@@ -327,8 +341,12 @@ def log_decision(store, repo: Path, driver: Path, feature_id: str, run_id: str, 
 
 # Between a wave's two approvals (phase 7, FR-87, FR-92; T158) ---------------------------------------
 
-def wave_outcome(reason: str) -> str:
-    """`reject` for a failure a revise round can fix, `hold` for a stop the rules keep a person's."""
+def wave_outcome(reason: str, gate: str) -> str:
+    """`reject` for a failure a revise round can fix, `hold` for a stop the rules keep a person's. A
+    replan gate always holds: the driver approves a clean one by itself, so one that waits is blocked,
+    most often by a constitution amendment, which stays the owner's (FR-86; T159)."""
+    if gate == "replan":
+        return "hold"
     failed_suite = reason.startswith("the gate suite ") and " failed on " in reason
     return "reject" if reason.startswith(REVISABLE) or failed_suite else "hold"
 
@@ -337,9 +355,10 @@ def settle_in_wave(store, drafted: Drafted, config, driver: Path, feature_id: st
                    reason: str, execution: str) -> str:
     """Reject and queue the revise round, or, at the G04 limit or for a stop, hold the feature."""
     attempt = failed_attempts(store, feature_id, gate) + 1
-    if wave_outcome(reason) == "reject" and attempt < G04_LIMIT:
+    outcome = wave_outcome(reason, gate)
+    if outcome == "reject" and attempt < G04_LIMIT:
         return reject_and_revise(store, drafted, config, driver, feature_id, run_id, gate, reason, attempt, execution)
-    if wave_outcome(reason) == "reject":
+    if outcome == "reject":
         reason = f"the {gate} gate failed {G04_LIMIT} times (G04); the last: {reason}"
     return hold_feature(store, feature_id, run_id, gate, reason, execution)
 

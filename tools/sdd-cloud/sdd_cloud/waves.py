@@ -2,7 +2,7 @@
 FR-83; plan D24; tasks T156). Later tasks add to it: the end pack (T159, T162), the wave merge (T160)
 and the approval commands (T169 to T171).
 
-T157 adds the pr gate's two extra conditions under wave approvals (FR-87): the design check, and
+T159 gathers the wave's assumptions for the end pack (wave_assumptions). T157 adds the pr gate's two extra conditions under wave approvals (FR-87): the design check, and
 the gate suite on the feature's head (pr_gate_check).
 
 Under wave approvals, each wave is built on its own branch, sdd/W<n>, which the owner's start
@@ -182,3 +182,22 @@ def wait_for(store, feature_id: str, run_id: str, gate: str, suite_id: str, head
 
 def now_text() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+# The end pack (T159, FR-91) ---------------------------------------------------------------------------
+
+ASSUMPTION = "ASSUMPTION:"
+SPEC_FILES = ("spec.md", "plan.md")
+
+
+def wave_assumptions(repo: Path, base: str, branch: str) -> list[str]:
+    """Every `ASSUMPTION:` line in the specs and plans the wave changed since it left the base, as
+    `file:line: text`, for the end pack: a question a stage answered with the most restrictive option
+    is recorded that way (FR-91)."""
+    changed = run_git(Path(repo), "diff", "--name-only", f"{base}...{branch}", "--", "specs/").splitlines()
+    found = []
+    for path in sorted(name for name in changed if name.rsplit("/", 1)[-1] in SPEC_FILES):
+        text = run_git(Path(repo), "show", f"{branch}:{path}")
+        found += [f"{path}:{number}: {line.strip().lstrip('-* ').strip()}"
+                  for number, line in enumerate(text.splitlines(), start=1) if ASSUMPTION in line]
+    return found
