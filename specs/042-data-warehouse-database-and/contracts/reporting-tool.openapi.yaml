@@ -1,0 +1,229 @@
+openapi: 3.1.0
+info:
+  title: Reporting tool interface (SYS-026, a reporting tool other than Power BI) - generic stand-in, read by CON-26 and the reporting mock (F-042)
+  version: 1.0.0
+  x-data-class-rule: >
+    Every field carries x-data-class (API-09). The row envelope and report status fields are general. Row field values
+    carry the canonical model's class (packages/canonical-model/schemas/*.schema.json); only approved classes are sent
+    (FR-012), and never restricted, opinion or prohibited fields.
+  description: >
+    Copies the interface of SIM v1.5 section 5.12: POST /reporting/datasets/{id}/rows and GET /reporting/reports/{id}
+    (status and link). No product is named (SIM A10, FS O19); paths are SIM's, without /v1 (vendor-convention
+    exception to API-10). A push replaces the dataset's rows, so a repeat or a duplicate leaves one row per report row
+    (DEC-F042-17, US6-5). The connector holds no access rule (CF-04): the hub limits rows to the report's audience and
+    the requester before the push (FR-009). Every request carries a bearer token from the identity mock for the
+    signed-in person (FR-015, A-05) and x-ms-client-request-id (UUID v4). TLS 1.2 or higher (FR-020).
+    The mock records every received row's rowId, scope, sensitivity and field names with their classes in its request
+    log before validating, so a row outside the audience or a field of an unapproved class is recorded and flagged
+    (SIM-MCK-10). In bad-data mode the mock answers with a malformed body (F-002 applyMockFaultToResponse).
+servers:
+  - url: https://127.0.0.1:3457
+    description: reporting mock, simulated mode only (DEC-F042-09). Sandbox only once a person names a vendor test system (OI-02); live is refused.
+security:
+  - personBearer: []
+paths:
+  /reporting/datasets/{datasetId}/rows:
+    post:
+      operationId: pushDatasetRows
+      summary: Replace a dataset's rows with the rows of one push
+      description: >
+        Input limits: 0 to 5,000 rows. Every push is a full snapshot, so an empty push empties the dataset. The hub makes
+        no call at all for a requester who may not see the report's audience (US3-7). Rate limit: the connector's own
+        limiter (FR-021); throttled mode answers 429 with Retry-After.
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - name: datasetId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^DS-[A-Z0-9-]{1,40}$', x-data-class: general }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Equal to body.pushId (API-08). A different value is refused 400.
+          schema: { type: string, pattern: '^PUSH-[A-Za-z0-9-]{1,60}$', x-data-class: general }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PushRequest' }
+      responses:
+        '200':
+          description: The dataset now holds exactly these rows
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushReceipt' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /reporting/reports/{reportId}:
+    get:
+      operationId: readReportStatus
+      summary: Read a report's status and link
+      description: >
+        Rate limit: the connector's own limiter (FR-021); throttled mode answers 429 with Retry-After. Input limit: the
+        reportId pattern.
+      parameters:
+        - $ref: '#/components/parameters/ClientRequestId'
+        - name: reportId
+          in: path
+          required: true
+          schema: { type: string, pattern: '^RPT-[A-Z0-9-]{1,40}$', x-data-class: general }
+      responses:
+        '200':
+          description: The report's status and link
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReportStatus' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    personBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        Identity-mock token for a seeded hub user with audience urn:srih:mock:reporting; the hub sign-in token and any
+        other audience are refused; no service token; a real token is refused.
+  parameters:
+    ClientRequestId:
+      name: x-ms-client-request-id
+      in: header
+      required: true
+      schema: { type: string, format: uuid, x-data-class: general }
+  schemas:
+    PushRequest:
+      type: object
+      additionalProperties: false
+      required: [pushId, rows]
+      properties:
+        pushId: { type: string, pattern: '^PUSH-[A-Za-z0-9-]{1,60}$', x-data-class: general }
+        rows:
+          type: array
+          minItems: 0
+          maxItems: 5000
+          items: { $ref: '#/components/schemas/ReportRow' }
+    ReportRow:
+      # No additionalProperties here: it would refuse every property, because none is declared at this level.
+      # Each branch below refuses undeclared properties itself.
+      type: object
+      oneOf:
+        - $ref: '#/components/schemas/CommitmentReportRow'
+        - $ref: '#/components/schemas/RiskReportRow'
+    CommitmentReportRow:
+      type: object
+      additionalProperties: false
+      required: [rowId, sourceTable, scope, sensitivity, fields]
+      properties:
+        rowId: { type: string, format: uuid, x-data-class: general, description: The record store id of the source record }
+        sourceTable: { type: string, const: commitment, x-data-class: general }
+        scope: { type: string, enum: [network, retail-facing], x-data-class: general }
+        sensitivity: { type: string, enum: [general, sensitive], x-data-class: general }
+        fields: { $ref: '#/components/schemas/CommitmentFields' }
+    RiskReportRow:
+      type: object
+      additionalProperties: false
+      required: [rowId, sourceTable, scope, sensitivity, fields]
+      properties:
+        rowId: { type: string, format: uuid, x-data-class: general, description: The record store id of the source record }
+        sourceTable: { type: string, const: risk, x-data-class: general }
+        scope: { type: string, enum: [network, retail-facing], x-data-class: general }
+        sensitivity: { type: string, enum: [general, sensitive], x-data-class: general }
+        fields: { $ref: '#/components/schemas/RiskFields' }
+    CommitmentFields:
+      type: object
+      additionalProperties: false
+      description: Copied from commitment.schema.json (T-MAP-01). madeBy is not mapped (DEC-F042-23).
+      properties:
+        title: { type: string, maxLength: 200, x-data-class: general }
+        dueDate: { type: string, format: date, x-data-class: general }
+        status: { type: string, enum: [open, in-progress, done, cancelled], x-data-class: general }
+        sourceInteraction: { type: string, format: uuid, x-data-class: general }
+        responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
+        description: { type: string, maxLength: 4000, x-data-class: sensitive }
+        closureNote: { type: string, maxLength: 4000, x-data-class: sensitive }
+    RiskFields:
+      type: object
+      additionalProperties: false
+      description: Copied from risk.schema.json (T-MAP-01). rating may be null.
+      properties:
+        title: { type: string, maxLength: 200, x-data-class: general }
+        category: { type: string, format: uuid, x-data-class: general }
+        likelihood: { type: integer, minimum: 1, maximum: 5, x-data-class: general }
+        consequence: { type: integer, minimum: 1, maximum: 5, x-data-class: general }
+        rating: { type: [integer, 'null'], minimum: 1, maximum: 25, x-data-class: general }
+        status: { type: string, maxLength: 50, x-data-class: general }
+        escalated: { type: boolean, x-data-class: general }
+        escalatedOn: { type: [string, 'null'], format: date-time, x-data-class: general }
+        responsiblePerson: { type: string, format: uuid, x-data-class: general-personal }
+        escalatedTo: { type: string, format: uuid, x-data-class: general-personal }
+        description: { type: string, maxLength: 4000, x-data-class: sensitive }
+        actions: { type: string, maxLength: 4000, x-data-class: sensitive }
+    PushReceipt:
+      type: object
+      additionalProperties: false
+      required: [datasetId, pushId, rowCount]
+      properties:
+        datasetId: { type: string, pattern: '^DS-[A-Z0-9-]{1,40}$', x-data-class: general }
+        pushId: { type: string, pattern: '^PUSH-[A-Za-z0-9-]{1,60}$', x-data-class: general }
+        rowCount: { type: integer, minimum: 0, maximum: 5000, x-data-class: general }
+    ReportStatus:
+      type: object
+      additionalProperties: false
+      required: [reportId, status, link]
+      properties:
+        reportId: { type: string, pattern: '^RPT-[A-Z0-9-]{1,40}$', x-data-class: general }
+        status: { type: string, enum: [no_data, ready, refreshing, failed], x-data-class: general }
+        link:
+          type: string
+          format: uri
+          maxLength: 500
+          x-data-class: general
+          description: In simulated mode always https://127.0.0.1:3457/reports/{reportId} (no outside address)
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail]
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:srih:mock:reporting:bad_request
+            - urn:srih:mock:reporting:not_signed_in
+            - urn:srih:mock:reporting:forbidden
+            - urn:srih:mock:reporting:not_found
+            - urn:srih:mock:reporting:throttled
+            - urn:srih:mock:reporting:unavailable
+          x-data-class: general
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, x-data-class: general }
+        detail: { type: string, maxLength: 500, x-data-class: general }
+        correlationId: { type: string, format: uuid, x-data-class: general }
+  responses:
+    BadRequest:
+      description: The body breaks the schema, has more than 5,000 rows, or the Idempotency-Key differs from pushId
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotSignedIn:
+      description: No token, a token not from the identity mock, another audience, a real token, or not a seeded person
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Forbidden:
+      description: A seeded person who holds no hub role (the mock's copy of a real product's own permission check)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotFound:
+      description: No such dataset or report in the seed
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Throttled:
+      description: Throttled mode; Retry-After in seconds
+      headers:
+        Retry-After:
+          schema: { type: integer, minimum: 1, x-data-class: general }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Unavailable:
+      description: Down mode
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
