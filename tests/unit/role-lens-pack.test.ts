@@ -28,7 +28,7 @@ const stepItems = (): PackRow[] => {
     const items = (JSON.parse(readFileSync(PACK_PATH, "utf8")) as { items: PackRow[] }).items;
     const first = items.findIndex((item) => item.itemId === `PACK-ROL-${plan.firstNumber}`);
     expect(first, "the step's placeholder role is in the pack").toBeGreaterThanOrEqual(0);
-    // F-045 (T035) appends its items after the step's, so the step ends at the first item that is not of its four kinds.
+    // F-031 and F-045 (T035) append their items after the step's; roleLensItemsAtEnd sets both aside by id.
     cachedStep = roleLensItemsAtEnd(items);
   }
   return cachedStep;

@@ -41,18 +41,61 @@ export async function visibleReferencesOf(reader: RegisterReader, ids: readonly 
   return { ok: true, value: refs };
 }
 
+/** Levels of units read at most by `unitsInBatches`; a hierarchy deeper than this is cut (the same cut as one page of the store's own query). */
+const MOST_UNIT_LEVELS = 5;
+
 /**
- * The roll-up people (A-06) of several organisations at once. Each organisation's units are found with its own
- * hierarchy query (that query takes one id); the people of all the organisations and units are then read in one
- * batched `whereIn` and shared out again. Each organisation gets the same people as `rollUpOf`: its own and its
- * units', first 300 by record id.
+ * The units under each of several organisations, found a level at a time: one batched read of the organisations whose parent is in the
+ * level above (F-031 T115: one hierarchy query per organisation was one store call per item). Only organisations the user may open
+ * are read, as with the hierarchy query. A unit under two of the organisations asked about is under both.
  */
-async function rollUpsOf(reader: RegisterReader, organisationIds: readonly string[]): Promise<ReadResult<Map<string, string[]>>> {
+async function unitsInBatches(reader: RegisterReader, organisationIds: readonly string[]): Promise<ReadResult<Map<string, string[]>>> {
+  const childrenOf = new Map<string, string[]>();
+  const seen = new Set(organisationIds);
+  let level = [...seen];
+  for (let depth = 0; depth < MOST_UNIT_LEVELS && level.length > 0; depth += 1) {
+    const read = await reader.listIn("organisation", "parentOrganisation", level, { fields: ["name", "parentOrganisation"] });
+    if (!read.ok) return read;
+    const next: string[] = [];
+    for (const unit of read.value) {
+      const parent = String(unit.parentOrganisation ?? "");
+      childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), unit.id]);
+      if (!seen.has(unit.id)) { seen.add(unit.id); next.push(unit.id); }
+    }
+    level = next;
+  }
   const unitsOf = new Map<string, string[]>();
   for (const id of organisationIds) {
-    const units = await reader.listUnder(id, ["name", "parentOrganisation"], 1);
-    if (!units.ok) return units;
-    unitsOf.set(id, units.value.rows.map((unit) => unit.id));
+    const under = new Set<string>();
+    const pending = [...(childrenOf.get(id) ?? [])];
+    for (let unit = pending.pop(); unit !== undefined; unit = pending.pop()) {
+      if (unit === id || under.has(unit)) continue;
+      under.add(unit);
+      pending.push(...(childrenOf.get(unit) ?? []));
+    }
+    unitsOf.set(id, [...under]);
+  }
+  return { ok: true, value: unitsOf };
+}
+
+/**
+ * The roll-up people (A-06) of several organisations at once. Each organisation's units are found with its own
+ * hierarchy query (that query takes one id), or, with `unitsInOneRead`, a level at a time in batches; the people of
+ * all the organisations and units are then read in one batched `whereIn` and shared out again. Each organisation gets
+ * the same people as `rollUpOf`: its own and its units', first 300 by record id.
+ */
+export async function rollUpsOf(reader: RegisterReader, organisationIds: readonly string[], options: { unitsInOneRead?: boolean } = {}): Promise<ReadResult<Map<string, string[]>>> {
+  let unitsOf = new Map<string, string[]>();
+  if (options.unitsInOneRead) {
+    const found = await unitsInBatches(reader, organisationIds);
+    if (!found.ok) return found;
+    unitsOf = found.value;
+  } else {
+    for (const id of organisationIds) {
+      const units = await reader.listUnder(id, ["name", "parentOrganisation"], 1);
+      if (!units.ok) return units;
+      unitsOf.set(id, units.value.rows.map((unit) => unit.id));
+    }
   }
   const everyOrganisation = [...organisationIds, ...[...unitsOf.values()].flat()];
   const rolledUp = new Map<string, string[]>();

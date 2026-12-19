@@ -98,7 +98,8 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   { groupKey: "engagement", itemKey: "policy-watch", title: "Policy watch", path: "/policy-watch", built: true },
   { groupKey: "insight", itemKey: "dashboards", title: "Dashboards", path: "/dashboards", built: true },
   { groupKey: "insight", itemKey: "briefings", title: "Briefings", path: "/briefings", built: false },
-  { groupKey: "care", itemKey: "data-quality", title: "Data quality", path: "/data-quality", built: false },
+  // F-031 CR-F031-08 part A: the Data quality page (S17), for the data steward and the S&E lead.
+  { groupKey: "care", itemKey: "data-quality", title: "Data quality", path: "/data-quality", built: true },
   // F-033 (CR-F033-04 part A): Migration review (S19), for the data steward.
   { groupKey: "care", itemKey: "migration", title: "Migration review", path: "/migration", built: true },
   // F-034 (CR-07): Admin is built; Access report is the compliance reviewer's page, offered to that role only.

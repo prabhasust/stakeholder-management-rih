@@ -1,14 +1,28 @@
 openapi: 3.1.0
 info:
   title: Record store (Dataverse Web API) - the slice CON-08 uses
-  version: 1.7.0
+  version: 1.9.0
   description: |
+    1.9.0 (F-045 CR-F045-02, DEC-F045-20; after F-031's 1.8.0, raised at merge-step since both branches started from
+    1.7.0; additive, nothing removed or changed): five new entity sets, `srih_watchitems`, `srih_watchitemissues`,
+    `srih_watchdecisions`, `srih_watchreceipts` and `srih_watchreadpositions`, and `srih_watchitems` as a link artefact
+    table. Rule ids RS-47 to RS-52 are F-045's (the delta calls them RS-W1 to RS-W6; RS-45 and RS-46 are F-031's).
+
     1.7.0 (F-022 CR-F022-02 and CR-F022-11; the plan said 1.3.0 to 1.4.0, but the file was at 1.6.0 when this was built):
     issue `status` (open, closed) and a required `stateOfPlay`; position `positionType` and `status` enums and the
     columns `audience`, `retiredBy` and `retiredOn`; position version `status` enum, a required `authors`, and the
     draft, submit, return and discard columns; two new entity sets, `srih_issueinteractions` and `srih_positionreturns`.
     The store, not the caller, sets the columns `data-model.md` section 1.3 lists. Rule ids RS-38 to RS-44 are F-022's
     (the plan said RS-20 to RS-26; those were taken, T003).
+
+    1.8.0 (F-031 CR-F031-02, after F-022's 1.7.0; approved at G4 on 16 Dec 2026; additive, nothing removed or changed): `srih_steward` on an
+    issue and a position (as an organisation and a person already hold it), `srih_confirmedon` on an interaction,
+    `srih_lastrecertifiedon` on an organisation, a person and a position, and the owner-only table `srih_digestchoices`
+    (one user's weekly digest channel and day; owner column `_srih_user_value`, RS-21 applies as for the capture tables).
+    The mock refuses a write that names `srih_confirmedon` unless the same write sets `srih_status` to `confirmed`
+    (and never again once set), and one that names `srih_lastrecertifiedon` unless the same write names
+    `srih_nextreviewdate` (RS-46; RS-45 is held for F-031's no-user read, which is not built). The store's change history also records `srih_steward`, `srih_nextreviewdate`,
+    `srih_lastrecertifiedon` and `srih_personstatus`.
 
     1.6.0 (F-034 CR-03, CR-04; D-03 and D-04 of the F-034 cross-feature deltas; 1.5.0 before the base merge, where
     F-027 already holds 1.5.0): four new entity sets, `srih_interactiontypes` and `srih_ratingvalues` (reference rows
@@ -469,7 +483,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories, srih_documentlinks, srih_documenthistories, srih_personalviews, srih_sessionproposals, srih_activities, srih_follows, srih_mentions, srih_notedmarks, srih_interactiontypes, srih_ratingvalues, srih_measureresults, srih_weeklyactivities, srih_issueinteractions, srih_positionreturns, srih_watchitems, srih_watchitemissues, srih_watchdecisions, srih_watchreceipts, srih_watchreadpositions]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories, srih_documentlinks, srih_documenthistories, srih_personalviews, srih_digestchoices, srih_sessionproposals, srih_activities, srih_follows, srih_mentions, srih_notedmarks, srih_interactiontypes, srih_ratingvalues, srih_measureresults, srih_weeklyactivities, srih_issueinteractions, srih_positionreturns, srih_watchitems, srih_watchitemissues, srih_watchdecisions, srih_watchreceipts, srih_watchreadpositions]
     RecordId:
       name: id
       in: path
@@ -673,6 +687,7 @@ components:
         - $ref: "#/components/schemas/DocumentLink"
         - $ref: "#/components/schemas/DocumentHistory"
         - $ref: "#/components/schemas/PersonalView"
+        - $ref: "#/components/schemas/DigestChoice"
         - $ref: "#/components/schemas/SessionProposal"
         - $ref: "#/components/schemas/Activity"
         - $ref: "#/components/schemas/Follow"
@@ -730,6 +745,7 @@ components:
         srih_documentlinks: DocumentLink
         srih_documenthistories: DocumentHistory
         srih_personalviews: PersonalView
+        srih_digestchoices: DigestChoice
         srih_sessionproposals: SessionProposal
         srih_activities: Activity
         srih_follows: Follow
@@ -918,6 +934,7 @@ components:
         _srih_steward_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: steward}
         "srih_steward@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: steward}
         srih_nextreviewdate: {type: string, format: date, x-data-class: general, x-canonical: nextReviewDate}
+        srih_lastrecertifiedon: {type: string, format: date-time, x-data-class: general, x-canonical: lastRecertifiedOn}
         srih_source: {$ref: "#/components/schemas/Text200", x-data-class: general, x-canonical: source}
         srih_verified: {type: boolean, x-data-class: general, x-canonical: verified, description: "F-014: a row without it reads as true"}
         srih_earliername: {type: ["string", "null"], maxLength: 200, x-data-class: public, x-canonical: earlierName}
@@ -945,6 +962,7 @@ components:
         _srih_steward_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: steward}
         "srih_steward@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: steward}
         srih_nextreviewdate: {type: string, format: date, x-data-class: general-personal, x-canonical: nextReviewDate}
+        srih_lastrecertifiedon: {type: string, format: date-time, x-data-class: general-personal, x-canonical: lastRecertifiedOn}
         srih_source: {$ref: "#/components/schemas/Text200", x-data-class: general-personal, x-canonical: source}
         srih_verified: {type: boolean, x-data-class: general-personal, x-canonical: verified}
         _srih_hubuser_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: hubUser}
@@ -976,6 +994,7 @@ components:
         srih_sourcetype: {type: string, maxLength: 50, x-data-class: general, x-canonical: sourceType}
         srih_sourcelink: {type: string, maxLength: 2000, x-data-class: general, x-canonical: sourceLink}
         srih_status: {type: string, enum: [draft, confirmed], x-data-class: general, x-canonical: status}
+        srih_confirmedon: {type: string, format: date-time, x-data-class: general, x-canonical: confirmedOn}
         srih_summary: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: summary}
         srih_decisions: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: decisions}
         srih_outcomes: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-canonical: outcomes}
@@ -1016,6 +1035,8 @@ components:
         srih_stateofplay: {type: string, minLength: 1, maxLength: 4000, x-data-class: sensitive, x-canonical: stateOfPlay}
         srih_description: {$ref: "#/components/schemas/Text4000", x-data-class: sensitive, x-secured: true, x-canonical: description}
         srih_status: {type: string, enum: [open, closed], x-data-class: general, x-canonical: status}
+        _srih_steward_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: steward}
+        "srih_steward@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: steward}
     Position:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
@@ -1039,6 +1060,9 @@ components:
         _srih_retiredby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: retiredBy}
         "srih_retiredby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: retiredBy}
         srih_retiredon: {type: string, format: date-time, x-data-class: general, x-canonical: retiredOn}
+        srih_lastrecertifiedon: {type: string, format: date-time, x-data-class: general, x-canonical: lastRecertifiedOn}
+        _srih_steward_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: steward}
+        "srih_steward@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: steward}
     PositionVersion:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]
@@ -1563,6 +1587,20 @@ components:
         srih_name: {type: string, minLength: 1, maxLength: 80, x-data-class: general, x-canonical: name}
         srih_filters: {type: string, maxLength: 4000, x-data-class: general, x-canonical: filters}
         srih_chartcolumn: {type: [string, "null"], maxLength: 50, x-data-class: general, x-canonical: chartColumn}
+    DigestChoice:
+      description: F-031 CR-F031-02. One user's choice of channel and day for the weekly digest; only its user may see it. At most one active row per user (the door updates it).
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      x-required-on-create: [srih_channel, srih_day, srih_scope, srih_sensitivity]
+      x-scope-rule: no-parent
+      x-owner-column: _srih_user_value
+      properties:
+        srih_digestchoiceid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_user_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: user}
+        "srih_user@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: user}
+        srih_channel: {type: string, enum: [teams, email], x-data-class: general-personal, x-canonical: channel}
+        srih_day: {type: string, enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday], x-data-class: general-personal, x-canonical: day}
     CaptureRate:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}]

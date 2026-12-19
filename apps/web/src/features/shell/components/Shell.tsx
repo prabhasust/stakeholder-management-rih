@@ -27,6 +27,9 @@ import { registerRiskPages } from "../../risks/risk-registrations";
 import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
 import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
 import { registerAdminPages } from "../../admin/admin-registrations";
+import { registerDataQualityPages } from "../../data-quality/data-quality-registrations";
+import { useOptionalDataQualitySignIn } from "../../data-quality/data-quality-session";
+import { digestPage } from "../../digest/digest-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
@@ -172,6 +175,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-034 (CR-07): the admin area and the access-report page, registered the same way.
   useState(registerAdminPages);
   useEffect(() => registerAdminPages(), []);
+  // F-031 (CR-F031-08): the Data quality page, registered the same way.
+  useState(registerDataQualityPages);
+  useEffect(() => registerDataQualityPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));
@@ -220,7 +226,10 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const profile = captureProfilePage(path, useCaptureSignIn());
   // F-024 (FR-017): a document's page is not a menu item either; its address is answered here.
   const documentView = decision.kind === "not_found" ? documentPage(path) : undefined;
-  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? documentView ?? pageFor(decision, path, home);
+  // F-031 (CR-F031-08): the weekly digest page is not a menu item either; the notice and the profile card link to it.
+  const signedInForDigest = useOptionalDataQualitySignIn() !== undefined;
+  const digestView = decision.kind === "not_found" ? digestPage(path, signedInForDigest) : undefined;
+  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? documentView ?? digestView ?? pageFor(decision, path, home);
   const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);

@@ -1,0 +1,14 @@
+gate: G5
+feature: 031-data-quality-stewardship-and
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: code-owner
+date: "2026-12-19"
+conditions: []
+artifacts:
+  - path: specs/031-data-quality-stewardship-and/tasks.md
+    sha256: "6a7208d9060c6e8bf3668c8076b05684a9e0bbe570025e701af44b66c1aa132d"
+  - path: governance/packs/031-data-quality-stewardship-and/G5-pack.md
+    sha256: "69a133bf73a7e360908efb2e8306f1dcbbbe9d2b6f6e2c5587effeefcfb248e8"
+notes: "Approved by the product owner on the coordinator's evidence in .sdd/coordinator/f031-pr-approve.txt"

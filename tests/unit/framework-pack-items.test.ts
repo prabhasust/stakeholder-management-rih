@@ -22,6 +22,7 @@ import { hubUsers } from "../support/register-pack";
 import { publicSourcePackItems } from "../helpers/public-sources-data";
 import { roleLensItemIds, roleLensItemsAtEnd } from "../support/f015-role-lens-rows";
 import { isF045AddedRow, isF045Item } from "../support/f045-added-rows";
+import { isF031Item } from "../support/f031-pack-items";
 
 const ARCHIVED = 1;
 const MORE_THAN_ONE_LARGEST_PAGE = 100;
@@ -114,9 +115,10 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // set aside before that.
     // F-015 (merged after F-034) appends its role lens items after F-034's, last of all (FR-018, SYN-SEED-01); they are taken
     // off the end first, by id (tests/support/f015-role-lens-rows.ts), and every item before them is unchanged.
-    // F-045 (T035) appends its policy watch items after F-015's, last of all (tests/support/f045-added-rows.ts); they are set
-    // aside first, by id, and every item before them is unchanged.
-    const withRoleLens = builtLocalPack().pack.items.filter((item) => !isF045Item(item.itemId));
+    // F-031 appends its named items after F-015's, and F-045 (T035) appends its policy watch items after F-031's, last of all
+    // (tests/support/f031-pack-items.ts, tests/support/f045-added-rows.ts); both are set aside first, by id, and every item
+    // before them is unchanged.
+    const withRoleLens = builtLocalPack().pack.items.filter((item) => !isF031Item(item.itemId) && !isF045Item(item.itemId));
     const roleLensItems = roleLensItemsAtEnd(withRoleLens);
     expect(roleLensItems.map((item) => item.itemId)).toEqual([...roleLensItemIds()]);
     const allBuiltItems = withRoleLens.slice(0, withRoleLens.length - roleLensItems.length).filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId))

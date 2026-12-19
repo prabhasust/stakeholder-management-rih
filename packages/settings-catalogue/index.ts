@@ -4,6 +4,7 @@
 // The seven access settings of F-006 are never defined: this file refuses one, and a test fails if one is listed.
 import { ACCESS_SETTING_KEYS } from "../access-model";
 import type { SettingDefinition } from "./kinds";
+import { DATA_QUALITY_DEFINITIONS } from "./definitions/data-quality";
 import { LISTS_AND_AI_DEFINITIONS } from "./definitions/lists-and-ai";
 import { MEASURE_TARGET_DEFINITIONS } from "./definitions/measure-targets";
 import { NOTIFICATION_DEFINITIONS } from "./definitions/notifications";
@@ -17,6 +18,7 @@ const isAccessKey = (key: string): boolean => (ACCESS_SETTING_KEYS as readonly s
 /** Every definition, in the order the admin area lists them. A later definition is added to the end. */
 export const SETTING_DEFINITIONS: SettingDefinition[] = [
   ...REVIEW_DEFINITIONS, ...NOTIFICATION_DEFINITIONS, ...MEASURE_TARGET_DEFINITIONS, ...LISTS_AND_AI_DEFINITIONS,
+  ...DATA_QUALITY_DEFINITIONS,
   ...POLICY_WATCH_DEFINITIONS,
 ];
 

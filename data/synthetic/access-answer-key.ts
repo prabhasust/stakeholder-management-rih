@@ -15,7 +15,8 @@ import type { Sensitivity } from "./types";
 type Action = "view" | "create" | "edit" | "approve" | "export" | "delete";
 type KindClass = "business" | "report" | "configuration" | "technical" | "totals";
 // F-014 CR-F014-06 adds `unverified-stakeholder`: the data steward's confirm right (approve) on an unverified record.
-type Qualifier = "none" | "own" | "colleague" | "in-review" | "own-draft" | "owned-stakeholder" | "unverified-stakeholder";
+// F-031 CR-F031-03 adds `recertify`: the data steward's approve right on an organisation, a person or a position, verified or not.
+type Qualifier = "none" | "own" | "colleague" | "in-review" | "own-draft" | "owned-stakeholder" | "unverified-stakeholder" | "recertify";
 type Receipt = "role" | "action" | "scope" | "sensitivity" | "field";
 type TeamScope = "network" | "retail-facing";
 
@@ -81,7 +82,8 @@ const KIND_CLASS: Record<string, KindClass> = {
 // alone sees. They are kept out of KIND_CLASS, so the key writes visibility rows for them and no action rows: what a
 // capture owner may do is checked by F-018's own tests.
 // F-015 (CR-F015-03 A, RS-31): a role suggestion is read by the owner of the draft it is about, so it is kept out of the actions too.
-const OWNER_ONLY_KINDS: ReadonlySet<string> = new Set(["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates", "srih_aisuggestions"]);
+// F-031 (RS-21): a digest choice is the same, its user's alone, on the same column `_srih_user_value`.
+const OWNER_ONLY_KINDS: ReadonlySet<string> = new Set(["srih_captureitems", "srih_calendaroptins", "srih_calendarreadpoints", "srih_capturerates", "srih_aisuggestions", "srih_digestchoices"]);
 // F-035: the feed's rows (activity, follow, mention, noted mark) are business records. Like the capture tables they
 // are kept out of KIND_CLASS, so the key writes visibility rows for them and no action rows: the feed's own tests
 // (and its answer key) judge who sees which feed entry.
@@ -118,7 +120,7 @@ const FIELD_PREFIX: Record<string, string> = {
 // Data-model section 3: what each role grants, as data (one row per grant; a qualifier narrows a grant)
 
 // `notKinds` (F-022 CR-F022-01 C): a grant that covers a class except the kinds listed, as the relationship owner's create does.
-interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review" | "unverified-stakeholder"; kinds?: readonly string[]; notKinds?: readonly string[] }
+interface Grant { action: Action; kindClass: KindClass; qualifier: "none" | "own" | "owned-stakeholder" | "in-review" | "unverified-stakeholder" | "recertify"; kinds?: readonly string[]; notKinds?: readonly string[] }
 const grant = (action: Action, kindClass: KindClass, qualifier: Grant["qualifier"] = "none", kinds?: readonly string[], notKinds?: readonly string[]): Grant => ({ action, kindClass, qualifier, kinds, notKinds });
 const POSITION_KINDS = ["srih_positions", "srih_positionversions"] as const;
 
@@ -139,7 +141,9 @@ const ROLE_GRANTS: Record<string, readonly Grant[]> = {
   // the key's allowed row is the case where the user is named, and a test shapes the record so (recordFor in access-role-matrix).
   approver: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("approve", "business", "none", ["srih_positionversions"]), grant("export", "business")],
   data_steward: [...VIEW_BUSINESS_AND_CONFIGURATION, ...BUSINESS_EDITOR,
-    grant("approve", "business", "unverified-stakeholder", ["accounts", "contacts"])],
+    grant("approve", "business", "unverified-stakeholder", ["accounts", "contacts"]),
+    // F-031 CR-F031-03: recertify an organisation, a person or a position (never an issue), whatever its verified flag.
+    grant("approve", "business", "recertify", ["accounts", "contacts", "srih_positions"])],
   executive: [...VIEW_BUSINESS_AND_CONFIGURATION, grant("export", "business")],
   hub_administrator: [grant("view", "configuration"), grant("view", "technical"), grant("create", "configuration"), grant("edit", "configuration"),
     grant("export", "configuration"), grant("delete", "configuration"),
@@ -185,12 +189,19 @@ function outcomesFor(user: SeededHubUserEntry, action: Action, kind: string): Ac
     return rows;
   }
   const qualifiers = [...new Set(grants.map((candidate) => candidate.qualifier))];
-  return qualifiers.flatMap((qualifier): ActionOutcome[] => [
-    { ...base, qualifier, expected: "allowed" },
-    // The same action outside the qualifier: a colleague's record, a position that is not in review, or (F-014) a
-    // stakeholder that is already verified.
-    { ...base, qualifier: qualifier === "in-review" || qualifier === "unverified-stakeholder" ? "none" : "colleague", expected: "refused", receipt: "action" },
-  ]);
+  const holdsRecertify = qualifiers.includes("recertify");
+  return qualifiers.flatMap((qualifier): ActionOutcome[] => {
+    const allowed: ActionOutcome = { ...base, qualifier, expected: "allowed" };
+    // F-031 CR-F031-03: a recertify grant allows the ordinary record too, so there is no refused row beside it, and none
+    // beside the confirm grant of a role that also recertifies (the ordinary stakeholder is allowed by the recertify right).
+    if (qualifier === "recertify" || (qualifier === "unverified-stakeholder" && holdsRecertify)) return [allowed];
+    return [
+      allowed,
+      // The same action outside the qualifier: a colleague's record, a position that is not in review, or (F-014) a
+      // stakeholder that is already verified.
+      { ...base, qualifier: qualifier === "in-review" || qualifier === "unverified-stakeholder" ? "none" : "colleague", expected: "refused", receipt: "action" },
+    ];
+  });
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -65,6 +65,9 @@ import { createRelationshipAnswerKey, type RelationshipAnswerKey } from "./relat
 import { ACTIVITY_PLAN_PATH, layoutActivity, type SeedRow as ActivitySeedRow } from "./activity-layout";
 import { activityItemsOf } from "./activity-items";
 import { createActivityAnswerKey, type ActivityAnswerKey } from "./activity-answer-key";
+import { DATA_QUALITY_PLAN_PATH, layoutDataQuality, type DataQualityLayout, type WorldRow as DataQualityRow } from "./data-quality-layout";
+import { dataQualityItemsOf } from "./data-quality-items";
+import { createDataQualityAnswerKey, type DataQualityAnswerKey } from "./data-quality-answer-key";
 import { COMMITMENT_PLAN_PATH, interactionFactsOf, layoutCommitments } from "./commitment-layout";
 import { commitmentItemsOf } from "./commitment-items";
 import { createCommitmentAnswerKey, type CommitmentAnswerKey } from "./commitment-answer-key";
@@ -188,6 +191,8 @@ export interface BuiltPack {
   admin: { answerKey: AdminAnswerKey; generationLog: AdminGenerationLog; preMigrationRecordsSeed: MockSeed };
   /** F-015: the role lens answer key, written before the role lens items, and the log of that order (FR-019, SYN-KEY-01). */
   roleLens: { answerKey: RoleLensAnswerKey; generationLog: RoleLensGenerationLog };
+  /** F-031: the data quality answer key, written before the data quality items, the log of that order, and the layout's cases (for a test that re-bases the key). */
+  dataQuality: { answerKey: DataQualityAnswerKey; generationLog: DataQualityGenerationLog; layout: Pick<DataQualityLayout, "cases" | "leaverParts"> };
   /** F-050 (FR-050 to FR-052): the design-system answer key (written before the items), the style-guide sample and the log of that order. */
   designSystem: { answerKey: DesignSystemAnswerKey; sample: StyleGuideSample; generationLog: DesignSystemGenerationLog };
   /** F-051 (FR-029 to FR-031): the theme answer key, the theme sample and the log of their order. */
@@ -231,6 +236,8 @@ export interface AccountabilityGenerationLog { packVersion: string; entries: Arr
 export interface CommitmentGenerationLog { packVersion: string; entries: Array<{ step: "commitment-answer-key" | "commitment-items"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/role-lens-generation-log.json: each role lens step, in the order written, with its hash. */
+/** data/synthetic/generated/data-quality-generation-log.json: each data quality step, in the order written, with its hash. */
+export interface DataQualityGenerationLog { packVersion: string; entries: Array<{ step: "data-quality-answer-key" | "data-quality-items"; order: number; sha256: string }> }
 export interface RoleLensGenerationLog { packVersion: string; entries: Array<{ step: "role-lens-answer-key" | "role-lens-items"; order: number; sha256: string }> }
 
 /** data/synthetic/generated/document-generation-log.json: each document step, in the order written, with its hash. */
@@ -270,6 +277,7 @@ const STATIC_CONTENT_FILES = [
   DOCUMENT_PLAN_PATH,
   PUBLIC_SOURCES_TEMPLATES_PATH,
   ACTIVITY_PLAN_PATH,
+  DATA_QUALITY_PLAN_PATH,
 ];
 
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
@@ -531,10 +539,10 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // then the notes pages and workbooks it describes. The ARIA files and the transcript are made at write time from the same tables.
   // The new contacts those files hold are named through the cast's screening, against the same list (FR-015, SYN-SAF-01).
   const migrationCast = withNewContacts(registerInputs.cast, names);
-  const migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, earlierRelationshipRows);
+  let migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, earlierRelationshipRows);
   const migrationItems = [...createNotesItems(access.loadedForm, migrationCast), ...createWorkbookItems(access.loadedForm, migrationCast, registerInputs.organisations)];
   const migrationFiles = createMigrationFiles(migrationCast, registerInputs.organisations);
-  const migrationGenerationLog: MigrationGenerationLog = {
+  let migrationGenerationLog: MigrationGenerationLog = {
     packVersion: config.packVersion,
     entries: [
       { step: "migration-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(migrationKey)}\n`) },
@@ -638,23 +646,42 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     note: messageLibraryLayout.plan.review.note, reviewedOn: null, textItemIds: messageLibraryItems.map((item) => item.itemId),
   };
   const itemsBeforeRoleLensInPack: PackItem[] = [...itemsBeforeMessageLibrary, ...messageLibraryItems];
-  const roleLensKey = createRoleLensAnswerKey({
+  let roleLensKey = createRoleLensAnswerKey({
     packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: recordsSeedRowsOf(itemsBeforeRoleLensInPack),
   });
   const roleLensItems = createRoleLensItems(roleLensLayout.inputs, roleLensLayout).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
-  const roleLensGenerationLog: RoleLensGenerationLog = {
+  let roleLensGenerationLog: RoleLensGenerationLog = {
     packVersion: config.packVersion,
     entries: [
       { step: "role-lens-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(roleLensKey)}\n`) },
       { step: "role-lens-items", order: 2, sha256: hashCanonicalJson(roleLensItems) },
     ],
   };
+  // F-031 (FR-025, FR-027): the data quality step goes last of all, after F-015's role lens items. Its layout reads the records seed
+  // of every item before it, only to number its own rows after theirs and to count what they already hold. It writes nothing on an earlier
+  // row, so no earlier item, and no answer key made from earlier rows, moves. Its new rows are items of the pack (pr feedback 4, ruling 1).
+  // F-045's policy watch items go after F-031's in the pack, so this layout does not read them and F-031's numbering does not move. The data
+  // quality key below reads the final records seed, so it holds F-045's rows too (DEC-F031-PACK-01).
+  const itemsBeforeDataQuality: PackItem[] = [...itemsBeforeRoleLensInPack, ...roleLensItems];
+  const disabledAccountIds = directory.items.filter((item) => item.directory?.accountKind === "disabled_leaver").map((item) => String(item.realInterfaceForm.id)).sort();
+  const dataQualityLayout = layoutDataQuality(access.seededHubUsers, recordsSeedRowsOf(itemsBeforeDataQuality) as DataQualityRow[], disabledAccountIds);
+  const dataQualityItems = dataQualityItemsOf(dataQualityLayout, access.seededHubUsers).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // DEC-F031-PACK-01 (ruling B): earlier features' answer keys gain F-031's new records and nothing else. The earlier layouts above stay as
+  // they were (no earlier case moves); only the keys that list records are made again from the earlier rows plus F-031's PACK-DQ rows.
+  const dataQualityRows = recordsSeedRowsOf([...itemsBeforeDataQuality, ...dataQualityItems]).filter((row) => row.itemId.startsWith("PACK-DQ-"));
+  migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, [...earlierRelationshipRows, ...dataQualityRows]);
+  migrationGenerationLog = { ...migrationGenerationLog, entries: migrationGenerationLog.entries.map((entry) => (entry.step === "migration-answer-key" ? { ...entry, sha256: sha256Of(`${canonicalJson(migrationKey)}\n`) } : entry)) };
+  roleLensKey = createRoleLensAnswerKey({
+    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: [...recordsSeedRowsOf(itemsBeforeRoleLensInPack), ...dataQualityRows],
+  });
+  roleLensGenerationLog = { ...roleLensGenerationLog, entries: roleLensGenerationLog.entries.map((entry) => (entry.step === "role-lens-answer-key" ? { ...entry, sha256: sha256Of(`${canonicalJson(roleLensKey)}\n`) } : entry)) };
   // F-045 (FR-018, FR-019, FR-022): the policy watch cases. The answer key is made first (SYN-KEY-01), from the plan, then the
-  // items. They go last of all, after F-015's role lens items, so no earlier item moves. The plan reads every earlier record
-  // (the register's organisations and people, F-022's issues) and F-037's feed items.
+  // items. They go last of all, after F-031's data quality items, so no earlier item moves and F-031's rows keep their numbers
+  // (merge-step). The plan reads every earlier record (the register's organisations and people, F-022's issues, F-031's rows)
+  // and F-037's feed items.
   const policyWatch = buildPolicyWatch({
     packVersion: config.packVersion,
-    items: [...itemsBeforeRoleLensInPack, ...roleLensItems],
+    items: [...itemsBeforeDataQuality, ...dataQualityItems],
     organisations,
     users: access.seededHubUsers,
     routeTo: (item) => routeItem(item, routing),
@@ -673,8 +700,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // go after F-033's (F-033 merged first), last again (CR-F033-06).
     // F-034's administration items go after F-035's activity items (F-020, F-033 and F-035 merged first), and F-015's role
     // lens items go last of all (F-034 merged first).
-    // F-045's policy watch items go after F-015's role lens items, last of all (F-037, F-022 and F-015 merged first).
-    items: [...itemsBeforeRoleLensInPack, ...roleLensItems, ...policyWatch.items],
+    // F-031's data quality items go after the role lens items. F-045's policy watch items go after F-031's, last of all (F-037,
+    // F-022, F-015 and F-031 merged first), so no earlier item moves and F-031's rows keep their numbers.
+    items: [...itemsBeforeDataQuality, ...dataQualityItems, ...policyWatch.items],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
@@ -724,6 +752,25 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-006 (T033): the access answer key, from the records seed just derived; the records plants are re-pointed to
   // the seeded users it names (FR-022).
   const recordsSeed = seeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed;
+  // F-031 (FR-026): the data quality answer key, from the final records seed, the seeded users and the directory's accounts; written
+  // before the data quality items (the log says so). It reads no layout: only the rows and the plan.
+  const identitySeed = seeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed;
+  const accountEnabled = new Map(identitySeed.records.flatMap((record) => {
+    const form = record.mockSeedForm as { id?: string; accountEnabled?: boolean };
+    return form.id ? [[form.id, form.accountEnabled !== false] as [string, boolean]] : [];
+  }));
+  const dataQualityKey = createDataQualityAnswerKey({
+    packVersion: pack.packVersion, anchorT: config.calendarAnchorT, users: access.seededHubUsers, plan: dataQualityLayout.plan,
+    rows: recordsSeed.records.map((record) => ({ itemId: record.itemId, scope: record.scope, sensitivity: record.sensitivity, mockSeedForm: record.mockSeedForm as Record<string, unknown> })),
+    accountEnabled, cases: dataQualityLayout.cases, leaverParts: dataQualityLayout.leaverParts,
+  });
+  const dataQualityGenerationLog: DataQualityGenerationLog = {
+    packVersion: pack.packVersion,
+    entries: [
+      { step: "data-quality-answer-key", order: 1, sha256: sha256Of(`${canonicalJson(dataQualityKey)}\n`) },
+      { step: "data-quality-items", order: 2, sha256: hashCanonicalJson(dataQualityItems) },
+    ],
+  };
   const accessKeyInputs = {
     packVersion: pack.packVersion,
     users: access.seededHubUsers,
@@ -880,7 +927,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   };
 
   // F-025 (FR-026): the relationship answer key, from the plan and the earlier rows; written before the items.
-  const relationshipKey = createRelationshipAnswerKey({ packVersion: pack.packVersion, layout: relationshipLayout, users: access.seededHubUsers, earlierRows: earlierRelationshipRows });
+  const relationshipKey = createRelationshipAnswerKey({ packVersion: pack.packVersion, layout: relationshipLayout, users: access.seededHubUsers, earlierRows: [...earlierRelationshipRows, ...dataQualityRows] });
   const relationshipGenerationLog: RelationshipGenerationLog = {
     packVersion: pack.packVersion,
     entries: [
@@ -890,7 +937,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   };
 
   // F-035 (FR-030): the activity answer key, from the plan and the earlier rows; written before the items it describes.
-  const activityKey = createActivityAnswerKey({ packVersion: pack.packVersion, layout: activityLayout, users: access.seededHubUsers, earlierRows: keyActivityRows });
+  const activityKey = createActivityAnswerKey({ packVersion: pack.packVersion, layout: activityLayout, users: access.seededHubUsers, earlierRows: [...keyActivityRows, ...(dataQualityRows as ActivitySeedRow[])] });
   const activityGenerationLog: ActivityGenerationLog = {
     packVersion: pack.packVersion,
     entries: [
@@ -982,6 +1029,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...adminItems.map((item) => item.itemId),
       // F-015: the coding agent wrote the placeholder client role and the seven interaction subjects under WVR-002.
       ...roleLensInventedTextItemIds(roleLensLayout),
+      // F-031: the coding agent wrote the four position titles and the interaction subjects of the plan under WVR-002 (every new row is its step's).
+      ...dataQualityItems.map((item) => item.itemId),
     ])), report, simulation, additions,
     publicSources: { answerKey: publicSources.answerKey, generationLog: publicSources.generationLog },
     policyWatch: { answerKey: policyWatch.answerKey, generationLog: policyWatch.generationLog },
@@ -1000,6 +1049,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     documents: { answerKey: documentKey, generationLog: documentGenerationLog, uploads: uploadFiles },
     reports: { answerKey: reportsKey },
     roleLens: { answerKey: roleLensKey, generationLog: roleLensGenerationLog },
+    dataQuality: { answerKey: dataQualityKey, generationLog: dataQualityGenerationLog, layout: { cases: dataQualityLayout.cases, leaverParts: dataQualityLayout.leaverParts } },
     designSystem: { answerKey: designSystemKey, sample: designSystemSample, generationLog: designSystemLog },
     families,
     access: { seededHubUsersFile, aliases: access.aliases, answerKey: accessKey },
@@ -1262,6 +1312,10 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.answerKeyPath, "document-answer-key.json"), built.documents.answerKey);
   file(join(places.outputPath, "document-generation-log.json"), built.documents.generationLog);
   // F-015 (FR-019, SYN-KEY-01): the role lens answer key, before the role lens items, and its log.
+  // F-031 (FR-026, SYN-KEY-01): the data quality answer key, before the items it describes, its log, and the layout's cases. Test material only.
+  file(join(places.answerKeyPath, "data-quality-answer-key.json"), built.dataQuality.answerKey);
+  file(join(places.outputPath, "data-quality-generation-log.json"), built.dataQuality.generationLog);
+  file(join(places.outputPath, "data-quality-layout.json"), built.dataQuality.layout);
   file(join(places.answerKeyPath, "role-lens-answer-key.json"), built.roleLens.answerKey);
   file(join(places.outputPath, "role-lens-generation-log.json"), built.roleLens.generationLog);
   const uploadsFolder = join(places.outputPath, "uploads");

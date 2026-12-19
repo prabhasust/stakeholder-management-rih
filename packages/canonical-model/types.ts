@@ -42,6 +42,8 @@ export interface Organisation extends RecordBase, Responsible {
   status?: string;
   steward?: string;
   nextReviewDate?: string;
+  /** F-031 CR-F031-02: set only by the recertify write (RS-46); a user write naming it alone is refused. */
+  lastRecertifiedOn?: string;
   /** F-014 CR-F014-01 D: where the record came from (an import, the register). */
   source?: string;
   /** F-014 CR-F014-01 D: false until a data steward confirms it (FR-025); a record stored without it reads as true. */
@@ -65,6 +67,7 @@ export interface Person extends RecordBase, Responsible {
   personStatus?: "active" | "moved" | "left";
   steward?: string;
   nextReviewDate?: string;
+  lastRecertifiedOn?: string;
   source?: string;
   verified?: boolean;
   hubUser?: string;
@@ -86,6 +89,8 @@ export interface Interaction extends RecordBase, Responsible {
   sourceType?: string;
   sourceLink?: string;
   status?: "draft" | "confirmed";
+  /** F-031 CR-F031-02: the moment the status became confirmed; set in that same write and never changed (RS-46). */
+  confirmedOn?: string;
   summary?: string;
   decisions?: string;
   outcomes?: string;
@@ -116,6 +121,8 @@ export interface Issue extends RecordBase, Responsible {
   description?: string;
   /** F-022 CR-F022-02: open or closed (an "open issue" is `status === "open"`). */
   status?: "open" | "closed";
+  /** F-031 CR-F031-02: the hub user who looks after the record's data quality. */
+  steward?: string;
 }
 
 /** F-022 FR-010: the four kinds of library item. */
@@ -134,6 +141,8 @@ export interface Position extends RecordBase, Responsible {
   audience?: string[];
   retiredBy?: string;
   retiredOn?: string;
+  lastRecertifiedOn?: string;
+  steward?: string;
 }
 
 export interface PositionVersion extends RecordBase {
@@ -528,6 +537,13 @@ export interface PersonalViewRow extends RecordBase, Responsible {
   chartColumn?: string | null;
 }
 
+/** F-031 CR-F031-02: one user's choice of channel and day for the weekly digest; only its user may see it. */
+export interface DigestChoiceRow extends RecordBase {
+  user?: string;
+  channel?: "teams" | "email";
+  day?: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+}
+
 export interface BriefingPack extends RecordBase {
   subject?: string;
   timeFrame?: string;
@@ -863,6 +879,7 @@ export interface TableTypes {
   "capture-rate": CaptureRate;
   "waiting-attachment": WaitingAttachment;
   "personal-view": PersonalViewRow;
+  "digest-choice": DigestChoiceRow;
 }
 
 export type TableName = keyof TableTypes;
@@ -882,6 +899,8 @@ export const TABLE_NAMES = [
   "document-link", "document-history",
   // F-027 CR-F027-01: a user's saved list filters.
   "personal-view",
+  // F-031 CR-F031-02: a user's choice of weekly digest channel and day.
+  "digest-choice",
   // F-033 CR-F033-01 part D: one table that hangs from a knowledge session.
   "session-proposal",
   // F-035 CR-F035-01: four tables that hang from a person, an organisation, an issue or a commitment.
@@ -935,13 +954,13 @@ const BASE_FIELDS = ["id", "scope", "sensitivity", "owningTeam", "state", "versi
 
 export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   "stakeholder-group": fieldsOf<StakeholderGroup>()([...BASE_FIELDS, "name", "description", "parentGroup", "liveFromRelease", "active"]),
-  organisation: fieldsOf<Organisation>()([...BASE_FIELDS, "responsiblePerson", "name", "group", "parentOrganisation", "organisationType", "status", "steward", "nextReviewDate", "source", "verified", "earlierName", "nameChangedOn"]),
-  person: fieldsOf<Person>()([...BASE_FIELDS, "responsiblePerson", "givenName", "familyName", "fullName", "organisation", "positionTitle", "branch", "workEmail", "workPhone", "personType", "personStatus", "steward", "nextReviewDate", "source", "verified", "hubUser"]),
+  organisation: fieldsOf<Organisation>()([...BASE_FIELDS, "responsiblePerson", "name", "group", "parentOrganisation", "organisationType", "status", "steward", "nextReviewDate", "lastRecertifiedOn", "source", "verified", "earlierName", "nameChangedOn"]),
+  person: fieldsOf<Person>()([...BASE_FIELDS, "responsiblePerson", "givenName", "familyName", "fullName", "organisation", "positionTitle", "branch", "workEmail", "workPhone", "personType", "personStatus", "steward", "nextReviewDate", "lastRecertifiedOn", "source", "verified", "hubUser"]),
   role: fieldsOf<Role>()([...BASE_FIELDS, "name", "side", "description", "active", "order"]),
-  interaction: fieldsOf<Interaction>()([...BASE_FIELDS, "responsiblePerson", "subject", "interactionType", "occurredAt", "sourceType", "sourceLink", "status", "summary", "decisions", "outcomes", "notes", "stakeholderViews", "sentiment", "removal", "sharedIdentity"]),
+  interaction: fieldsOf<Interaction>()([...BASE_FIELDS, "responsiblePerson", "subject", "interactionType", "occurredAt", "sourceType", "sourceLink", "status", "confirmedOn", "summary", "decisions", "outcomes", "notes", "stakeholderViews", "sentiment", "removal", "sharedIdentity"]),
   link: fieldsOf<Link>()([...BASE_FIELDS, "person", "artefact", "linkType", "role", "roleSource", "linkDate"]),
-  issue: fieldsOf<Issue>()([...BASE_FIELDS, "responsiblePerson", "title", "issueType", "category", "stateOfPlay", "description", "status"]),
-  position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate", "audience", "retiredBy", "retiredOn"]),
+  issue: fieldsOf<Issue>()([...BASE_FIELDS, "responsiblePerson", "title", "issueType", "category", "stateOfPlay", "description", "status", "steward"]),
+  position: fieldsOf<Position>()([...BASE_FIELDS, "responsiblePerson", "title", "positionType", "issue", "currentApprovedVersion", "status", "approver", "nextReviewDate", "audience", "retiredBy", "retiredOn", "lastRecertifiedOn", "steward"]),
   "position-version": fieldsOf<PositionVersion>()([...BASE_FIELDS, "position", "versionNumber", "body", "proposedTitle", "proposedType", "proposedIssue", "status", "locked", "authors", "audience", "submittedBy", "submittedOn", "submittedFingerprint", "submissionNumber", "approvedBy", "approvedOn", "returnComment", "returnedBy", "returnedOn", "returnKind", "discardedBy", "discardedOn"]),
   "issue-interaction": fieldsOf<IssueInteraction>()([...BASE_FIELDS, "issue", "interaction"]),
   "watch-item": fieldsOf<WatchItem>()([...BASE_FIELDS, "responsiblePerson", "kind", "sourceId", "sourceItemId", "title", "organisationName", "publishedAt", "link", "opensAt", "closesAt", "questions", "paperLink", "paperTitle", "paperPublishedAt", "lastSeenAt"]),
@@ -993,6 +1012,7 @@ export const TABLE_FIELDS: Record<TableName, readonly string[]> = {
   ]),
   "incomplete-move": fieldsOf<IncompleteMoveRow>()(["id", "documentId", "fromScope", "fromSensitivity", "toScope", "toSensitivity", "requestId", "state"]),
   "personal-view": fieldsOf<PersonalViewRow>()([...BASE_FIELDS, "responsiblePerson", "listId", "name", "filters", "chartColumn"]),
+  "digest-choice": fieldsOf<DigestChoiceRow>()([...BASE_FIELDS, "user", "channel", "day"]),
   "calendar-opt-in": fieldsOf<CalendarOptIn>()([...BASE_FIELDS, "user", "decision", "decidedAt", "recordedBy", "decidedUnderAccess"]),
   "calendar-read-point": fieldsOf<CalendarReadPoint>()([...BASE_FIELDS, "user", "optIn", "readUpTo", "failedRuns"]),
   "capture-rate": fieldsOf<CaptureRate>()([...BASE_FIELDS, "user", "captureItem", "countedOn", "confirmed"]),

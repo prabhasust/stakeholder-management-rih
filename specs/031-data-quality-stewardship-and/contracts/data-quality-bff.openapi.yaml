@@ -1,0 +1,670 @@
+openapi: 3.1.0
+info:
+  title: SRIH data quality, stewardship and weekly digest doors (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-031 FR-001 to FR-012, FR-015, FR-017 to FR-019, FR-021, FR-028. Nine doors served by services/bff (ADR-F031-03):
+    the Data quality page (summary and lists), a record's data quality flags, recertify, assign a steward and its
+    candidates, the weekly digest, and the user's own digest choice. Every door follows F-013's record-door conventions
+    RDC-01 to RDC-13 (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not copied.
+    Every request is decided by F-006's access decision against the current settings, a repeat included (P7), and every
+    table is read with F-006's read sequence as the signed-in user, so a restricted or ring-fenced read writes its
+    access-log entry and the read fails closed with log_unavailable (FR-019). Every list, count, measure, flag and digest
+    item is worked out per request only over records the user may open (FR-003, FR-010, FR-019); nothing worked out is
+    stored. No door reads the store's change history (Q8, FB2-B6). Scope is never returned (FS 9.6). The caller's
+    identity and roles come only from the validated token (BE-08, BE-09); no request carries a role, scope or user other
+    than a named steward. Problem replies, the request identifier, the security scheme, Idempotency-Key, If-Match,
+    HubUserRef, Date, Cursor, PageSize, RoleRef and Sensitivity are F-006's, F-013's, F-014's and F-023's definitions,
+    referenced (constitution P3). F-031 adds no problem type. Every object schema sets additionalProperties false. Any
+    method not listed on a path under /api/v1/data-quality, /api/v1/digest or /api/v1/me/digest-choice is answered 404
+    not_found by the router with no store call.
+  x-srih-feature: F-031
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit, the reply is 429 throttled with Retry-After of 1 to 60 seconds and no hub data. A store throttle
+  that outlasts the connector's retries is also 429 with Retry-After.
+x-srih-refusals: >
+  Who may call (data-model.md section 10). Data quality doors (getDataQualitySummary, listDataQualityItems,
+  listStewardCandidates, assignSteward, recertifyRecord): the user holds F-006 edit on business with condition any
+  (today SRIH Data Steward and SRIH S&E Lead); anyone else gets 403 not_allowed with the one F-006 body and no record,
+  name or count (FR-003, FR-010; Q2 interim for the hub administrator). recertifyRecord also needs approve with condition
+  recertify (CR-F031-03). getRecordDataQuality: anyone who may open the record. Digest doors (getWeeklyDigest,
+  getDigestChoice, changeDigestChoice): the user holds F-006 view on business with condition any; the hub administrator,
+  compliance reviewer and support administrator get 403 not_allowed (FR-016, FR-021).
+paths:
+  /api/v1/data-quality:
+    get:
+      operationId: getDataQualitySummary
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "five counts and four measures, not a list of records"
+      summary: The Data quality page - five list counts and four measures (FR-010, FR-012, Story 4 scenarios 1, 2, 4)
+      description: >
+        Counts of the five lists in the view asked for, and the four measures over every stewarded record the user may
+        open (not archived, internal people excluded, FR-012). A data steward's default view is mine, anyone else's all
+        (A-07). If a setting the page needs cannot be read, settingsState is unavailable, the affected counts and
+        measures are null, and support is told once (A-10, NFR-UX-10).
+      parameters:
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}
+        - {$ref: '#/components/parameters/View'}
+      responses:
+        '200':
+          description: The summary.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualitySummary'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/data-quality/lists/{list}:
+    get:
+      operationId: listDataQualityItems
+      x-srih-role-lens: required
+      summary: One page of one Data quality list (FR-003, FR-005, FR-007, FR-010, FR-011, FR-015)
+      description: >
+        The items of one list in the view asked for, in the order of data-model.md section 4. no-steward and
+        leaver-handover ignore view and always show all the user may open. Each item carries the actions the user may
+        take on it (data-model.md section 5); every action door decides again.
+      parameters:
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}
+        - {$ref: '#/components/parameters/List'}
+        - {$ref: '#/components/parameters/View'}
+        - {$ref: '#/components/parameters/PageSize'}
+        - {$ref: '#/components/parameters/Cursor'}
+        - {$ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/InternalRole'}
+        - {$ref: '../../015-role-lens/contracts/role-lens-bff.openapi.yaml#/components/parameters/ExternalRole'}
+      responses:
+        '200':
+          description: One page.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataQualityPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/data-quality/records/{recordType}/{id}:
+    get:
+      operationId: getRecordDataQuality
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the data quality of one record, not a list of records"
+      summary: A record's steward, review date and flags, for its record page (FR-001, FR-005, FR-007, FR-008)
+      description: >
+        For anyone who may open the record. The stale flag is worked out from the interactions this user may open
+        (A-05). An internal person shows only a moved or left reason, no steward and no review date (FR-029). A record
+        the user may not open, an unknown id, and a record type outside the four all give the same 404 (RDC-04).
+      parameters:
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}
+        - {$ref: '#/components/parameters/RecordType'}
+        - {$ref: '#/components/parameters/RecordId'}
+      responses:
+        '200':
+          description: The record's data quality.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordDataQuality'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/data-quality/records/{recordType}/{id}/recertify:
+    post:
+      operationId: recertifyRecord
+      x-srih-door-kind: write
+      summary: Recertify a person, organisation or position in one action (FR-004, FR-006, Story 2 scenarios 3, 4, 8 to 10)
+      description: >
+        Sets nextReviewDate to today (Canberra) plus the review period for the record's type, read now from the setting,
+        and lastRecertifiedOn to now, in one write as the user, with If-Match. Works whether or not the review is due.
+        Refused 403 for a user without approve recertify and edit on the record, for an archived record, and for an
+        internal person. issue is not a recertifiable type (404). A second recertification at the same moment gets 412
+        conflict and the screen says the record was just recertified (A-11). Recertifying does not confirm an
+        unverified record (A-09) and is not contact (stale flag unchanged). The change is recorded in the store's change
+        history with who and when (NFR-DAT-01); this door does not read it.
+      parameters:
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'}
+        - {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/RecertifiableType'}
+        - {$ref: '#/components/parameters/RecordId'}
+      responses:
+        '200':
+          description: Recertified. The record's data quality as it is now.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordDataQuality'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/data-quality/records/{recordType}/{id}/steward:
+    put:
+      operationId: assignSteward
+      summary: Name or change a record's steward (FR-001, FR-002, Story 1 scenarios 2 to 4)
+      description: >
+        Sets the record's steward field in one write as the user, with If-Match. The caller needs edit on business with
+        condition any and F-006 edit on the record (403 otherwise). The named user must be eligible (data-model.md
+        section 3 stewardState named): one 400 body naming the field steward for a user who has left, lacks the
+        recertify grant, may not open the record, or is unknown, so the reply reveals nothing about the record to or
+        about the named user. An internal person, an archived record, or a record type outside the four is refused as
+        the data model says. The earlier and new steward are kept by the store's change history (NFR-DAT-01).
+      parameters:
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'}
+        - {$ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/parameters/IfMatch'}
+        - {$ref: '#/components/parameters/RecordType'}
+        - {$ref: '#/components/parameters/RecordId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StewardChange'}
+      responses:
+        '200':
+          description: Changed. The record's data quality as it is now.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecordDataQuality'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/Conflict'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/data-quality/records/{recordType}/{id}/steward-candidates:
+    get:
+      operationId: listStewardCandidates
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "a pick list of hub users inside a form, not a list of records"
+      summary: The hub users who may be named steward of this record (FR-002)
+      description: >
+        Enabled hub users who hold the recertify grant and may open the record, judged on each one's own access from
+        F-009's membership record and the access settings (as F-014's owner check). Names come from internal people read
+        as the caller. At most 200, by name. Same callers and refusals as assignSteward.
+      parameters:
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}
+        - {$ref: '#/components/parameters/RecordType'}
+        - {$ref: '#/components/parameters/RecordId'}
+      responses:
+        '200':
+          description: The candidates.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StewardCandidates'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/digest:
+    get:
+      operationId: getWeeklyDigest
+      x-srih-role-lens: no-six-type-records
+      summary: The signed-in user's weekly digest, built now as that user (FR-017 to FR-019, Stories 6 and 7)
+      description: >
+        Built when opened, never stored. The digest time comes from the user's own choice and the default day and time
+        settings (data-model.md section 8). Sections whatChanged, whatIsOverdue, whatIsNext, and newInteractionsByRole only
+        for a user whose roles include se_lead (FR-018). No commitment appears (FB1-B5). No hidden-field value, no other
+        user's draft, nothing from a record the user may not open, not even a count (FR-019). The notice link and the
+        profile page both open this door (FR-021).
+      parameters:
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}
+      responses:
+        '200':
+          description: The digest.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WeeklyDigest'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/me/digest-choice:
+    get:
+      operationId: getDigestChoice
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the user's own channel and day, not a list of records"
+      summary: The user's own digest channel and day, or the defaults (FR-021, Story 8 scenarios 1, 2)
+      parameters:
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}
+      responses:
+        '200':
+          description: The choice in force.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DigestChoiceView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    put:
+      operationId: changeDigestChoice
+      summary: Save the user's own digest channel and day (FR-021)
+      description: >
+        Writes the user's own srih_digestchoice row as the user (create or update). There is no user id in the path or
+        body: the row is always the caller's (BE-09), so no user can change another's choice. Takes effect from the next
+        run of the notice job. Last write wins (no If-Match, no 412, no version in the view): only the owner writes the
+        row, a channel and a day carry no cross-user race, and a later save by the same user is what they meant. Recorded
+        in plan.md ADR-F031-05.
+      parameters:
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'}
+        - {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DigestChoice'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DigestChoiceView'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    List:
+      name: list
+      in: path
+      required: true
+      schema: {type: string, enum: [reviews-due, stale, unverified, no-steward, leaver-handover], x-data-class: general}
+    View:
+      name: view
+      in: query
+      required: false
+      description: mine = records the user is named steward of; all = every record the user may open. Absent = the user's default (A-07). Ignored for no-steward and leaver-handover.
+      schema: {type: string, enum: [mine, all], x-data-class: general}
+    RecordType:
+      name: recordType
+      in: path
+      required: true
+      schema: {type: string, enum: [person, organisation, issue, position], x-data-class: general}
+    RecertifiableType:
+      name: recordType
+      in: path
+      required: true
+      schema: {type: string, enum: [person, organisation, position], x-data-class: general}
+    RecordId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    PageSize:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+  responses:
+    BadRequest:
+      description: >
+        A parameter outside the contract's limits, an unknown or repeated parameter, an undeclared body property, a
+        cursor that is another user's or edited, or a steward who is not eligible (field steward, one body for every
+        reason, data-model.md section 10). No store write is made.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No valid token (urn:srih:problem:not_signed_in). WWW-Authenticate is sent. No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: >
+        Refused (urn:srih:problem:not_allowed), the one F-006 body for every reason. No record, name or count. Logged
+        with a receipt as F-006 does.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: Unknown, not visible to the user, or not a stewarded record - the same body for each (RDC-04).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Conflict:
+      description: The If-Match version is out of date (another recertification or change came first); nothing changed (A-11).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Over the rate limit or the store throttled (urn:srih:problem:throttled). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: >
+        The store is down, slow past the time-out or sent bad data (unavailable); the access log could not be written
+        (log_unavailable); the hierarchy queries are not available outside simulated mode for an organisation's roll-up
+        (F-014 OI-F014-01). No partial reply.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    HubUserRef:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/HubUserRef'
+    Date:
+      $ref: '../../014-stakeholder-register-and-organisation/contracts/register-bff.openapi.yaml#/components/schemas/Date'
+    RoleRef:
+      $ref: '../../023-risk-and-escalation-register/contracts/risk-bff.openapi.yaml#/components/schemas/RoleRef'
+    RecordTypeName:
+      type: string
+      enum: [person, organisation, issue, position]
+      x-data-class: general
+    ReviewState:
+      type: string
+      enum: [overdue, due-today, not-due, none]
+      x-data-class: general
+    StaleReason:
+      type: string
+      enum: [no-contact, moved, left]
+      x-data-class: general-personal
+    ItemReason:
+      type: string
+      enum: [review-overdue, review-due-today, no-contact, moved, left, unverified, no-steward, steward-left, steward-no-role, steward-cannot-open, leaver-part]
+      x-data-class: general
+    LeaverPart:
+      type: string
+      enum: [steward, primary-owner, secondary-owner]
+      x-data-class: general-personal
+    SettingsState:
+      type: string
+      enum: [readable, unavailable]
+      description: unavailable when a setting the view needs is missing or unreadable (A-10); no guessed value is used.
+      x-data-class: general
+    DataQualityActions:
+      type: object
+      additionalProperties: false
+      required: [mayRecertify, mayAssignSteward, mayConfirm, mayChangeOwner]
+      properties:
+        mayRecertify: {type: boolean, x-data-class: general}
+        mayAssignSteward: {type: boolean, x-data-class: general}
+        mayConfirm: {type: boolean, x-data-class: general}
+        mayChangeOwner: {type: boolean, x-data-class: general}
+    Measure:
+      type: object
+      additionalProperties: false
+      required: [count, total, percent]
+      description: count of total; percent is a whole number (half up), null when total is 0 or the settings are unavailable.
+      properties:
+        count: {type: [integer, 'null'], minimum: 0, x-data-class: general}
+        total: {type: [integer, 'null'], minimum: 0, x-data-class: general}
+        percent: {type: [integer, 'null'], minimum: 0, maximum: 100, x-data-class: general}
+    DataQualityMeasures:
+      type: object
+      additionalProperties: false
+      required: [completeness, currency, stewardCoverage, unverified]
+      properties:
+        completeness: {$ref: '#/components/schemas/Measure'}
+        currency: {$ref: '#/components/schemas/Measure'}
+        stewardCoverage: {$ref: '#/components/schemas/Measure'}
+        unverified: {$ref: '#/components/schemas/Measure'}
+    ListCounts:
+      type: object
+      additionalProperties: false
+      required: [reviews-due, stale, unverified, no-steward, leaver-handover]
+      properties:
+        reviews-due: {type: [integer, 'null'], minimum: 0, x-data-class: general}
+        stale: {type: [integer, 'null'], minimum: 0, x-data-class: general}
+        unverified: {type: [integer, 'null'], minimum: 0, x-data-class: general}
+        no-steward: {type: [integer, 'null'], minimum: 0, x-data-class: general}
+        leaver-handover: {type: [integer, 'null'], minimum: 0, x-data-class: general}
+    DataQualitySummary:
+      type: object
+      additionalProperties: false
+      required: [view, defaultView, counts, measures, settingsState, today]
+      properties:
+        view: {type: string, enum: [mine, all], x-data-class: general}
+        defaultView: {type: string, enum: [mine, all], x-data-class: general}
+        counts: {$ref: '#/components/schemas/ListCounts'}
+        measures: {$ref: '#/components/schemas/DataQualityMeasures'}
+        settingsState: {$ref: '#/components/schemas/SettingsState'}
+        today: {$ref: '#/components/schemas/Date'}
+    DataQualityItem:
+      type: object
+      additionalProperties: false
+      required: [recordType, id, version, name, steward, nextReviewDate, reviewState, reasons, sensitivity, actions]
+      properties:
+        recordType: {$ref: '#/components/schemas/RecordTypeName'}
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        name: {type: string, maxLength: 200, x-data-class: general-personal}
+        personType: {type: string, enum: [external, internal], x-data-class: general-personal}
+        steward:
+          oneOf:
+            - {$ref: '#/components/schemas/HubUserRef'}
+            - {type: 'null'}
+        nextReviewDate:
+          oneOf:
+            - {$ref: '#/components/schemas/Date'}
+            - {type: 'null'}
+        reviewState: {$ref: '#/components/schemas/ReviewState'}
+        reasons:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: {$ref: '#/components/schemas/ItemReason'}
+        leaver: {$ref: '#/components/schemas/HubUserRef'}
+        parts:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items: {$ref: '#/components/schemas/LeaverPart'}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        actions: {$ref: '#/components/schemas/DataQualityActions'}
+    DataQualityPage:
+      type: object
+      additionalProperties: false
+      required: [list, view, total, items, settingsState]
+      properties:
+        list: {type: string, enum: [reviews-due, stale, unverified, no-steward, leaver-handover], x-data-class: general}
+        view: {type: string, enum: [mine, all], x-data-class: general}
+        total: {type: integer, minimum: 0, x-data-class: general}
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/DataQualityItem'}
+        nextCursor:
+          oneOf:
+            - {$ref: '#/components/schemas/Cursor'}
+            - {type: 'null'}
+        settingsState: {$ref: '#/components/schemas/SettingsState'}
+    RecordDataQuality:
+      type: object
+      additionalProperties: false
+      required: [recordType, id, version, steward, stewardState, nextReviewDate, reviewState, staleReasons, unverified, archived, actions, settingsState]
+      properties:
+        recordType: {$ref: '#/components/schemas/RecordTypeName'}
+        id: {type: string, format: uuid, x-data-class: general}
+        version: {type: string, maxLength: 100, x-data-class: general}
+        steward:
+          oneOf:
+            - {$ref: '#/components/schemas/HubUserRef'}
+            - {type: 'null'}
+        stewardState: {type: string, enum: [named, none, left, no-role, cannot-open, not-stewarded], x-data-class: general}
+        nextReviewDate:
+          oneOf:
+            - {$ref: '#/components/schemas/Date'}
+            - {type: 'null'}
+        reviewState: {$ref: '#/components/schemas/ReviewState'}
+        staleReasons:
+          type: array
+          maxItems: 3
+          items: {$ref: '#/components/schemas/StaleReason'}
+        unverified: {type: boolean, x-data-class: general}
+        archived: {type: boolean, x-data-class: general}
+        actions: {$ref: '#/components/schemas/DataQualityActions'}
+        settingsState: {$ref: '#/components/schemas/SettingsState'}
+    StewardChange:
+      type: object
+      additionalProperties: false
+      required: [steward]
+      properties:
+        steward: {type: string, format: uuid, x-data-class: general-personal}
+    StewardCandidates:
+      type: object
+      additionalProperties: false
+      required: [candidates]
+      properties:
+        candidates:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/HubUserRef'}
+    DigestRecordRef:
+      type: object
+      additionalProperties: false
+      required: [recordType, id, name, sensitivity]
+      properties:
+        recordType: {type: string, enum: [person, organisation, position, interaction], x-data-class: general}
+        id: {type: string, format: uuid, x-data-class: general}
+        name: {type: string, maxLength: 200, x-data-class: general-personal}
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+    DigestChangeItem:
+      type: object
+      additionalProperties: false
+      required: [kind, date, record]
+      description: Record, date and kind only. Never a field name, an earlier or new value, or "updated" (FR-017).
+      properties:
+        kind: {type: string, enum: [confirmed, changed, recertified], x-data-class: general}
+        date: {type: string, format: date-time, x-data-class: general}
+        record: {$ref: '#/components/schemas/DigestRecordRef'}
+    DigestReviewItem:
+      type: object
+      additionalProperties: false
+      required: [record, nextReviewDate, reviewState]
+      properties:
+        record: {$ref: '#/components/schemas/DigestRecordRef'}
+        nextReviewDate: {$ref: '#/components/schemas/Date'}
+        reviewState: {$ref: '#/components/schemas/ReviewState'}
+    DigestRoleGroup:
+      type: object
+      additionalProperties: false
+      required: [role, interactions]
+      properties:
+        role: {$ref: '#/components/schemas/RoleRef'}
+        interactions:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/DigestChangeItem'}
+    WeeklyDigest:
+      type: object
+      additionalProperties: false
+      required: [digestTime, digestDate, windowStart, empty, whatChanged, whatIsOverdue, whatIsNext]
+      properties:
+        digestTime: {type: string, format: date-time, x-data-class: general}
+        digestDate: {$ref: '#/components/schemas/Date'}
+        windowStart: {type: string, format: date-time, x-data-class: general}
+        empty:
+          type: boolean
+          description: 'True when every section is empty; the page then shows only "Nothing new this week".'
+          x-data-class: general
+        whatChanged:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/DigestChangeItem'}
+        whatIsOverdue:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/DigestReviewItem'}
+        whatIsNext:
+          type: array
+          maxItems: 500
+          items: {$ref: '#/components/schemas/DigestReviewItem'}
+        newInteractionsByRole:
+          description: Present only for a user whose roles include se_lead (FR-018).
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/DigestRoleGroup'}
+    Weekday:
+      type: string
+      enum: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+      x-data-class: general-personal
+    DigestChoice:
+      type: object
+      additionalProperties: false
+      required: [channel, day]
+      properties:
+        channel: {type: string, enum: [teams, email], x-data-class: general-personal}
+        day: {$ref: '#/components/schemas/Weekday'}
+    DigestChoiceView:
+      type: object
+      additionalProperties: false
+      required: [channel, day, time, chosen]
+      properties:
+        channel: {type: string, enum: [teams, email], x-data-class: general-personal}
+        day: {$ref: '#/components/schemas/Weekday'}
+        time:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: Canberra time from the setting notification.digest.dayAndTime.
+          x-data-class: general
+        chosen:
+          type: boolean
+          description: False when the defaults apply because the user has never chosen.
+          x-data-class: general

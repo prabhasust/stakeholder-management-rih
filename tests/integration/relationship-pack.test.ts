@@ -11,6 +11,7 @@ import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
 import { F045_ROW_ID, isF045AddedRow } from "../support/f045-added-rows";
+import { withoutF031Rows } from "../support/f031-earlier-keys";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
@@ -285,7 +286,8 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
       const before = JSON.parse(execFileSync("git", ["show", `${beforeCommitOf(name)}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;
-      expect(plain(readJsonIfThere(path)), name).toEqual(plain(before));
+      // DEC-F031-PACK-01 (ruling B): F-031's new records may appear in an earlier key; every other entry still has to be equal.
+      expect(withoutF031Rows(plain(readJsonIfThere(path))), name).toEqual(withoutF031Rows(plain(before)));
     }
   });
 

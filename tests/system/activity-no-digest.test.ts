@@ -33,7 +33,8 @@ function activityDoorNames(): string[] {
 
 /** Each operation of every served contract (backend and background service) as `operationId METHOD path`. */
 function servedRouteNames(): string[] {
-  return SERVED_CONTRACTS.flatMap((contract) =>
+  // F-031 (T021) builds the digest, as this file's first line says it will, so its contract is the one contract left out.
+  return SERVED_CONTRACTS.filter((contract) => contract.feature !== "F-031").flatMap((contract) =>
     operationsOf(loadContractFile(contract.path)).map(({ method, path, operation }) => `${String(operation.operationId)} ${method} ${path}`),
   );
 }

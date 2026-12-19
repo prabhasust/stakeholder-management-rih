@@ -18,13 +18,19 @@ import { describeRecordStoreMock } from "../../mocks/record-store/description";
 // merge, and its plan named RS-20 to RS-23). The list is in sorted order, as the test compares it with the sorted rule ids.
 // F-015 adds RS-31 (a role suggestion takes the stricter access of its record and its person, CR-F015-03); it was RS-21,
 // which F-023 already holds, and F-033 and F-035 took RS-29 and RS-30 at the time.
+// F-031 adds RS-46 (the two moments a write stamps: confirmedOn and lastRecertifiedOn, CR-F031-02); its tests are the two "RS-46"
+// groups of tests/contract/record-store-f031.test.ts. RS-45 is held for F-031's no-user read, which is not built. F-022 holds RS-38 to
+// RS-44 on the base; the merge step renumbered F-031's two rules after them (18 Dec 2026).
 const RULE_IDS = [
   ...Array.from({ length: 14 },(_, index) => `RS-${String(index + 1).padStart(2, "0")}`),
   "RS-20", "RS-21", "RS-22", "RS-23", "RS-24", "RS-25", "RS-26", "RS-27", "RS-28", "RS-29", "RS-31",
   "RS-32", "RS-33", "RS-34", "RS-35", "RS-36", "RS-37",
   // F-022 CR-F022-03: the plan named these RS-20 to RS-26, which are taken, so the mock uses RS-38 to RS-44 (T003, T011).
   "RS-38", "RS-39", "RS-40", "RS-41", "RS-42", "RS-43", "RS-44",
-  // F-045 CR-F045-02: the delta's RS-W1 to RS-W6 take the next free numbers (T010, DEC-F045-20).
+  // F-031 CR-F031-02: RS-46 (renumbered after F-022's RS-38 to RS-44; RS-45 is held for F-031's no-user read, not built).
+  "RS-46",
+  // F-045 CR-F045-02: the delta's RS-W1 to RS-W6 take the next free numbers after F-031's, RS-47 to RS-52 (T010, DEC-F045-20;
+  // renumbered at merge-step).
   "RS-47", "RS-48", "RS-49", "RS-50", "RS-51", "RS-52",
 ];
 

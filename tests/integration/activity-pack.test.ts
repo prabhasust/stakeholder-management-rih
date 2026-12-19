@@ -12,6 +12,7 @@ import { activityId, followId, mentionRowId, notedMarkId } from "../../services/
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
 import { F045_ROW_ID } from "../support/f045-added-rows";
+import { withoutF031Rows } from "../support/f031-earlier-keys";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -177,7 +178,8 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     expect(first.length).toBeGreaterThan(100);
     expect(canonicalJson(createActivityItems())).toBe(canonicalJson(first));
     // F-035 took 2.27.0; F-034, merged after it, took 2.29.0, and F-015, merged after F-034, took 2.30.0 (pack-version.ts).
-    // F-022, merged after F-015, took 2.31.0. F-045 (T035) takes 2.32.0: it adds feed items 720003, 720004, 730004 and 740004.
+    // F-022, merged after F-015, took 2.31.0; F-031 then took the next minor, 2.32.0.
+    // F-045 (T035), merged after F-031, renumbered to 2.33.0 at merge-step: it adds feed items 720003, 720004, 730004 and 740004.
     expect(PACK_VERSION).toBe("2.33.0");
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
@@ -220,7 +222,8 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key", "commitment-answer-key", "relationship-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
       const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;
-      expect(plain(readJsonIfThere(path)), name).toEqual(plain(before));
+      // DEC-F031-PACK-01 (ruling B): F-031's new records may appear in an earlier key; every other entry still has to be equal.
+      expect(withoutF031Rows(plain(readJsonIfThere(path))), name).toEqual(withoutF031Rows(plain(before)));
     }
   });
 

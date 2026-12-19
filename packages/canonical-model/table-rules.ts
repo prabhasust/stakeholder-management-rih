@@ -104,4 +104,6 @@ export const TABLE_RULES: Record<TableName, ScopeRule> = {
   "waiting-attachment": { kind: "no-parent" },
   // F-027: hub-wide and general; the owner-only rule narrows it to one user.
   "personal-view": { kind: "no-parent" },
+  // F-031: hub-wide and general; the owner-only rule narrows it to one user.
+  "digest-choice": { kind: "no-parent" },
 };

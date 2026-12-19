@@ -84,9 +84,11 @@ describe("T-DM-13 a fresh run holds the nine FS section 5.4 defaults and no clie
     const documentKeys = ["documents.types", "documents.allowedFileTypes", "documents.retentionMapping"];
     // F-034 adds the success-measure targets and the notification defaults (data-model sections 3 and 4); admin-pack.test.ts checks them.
     const adminKeys = allSettings.map((setting) => String(setting.key)).filter((key) => key.startsWith("measure.target.") || key.startsWith("notification."));
+    // F-031 adds the four completeness lists (`dataQuality.completeness.*`, data-model section 2); its own pack tests check them.
+    const dataQualityKeys = allSettings.map((setting) => String(setting.key)).filter((key) => key.startsWith("dataQuality.completeness."));
     // F-045 seeds its five policyWatch.* settings at their defaults; its own tests check them.
     const policyWatchKeys = allSettings.map((setting) => String(setting.key)).filter((key) => key.startsWith("policyWatch."));
-    const otherFeatureKeys: readonly string[] = [...policyWatchKeys, ...adminKeys, ...accessKeys, "records.listPageSize", "interaction.types", "ai.enabled", "assistant.suggestedQuestions", ...riskKeys, ...relationshipKeys, ...documentKeys];
+    const otherFeatureKeys: readonly string[] = [...dataQualityKeys, ...policyWatchKeys, ...adminKeys, ...accessKeys, "records.listPageSize", "interaction.types", "ai.enabled", "assistant.suggestedQuestions", ...riskKeys, ...relationshipKeys, ...documentKeys];
     const settings = allSettings.filter((setting) => !otherFeatureKeys.includes(String(setting.key)));
     expect(Object.fromEntries(settings.map((setting) => [setting.key, setting.value]))).toEqual({
       "statusRating.scale": "Strong, Steady, Cooling, At risk",

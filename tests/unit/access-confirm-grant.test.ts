@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   areasFor, BUSINESS_AREAS, decideAction, ROLE_IDS, type RecordFacts, type RoleId, type UserAccess,
 } from "../../packages/access-model";
-import { mayConfirmUnverifiedStakeholder } from "../../mocks/record-store/role-rights-copy";
+import { mayConfirmUnverifiedStakeholder, mayRecertify } from "../../mocks/record-store/role-rights-copy";
 import { factsOf } from "../../services/bff/src/access/record-facts";
 
 const ME = "00000000-0000-4000-8000-00000000e011";
@@ -42,18 +42,29 @@ describe("TS-28 confirming an unverified stakeholder (FR-025, FS-REG-10)", () =>
     }
   });
 
-  it("fr_025 on a verified person or organisation, approve is refused for every role, receipt action", () => {
+  // F-031 CR-F031-03 (approved at G4, 16 Dec 2026, option 1): the data steward also holds `approve` with the condition
+  // `recertify` on an organisation, a person and a position, so on a verified one the steward is allowed. Every other role
+  // is still refused, receipt action. (This test said "refused for every role" before; only the steward's row changes.)
+  it("fr_025 on a verified person or organisation, approve is refused for every role but the data steward (recertify), receipt action", () => {
     for (const table of STAKEHOLDER_TABLES) {
       for (const role of ROLE_IDS) {
-        expect(decideAction(holding(role), "approve", stakeholder(table, true)), `${role} ${table}`)
-          .toEqual({ allowed: false, reason: "action_not_allowed", receipt: "action" });
+        const decision = decideAction(holding(role), "approve", stakeholder(table, true));
+        if (role === "data_steward") {
+          expect(decision.allowed, `${role} ${table}`).toBe(true);
+        } else {
+          expect(decision, `${role} ${table}`).toEqual({ allowed: false, reason: "action_not_allowed", receipt: "action" });
+        }
       }
     }
   });
 
-  it("fr_025 a record whose verified flag is not known is treated as verified (fails closed)", () => {
+  it("fr_025 a record whose verified flag is not known is treated as verified (fails closed): the confirm grant never applies", () => {
     const { verified: _verified, ...unknown } = stakeholder("account", false);
-    expect(decideAction(holding("data_steward"), "approve", unknown).allowed).toBe(false);
+    // The confirm grant (`unverified-stakeholder`) does not apply, so the only way the steward is allowed is the recertify grant, as on a verified record.
+    expect(decideAction(holding("data_steward"), "approve", unknown)).toEqual(decideAction(holding("data_steward"), "approve", stakeholder("account", true)));
+    for (const role of ROLE_IDS.filter((candidate) => candidate !== "data_steward")) {
+      expect(decideAction(holding(role), "approve", unknown).allowed, role).toBe(false);
+    }
   });
 
   it("fr_025 the data steward is refused on an unverified stakeholder outside their scope, receipt scope", () => {
@@ -71,7 +82,9 @@ describe("TS-28 confirming an unverified stakeholder (FR-025, FS-REG-10)", () =>
       for (const role of ROLE_IDS) {
         for (const verified of [true, false]) {
           const decided = decideAction(holding(role), "approve", stakeholder(table, verified)).allowed;
-          expect(mayConfirmUnverifiedStakeholder([role], table, verified), `${role} ${table} ${verified}`).toBe(decided);
+          // The mock's copy is two rights since F-031: the confirm right (unverified only) and the recertify right (any).
+          const mock = mayConfirmUnverifiedStakeholder([role], table, verified) || mayRecertify([role], table);
+          expect(mock, `${role} ${table} ${verified}`).toBe(decided);
         }
       }
     }
@@ -113,10 +126,14 @@ describe("TS-28 what else the new grant changes (CR-F014-06 'Effects to check')"
         const rows = actionOutcomes.filter((row) => row.hubUserId === user.hubUserId && row.action === "approve" && row.kind === kind);
         const allowedUnverified = rows.filter((row) => row.qualifier === "unverified-stakeholder" && row.expected === "allowed");
         expect(allowedUnverified, `${user.hubUserId} ${kind}`).toHaveLength(stewards.has(user.hubUserId) ? 1 : 0);
-        // The row every user had before: approve on an ordinary (verified) stakeholder is refused, receipt action or role.
+        // F-031 CR-F031-03: the data steward also holds the recertify right on the same kinds (one allowed row, qualifier
+        // `recertify`), so the ordinary row (qualifier `none`) exists for every other user only, and is refused.
+        const allowedRecertify = rows.filter((row) => row.qualifier === "recertify" && row.expected === "allowed");
+        expect(allowedRecertify, `${user.hubUserId} ${kind}`).toHaveLength(stewards.has(user.hubUserId) ? 1 : 0);
+        // The row every other user had before: approve on an ordinary (verified) stakeholder is refused, receipt action or role.
         const ordinary = rows.filter((row) => row.qualifier === "none");
-        expect(ordinary, `${user.hubUserId} ${kind}`).toHaveLength(1);
-        expect(ordinary[0].expected).toBe("refused");
+        expect(ordinary, `${user.hubUserId} ${kind}`).toHaveLength(stewards.has(user.hubUserId) ? 0 : 1);
+        for (const row of ordinary) expect(row.expected).toBe("refused");
       }
     }
     // Approve on every other kind is as before: nobody holds the new qualifier there.

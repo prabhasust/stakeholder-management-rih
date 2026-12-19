@@ -70,6 +70,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml", servedBy: "backend", feature: "F-020" },
   // F-035 T033: the activity feed doors (ten operations; each answers 501 until its door task lands, T041 to T068).
   { path: "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml", servedBy: "backend", feature: "F-035" },
+  // F-031 T021: the data quality and digest doors (nine operations, all built; the weekly-digest-notices trigger is not served, DEC-F031-01 option A).
+  { path: "specs/031-data-quality-stewardship-and/contracts/data-quality-bff.openapi.yaml", servedBy: "backend", feature: "F-031" },
   // F-045 T095 (CR-F045-12): the seven policy watch doors (list, item, decide, link, unlink, record receipt, linked-to).
   { path: "specs/045-policy-and-consultation-watch/contracts/policy-watch-bff.openapi.yaml", servedBy: "backend", feature: "F-045" },
 ];

@@ -9,6 +9,8 @@
 import { readFileSync } from "node:fs";
 import { rowIdOf } from "../../data/synthetic/hub-records";
 import { ROLE_LENS_PLAN_PATH } from "../../data/synthetic/role-lens-items";
+import { isF031Item } from "./f031-pack-items";
+import { isF045Item } from "./f045-added-rows";
 
 const PACK_PATH = "data/synthetic/generated/pack.json";
 const RECORDS_SEED_PATH = "data/synthetic/seeds/sys-006.json";
@@ -28,16 +30,20 @@ export function firstRoleLensIndex(items: readonly Item[]): number {
 }
 
 /**
- * F-015's items in `items`: the run from its placeholder role to the first item that is not of its four kinds. Throws when there
- * are none. F-045 (T035) appends its own items after F-015's, starting with PACK-ITEM-720003, and its four links PACK-LNK-80001 to
- * 80004 match the id pattern, so the run stops at the first stranger and what follows it is F-045's, not F-015's.
+ * F-015's items in `items`: every item from its placeholder role on, less the items F-031 and F-045 append after it. Throws when
+ * there are none, or when any other item follows them. F-045 (T035) appends its own items, starting with PACK-ITEM-720003, and its
+ * four links PACK-LNK-80001 to 80004 match the id pattern, so they are set aside by id (isF045Item), not by pattern.
  */
 export function roleLensItemsAtEnd<T extends Item>(items: readonly T[]): T[] {
   const start = firstRoleLensIndex(items);
   if (start < 0) throw new Error("f015-role-lens-rows: the list holds no role lens items");
-  const fromStart = items.slice(start);
-  const firstStranger = fromStart.findIndex((item) => !ROLE_LENS_ITEM_ID.test(item.itemId));
-  return firstStranger < 0 ? fromStart : fromStart.slice(0, firstStranger);
+  // F-031 appends its items (the named list of tests/support/f031-pack-items.ts) after F-015's, and F-045 (pack 2.33.0) appends its
+  // policy watch items after F-031's, last of all (generate-pack.ts). Both are left out here by id (F-045's four links match the role
+  // lens id pattern, so a run that stopped at the first stranger would not be enough); any other stranger is still an error.
+  const added = items.slice(start).filter((item) => !isF031Item(item.itemId) && !isF045Item(item.itemId));
+  const stranger = added.find((item) => !ROLE_LENS_ITEM_ID.test(item.itemId));
+  if (stranger !== undefined) throw new Error(`f015-role-lens-rows: ${stranger.itemId} follows the role lens items`);
+  return added;
 }
 
 let itemIds: ReadonlySet<string> | undefined;

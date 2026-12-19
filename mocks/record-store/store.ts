@@ -88,8 +88,12 @@ export interface AuditRecord {
  * type. Any other column's change is recorded with no values.
  */
 const AUDITED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
-  accounts: ["name", "_parentaccountid_value", "_srih_responsibleperson_value", "srih_verified", "statecode"],
-  contacts: ["_srih_responsibleperson_value", "srih_verified", "statecode", "srih_persontype"],
+  // F-031 CR-F031-02 part D: who looks after a record, when it is next reviewed, when it was last recertified, and a
+  // person's status are also kept with earlier and new values.
+  accounts: ["name", "_parentaccountid_value", "_srih_responsibleperson_value", "srih_verified", "statecode", "_srih_steward_value", "srih_nextreviewdate", "srih_lastrecertifiedon"],
+  contacts: ["_srih_responsibleperson_value", "srih_verified", "statecode", "srih_persontype", "_srih_steward_value", "srih_nextreviewdate", "srih_lastrecertifiedon", "srih_personstatus"],
+  srih_issues: ["_srih_steward_value"],
+  srih_positions: ["_srih_steward_value", "srih_nextreviewdate", "srih_lastrecertifiedon"],
   // F-023 FR-021: who owned a risk, whether it was escalated and to which level.
   srih_risks: ["_srih_responsibleperson_value", "statecode", "srih_status", "srih_escalated", "srih_escalatedto"],
   // F-016 (FR-017, FR-019, FR-035, TS-37): every column of an interaction and of a link that the hub can change, the

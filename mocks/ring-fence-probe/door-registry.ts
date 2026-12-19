@@ -116,6 +116,9 @@ export const RECORD_DOORS = [
   // F-022 T062 (CR-F022-09): the eight read doors of the issues and message library contract. The page doors take the target's id (a hidden or
   // wrong-kind id answers 404); the prefill is asked with the target's id as the interaction.
   "issue-list", "issue-search", "issue-page", "issue-prefill", "library", "library-search", "position-page", "eligible-approvers",
+  // F-031 T109 (CR-F031-09): the six data quality and digest read doors. The three writes (recertify, assign steward, change digest
+  // choice) are not asked: the probe only reads; their refusals are tested with the doors. The two by record take the target's kind.
+  "dq-summary", "dq-list", "dq-record", "dq-steward-candidates", "dq-digest", "dq-digest-choice",
   // F-045 T097 (CR-F045-11): the three read doors of the policy and consultation watch (list, one item, the items linked to a
   // record). The writes (decide, link, unlink, record a receipt) are not asked: the probe only reads.
   "policy-watch-list", "policy-watch-item", "policy-watch-linked",
@@ -300,6 +303,13 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "admin-success-measures") return send("GET", "/api/v1/admin/success-measures", token);
   if (door === "admin-reference-retired") return send("GET", "/api/v1/register/reference-values/role?includeRetired=true", token);
   if (door === "admin-access-report") return send("GET", "/bff/v1/security/access-report", token);
+  // F-031's read doors. The by-record doors are asked for the target's own kind; a hidden id answers 404, a refusal.
+  if (door === "dq-summary") return send("GET", "/api/v1/data-quality", token);
+  if (door === "dq-list") return send("GET", "/api/v1/data-quality/lists/no-steward?pageSize=100", token);
+  if (door === "dq-record") return send("GET", `/api/v1/data-quality/records/${recordType}/${id}`, token);
+  if (door === "dq-steward-candidates") return send("GET", `/api/v1/data-quality/records/${recordType}/${id}/steward-candidates`, token);
+  if (door === "dq-digest") return send("GET", "/api/v1/digest", token);
+  if (door === "dq-digest-choice") return send("GET", "/api/v1/me/digest-choice", token);
   return send("GET", "/api/v1/register/reference-values/category?pageSize=100", token);
 }
 

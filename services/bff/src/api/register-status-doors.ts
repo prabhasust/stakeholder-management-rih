@@ -90,7 +90,10 @@ export async function confirmStakeholderDoor(services: RegisterDoorServices, cal
   const decided = await decideOnStored(reader, "confirmStakeholder", "edit", table, id, []);
   if ("refusal" in decided) return decided.refusal;
   return once(services, call, key.key, async () => {
-    const approval = decideAction(await reader.user(), "approve", factsOf(table, decided.row));
+    // F-031 CR-F031-03 gave the data steward `approve` on a verified record too (to recertify it), so the grant alone no longer
+    // says "already confirmed": this door refuses a record that is not unverified itself, as it did before (F-014 FR-025).
+    const facts = factsOf(table, decided.row);
+    const approval = facts.verified === false ? decideAction(await reader.user(), "approve", facts) : refusal("action_not_allowed");
     if (!approval.allowed) return refusedAndLogged(reader, "confirmStakeholder", "approve", table, approval, id);
     const written = await withChangeLogged(reader.request, {
       operation: "confirmStakeholder", action: "approve", storeTable: storeTableOf(table), id,
