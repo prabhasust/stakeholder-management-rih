@@ -10,7 +10,8 @@
 //   1 checks its headers (Idempotency-Key; If-Match on a change) and its body against the contract's limits, and
 //     refuses with 400 naming the first one at fault, before the store is asked anything (register-write-input.ts);
 //   2 decides as the signed-in user with F-006's `decideAction` (a create on the facts it would have; a change on the
-//     stored record's). A refusal is logged by F-006 and answered 403; a record the user may not open is 404;
+//     stored record's). A refusal is logged by F-006 and answered 403; a record the user may not open is 404; a body that names
+//     `personStatus` is refused 403 too (`directory_owned`, F-031 FR-029): the directory sets that status, no user does;
 //   3 gives the kept reply of an earlier send with the same key, if there is one (decided first, then replayed, as
 //     F-006's changing routes do);
 //   4 checks the references the body names, as the user: a hidden organisation is the same 400 as an unknown one;
@@ -35,6 +36,7 @@ import {
   duplicateCheckOf, organisationChangeOf, organisationCreateOf, personChangeOf, personCreateOf, type InputCheck,
 } from "../register/register-write-input";
 import { rowsOfList } from "../register/reference-values";
+import { reviewDateFieldFor } from "../data-quality/review-date-on-create";
 import { referenceRowOf } from "../register/stakeholder-cards";
 import { requestedOrganisation } from "../register/visible-organisation";
 import type { RegisterDoor, RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
@@ -303,12 +305,15 @@ export async function createPersonDoor(services: RegisterDoorServices, call: Reg
   const { scope, sensitivity, personType, organisation, primaryOwner, fields } = input.value;
   const decided = await decideCreate(services, reader, "createPerson", "person", { scope, sensitivity, personType }, primaryOwner);
   if ("refusal" in decided) return decided.refusal;
+  if (fields.personStatus !== undefined) return refusedAndLogged(reader, "createPerson", "create", "person", refusal("directory_owned"));
   return once(services, call, key.key, async () => {
     const organisationRefusal = await organisationProblem(reader, organisation, "organisation");
     if (organisationRefusal) return organisationRefusal;
     // The full name is the store's own column, made from the given and family names; it is never written (CON-08).
+    // An external person is dated by the review period setting (FR-004); an internal person never has a review date (FR-029).
+    const reviewDate = personType === "internal" ? {} : await reviewDateFieldFor(reader, "person", clock(services));
     const created = await createWithOwner(reader, "createPerson", "person", {
-      ...fields, scope, sensitivity, personType, personStatus: fields.personStatus ?? "active",
+      ...fields, ...reviewDate, scope, sensitivity, personType, personStatus: fields.personStatus ?? "active",
     }, decided.owner, clock(services));
     if ("refusal" in created) return created.refusal;
     return pageAfterChange(services, call, page, created.id, true);
@@ -330,6 +335,7 @@ export async function updatePersonDoor(services: RegisterDoorServices, call: Reg
   const id = call.route.id!;
   const decided = await decideEdit(reader, "updatePerson", "person", id, ["organisation"]);
   if ("refusal" in decided) return decided.refusal;
+  if (input.value.personStatus !== undefined) return refusedAndLogged(reader, "updatePerson", "edit", "person", refusal("directory_owned"), id);
   return once(services, call, key.key, async () => {
     const changes: RecordFields = input.value;
     if (typeof changes.organisation === "string") {
@@ -362,7 +368,8 @@ export async function createOrganisationDoor(services: RegisterDoorServices, cal
     }
     const referenceRefusal = await referencesProblem(reader, fields);
     if (referenceRefusal) return referenceRefusal;
-    const created = await createWithOwner(reader, "createOrganisation", "organisation", { ...fields, scope, sensitivity }, decided.owner, clock(services));
+    const reviewDate = await reviewDateFieldFor(reader, "organisation", clock(services));
+    const created = await createWithOwner(reader, "createOrganisation", "organisation", { ...fields, ...reviewDate, scope, sensitivity }, decided.owner, clock(services));
     if ("refusal" in created) return created.refusal;
     return pageAfterChange(services, call, page, created.id, true);
   });

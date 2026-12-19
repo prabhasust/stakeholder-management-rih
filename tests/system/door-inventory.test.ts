@@ -13,6 +13,7 @@ import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { AI_CAPTURE_DOORS_NOT_BUILT } from "../support/ai-capture-doors";
 import { ACTIVITY_DOORS_NOT_BUILT } from "../support/activity-doors";
 import { COMMITMENT_DOORS_NOT_BUILT } from "../support/commitment-doors";
+import { DATA_QUALITY_DOORS_NOT_BUILT } from "../support/data-quality-doors";
 import { MIGRATION_DOORS_NOT_BUILT } from "../support/migration-doors";
 import { F039_DOORS_NOT_BUILT, F039_DYNAMICS_DOORS_FAIL_CLOSED } from "../support/f039-doors";
 import { seededGroupsOfRole } from "../support/seeded-access-settings";
@@ -124,6 +125,8 @@ async function inventory(): Promise<{ checked: number; findings: Finding[] }> {
         || (contract.feature === "F-033" && MIGRATION_DOORS_NOT_BUILT.includes(operationId))
         // F-035 doors are built one task at a time in the same way (tests/support/activity-doors.ts; activity-door-inventory.test.ts).
         || (contract.feature === "F-035" && ACTIVITY_DOORS_NOT_BUILT.includes(operationId))
+        // F-031's doors the same way (tests/support/data-quality-doors.ts; data-quality-door-inventory.test.ts).
+        || (contract.feature === "F-031" && DATA_QUALITY_DOORS_NOT_BUILT.includes(operationId))
         // F-039 doors answer 501 until T036 and T048 (tests/support/f039-doors.ts; f039-door-list.test.ts keeps the list honest).
         || (contract.feature === "F-039" && F039_DOORS_NOT_BUILT.includes(operationId));
       if (reply.status === 501 && notBuiltYet) continue;

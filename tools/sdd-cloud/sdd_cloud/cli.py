@@ -5,7 +5,8 @@ FR-46 to FR-48). `audit`, `lease break`, `cancel`, `hold` and `release` are the 
 lease commands (audit_trail.py, lease_commands.py; spec FR-21, FR-26, FR-52). `pictures check` is
 the laptop picture check at the pr gate (pictures.py; spec NFR-14). `image build` is the owner's
 image build (image_build.py; tasks T064). `peek` and `logs` show a stage while it runs in the cloud
-(progress.py, cloud_logs.py; spec FR-35, FR-42, FR-45).
+(progress.py, cloud_logs.py; spec FR-35, FR-42, FR-45). `land` merges an approved feature, pushes the
+base after asking, and sends it to the cloud (land.py; spec FR-74).
 
 `run` queues the stage and `send` (behind the `run` and `decide` commands) then makes one
 dispatcher pass, so it starts at once if a slot is free (dispatch.py; spec FR-36, FR-37).
@@ -29,30 +30,31 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 from sdd_cloud.actions import ActionRefused, choose_action, intake_choice, ready_features, row_for
-from sdd_cloud.agent_context import delegation_refusal, in_agent_session
+from sdd_cloud.agent_context import delegation_refusal, in_agent_session, load_sdd_governed
 from sdd_cloud.audit_trail import AuditReadError, log_owner_event, merged_audit
 from sdd_cloud.backends import open_runner
 from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
 from sdd_cloud.coordinate import coordination_features, draft_feedback, newest_draft
-from sdd_cloud.dispatch import STEP_JOBS, dispatch as dispatch_queue, enqueue
+from sdd_cloud.dispatch import dispatch as dispatch_queue, enqueue, save_dispatch_settings
 from sdd_cloud.gate_suite import SuiteRefused, show_report, start_suite
 from sdd_cloud.repositories import open_repository_store
 from sdd_cloud.gitops import (GitRefusal, commit_wip, create_bundle, fast_forward, fetch_from_bundle, run_git,
                               tree_hash)
 from sdd_cloud.backends.base import NotFound
 from sdd_cloud.cloud_logs import LogsRefused, logs, read_with_gcloud
-from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix, dispatch_settings_key,
+from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix,
                               feature_branch, input_folder, local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
-from sdd_cloud.intake import INTENT_NAME, intent_problems, new_intake_id
+from sdd_cloud.intake import INTAKE_PREFIX, INTENT_NAME, intent_problems, new_intake_id, pull_report
+from sdd_cloud.land import LandRefused, land
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import (break_lease, cancel_run, copy_missing_leases, give_back_to_laptop, hold,
                                       lift_hold, on_hold)
 from sdd_cloud.manifest import download_with_manifest, upload_with_manifest
 from sdd_cloud.merge_refs import MERGE_MODES
 from sdd_cloud.merge_step import MergeStepStopped, merge_step
-from sdd_cloud.monitoring import status_data, status_text, watch
+from sdd_cloud.monitoring import all_leases, read_json, status_data, status_text, watch
 from sdd_cloud.nightly import pull_nightly, sync_base
 from sdd_cloud.pictures import PicturesRefused, check_pictures, pictures_reminder
 from sdd_cloud.progress import CHECKPOINT_REF, progress_text
@@ -147,20 +149,10 @@ def run(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, s
     sync_base(repo, config, store)   # the nightly suite's base, once per base commit (spec FR-40)
     lease = create_lease(store, feature_id, run_id, choice.stage_class, priority=priority, started_by=started_by)
     enqueue(store, lease.data)
-    save_dispatch_settings(repo, config, store)
     keep_local_lease_copy(repo, feature_id, lease.data)
     if feature.worktree.exists():   # before `start`, the laptop has no worktree yet
         set_commit_guard(feature.worktree)
     return run_id
-
-
-def save_dispatch_settings(repo: Path, config: CloudConfig, store) -> None:
-    """The dispatch job has no checkout, so it reads the slot limits and the features open to
-    coordination from here (spec FR-36, FR-37, FR-49). Each run and intake writes them."""
-    store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
-                                                         "coordinate": coordination_features(repo, config),
-                                                         "auto_start": config.auto_start,
-                                                         "retry": config.retry}).encode())
 
 
 def keep_local_lease_copy(repo: Path, feature_id: str, lease_data: dict) -> None:
@@ -343,6 +335,34 @@ def pull(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path) 
         return bring_back(repo, feature_id, config, store, driver, lease, outputs, folder)
 
 
+def pull_at_pr_gate(repo: Path, config: CloudConfig, store, driver: Path) -> str:
+    """Phase 6, FR-75: pull every feature the cloud holds at its pr gate, before the owner's pr review
+    (G5). Each report is pull's own, which names the pictures check for a feature that changes
+    screens (NFR-14). One that cannot be pulled does not stop the others; the refusal lists it."""
+    waiting = sorted(lease.data["feature"] for lease in all_leases(store) if held_at_pr_gate(store, lease.data))
+    if not waiting:
+        return "no feature is waiting at its pr gate in the cloud."
+    reports, refused = [], []
+    for feature_id in waiting:
+        try:
+            reports.append(pull(repo, feature_id, config, store, driver))
+        except (CliRefusal, LeaseError, RuntimeError) as refusal:
+            refused.append(f"{feature_id}: not pulled: {refusal}")
+    if refused:
+        raise CliRefusal("\n\n".join(reports + refused))
+    return "\n\n".join(reports)
+
+
+def held_at_pr_gate(store, lease: dict) -> bool:
+    """True when the lease is held and its run stopped at the pr gate. The result names only
+    `awaiting`; the gate is in the outputs' manifest, as `status` reads it (monitoring.held_row)."""
+    result = read_json(store, result_key(lease["feature"], lease["run_id"]))
+    if lease["state"] != "held" or result is None or result["result"] != "awaiting":
+        return False
+    manifest = read_json(store, f"{result['outputs']}/manifest.json") or {}
+    return manifest.get("detail") == "pr"
+
+
 def bring_back(repo: Path, feature_id: str, config: CloudConfig, store, driver: Path, lease, outputs: dict,
                folder: Path) -> str:
     """Take a run's downloaded outputs onto the laptop: fast-forward the branch, restore the driver
@@ -357,6 +377,9 @@ def bring_back(repo: Path, feature_id: str, config: CloudConfig, store, driver: 
     give_back_to_laptop(repo, feature_id)
     if lease is not None:   # none after a lease break
         release_lease(store, lease)
+    if feature_id.startswith(INTAKE_PREFIX):   # phase 6, FR-67: the driver has no row for an intake
+        return pull_report(feature_id, outputs.get("result_text", "not recorded"), feature.worktree, repo, config,
+                           load_sdd_governed(driver))
     row = row_for(driver_status(repo, config, driver), feature_id)
     # Printed only: the review pack already states the environment, and pull never edits a pack (R17).
     environment = outputs.get("run_environment", {})
@@ -505,7 +528,7 @@ def decide(repo: Path, feature_id: str, verdict: str, gate: str, config: CloudCo
     if accept_blocking and verdict != "approve":
         raise CliRefusal("--accept-blocking is for an approval only")
     if in_agent_session(environ):
-        refusal = delegation_refusal(repo, driver, feature_id, gate, by)
+        refusal = delegation_refusal(repo, driver, feature_id, gate, by, manifest=repo / config.manifest)
         if refusal:
             raise CliRefusal(refusal)
         if accept_blocking and not message:   # DLG-001: "after recording a written decision for each"
@@ -595,7 +618,7 @@ def main(argv: list[str]) -> int:
             print(report)
     except (CliRefusal, ActionRefused, LeaseError, GitRefusal, RuntimeError, ConfigError,
             ImageBuildRefusal, AuditReadError, PicturesRefused, LogsRefused, SuiteRefused,
-            MergeStepStopped, TrainRefused) as refusal:
+            MergeStepStopped, TrainRefused, LandRefused) as refusal:
         print(f"sdd-cloud {name}: {refusal}", file=sys.stderr)
         return 1
     return 0
@@ -639,12 +662,19 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return intake(repo, Path(args.intent), config, store, open_runner(config.region))
     if args.command == "pull" and args.nightly:
         return pull_nightly(repo, store)
+    if args.command == "pull" and args.at_pr_gate:
+        if args.feature_id:
+            raise CliRefusal("pull takes a feature or --at-pr-gate, not both.")
+        return pull_at_pr_gate(repo, config, store, driver)
     if args.command == "pull":
         if not args.feature_id:
-            raise CliRefusal("pull needs a feature (pull F-NNN), or --nightly for the nightly results.")
+            raise CliRefusal("pull needs a feature (pull F-NNN), --at-pr-gate for every feature at its pr gate, "
+                             "or --nightly for the nightly results.")
         return pull(repo, args.feature_id, config, store, driver)
     if args.command == "sync-base":
         return sync_base(repo, config, store)
+    if args.command == "land":   # a person only: ask() says no without a terminal
+        return land(repo, args.run_id, config, store, driver, ask)
     if args.command == "gate-suite" and args.report is not None:
         return show_report(repo, args.feature_id, args.report or None, store)
     if args.command == "gate-suite":
@@ -707,7 +737,12 @@ def command_line() -> argparse.ArgumentParser:
     pull_command.add_argument("feature_id", nargs="?")
     pull_command.add_argument("--nightly", action="store_true",
                               help="copy the nightly results to .sdd/coordinator/nightly/ instead")
+    pull_command.add_argument("--at-pr-gate", action="store_true",
+                              help="pull every feature the cloud holds at its pr gate, each with the pictures "
+                                   "check reminder")
     commands.add_parser("sync-base", help="upload the base branch for the nightly suite")
+    commands.add_parser("land", help="merge a feature approved at its pr gate (or C-0, R-F-NNN) into the base, "
+                        "push the base after asking, and send it to the cloud").add_argument("run_id", metavar="F-NNN")
     gate_suite = commands.add_parser("gate-suite", help="run the feature's full test suite in parallel shards, "
                                      "gitleaks and its browser specs, on its branch head (spec FR-59)")
     gate_suite.add_argument("feature_id")

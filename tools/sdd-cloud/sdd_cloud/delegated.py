@@ -135,7 +135,7 @@ def refusal(store, repo: Path, inputs: dict, config, driver: Path, feature_id: s
     """Steps 1 and 2."""
     if on_hold(store, feature_id):
         return f"the owner put {feature_id} on hold, so no next stage starts by itself"
-    return (delegation_refusal(repo, driver, feature_id, gate, COORDINATOR)
+    return (delegation_refusal(repo, driver, feature_id, gate, COORDINATOR, manifest=Path(repo) / config.manifest)
             or gate_refusal(gate, decision, review_pack(repo, feature_id, gate),
                             changed_files(repo, inputs, feature_id), protected_rule(repo),
                             load_sdd_governed(driver)))

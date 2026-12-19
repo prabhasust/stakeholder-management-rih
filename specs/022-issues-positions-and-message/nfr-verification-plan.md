@@ -30,7 +30,7 @@ the tech lead's decision. T-SPEED-02 counts them in the records mock's request l
 
 | Door (operation) | Store requests, worst case | What they are |
 |---|---|---|
-| `listIssues` | 3 unfiltered; **19** with a viewer-dependent filter (DEC-F022-BUDGETS; was 9) | issue page 1 + links 1 (role filter) + log 1; at year-3 volume (400 issues) the filter reads at most 4 store pages: 4 + 4 + 1 |
+| `listIssues` | 3 unfiltered; **20** with a viewer-dependent filter (OI-BUDGETS-LISTISSUES, product owner 19 Dec 2026, raised to the count measured with F-031's records; was 19 by DEC-F022-BUDGETS, and 9 before) | issue page 1 + links 1 (role filter) + log 1; at year-3 volume (400 issues) the filter reads at most 4 store pages: 4 + 4 + 1 |
 | `searchIssues` | 4 | search 1 + links 1 + people 1 + log 1 |
 | `prefillIssueFromInteraction` | **7** (DEC-F022-BUDGETS; was 5) | interaction 1, links 1, people 1, organisations 1, log 1 |
 | `getIssue` | **13** (DEC-F022-BUDGETS; was 9) | issue, links, people, organisations, relation rows, interactions, positions, approved versions, log |

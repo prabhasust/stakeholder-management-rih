@@ -1,0 +1,16 @@
+{
+  "$id": "srih:canonical/digest-choice",
+  "title": "Digest choice (one user's channel and day for the weekly digest; only its user may see it)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_digestchoice",
+  "x-scope-rule": "no-parent",
+  "x-owner-column": "user",
+  "x-includes": ["common"],
+  "x-required-on-create": ["channel", "day", "scope", "sensitivity"],
+  "properties": {
+    "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "channel": { "type": "string", "enum": ["teams", "email"], "x-data-class": "general-personal" },
+    "day": { "type": "string", "enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"], "x-data-class": "general-personal" }
+  }
+}

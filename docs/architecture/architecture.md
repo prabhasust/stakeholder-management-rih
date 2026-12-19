@@ -7855,6 +7855,223 @@ the reverse) is not supported: the parity test ties them.
 | `specs/022-issues-positions-and-message/plan.md` | plan stage | see G3 pack |
 | `specs/022-issues-positions-and-message/contracts/issues-positions-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 
+## 32. F-031 data quality, stewardship and weekly digest (awaiting G3)
+
+**Source**: `specs/031-data-quality-stewardship-and/plan.md`, ADR-F031-01 to ADR-F031-06, CR-F031-01 to CR-F031-11.
+**Status**: **Proposal** at the plan stage (G3). Builds on §28 to §30 only through shared parts; depends on F-014
+(stakeholder register), F-006 (access), F-009 (pick-up), F-012 (background service), F-034 (settings). Section 31 is the
+next free number. CR-F031-01 (the no-user settings read) is **Open**: the owner decides it at G3; the flows below show
+option B, the recommended one, and 31.7 says what changes under option A.
+
+**What was built (T120, read against the doors in this build).** The nine doors, the web screens (Data quality page, record
+section, digest page, profile card), the pick-up listener, `personStatus` sync, `confirmedOn` and the review-date rules match
+31.2 to 31.4 for sequences S1, S2, S3 and S6 (status). **S4 (the weekly notice job), the outbox, the no-user settings read
+(CR-F031-01 B, RS-45), the notice-input forwarding and the hub-group listing for the job are NOT built: decision DEC-F031-01
+option A.** So there is no background job, no B4 or B5 boundary in this build, and no notice trigger; sections 31.1 and 31.2
+show them as the proposed design, not as running code. **S5 has no mover**: no mover event is built (DEC-F031-01 option A), so
+nothing marks a person Moved and the leaver handover list holds leavers only; FR-009's mover rule is carried, not met. The doors are logged by one wrapper
+(`api/data-quality-door-logging.ts`: operation, outcome, request id, no content). Status of the ADRs is the owner's to
+record (ADR-F031-01 to 07 are listed in implementation-notes.md and are not edited here).
+
+### 32.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+  Background service --CON-08 listed no-user settings read (CR-F031-01 B)--> SYS-006 (four setting rows, digest choices)
+  Background service --CON-01 service, read-only--> SYS-001 Entra ID (identity mock): hub-group members
+  Backend-for-frontend (directory pick-up, F-009) --CON-08 directory-sync identity--> SYS-006: internal person personStatus
+  Background service --> notice-request outbox --> F-032 (not built; sends by CON-02 / CON-04)
+```
+
+No new external system, connector or direct call. New for F-031: nine doors, one job, one outbox port, one listed
+no-user read (if option B), one new table (`srih_digestchoice`), five optional columns, one widened mock rule (RS-18) and
+one new rule (RS-45).
+
+### 32.2 Containers (delta)
+
+```text
+Web app
+  features/data-quality/* (DataQualityPage, DataQualityList, MeasuresStrip, StewardDialog, RecertifyButton, client, types)
+  features/digest/* (DigestPage, DigestChoiceCard, client)
+  shared/data-quality/RecordDataQualitySection  <- shared (person, organisation pages now; issue, position later)
+  features/register/Person-, OrganisationRecordPage: + RecordDataQualitySection      (CR-F031-04 B)
+  features/capture/ProfilePage: + DigestChoiceCard                                   (CR-F031-08 B)
+Backend-for-frontend
+  api/data-quality-doors.ts (getDataQualitySummary, listDataQualityItems, getRecordDataQuality, recertifyRecord,
+                              assignSteward, listStewardCandidates)
+  api/digest-doors.ts (getWeeklyDigest, getDigestChoice, changeDigestChoice)
+     --> data-quality/* (settings, stewarded-records, lists, measures, leaver-handover, record-flags, steward-eligibility,
+                         recertify, assign-steward)
+     --> digest/* (digest-choice, digest-window, digest-sections, digest-views)
+     --> packages/data-quality-rules (review dates, stale reasons, digest time, window, week)  <- NEW shared
+     --> register/owners (accessOfNamedUser, mayOpen, mayChangePrimaryOwner), linked-records (lastContactOf) (F-014)
+     --> F-006 access reads / changes / log
+  directory-access/directory-pickup: listener receives {previous, next, changes}               (CR-F031-05)
+  directory-access/internal-people-sync: + personStatus on leaver / mover / join events          (CR-F031-04 A)
+  interactions/confirmed-write, api/interaction-write-doors: + confirmedOn on every confirm path (CR-F031-06)
+Background service
+  jobs/weekly-digest-notices (every 5 minutes; item per user per digest week)                     (CR-F031-11)
+  domain/ports/notice-request-outbox; adapters in-memory-notice-request-outbox, no-user-settings-reader, hub-group-members
+Connectors
+  CON-08: + steward on issue and position, interaction.confirmedOn, lastRecertifiedOn, srih_digestchoice (CR-F031-02);
+          + readNoUserSettings, readDigestChoices (CR-F031-01 B)
+Mocks
+  records mock: + RS-45 (the no-user settings identity reads four setting rows and the choice columns, nothing else;
+                user tokens refused); RS-18 widened by personStatus; RS-21 owner-only rule applied to srih_digestchoice
+```
+
+**Trust boundaries**: **B1** browser ↔ backend (user token; every door decides; the hub administrator is refused before
+any read). **B2** backend ↔ CON-08 as the signed-in user (row security in the store; mock rules). **B3** backend ↔ CON-08
+as the directory-sync identity (internal people only; RS-18). **B4** background ↔ CON-08 as the no-user settings identity
+(RS-45; no business record). **B5** background ↔ CON-01 as the service (read-only directory). The outbox to F-032 is
+inside the background service; it carries no record content.
+
+### 32.3 Data flows
+
+1. Data quality page: user → summary and list doors → stewarded records, settings, links, interactions read as the user →
+   lists, counts and measures over returned rows → reply. Nothing stored.
+2. Record flags: record page → `getRecordDataQuality` → the record, its links and interactions as the user → steward,
+   review state, stale reasons, actions.
+3. Recertify and assign: dialog or button → door → F-006 change sequence → one CON-08 write as the user with `If-Match`.
+4. Digest: digest page → `getWeeklyDigest` → the user's choice and settings → window → records changed, created,
+   confirmed or recertified in the window, read as the user → four sections.
+5. Notice: job every 5 minutes → settings and choices (B4) → hub-group members (B5) → for each user whose digest time
+   passed in this digest week and with no item yet → one `NoticeRequest` in the outbox.
+6. Status: pick-up run → listener → internal-people sync → `personStatus` Left, Moved or Active on internal people (B3).
+7. Choice: profile card → `changeDigestChoice` → the user's own row (owner-only).
+
+### 32.4 Text sequences (each with its failure path)
+
+**S1 — Open the data quality page**
+
+```text
+Web app -> Backend: GET /api/v1/data-quality (token, X-Request-Id)
+Backend -> F-006: decide edit on business, condition any (403 before any read otherwise; hub administrator included)
+Backend -> CON-08: settings review.months.*, stale.days, dataQuality.completeness.* (as U)
+Backend -> CON-08: person, organisation, issue, position not archived, pages of 100 (as U); per-row view; masked null
+Backend -> CON-08: links and confirmed interactions whereIn record ids (as U) -> lastContactOf per viewer
+Backend -> Backend: packages/data-quality-rules -> reviewState, staleReasons, stewardState; five lists; four measures
+Backend --> Web app: 200 DataQualitySummary {counts, measures}
+Web app -> Backend: GET /api/v1/data-quality/lists/reviews-due?view=mine&pageSize=25
+
+Failure paths:
+Caller without edit any -> 403 data_quality_not_allowed -> refusal page; no count
+A setting unreadable -> 200 with settingsState unavailable; affected counts and measures null -> UI-07 words; support
+  told once; never a guess
+Store down / slow / bad data -> 503 -> F-013 words + Try again; nothing partial
+Throttled -> 429 Retry-After -> F-013 words
+Restricted read and the access log down -> 503 log_unavailable; nothing shown
+```
+
+**S2 — Recertify a record, or assign a steward**
+
+```text
+Web app -> Backend: POST /api/v1/data-quality/records/person/P/recertify (Idempotency-Key K, If-Match E)
+Backend -> F-006: approve recertify (CR-F031-03) and edit on P; archived or internal person refused
+Backend -> Backend: kept reply for K? -> return it (after the access decision)
+Backend -> CON-08: read the review setting (as U); next = nextReviewDateFrom(today in Canberra, months)
+Backend -> F-006: change sequence: log, then CON-08 update P {lastRecertifiedOn, nextReviewDate} If-Match E (as U)
+Backend --> Web app: 200 RecordDataQuality {nextReviewDate, reviewState not-due}
+(assign: PUT .../steward {steward: H} -> F-006 edit any + edit on the record -> steward-eligibility (left -> no role ->
+ cannot open, from H's own access) -> update {steward} If-Match)
+
+Failure paths:
+Caller without the grant -> 403 recertify_not_allowed / steward_assign_not_allowed (data_quality_not_allowed first
+  for a caller without edit any)
+Archived record -> 403 archived_record; recertify an internal person -> 403 recertify_not_allowed;
+  assign on an internal person or another type -> 404 not_stewarded_type (as missing)
+H not eligible -> 400 steward_not_eligible (one body; no reason that reveals access)
+E stale -> 412 -> "This record changed. Reload it." ; nothing written
+Review setting unreadable -> 503 settings_unavailable; nothing written
+Store fails after the log -> 503; nothing half written; same K repeats safely
+```
+
+**S3 — Open the weekly digest**
+
+```text
+Web app -> Backend: GET /api/v1/digest (token)
+Backend -> F-006: view on business, any (403 otherwise)
+Backend -> CON-08: own srih_digestchoice row (as U; defaults from settings if none); notification.digest.dayAndTime
+Backend -> Backend: digestTime, digestDate, window [previous digest time, latest digest time) in Canberra time
+Backend -> CON-08: people and organisations created or modifiedOn in the window; interactions confirmedOn in the window;
+                   records with lastRecertifiedOn in the window or reviews due (as U; per-row view; restricted logged)
+Backend -> Backend: four sections (FR-017); se_lead also gets "New interactions by role" (FR-018, DEC-F031-13)
+Backend --> Web app: 200 WeeklyDigest {window, sections}
+
+Failure paths:
+No hub role -> 403 digest_not_allowed
+Day-and-time setting unreadable -> 503 settings_unavailable -> UI-07 words
+Store fault -> 503 / 429 -> F-013 words; nothing partial
+Hidden record changed in the window -> not counted, not named (T-10)
+The change history is never read, so there is no history failure path (ADR-F031-02)
+```
+
+**S4 — The weekly notice job**
+
+```text
+Scheduler (every 5 minutes) -> weekly-digest-notices.run(now)
+Job -> CON-08 no-user settings read (B4): role mapping, scope mapping, digest default channel, day and time; all choices
+Job -> CON-01 (B5): members of each hub group
+Job -> Job: hub users = businessRoleHoldersOf(members, mapping); for each user: digestTime for this digest week
+Job -> Job: due (digestTime <= now) and no item weekly-digest-notices:<hubUserId>:<digestWeek> done? -> RecipientGuard
+Job -> Outbox: NoticeRequest {requestKey, recipient, channel, digestWeek, fixed text, link, requestedAt}
+Job -> F-012: item done; run result counts only
+
+Failure paths:
+No-user read fails -> no item for anyone this run; one support alert (no content); next run tries again
+CON-01 fails -> as above
+Outbox write fails for one user -> that item retried by F-012; others go on; alert after the retry limit
+Service down over the digest time -> catch-up on the next run inside the same digest week; never two requests (itemRef)
+Recipient not a hub user -> RecipientGuard refuses; counted, not sent
+```
+
+**S5 — Status from a directory pick-up**
+
+```text
+F-009 pick-up run -> afterSuccessfulPickup({previous, next, changes})               (CR-F031-05)
+Listener -> internal-people-sync: for each change: account_disabled / removed from every hub group -> Left;
+            group_removed + group_added across scopes in one run -> Moved; account_enabled or first hub group -> Active
+Sync -> CON-08 writeInternalPerson {directory fields, personStatus} as the directory-sync identity (B3; RS-18)
+
+Failure paths:
+Pick-up fails -> listener not called; no status change; F-009's alert
+One person's write fails -> logged with the request id; the others go on; the next pick-up writes again
+Mover split across two pick-ups -> shown Left then Active, not Moved (OI-F031-06)
+Write to anything but internal people or IPS-03's fields -> refused by RS-18
+```
+
+**S6 — Save the digest choice**
+
+```text
+Web app (profile card) -> Backend: PUT /api/v1/me/digest-choice {channel, day} (Idempotency-Key)
+Backend -> F-006: view on business, any (403 digest_not_allowed otherwise); channel and day checked against the enums
+Backend -> CON-08: create or update the caller's own srih_digestchoice row (as U; owner-only, RS-21)
+Backend --> Web app: 200 DigestChoiceView
+
+Failure paths:
+Value outside the enum -> 400 naming the field
+Same Idempotency-Key sent again -> the kept reply; one row
+Another user's row -> never addressed (the door has no id); the store refuses it anyway
+Store fault -> 503; nothing written
+```
+
+### 32.5 Processing locations
+
+All new parts run in the existing web app, backend-for-frontend and background service (loopback locally; hosted by
+F-011 in Australia). Records stay in Dataverse (SYS-006). Directory reads use Entra ID (SYS-001, residency placeholder
+REG-002, existing). No new region, service or AI.
+
+### 32.6 Rollback
+
+Revert the F-031 merge commits (the eleven CRs with them) and run `npm run generate` to rebuild pack 2.30.0. The new
+columns are optional and the new table can stay empty; no tenant change or data migration.
+
+### 32.7 If CR-F031-01 is refused (option A)
+
+B4 is removed; the backend forwards copies of the settings and choices to the background service (a new port and store,
+its own ADR). The sync has no scope mapping, so S5 cannot mark Moved, and FR-009's mover rule is reported not met for the
+owner's decision. S1 to S3 and S6 do not change.
+
 ## 33. F-039 Dynamics 365, Power Apps and Power Pages connectors (built in simulated mode; awaiting G5)
 
 **Source:** `specs/039-dynamics-365-power-apps/` (spec approved at G2; plan, data model, contracts, ADR-F039-01 to ADR-F039-04). **Status:** Built in simulated mode at the implement stage; the sequences below were checked against the code at T058. Identifiers (operations, reasons, rules PAR, DYN, PRT, APC, settings `CON19_*`, `CON20_*`, `CON21_*`) are those of the F-039 data model. **Built fail-closed** (DEC-F039-F042-FAIL-CLOSED, 2026-12-18): with OI-01 open, CON-19 and CON-21 are disabled in every mode, and CON-20 replies hold no record content.

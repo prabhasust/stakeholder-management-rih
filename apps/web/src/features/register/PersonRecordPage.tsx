@@ -34,6 +34,7 @@ import { recordPathOf, STAKEHOLDERS_PATH } from "./register-paths";
 import { useRegisterClient } from "./register-session";
 import { RolesSeenSection } from "./RolesSeenSection";
 import { documentsTabsOf, interactionTabsOf } from "./RecordHistory";
+import { RecordDataQualityLazy } from "../data-quality/RecordDataQualityLazy";
 import { LogInteractionButton } from "./LogInteractionButton";
 import { useLastContact } from "./useLastContact";
 import { lensedListsHidden, LensedStates, lensedTiles, useLensedLinked } from "./useLensedLinked";
@@ -235,6 +236,8 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
               <p>{person.responsiblePerson?.displayName ?? "Not paired with a hub user yet."}</p>
             </section>
           ) : <OwnersSection owners={person.owners} actions={ownerActionsOf("person", person, onChanged)} />}
+          {/* F-031 FR-001: who stewards this record and when it is next reviewed, in words. */}
+          {!internal && <RecordDataQualityLazy recordType="person" id={person.id} version={person.version} />}
         </div>
       </div>
     </article>

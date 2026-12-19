@@ -32,7 +32,7 @@ function NumberEditor({ setting, draft, onChange, error }: EditorProps & { draft
 /** A radio group of the allowed channels, less any the definition refuses (Risk escalated has no None). */
 function ChannelEditor({ setting, draft, onChange, error, disabled }: EditorProps & { draft: Extract<SettingDraft, { type: "channel" }> }) {
   const refused = setting.limits.refused ?? [];
-  const offered = (setting.limits.allowed ?? []).filter((code) => !refused.includes(code));
+  const offered = (setting.limits.allowed ?? []).filter((code) => !refused.some((channel) => channel === code));
   return (
     <fieldset className="admin-fieldset" disabled={disabled}>
       <legend>New channel</legend>

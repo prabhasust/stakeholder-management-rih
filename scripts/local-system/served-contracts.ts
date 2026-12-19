@@ -70,6 +70,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml", servedBy: "backend", feature: "F-020" },
   // F-035 T033: the activity feed doors (ten operations; each answers 501 until its door task lands, T041 to T068).
   { path: "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml", servedBy: "backend", feature: "F-035" },
+  // F-031 T021: the data quality and digest doors (nine operations, all built; the weekly-digest-notices trigger is not served, DEC-F031-01 option A).
+  { path: "specs/031-data-quality-stewardship-and/contracts/data-quality-bff.openapi.yaml", servedBy: "backend", feature: "F-031" },
   // F-039 T001: the four Dynamics 365 read doors and the Power App action door (each answers 501 until T036 and T048).
   { path: "specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml", servedBy: "backend", feature: "F-039" },
 ];

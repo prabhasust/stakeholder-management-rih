@@ -52,7 +52,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   // Naming an activity spec on the command line syncs too, as naming a migration spec does: without it a mention's
   // colleague has no internal person yet and the feed says "Hub user" where the answer key gives their name.
   const activitySpecs = process.env.SRIH_E2E_INTERNAL_PEOPLE === "on" || process.argv.some((argument) => /activity-/.test(argument));
-  const peopleSynced = process.env.RISK_SHOTS === "take" || Boolean(process.env.CAPTURE_SHOTS) || migrationSpecs || activitySpecs;
+  // F-031: a steward is chosen from the hub users the sync has named, so the data quality page specs sync first too.
+  const dataQualitySpecs = process.argv.some((argument) => /data-quality-/.test(argument));
+  const peopleSynced = process.env.RISK_SHOTS === "take" || Boolean(process.env.CAPTURE_SHOTS) || migrationSpecs || activitySpecs || dataQualitySpecs;
   if (peopleSynced) await system.runInternalPeopleSync();
   // Tells the specs that need the hub users' names whether this run made them.
   process.env.SRIH_E2E_PEOPLE_SYNCED = peopleSynced ? "on" : "off";

@@ -6,6 +6,8 @@
 //   3 writes each hub user's internal person through CON-08's `writeInternalPerson`, one upsert keyed on `hubUser`,
 //     under the directory sync's own call context. The store sets the fixed fields and changes the directory fields only;
 //   4 answers counts: how many were written and how many failed.
+// F-031 (CR-F031-04 part A): when the run is given the pick-up's run, a leaver's internal person is written with `personStatus` left and a
+// rejoiner's (or a joiner's) with `active`: the status is the one column added, and only on an event. A mover is never marked (no scope mapping).
 // CON-01 failing ends the run `failed` with nothing written. One account failing to write is counted and the rest go on;
 // the next run writes it again (an upsert is safe to run twice). A log line holds counts and categories only, never a
 // person's id or name (F-009 privacy threat P-01).
@@ -16,7 +18,8 @@ import {
 import { createRequestContext, type RequestContext } from "../../../../connectors/shared/request-context";
 import type { ConnectorResult } from "../../../../connectors/shared/result";
 import type { SharedErrorCategory } from "../../../../connectors/shared/types";
-import type { HubClock, MembershipRecord } from "./membership-record";
+import type { PickupRun } from "./directory-pickup";
+import type { HubClock, MembershipEntry, MembershipRecord } from "./membership-record";
 
 /** One directory user as CON-01 returns it for this sync (data-model §2): `workPhone` is the first business phone, `unit` the department. */
 export interface SyncDirectoryUser {
@@ -61,8 +64,12 @@ export interface InternalPeopleSyncDeps {
 }
 
 export interface InternalPeopleSync {
-  /** One run now. A call while a run is in progress waits for that run and returns its result (IPS-01). */
-  runNow(): Promise<SyncRunResult>;
+  /**
+   * One run now. A call while a run is in progress waits for that run and returns its result (IPS-01).
+   * F-031 (CR-F031-04 part A, IPST-01): given the pick-up's run, the sync also sets the person's status for a leaver or a rejoiner.
+   * Without it (the job trigger, a test) no status is set.
+   */
+  runNow(pickupRun?: PickupRun): Promise<SyncRunResult>;
 }
 
 /** The directory fields of one hub user (data-model §2). A missing family name cannot be written: the person has none. */
@@ -89,6 +96,29 @@ function hubUsersOf(record: MembershipRecord): string[] {
     .map((entry) => entry.directoryObjectId);
 }
 
+/** What the directory showed about one account in a run: it left (no longer a hub user) or is a hub user again (or for the first time). */
+export type StatusEvent = "left" | "active";
+
+const isHubUserEntry = (entry: MembershipEntry | undefined): boolean => entry !== undefined && entry.accountEnabled && entry.groupIds.size > 0;
+
+/**
+ * The status events of one pick-up run (IPST-02), at most one per account. `left`: a hub user before and not now (disabled, in no hub
+ * group, or gone). `active`: not a hub user before and one now. No event for an account whose state did not change. There is no `moved`
+ * event: the sync has no scope mapping (DEC-F031-01 option A, OI-F031-DEC01), so a mover is never marked Moved.
+ * The first read of all has no earlier record to compare with, so it gives no event.
+ */
+export function statusEventsOf(run: PickupRun): Map<string, StatusEvent> {
+  const events = new Map<string, StatusEvent>();
+  if (run.previous.readAt === undefined) return events;
+  for (const id of new Set([...run.previous.entries.keys(), ...run.next.entries.keys()])) {
+    const wasHubUser = isHubUserEntry(run.previous.entries.get(id));
+    const isHubUser = isHubUserEntry(run.next.entries.get(id));
+    if (wasHubUser && !isHubUser) events.set(id, "left");
+    if (!wasHubUser && isHubUser) events.set(id, "active");
+  }
+  return events;
+}
+
 export function createInternalPeopleSync(deps: InternalPeopleSyncDeps): InternalPeopleSync {
   const { directory, clock, log } = deps;
   let running: Promise<SyncRunResult> | undefined;
@@ -98,7 +128,7 @@ export function createInternalPeopleSync(deps: InternalPeopleSyncDeps): Internal
     return { kind: "failed", startedAt, finishedAt: clock.now(), category, written: 0, failed: 0 };
   }
 
-  async function run(): Promise<SyncRunResult> {
+  async function run(events: ReadonlyMap<string, StatusEvent>): Promise<SyncRunResult> {
     const startedAt = clock.now();
     const store = deps.store();
     const token = deps.directorySyncToken();
@@ -109,13 +139,18 @@ export function createInternalPeopleSync(deps: InternalPeopleSyncDeps): Internal
     if (users.status === "failure") return failed(startedAt, users.error.category);
     const profiles = new Map(users.value.map((user) => [user.objectId, user] as const));
 
+    // Every hub user is written as before; the status is added only where the run showed an event. A leaver is no longer a hub user,
+    // so they are written in their own right: their internal person shows Left (links, history and records are not touched).
+    const leavers = [...events].filter(([, event]) => event === "left").map(([account]) => account);
     let written = 0;
     let notWritten = 0;
-    for (const hubUser of hubUsers) {
-      const person = profiles.has(hubUser) ? personOf(profiles.get(hubUser)!) : undefined;
+    for (const account of [...hubUsers, ...leavers]) {
+      const profile = profiles.get(account);
+      const person = profile === undefined ? undefined : personOf(profile);
       if (person === undefined) { notWritten += 1; continue; }
+      const status = events.get(account);
       const context = createDirectorySyncCallContext("records-directory-sync", token, createRequestContext());
-      const result = await store.writeInternalPerson(context, person);
+      const result = await store.writeInternalPerson(context, status === undefined ? person : { ...person, personStatus: status });
       if (result.status === "success") written += 1;
       else notWritten += 1;
     }
@@ -123,11 +158,21 @@ export function createInternalPeopleSync(deps: InternalPeopleSyncDeps): Internal
     return { kind: "succeeded", startedAt, finishedAt: clock.now(), written, failed: notWritten };
   }
 
+  /** Starts a run and keeps it as the one in progress until it ends. */
+  function start(events: ReadonlyMap<string, StatusEvent>): Promise<SyncRunResult> {
+    const started = run(events).finally(() => { if (running === started) running = undefined; });
+    running = started;
+    return started;
+  }
+
   return {
-    runNow() {
-      if (running) return running;
-      running = run().finally(() => { running = undefined; });
-      return running;
+    runNow(pickupRun) {
+      const events = pickupRun === undefined ? new Map<string, StatusEvent>() : statusEventsOf(pickupRun);
+      if (running === undefined) return start(events);
+      // A call with nothing new to write waits for the run in progress (IPS-01). One that carries a status event must still make its
+      // write, so it follows that run: the event is in no other record and would be lost.
+      if (events.size === 0) return running;
+      return running.then(() => start(events), () => start(events));
     },
   };
 }
