@@ -144,7 +144,7 @@ async function changeSetsFor(
   const sharedIdentity = item.sharedIdentity ? String(item.sharedIdentity) : null;
   return confirmChangeSets(
     {
-      interactionWrites: confirmedInteractionWrites(request.input, user.hubUserId, source.acceptance, sharedIdentity, idOf, ai?.decisions),
+      interactionWrites: confirmedInteractionWrites(request.input, user.hubUserId, source.acceptance, sharedIdentity, idOf, context.now, ai?.decisions),
       itemUpdate: {
         action: "update", table: "capture-item", id: item.id, version: item.version,
         // F-020 (CR-F020-03 b): the outcomes wait on the item until the second phase writes them to the log.

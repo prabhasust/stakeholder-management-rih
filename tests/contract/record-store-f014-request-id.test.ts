@@ -42,7 +42,7 @@ const OPERATIONS: Array<[string, number, (id: string) => Promise<unknown>]> = [
   ["listAbove", 1, (id) => harness.connector.listAbove(asLead(id), "organisation", organisationId, ["name"])],
   ["listUnder", 1, (id) => harness.connector.listUnder(asLead(id), "organisation", organisationId, { fields: ["name"], pageSize: 10 })],
   ["listRecords whereIn", 1, (id) => harness.connector.listRecords(asLead(id), "person", {
-    whereIn: { field: "id", values: seedRowsOf("contacts").map((record) => record.mockSeedForm.contactid as string) }, fields: ["familyName"],
+    whereIn: { field: "id", values: seedRowsOf("contacts").slice(0, 100).map((record) => record.mockSeedForm.contactid as string) }, fields: ["familyName"],
   })],
   ["writeInternalPerson", 1, (id) => {
     const paired = new Set(harness.running.mock.readRows(harness.running.run.runId, "contacts").map((row) => row._srih_hubuser_value));

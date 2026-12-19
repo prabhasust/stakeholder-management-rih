@@ -280,10 +280,12 @@ components:
       properties:
         min: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
         max: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
-        allowed: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Channel'}, x-data-class: general}
+        # F-031 CR-F031-07 (approved at G4, 16 Dec 2026): `allowed` also names the field codes a list item may be, so its items are
+        # text of at most 40 characters, not only channel codes; a list may hold up to 8 items.
+        allowed: {type: array, maxItems: 10, items: {type: string, maxLength: 40}, x-data-class: general}
         refused: {type: array, maxItems: 10, items: {$ref: '#/components/schemas/Channel'}, x-data-class: general}
-        minItems: {type: integer, minimum: 0, maximum: 5, x-data-class: general}
-        maxItems: {type: integer, minimum: 1, maximum: 5, x-data-class: general}
+        minItems: {type: integer, minimum: 0, maximum: 8, x-data-class: general}
+        maxItems: {type: integer, minimum: 1, maximum: 8, x-data-class: general}
         itemKind: {type: string, enum: [days, text], x-data-class: general}
         itemMin: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
         itemMax: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}

@@ -572,7 +572,9 @@ function permissionPackDrafts(inputs: QuestionSetInputs, candidates: readonly Ca
 function sixWeekDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candidate>): Draft {
   // "All the meetings" (FS-ASK-01): no feature's rows are left out to keep the answer short. When a new pack row makes
   // the answer cite more sources than CITATION_MAX_COUNT allows, that limit is changed by change request (CR-F016-10).
-  const rows = inputs.recordsSeed.records.filter((record) => !isFixture(record));
+  // F-031 (coordinator ruling at pr gate 3, DLG-001): the cap of 167 stays. F-031's own meetings (`PACK-DQ-`, planted for its digest
+  // and stale cases) are left out of this question, so it cites what it cited before F-031 and no earlier answer changes.
+  const rows = inputs.recordsSeed.records.filter((record) => !isFixture(record) && !record.itemId.startsWith("PACK-DQ-"));
   const ofSet = (entitySet: string) => rows.filter((record) => record.mockSeedForm["@srih.entitySet"] === entitySet);
   const group = ofSet("srih_stakeholdergroups").find((record) => record.mockSeedForm.srih_name === ACT_GOVERNMENT_GROUP_NAME);
   if (!group) throw new PackCheckError("assistant-question-set no ACT Government group");

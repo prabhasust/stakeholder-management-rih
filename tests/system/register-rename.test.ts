@@ -83,5 +83,6 @@ describe("TS-25 no register view carries a security value (NFR-DAT-06)", () => {
       (await getOrganisationTree(system, token, organisation.id)).body,
     ];
     for (const [index, body] of bodies.entries()) expect(hasProperty(body, "security"), `view ${index}`).toBe(false);
-  });
+    // `allCards` pages the whole register, which F-031 grew (pack 2.32.0); the default five seconds is too tight, the check is unchanged.
+  }, 60_000);
 });

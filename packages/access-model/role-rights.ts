@@ -36,7 +36,13 @@ export type GrantCondition =
   | "soft-delete" | "archive" | "owned-stakeholder-link" | "risk-escalation"
   | "migration" | "knowledge-session" | "session-participant" | "own-saved-view"
   /** F-027 CR-F027-02: a Personal View row. It asks nothing more; the owner-only rule narrows it to its owner. */
-  | "personal-view";
+  | "personal-view"
+  /**
+   * F-031 CR-F031-03 (FR-006): recertify a record. `approve` on an Organisation, a Person or a Position, held by the data
+   * steward alone. It asks nothing about `verified` (a verified record is recertified too); an issue is not recertified.
+   * The doors also ask `edit`, and refuse an internal person or an archived record themselves.
+   */
+  | "recertify";
 
 export interface Grant {
   kindClass: KindClass;
@@ -108,7 +114,8 @@ export const ROLE_RIGHTS: Readonly<Record<RoleId, Readonly<Record<Action, readon
     // F-014 CR-F014-06 (FR-025): the data steward confirms an unverified organisation or person. The confirm door
     // also asks `edit`, so only a steward who may update the record confirms it.
     // F-033 CR-F033-02 A and B: the steward also approves a migration batch or row, and holds the session spot-check.
-    approve: [on("business", "unverified-stakeholder"), on("business", "migration"), on("business", "knowledge-session")],
+    // F-031 CR-F031-03: the steward also recertifies an organisation, a person or a position (the grant `recertify`).
+    approve: [on("business", "unverified-stakeholder"), on("business", "migration"), on("business", "knowledge-session"), on("business", "recertify")],
     export: [businessInScope],
     delete: [on("business", "archive"), personalView],
   },
@@ -192,6 +199,8 @@ export const linkedStakeholderEditsAllowed = (): boolean => interactionRule === 
 
 /** The tables of an Organisation and a Person, the "stakeholders" a relationship owner owns. */
 export const STAKEHOLDER_TABLES: readonly string[] = ["account", "contact"];
+/** F-031: the tables a record is recertified on (the `recertify` grant): an Organisation, a Person and a Position. */
+export const RECERTIFY_TABLES: readonly string[] = ["account", "contact", "srih_position"];
 /** The tables of a Position and a Position Version. */
 export const POSITION_TABLES: readonly string[] = ["srih_position", "srih_positionversion"];
 export const POSITION_VERSION_TABLE = "srih_positionversion";

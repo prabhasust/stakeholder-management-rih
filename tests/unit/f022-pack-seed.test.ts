@@ -60,8 +60,9 @@ describe("T-PACK-04 allowed types and statuses at T", () => {
     }
   });
 
-  it("syn_chk_15 records the pack version in the seed (2.31.0)", () => {
-    expect(configuredPackVersion()).toBe("2.31.0");
+  // F-022 built pack 2.31.0; F-031 (DEC-F031-PACK-01) takes the next minor, so the seed now carries 2.32.0 (as earlier bumps did).
+  it("syn_chk_15 records the pack version in the seed (2.32.0)", () => {
+    expect(configuredPackVersion()).toBe("2.32.0");
   });
 });
 

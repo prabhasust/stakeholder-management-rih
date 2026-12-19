@@ -1,7 +1,7 @@
 // The access decision for one action on one record (AM-01 to AM-04; FR-003 to FR-006, FR-038). Pure.
 // The order is fixed: no role first (before the record is looked at), then another user's owner-only row (F-018),
 // then visibility, then own draft, then the role-rights table. Every refusal carries the receipt of the dimension that decided it.
-import { ASSESSMENT_TABLE, grantCoversTable, grantHeld, INTERACTION_TABLE, linkedStakeholderEditsAllowed, ONLY_CONDITION_ON, PERSONAL_VIEW_TABLE, POSITION_TABLES, POSITION_VERSION_TABLE, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
+import { ASSESSMENT_TABLE, grantCoversTable, grantHeld, INTERACTION_TABLE, linkedStakeholderEditsAllowed, ONLY_CONDITION_ON, PERSONAL_VIEW_TABLE, POSITION_TABLES, POSITION_VERSION_TABLE, RECERTIFY_TABLES, ROLE_RIGHTS, STAKEHOLDER_TABLES, type Grant } from "./role-rights";
 import type { UserAccess } from "./user-access";
 import { canSee, isAnotherUsersRow } from "./visibility";
 import { receiptFor, type Action, type KindClass, type Receipt, type RefusalReason, type Scope, type Sensitivity } from "./vocabulary";
@@ -256,6 +256,7 @@ function grantApplies(grant: Grant, user: UserAccess, record: RecordFacts): bool
     case "unverified-stakeholder": return STAKEHOLDER_TABLES.includes(record.table) && record.verified === false;
     case "risk-escalation": return record.table === RISK_TABLE;
     case "personal-view": return record.table === PERSONAL_VIEW_TABLE;
+    case "recertify": return RECERTIFY_TABLES.includes(record.table);
     // F-033 CR-F033-02: the table is checked by ONLY_CONDITION_ON in decideAction, so these only need to be true.
     case "migration": return MIGRATION_TABLES.includes(record.table);
     case "knowledge-session": return record.table === SESSION_TABLE;

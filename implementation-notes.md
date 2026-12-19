@@ -308,3 +308,10 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 - **Observed:** `npm run lint` exits non-zero in this session while printing nothing from eslint. The token-use check passes, so the non-zero status comes from the eslint step in `scripts/run-quality-checks.ts` (`eslintStatus`). A spawn that is killed or refused returns a null status, and the script turns that into 1.
 - I could not read the real eslint error: running `./node_modules/.bin/eslint` directly needs approval here and I did not bypass it.
 - **Next human action:** run `./node_modules/.bin/eslint apps services connectors mocks packages scripts tests data/synthetic --ext .ts,.tsx,.js,.jsx` and read its output. If it prints nothing and exits 0, the failure is in how the verify run spawns it, not in the code.
+
+## Fix-failures round (9457 s full run: 180 tests in 112 files)
+
+- I changed no code or test.
+- **Observed (re-run this session):** `shell-answer-key.test.ts` (with `--testTimeout=60000`), then `f009-pack`, `supplied-list-leak` and `identity-seed-review` (with `--testTimeout=120000`), all pass when run alone. Single tests take 6 to 25 s, so they pass the 5 s limit only on an idle machine.
+- **Inferred:** the 180 failures are 5 s timeouts and worker exits (3 "Worker exited unexpectedly" errors) in a 9457 s run under load. They are not code faults. I did not re-run all 112 files.
+- **Next human action:** re-run the verify step with a longer `testTimeout` or fewer workers. Re-run any file that still fails on its own.

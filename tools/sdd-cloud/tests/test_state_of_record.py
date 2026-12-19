@@ -19,7 +19,7 @@ from test_nightly import PASSING, home_with_nightly
 from test_round_trip import CONFIG, feature_at_approved_spec
 
 from sdd_cloud.backends.localfs import FolderObjectStore
-from sdd_cloud.layout import BASE_LATEST_KEY, STATE_LATEST_KEY, state_snapshot_key
+from sdd_cloud.layout import BASE_LATEST_KEY, STATE_LATEST_KEY, dispatch_settings_key, state_snapshot_key
 from sdd_cloud.nightly import sync_base
 from sdd_cloud.state_of_record import SnapshotError, unpack_driver_state
 
@@ -70,7 +70,9 @@ def test_fr70_nothing_is_named_latest_before_what_it_names_exists(tmp_path):
 
     sync_base(home, CONFIG, store)
 
-    assert store.written == [f"base/{commit}.bundle", state_snapshot_key(commit), STATE_LATEST_KEY, BASE_LATEST_KEY]
+    # T138: the dispatcher's settings come last, once the base and its driver state are in place.
+    assert store.written == [f"base/{commit}.bundle", state_snapshot_key(commit), STATE_LATEST_KEY, BASE_LATEST_KEY,
+                             dispatch_settings_key()]
 
 
 def test_fr70_a_failed_snapshot_upload_leaves_both_latest_files_as_they_were(tmp_path):

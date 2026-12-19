@@ -22,6 +22,7 @@ from pathlib import Path
 from sdd_cloud.backends.base import NotFound
 from sdd_cloud.config import load_config
 from sdd_cloud.credentials import keep_only
+from sdd_cloud.dispatch import save_dispatch_settings
 from sdd_cloud.events import publish
 from sdd_cloud.gitops import create_bundle, run_git
 from sdd_cloud.layout import BASE_LATEST_KEY, base_bundle_key, nightly_folder
@@ -34,8 +35,10 @@ REPORT_FOLDER = "playwright-report"
 
 def sync_base(repo: Path, config, store, now: dt.datetime | None = None) -> str:
     """Upload the base branch's bundle unless its commit is already in the bucket, and the laptop's
-    driver state for that commit (phase 6, FR-70). Then name the base in base/latest.json, written
-    last, so nothing is named latest before what it names exists."""
+    driver state for that commit (phase 6, FR-70). Then name the base in base/latest.json, so nothing
+    is named latest before what it names exists. Last, the settings the dispatcher reads (T138: so an
+    `auto_start` or `retry` committed at the base reaches it without a run), which take effect only
+    once the base and its driver state are in place."""
     commit = run_git(Path(repo), "rev-parse", config.base_branch)
     at = (now or dt.datetime.now(dt.timezone.utc)).isoformat(timespec="seconds")
     already = bool(store.list(base_bundle_key(commit)))
@@ -49,6 +52,7 @@ def sync_base(repo: Path, config, store, now: dt.datetime | None = None) -> str:
     # another base when the laptop synced back to one the bucket already had.
     store.put_bytes(BASE_LATEST_KEY, json.dumps({"commit": commit, "branch": config.base_branch,
                                                  "uploaded_at": at}).encode())
+    save_dispatch_settings(Path(repo), config, store)
     if already:
         return f"base {config.base_branch} at {commit[:12]} is already in the bucket; its driver state is updated."
     return f"base {config.base_branch} at {commit[:12]} uploaded for the nightly suite, with its driver state."

@@ -29,7 +29,9 @@ describe("T-KEY-01 every records seed item has an entry", () => {
       expect(entry?.connectorTests?.length ?? 0, record.itemId).toBeGreaterThan(0);
       for (const test of entry?.connectorTests ?? []) expect(EXPECTED_VALUES, `${record.itemId} ${test.testId}`).toContain(test.expected);
     }
-  });
+    // The loop checks every record of the seed (F-031 added 256 in pack 2.32.0), which takes about the default five seconds when the machine is
+    // busy; the check is unchanged, only the time it is given.
+  }, 60_000);
 
   it("names SYS-006 for no item that is not in the records seed", () => {
     const seeded = new Set(seed.records.map((record) => record.itemId));

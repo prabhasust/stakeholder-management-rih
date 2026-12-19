@@ -34,12 +34,13 @@ from __future__ import annotations
 import datetime as dt
 import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from sdd_cloud.backends.base import AlreadyExists, GenerationMismatch, NotFound, ObjectStore
-from sdd_cloud.coordinate import read_json, waiting_gate
+from sdd_cloud.coordinate import coordination_features, read_json, waiting_gate
 from sdd_cloud.events import publish
 from sdd_cloud.intake import INTAKE_PREFIX
-from sdd_cloud.layout import draft_request_key, queue_key, requeue_request_key, result_key
+from sdd_cloud.layout import dispatch_settings_key, draft_request_key, queue_key, requeue_request_key, result_key
 from sdd_cloud.lease import LeaseMoved, Lease, move_lease, read_lease
 from sdd_cloud.outcome import STATUS_CHECK
 from sdd_cloud.repositories import prefix_overrides
@@ -107,6 +108,17 @@ def enqueue(store: ObjectStore, lease_data: dict) -> str:
     key = queue_key(lease_data["priority"], compact(queued_at), lease_data["run_id"])
     store.put_bytes(key, json.dumps(entry, sort_keys=True).encode())
     return key
+
+
+def save_dispatch_settings(repo: Path, config, store: ObjectStore) -> None:
+    """The dispatch job has no checkout, so it reads the slot limits, the features open to
+    coordination, `auto_start` and `retry` from here (spec FR-36, FR-37, FR-49, FR-71, FR-73).
+    `intake` writes them, and so does every base sync (nightly.sync_base, behind `run`,
+    `sync-base` and `land`; T138)."""
+    store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
+                                                         "coordinate": coordination_features(repo, config),
+                                                         "auto_start": config.auto_start,
+                                                         "retry": config.retry}).encode())
 
 
 def dispatch(store: ObjectStore, runner, slots: dict, now: dt.datetime | None = None,

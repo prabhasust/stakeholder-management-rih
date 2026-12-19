@@ -29,6 +29,11 @@ function keyTotals(): Record<string, number> {
 
 const rows = (entitySet: string) => mock.readRows(entitySet);
 
+// F-031 seeds `notification.digest.defaultChannel` (its own pack row, in the pre-migration seed too); it is not one of F-034's 14, so the
+// F-034 setting rows are told from it by key, as earlier checks set F-031's items aside by name (tests/support/f031-pack-items.ts).
+const F031_SETTING_KEY = "notification.digest.defaultChannel";
+const adminSettingRows = () => rows("srih_settings").filter((row) => /^(notification|measure)\./.test(String(row.srih_key)) && row.srih_key !== F031_SETTING_KEY);
+
 describe("T-AMIG-01 the three steps on the pre-migration seed", () => {
   it("fr_001 prepare makes the rating rows in order, the interaction type rows and the 14 setting rows, and keeps reminders as 7, 1 and 0 days", async () => {
     expect(rows("srih_ratingvalues")).toHaveLength(0);
@@ -44,7 +49,7 @@ describe("T-AMIG-01 the three steps on the pre-migration seed", () => {
     // A code the existing setting `interaction.types` already carries (a retired one) gets its row too, so nothing is lost.
     expect(types).toContain("fax");
     for (const row of rows("srih_interactiontypes").filter((candidate) => candidate.srih_code !== "fax")) expect(row.srih_active, String(row.srih_code)).toBe(true);
-    expect(rows("srih_settings").filter((row) => /^(notification|measure)\./.test(String(row.srih_key)))).toHaveLength(14);
+    expect(adminSettingRows()).toHaveLength(14);
     const reminders = rows("srih_settings").find((row) => row.srih_key === "commitment.reminders")!;
     expect(JSON.parse(String(reminders.srih_value))).toEqual({ offsetsDays: [-7, -1, 0], overdueEveryDays: 7 });
     expect(report.step).toBe("prepare");
@@ -54,7 +59,7 @@ describe("T-AMIG-01 the three steps on the pre-migration seed", () => {
   it("fr_001 each of the 14 setting rows holds the default the pack seeds, so the script and the seed cannot drift", async () => {
     const seeded = new Map(mock.fullSeedSettings());
     await prepare(mock.target);
-    const made = rows("srih_settings").filter((row) => /^(notification|measure)\./.test(String(row.srih_key)));
+    const made = adminSettingRows();
     expect(made).toHaveLength(14);
     for (const row of made) expect(String(row.srih_value), String(row.srih_key)).toBe(seeded.get(String(row.srih_key)));
   });
@@ -106,7 +111,7 @@ describe("T-AMIG-01 the three steps on the pre-migration seed", () => {
     await expect(prepare(mock.target)).rejects.toThrow(/row not as expected/i);
     expect(writes()).toEqual([]);
     expect(rows("srih_ratingvalues")).toHaveLength(0);
-    expect(rows("srih_settings").filter((row) => /^(notification|measure)\./.test(String(row.srih_key)))).toHaveLength(0);
+    expect(adminSettingRows()).toHaveLength(0);
   });
 
   it("fr_001 a reminders row in the Functional Specification's words is changed to the stored form, and a changed one stops", async () => {

@@ -119,6 +119,8 @@ const KIND_CODES = {
   "measure-result": { prefix: "MSR", guid: "0024" },
   // F-022 (T022): the relation of an issue to an interaction (CR-F022-11). 0030 is clear of every code above and of those staged elsewhere.
   "issue-interaction": { prefix: "IIN", guid: "0030" },
+  // F-031 (T028, T032): one user's weekly digest channel and day. 0029 is the next free code after F-035's 0025 to 0028.
+  "digest-choice": { prefix: "DGC", guid: "0029" },
 } as const;
 
 type HubKind = keyof typeof KIND_CODES;
@@ -136,7 +138,7 @@ const ENTITY_SETS: Record<HubKind, string> = {
   "document-link": "srih_documentlinks", "document-history": "srih_documenthistories",
   activity: "srih_activities", follow: "srih_follows", mention: "srih_mentions", "noted-mark": "srih_notedmarks",
   "interaction-type": "srih_interactiontypes", "rating-value": "srih_ratingvalues", "weekly-activity": "srih_weeklyactivities",
-  "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults", "issue-interaction": "srih_issueinteractions",
+  "ai-suggestion": "srih_aisuggestions", "measure-result": "srih_measureresults", "issue-interaction": "srih_issueinteractions", "digest-choice": "srih_digestchoices",
 };
 
 const ID_COLUMNS: Record<HubKind, string> = {
@@ -152,7 +154,7 @@ const ID_COLUMNS: Record<HubKind, string> = {
   "document-link": "srih_documentlinkid", "document-history": "srih_documenthistoryid",
   activity: "srih_activityid", follow: "srih_followid", mention: "srih_mentionid", "noted-mark": "srih_notedmarkid",
   "interaction-type": "srih_interactiontypeid", "rating-value": "srih_ratingvalueid", "weekly-activity": "srih_weeklyactivityid",
-  "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid", "issue-interaction": "srih_issueinteractionid",
+  "ai-suggestion": "srih_aisuggestionid", "measure-result": "srih_measureresultid", "issue-interaction": "srih_issueinteractionid", "digest-choice": "srih_digestchoiceid",
 };
 
 function rowId(kind: HubKind, number: number): string {
@@ -214,6 +216,9 @@ function packKindOf(table: HubKind): PackItem["kind"] {
   if (table === "commitment") return "hub-commitment";
   // A document's links and history are counted with the hub's own documents, not as kinds of their own (no schema change).
   if (table === "document" || table === "document-link" || table === "document-history") return "hub-document";
+  // F-031 (ASSUMPTION): a digest choice is an owner-only row of one user, like a follow, and the F-048 pack schema (another feature's
+  // contract) does not list a kind of its own, so it travels as a `follow` pack item. Its entity set and id column say what it is.
+  if (table === "digest-choice") return "follow";
   return table;
 }
 

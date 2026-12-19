@@ -4,6 +4,7 @@
 // values, settings, assessments, one issue under a retired category, one interaction, links, one commitment with no due
 // date, usage marks, capture items, AI suggestions and manual results. Each has an item id `PACK-ADM-nnnn`
 // (data/synthetic/admin-items.ts), a prefix no other feature uses.
+import { isF031Item } from "./f031-pack-items";
 import { recordsOf, type Row } from "./register-pack";
 
 /** The item id of every F-034 administration item. */
@@ -15,8 +16,8 @@ export function isF034Row(itemId: string): boolean {
 }
 
 /** The rows of one entity set in the records seed, with F-034's administration rows left out. */
-export function rowsWithoutF034(entitySet: string): Row[] {
-  return recordsOf(entitySet).filter((record) => !isF034Row(record.itemId)).map((record) => record.mockSeedForm);
+export function rowsWithoutF034(entitySet: string, withoutF031Too = false): Row[] {
+  return recordsOf(entitySet).filter((record) => !isF034Row(record.itemId) && !(withoutF031Too && isF031Item(record.itemId))).map((record) => record.mockSeedForm);
 }
 
 /**
