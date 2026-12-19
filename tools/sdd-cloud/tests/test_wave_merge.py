@@ -80,6 +80,17 @@ def merge(home, store, tmp_path, inputs, work="job"):
                            driver_for=lambda repo: DRIVER)
 
 
+def no_global_git_identity(tmp_path, monkeypatch):
+    """Hide this machine's own git identity, which the job's image does not have; and stop git making one
+    up from the user and host names, as it cannot in a container."""
+    settings = tmp_path / "job-image.gitconfig"
+    settings.write_text("[user]\n\tuseConfigOnly = true\n")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(settings))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for name in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"):
+        monkeypatch.delenv(name, raising=False)
+
+
 def statuses(repo):
     rows = json.loads(run_driver(repo, "status", "--json").stdout)
     return {row["id"]: (row["status"], row["detail"]) for row in rows}
@@ -107,9 +118,10 @@ def test_t160_the_feature_is_merged_into_the_wave_branch_and_the_base_is_untouch
     assert f"{FEATURE_ID}: merged into {wave_branch('W1')}" in report
 
 
-def test_t160_the_merge_step_brings_the_wave_into_the_feature_first(tmp_path):
+def test_t160_the_merge_step_brings_the_wave_into_the_feature_first(tmp_path, monkeypatch):
     home, store = wave_with_feature_at_pr(tmp_path, merge_step=True)
     inputs = queue_wave_merge(home, store, tmp_path)
+    no_global_git_identity(tmp_path, monkeypatch)   # as in the job's image: the merge step commits in-process
 
     merge(home, store, tmp_path, inputs)
 

@@ -72,6 +72,15 @@ def lay_feature(repo: Path, inputs: dict, downloads: Path) -> None:
         shutil.rmtree(feature.worktree)
     run_git(repo, "worktree", "add", "-q", str(feature.worktree), branch)
     unpack_state(Path(downloads) / "state.tar.gz", feature, TO_LAPTOP)   # TO_LAPTOP: no other feature's older state
+    use_run_identity(repo, inputs)
+
+
+def use_run_identity(repo: Path, inputs: dict) -> None:
+    """The run's git identity in the repository's own settings, which its worktrees share. The merge step
+    commits in this process, and the job's image has no identity of its own."""
+    name, email = inputs["git_identity"]
+    run_git(repo, "config", "user.name", name)
+    run_git(repo, "config", "user.email", email)
 
 
 def merge_environment(repo: Path, inputs: dict, environ: dict) -> dict:
