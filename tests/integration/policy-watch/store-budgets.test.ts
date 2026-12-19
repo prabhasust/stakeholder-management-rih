@@ -5,6 +5,7 @@
 //                 all: the store requests stay within the ceiling, the gap to a one-row list cannot widen, and the page is back within 3 seconds.
 // The ceilings are the counts measured for each case alone (product owner's ruling, 19 Dec 2026). A rise fails the test.
 // The counting can fail: a ceiling one lower than a measured door makes is shown to be over.
+// Every case below has a 30 s timeout: each takes 3 to 5 s alone and timed out at the default 5 s beside other files. No ceiling changed.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { ConnectorResult } from "../../../connectors/shared/result";
@@ -88,7 +89,7 @@ describe("T-SPEED-02 store requests per door are within the budget (nfr_perf_10,
     expect(q4.calls, `item (Q4) made ${q4.calls}`).toBeLessThanOrEqual(BUDGET.itemQ4);
     // The counting can fail: the list makes more than one request, so a budget of one is over.
     expect(list.calls).toBeGreaterThan(1);
-  });
+  }, 30_000);
 
   it("nfr_perf_10 decide stays within its ceilings for an accept, a reject and an accept that loses the race and archives its link", async () => {
     const accept = await measured(LEAD(), "POST", `/items/${B4()}/decisions`, { body: { targetKind: "person", targetId: hubIdOfPackItem("PACK-PER-3001"), outcome: "accept", role: ROLE() }, headers: idem() });
@@ -103,7 +104,7 @@ describe("T-SPEED-02 store requests per door are within the budget (nfr_perf_10,
     expect(lost.reply.status, JSON.stringify(lost.reply.body)).toBe(409);
     expect(lost.calls, `lost race made ${lost.calls}`).toBeLessThanOrEqual(BUDGET.lostRace);
     expect(lost.calls).toBeGreaterThan(1);
-  });
+  }, 30_000);
 
   it("nfr_perf_10 link, unlink and linked-to stay within their ceilings", async () => {
     const person = hubIdOfPackItem("PACK-PER-3004");
@@ -120,7 +121,7 @@ describe("T-SPEED-02 store requests per door are within the budget (nfr_perf_10,
     expect(unlink.reply.status, JSON.stringify(unlink.reply.body)).toBe(200);
     expect(unlink.calls, `unlink made ${unlink.calls}`).toBeLessThanOrEqual(BUDGET.unlink);
     expect(link.calls).toBeGreaterThan(unlink.calls - 1);
-  });
+  }, 30_000);
 });
 
 /** A person, an Open issue and the link between them in the publisher's organisation, as the lead (one set of the 50). */
@@ -171,7 +172,7 @@ describe("T-SPEED-05 the cost does not grow with the rows (nfr_perf_10, threat D
     expect(fifty.calls - one.calls, `50 rows made ${fifty.calls}, one row made ${one.calls}`).toBeLessThanOrEqual(BUDGET.list50 - BUDGET.list1);
     expect(fifty.calls).toBeLessThanOrEqual(BUDGET.list50);
     expect(seconds).toBeLessThan(3);
-  });
+  }, 30_000);
 
   it("nfr_perf_10 an item page with 50 people and 50 issues stays within its ceiling, in under 3 seconds", async () => {
     const empty = await measured(READ_ONLY(), "GET", `/items/${hubIdOfSourceItem.get("PACK-ITEM-720003")}`);
@@ -184,5 +185,5 @@ describe("T-SPEED-05 the cost does not grow with the rows (nfr_perf_10, threat D
     expect(full.calls, `full made ${full.calls}, empty made ${empty.calls}`).toBeLessThanOrEqual(Math.max(empty.calls, BUDGET.item50));
     expect(full.calls).toBeLessThanOrEqual(BUDGET.item50);
     expect(seconds).toBeLessThan(3);
-  });
+  }, 30_000);
 });

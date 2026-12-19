@@ -1,41 +1,40 @@
 # Independent review: pr gate
 
-Pass: 2
+Pass: 3
 
-Blocking findings: 0
+Blocking findings: 1
 
 ## Gate state (first item)
-- G3 is expected STALE for `plan.md`, `nfr-verification-plan.md`, `test-strategy.md` and `contracts/policy-watch-bff.openapi.yaml`, and G4 for `tasks.md` (ticks T060, T114, T115, T116). The tasks and the feedback told the implementer to change them; a person re-approves them at this gate. I did not run the gate check for G5. Not re-run this pass.
-- The base drift (files deleted or changed only on the base branch) is not a finding.
+- G3 is expected STALE for `plan.md`, `nfr-verification-plan.md`, `test-strategy.md` and `contracts/policy-watch-bff.openapi.yaml`, and G4 for `tasks.md` (ticks only). The tasks and the feedback told the implementer to change them; a person re-approves them at this gate. I did not run the gate check for G5.
+- Base drift (files that differ only from the base branch) is not a finding.
 
-## Earlier findings (pass 1)
-1. Store budgets, all 5 cases failing: **fixed** by the product owner's ruling "Raise to measured, both" (`pr-feedback-1.md` item 1). `store-budgets.test.ts` passes 5 of 5 run alone (Observed, this session). In one run beside seven other files it timed out at 5 s on the decide case; alone it passed (4.5 s). See "Worth fixing".
-2. `record-door-conventions` sc_010 (14 findings): **fixed**. The file passes (Observed). The shared fields are written into each of the three views with `additionalProperties: false`. The `sort` parameter carries a description in place of a field list, because it is one of three fixed orders (see "Worth fixing").
-3. `admin-live-replies` fr_009: **fixed**. It passes (Observed). The change came from the base (F-031's CR-F031-07 widened `SettingLimits.allowed`), not from F-045, and `implementation-notes.md` says so.
-4. Tests and scans not completed (T035, T113, T117, T118): **not fixed, and deliberately left to a person** (feedback item 7). Not a new finding; see the entry condition below.
+## Earlier findings (pass 2) and feedback 2 items
+- Item 1, `reviewRecordId` GEN-009-R27: **fixed** (read in `directory-changes.json`).
+- Item 2, `seeds-before.json` re-recorded and the F-045 comment in `messaging-seed.test.ts` names the files and ids GEN-037, GEN-009-R27: **fixed** (diff read).
+- Item 3, no reorder, comment in `generate-pack.ts` and a note in `implementation-notes.md`: **fixed**.
+- Item 4, NFR-PERF-10 text in `plan.md` and `nfr-verification-plan.md` now states 21 against 11 and the 50-row cap; the `> 1` lost-race check and the `PACK-ITEM-725000` item case are recorded with reasons: **fixed**.
+- Item 5, 30 s timeout on the five store-budget cases with a comment: **fixed** (`store-budgets.test.ts` lines 8, 92, 107, 124, 175, 188).
+- Item 6, T035/T113/T117/T118 left unticked: **honoured**, still a person's steps.
+- Item 8, restore `test-results/`: **not fixed.** See "Worth fixing".
+- Pass-2 "worth fixing" on timeouts is now fixed.
 
 ## Blocking
-None.
+- `tests/system/f022-store-budgets.test.ts:53`, case "listIssues, with a role filter makes at most 20 store requests": it fails. Observed this session, run alone with `--testTimeout=60000`: 23 requests against a ceiling of 20 (11 of 12 pass). The notes say the extra requests probably come from F-045's records (`srih_watchitems`, CR-F045-02); that cause is Inferred, but this branch is the one that fails it. `implementation-notes.md` (lines 330, 402, 414, 449) leaves it as a "product-owner decision" and pass 2 did not list it. A test in the existing suite fails and the decision about it is still open, so approving as it stands leaves undecided what a person must decide. The file's own rule says the ceiling is "never raised here". The ruling "Raise to measured, both" (feedback 1) is not clearly about this case: feedback 2 item 4 lists only F-045's own ceilings, and the 20 was set by a different ruling (OI-BUDGETS-LISTISSUES). Fix: the product owner states in `review/` whether 23 is accepted (then the ceiling and header comment of this file change under that ruling) or F-045's rows must cost nothing on this door. Do not leave the failing case for the gate suite to find.
 
 ## Worth fixing
-- **A person's steps before G5 is approved (not blocking, as the coordinator ruled).** T113, T117 and T118 stay unticked. Spectral (DEC-F045-16, H4), the secret scan, and a clean `npx vitest run --changed` on an idle machine have not been run, so the approver has no changed-set result. I did not run `--changed` either. The type check I tried to run needed approval and did not run: mark it `not run`, not ✔, until someone records an exit code.
-- **Nothing is committed.** `git status` shows about 30 modified and 2 untracked files (including `services/bff/src/policy-watch/types.ts` and `review/pr-feedback-1.md`). Feedback item 9 asks for commits by cause in the form `T### [FR-###] summary`. Commit before the PR so the reviewer sees the diff by cause.
-- **`test-results/` is modified** (`interaction-store-calls.json`, `register-duplicate-timing.json`). Feedback item 9 says nothing goes under `test-results/`. Some of this may come from my own test runs this session. Restore both files before committing.
-- **The D3 gap is pinned, not closed.** A list of 50 rows costs 21 store requests against 11 for one row. The rise is bounded by the ceilings and by the 50-row page cap, and it is the owner's accepted ruling. The test no longer asserts that 50 rows cost the same as one; the revised wording says so, but the plan's NFR-PERF-10 text should not still claim it. Also, the lost-race check changed from `> accept - 3` to `> 1`, and the item-page case now opens `PACK-ITEM-725000`, not `B4()`. The notes explain the item change (the count depended on test order: 18 in order, 14 alone). Both are within the ruling. The approver should know they were made.
-- **RDC-06 is met by a description, not by a field list.** The `sort` parameter has no "record-door-fields" list to point to. If the person wants a stricter reading, F-013's checker is the place to decide; the feedback ruled not to change it.
-- **Four views repeat eight shared fields** in `policy-watch-bff.openapi.yaml`. This is the cost of option (a), and the contract comment says to keep the lists in step. `watch-item-view.ts` should be the single source in code; a test that compares the three lists would stop drift. Optional.
-- **Timing sensitivity.** `store-budgets` cases take 3 to 5 s each against a 5 s default timeout. Run beside other heavy files, the decide case timed out. Give the file a longer timeout (`it(..., 30_000)`), or it will fail on a busy machine for a reason that is not a budget rise.
-- **Evidence is simulated only (mocks).** Access rules, ring-fencing and receipt reads count only from sandbox (NFR-INT-11); `sandbox-handoff.md` and `uat.md` cover this.
+- **Nothing is committed.** `git status` shows staged and unstaged changes and an untracked `traceability.md`. Feedback item 8 asks for commits by cause, `T### [FR-###] summary`. The workflow may do this; the approver should confirm it before the PR.
+- **`test-results/interaction-store-calls.json` and `register-duplicate-timing.json` are still modified** (unstaged). Feedback item 8 says restore them (`git checkout HEAD -- test-results`) and commit nothing under it.
+- **Other budget failures in the notes are unresolved:** `role-lens-call-budget` updateInteraction 13 against 10, and `relationship-budgets` listNeedsAttention 100 against 62 plus the register list 13 against 3 (`implementation-notes.md` line 330, round "fix-failures"). The later notes do not say whether they still fail; I did not run them. Run them alone and record the result, or confirm they fail on the base.
+- **Traceability script fails on FS-R3-03** (out of scope, carried by T110). The implementer's reading is reasonable; a person should decide whether the script treats out-of-scope ids as covered. `traceability.md` is untracked and must be added.
+- **A person's steps before G5:** Spectral (H4), secret scan, a `--changed` run on an idle machine (T035, T113, T117, T118). Not run; I did not run `--changed` either.
+- **Evidence is simulated only.** Access rules, ring-fencing and receipt reads count from sandbox (NFR-INT-11); `sandbox-handoff.md` and `uat.md` cover this.
+- **Root `implementation-notes.md`** also changed, in a separate "fix-failures" section that duplicates the feature notes. Keep one place, or say why both.
 
 ## Checked and found sound
-- Run this session (Observed): `store-budgets` 5 of 5 (alone), `record-door-conventions`, `admin-live-replies` (5 tests), `record-store-contract-file`, `records-mock-description`, `data-quality-pack`, `data-quality-earlier-keys`, `messaging-seed`. In the combined run 69 of 70 passed, with the one timeout above. I did not run the other files listed in feedback item 8 (`records-mock-rules`, `canonical-model`, `record-store-mapping`, `f009-pack`, `generator-access-cases`, `navigation-catalogue`); I rely on the implementer's record for them.
-- `types.ts` is a pure move of shared type definitions out of `routes.ts`, re-exported from `routes.ts`, so doors no longer import the file that imports them. All 9 import edits point to it. No behaviour change.
-- Contract change is additive in effect: 7 operation ids, paths, status codes and property names are unchanged (diff read). The change is listed under CR-F045-13 for G3 re-approval.
-- Record-store 1.9.0 line added to both `SPEC.md` files; version pins and history comments updated (diff read).
-- `directory-changes.json` `reviewRecordId` now GEN-009-R26 as ruled.
-- G5 and G6 packs give the same ceilings (list 14, item 12/12, decide 32/28/22, link 23, unlink 18, linked-to 4, 50 rows 21, item page 13), and the plan's budget row matches.
-- No secrets, regions outside Australia, real data or live connectors seen in the changed files. No human-owned file was changed by the run beyond the contract and plan documents the tasks name.
-- Failures are reported honestly in the packs and notes; T117 and T118 are left open rather than ticked.
+- Feedback 2 diffs read: `generate-pack.ts` (comment only), `wider-backend-seeds.test.ts` (adds `isF045Item` exclusion; no expected count changed), `messaging-seed.test.ts` (comment only), plan and NFR text, 30 s timeouts. No ceiling changed in `store-budgets.test.ts`.
+- Ran this session (Observed): `f022-store-budgets` alone (11 of 12, the failure above). I rely on the implementer's record for the other 20 named files, build, lint and type check (each exit 0 per notes); not re-run by me.
+- No secrets, regions outside Australia, real data or live connectors seen in the changed files. No human-owned file was changed by the run beyond the plan documents and contract that the tasks name.
+- Failures and open tasks are reported honestly; none ticked falsely.
 
 ## Assumed defaults for the approver
 None found in this pass.

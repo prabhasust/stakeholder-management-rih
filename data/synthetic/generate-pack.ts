@@ -696,7 +696,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // items. They go last of all, after F-031's data quality items and F-042's wider-backend items, so no earlier item moves and
   // F-031's rows keep their numbers (merge-step). The plan reads every earlier record (the register's organisations and people,
   // F-022's issues, F-031's rows) and F-037's feed items. F-042's items hold no organisation, person or issue, so the plan
-  // does not read them.
+  // does not read them. It is given only the items before the data quality and wider-backend items; its output is unchanged by that,
+  // because it reads nothing those later items hold (implementation-notes.md, "PR feedback 2 applied").
   const policyWatch = buildPolicyWatch({
     packVersion: config.packVersion,
     items: [...itemsBeforeDataQuality, ...dataQualityItems],

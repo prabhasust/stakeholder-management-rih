@@ -419,3 +419,33 @@ Observed in this session. No code changed and no task was ticked.
 - **Fixed:** `tests/security/web-direct-call-boundary.test.ts` reported 14 import cycles inside `services/bff/src/policy-watch/` (every door imported types from `routes.ts`, which imports the doors). The shared types now live in `policy-watch/types.ts`; `routes.ts` re-exports them and the doors import from `./types`. No behaviour change. The test still fails on 8 cycles this feature does not own (`apps/web/src/shared/feed/FeedCard.tsx` and `mocks/scenario-engine/*`, `mocks/ring-fence-probe`); those files are unchanged on this branch and need a decision outside F-045.
 - **Not fixed (environment load):** host load average was about 20. Many policy-watch integration tests and system tests pass alone (`links.test.ts` 11/11) but time out at 5 s or miss the 3 s budget when run with others; `store-budgets.test.ts` T-SPEED-05 saw 4.2 s against 3 s. I did not raise timeouts or budgets. Re-run on a quiet machine.
 - `tsc` could not be run in this session (command needed approval), so type check is not run.
+
+## PR feedback 2 applied (2026-12-19)
+
+Feedback: `review/pr-feedback-2.md`. Coordinator round under DLG-001. The branch stays merged with the base that holds F-031 and F-042: pack 2.34.0, GEN-037, GEN-009-R27, architecture section 34. No base merge and no renumber.
+
+### How to read this change
+- Item 1: `data/synthetic/config/directory-changes.json` now has `reviewRecordId` GEN-009-R27 (the record merge-step wrote). `npm run generate` ran after it.
+- Item 2: `tests/fixtures/messaging-seed/seeds-before.json` re-recorded after that regeneration (sys-001, sys-001-changes, sys-006, sys-008, sys-013, sys-023). The F-045 comment in `tests/unit/messaging-seed.test.ts` names those files and the ids GEN-037 and GEN-009-R27.
+- Item 3: every base check and both set-asides (F-042's and F-045's) are kept; pack items are not reordered (F-045's follow F-042's wider-backend items, which follow F-031's data quality items). `buildPolicyWatch` still reads only the items before the data quality and wider-backend items; its output is unchanged, because it reads nothing those later items hold. This is said in a comment in `data/synthetic/generate-pack.ts`.
+- Item 4: the NFR-PERF-10 text in `plan.md` and `nfr-verification-plan.md` no longer says 50 rows cost the same as one row: measured 21 against 11, bounded by the 50-row page cap. Two changes from feedback round 1, with their reasons:
+  - The lost-race check is now `lost.calls > 1` (was `> accept.calls - 3`). Reason: the lost race measures 22 against 32 for an accept, so the old relation cannot hold; `> 1` still shows the counting sees requests.
+  - The item page case opens `PACK-ITEM-725000`, an item no earlier case touches. Reason: on an item the decide cases had changed, the same page made 18 requests in file order and 14 alone; on the new item it is 13 both ways.
+- Item 5: the five cases in `tests/integration/policy-watch/store-budgets.test.ts` have a 30 s timeout with a one-line comment (each takes 3 to 5 s; it timed out at 5 s beside other files). No ceiling changed.
+- Item 6: T035, T113, T117 and T118 are not attempted and not ticked (a person's steps; G5 entry condition).
+
+### Checks (Observed in this session)
+- Vitest with the feedback's file names, `--no-file-parallelism`: all 20 named files passed, including f009-pack and messaging-seed. The substring filters also picked up two files outside the list: `tests/system/f022-store-budgets.test.ts` (listIssues with a role filter: 23 against 20, the product owner's open decision above) and `tests/unit/ai-capture-pack-safety.test.ts` (three 5 s timeouts under load, not investigated).
+- `npm run build`, `npm run lint`, `npm run type-check`: each exit 0.
+- Not run: full `npm test`, the `--changed` run, browser specs, Spectral, gitleaks (the coordinator runs the gate suite).
+
+## Implement run, 19 Dec 2026 (after PR feedback 2): re-verification
+
+Observed in this session. No code changed; feedback 2 was already applied in the tree and was re-verified. Nothing committed (implement guardrails: the workflow commits).
+
+- Gate check: G3 STALE (`plan.md`, `contracts/policy-watch-bff.openapi.yaml`) and G4 STALE (`tasks.md`, ticks only). These are plan documents the tasks and feedback told the implementer to change; carried on per AGENTS.md. A person re-approves them at the code gate.
+- Open tasks, each a person's step: T035, T113, T117, T118. Not attempted, not ticked.
+- `npm run build`, `npm run lint` ("token-use: 0 findings"), `npm run type-check`: each exit 0. `check_residency.py` and `check_graph_scopes.py`: exit 0.
+- Vitest, the feedback's 20 file names, `--no-file-parallelism --testTimeout=60000`: 30 files matched, 29 passed, 1 failed: `tests/system/f022-store-budgets.test.ts` listIssues with a role filter, 23 against 20 (OI-BUDGETS-LISTISSUES). Still a product-owner decision; not changed.
+- Traceability (`check_traceability.py --stage implement`): FAILED on one line, "Requirements without tests: FS-R3-03". The spec lists FS-R3-03 as out of scope (Release 3) and T110 records its carrier, so no test is expected. For a person: decide whether the script should treat out-of-scope ids as covered. spec.md and plan.md were not edited.
+- Not run: full `npm test`, `--changed` run, browser specs, smoke set, Spectral, gitleaks.

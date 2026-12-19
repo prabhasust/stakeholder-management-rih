@@ -11,6 +11,7 @@ import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/n
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { expectRanAtLeastOne, runAnswerKeyCases } from "../helpers/answer-key-cases";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { isF045Item } from "../support/f045-added-rows";
 import {
   OWN_G_COMMITMENT_ID, countedRecords, eightClassItemId, expectedHubSeed, isFixture, isTestItem, widerSeedProblems, type SeedLike,
 } from "../helpers/wider-seed-counts";
@@ -117,13 +118,13 @@ describe("T-SEED-06 the FR-026 counts, computed from the pack, equal the seeds",
   // The seeds the earlier rules feed keep their item counts. The records seed gains only the one seeded own-G commitment of
   // data-model section 8. A count that differs from the base is an F-042 change: report it, do not change the number here.
   it("keeps the item counts of the seeds that routing rules R10 to R16 feed", () => {
-    // Observed at ce3828c29ce (base with F-031)
+    // Observed at ce3828c29ce (base with F-031). F-045's added rows in SYS-006, SYS-013 and SYS-023 (tests/support/f045-added-rows.ts) are left out.
     const base: Record<string, number> = { "SYS-006": 3619, "SYS-010": 116, "SYS-013": 56, "SYS-023": 3, "SYS-020": 18, "SYS-005": 11, "SYS-022": 4 };
     const testItemsInRecords = pack.items.filter((item) => isTestItem(item.itemId) && item.seedTargets.includes("SYS-006")).length;
     expect(testItemsInRecords).toBe(1);
     for (const [sysId, count] of Object.entries(base)) {
       const seed = seeds.find((candidate) => candidate.targetSysId === sysId)!;
-      const found = seed.records.filter((record) => typeof record.mockSeedForm.faultFixtureId !== "string").length;
+      const found = seed.records.filter((record) => typeof record.mockSeedForm.faultFixtureId !== "string" && !isF045Item(record.itemId)).length;
       expect(found, sysId).toBe(count + (sysId === "SYS-006" ? testItemsInRecords : 0));
     }
   });

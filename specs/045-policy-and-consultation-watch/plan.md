@@ -260,7 +260,7 @@ Full model: `threat-model.md`. Top items:
 | Budget or target | How it is met | Test |
 |---|---|---|
 | NFR-PERF-02 (3 s) | batched suggestion reads per page; ≤ 10 CON-16 calls per list request | T-SPEED-01 |
-| Store-call budgets | `nfr-verification-plan.md`: list 14; item 12 (read-only viewer) or 12 (Q4 viewer storing a status); decide 32 (accept), 28 (reject), 22 (lost race); link 23; unlink 18; linked-to 4; list of 50 rows 21, item page with 50 and 50 13. Measured alone and set as ceilings by the product owner's ruling of 19 Dec 2026, "Raise to measured, both" (OI-F045-BUDGETS); a rise fails | T-SPEED-02, T-SPEED-05 |
+| Store-call budgets | `nfr-verification-plan.md`: list 14; item 12 (read-only viewer) or 12 (Q4 viewer storing a status); decide 32 (accept), 28 (reject), 22 (lost race); link 23; unlink 18; linked-to 4; list of 50 rows 21 (one row costs 11, so 50 rows do not cost the same as one; the list is capped at 50 rows a page, so the cost is bounded), item page with 50 and 50 13. Measured alone and set as ceilings by the product owner's ruling of 19 Dec 2026, "Raise to measured, both" (OI-F045-BUDGETS); a rise fails | T-SPEED-02, T-SPEED-05 |
 | CON-16 calls | started system, one credential: ≤ 10 per list request whatever the rows, ≤ 20 per item page. Showcase runs only: ≤ 1 + k per receipt, own budget | T-SPEED-03, T-SPEED-04, T-RCP-08 |
 
 | Dependency down | What still works | What the user is told |

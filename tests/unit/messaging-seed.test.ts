@@ -182,6 +182,10 @@ describe("t_seed_07 nothing else changes", () => {
   // id, F-045), sys-001-changes (pack version 2.34.0 and review record GEN-009-R26, F-045), sys-006 (F-045's person, four issues, four
   // links and five policyWatch settings rows, tests/support/f045-added-rows.ts) and sys-008 (one report row made from them, F-045).
   // sys-013 and sys-023 (F-045's feed and portal items) already matched. The other 20 files are unchanged.
+  // F-045 pr feedback 2: the merge took the base's copy, so it was re-recorded after the last regeneration (`npm run generate`, review
+  // record GEN-009-R27, generation GEN-037). The files F-045 changes are sys-001 and sys-001-changes (pack version 2.34.0 and the
+  // ids GEN-037 and GEN-009-R27), sys-006 (F-045's person, issues, links and policyWatch settings rows), sys-008 (one report row made
+  // from them), and sys-013 and sys-023 (F-045's feed and portal items). F-042's and F-031's changes above are kept as they were.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {
