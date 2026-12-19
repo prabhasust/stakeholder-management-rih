@@ -48,6 +48,11 @@ def requeue_request_key(feature_id: str, run_id: str) -> str:
     return f"{run_folder(feature_id, run_id)}/requeue.requested.json"
 
 
+def wave_pull_request_key(wave: str) -> str:
+    """Phase 7, T166: the wave's pull request, once the coordinator has opened it: its number and address."""
+    return f"{wave_folder(wave)}/pull-request.json"
+
+
 def wave_end_pack_key(wave: str) -> str:
     """Phase 7, T162: the wave's end pack, written when R-W<n> starts; the wave's pull request carries it."""
     return f"{wave_folder(wave)}/end-pack.md"

@@ -30,7 +30,8 @@ from pathlib import Path
 
 from sdd_cloud.config import ConfigError, load_config
 from sdd_cloud.dispatch import compact
-from sdd_cloud.layout import queue_key
+from sdd_cloud.backends.base import AlreadyExists, NotFound
+from sdd_cloud.layout import queue_key, wave_end_pack_key, wave_pull_request_key
 from sdd_cloud.waves import read_wave, rebuild_wave_base, wave_branch
 
 KEY_SECRET_ENV = "SDD_GITHUB_APP_KEY_SECRET"   # the secret's name, which Terraform sets; never its value
@@ -39,6 +40,7 @@ METADATA_TOKEN = "http://metadata.google.internal/computeMetadata/v1/instance/se
 SECRET_MANAGER = "https://secretmanager.googleapis.com/v1"
 PUSHABLE = "sdd/"
 NEVER_PUSHED = ("main",)   # with the base: the owner's alone (SC-18)
+BODY_LIMIT = 60000   # characters; GitHub takes at most 65536 in a pull request's text
 TOKEN_LIFETIME = 540   # seconds; GitHub accepts an app token of at most ten minutes, and the clock may lag
 CLOCK_ALLOWANCE = 60   # seconds; the token is dated a minute back, as GitHub advises
 
@@ -73,8 +75,53 @@ def push_wave(store, work: Path, wave: str, environ: dict, now: int, post=None, 
     branch = wave_branch(wave)
     guard([branch], config.base_branch)
     token = installation_token(config.github, app_key(environ, read_secret), now, post)
-    said = push(repo, [branch], config.base_branch, remote or remote_url(config.github), token)
-    return f"{wave}: {said} at {record['commit'][:12]}"
+    said = f"{wave}: {push(repo, [branch], config.base_branch, remote or remote_url(config.github), token)} at {record['commit'][:12]}"
+    try:
+        opened = open_pull_request(store, repo, config, wave, token, post)
+    except OSError as error:   # GitHub refused it, or the network failed: the push stands
+        opened = f"pull request not opened: {error}"
+    return f"{said}; {opened}" if opened else said
+
+
+def open_pull_request(store, repo: Path, config, wave: str, token: str, post=None) -> str | None:
+    """T166 (FR-93): once the wave is done, one pull request from `sdd/W<n>` into the base, with the end
+    pack as its text, for the owner's end approval. The driver closes the wave when R-W<n> is merged
+    into it. Returns a line, or None while the wave is not done."""
+    if not wave_closed(repo, wave):
+        return None
+    try:
+        opened = json.loads(store.read(wave_pull_request_key(wave))[0])
+        return f"its pull request is open already (#{opened['number']})"
+    except NotFound:
+        pass
+    if config.base_branch in NEVER_PUSHED:   # the owner's alone: never even a pull request from the cloud
+        return (f"no pull request: the base is {config.base_branch}, and the cloud never opens one into main "
+                f"(the owner reviews the end pack and runs: sdd-cloud wave land {wave})")
+    answer = (post or post_json)(f"{API}/repos/{config.github['repository']}/pulls", token, {
+        "title": f"Wave {wave}: end approval", "head": wave_branch(wave), "base": config.base_branch,
+        "body": end_pack_text(store, wave), "maintainer_can_modify": False})
+    try:
+        store.create(wave_pull_request_key(wave), json.dumps({"number": answer["number"], "url": answer["html_url"]}).encode())
+    except AlreadyExists:   # another push recorded it meanwhile
+        pass
+    return f"opened pull request #{answer['number']} into {config.base_branch}"
+
+
+def wave_closed(repo: Path, wave: str) -> bool:
+    """The driver's own record that the wave is closed, in the wave's state."""
+    state = Path(repo) / ".sdd" / "state" / f"{wave}.json"
+    return state.is_file() and bool(json.loads(state.read_text()).get("closed"))
+
+
+def end_pack_text(store, wave: str) -> str:
+    """The end pack the starter wrote when R-W<n> started (T162), cut to what a pull request's text can hold."""
+    try:
+        text = store.read(wave_end_pack_key(wave))[0].decode()
+    except NotFound:
+        return f"The end pack for {wave} is not in the bucket; `sdd-cloud status` shows the wave."
+    if len(text) <= BODY_LIMIT:
+        return text
+    return text[:BODY_LIMIT] + f"\n\n(The end pack goes on: the whole of it is {wave_end_pack_key(wave)} in the bucket.)"
 
 
 def enqueue_push(store, feature_id: str, run_id: str, wave: str, now: str) -> str:
