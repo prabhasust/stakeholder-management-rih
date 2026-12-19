@@ -52,6 +52,7 @@ carried over to new text.
 | [ADR-SDDC-16](ADR-SDDC-16-playwright-chromium-in-the-image.md) | The browser tests in the image run in Playwright's bundled Chromium | D16 | Q14 | Accepted 8 Dec 2026 (`127d935d`) |
 | [ADR-SDDC-17](ADR-SDDC-17-state-of-record-in-the-bucket.md) | The bucket keeps the driver's state of record for phase 6: the laptop's snapshot at each land, and the cloud's own features over it | D17 | Q15 (related) | Accepted 18 Dec 2026, with the phase 6 plan (G3) |
 | [ADR-SDDC-18](ADR-SDDC-18-document-converter.md) | Office files and PDFs become text on the laptop, with MarkItDown 0.1.10, pinned and run as its own uv tool | D20, D21 | Q23, Q24 | Accepted 19 Dec 2026, with the phase 7 plan (G3) |
+| [ADR-SDDC-19](ADR-SDDC-19-github-app-pushes.md) | The cloud pushes `sdd/*` branches and opens each wave's pull request as a GitHub App on one repository, behind a push guard and branch rules | D23, D24 | Q26 | Proposed 19 Dec 2026 (T163); the owner reviews it |
 
 ## Sources used
 
