@@ -1,0 +1,12 @@
+gate: G2
+feature: 039-dynamics-365-power-apps
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-05"
+conditions: []
+artifacts:
+  - path: specs/039-dynamics-365-power-apps/spec.md
+    sha256: "8e0acd978bf1536473f73dd836e139ac08c608f4ade06dcfcf1b87fe9739dd8f"
+notes: "Approved with conditions. Independent review pass 3: 0 blocking. A-08 and A-09 are confirmed. Closing OI-01 (catalogue data classes for SYS-015, SYS-024, SYS-019; locations for SYS-015 and SYS-019; architect, compliance owner, catalogue owner) is a G3 entry condition: the coordinator does not start the plan while it is open. Widen the fallback (plan stage, first step): if after OI-01 any of SYS-015, SYS-024 or SYS-019 still has no approved class or no recorded Australian location, the spec returns to G2 for that connector. Until then every field is held back and a connector with no recorded location is refused when enabled."

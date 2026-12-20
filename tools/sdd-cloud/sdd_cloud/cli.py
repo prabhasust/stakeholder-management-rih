@@ -46,7 +46,8 @@ from sdd_cloud.cloud_logs import LogsRefused, logs, read_with_gcloud
 from sdd_cloud.layout import (attempt_folder, checkpoint_key, decisions_prefix,
                               feature_branch, input_folder, local_lease_copy, peek_ref, progress_key, result_key)
 from sdd_cloud.image_build import ImageBuildRefusal, build_image
-from sdd_cloud.intake import INTAKE_PREFIX, INTENT_NAME, intent_problems, new_intake_id, pull_report
+from sdd_cloud.intake import (INTAKE_PREFIX, INTENT_NAME, folder_report, intent_problems, new_intake_id,
+                              prepare_folder, pull_report)
 from sdd_cloud.land import LandRefused, land
 from sdd_cloud.lease import LeaseError, create_lease, read_lease, release_lease
 from sdd_cloud.lease_commands import (break_lease, cancel_run, copy_missing_leases, give_back_to_laptop, hold,
@@ -166,7 +167,8 @@ def keep_local_lease_copy(repo: Path, feature_id: str, lease_data: dict) -> None
 def run_settings(config: CloudConfig) -> dict:
     """The repository settings a job needs, recorded in each run's input manifest."""
     return {"driver": config.driver, "manifest": config.manifest, "snapshot_exclude": config.snapshot_exclude,
-            "worktree_ignored_keep": config.worktree_ignored_keep, "laptop_only": config.laptop_only}
+            "worktree_ignored_keep": config.worktree_ignored_keep, "laptop_only": config.laptop_only,
+            "wave_approvals": bool(config.coordination.get("wave_approvals", False))}   # phase 7, FR-84
 
 
 def upload_run_inputs(repo: Path, feature: FeatureState, run_id: str, choice, config: CloudConfig, store,
@@ -221,41 +223,49 @@ def dispatch_now(repo: Path, config: CloudConfig, store, runner) -> str:
 
 
 def intake(repo: Path, intent: Path, config: CloudConfig, store, runner) -> str:
-    """Spec FR-64, FR-66: send an intent file to the cloud, where an intake run drafts the baseline,
-    features.yml, the DLG-001 change and a G0 pack (T125). The file is copied first, so what is
-    checked is what is sent. A file that fails the real-data check or the secret scan is refused
-    with every reason (intake.py). Returns a short report."""
+    """Spec FR-64, FR-66, FR-78 to FR-81: send an intent file, or an intake folder, to the cloud,
+    where an intake run drafts the baseline, features.yml, the DLG-001 change and a G0 pack (T125).
+    Everything is copied first, so what is checked is what is sent. Anything that fails a check is
+    refused with every reason, and nothing is sent (intake.py, intake_files.py). Returns a short report."""
     repo, intent = Path(repo), Path(intent)
-    if not intent.is_file():
-        raise CliRefusal(f"no intent file at {intent}.")
+    if not intent.exists():
+        raise CliRefusal(f"no intent file at {intent}, and no intake folder.")
     refuse_dirty_driver_inputs(repo, config)   # the job checks the drafted features.yml with the base's driver
     base_commit = run_git(repo, "rev-parse", config.base_branch)
     intake_id = new_intake_id()
     run_id, choice = new_run_id(intake_id), intake_choice(config)
     with tempfile.TemporaryDirectory() as folder:
-        sent = Path(folder) / INTENT_NAME
-        shutil.copyfile(intent, sent)
-        problems = intent_problems(sent, repo, base_commit)
+        sent, problems = files_to_send(repo, intent, Path(folder), base_commit)
         if problems:
             raise CliRefusal(f"{intent} is not sent:\n" + "\n".join(f"- {problem}" for problem in problems))
         upload_intake_inputs(repo, sent, intake_id, run_id, choice, config, store, base_commit)
+        sent_line = [folder_report(sent)] if intent.is_dir() else []
     lease = create_lease(store, intake_id, run_id, choice.stage_class, priority=0, started_by="owner")
     enqueue(store, lease.data)
     save_dispatch_settings(repo, config, store)   # an intake may be a new repository's first run
     keep_local_lease_copy(repo, intake_id, lease.data)
     lines = [f"{intake_id}: queued as run {run_id}. Its drafts come back with: sdd-cloud pull {intake_id}"]
-    return "\n".join(lines + [dispatch_now(repo, config, store, runner)])
+    return "\n".join(lines + sent_line + [dispatch_now(repo, config, store, runner)])
 
 
-def upload_intake_inputs(repo: Path, intent: Path, intake_id: str, run_id: str, choice, config: CloudConfig, store,
-                         base_commit: str) -> None:
-    """The intake run's inputs: the base branch as a bundle, the intent, and the manifest the job
-    checks them against (spec FR-13). The manifest has upload_run_inputs' fields; an intake has no
-    worktree, driver state or merges, so those are empty."""
+def files_to_send(repo: Path, intent: Path, staging: Path, base_commit: str) -> tuple[dict[str, Path], list[str]]:
+    """The intake's files by their names in the run's inputs, and every reason they may not be sent."""
+    if intent.is_dir():
+        return prepare_folder(intent, staging, repo, base_commit)
+    sent = staging / INTENT_NAME
+    shutil.copyfile(intent, sent)
+    return {INTENT_NAME: sent}, intent_problems(sent, repo, base_commit)
+
+
+def upload_intake_inputs(repo: Path, sent: dict[str, Path], intake_id: str, run_id: str, choice, config: CloudConfig,
+                         store, base_commit: str) -> None:
+    """The intake run's inputs: the base branch as a bundle, the intent (with an intake folder's other
+    files), and the manifest the job checks them against (spec FR-13). The manifest has
+    upload_run_inputs' fields; an intake has no worktree, driver state or merges, so those are empty."""
     with tempfile.TemporaryDirectory() as folder:
         bundle = Path(folder) / "repo.bundle"
         create_bundle(repo, bundle, [config.base_branch])
-        upload_with_manifest(store, input_folder(intake_id, run_id), {"repo.bundle": bundle, INTENT_NAME: intent}, {
+        upload_with_manifest(store, input_folder(intake_id, run_id), {"repo.bundle": bundle, **sent}, {
             "run_id": run_id, "feature": intake_id, "action": choice.action, "stage": choice.stage,
             "class": choice.stage_class, "base_branch": config.base_branch, "base_commit": base_commit,
             "feature_head": None, "tree_hash": None, "merge_refs": [], "merge_on_conflict": "stop",
@@ -610,7 +620,8 @@ def main(argv: list[str]) -> int:
     returns 1."""
     args = command_line().parse_args(argv)
     name = " ".join(filter(None, [args.command, getattr(args, "image_command", None),
-                                  getattr(args, "lease_command", None), getattr(args, "pictures_command", None)]))
+                                  getattr(args, "lease_command", None), getattr(args, "pictures_command", None),
+                                  getattr(args, "wave_command", None)]))
     repo = Path(run_git(Path.cwd(), "rev-parse", "--show-toplevel"))
     try:
         report = dispatch(args, repo, load_config(repo / "sdd-cloud.yaml"))
@@ -675,6 +686,13 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return sync_base(repo, config, store)
     if args.command == "land":   # a person only: ask() says no without a terminal
         return land(repo, args.run_id, config, store, driver, ask)
+    if args.command == "wave":   # phase 7, P19: the owner's two acts per wave; ask() says no without a terminal
+        from sdd_cloud.wave_acts import approve_start, land_wave, reject_wave   # here: wave_acts uses this module's pull
+        if args.wave_command == "land":
+            return land_wave(repo, args.wave, args.message, config, store, driver, ask)
+        if args.wave_command == "reject":
+            return reject_wave(repo, args.wave, args.features, args.message, config, store, driver, ask)
+        return approve_start(repo, args.wave, args.message, config, store, driver, ask, intake_id=args.intake)
     if args.command == "gate-suite" and args.report is not None:
         return show_report(repo, args.feature_id, args.report or None, store)
     if args.command == "gate-suite":
@@ -731,8 +749,9 @@ def command_line() -> argparse.ArgumentParser:
                                   "resolves the conflict")
     run_command.add_argument("--priority", type=int, default=0,
                              help="0 to 999 (default 0); a higher priority starts first when slots are short")
-    commands.add_parser("intake", help="send an intent file to the cloud, where an intake run drafts the "
-                        "baseline, features.yml, the DLG-001 change and a G0 pack").add_argument("intent")
+    commands.add_parser("intake", help="send an intent file, or an intake folder with intent.md at its top, to the "
+                        "cloud, where an intake run drafts the baseline, features.yml, the DLG-001 change and a G0 "
+                        "pack").add_argument("intent")
     pull_command = commands.add_parser("pull", help="bring a finished stage back")
     pull_command.add_argument("feature_id", nargs="?")
     pull_command.add_argument("--nightly", action="store_true",
@@ -805,6 +824,26 @@ def command_line() -> argparse.ArgumentParser:
     check.add_argument("feature_id")
     check.add_argument("--script", action="append", dest="scripts", metavar="NAME",
                        help="run only this package.json script (repeatable); default: every test:e2e:shots-* script")
+    wave = commands.add_parser("wave", help="the owner's two approvals of a wave (phase 7)").add_subparsers(
+        dest="wave_command", required=True)
+    start = wave.add_parser("approve-start", help="approve a wave's start: for the first, bring the intake's drafts "
+                            "into place, record G0, adopt the constitution; name the wave in DLG-001, commit, push "
+                            "after asking, and make sdd/W<n>")
+    start.add_argument("wave", metavar="W<n>")
+    start.add_argument("-m", "--message", required=True, help="your words for the approval, kept in the commit and the audit trail")
+    start.add_argument("--intake", metavar="I-<id>", help="the intake to bring in, when more than one waits or it is "
+                       "already on this laptop")
+    landing = wave.add_parser("land", help="approve a wave's end: bring back sdd/W<n>, run the pictures check, show "
+                              "the end pack, merge into the base and push after asking, and write the next start pack")
+    landing.add_argument("wave", metavar="W<n>")
+    landing.add_argument("-m", "--message", required=True, help="your words for the approval, kept in the merge "
+                         "commit and the audit trail")
+    rejecting = wave.add_parser("reject", help="answer a wave's end with what to change: each named feature gets a "
+                                "revise feature in the same wave, and the wave stays open until each is merged")
+    rejecting.add_argument("wave", metavar="W<n>")
+    rejecting.add_argument("features", nargs="+", metavar="F-NNN", help="the merged features to revise")
+    rejecting.add_argument("-m", "--message", required=True, help="what to change, in your words: the revise "
+                           "features' description, kept in the commit and the audit trail")
     image = commands.add_parser("image", help="the job image").add_subparsers(dest="image_command", required=True)
     build = image.add_parser("build", help="build the image in Cloud Build, set its digest in owner.tfvars and "
                                            "run terraform plan; you apply")

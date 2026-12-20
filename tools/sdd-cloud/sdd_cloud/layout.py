@@ -48,6 +48,22 @@ def requeue_request_key(feature_id: str, run_id: str) -> str:
     return f"{run_folder(feature_id, run_id)}/requeue.requested.json"
 
 
+def wave_pull_request_key(wave: str) -> str:
+    """Phase 7, T166: the wave's pull request, once the coordinator has opened it: its number and address."""
+    return f"{wave_folder(wave)}/pull-request.json"
+
+
+def wave_end_pack_key(wave: str) -> str:
+    """Phase 7, T162: the wave's end pack, written when R-W<n> starts; the wave's pull request carries it."""
+    return f"{wave_folder(wave)}/end-pack.md"
+
+
+def resolve_record_key(feature_id: str, run_id: str) -> str:
+    """Phase 7, T161: written once, before `run_id` is queued as a resolve-merge run: its attempt (G04), the
+    run whose stage the conflict stopped, the conflicting files, and the stage to run once resolved."""
+    return f"{run_folder(feature_id, run_id)}/resolve-merge.json"
+
+
 def retry_record_key(feature_id: str, run_id: str) -> str:
     """Written once by the coordinator when `run_id` is a retry: the run it retries and the step,
     so failed attempts at a step can be counted back along the retries (phase 6, FR-73, G04)."""
@@ -105,6 +121,18 @@ def draft_request_key(feature_id: str, run_id: str, gate: str) -> str:
     return f"{drafts_prefix(feature_id)}{run_id}-{gate}.requested.json"
 
 
+def suite_wait_key(feature_id: str, run_id: str, gate: str) -> str:
+    """Phase 7, T157: the gate suite a pr decision waits for, written when the coordinator queues it.
+    It sits beside the draft, not with the decisions: `pull` copies every decision object into the
+    owner's decision log."""
+    return f"{drafts_prefix(feature_id)}{run_id}-{gate}.suite.json"
+
+
+def decide_request_key(feature_id: str, run_id: str, gate: str) -> str:
+    """Written once when the dispatcher queues that decision again, after the suite ends."""
+    return f"{drafts_prefix(feature_id)}{run_id}-{gate}.decide-requested.json"
+
+
 def decisions_prefix(feature_id: str) -> str:
     """The coordinator job's delegated decisions for one feature (spec FR-50)."""
     return f"features/{feature_id}/decisions/"
@@ -118,6 +146,17 @@ def decision_key(feature_id: str, run_id: str, gate: str) -> str:
 def decision_audit_key(feature_id: str, run_id: str, gate: str) -> str:
     """The driver's audit events from that approval, which `pull` keeps in `.sdd/audit.d/`."""
     return f"{decisions_prefix(feature_id)}{run_id}-{gate}.audit.jsonl"
+
+
+def rejection_key(feature_id: str, run_id: str, gate: str) -> str:
+    """Phase 7, T158: the log entry for a gate the coordinator rejected under wave approvals. Their
+    number at one gate is its failed attempts (G04)."""
+    return f"{decisions_prefix(feature_id)}{run_id}-{gate}-rejected.md"
+
+
+def held_key(feature_id: str, run_id: str, gate: str) -> str:
+    """Phase 7, T158: the log entry for a feature the coordinator held at a gate under wave approvals."""
+    return f"{decisions_prefix(feature_id)}{run_id}-{gate}-held.md"
 
 
 def hold_key(feature_id: str) -> str:
@@ -142,6 +181,24 @@ def gate_suite_task_folder(suite_id: str, index: int) -> str:
 
 def feature_branch(feature_id: str) -> str:
     return f"sdd/{feature_id}"
+
+
+# Phase 7, FR-83, D24: a wave's own base, kept as the repository's base is (waves.py).
+def wave_folder(wave: str) -> str:
+    return f"waves/{wave}"
+
+
+def wave_latest_key(wave: str) -> str:
+    """Names the wave's newest commit, its bundle and its driver state; written last."""
+    return f"{wave_folder(wave)}/latest.json"
+
+
+def wave_bundle_key(wave: str, commit: str) -> str:
+    return f"{wave_folder(wave)}/base/{commit}.bundle"
+
+
+def wave_state_key(wave: str, commit: str) -> str:
+    return f"{wave_folder(wave)}/state/{commit}.tar.gz"
 
 
 def local_lease_copy(root: Path, feature_id: str) -> Path:

@@ -40,7 +40,7 @@ describe("TS-03 the access probe runs every commitment read door (FR-027)", () =
   it("nfr_rf_01 no commitment read door gives a hidden commitment's id or title to any test user", async () => {
     const base = JSON.parse(readFileSync(await system.writeRecordDoorPlan(), "utf8")) as RecordDoorPlan;
     const users: RecordDoorPlan["users"] = [];
-    for (const [user, targets] of hiddenTargets()) users.push({ user, token: await system.tokenFor(user), targets });
+    for (const [user, targets] of hiddenTargets()) users.push({ user, token: await system.tokenFor(user), powerAppToken: await system.powerAppTokenFor(user), targets });
     expect(users.length).toBeGreaterThan(2);
     // A run that never asks a door fails closed, so the system's own hidden interaction is asked of one user as well
     // (the interaction doors of F-016 are asked only about an interaction).

@@ -1,0 +1,267 @@
+openapi: 3.1.0
+info:
+  title: Dynamics 365 Web API slice copied by CON-19 and the Dynamics 365 mock
+  version: 1.0.0
+  description: >-
+    The part of the documented Dataverse Web API (OData v4.0, /api/data/v9.2) of a Dynamics 365 Customer Engagement
+    application that CON-19 uses: read accounts and contacts as the signed-in user. Nothing else is copied: no create,
+    change, delete, batch, $expand, $apply, FetchXML or other entity set (FR-001). The connector (connectors/dynamics-365)
+    and the mock (mocks/dynamics-365) both read this one file (SIM-CON-03, SIM-MCK-01). Vendor facts marked [Confirm]
+    are checked by a person against Microsoft's documentation before the first sandbox run (DEC-F039-12). The mock
+    copies the addresses, field names, paging and error format (SIM-M365-01). Every property carries x-data-class.
+    Proposal for G3 (F-039).
+  x-srih-copies: "Dataverse Web API v9.2 for Dynamics 365 Customer Engagement apps [Confirm the version at the first sandbox run]"
+servers:
+  - url: https://127.0.0.1:{port}
+    description: Simulated, the Dynamics 365 mock (loopback only)
+    variables:
+      port: { default: "3464" }
+  - url: https://{environment}.crm6.dynamics.com
+    description: Sandbox, a person only; region host for Australia [Confirm]
+    variables:
+      environment: { default: "srih-evo-sim" }
+security:
+  - delegatedUser: []
+paths:
+  /api/data/v9.2/accounts:
+    get:
+      operationId: listAccounts
+      summary: One page of the accounts the signed-in user may read.
+      parameters:
+        - $ref: "#/components/parameters/AccountSelect"
+        - $ref: "#/components/parameters/Top"
+        - $ref: "#/components/parameters/SkipToken"
+        - $ref: "#/components/parameters/Prefer"
+        - $ref: "#/components/parameters/ClientRequestId"
+        - $ref: "#/components/parameters/ODataVersion"
+      responses:
+        "200":
+          description: A page. More pages are given by @odata.nextLink (IA-13); the connector follows it only on the same origin.
+          headers:
+            Preference-Applied: { schema: { type: string, maxLength: 64 }, x-data-class: general }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountPage" }
+        "400": { $ref: "#/components/responses/ODataError" }
+        "401": { $ref: "#/components/responses/ODataError" }
+        "403": { $ref: "#/components/responses/ODataError" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ODataError" }
+        "502": { $ref: "#/components/responses/ODataError" }
+        "503": { $ref: "#/components/responses/ODataError" }
+        "504": { $ref: "#/components/responses/ODataError" }
+  /api/data/v9.2/accounts({accountid}):
+    get:
+      operationId: readAccount
+      summary: One account. A record the user may not read is 404, the same as a missing one (DYN-02).
+      parameters:
+        - name: accountid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          x-data-class: general
+        - $ref: "#/components/parameters/AccountSelect"
+        - $ref: "#/components/parameters/ClientRequestId"
+        - $ref: "#/components/parameters/ODataVersion"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Account" }
+          description: The account with the selected columns only.
+        "400": { $ref: "#/components/responses/ODataError" }
+        "401": { $ref: "#/components/responses/ODataError" }
+        "403": { $ref: "#/components/responses/ODataError" }
+        "404": { $ref: "#/components/responses/ODataError" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ODataError" }
+        "502": { $ref: "#/components/responses/ODataError" }
+        "503": { $ref: "#/components/responses/ODataError" }
+        "504": { $ref: "#/components/responses/ODataError" }
+  /api/data/v9.2/contacts:
+    get:
+      operationId: listContacts
+      summary: One page of the contacts the signed-in user may read (work details only).
+      parameters:
+        - $ref: "#/components/parameters/ContactSelect"
+        - $ref: "#/components/parameters/Top"
+        - $ref: "#/components/parameters/SkipToken"
+        - $ref: "#/components/parameters/Prefer"
+        - $ref: "#/components/parameters/ClientRequestId"
+        - $ref: "#/components/parameters/ODataVersion"
+      responses:
+        "200":
+          description: A page.
+          headers:
+            Preference-Applied: { schema: { type: string, maxLength: 64 }, x-data-class: general }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ContactPage" }
+        "400": { $ref: "#/components/responses/ODataError" }
+        "401": { $ref: "#/components/responses/ODataError" }
+        "403": { $ref: "#/components/responses/ODataError" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ODataError" }
+        "502": { $ref: "#/components/responses/ODataError" }
+        "503": { $ref: "#/components/responses/ODataError" }
+        "504": { $ref: "#/components/responses/ODataError" }
+  /api/data/v9.2/contacts({contactid}):
+    get:
+      operationId: readContact
+      summary: One contact. Hidden and missing are both 404.
+      parameters:
+        - name: contactid
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+          x-data-class: general
+        - $ref: "#/components/parameters/ContactSelect"
+        - $ref: "#/components/parameters/ClientRequestId"
+        - $ref: "#/components/parameters/ODataVersion"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Contact" }
+          description: The contact with the selected columns only.
+        "400": { $ref: "#/components/responses/ODataError" }
+        "401": { $ref: "#/components/responses/ODataError" }
+        "403": { $ref: "#/components/responses/ODataError" }
+        "404": { $ref: "#/components/responses/ODataError" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "500": { $ref: "#/components/responses/ODataError" }
+        "502": { $ref: "#/components/responses/ODataError" }
+        "503": { $ref: "#/components/responses/ODataError" }
+        "504": { $ref: "#/components/responses/ODataError" }
+components:
+  securitySchemes:
+    delegatedUser:
+      type: http
+      scheme: bearer
+      description: >-
+        The signed-in user's delegated token for the Dynamics 365 environment (SIM 5.13; FR-001). Never an application
+        token: the mock refuses one (DYN-01). In simulated mode the identity mock's user token. The on-behalf-of exchange
+        for sandbox is F-004's open item OI-F017-03. Never logged.
+  parameters:
+    AccountSelect:
+      name: $select
+      in: query
+      required: true
+      description: Exactly the mapped columns (data-model §3.1). Any other column is 400 (DYN-03).
+      schema: { type: string, const: "accountid,name,websiteurl,address1_city" }
+      x-data-class: general
+    ContactSelect:
+      name: $select
+      in: query
+      required: true
+      schema: { type: string, const: "contactid,fullname,jobtitle,emailaddress1,telephone1,_parentcustomerid_value" }
+      x-data-class: general
+    Top:
+      name: $top
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 5000 }
+      x-data-class: general
+    SkipToken:
+      name: $skiptoken
+      in: query
+      required: false
+      description: Only as returned inside @odata.nextLink; opaque.
+      schema: { type: string, minLength: 1, maxLength: 2048 }
+      x-data-class: general
+    Prefer:
+      name: Prefer
+      in: header
+      required: false
+      description: "odata.maxpagesize=n, 1 to 100 in the mock (connector default 50) [Confirm the service maximum, 5000]."
+      schema: { type: string, pattern: "^odata\\.maxpagesize=[0-9]{1,4}$", maxLength: 24 }
+      x-data-class: general
+    ClientRequestId:
+      name: x-ms-client-request-id
+      in: header
+      required: true
+      description: The hub's request identifier (FR-014, IA-15); the mock writes it to its request log (DYN-06).
+      schema: { type: string, format: uuid }
+      x-data-class: general
+    ODataVersion:
+      name: OData-Version
+      in: header
+      required: true
+      schema: { type: string, const: "4.0" }
+      x-data-class: general
+  responses:
+    ODataError:
+      description: The OData error body. The connector maps the status (connector specification CON-19 §7); it never passes the message on.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ODataError" }
+    Throttled:
+      description: Service protection limit [Confirm error code 0x80072322 family]. Retry-After in seconds (SIM-M365-02).
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 300 }
+          x-data-class: general
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ODataError" }
+  schemas:
+    Account:
+      type: object
+      additionalProperties: false
+      required: [accountid, name]
+      properties:
+        "@odata.etag": { type: string, maxLength: 64, x-data-class: general }
+        accountid: { type: string, format: uuid, x-data-class: general }
+        name: { type: string, minLength: 1, maxLength: 160, x-data-class: public }
+        websiteurl: { type: [string, "null"], maxLength: 200, x-data-class: public }
+        address1_city: { type: [string, "null"], maxLength: 80, x-data-class: general }
+    Contact:
+      type: object
+      additionalProperties: false
+      required: [contactid, fullname]
+      properties:
+        "@odata.etag": { type: string, maxLength: 64, x-data-class: general }
+        contactid: { type: string, format: uuid, x-data-class: general }
+        fullname: { type: string, minLength: 1, maxLength: 160, x-data-class: general-personal }
+        jobtitle: { type: [string, "null"], maxLength: 100, x-data-class: general-personal }
+        emailaddress1: { type: [string, "null"], format: email, maxLength: 100, x-data-class: general-personal }
+        telephone1: { type: [string, "null"], maxLength: 50, x-data-class: general-personal }
+        _parentcustomerid_value: { type: [string, "null"], format: uuid, x-data-class: general }
+    AccountPage:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        "@odata.context": { type: string, maxLength: 512, x-data-class: general }
+        "@odata.nextLink": { type: string, format: uri, maxLength: 4096, x-data-class: general }
+        value:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Account" }
+          x-data-class: general
+    ContactPage:
+      type: object
+      additionalProperties: false
+      required: [value]
+      properties:
+        "@odata.context": { type: string, maxLength: 512, x-data-class: general }
+        "@odata.nextLink": { type: string, format: uri, maxLength: 4096, x-data-class: general }
+        value:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Contact" }
+          x-data-class: general
+    ODataError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code: { type: string, maxLength: 32, x-data-class: general }
+            message: { type: string, maxLength: 1024, x-data-class: general }
+          x-data-class: general

@@ -32,23 +32,25 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # tools/sdd-cloud, for sdd_cloud
 
-from sdd_cloud.actions import driver_arguments                                     # noqa: E402
+from sdd_cloud.actions import DESIGN_CHECK, RESOLVE_MERGE, WAVE_MERGE, driver_arguments  # noqa: E402
 from sdd_cloud.backends import open_runner, open_store                             # noqa: E402
 from sdd_cloud.backends.base import AlreadyExists, NotFound                         # noqa: E402
 from sdd_cloud.claude_settings import (RepositorySettingsIgnored, check_repository_settings_apply,  # noqa: E402
                                        trust_repository)
 from sdd_cloud.config import DEFAULT_SLOTS                                         # noqa: E402
-from sdd_cloud.coordinate import write_draft                                       # noqa: E402
+from sdd_cloud.coordinate import draft_to_decide, write_draft                      # noqa: E402
 from sdd_cloud.credentials import keep_only, mode_in                               # noqa: E402
-from sdd_cloud.delegated import decide_in_cloud, use_owner_calendar               # noqa: E402
+from sdd_cloud.delegated import decide_in_cloud, hold_feature, use_owner_calendar  # noqa: E402
 from sdd_cloud.dispatch import dispatch                                            # noqa: E402
 from sdd_cloud.events import publish                                               # noqa: E402
 from sdd_cloud.gate_suite import run_task                                         # noqa: E402
-from sdd_cloud.gitops import commit_wip, create_bundle, run_git, tree_hash         # noqa: E402
+from sdd_cloud.design_check import check_design, queue_if_due                    # noqa: E402
+from sdd_cloud.github_push import PushRefused, push_wave                         # noqa: E402
+from sdd_cloud.gitops import GitError, commit_wip, create_bundle, run_git, tree_hash  # noqa: E402
 from sdd_cloud.intake import draft_from_intent, restore_for_intake                # noqa: E402
 from sdd_cloud.layout import (attempt_folder, dispatch_settings_key, feature_branch, input_folder,  # noqa: E402
                               quarantine_folder, result_key)
-from sdd_cloud.lease import move_lease, read_lease                                 # noqa: E402
+from sdd_cloud.lease import LeaseError, move_lease, read_lease, release_lease      # noqa: E402
 from sdd_cloud.manifest import download_with_manifest, sha256_file, upload_with_manifest  # noqa: E402
 from sdd_cloud.nightly import run_nightly                                         # noqa: E402
 from sdd_cloud.merge_refs import (Conflict, add_conflict_to_feedback, files_with_markers,  # noqa: E402
@@ -63,6 +65,10 @@ from sdd_cloud.retries import requeue                                           
 from sdd_cloud.starter import start_pass                                          # noqa: E402
 from sdd_cloud.state_archive import TO_JOB, TO_LAPTOP, FeatureState, pack_state, unpack_state  # noqa: E402
 from sdd_cloud.stop_watch import PersonNeeded, StopWatch                          # noqa: E402
+from sdd_cloud.wave_catch_up import (CatchUpStopped, after_stage, bring_newest_wave, catch_up,  # noqa: E402
+                                     claude_resolver, hold_after_catch_up, is_wave_run, queue_resolve_merge,
+                                     queue_resumed_stage, read_resolve_record, stop_reason)
+from sdd_cloud.wave_merge import WaveMergeStopped, merge_into_wave                # noqa: E402
 
 # Where the image keeps its pinned copy of the SDD package (spec FR-02).
 DEFAULT_PACKAGE_DIR = "/opt/sdd-cloud/sdd-package"
@@ -99,8 +105,9 @@ def main() -> int:
     """The job kind comes from SDD_JOB_KIND: `step` (the default) runs one stage, `dispatch` starts
     queued runs, `nightly` runs the nightly suite on the newest base (plan section 12), `coordinate`
     drafts a gate decision, `gate-suite` runs one task's part of a feature's gate suite (FR-59),
-    `start` starts what is ready while `auto_start` is on (phase 6, FR-71), and `requeue` checks a
-    retry while `retry` is on (phase 6, FR-73)."""
+    `start` starts what is ready while `auto_start` is on (phase 6, FR-71), `requeue` checks a
+    retry while `retry` is on (phase 6, FR-73), and `push` copies a wave's branch to GitHub after a
+    wave merge (phase 7, FR-89)."""
     # Each line reaches Cloud Logging when it is printed. Python otherwise holds a job's output back
     # until the process ends, because it is not a terminal (T036: F-021's implement showed nothing).
     sys.stdout.reconfigure(line_buffering=True)
@@ -118,6 +125,8 @@ def main() -> int:
         return start_job()
     if kind == "requeue":
         return requeue_job()
+    if kind == "push":
+        return push_job()
     return step_job()
 
 
@@ -129,6 +138,22 @@ def start_job() -> int:
     use_owner_calendar()   # DLG-001 expires on a day in the owner's calendar, as for a delegated decision
     report = start_pass(open_job_store(), work, os.environ.get("CLOUD_RUN_EXECUTION", "local"))
     print(f"sdd-cloud start:\n{report.text()}")
+    return 0
+
+
+def push_job() -> int:
+    """Phase 7, T164: the coordinator's `push` kind, which the dispatcher starts after a wave merge. Only
+    the coordinator job has the GitHub App's key (T165). A refused push is a result: `status` shows its
+    reason, the wave goes on in the bucket, and the job exits 0."""
+    wave, work = os.environ["SDD_WAVE"], Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
+    store = open_job_store()
+    try:
+        said = push_wave(store, work, wave, dict(os.environ), int(time.time()))
+    except (PushRefused, GitError, OSError, KeyError, ValueError) as error:   # OSError: the network, as urllib raises it
+        publish(store, "push-refused", os.environ.get("SDD_FEATURE", wave), os.environ.get("SDD_RUN_ID"),
+                os.environ.get("CLOUD_RUN_EXECUTION", "local"), {"wave": wave, "reason": str(error)})
+        said = f"{wave}: not pushed: {error}"
+    print(f"sdd-cloud push: {said}")
     return 0
 
 
@@ -155,13 +180,23 @@ def gate_suite_job() -> int:
 def coordinate_job() -> int:
     """The `sdd-coordinate` job, which the dispatcher starts for a gate waiting in the cloud (spec
     FR-49). It writes a draft; in delegated mode it may then approve the gate (delegated.py, FR-50).
+    With SDD_DECIDE=1 (phase 7, T157) it decides on the draft already written, once the gate suite
+    the decision waited for has ended.
     A fault of the job itself exits 1, for Cloud Run's one retry; that retry keeps any draft the
     first attempt wrote, and leaves the decision to the owner."""
     run_id, feature_id, gate = os.environ["SDD_RUN_ID"], os.environ["SDD_FEATURE"], os.environ["SDD_GATE"]
     work = Path(os.environ.get("SDD_CLOUD_WORK", "/work"))
     execution = os.environ.get("CLOUD_RUN_EXECUTION", "local")
     store = open_job_store()
-    drafted = write_draft(store, feature_id, run_id, gate, work, dict(os.environ), execution)
+    if os.environ.get("SDD_DECIDE") == "1":   # phase 7, T157: the gate suite it waited for has ended
+        drafted = draft_to_decide(store, feature_id, run_id, gate, work)
+    else:
+        def design_check_first(repo: Path, inputs: dict) -> str | None:   # phase 7, T167
+            try:
+                return queue_if_due(store, repo, inputs, gate, driver_path(repo, inputs), execution)
+            except LeaseError as error:   # the owner pulled the feature meanwhile: nothing more to do
+                return f"{feature_id}: no design check queued: {error}"
+        drafted = write_draft(store, feature_id, run_id, gate, work, dict(os.environ), execution, first=design_check_first)
     print(f"sdd-cloud coordinate: {drafted.line}")
     if drafted.repo is not None:   # a draft written now; delegated mode may act on it (spec FR-50)
         driver = driver_path(drafted.repo, drafted.inputs)
@@ -232,8 +267,17 @@ def step_job() -> int:
             hold_finished_run(store, lease, feature_id, run_id)
             return 0
         inputs = download_with_manifest(store, input_folder(feature_id, run_id), work / "inputs")
+        if inputs["action"] == WAVE_MERGE:   # phase 7, FR-88: no driver stage; the feature goes into its wave
+            return wave_merge_run(store, lease, inputs, work, execution, attempt)
+        if inputs["action"] == RESOLVE_MERGE:   # phase 7, D26: no driver stage; a conflict with the wave
+            return resolve_merge_run(store, lease, inputs, work, execution, attempt)
+        if inputs["action"] == DESIGN_CHECK:   # phase 7, FR-98: no driver stage; the pictures against the screens
+            return design_check_run(store, lease, inputs, work, execution, attempt)
         intake = inputs["action"] == "intake"   # phase 6, FR-65: drafts from an intent, no driver stage
+        wave_run = not intake and is_wave_run(inputs)
         repo = (restore_for_intake if intake else restore)(inputs, work / "inputs", work / "repo")
+        if wave_run:   # phase 7, D26: the stage starts from the wave's newest base
+            bring_newest_wave(store, repo, inputs, work)
         env = job_environment(repo, inputs, execution)
         deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
         apply_repository_settings(repo, env)
@@ -249,6 +293,8 @@ def step_job() -> int:
         finally:   # however the stage ends, the rest of its log and a last record go out first
             watch.stop()
         finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, retry_used)
+        if wave_run:
+            catch_up_followed(store, repo, inputs, outcome, execution)
     except InfrastructureError as error:
         print(f"sdd-cloud job: infrastructure-error: {error}", file=sys.stderr)
         publish_quietly(store, "infrastructure-error", feature_id, run_id, execution, {"error": str(error)})
@@ -260,6 +306,63 @@ def step_job() -> int:
             return Outcome("infrastructure-error").exit_code()
         return hand_back_after_crash(store, feature_id, run_id, execution, attempt, repo, watch, error, trace)
     return outcome.exit_code()   # step 15: 0 for every classified result (FR-30)
+
+
+def wave_merge_run(store, lease, inputs: dict, work: Path, execution: str, attempt: int) -> int:
+    """Phase 7, T160: the wave merge (wave_merge.py) for a feature the coordinator approved at its pr
+    gate. Merged, the feature's lease is let go: the wave's base in the bucket holds it now. Stopped,
+    the feature goes back as it was sent and is held, with the reason and the next command; the rest
+    of the wave goes on (FR-92)."""
+    feature_id, run_id = inputs["feature"], inputs["run_id"]
+    environ = keep_only(dict(os.environ), mode_in(os.environ))   # one credential: `sdd advance` may finish the feature
+    publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
+    at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    try:
+        report = merge_into_wave(store, inputs, work / "inputs", work, environ, at,
+                                 driver_for=lambda repo: driver_path(repo, inputs))
+    except WaveMergeStopped as stopped:
+        detail = f"wave-merge stopped: {stopped}"
+        give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "failed", detail, f"{detail}\n")
+        held = hold_feature(store, feature_id, run_id, "wave-merge", detail, execution, where="its wave merge",
+                            next_command=f"sdd-cloud pull {feature_id}, then merge it into {inputs['base_branch']} yourself")
+        print(f"sdd-cloud job: {held}")
+        return 0
+    report = redact_text(report, credential_values(environ))
+    try:
+        store.create(result_key(feature_id, run_id), json.dumps({
+            "attempt": attempt, "execution": execution, "result": "merged", "report": report}).encode())
+    except AlreadyExists:   # an earlier attempt's result stands (FR-32)
+        pass
+    release_lease(store, move_lease(store, lease, "held", execution=execution, attempt=attempt))
+    publish(store, "wave-merged", feature_id, run_id, execution, {"wave": inputs["base_branch"], "report": report})
+    print(f"sdd-cloud job: {report}")
+    return 0
+
+
+def give_back_as_sent(store, lease, feature_id: str, run_id: str, execution: str, attempt: int, result: str,
+                      detail: str, log_text: str, checkpoint: str | None = None) -> None:
+    """Keep nothing from the run: write its log and a result that says the feature goes back as it
+    was sent, and leave the lease `held`, so `pull` gives the feature back with its branch as sent."""
+    credentials = credential_values(dict(os.environ))
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        files = {"log.txt": folder / "log.txt", "audit.jsonl": folder / "audit.jsonl"}
+        files["log.txt"].write_text(log_text)
+        files["audit.jsonl"].write_bytes(b"")
+        redact_file(files["log.txt"], credentials)
+        outputs = attempt_folder(feature_id, run_id, attempt)
+        upload_with_manifest(store, outputs, files, redact_fields({
+            "run_id": run_id, "feature": feature_id, "execution": execution, "attempt": attempt,
+            "result": result, "detail": detail, "result_text": f"{result}: {detail}",
+            "as_sent": True, "checkpoint": checkpoint,
+            "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        }, credentials))
+    try:
+        store.create(result_key(feature_id, run_id), json.dumps({
+            "attempt": attempt, "execution": execution, "result": result, "outputs": outputs, "as_sent": True}).encode())
+    except AlreadyExists:   # an earlier attempt's result stands (FR-32)
+        pass
+    move_lease(store, lease, "held", execution=execution, attempt=attempt)
 
 
 def hand_back_after_crash(store, feature_id: str, run_id: str, execution: str, attempt: int,
@@ -277,31 +380,12 @@ def hand_back_after_crash(store, feature_id: str, run_id: str, execution: str, a
         lease = read_lease(store, feature_id)
         if lease is not None and lease.data["state"] == "held":   # the result was written before the fault
             return 0
-        credentials = credential_values(dict(os.environ))
         if watch is not None:   # F-034 crashed after its whole stage had run: keep a copy of the work
             watch.safely("write a last checkpoint", watch.write_checkpoint)
-        with tempfile.TemporaryDirectory() as folder:
-            folder = Path(folder)
-            files = {"log.txt": folder / "log.txt", "audit.jsonl": folder / "audit.jsonl"}
-            copy_or_empty(stage_log(repo, feature_id) if repo else folder / "no-log", files["log.txt"])
-            with files["log.txt"].open("a") as log:
-                log.write(f"\n==== {crash} ====\n{trace}")
-            files["audit.jsonl"].write_bytes(b"")
-            redact_file(files["log.txt"], credentials)
-            outputs = attempt_folder(feature_id, run_id, attempt)
-            upload_with_manifest(store, outputs, files, redact_fields({
-                "run_id": run_id, "feature": feature_id, "execution": execution, "attempt": attempt,
-                "result": "infrastructure-error", "detail": crash, "result_text": f"infrastructure-error: {crash}",
-                "as_sent": True, "checkpoint": watch.checkpoint if watch else None,
-                "finished_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-            }, credentials))
-        try:
-            store.create(result_key(feature_id, run_id), json.dumps({
-                "attempt": attempt, "execution": execution, "result": "infrastructure-error",
-                "outputs": outputs, "as_sent": True}).encode())
-        except AlreadyExists:   # an earlier attempt's result stands (FR-32)
-            pass
-        move_lease(store, lease, "held", execution=execution, attempt=attempt)
+        log = stage_log(repo, feature_id) if repo else None
+        log_text = (log.read_text(errors="replace") if log and log.exists() else "") + f"\n==== {crash} ====\n{trace}"
+        give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "infrastructure-error", crash,
+                          log_text, checkpoint=watch.checkpoint if watch else None)
     except Exception as second:
         print(f"sdd-cloud job: could not give the feature back after the crash: {second}", file=sys.stderr)
         return 1
@@ -436,6 +520,10 @@ def merge_run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, do
     run the action, retry a failed step once if time allows, and classify. Returns the outcome and
     whether the stage retry was used."""
     notes_before = stop_notes_now(repo, inputs)
+    if is_wave_run(inputs):   # phase 7, D26: the wave's newest base first; a conflict runs no stage
+        caught = catch_up_first(repo, inputs, env, downloads)
+        if caught:
+            return caught, False
     conflict = merge_refs_first(repo, inputs)
     if conflict and inputs.get("merge_on_conflict", "stop") == "stop":
         put_back_as_it_arrived(repo, inputs, downloads)
@@ -452,6 +540,102 @@ def merge_run_and_classify(repo: Path, inputs: dict, env: dict, driver: Path, do
     if conflict:
         outcome = finish_builder_merge(repo, inputs, downloads, conflict, outcome)
     return outcome, retry_used
+
+
+def catch_up_first(repo: Path, inputs: dict, env: dict, downloads: Path) -> Outcome | None:
+    """Phase 7, T161 (D26): merge the wave's newest base into the feature branch before the stage. A
+    conflict, or a merge step that stopped, runs no stage and keeps nothing; once the result is written,
+    catch_up_followed queues a resolve-merge run for a conflict and holds the feature for a stop."""
+    try:
+        conflict = catch_up(repo, inputs, env)
+    except CatchUpStopped as stopped:
+        put_back_as_it_arrived(repo, inputs, downloads)
+        return Outcome("failed", stop_reason(inputs["base_branch"], stopped))
+    if conflict is None:
+        return None
+    put_back_as_it_arrived(repo, inputs, downloads)
+    return Outcome("merge-conflict", conflict.ref, conflicting_files=conflict.files)
+
+
+def catch_up_followed(store, repo: Path, inputs: dict, outcome: Outcome, execution: str) -> None:
+    """Phase 7, T161, T162: after a wave stage's result, what follows it in the cloud: the wave merge for a
+    finished run, a resolve-merge run for a conflict with the wave, a hold for a stopped catch-up
+    (wave_catch_up.after_stage). If the owner pulled the feature meanwhile, nothing is queued: the
+    result stands for `pull`."""
+    try:
+        said = after_stage(store, repo, inputs, outcome, execution)
+    except (LeaseError, WaveMergeStopped) as error:
+        said = f"nothing queued after the result: {error}"
+    if said:
+        print(f"sdd-cloud job: {said}")
+
+
+def resolve_merge_run(store, lease, inputs: dict, work: Path, execution: str, attempt: int) -> int:
+    """Phase 7, T161: a resolve-merge run (wave_catch_up.py). Claude Code resolves the conflicts with the
+    wave's newest base. The job keeps the merge only if no marker is left and no other file changed,
+    then queues the stage the conflict stopped. Otherwise the feature goes back as it was sent, and the
+    next attempt is queued, or the feature is held after G04's third."""
+    feature_id, run_id, base = inputs["feature"], inputs["run_id"], inputs["base_branch"]
+    downloads = work / "inputs"
+    repo = restore(inputs, downloads, work / "repo")
+    env = job_environment(repo, inputs, execution)
+    deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
+    apply_repository_settings(repo, env)
+    print(f"sdd-cloud job: {feature_id} run {run_id}, attempt {attempt}: resolve-merge with {base}")
+    publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
+    record = read_resolve_record(store, inputs)
+    bring_newest_wave(store, repo, inputs, work)
+    log = stage_log(repo, feature_id)
+    resolver = claude_resolver(inputs, env, log)
+    try:
+        conflict = catch_up(repo, inputs, env, resolver)
+    except CatchUpStopped as stopped:
+        put_back_as_it_arrived(repo, inputs, downloads)
+        reason = stop_reason(base, stopped)
+        give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "failed", reason, log_text(log, reason))
+        print(f"sdd-cloud job: {hold_after_catch_up(store, inputs, reason, execution)}")
+        return 0
+    try:
+        if conflict:
+            put_back_as_it_arrived(repo, inputs, downloads)
+            detail = f"{base}: {resolver.refused or 'conflict markers left in ' + ', '.join(conflict.files)}"
+            give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "merge-conflict", detail,
+                              log_text(log, detail))
+            said = queue_resolve_merge(store, repo, inputs, list(conflict.files), record["resume"],
+                                       record["attempt"] + 1, execution)
+        else:
+            give_back_as_sent(store, lease, feature_id, run_id, execution, attempt, "resolved", f"{base} merged",
+                              log_text(log, f"{base} merged into {feature_branch(feature_id)}"))
+            said = queue_resumed_stage(store, repo, inputs, record)
+            publish(store, "merge-resolved", feature_id, run_id, execution, {"wave": base, "files": record["files"]})
+    except LeaseError as error:   # the owner pulled the feature meanwhile: the result stands for `pull`
+        said = f"nothing queued after the resolve-merge run: {error}"
+    print(f"sdd-cloud job: {said}")
+    return 0
+
+
+def design_check_run(store, lease, inputs: dict, work: Path, execution: str, attempt: int) -> int:
+    """Phase 7, T167: a design-check run (design_check.py). It writes design-check.md beside the pr gate's
+    review pack and changes no file of the feature. It ends where it started, at the pr gate, with the
+    outputs a stage leaves, so the coordinator's draft follows it."""
+    feature_id, run_id = inputs["feature"], inputs["run_id"]
+    repo = restore(inputs, work / "inputs", work / "repo")
+    env = job_environment(repo, inputs, execution)
+    deny_laptop_only_scripts(inputs["settings"]["laptop_only"])
+    apply_repository_settings(repo, env)
+    driver = driver_path(repo, inputs)
+    print(f"sdd-cloud job: {feature_id} run {run_id}, attempt {attempt}: design-check")
+    publish(store, "started", feature_id, run_id, execution, {"stage": inputs["stage"], "attempt": attempt})
+    at = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+    print(f"sdd-cloud job: {check_design(repo, inputs, env, stage_log(repo, feature_id), execution, at)}")
+    outcome = classify(stage_status(repo, env, driver, feature_id), "", [])   # the driver still says awaiting pr
+    finish(store, lease, repo, inputs, env, driver, execution, attempt, outcome, False)
+    return outcome.exit_code()
+
+
+def log_text(log: Path, last_line: str) -> str:
+    """The run's log so far (Claude Code's output, if it ran), with the job's own last line."""
+    return (log.read_text(errors="replace") if log.exists() else "") + f"\n==== {last_line} ====\n"
 
 
 def merge_refs_first(repo: Path, inputs: dict) -> Conflict | None:

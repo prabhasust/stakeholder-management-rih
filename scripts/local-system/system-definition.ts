@@ -53,6 +53,7 @@ import { startSimulationEnvironment, type SimulationEnvironment } from "../../mo
 import { loadMockControlContract, loadMockControlExtensionContract } from "../../mocks/shared/contract-loader";
 import { SEEDLESS_BACKENDS, type MockRunManager, type SeedlessBackend } from "../../mocks/shared/run-manager";
 import type { EnvironmentProfile } from "../../services/bff/src/config/environment-profile";
+import { parsePowerAppClientIds } from "../../services/bff/src/auth/caller-application";
 import { startBackend } from "../../services/bff/src/start-backend";
 import { createJobActionDecision, type JobControlServices } from "../../services/bff/src/job-control/relay";
 import { sharedJobTriggers } from "../../mocks/scenario-engine/target-map";
@@ -73,6 +74,14 @@ import {
 import { createSimulatedReportsServices, startSimulatedReportsMock, type ReportsHarness, type StartedReportsMock } from "../simulated-reports-services";
 import { createSimulatedElevationServices } from "../simulated-elevation-services";
 import { MESSAGING_IDENTITY_CLIENT, startSimulatedMessagingMock, type StartedMessagingMock } from "../simulated-messaging-services";
+import {
+  createSimulatedAppActionServices, createSimulatedDynamicsServices, createSimulatedPortalServices, PORTAL_READER_IDENTITY_CLIENT, POWER_APP_CLIENT_ID, startSimulatedAppClientMock,
+  startSimulatedDynamicsMock, startSimulatedPortalMock, type DynamicsHarnessOptions, type PortalHarnessOptions, type PowerAppsHarnessOptions, type SimulatedDynamicsServices,
+  type SimulatedPortalServices, type StartedMock,
+} from "../simulated-power-platform-services";
+import { DEFAULT_DYNAMICS_MOCK_PORT, type DynamicsMock } from "../../mocks/dynamics-365/server";
+import { DEFAULT_PORTAL_MOCK_PORT, type PortalMock } from "../../mocks/power-pages/server";
+import { DEFAULT_APP_CLIENT_MOCK_PORT, type AppClientMock } from "../../mocks/power-apps-client/server";
 import { webhookSettingsFromVariables } from "../../services/bff/src/saas/settings";
 import { createSimulatedSaasServices,type SaasHarnessOptions, type SimulatedSaasServices } from "../simulated-saas-services";
 import type { AccessEventFacts } from "../../services/bff/src/access/security-events";
@@ -121,6 +130,10 @@ export interface PortPlan {
   warehouse: number;
   database: number;
   reportingTool: number;
+  /** F-039: the Dynamics 365 mock (SYS-015, 3464), the portal site mock (SYS-019, 3465) and the app client mock (SYS-024, 3466; DEC-F039-15). */
+  dynamics: number;
+  portalSite: number;
+  appClient: number;
   proxy: number;
   engine: number;
   backend: number;
@@ -207,10 +220,24 @@ export interface SystemContext {
   saasMock?: { mock: SaasProductMock; runId: string; url: string; certificatePem: string };
   /** F-041: the connector and stores the backend and the background service share. */
   saas?: SimulatedSaasServices;
+  /** F-039: the three mocks, their runs and addresses. */
+  dynamicsMock?: StartedMock<DynamicsMock>;
+  portalMock?: StartedMock<PortalMock>;
+  appClientMock?: StartedMock<AppClientMock>;
   /** The environment variables the start was given; F-041 reads its settings from them. */
   env: Record<string, string | undefined>;
   /** F-041 T030 of the tests: what a harness adds to the SaaS services; never set by the command. */
   saasHarness?: SaasHarnessOptions;
+  /** F-039: what a harness adds to CON-19; never set by the command. */
+  dynamicsHarness?: DynamicsHarnessOptions;
+  /** F-039: CON-19 and the user-token source the backend's Dynamics routes use. */
+  dynamics?: SimulatedDynamicsServices;
+  /** F-039: what a harness adds to CON-21; never set by the command. */
+  portalHarness?: PortalHarnessOptions;
+  /** F-039: CON-21, and the job that reads the portal site's submissions with it. */
+  portal?: SimulatedPortalServices;
+  /** F-039: what a harness adds to CON-20; never set by the command. */
+  powerAppsHarness?: PowerAppsHarnessOptions;
   /** F-032 T101 of the tests: the clock the `notification-send` job raises reminders by; never set by the command. */
   reminderClock?: () => Date;
   /** Every access decision the backend sent a security event for, for tests to read. */
@@ -271,11 +298,17 @@ function seedNames(): string[] {
  * F-040: the messaging seed, by `messaging-mock`.
  * F-033 (ADR-F033-07): the notes seed by `onenote-notes` and the workbooks seed by `excel-workbooks`, so no generic
  * `mock-SYS-005` or `mock-SYS-022` part is made.
+ * F-039 (CR-F039-05): the Dynamics 365, portal site and app client seeds by `dynamics-365-mock`, `portal-site-mock` and
+ * `app-client-mock`, so no generic `mock-SYS-015`, `mock-SYS-019` or `mock-SYS-024` part is made.
  * F-032 (ADR-F032-05): the Teams seed by `teams-mock`, so no generic `mock-SYS-003` part is made.
  */
 // F-042: the warehouse seed (sys-016) by `warehouse-mock`; the database (sys-025) and reporting (sys-026) seeds join below.
-// F-032: the Teams seed (sys-003) by the Teams mock.
-const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set(["sys-003", "sys-005", "sys-008", "sys-009", "sys-013", "sys-016", "sys-017", "sys-020", "sys-022", "sys-023", "sys-025", "sys-026"]);
+// F-039's three seeds (sys-015, sys-019, sys-024) come after the base's list.
+// F-032: the Teams seed (sys-003) by the Teams mock, in its place in the base's list.
+const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set([
+  "sys-003", "sys-005", "sys-008", "sys-009", "sys-013", "sys-016", "sys-017", "sys-020", "sys-022", "sys-023", "sys-025", "sys-026",
+  "sys-015", "sys-019", "sys-024",
+]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
 function getStatus(url: string, certificate: Buffer): Promise<number> {
@@ -331,6 +364,8 @@ const identityMock: SystemPart = {
     const secrets = new LocalVaultStandIn({
       [profile.directoryConnector.credentialName]: randomUUID(),
       [MESSAGING_IDENTITY_CLIENT.credentialName]: randomUUID(),
+      // F-039: CON-21 has its own client and credential, made the same way (ADR-F039-02).
+      [PORTAL_READER_IDENTITY_CLIENT.credentialName]: randomUUID(),
       // F-041 (FR-002): the SaaS service key and webhook secret, 32 random bytes each, made at this start only.
       "saas-service-key": randomBytes(32).toString("base64url"),
       "saas-webhook-secret": randomBytes(32).toString("base64url"),
@@ -347,6 +382,9 @@ const identityMock: SystemPart = {
       connectorClientId: profile.directoryConnector.clientId,
       connectorCredentialName: profile.directoryConnector.credentialName,
       messagingClient: MESSAGING_IDENTITY_CLIENT,
+      // F-039: the Power App's user tokens and CON-21's own client (F-004 contract 1.2.0).
+      powerAppClientId: POWER_APP_CLIENT_ID,
+      portalReaderClient: PORTAL_READER_IDENTITY_CLIENT,
     });
     await listenOnLoopback(identity.server, context.ports.identity);
     const url = `https://127.0.0.1:${portOf(identity.server)}`;
@@ -668,6 +706,64 @@ const saasProductMock: SystemPart = {
   },
 };
 
+/** The identity the three F-039 mocks start from. They trust the identity mock's run keys, so they start after it. */
+function powerPlatformInput(context: SystemContext, port: number) {
+  const identity = needed(context.identity, "The identity mock");
+  return {
+    manager: needed(context.manager, "Mock control"),
+    identity,
+    identityUrl: `https://127.0.0.1:${portOf(identity.server)}`,
+    port,
+    simulationNow: simulationNowOf(context),
+  };
+}
+
+/** F-039's Dynamics 365 mock (SYS-015). Making its run loads and checks the seed, so a bad seed stops the start. */
+const dynamicsMock: SystemPart = {
+  name: "dynamics-365-mock",
+  async start(context) {
+    const started = await startSimulatedDynamicsMock(powerPlatformInput(context, context.ports.dynamics));
+    context.dynamicsMock = started;
+    return {
+      name: "dynamics-365-mock", url: started.url, stop: started.close,
+      ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The Dynamics 365 mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-039's portal site mock (SYS-019). */
+const portalSiteMock: SystemPart = {
+  name: "portal-site-mock",
+  async start(context) {
+    const started = await startSimulatedPortalMock(powerPlatformInput(context, context.ports.portalSite));
+    context.portalMock = started;
+    return {
+      name: "portal-site-mock", url: started.url, stop: started.close,
+      ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The portal site mock has no seed loaded."); },
+    };
+  },
+};
+
+/** F-039's app client mock (SYS-024). It calls the backend when asked, so the backend need not be up before it starts. */
+const appClientMock: SystemPart = {
+  name: "app-client-mock",
+  async start(context) {
+    const manager = needed(context.manager, "Mock control");
+    const { simulationNow: _simulationNow, ...input } = powerPlatformInput(context, context.ports.appClient);
+    const started = await startSimulatedAppClientMock({
+      ...input,
+      controlCredential: () => manager.getRun("default")?.credential.credential ?? "",
+      certificate: context.tls.cert,
+      bffUrl: () => needed(context.addresses.backend, "The backend"),
+    });
+    context.appClientMock = started;
+    return {
+      name: "app-client-mock", url: started.url, stop: started.close,
+      ready: async () => { if (!started.mock.hasRun(started.runId)) throw new Error("The app client mock has no seed loaded."); },
+    };
+  },
+};
+
 const directCallProxy: SystemPart = {
   name: "direct-call-proxy",
   async start(context) {
@@ -789,6 +885,15 @@ const backend: SystemPart = {
       database: needed(context.databaseMock, "The database mock"),
       reporting: needed(context.reportingMock, "The reporting mock"),
     }, new Set(seededUsers().map((user) => user.hubUserId)));
+    // F-039: CON-19 for the four Dynamics routes. The user's Dynamics 365 token comes from the identity mock.
+    const identity = needed(context.identity, "The identity mock");
+    const dynamics = createSimulatedDynamicsServices(context.profile.mode, {
+      mock: needed(context.dynamicsMock, "The Dynamics 365 mock"), variables: context.env, harness: context.dynamicsHarness,
+      identity, identityUrl: `https://127.0.0.1:${portOf(identity.server)}`, certificate: context.tls.cert,
+      controlCredential: () => needed(context.manager, "Mock control").getRun("default")?.credential.credential ?? "",
+    });
+    Object.assign(context, { dynamics });
+    const powerAppClientIds = parsePowerAppClientIds(context.env.CON20_POWER_APP_CLIENT_IDS ?? (context.profile.mode === "simulated" ? POWER_APP_CLIENT_ID : undefined));
     const backendOptions = {
       profilePath: context.profilePath, port: context.ports.backend, certificatePath: context.tls.certificatePath, keyPath: context.tls.keyPath,
       access: notedAccess,
@@ -797,6 +902,11 @@ const backend: SystemPart = {
         gate: saas.connector.gate, product: saas.connector, sources: saas.sources, requests: saas.requests,
         webhook: { inbox: saas.inbox, secrets: needed(context.secrets, "The identity mock"), ...webhookSettingsFromVariables(context.env) },
       },
+      dynamics,
+      // F-039 (CR-F039-03): the caller rule is always on in a started system. Simulated mode lists the simulated Power App
+      // client unless the variable is set (an empty value means no Power App is accepted); other modes list none.
+      powerAppClientIds,
+      appActions: createSimulatedAppActionServices(context.profile.mode, { variables: context.env, powerAppClientIds, harness: context.powerAppsHarness }),
       // F-019 (T022): CON-11 to the assistant mock and the documents gateway, as the signed-in user.
       assistant: createSimulatedAssistantServices(
         context.profile.mode, needed(context.assistantMock, "The assistant mock"), needed(context.documentsMock, "The documents mock"), access,
@@ -857,7 +967,16 @@ const backgroundService: SystemPart = {
   name: "background-service",
   async start(context) {
     const flows = needed(context.flows, "Mock control");
+    // F-039: CON-21 and its job, in a simulated start only. It reads the portal site mock as the service client, with
+    // that client's credential from the vault stand-in.
+    const identity = needed(context.identity, "The identity mock");
+    context.portal = createSimulatedPortalServices(context.profile.mode, {
+      mock: needed(context.portalMock, "The portal site mock"), secrets: needed(context.secrets, "The identity mock"),
+      identityUrl: `https://127.0.0.1:${portOf(identity.server)}`, identityCertificatePem: context.tls.cert.toString("utf8"),
+      variables: context.env, harness: context.portalHarness,
+    });
     const background = await startSimulatedBackground({
+      portal: context.portal,
       port: context.ports.background, con09Key: flows.createRun().credential, flowsUrl: context.addresses["flows-mock"],
       // F-009 (T047): the verifier the backend's job-control relay mints its tokens with.
       verifier: needed(context.jobVerifier, "The backend"),
@@ -931,6 +1050,9 @@ export function systemDefinition(): SystemStep[] {
     excelWorkbooks,
     teamsMock,
     saasProductMock,
+    dynamicsMock,
+    portalSiteMock,
+    appClientMock,
     {
       together: [
         directCallProxy, scenarioEngine, ringFenceProbe,
@@ -986,6 +1108,9 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     warehouse: Number(env.WAREHOUSE_MOCK_PORT ?? DEFAULT_WAREHOUSE_MOCK_PORT),
     database: Number(env.DATABASE_MOCK_PORT ?? DEFAULT_DATABASE_MOCK_PORT),
     reportingTool: Number(env.REPORTING_TOOL_MOCK_PORT ?? DEFAULT_REPORTING_MOCK_PORT),
+    dynamics: Number(env.DYNAMICS_MOCK_PORT ?? DEFAULT_DYNAMICS_MOCK_PORT),
+    portalSite: Number(env.PORTAL_SITE_MOCK_PORT ?? DEFAULT_PORTAL_MOCK_PORT),
+    appClient: Number(env.APP_CLIENT_MOCK_PORT ?? DEFAULT_APP_CLIENT_MOCK_PORT),
     proxy: settings.proxyPort,
     engine: settings.scenarioEnginePort,
     backend: 4443,

@@ -18,6 +18,7 @@ import { createNotificationSendJob, type NotificationSendDependencies } from "..
 import { createSaasSendJob } from "../services/background/src/jobs/saas-send";
 import { createSaasReadbackJob } from "../services/background/src/jobs/saas-webhook-readback";
 import { startBackgroundService, type BackgroundService } from "../services/background/src/main";
+import type { SimulatedPortalServices } from "./simulated-power-platform-services";
 import type { SimulatedSaasServices } from "./simulated-saas-services";
 import type { HubUserDirectory } from "../services/background/src/domain/ports/hub-user-directory";
 import { seededGroupsOfRole, seededSettingsStore, seededUsersWithGroups } from "../tests/support/seeded-access-settings";
@@ -45,6 +46,8 @@ export interface SimulatedBackgroundOptions {
   verifier?: MockTokenCallerVerifier;
   /** F-041: CON-23 and its stores, shared with the backend. Without them the SaaS jobs are not registered. */
   saas?: SimulatedSaasServices;
+  /** F-039: CON-21 and the `portal-submission-read` job (no schedule). Without it the job is not registered. */
+  portal?: SimulatedPortalServices;
   /** F-021 (CR-F021-06): what the commitment reminder check reads through. Without it the job is not registered. */
   reminders?: Omit<CommitmentReminderReaderDependencies, "settingsStore">;
   /** F-032 (CR-F032-08): what the `notification-send` job works with. Without it the job is not registered. */
@@ -130,9 +133,12 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
       CON09_BASE_URL: options.flowsUrl ?? env.CON09_BASE_URL,
     },
     port: options.port,
-    jobs: [...saasJobs(options.saas, alerts), ...reminderJobs(options.reminders, alerts), ...notificationJobs(options.notifications, options.reminders, options.reminderClock ?? (() => new Date()))],
+    jobs: [...saasJobs(options.saas, alerts), ...(options.portal ? [options.portal.job] : []), ...reminderJobs(options.reminders, alerts), ...notificationJobs(options.notifications, options.reminders, options.reminderClock ?? (() => new Date()))],
     stores: { alerts },
-    jobCircuits: options.saas && { "CON-23": options.saas.connector.circuitState },
+    jobCircuits: {
+      ...(options.saas ? { "CON-23": options.saas.connector.circuitState } : {}),
+      ...(options.portal ? { "CON-21": options.portal.connector.circuitState } : {}),
+    },
     con09: { limits, credentialSource: createLocalStoreCredentialSource(CON09_KEY_NAME, (name) => keyStore[name]) },
   });
   return {

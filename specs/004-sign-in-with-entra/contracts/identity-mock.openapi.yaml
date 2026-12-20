@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SRIH Identity Mock (stands in for SYS-001 Microsoft Entra ID)
-  version: 1.1.0
+  version: 1.2.0
   description: >-
     Test-only mock of the Entra ID sign-in endpoints (OpenID Connect, authorization code flow with PKCE)
     and of the Microsoft Graph v1.0 directory reads CON-01 uses. Simulated mode only; never deployed to a
@@ -177,7 +177,13 @@ paths:
         where the mock is started with it (F-040, ADR-F040-04), the messaging connector's own client
         srih-sim-messaging for exactly one of two scopes, https://servicebus.azure.net/.default or
         https://logic.azure.com/.default, and returns an application token for that audience with no role
-        and no scp; any other or missing scope is 400 invalid_scope. refresh_token is
+        and no scp; any other or missing scope is 400 invalid_scope. Where the mock is started with it
+        (F-039, ADR-F039-02), the portal reader's own client srih-sim-portal-reader authenticates the same
+        way and returns an application token (idtyp app, simulated true, no scp, no role) for the portal
+        audience only; a wrong credential is 401 invalid_client and any other scope is 400 invalid_scope.
+        Every token carries azp, the client that asked for it (F-039, ADR-F039-03): the web client for
+        sign-in and for default test tokens, srih-sim-power-app for a test token issued with clientApp
+        power-app. refresh_token is
         not supported (returns invalid_grant), so MSAL asks the user to sign in again (listed in
         mock-specification-identity.md).
       security: []
@@ -724,6 +730,7 @@ components:
         omitScope: {type: boolean, default: false, description: Issue a token with no scp claim (refusal step 6, plan.md "Backend design")}
         omitGroupsClaim: {type: boolean, default: false, description: Issue a token with no groups claim, as Entra ID does on group overage (group_claim_missing)}
         guestAccount: {type: boolean, default: false, description: Issue a token with acct 1, the marking of a guest account (guest_account, FR-037)}
+        clientApp: {type: string, enum: [web-app, power-app], default: web-app, x-data-class: general, description: 'Which client the token is issued to (F-039, ADR-F039-03). web-app: azp is the web client, as before. power-app: azp is srih-sim-power-app, the client a Power App uses for user tokens.'}
     TestTokenIssued:
       type: object
       additionalProperties: false

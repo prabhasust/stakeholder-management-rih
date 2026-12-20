@@ -70,7 +70,7 @@ describe("TS-03 the access probe runs getTimeline (NFR-RF-01)", () => {
     for (const user of new Set(keyPersonTimelines().map((timeline) => timeline.seededUser))) {
       const people = unique(seedTable("contacts")).filter((row) => !userMayOpen(user, row)).slice(0, 2).map(personTarget);
       const targets = [...people, ...hiddenInteractionTargets(user)];
-      if (targets.length > 0) users.push({ user, token: await system.tokenFor(user), targets });
+      if (targets.length > 0) users.push({ user, token: await system.tokenFor(user), powerAppToken: await system.powerAppTokenFor(user), targets });
     }
     const plan: RecordDoorPlan = { backendUrl: system.addresses.backend, certificatePath, users };
     const path = join(mkdtempSync(join(tmpdir(), "srih-interaction-door-plan-")), "interaction-door-plan.json");

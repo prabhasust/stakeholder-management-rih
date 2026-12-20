@@ -31,6 +31,8 @@ const OUTLOOK_PART_FOR_SEED: Record<string, string> = {
   "sys-020": "messaging-mock",
   // F-033 (ADR-F033-07): the notes and workbooks seeds are served by their own parts.
   "sys-005": "onenote-notes", "sys-022": "excel-workbooks",
+  // F-039 (CR-F039-05): the Dynamics 365, portal site and app client seeds are served by their own parts.
+  "sys-015": "dynamics-365-mock", "sys-019": "portal-site-mock", "sys-024": "app-client-mock",
   // F-032 (ADR-F032-05): the Teams seed is served by its own part.
   "sys-003": "teams-mock",
 };

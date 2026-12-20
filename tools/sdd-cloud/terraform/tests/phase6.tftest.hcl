@@ -3,8 +3,9 @@
 #   run_retention_days, as a run's files are. A laptop that has not synced for that long gets a
 #   refusal that names sdd-cloud sync-base (cloud_status.check_snapshot_goes_with_base).
 # - The coordinator job (start, requeue and coordinate kinds) can read state/ and base/ and write
-#   leases and queue entries: it runs as the agent identity, which uses every object in the state
-#   bucket, bound on the bucket with no condition. No new permission was needed (plan 19.4).
+#   leases and queue entries: its identity uses every object in the state bucket, bound on the bucket
+#   with no condition. No new permission was needed (plan 19.4). Phase 7 gave the coordinator its own
+#   identity, with the same bucket binding (T165; phase7.tftest.hcl).
 # They run with a mock Google provider: no credentials, no project, nothing is created.
 # Run from tools/sdd-cloud/terraform: terraform init -backend=false && terraform test
 
@@ -54,14 +55,14 @@ run "the_base_bundles_are_never_deleted_by_age" {
 run "the_coordinator_reads_state_and_base_and_writes_leases_and_the_queue" {
   assert {
     condition = (google_cloud_run_v2_job.coordinate[0].template[0].template[0].service_account
-    == google_service_account.agent.email)
-    error_message = "The coordinator job runs as the agent identity."
+    == google_service_account.coordinator.email)
+    error_message = "The coordinator job runs as the coordinator identity (phase 7, T165)."
   }
   assert {
-    condition = (google_storage_bucket_iam_member.agent_uses_state_objects.member == google_service_account.agent.member
-      && google_storage_bucket_iam_member.agent_uses_state_objects.role == "roles/storage.objectUser"
-      && google_storage_bucket_iam_member.agent_uses_state_objects.bucket == "sdd-test-state"
-    && length(google_storage_bucket_iam_member.agent_uses_state_objects.condition) == 0)
-    error_message = "The agent identity uses every object in the state bucket, with no condition, so the coordinator can read state/ and base/ and write features/*/lease.json and queue/ (FR-71, FR-73)."
+    condition = (google_storage_bucket_iam_member.coordinator_uses_state_objects.member == google_service_account.coordinator.member
+      && google_storage_bucket_iam_member.coordinator_uses_state_objects.role == "roles/storage.objectUser"
+      && google_storage_bucket_iam_member.coordinator_uses_state_objects.bucket == "sdd-test-state"
+    && length(google_storage_bucket_iam_member.coordinator_uses_state_objects.condition) == 0)
+    error_message = "The coordinator identity uses every object in the state bucket, with no condition, so the coordinator can read state/ and base/ and write features/*/lease.json and queue/ (FR-71, FR-73)."
   }
 }

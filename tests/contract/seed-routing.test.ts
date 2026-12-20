@@ -1,5 +1,7 @@
 // Seed routing tests for FR-002 and FR-007 (TS-02, TS-07, SYN-CHK-15, SYN-CHK-17, SYN-SEED-01, -02, -04, SYN-VER-01).
 import { readFileSync } from "node:fs";
+import Ajv2020 from "ajv/dist/2020";
+import addFormats from "ajv-formats";
 import { describe, expect, it } from "vitest";
 import { checkStructure } from "../../data/synthetic/check-structure";
 import { builtLocalPack } from "../helpers/built-local-pack";
@@ -9,6 +11,15 @@ import { loadContractFile, validateAgainstSchema } from "../support/contract-sha
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext } from "../../data/synthetic/mail-calendar-forms";
 import { saasSeedForms } from "../../data/synthetic/saas-items";
 import { TEAMS_TARGET, deriveTeamsSeedRecords } from "../../data/synthetic/teams-items";
+
+const F039_SEED_PROFILE_PATH = "specs/039-dynamics-365-power-apps/contracts/f039-seed.schema.json";
+
+/** F-039's profile, compiled with Ajv 2020 (it uses `$defs` and `oneOf`, which `checkStructure` does not read). */
+function f039SeedProfile() {
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  addFormats(ajv);
+  return ajv.compile(JSON.parse(readFileSync(F039_SEED_PROFILE_PATH, "utf8")) as object);
+}
 
 const MAIL_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/mail-seed.schema.json";
 const CALENDAR_SEED_SCHEMA_PATH = "specs/017-outlook-mail-and-calendar/contracts/calendar-seed.schema.json";
@@ -39,6 +50,11 @@ function schemaCheckFor(targetSysId: string): (written: unknown) => unknown[] {
   // checkStructure ignores `unevaluatedProperties`.
   if (targetSysId === "SYS-020") {
     const validate = compileMessagingSchema("messaging-seed.schema.json");
+    return (written) => (validate(written) ? [] : [...(validate.errors ?? [])]);
+  }
+  // F-039: the Dynamics 365, portal and Power App seeds have their own profile (it names each record's kind).
+  if (["SYS-015", "SYS-019", "SYS-024"].includes(targetSysId)) {
+    const validate = f039SeedProfile();
     return (written) => (validate(written) ? [] : [...(validate.errors ?? [])]);
   }
   // F-033: the notes seed (SYS-005) and the workbooks seed (SYS-022) have their own profiles of the F-003 contract.

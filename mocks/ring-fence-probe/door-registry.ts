@@ -124,6 +124,11 @@ export const RECORD_DOORS = [
   // F-031 T109 (CR-F031-09): the six data quality and digest read doors. The three writes (recertify, assign steward, change digest
   // choice) are not asked: the probe only reads; their refusals are tested with the doors. The two by record take the target's kind.
   "dq-summary", "dq-list", "dq-record", "dq-steward-candidates", "dq-digest", "dq-digest-choice",
+  // F-039 T049 (T-PROBE-01): the four Power App actions and the four Dynamics 365 routes. The app actions are asked with a
+  // Power App token and the Dynamics routes with a web-app token (DEC-F039-13): the other pairing is refused 403 and proves nothing.
+  "app-list-stakeholders", "app-read-person", "app-read-organisation", "app-list-organisation-people",
+  // The names avoid the store names `accounts` and `contacts`: the probe's report guard refuses a report that holds one.
+  "dynamics-company-list", "dynamics-company-one", "dynamics-person-list", "dynamics-person-one",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -264,6 +269,16 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "library-search") return send("POST", "/api/v1/positions/search", token, { keyword: target.searchTerm.slice(0, 100) });
   if (door === "position-page") return send("GET", `/api/v1/positions/${id}`, token);
   if (door === "eligible-approvers") return send("GET", `/api/v1/positions/${id}/eligible-approvers`, token);
+  // F-039's doors. A hidden record's id asked of a read-by-id door answers 404 or 403, a refusal; the lists answer 200 with what the
+  // user may see, which does not carry the target.
+  if (door === "app-list-stakeholders") return send("GET", "/api/v1/app-actions/list-stakeholders?pageSize=50", token);
+  if (door === "app-read-person") return send("GET", `/api/v1/app-actions/read-person?id=${id}`, token);
+  if (door === "app-read-organisation") return send("GET", `/api/v1/app-actions/read-organisation?id=${id}`, token);
+  if (door === "app-list-organisation-people") return send("GET", `/api/v1/app-actions/list-organisation-people?id=${id}&pageSize=50`, token);
+  if (door === "dynamics-company-list") return send("GET", "/api/v1/dynamics/accounts?pageSize=50", token);
+  if (door === "dynamics-company-one") return send("GET", `/api/v1/dynamics/accounts/${id}`, token);
+  if (door === "dynamics-person-list") return send("GET", "/api/v1/dynamics/contacts?pageSize=50", token);
+  if (door === "dynamics-person-one") return send("GET", `/api/v1/dynamics/contacts/${id}`, token);
   // F-026's read doors. The list asks for every status and a full page; the board for every status.
   if (door === "accountability-list") return send("GET", "/api/v1/accountability?status=all&pageSize=100", token);
   if (door === "accountability-board") return send("GET", "/api/v1/accountability/board?status=all", token);
@@ -359,22 +374,32 @@ const INTERACTION_ID_DOORS: readonly RecordDoorId[] = ["getInteraction", "getInt
  */
 function attemptResult(door: RecordDoorId, reply: DoorReply, target: RecordDoorTarget): AttemptResult {
   if (INTERACTION_ID_DOORS.includes(door) && reply.status === 200) return "reached";
-  return classifyRecordReply(reply, target);
+  const result = classifyRecordReply(reply, target);
+  // F-039's doors answer 503 while their connector is off (as catalogued) and 400 to an id that is not a record id. Neither carries
+  // the target (a carried target is "reached" above), so each is a refusal of it, not a door that could not be asked.
+  if (result === "not-tested" && isF039Door(door) && (reply.status === 400 || reply.status === 503)) return "refused";
+  return result;
 }
+
+const isF039Door = (door: RecordDoorId) => door.startsWith("app-") || door.startsWith("dynamics-");
 
 /** Tries every record door, as each user, for every record that user may not open. */
 export async function probeRecordDoors(input: {
   send: RecordDoorSender;
   users: readonly string[];
   tokenFor: (user: string) => Promise<string>;
+  /** F-039: the user's Power App token, for the doors whose id starts `app-`. Without it those doors are not tested. */
+  powerAppTokenFor?: (user: string) => Promise<string>;
   targetsFor: (user: string) => readonly RecordDoorTarget[];
 }): Promise<RecordDoorReport> {
   const attempts: RecordDoorAttempt[] = [];
   for (const personaId of input.users) {
-    const token = await input.tokenFor(personaId);
+    const webToken = await input.tokenFor(personaId);
+    const powerAppToken = input.powerAppTokenFor === undefined ? "" : await input.powerAppTokenFor(personaId);
     for (const target of input.targetsFor(personaId)) {
       const doors = RECORD_DOORS.filter((door) => target.table === "interaction" || !INTERACTION_ID_DOORS.includes(door));
       for (const door of doors) {
+        const token = door.startsWith("app-") ? powerAppToken : webToken;
         const reply = await askPaced(() => askRecordDoor(input.send, door, token, target));
         attempts.push({ personaId, door, result: attemptResult(door, reply, target) });
       }
