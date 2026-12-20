@@ -1,6 +1,6 @@
 # pr gate feedback #10
 
-PR gate, round 11: sent back by the coordinator under DLG-001. The branch is merged with the base that now holds F-031 (merge 66b8082db78; F-030 renumbered to pack 2.34.0, GEN-036, GEN-009-R26, architecture section 33; listIssues budget 23 under the owner's ruling). Do not renumber again and do not merge the base again.
+PR gate, round 11: sent back by the coordinator under DLG-001. The branch is merged with the base that now holds F-031 (merge 66b8082db78; F-030 renumbered to pack 2.35.0, GEN-036, GEN-009-R26, architecture section 33; listIssues budget 23 under the owner's ruling). Do not renumber again and do not merge the base again.
 
 Gate suite F-030-20261218T235129-06cd, compared by test case. Ten new cases are timeouts under load. reports-live-recheck T-RF-03 and briefing-pack-seeds pass alone (Observed). briefing-pack-seeds was fixed by the coordinator in f2b1a22f475: base version 2.32.0.
 

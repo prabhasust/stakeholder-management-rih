@@ -1,6 +1,6 @@
 # pr gate feedback #14
 
-PR gate, round 15: decided by the coordinator under DLG-001. The branch is merged with the base that holds F-031 and F-042 (merge-step, 19 Dec 15:20 UTC; F-030 renumbered to pack 2.34.0, GEN-037, GEN-009-R27). Do not merge the base again, do not renumber, and do not re-take the base-key copies.
+PR gate, round 15: decided by the coordinator under DLG-001. The branch is merged with the base that holds F-031 and F-042 (merge-step, 19 Dec 15:20 UTC; F-030 renumbered to pack 2.35.0, GEN-037, GEN-009-R27). Do not merge the base again, do not renumber, and do not re-take the base-key copies.
 
 Done for you on the laptop (do not redo):
 - c2555df31f: briefing-pack-seeds BASE_VERSION is the base's 2.33.0; syn_seed_01 sets aside the three seeds F-042 regenerates (sys-016, sys-025, sys-026); directory-changes.json reviewRecordId is GEN-009-R27. f009-pack and briefing-pack-seeds pass alone (41 tests).

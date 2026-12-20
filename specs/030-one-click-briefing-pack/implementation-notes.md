@@ -172,7 +172,7 @@ How to read this round: start at `mocks/record-store/server.ts` (the `briefingRo
 - `npx vitest run briefing bundle-size role-lens local-pack --maxWorkers=3`: 68 files, 66 pass, 2 fail:
   - `tests/contract/local-pack.test.ts`: the known `dateOffsetDays: above 0` conflict (see round 3 note; owner decision needed, options a, b, c there).
   - `tests/system/role-lens-call-budget.test.ts` (`nfr_001 ... confirmInteraction`): 13 store calls against a budget of 10; fails alone too. F-030 changed no file under `services/`, `packages/` or `mocks/` other than briefing paths and the record-store mock option against the base, so the count is not from F-030 service code. I did not compare it with a base checkout (none here) and did not raise the budget (ruling 1). **Not attributed**: for the coordinator to run on the base.
-- `npm run probe`: `result=incomplete` (recordDoors, assistantDoor `not-tested`; webhookDoor `not-run`; document, outlook and public-source doors pass; pack 2.34.0). T036 stays open.
+- `npm run probe`: `result=incomplete` (recordDoors, assistantDoor `not-tested`; webhookDoor `not-run`; document, outlook and public-source doors pass; pack 2.35.0). T036 stays open.
 - `tests/fixtures/briefing-web/replies.json` is rewritten by the web tests and shows as modified; the restore command needed approval and was not run. A person restores it (`git checkout -- tests/fixtures/briefing-web/replies.json`) before commit.
 - Not run: full `npm test`, `npm run test:e2e`, the browser smoke set (coordinator gate suite, WVR-E2E-01), `gitleaks`, Spectral (not installed).
 

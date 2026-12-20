@@ -13,7 +13,7 @@
  * F-042 (T035, DEC-F042-01): the base holds 2.31.0 (F-022), so F-042 takes the next free minor, 2.32.0. F-030 and F-031 also
  * take 2.32.0 on their branches; the second to merge renumbers at merge-step (G10 decision of 18 Dec 2026).
  */
-export const BASE_PACK_VERSION = "2.33.0";
+export const BASE_PACK_VERSION = "2.34.0";
 // F-031 (FR-027, DEC-F031-10): the base held 2.31.0 (F-022 took it), so F-031 took the next free minor, 2.32.0
 // (sdd-cloud merge-step renumber, 18 Dec 2026).
 // F-042: F-031 took 2.32.0 on the base first, so F-042 renumbered to the next free minor, 2.33.0, at merge-step.
