@@ -502,3 +502,28 @@ Run in two batches: `policy-watch-a11y`, `shell-frame`, `shell-navigation`, `rou
 - Observed: re-running those files alone, one file at a time (`--no-file-parallelism`), passed every one: store-budgets, job-faults, linked-to, audit-idempotency, decide, observability, and list-and-item.
 - Conclusion (inferred): the failures come from machine load during the full run (see DEC-TEST-LOAD-01), not from a defect. I changed no code and weakened no test.
 - Open: if the full run keeps failing these files, a person should decide whether to raise their timeouts or run them in a separate pass. That is a test-configuration decision.
+
+## PR feedback 5 applied (2026-12-20)
+
+### Fresh start (ruling 1)
+- **Cause (Observed):** the watch store is filled only by the `policy-watch-read` job. Its schedule is `readIntervalDays` (1 day) from the start, so a fresh start never runs it. The earlier session's list was full because that session had run a read.
+- **Choice:** the code is right and nothing is written into a store. The spec setup starts one read the way an administrator does, through the BFF job control (`POST /api/job-control/v1/jobs/policy-watch-read/runs`, then polls `GET /runs/{id}`), in `startWatchRead` (`tests/e2e/policy-watch-screens.ts`). `signInAndOpen` and the direct sign-ins in `policy-watch-a11y.spec.ts` (and the speed spec, not run) call it.
+- **The read ends `partial`, by design:** `SYS-023-portal-mock` is on the approved list but the feeds connector reads only the feeds mock, so the job holds that item aside as `not_allowed` while the feeds item is stored. The setup accepts `succeeded` or `partial` with at least one item done.
+- **Observed, fresh start (each run starts its own system on free ports from global-setup; `playwright.config.ts` has no `webServer` entry, so no earlier server can be reused):** `policy-watch-a11y.spec.ts` 27 passed. `policy-watch-pictures.spec.ts`: its 56 taking cases are skipped without POLICY_WATCH_SHOTS and its one always-run check passed. `policy-watch-speed.spec.ts` was not run (WVR-PERF-01). Before the fix the same cases timed out at `openFirstConsultation` (the gate's observation; not re-run here).
+
+### Role lens guard (ruling 3)
+- `tests/unit/role-lens-key-f042-guard.test.ts` also takes out F-045's issue ids before comparing with F-042's base. It passes (Observed).
+- **Reviewer note:** the ruling names `PACK-ISS-80001`, `80002` and `80004`. The key also lists `PACK-ISS-80003` (LS-06), and the guard kept failing until it was taken out too, so the list holds four ids.
+
+### Register list (ruling 2): not reproduced, needs input
+- `register-list-and-pages.spec.ts:85` passed here from a fresh start on F-045, alone and with the whole file. No failing test could be written and no code was changed. F-045 adds one external person and no internal one, and the owner filter lists internal people with a hub user (`StakeholderListPage.tsx`). Please send the failing run's error context and which owner was option 1.
+- **Second look (Observed, 2026-12-20):** the spec passed again from a fresh start, but a temporary probe (deleted) signed in as the spec's user (`relationshipHolders()[0]`) and found the owner filter offers `Any`, `Synth InternalNET`, `Synth InternalRET`. Choosing option 1 (`Synth InternalNET`) lists 0 stakeholders; option 2 lists 17. So option 1 can be an owner with nothing the tester may open, which is the ruling's cause. The page orders owners by name (`orderOf`, `register-doors.ts`), and `PACK-PER-007` (NET) is in the base seeds too, so I could not show from this checkout that F-045 changed it. I could not extract the base commit to compare (the command needed approval), so I did not guess a fix and wrote no test that would pass or fail by luck.
+- **Needed from a person:** run the same probe on base `b968ca88f3`. If NET lists stakeholders there, the cause is in F-045's data (the assignment rows NET owns that this tester may open); if not, the spec is timing-dependent on base too.
+
+### Checks (Observed)
+build, lint and type-check pass. `bundle-size.test.ts` 4 passed; no web code changed, so the first load stays 179,990 bytes (Inferred). Full `npm test` not run.
+
+### Verification failure (full run, 2026-12-20): load timeouts, no code change
+- The full `npm test` run in `.sdd-verify/verify.log` failed on 15 tests, almost all `Test timed out in 5000ms` in `tests/integration/policy-watch/*` and unrelated system and integration files, with one `expected 3.747 to be less than 3` speed ceiling. The run took 750 s under heavy parallel load.
+- **Observed:** re-running `tests/integration/policy-watch` in parallel failed 3 different timeouts (`decide`, `audit-idempotency`); re-running those two files with `--no-file-parallelism` passed 34 of 34. The failing set changes between runs, so the cause is machine load, not a defect.
+- No test was skipped or weakened and no production code changed. A person may want to raise the 5000 ms timeout for these suites or run them with fewer workers; that is a test-config decision.

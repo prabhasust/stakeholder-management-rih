@@ -11,6 +11,10 @@ import { F042_OWN_G_ITEM_ID } from "../support/f042-added-rows";
 /** The base F-042 merged: it holds F-031 (second parent of the merge 44d46b791f2). */
 const BASE_COMMIT = "ce3828c29ce";
 const ROLE_LENS_PATH = "data/synthetic/answer-key/role-lens-answer-key.json";
+// F-045 (pack 2.35.0) adds its own issues PACK-ISS-80001, PACK-ISS-80002 and PACK-ISS-80004 to the surfaces and mustNotAppear lists,
+// and PACK-ISS-80003 to LS-06 (listed for one role, in mustNotAppear for another). That is F-045's intended change, so they are
+// taken out as well before the file is compared with F-042's base.
+const F045_OWN_ISSUE_IDS = ["PACK-ISS-80001", "PACK-ISS-80002", "PACK-ISS-80003", "PACK-ISS-80004"];
 
 /** Takes the id out of every array that lists it, wherever the array is. Everything else is left as it is. */
 function withoutId(value: unknown, id: string): unknown {
@@ -35,7 +39,8 @@ describe("the role lens answer gains F-042's own-G commitment and nothing else",
 
   it("is the base's file once that one id is taken out", () => {
     const baseText = execFileSync("git", ["show", `${BASE_COMMIT}:${ROLE_LENS_PATH}`], { encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 });
-    const now = withoutVersion(withoutId(JSON.parse(nowText), F042_OWN_G_ITEM_ID));
+    const withoutF042 = withoutId(JSON.parse(nowText), F042_OWN_G_ITEM_ID);
+    const now = withoutVersion(F045_OWN_ISSUE_IDS.reduce(withoutId, withoutF042));
     expect(now).toBe(withoutVersion(JSON.parse(baseText)));
   });
 });

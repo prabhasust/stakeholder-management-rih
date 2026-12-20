@@ -2,7 +2,7 @@
 // (the budget is the plan's: 95 % within 3 s, so one slow load in twenty would pass; five loads all within the budget are asked here). The load targets belong to F-036.
 // This checks a budget the design already meets, so it passes when written. A planted 3.5-second delay on the watch reads is the proof that the check can fail.
 import { expect, test, type Page } from "@playwright/test";
-import { q4User, signInAndOpen, WATCH_SCREENS } from "./policy-watch-screens";
+import { q4User, signInAndOpen, startWatchRead, WATCH_SCREENS } from "./policy-watch-screens";
 import { signInAsSeeded } from "./framework-support";
 
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -30,6 +30,7 @@ async function itemAddress(page: Page): Promise<string> {
 }
 
 test("t_speed_01 the watch list shows its content in under 3 seconds, 20 loads", async ({ page }) => {
+  await startWatchRead(page);
   await signInAsSeeded(page, q4User());
   const times: number[] = [];
   for (let load = 0; load < LOADS; load += 1) times.push(await loadTime(page, "/policy-watch", LIST_CONTENT));

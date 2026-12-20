@@ -1,6 +1,7 @@
 // F-045 T100, T102, T104 (P21; NFR-UX-04, NFR-UX-09, NFR-UX-10): the screens and states of W1 to W5 that a started system can bring up, in one list that the
 // accessibility, speed and picture specs all read. Each entry says who signs in and how the app is brought to it. The states the system cannot bring up
 // (loading, error, read-failed banner, store unavailable and the like) are named in `NOT_REACHABLE`, and the picture spec records each as not taken.
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import { hubIdOfPackItem } from "../helpers/policy-watch-pack-ids";
@@ -64,7 +65,28 @@ export const NOT_REACHABLE = [
   "W5 loading", "W5 error",
 ] as const;
 
+/**
+ * A freshly started system holds no watch items: the job stores them only when it reads, and its schedule is a day apart. So the setup
+ * starts one read the way an administrator does (the BFF's job control, `POST /api/job-control/v1/jobs/policy-watch-read/runs`) and waits
+ * for it to finish. It never writes a store (implementation-notes.md, "Fresh start"). A repeat read stores each item once (NFR-INT-03).
+ */
+export async function startWatchRead(page: Page): Promise<void> {
+  const base = `${process.env.SRIH_E2E_BFF_URL}/api/job-control/v1`;
+  const headers = { authorization: `Bearer ${process.env.SRIH_E2E_ADMIN_TOKEN}` };
+  const started = await page.request.post(`${base}/jobs/policy-watch-read/runs`, { headers: { ...headers, "idempotency-key": randomUUID() } });
+  expect(started.status(), await started.text()).toBe(202);
+  const { runId } = (await started.json()) as { runId: string };
+  const runNow = async () => (await (await page.request.get(`${base}/runs/${runId}`, { headers })).json()) as { outcome: string; itemsDone: number };
+  await expect.poll(async () => (await runNow()).outcome, { timeout: 30_000 }).not.toBe("running");
+  const finished = await runNow();
+  // "partial" is the normal result of a started system: the portal mock is listed as an approved source but is read for receipts only, so the job
+  // refuses it by design (not_allowed, held aside) while the feeds source is stored. What matters is that the feeds item was done.
+  expect(["succeeded", "partial"], JSON.stringify(finished)).toContain(finished.outcome);
+  expect(finished.itemsDone, JSON.stringify(finished)).toBeGreaterThanOrEqual(1);
+}
+
 export async function signInAndOpen(page: Page, screen: WatchScreen): Promise<void> {
+  await startWatchRead(page);
   await signInAsSeeded(page, screen.user());
   await screen.open(page);
   await expect(page.getByTestId(screen.ready), screen.id).toBeVisible({ timeout: 30_000 });

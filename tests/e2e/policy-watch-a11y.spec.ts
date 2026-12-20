@@ -3,7 +3,7 @@
 // The words of the messages (T-UX-01) are `tests/unit/policy-watch/messages.test.ts`, which needs no browser.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { q4User, signInAndOpen, WATCH_SCREENS } from "./policy-watch-screens";
+import { q4User, signInAndOpen, startWatchRead, WATCH_SCREENS } from "./policy-watch-screens";
 import { moveTo, signInAsSeeded } from "./framework-support";
 
 async function seriousFindings(page: Page, label: string): Promise<string[]> {
@@ -30,6 +30,7 @@ test.describe("keyboard (T-KBD-01)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test("nfr_ux_09 a list row is a link: the keyboard opens it", async ({ page }) => {
+    await startWatchRead(page);
     await signInAsSeeded(page, q4User());
     await moveTo(page, "/policy-watch");
     const row = page.getByTestId("watch-row").first();
