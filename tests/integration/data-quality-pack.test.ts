@@ -269,7 +269,7 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
   });
 
   it("syn_seed_01 the named list of F-031's items (tests/support/f031-pack-items.ts) is the pack's PACK-DQ items, in order and together, with only F-042's own items after them", () => {
-    // F-045's items come after F-042's (pack 2.34.0), so they are set aside before the order is checked (pr feedback 1, item 5).
+    // F-045's items come after F-042's (pack 2.35.0), so they are set aside before the order is checked (pr feedback 1, item 5).
     const items = (JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Array<{ itemId: string }> }).items
       .map((item) => item.itemId).filter((itemId) => !isF045Item(itemId));
     const own = items.filter((itemId) => /^PACK-DQ-/.test(itemId));

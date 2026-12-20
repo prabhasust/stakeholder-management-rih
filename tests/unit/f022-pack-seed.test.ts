@@ -63,7 +63,7 @@ describe("T-PACK-04 allowed types and statuses at T", () => {
   // F-022 built pack 2.31.0; F-031 (DEC-F031-PACK-01) took the next minor, 2.32.0, and F-030 takes 2.33.0, so the seed now carries 2.33.0 (as earlier bumps did).
   // F-045 (T035), merged after F-042's 2.33.0, renumbered to 2.34.0 at merge-step (pack-version.ts), so the seed now carries 2.34.0.
   it("syn_chk_15 records the pack version in the seed (2.31.0 at F-022, 2.32.0 at F-031, 2.33.0 at F-042, 2.34.0 since F-045)", () => {
-    expect(configuredPackVersion()).toBe("2.34.0");
+    expect(configuredPackVersion()).toBe("2.35.0");
   });
 });
 

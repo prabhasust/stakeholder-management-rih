@@ -44,7 +44,7 @@ const F042_REGENERATED_SEEDS = new Set(["sys-016.json", "sys-025.json", "sys-026
 const F042_NEW_KEYS = new Set(["export-expectations.json"]);
 
 /**
- * F-045's own seed files (pack 2.34.0): the feed items (sys-013) and the portal items (sys-023). They did not hold F-045's items at the
+ * F-045's own seed files (pack 2.35.0): the feed items (sys-013) and the portal items (sys-023). They did not hold F-045's items at the
  * base commit, so they cannot be compared with it. Every other seed file is still compared in full (pr feedback 1, item 5).
  */
 const F045_SEEDS = new Set(["sys-013.json", "sys-023.json"]);

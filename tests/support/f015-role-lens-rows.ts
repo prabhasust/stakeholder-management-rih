@@ -40,7 +40,7 @@ export function roleLensItemsAtEnd<T extends Item>(items: readonly T[]): T[] {
   const start = firstRoleLensIndex(items);
   if (start < 0) throw new Error("f015-role-lens-rows: the list holds no role lens items");
   // F-031 appends its items (the named list of tests/support/f031-pack-items.ts) after F-015's, and F-042 (pack 2.33.0) puts its
-  // reference rows and test items after F-031's (generate-pack.ts). F-045 (pack 2.34.0) appends its policy watch items after
+  // reference rows and test items after F-031's (generate-pack.ts). F-045 (pack 2.35.0) appends its policy watch items after
   // F-042's, last of all. All three are left out here by id (F-045's four links match the role lens id pattern, so a run that
   // stopped at the first stranger would not be enough); any other stranger is still an error.
   const added = items.slice(start).filter((item) => !isF031Item(item.itemId) && !F042_ITEM_ID.test(item.itemId) && !isF045Item(item.itemId));
