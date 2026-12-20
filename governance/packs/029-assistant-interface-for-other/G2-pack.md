@@ -40,7 +40,7 @@ Hashes from `check_gate.py --hash`, taken after the last edit to each file (**Ob
 - Pass 1 independent review: 6 blocking findings (`reviews/spec-review.md`). Your feedback is applied: B1 to B6 and the six "worth fixing" items.
 - **Not run**: a second independent review; the traceability script.
 - **Observed**: `check_gate.py --baseline` passed on 2026-12-08.
-- **Observed**: `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 12 "(assumed - pending review)" mentions (the label definition, the Clarifications introduction and Q6 to Q8); `clarifications-pending.md` ends `assumed=3 open=0`.
+- **Observed**: `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 12 "(assumed - pending review)" mentions (the label definition, the Clarifications introduction, and the places where Q6 to Q8 are applied); `clarifications-pending.md` ends `assumed=3 open=0`.
 - **Observed**: pack 2.10.0 places its canaries in restricted or retail-facing items; one extra marker sits on a `sensitive` hub-wide risk.
 - **Observed**: no WVR-PERF-01 record is in `governance/` or `docs/`; the spec says "record pending".
 
@@ -70,7 +70,7 @@ No earlier approval. Since revision 1: Q1 to Q5, A-01 to A-05 and P-01 recorded 
 
 ## 7. Agent self-check
 
-- Followed `prompts/apply-feedback.md` and the specify and clarify list of `prompts/author-self-check.md`. No human-owned file edited. Nothing committed.
+- Followed `prompts/apply-feedback.md` and the specify and clarify list of `prompts/author-self-check.md`. No human-owned file edited. The author made no commit; a snapshot commit `6e0b2f4` ("wip(F-029): snapshot at 09:31 (builder running)") appeared on the branch during the run and holds the feature files (**Observed**).
 - FR-023 refuses any client other than the hub's own, which is wider than "assistant client" by name: an unlisted assistant could otherwise use the other routes.
 - No stop events. INJECTION-SUSPECT: none.
 
