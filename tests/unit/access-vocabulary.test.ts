@@ -10,11 +10,28 @@ import { TABLE_NAMES, type TableName } from "../../packages/canonical-model/type
 const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   organisation: "business", person: "business", interaction: "business", link: "business", issue: "business",
   position: "business", "position-version": "business", commitment: "business", risk: "business", document: "business",
+  "risk-escalation": "business", "escalation-event": "business", "risk-relation": "business",
+  // F-021 CR-F021-02 part B (T009 expects it, T010 builds it): a commitment's history is of the history class `business`.
+  "commitment-history": "business",
+  // F-024 CR-F024-02 part B (T008 expects it, T014 builds it): a document's link and history rows are class `business`.
+  "document-link": "business", "document-history": "business",
+  // F-027 CR-F027-01: a user's saved list filters.
+  "personal-view": "business",
+  // F-031 CR-F031-02: one user's weekly digest choice.
+  "digest-choice": "business",
+  // F-035 CR-F035-02 part B: the four tables of the feed, follows, mentions and noted marks are class `business`.
+  activity: "business", follow: "business", mention: "business", "noted-mark": "business",
   "relationship-assignment": "business", assessment: "business", "capture-item": "business", "briefing-pack": "business",
   "briefing-source": "business", "ai-suggestion": "business", "knowledge-session": "business", "migration-batch": "business",
   "migration-row": "business",
+  // F-033 CR-F033-01 part D: a session's proposals are of the class `business`.
+  "session-proposal": "business",
+  // F-022 CR-F022-11: the issue-to-interaction relation is class `business`.
+  "issue-interaction": "business",
   "stakeholder-group": "configuration", role: "configuration", topic: "configuration", category: "configuration",
   setting: "configuration", "ai-field-mode": "configuration",
+  // F-034 CR-03 (D-01 item 2): the two new reference tables are configuration.
+  "interaction-type": "configuration", "rating-value": "configuration",
 };
 
 function storeTableOf(table: TableName): string {

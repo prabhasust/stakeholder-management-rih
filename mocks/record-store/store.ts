@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 import type { MockSeed } from "../shared/seed-loader";
 import type { RowAccess } from "./access-rules";
 import { idColumnOf, scopeKeyOf, sensitivityKeyOf } from "./columns";
+import { canberraDateOf } from "../../packages/commitment-rules/canberra-date";
+import { weekShiftBetween, weekStartOf } from "../../packages/canonical-model/weeks";
 import { owningTeamOf } from "./owning-team";
 
 export type AuditAction = "create" | "change" | "archive" | "delete";
@@ -15,11 +17,24 @@ export const ACTIVE_STATE = 0;
 export const ARCHIVED_STATE = 1;
 
 const ENTITY_SET_MARKER = "@srih.entitySet";
+/** F-016: the seed column that lists an interaction's topic ids, and the relationship the store attaches them on. */
+const TOPICS_MARKER = "@srih.topics";
+/** The topics relationship of each table that has one: an interaction (F-016) and a document (F-024). */
+const TOPIC_NAVIGATION_OF_SET: Record<string, string> = { srih_interactions: "srih_interaction_topic", srih_documents: "srih_document_topic" };
+/** F-021: the seed columns that list a commitment's consulted and informed people (internal person ids), and their relationships. */
+const COMMITMENT_PEOPLE_MARKERS: ReadonlyArray<{ marker: string; navigation: string }> = [
+  { marker: "@srih.consulted", navigation: "srih_commitment_consulted" },
+  { marker: "@srih.informed", navigation: "srih_commitment_informed" },
+];
 const PACK_FILE = "data/synthetic/generated/pack.json";
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+const DAYS_PER_WEEK = 7;
+/** The tables F-034 counts by week; their seed moves by whole weeks so a row stays in the week the pack gave it. */
+const WEEK_SHIFTED_ENTITY_SETS: readonly string[] = ["srih_weeklyactivities", "srih_captureitems", "srih_aisuggestions"];
 const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?Z)?$/;
 const BIND_SUFFIX = "@odata.bind";
 const RECORD_URI = /^\/[a-z_]+\(([0-9a-f-]{36})\)$/;
+const RECORD_URI_END = /\(([0-9a-fA-F-]{36})\)$/;
 /** F-006's access log table (record-store-access.openapi.yaml); not a table of F-005's slice. */
 export const ACCESS_LOG_ENTITY_SET = "srih_accesslogentries";
 /**
@@ -73,12 +88,31 @@ export interface AuditRecord {
  * type. Any other column's change is recorded with no values.
  */
 const AUDITED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
-  accounts: ["name", "_parentaccountid_value", "_srih_responsibleperson_value", "srih_verified", "statecode"],
-  contacts: ["_srih_responsibleperson_value", "srih_verified", "statecode", "srih_persontype"],
+  // F-031 CR-F031-02 part D: who looks after a record, when it is next reviewed, when it was last recertified, and a
+  // person's status are also kept with earlier and new values.
+  accounts: ["name", "_parentaccountid_value", "_srih_responsibleperson_value", "srih_verified", "statecode", "_srih_steward_value", "srih_nextreviewdate", "srih_lastrecertifiedon"],
+  contacts: ["_srih_responsibleperson_value", "srih_verified", "statecode", "srih_persontype", "_srih_steward_value", "srih_nextreviewdate", "srih_lastrecertifiedon", "srih_personstatus"],
+  srih_issues: ["_srih_steward_value"],
+  srih_positions: ["_srih_steward_value", "srih_nextreviewdate", "srih_lastrecertifiedon"],
+  // F-023 FR-021: who owned a risk, whether it was escalated and to which level.
+  srih_risks: ["_srih_responsibleperson_value", "statecode", "srih_status", "srih_escalated", "srih_escalatedto"],
+  // F-016 (FR-017, FR-019, FR-035, TS-37): every column of an interaction and of a link that the hub can change, the
+  // text fields included, so the history says what each change was. Only the audit identity is given values (RS-19).
+  srih_interactions: [
+    "srih_subject", "srih_interactiontype", "srih_occurredat", "srih_status", "_srih_responsibleperson_value",
+    "srih_summary", "srih_notes", "srih_decisions", "srih_outcomes", "srih_stakeholderviews",
+    "srih_sourcetype", "srih_sourcelink", "statecode", "srih_removal",
+  ],
+  srih_links: ["_srih_person_value", "_srih_role_value", "srih_linktype", "srih_linkdate", "statecode"],
 };
 
 interface SeedRow {
   mockSeedForm: ColumnValues;
+}
+
+/** The record id at the end of an address such as `https://host/api/data/v9.2/srih_topics(<id>)`, in lower case. */
+function idOfAddress(address: string): string {
+  return (RECORD_URI_END.exec(address)?.[1] ?? address).toLowerCase();
 }
 
 let anchorMilliseconds: number | undefined;
@@ -94,7 +128,8 @@ function packAnchorMilliseconds(): number {
 }
 
 function daysFromPackAnchor(simulationNow: Date): number {
-  const simulationDay = Date.UTC(simulationNow.getUTCFullYear(), simulationNow.getUTCMonth(), simulationNow.getUTCDate());
+  // The Canberra day, as the doors use (canberraDateOf), so a due date agrees with "today" at every hour of the UTC day.
+  const simulationDay = Date.parse(canberraDateOf(simulationNow));
   return Math.round((simulationDay - packAnchorMilliseconds()) / MILLISECONDS_PER_DAY);
 }
 
@@ -103,9 +138,23 @@ function shiftDate(value: string, days: number): string {
   return value.length === "YYYY-MM-DD".length ? shifted.slice(0, "YYYY-MM-DD".length) : shifted;
 }
 
+/** F-018: a capture item keeps the times of its email or meeting inside one text column; they move with the rest. */
+function rebaseCaptureTimes(text: string, days: number): string {
+  const fields = JSON.parse(text) as Record<string, unknown>;
+  for (const name of ["occurredAt", "endsAt"]) {
+    const value = fields[name];
+    if (typeof value === "string") fields[name] = shiftDate(value, days);
+  }
+  return JSON.stringify(fields);
+}
+
 function rebaseDates(columns: ColumnValues, days: number): ColumnValues {
   const rebased: ColumnValues = {};
   for (const [name, value] of Object.entries(columns)) {
+    if (name === "srih_proposedsummaryandfields" && typeof value === "string") {
+      rebased[name] = rebaseCaptureTimes(value, days);
+      continue;
+    }
     rebased[name] = typeof value === "string" && DATE_VALUE.test(value) ? shiftDate(value, days) : value;
   }
   return rebased;
@@ -123,7 +172,8 @@ function columnsFromBody(body: ColumnValues): ColumnValues {
     }
     const target = typeof value === "string" ? RECORD_URI.exec(value)?.[1] : undefined;
     const lookup = name.slice(0, -BIND_SUFFIX.length).replace(/_account$/, "");
-    if (target) columns[`_${lookup}_value`] = target;
+    // A null bind empties the lookup (F-023: clearing an escalation empties who set it).
+    if (target || value === null) columns[`_${lookup}_value`] = target ?? null;
   }
   return columns;
 }
@@ -140,13 +190,39 @@ export class RecordStore {
   private readonly associations: Array<{ entitySet: string; id: string; navigation: string; target: string }> = [];
   private readonly faultFixtures: ColumnValues[] = [];
   private readonly unwritableTables = new Set<FailableTable>();
+  private readonly seededIds = new Set<string>();
+  private readonly actionReplies = new Map<string, { status: number; body: unknown }>();
+  // F-020 (RS-28e): the security events the log rules raised. Kept outside `snapshot`, so a refused write's event
+  // stays when the change set it was in is put back.
+  private readonly securityEventList: Array<{ rowId: string; ruleId: string; time: string }> = [];
   // One counter serves as row version and as the position in the change feed.
   private sequence = 0;
 
+  private readonly daysFromAnchor: number;
+  // F-034 CR-14: how far the usage tables move, in whole weeks (as days).
+  private readonly weekShiftDays: number;
+  private readonly seededOn: string;
+
   public constructor(seed: MockSeed, simulationNow: Date) {
-    const days = daysFromPackAnchor(simulationNow);
-    const createdOn = simulationNow.toISOString();
-    for (const record of (seed.records ?? []) as SeedRow[]) {
+    this.daysFromAnchor = daysFromPackAnchor(simulationNow);
+    this.weekShiftDays = weekShiftBetween(weekStartOf(new Date(packAnchorMilliseconds())), weekStartOf(simulationNow)) * DAYS_PER_WEEK;
+    this.seededOn = simulationNow.toISOString();
+    this.loadSeedRecords((seed.records ?? []) as SeedRow[]);
+  }
+
+  /**
+   * Test hook (F-015 TS-06): adds seed rows after the start, as the pack's own rows are added, so a test can hold more rows
+   * than the Local pack does (101 records of one role, more than 1,000 links) without a bigger seed. A reset removes them.
+   */
+  public addSeedRecordsForTest(records: readonly SeedRow[]): void {
+    this.loadSeedRecords(records);
+  }
+
+  private loadSeedRecords(records: readonly SeedRow[]): void {
+    const days = this.daysFromAnchor;
+    const weekShiftDays = this.weekShiftDays;
+    const createdOn = this.seededOn;
+    for (const record of records) {
       const form = record.mockSeedForm;
       // The fault fixtures are not records: they are used only when a fault asks for them.
       if (form.faultFixtureId !== undefined) {
@@ -154,11 +230,25 @@ export class RecordStore {
         continue;
       }
       const entitySet = form[ENTITY_SET_MARKER] as string;
-      const columns = Object.fromEntries(Object.entries(form).filter(([name]) => name !== ENTITY_SET_MARKER));
+      const markers = [ENTITY_SET_MARKER, TOPICS_MARKER, ...COMMITMENT_PEOPLE_MARKERS.map((one) => one.marker)];
+      const columns = Object.fromEntries(Object.entries(form).filter(([name]) => !markers.includes(name)));
       // The store sets every record's owning team, seeded rows included (FR-009, record owner = owning team).
-      this.addRow(entitySet, {
-        statecode: ACTIVE_STATE, _ownerid_value: owningTeamOf(columns), ...rebaseDates(columns, days), createdon: createdOn, modifiedon: createdOn,
+      // F-034 CR-14 (data-model.md 5.1a): the usage tables move by whole weeks, every other table by whole days. A seeded
+      // `createdon` or `modifiedon` is kept (shifted with the rest); a row without them gets the start time.
+      const rowDays = WEEK_SHIFTED_ENTITY_SETS.includes(entitySet) ? weekShiftDays : days;
+      const seeded = this.addRow(entitySet, {
+        statecode: ACTIVE_STATE, _ownerid_value: owningTeamOf(columns), createdon: createdOn, modifiedon: createdOn, ...rebaseDates(columns, rowDays),
       });
+      this.seededIds.add(seeded.id);
+      // F-016: an interaction's topics are many-to-many rows, which a seed row cannot hold as a column, so the seed names
+      // them in a marker column and the store attaches them here, as a write to the relationship would.
+      const topicIds = Array.isArray(form[TOPICS_MARKER]) ? (form[TOPICS_MARKER] as string[]) : [];
+      for (const topicId of topicIds) this.associate(seeded, TOPIC_NAVIGATION_OF_SET[entitySet] ?? "srih_interaction_topic", `/srih_topics(${topicId})`);
+      // F-021: a commitment's consulted and informed people are many-to-many rows too, attached the same way.
+      for (const { marker, navigation } of COMMITMENT_PEOPLE_MARKERS) {
+        const personIds = Array.isArray(form[marker]) ? (form[marker] as string[]) : [];
+        for (const personId of personIds) this.associate(seeded, navigation, `/contacts(${personId})`);
+      }
     }
   }
 
@@ -187,16 +277,53 @@ export class RecordStore {
    */
   public snapshot(): () => void {
     const tables = new Map([...this.tables].map(([name, rows]) => [name, new Map([...rows].map(([id, row]) => [id, { ...row, columns: { ...row.columns } }]))]));
-    const lengths = { deletions: this.deletions.length, auditTrail: this.auditTrail.length, associations: this.associations.length };
+    const lengths = { deletions: this.deletions.length, auditTrail: this.auditTrail.length };
+    // F-016: a change set may take an association away, so the associations are copied, not only counted.
+    const associations = this.associations.map((entry) => ({ ...entry }));
     const sequence = this.sequence;
     return () => {
+      // F-022: the access log is append-only, so an entry written inside the change set (the `refused` entry of a refused
+      // write, RS-39 and RS-41 to RS-44) stays when the change set is put back.
+      const log = this.tables.get(ACCESS_LOG_ENTITY_SET);
       this.tables.clear();
       for (const [name, rows] of tables) this.tables.set(name, rows);
+      if (log) this.tables.set(ACCESS_LOG_ENTITY_SET, log);
       this.deletions.length = lengths.deletions;
       this.auditTrail.length = lengths.auditTrail;
-      this.associations.length = lengths.associations;
+      this.associations.splice(0, this.associations.length, ...associations);
       this.sequence = sequence;
     };
+  }
+
+  /**
+   * F-022 (RS-40): the reply a store action gave to an accepted call, kept by the caller, the action and the LogRequestId, so a
+   * repeat of the same call gets the first reply and writes nothing more. Only an accepted call is kept.
+   */
+  public rememberActionReply(key: string, reply: { status: number; body: unknown }): void {
+    this.actionReplies.set(key, reply);
+  }
+
+  public actionReplyOf(key: string): { status: number; body: unknown } | undefined {
+    return this.actionReplies.get(key);
+  }
+
+  /** F-020 (RS-28e): one security event for a refused write. It holds the row id, the rule id and the time, never a value. */
+  public raiseSecurityEvent(rowId: string, ruleId: string): void {
+    this.securityEventList.push({ rowId, ruleId, time: new Date().toISOString() });
+  }
+
+  public securityEvents(): ReadonlyArray<{ rowId: string; ruleId: string; time: string }> {
+    return this.securityEventList.map((event) => ({ ...event }));
+  }
+
+  /** F-016 (RS-20): whether the row came from the pack's seed, not from a call to the mock. */
+  public isSeeded(id: string): boolean {
+    return this.seededIds.has(id);
+  }
+
+  /** F-016 (RS-20): the hub user who created the row through the mock, or nothing for a seeded row. */
+  public creatorOf(id: string): string | undefined {
+    return this.auditEntriesOf(id).find((entry) => entry.action === "create")?.userId;
   }
 
   /** The malformed fixture `bad_data` mode returns in place of rows (FAULT-SYS-006-MALFORMED). */
@@ -211,6 +338,11 @@ export class RecordStore {
 
   public rowCount(entitySet: string): number {
     return this.tables.get(entitySet)?.size ?? 0;
+  }
+
+  /** Test hook only: the hub has no delete door, so a test that needs a row to be absent removes it here. */
+  public removeForTest(entitySet: string, id: string): void {
+    this.tables.get(entitySet)?.delete(id);
   }
 
   public find(entitySet: string, id: string): StoredRow | undefined {
@@ -332,6 +464,20 @@ export class RecordStore {
 
   public associationCount(id: string, navigation: string): number {
     return this.associations.filter((entry) => entry.id === id && entry.navigation === navigation).length;
+  }
+
+  /** F-016: the ids of the records attached to one record on a relationship, in the order they were attached. */
+  public associatedIds(id: string, navigation: string): string[] {
+    return this.associations.filter((entry) => entry.id === id && entry.navigation === navigation).map((entry) => idOfAddress(entry.target));
+  }
+
+  /** F-016: takes one record off a relationship. False when the two were not attached, so nothing changed. */
+  public disassociate(row: StoredRow, navigation: string, target: string): boolean {
+    const targetId = idOfAddress(target);
+    const position = this.associations.findIndex((entry) => entry.id === row.id && entry.navigation === navigation && idOfAddress(entry.target) === targetId);
+    if (position < 0) return false;
+    this.associations.splice(position, 1);
+    return true;
   }
 
   /** Rows saved and records deleted in one table after the given point of the change counter. */

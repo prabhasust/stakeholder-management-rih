@@ -1,6 +1,6 @@
 {
   "$id": "srih:canonical/risk",
-  "title": "Risk (rating is calculated by F-023; this build holds the read-only column)",
+  "title": "Risk (rating is likelihood times consequence, worked out by the store)",
   "type": "object",
   "additionalProperties": false,
   "x-table": "srih_risk",
@@ -17,7 +17,8 @@
     "rating": { "type": ["integer", "null"], "minimum": 1, "maximum": 25, "readOnly": true, "x-data-class": "general" },
     "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
     "escalated": { "type": "boolean", "x-data-class": "general" },
-    "escalatedTo": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
-    "escalatedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+    "escalatedTo": { "type": ["string", "null"], "enum": ["elt", "board", null], "x-data-class": "general" },
+    "escalatedBy": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general-personal" },
+    "escalatedOn": { "type": ["string", "null"], "format": "date-time", "x-data-class": "general" }
   }
 }

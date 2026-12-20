@@ -45,6 +45,15 @@ export function compileTemplate(entry: string): ArmTemplate {
   return template;
 }
 
+/** True when the template is already compiled, so asking for it costs nothing. */
+export function isCompiled(entry: string): boolean {
+  return compiled.has(entry);
+}
+
+// Compiled as a suite loads, not inside its first test: the compiler takes seconds on a busy machine, and a test's time
+// limit is for what the test checks.
+for (const entry of ["infra/environment.bicep", "infra/mock-hub.bicep"]) compileTemplate(entry);
+
 function resourceList(resources: unknown): ArmResource[] {
   if (Array.isArray(resources)) return resources as ArmResource[];
   return resources && typeof resources === "object" ? (Object.values(resources) as ArmResource[]) : [];

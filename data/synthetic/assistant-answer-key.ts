@@ -104,7 +104,7 @@ function expectedResult(question: AssistantQuestion, user: QuestionSetUser, seed
     const item = seedItems.get(itemId);
     if (!item) throw new PackCheckError(`${question.questionId} cites ${itemId}, which is in neither the records nor the documents seed.`);
     const entitySet = item.mockSeedForm["@srih.entitySet"];
-    return userMaySee(user, item.scope, item.sensitivity, typeof entitySet === "string" ? entitySet : undefined);
+    return userMaySee(user, item.scope, item.sensitivity, typeof entitySet === "string" ? entitySet : undefined) && inRowAudience(item, user);
   };
   const parts = question.answerParts.filter((part) => part.sources.every((source) => maySee(source.itemId)));
   if (parts.length === 0) return { outcome: "no_sources_found" };
@@ -118,6 +118,19 @@ function expectedResult(question: AssistantQuestion, user: QuestionSetUser, seed
     partIds: parts.map((part) => part.partId),
     sourceItemIds: [...new Set(parts.flatMap((part) => part.sources.map((source) => source.itemId)))],
   };
+}
+
+/**
+ * F-022 (CR-F022-04, RS-20): a Draft, In review or Discarded version, and a never-approved position, is read only by its audience.
+ * Anyone else gets nothing from the mock, as for an unknown question, so the key says `no_sources` for them. An approved version,
+ * and an approved or retired position, have no audience: everyone who may open the record reads them.
+ */
+function inRowAudience(item: MockSeedItem, user: QuestionSetUser): boolean {
+  const form = item.mockSeedForm;
+  const audience = Array.isArray(form.srih_audience) ? form.srih_audience : [];
+  if (form["@srih.entitySet"] === "srih_positionversions") return form.srih_status === "approved" || audience.includes(user.hubUserId);
+  if (form["@srih.entitySet"] === "srih_positions") return form.srih_status !== "never-approved" || audience.includes(user.hubUserId);
+  return true;
 }
 
 /**

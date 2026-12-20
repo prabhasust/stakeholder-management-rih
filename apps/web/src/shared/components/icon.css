@@ -1,0 +1,14 @@
+/* Icons are 16px beside a word and take the text colour (design-system.md 3). */
+.icon {
+  display: inline-flex;
+  flex: none;
+  width: var(--size-icon);
+  height: var(--size-icon);
+  margin-right: var(--space-xs);
+  vertical-align: text-bottom;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+}

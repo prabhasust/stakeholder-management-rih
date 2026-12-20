@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "relationship-settings.schema.json",
+  "title": "F-025 relationship settings: the JSON value of three srih_setting rows",
+  "description": "Keys: relationships.priorityWeights (new), relationships.attentionStatuses (new), stale.days (existing, FS 5.4; reused, research R-08). Each value is stored as JSON in the setting's value column (at most 4,000 characters, F-005 setting.schema.json). Written only by the hub administrator. A row that is missing, or whose value does not validate here, is treated as missing: the views that need it fail closed (settingsReady false).",
+  "$defs": {
+    "Weight": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 10,
+      "x-data-class": "general"
+    },
+    "PriorityWeights": {
+      "description": "FR-010. Each weight a whole number 0 to 10; at least one above 0 (checked by the backend, reason weights_invalid, because JSON Schema cannot say it simply). Default {1,1,1,1} until the client supplies its own (P-01).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["power", "proximity", "interest", "urgency"],
+      "properties": {
+        "power": {"$ref": "#/$defs/Weight"},
+        "proximity": {"$ref": "#/$defs/Weight"},
+        "interest": {"$ref": "#/$defs/Weight"},
+        "urgency": {"$ref": "#/$defs/Weight"}
+      }
+    },
+    "AttentionStatuses": {
+      "description": "FR-014. The relationship statuses that make a stakeholder need attention. Default [\"at-risk\"].",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statuses"],
+      "properties": {
+        "statuses": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {"type": "string", "enum": ["strong", "steady", "cooling", "at-risk"], "x-data-class": "general"}
+        }
+      }
+    },
+    "StaleDays": {
+      "description": "FR-014; FS 5.4 stale relationship threshold. Default 60. The stored row value is the bare integer (as seeded, hub-records.ts); the door body wraps it as {days}.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["days"],
+      "properties": {
+        "days": {"type": "integer", "minimum": 1, "maximum": 3650, "x-data-class": "general"}
+      }
+    }
+  }
+}

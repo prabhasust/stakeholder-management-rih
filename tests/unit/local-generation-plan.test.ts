@@ -23,7 +23,8 @@ describe("FR-001 and FR-003 generation plan", () => {
 
   it("gives link and commitment rows the counts of research R5", () => {
     expect(Object.values(plan.linkRole)).toEqual([175, 150, 75, 100]);
-    expect(Object.values(plan.commitmentStatus)).toEqual([11, 4, 2, 3]);
+    // F-021 CR-F021-10: the 3 overdue are stored Open (2) and In progress (1) and are overdue by their past due date.
+    expect(Object.values(plan.commitmentStatus)).toEqual([11, 4, 2, 2, 1]);
     expect(Object.values(plan.commitmentMadeBy)).toEqual([14, 6]);
   });
 

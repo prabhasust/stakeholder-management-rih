@@ -44,6 +44,18 @@ export type PickupLogLine =
   | { event: "directory_pickup.failed"; groupsRead: number; category: SharedErrorCategory }
   | { event: "directory_pickup.events_not_queued"; changes: number };
 
+/**
+ * F-031 (CR-F031-05, additive): what a listener is given about the run that just succeeded: the membership record before and after it,
+ * and the changes between them. A listener written before this took no argument and ignores it.
+ */
+export interface PickupRun {
+  previous: MembershipRecord;
+  next: MembershipRecord;
+  changes: AccessChange[];
+}
+
+export type PickupListener = (run: PickupRun) => unknown;
+
 export interface DirectoryPickup {
   /** One read of every pick-up group. A second call while a run is in progress returns that run. */
   runNow(): Promise<PickupRunResult>;
@@ -56,8 +68,9 @@ export interface DirectoryPickup {
    * F-014 (IPS-01, additive): `listener` is called after every successful run that finishes after it is added, with the
    * record already replaced. It is not waited for and its failure changes nothing: the pick-up is F-009's, the listener's work is not.
    * The start adds it after the backend's first read, so the first read at start does not call it (NFR-INT-09).
+   * F-031 (CR-F031-05): the listener is given the run `{ previous, next, changes }`; a listener that takes no argument is unchanged.
    */
-  afterSuccessfulPickup(listener: () => unknown): void;
+  afterSuccessfulPickup(listener: PickupListener): void;
 }
 
 export interface DirectoryPickupDeps {
@@ -138,12 +151,12 @@ export function createDirectoryPickup(deps: DirectoryPickupDeps): DirectoryPicku
   let current: MembershipRecord = NO_MEMBERSHIP_READ;
   let running: Promise<PickupRunResult> | undefined;
   let timer: NodeJS.Timeout | undefined;
-  const afterSuccess: Array<() => unknown> = [];
+  const afterSuccess: PickupListener[] = [];
 
-  /** Calls each listener without waiting; a listener that throws or rejects is ignored (see `afterSuccessfulPickup`). */
-  function callListeners(): void {
+  /** Calls each listener with the run, without waiting; a listener that throws or rejects is ignored (see `afterSuccessfulPickup`). */
+  function callListeners(run: PickupRun): void {
     for (const listener of afterSuccess) {
-      try { Promise.resolve(listener()).catch(() => undefined); } catch { /* a listener's failure is its own */ }
+      try { Promise.resolve(listener(run)).catch(() => undefined); } catch { /* a listener's failure is its own */ }
     }
   }
 
@@ -181,7 +194,7 @@ export function createDirectoryPickup(deps: DirectoryPickupDeps): DirectoryPicku
     await recordChanges(changes, readSlot ?? startedAt);
     const disabledKept = [...current.entries.values()].filter(isKeptDisabled).length;
     log({ event: "directory_pickup.succeeded", groupsRead, usersSeen: groups.value.size, changes: changes.length, disabledKept });
-    callListeners();
+    callListeners({ previous, next: current, changes });
     return { kind: "succeeded", startedAt, readAt: startedAt, finishedAt, changes, groupsRead, usersSeen: groups.value.size, disabledKept };
   }
 

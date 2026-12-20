@@ -33,12 +33,16 @@ describe("T-OFF-01 the blocker", () => {
 
 describe("T-OFF-01 the whole F-005 suite with outbound network blocked", () => {
   it("passes", () => {
-    // Why 600 s: F-014 added the register and internal-people suites, and the measured
-    // offline run now takes 334 s (observed). The old 240 s limit was too short.
-    const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.offline.config.ts", "--maxWorkers=2"], {
+    // Why 1200 s: this limit only stops a hung run; it is not a speed target. On the F-016
+    // branch the offline run takes about 585 s alone (observed), so the old 600 s limit
+    // timed out whenever it shared the computer with the rest of the full test run.
+    // Why --testTimeout: this run checks that nothing needs the network, not how fast it is, and it shares the computer
+    // with the rest of the suite. Under that load one test or another passed Vitest's 5 s default. Each file run on its
+    // own keeps the default.
+    const run = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--config", "vitest.offline.config.ts", "--maxWorkers=2", "--testTimeout=30000"], {
       // Why maxBuffer: the child prints one connector log line per call, so with the F-014 suites
       // its output passes spawnSync's 1 MiB default and the child is killed (ENOBUFS, status 1).
-      encoding: "utf8", timeout: 600_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
+      encoding: "utf8", timeout: 1_200_000, maxBuffer: 256 * 1024 * 1024, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" },
     });
     // A failure shows the child's failing lines and its summary. The tail of its output is
     // mostly connector log lines, so it does not name the failing test.
@@ -47,5 +51,5 @@ describe("T-OFF-01 the whole F-005 suite with outbound network blocked", () => {
     const detail = `status=${run.status} signal=${run.signal} error=${run.error}\n${failureLines.join("\n")}`.slice(0, 4000);
     expect(run.status, detail).toBe(0);
     expect(run.stdout + run.stderr).toMatch(/Test Files\s+\d+ passed/);
-  }, 620_000);
+  }, 1_220_000);
 });

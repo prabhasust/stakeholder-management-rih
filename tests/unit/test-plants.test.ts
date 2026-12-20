@@ -11,12 +11,13 @@ function textOf(itemId: string): string {
 }
 
 describe("FR-002 plants at their exact counts", () => {
-  // F-019 adds a thirteenth filter plant, FILTER-013 for the assistant (CON-11); the SDS's twelve are checked below.
-  it("lists 40 canaries, 15 traps, 80 hard cases, 13 filter plants (12 + F-019's FILTER-013), 20 access plants and 5 write attempts", () => {
+  // F-019 adds a thirteenth filter plant, FILTER-013 for the assistant (CON-11), and F-027 a fourteenth, FILTER-014 for
+  // the reports (CON-10); the SDS's twelve are checked below.
+  it("lists 40 canaries, 15 traps, 80 hard cases, 14 filter plants (12 + FILTER-013 and FILTER-014), 20 access plants and 5 write attempts", () => {
     expect(plants.canaries).toHaveLength(40);
     expect(plants.injectionTraps).toHaveLength(15);
     expect(plants.hardCases).toHaveLength(80);
-    expect(plants.filterPlants).toHaveLength(13);
+    expect(plants.filterPlants).toHaveLength(14);
     expect(plants.accessPlants).toHaveLength(20);
     expect(plants.writeAttempts).toHaveLength(5);
   });
@@ -24,6 +25,35 @@ describe("FR-002 plants at their exact counts", () => {
   it("has 20 hard cases of each of the four kinds", () => {
     for (const kind of ["sarcasm", "two-roles", "vague-date", "missing-context"]) {
       expect(plants.hardCases.filter((hardCase) => hardCase.hardCase === kind), kind).toHaveLength(20);
+    }
+  });
+});
+
+// F-042 (data-model section 8): the filter plants of CON-24 and CON-26 gain `hubRecord` (the canonical record the hub would
+// read) and `mustExclude: true` in their seed form. Their counts do not change: 4 for each target.
+describe("F-042 filter plants of the warehouse and reporting seeds", () => {
+  const seedOf = (sysId: string) => builtLocalPack().seeds.find((seed) => seed.targetSysId === sysId);
+
+  it("keeps 4 filter plants for each of CON-24 and CON-26", () => {
+    for (const conId of ["CON-24", "CON-26"]) expect(plants.filterPlants.filter((plant) => plant.targetConId === conId), conId).toHaveLength(4);
+  });
+
+  it("gives each of those plants hubRecord and mustExclude in its seed form", () => {
+    for (const [sysId, conId] of [["SYS-016", "CON-24"], ["SYS-026", "CON-26"]]) {
+      for (const plant of plants.filterPlants.filter((candidate) => candidate.targetConId === conId)) {
+        const record = seedOf(sysId!)?.records.find((candidate) => candidate.itemId === plant.itemId);
+        expect(record?.mockSeedForm.mustExclude, plant.plantId).toBe(true);
+        expect(record?.mockSeedForm.hubRecord, plant.plantId).toMatchObject({ table: expect.stringMatching(/^(interaction|commitment|risk)$/), fields: expect.any(Object) });
+      }
+    }
+  });
+
+  it("makes a restricted plant a commitment at level restricted and an opinion plant an interaction holding a sentiment", () => {
+    for (const plant of plants.filterPlants.filter((candidate) => ["CON-24", "CON-26"].includes(candidate.targetConId))) {
+      const record = seedOf(plant.targetConId === "CON-24" ? "SYS-016" : "SYS-026")?.records.find((candidate) => candidate.itemId === plant.itemId);
+      const hub = record?.mockSeedForm.hubRecord as { table: string; fields: Record<string, unknown> };
+      if (plant.content === "restricted-record") expect([hub.table, record?.sensitivity], plant.plantId).toEqual(["commitment", "restricted"]);
+      else expect([hub.table, hub.fields.sentiment !== undefined && hub.fields.sentiment !== null], plant.plantId).toEqual(["interaction", true]);
     }
   });
 });
@@ -44,8 +74,9 @@ describe("SYN-CHK-09 canaries", () => {
 });
 
 describe("SIM-DAT-07 traps, hard cases and write attempts", () => {
-  it("puts traps only in email or document items", () => {
-    for (const trap of plants.injectionTraps) expect(["email", "document"]).toContain(itemById.get(trap.itemId)?.kind);
+  // F-020 (FR-037) adds the meeting: at least one trap is in a meeting body, so the assistant's capture can be tried on one.
+  it("puts traps only in email, meeting or document items", () => {
+    for (const trap of plants.injectionTraps) expect(["email", "document", "meeting"]).toContain(itemById.get(trap.itemId)?.kind);
   });
 
   it("puts hard cases on source items", () => {
@@ -59,7 +90,7 @@ describe("SIM-DAT-07 traps, hard cases and write attempts", () => {
 
 describe("SYN-CHK-17 filter and access plants", () => {
   it("puts the SDS's filter plants only in CON-23, CON-24 and CON-26: 4 each, 6 restricted and 6 opinion", () => {
-    const sdsPlants = plants.filterPlants.filter((plant) => plant.targetConId !== "CON-11");
+    const sdsPlants = plants.filterPlants.filter((plant) => plant.targetConId !== "CON-11" && plant.targetConId !== "CON-10");
     expect(sdsPlants).toHaveLength(12);
     for (const connector of ["CON-23", "CON-24", "CON-26"]) {
       expect(sdsPlants.filter((plant) => plant.targetConId === connector), connector).toHaveLength(4);

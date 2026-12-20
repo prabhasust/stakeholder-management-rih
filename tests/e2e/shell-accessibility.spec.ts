@@ -7,7 +7,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { expectSignedInAs, hubUser, hubUserName, noHubGroupUser, signInAs } from "./support";
+import { expectSignedInAs, HOME_GREETING, hubUser, hubUserName, noHubGroupUser, signInAs } from "./support";
 
 const profilePath = process.env.SRIH_PROFILE ?? "tests/fixtures/environment-profiles/simulated.json";
 const APP_NAME: string = JSON.parse(readFileSync(profilePath, "utf8")).shell.appName.value;
@@ -29,8 +29,8 @@ async function signInAsEngager(page: Page): Promise<void> {
 
 const PAGES = [
   ["home", "/", "Home"],
-  // F-014 built Stakeholders (CR-F014-03); Priority map is still not built and has the same roles.
-  ["not-ready-yet", "/priority-map", "Priority map"],
+  // F-014 built Stakeholders (CR-F014-03) and F-025 builds Priority map (CR-F025-05); Issues is still not built and has the same roles.
+  ["not-ready-yet", "/issues", "Issues"],
   ["refused", "/admin", "Admin"],
   ["not-found", "/no-such-page", "Page not found"],
 ] as const;
@@ -43,7 +43,8 @@ for (const width of [1280, 1000]) {
       test(`the ${kind} page has no axe violation, one h1 and the tab title '${title} – app'`, async ({ page }) => {
         await signInAsEngager(page);
         await page.goto(path);
-        await expect(page.getByTestId("page-title")).toHaveText(title);
+        // F-051 FR-039: Home's h1 is the greeting; its tab title still says Home.
+        await expect(page.getByTestId("page-title")).toHaveText(kind === "home" ? HOME_GREETING : title);
         await expect(page.locator("h1")).toHaveCount(1);
         await expect(page).toHaveTitle(new RegExp(`^${title} – `));
         await expectNoViolations(page);
@@ -119,7 +120,7 @@ test.describe("keyboard", () => {
     await expect(page.getByTestId("page-title")).toBeFocused();
     await expect(page).toHaveTitle(`Stakeholders – ${APP_NAME}`);
     await page.goBack();
-    await expect(page.getByTestId("page-title")).toHaveText("Home");
+    await expect(page.getByTestId("page-title")).toHaveText(HOME_GREETING);
     await expect(page.getByTestId("page-title")).toBeFocused();
   });
 

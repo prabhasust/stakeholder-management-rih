@@ -6,16 +6,29 @@
   "x-table": "srih_positionversion",
   "x-scope-rule": "child-of:srih_position",
   "x-includes": ["common"],
-  "x-required-on-create": ["position", "versionNumber", "body"],
+  "x-required-on-create": ["position", "versionNumber", "body", "authors"],
   "properties": {
     "position": { "type": "string", "format": "uuid", "x-data-class": "general" },
     "versionNumber": { "type": "integer", "minimum": 1, "maximum": 10000, "x-data-class": "general" },
     "body": { "type": "string", "maxLength": 20000, "x-data-class": "sensitive" },
-    "status": { "type": "string", "maxLength": 50, "x-data-class": "general" },
+    "proposedTitle": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "general" },
+    "proposedType": { "type": "string", "enum": ["position-statement", "key-message", "template", "question-handling-note"], "x-data-class": "general" },
+    "proposedIssue": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "status": { "type": "string", "enum": ["draft", "in-review", "approved", "discarded"], "x-data-class": "general" },
     "locked": { "type": "boolean", "x-data-class": "general" },
+    "authors": { "type": "array", "items": { "type": "string", "format": "uuid" }, "minItems": 1, "maxItems": 50, "x-data-class": "general-personal" },
+    "audience": { "type": "array", "items": { "type": "string", "format": "uuid" }, "maxItems": 52, "x-data-class": "general-personal" },
     "submittedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
     "submittedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "submittedFingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$", "x-data-class": "general" },
+    "submissionNumber": { "type": "integer", "minimum": 0, "maximum": 1000, "x-data-class": "general" },
     "approvedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
-    "approvedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+    "approvedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "returnComment": { "type": "string", "minLength": 1, "maxLength": 2000, "x-data-class": "sensitive" },
+    "returnedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "returnedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "returnKind": { "type": "string", "enum": ["approver-return", "owner-return"], "x-data-class": "general" },
+    "discardedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "discardedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
   }
 }

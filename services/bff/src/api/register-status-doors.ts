@@ -11,12 +11,14 @@
 //   5 logs and writes through F-006 (`withChangeLogged`): one archive of the record. Its links and owners are not
 //     touched, and neither are the units and people of an organisation (the record's state is all that changes);
 //   6 answers the contract's WriteResult (id and new version); the page reads the record again.
+import type { ChangeSetResult } from "../../../../connectors/record-store/port";
 import { decideAction, refusal } from "../../../../packages/access-model";
 import { withChangeLogged } from "../access/access-logging-steps";
+import { entriesFor } from "../activity/door-entries";
 import { factsOf, storeTableOf } from "../access/record-facts";
 import type { RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
 import {
-  decideOnStored, keyOf, once, problemOfWrite, readyReader, refused, refusedAndLogged, unavailable, versionOf, type StakeholderTable,
+  clock, decideOnStored, keyOf, once, problemOfWrite, readyReader, refused, refusedAndLogged, unavailable, versionOf, type StakeholderTable,
 } from "./register-write-doors";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -49,13 +51,19 @@ export async function archiveStakeholderDoor(services: RegisterDoorServices, cal
     if (decided.row.state === "archived") {
       return refusedAndLogged(reader, "archiveStakeholder", "delete", table, refusal("action_not_allowed"), id);
     }
-    const written = await withChangeLogged(reader.request, {
+    // F-035 (CR-F035-03 A): the archive and its activity entry are one change set. An archive is the update of `state`
+    // that `archiveRecord` sends, so the change set carries the same write.
+    const [entry] = await entriesFor(reader, [{ recordTable: table, record: id, change: "archived", revision: version }], clock(services));
+    const written = await withChangeLogged<{ version: string } | ChangeSetResult>(reader.request, {
       operation: "archiveStakeholder", action: "delete", storeTable: storeTableOf(table), id,
-      call: () => reader.request.store.archiveRecord(table, id, version),
+      call: () => entry === undefined
+        ? reader.request.store.archiveRecord(table, id, version)
+        : reader.applyChangeSet([{ action: "update", table, id, version, changes: { state: "archived" } }, entry]),
     });
     if (written.status !== "success") return problemOfWrite(reader, written);
     // The contract's WriteResult: the record and its new version. The page reads the rest again.
-    return { kind: "ok", body: { id, version: written.value.version } };
+    const stakeholderVersion = "written" in written.value ? written.value.written.find((write) => write.id === id)?.version : written.value.version;
+    return { kind: "ok", body: { id, version: stakeholderVersion ?? "" } };
   });
 }
 
@@ -82,7 +90,10 @@ export async function confirmStakeholderDoor(services: RegisterDoorServices, cal
   const decided = await decideOnStored(reader, "confirmStakeholder", "edit", table, id, []);
   if ("refusal" in decided) return decided.refusal;
   return once(services, call, key.key, async () => {
-    const approval = decideAction(await reader.user(), "approve", factsOf(table, decided.row));
+    // F-031 CR-F031-03 gave the data steward `approve` on a verified record too (to recertify it), so the grant alone no longer
+    // says "already confirmed": this door refuses a record that is not unverified itself, as it did before (F-014 FR-025).
+    const facts = factsOf(table, decided.row);
+    const approval = facts.verified === false ? decideAction(await reader.user(), "approve", facts) : refusal("action_not_allowed");
     if (!approval.allowed) return refusedAndLogged(reader, "confirmStakeholder", "approve", table, approval, id);
     const written = await withChangeLogged(reader.request, {
       operation: "confirmStakeholder", action: "approve", storeTable: storeTableOf(table), id,

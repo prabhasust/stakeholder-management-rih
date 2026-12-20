@@ -35,5 +35,7 @@ a.tile,
   /* An inline link ignores `min-height`, so a link outside running text is laid out as a box that can have one. */
   display: inline-flex;
   align-items: center;
+  /* A one-word link such as "Open" is narrower than the minimum at the smaller text size. */
+  min-width: var(--size-target-min);
   min-height: var(--size-target-min);
 }

@@ -56,6 +56,10 @@ export interface CardFacts {
   trust: TrustFacts;
   /** Organisation cards only. */
   organisationStatus?: ReferenceValueRef | null;
+  /** F-025 CR-F025-03: the status of the latest assessment (`not-assessed` for none), or null when the caller may not see it. */
+  relationshipStatus: "strong" | "steady" | "cooling" | "at-risk" | "not-assessed" | null;
+  /** Names `relationshipStatus` when it is masked, so the card says why it is empty. */
+  maskedFields: string[];
 }
 
 /** The actions a record page may offer (F-013's list: F-006's Action, less `create`). */
@@ -90,8 +94,9 @@ export function registerActionsOf(user: UserAccess, kind: StakeholderKind, row: 
     mayChangePrimaryOwner: mayEdit && mayChangePrimaryOwner(user),
     mayChangeSecondaryOwners: mayEdit,
     mayArchive: !archived && may("delete"),
-    // The confirm door asks F-006's approve (granted on an unverified stakeholder) and edit (CR-F014-06 part A).
-    mayConfirm: mayEdit && may("approve"),
+    // The confirm door asks F-006's approve and edit (CR-F014-06 part A). Approve is also held by the data steward on a verified record
+    // (CR-F031-03), so only an unverified one offers Confirm, as the door itself decides.
+    mayConfirm: mayEdit && facts.verified === false && may("approve"),
     mayMove: kind === "organisation" && mayEdit,
   };
 }
@@ -120,6 +125,8 @@ export function personCardOf(row: StoredRecord, facts: CardFacts) {
     archived: row.state === "archived",
     unverified: row.verified === false,
     trust: facts.trust,
+    relationshipStatus: facts.relationshipStatus,
+    maskedFields: facts.maskedFields,
   };
 }
 
@@ -137,6 +144,8 @@ export function organisationCardOf(row: StoredRecord, facts: CardFacts) {
     archived: row.state === "archived",
     unverified: row.verified === false,
     trust: facts.trust,
+    relationshipStatus: facts.relationshipStatus,
+    maskedFields: facts.maskedFields,
   };
 }
 

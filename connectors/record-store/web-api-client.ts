@@ -9,7 +9,7 @@ import type { RecordStoreConnectorSettings } from "./settings";
 import type { VendorReply } from "./vendor-errors";
 
 export interface WebApiRequest {
-  method: "GET" | "POST" | "PATCH";
+  method: "GET" | "POST" | "PATCH" | "DELETE";
   /** The path after the host, for example `/api/data/v9.2/srih_interactions`. */
   path: string;
   query?: Record<string, string>;

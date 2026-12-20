@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f027/reports-answer-key",
+  "title": "Reports answer-key entries (data/synthetic/answer-key/reports-answer-key.json)",
+  "description": "F-027 FR-045, SYN-KEY-04, SYN-KEY-06; Story 7; data-model.md section 10. Two parts: one entry per reports seed item (every report row, plant and fault fixture), and the expected figures per view, fixed test viewer and filter case. Read only by tests and reviewers; never loaded by the hub or the reports mock (SYN-KEY-04, T-KEY-02). Tests take expected values from here, count the cases they ran and fail on zero (constitution 1.6.0 P10). Every scalar carries x-data-class (API-09): hub user identifiers are general-personal; every other field is an identifier, an enum, a count or a test id and is general.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "viewers", "filterCases", "items", "figures"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$", "x-data-class": "general" },
+    "viewers": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The ten fixed test viewers of A-05 (data-model section 10), keyed by viewer key.",
+      "required": ["V1-NET-ENG-GEN", "V2-NET-ENG-RES", "V3-RET-ENG-GEN", "V4-EXEC-RES", "V5-EXEC-GEN", "V6-SEL-RES", "V7-BOARD", "V8-ADMIN", "V9-COMPLIANCE", "V10-SUPPORT"],
+      "properties": {
+        "V1-NET-ENG-GEN": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "V2-NET-ENG-RES": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "V3-RET-ENG-GEN": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "V4-EXEC-RES": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "V5-EXEC-GEN": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "V6-SEL-RES": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "V7-BOARD": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "V8-ADMIN": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "V9-COMPLIANCE": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+        "V10-SUPPORT": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }
+      }
+    },
+    "filterCases": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "description": "The values of each filter case, chosen by the generator from the pack and written here (data-model section 10).",
+      "items": { "$ref": "#/$defs/filterCase" }
+    },
+    "items": {
+      "type": "array",
+      "minItems": 3,
+      "items": { "$ref": "#/$defs/itemEntry" }
+    },
+    "figures": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/figureEntry" }
+    }
+  },
+  "$defs": {
+    "viewerKey": { "enum": ["V1-NET-ENG-GEN", "V2-NET-ENG-RES", "V3-RET-ENG-GEN", "V4-EXEC-RES", "V5-EXEC-GEN", "V6-SEL-RES", "V7-BOARD", "V8-ADMIN", "V9-COMPLIANCE", "V10-SUPPORT"], "x-data-class": "general" },
+    "filterCaseId": { "enum": ["FC-00", "FC-ROLE", "FC-TOPIC", "FC-ORG", "FC-OWNER", "FC-DATE", "FC-ALL", "FC-NONE-MATCH"], "x-data-class": "general" },
+    "viewId": { "enum": ["executive", "board", "engager"], "x-data-class": "general" },
+    "filterCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["filterCaseId"],
+      "properties": {
+        "filterCaseId": { "$ref": "#/$defs/filterCaseId" },
+        "role": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "topic": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "organisation": { "type": "string", "format": "uuid", "x-data-class": "general" },
+        "owner": { "enum": ["me", "any"], "x-data-class": "general" },
+        "fromOffsetDays": { "type": "integer", "description": "Days from T; re-based with the seed", "x-data-class": "general" },
+        "toOffsetDays": { "type": "integer", "x-data-class": "general" }
+      }
+    },
+    "itemEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["seedItemId", "itemKind", "seededBackends", "connectorTests"],
+      "properties": {
+        "seedItemId": { "type": "string", "maxLength": 64, "description": "RPT-<kind>-nnnnn, PLANT-ACCESS-018, PLANT-RESTRICTED-ROW-* or FAULT-SYS-008-*", "x-data-class": "general" },
+        "itemKind": { "enum": ["report-row", "access-plant", "restricted-plant-row", "filter-plant", "canary-row", "fault-fixture"], "x-data-class": "general" },
+        "table": { "enum": ["Organisations", "Stakeholders", "Interactions", "InteractionLinks", "InteractionTopics", "Commitments", "Risks", "ArtefactLinks"], "x-data-class": "general" },
+        "seededBackends": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sysId", "itemId"],
+            "properties": {
+              "sysId": { "enum": ["SYS-008", "SYS-006"], "x-data-class": "general" },
+              "itemId": { "type": "string", "maxLength": 64, "description": "The item in that backend's seed (for SYS-006, the source record id)", "x-data-class": "general" }
+            }
+          }
+        },
+        "plantStatements": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["no-unentitled-viewer-receives-canary", "field-never-received-or-shown", "counted-for-no-viewer", "returned-to-no-fixed-viewer"] },
+          "description": "FR-045: canary; filter plant; draft, archived or soft-deleted interaction (stated against the records seed, since no such row is in this seed); restricted plant row.",
+          "x-data-class": "general"
+        },
+        "visibleTo": { "type": "string", "format": "uuid", "description": "access plant only: the seeded hub user who may see it (A-10)", "x-data-class": "general-personal" },
+        "hiddenFrom": { "type": "string", "format": "uuid", "description": "access plant only: the seeded hub user who may not", "x-data-class": "general-personal" },
+        "fault": { "enum": ["duplicate", "malformed"], "description": "fault fixture only", "x-data-class": "general" },
+        "expectedFaultOutcome": { "enum": ["counted-once", "bad_data"], "description": "fault fixture only: duplicate -> the row is counted once; malformed -> the view answers 502 bad_data and shows nothing from the reply", "x-data-class": "general" },
+        "connectorTests": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["testId", "expectedByViewer"],
+            "properties": {
+              "testId": { "type": "string", "pattern": "^T-[A-Z]+-[0-9]{2}$", "description": "A test of test-strategy.md", "x-data-class": "general" },
+              "expectedByViewer": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "maxProperties": 10,
+                "propertyNames": { "$ref": "#/$defs/viewerKey" },
+                "patternProperties": {
+                  "^V[0-9]{1,2}-[A-Z-]+$": { "enum": ["returned", "not-returned"], "x-data-class": "general" }
+                }
+              }
+            }
+          }
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "itemKind": { "const": "access-plant" } } }, "then": { "properties": { "visibleTo": true, "hiddenFrom": true }, "required": ["visibleTo", "hiddenFrom"] } },
+        { "if": { "properties": { "itemKind": { "const": "fault-fixture" } } }, "then": { "properties": { "fault": true, "expectedFaultOutcome": true }, "required": ["fault", "expectedFaultOutcome"] } },
+        { "if": { "properties": { "itemKind": { "const": "restricted-plant-row" } } }, "then": { "properties": { "plantStatements": true }, "required": ["plantStatements"] } },
+        { "if": { "properties": { "itemKind": { "enum": ["filter-plant", "canary-row"] } } }, "then": { "properties": { "plantStatements": true }, "required": ["plantStatements"] } }
+      ]
+    },
+    "figureEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["view", "viewer", "filterCaseId", "outcome"],
+      "description": "The expected reply of one view for one viewer and filter case. outcome refused: the viewer does not open this view (403, FR-001, FR-002), and figures and leftOut are absent.",
+      "properties": {
+        "view": { "$ref": "#/$defs/viewId" },
+        "viewer": { "$ref": "#/$defs/viewerKey" },
+        "filterCaseId": { "$ref": "#/$defs/filterCaseId" },
+        "outcome": { "enum": ["view", "refused"], "x-data-class": "general" },
+        "figures": {
+          "type": "object",
+          "description": "FigureId (data-model 1.2) -> expected count. Every figure the view shows is listed; a figure not listed is absent from the reply.",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^(key-relationships/org:[0-9a-f-]{36}:(stakeholders|interactions|commitments)|current-risks/band:[a-z0-9-]{1,40}|engagement-activity/month:[0-9]{4}-(0[1-9]|1[0-2])|outstanding-commitments/state:(open|in-progress|overdue)|escalated-risks/escalated)$": { "type": "integer", "minimum": 0, "x-data-class": "general" }
+          }
+        },
+        "keyRelationshipOrder": {
+          "type": "array",
+          "items": { "type": "string", "format": "uuid", "x-data-class": "general" },
+          "description": "Organisation ids in the expected order (data-model 1.2)",
+          "x-data-class": "general"
+        },
+        "escalatedOrder": {
+          "type": "array",
+          "items": { "type": "string", "format": "uuid", "x-data-class": "general" },
+          "description": "Risk ids of the escalated list, newest escalation first",
+          "x-data-class": "general"
+        },
+        "leftOut": { "type": "integer", "minimum": 0, "description": "The expected leftOut in the log entry (data-model 4.6); never shown", "x-data-class": "general" }
+      },
+      "allOf": [
+        { "if": { "properties": { "outcome": { "const": "view" } } }, "then": { "properties": { "figures": true, "leftOut": true }, "required": ["figures", "leftOut"] } }
+      ]
+    }
+  }
+}

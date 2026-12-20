@@ -8,6 +8,7 @@ import type { TableName } from "../../../../packages/canonical-model/types";
 import { lastContactOf, rollUpPeople } from "./linked-records";
 import { assignmentsOf, contactOf, hubUserNamesOf, lastContactByPerson, primaryOwnerIdOf } from "./register-facts";
 import { organisationReaderOf, readOrganisationsInto, STORE_PAGE_SIZE, type RegisterReader } from "./register-reads";
+import { relationshipStatusesOf } from "../relationships/relationship-status";
 import { organisationCardOf, personCardOf, type StakeholderCard } from "./register-views";
 import { referenceRefOf, type ReferenceRow } from "./reference-values";
 import { nearestVisible, type OrganisationRef, type OrganisationRow, type ReadResult } from "./visible-organisation";
@@ -40,32 +41,61 @@ export async function visibleReferencesOf(reader: RegisterReader, ids: readonly 
   return { ok: true, value: refs };
 }
 
+/** Levels of units read at most by `unitsInBatches`; a hierarchy deeper than this is cut (the same cut as one page of the store's own query). */
+const MOST_UNIT_LEVELS = 5;
+
 /**
- * The people an organisation's roll-up covers (A-06): its own and those of its visible units, at most 300, first by
- * record id. `complete` is false when there were more units or people than that.
+ * The units under each of several organisations, found a level at a time: one batched read of the organisations whose parent is in the
+ * level above (F-031 T115: one hierarchy query per organisation was one store call per item). Only organisations the user may open
+ * are read, as with the hierarchy query. A unit under two of the organisations asked about is under both.
  */
-export async function rollUpOf(reader: RegisterReader, organisationId: string, unitPages: number): Promise<ReadResult<{ people: string[]; complete: boolean; units: StoredRecord[] }>> {
-  const units = await reader.listUnder(organisationId, ["name", "parentOrganisation"], unitPages);
-  if (!units.ok) return units;
-  const organisations = [organisationId, ...units.value.rows.map((row) => row.id)];
-  const people = await reader.listIn("person", "organisation", organisations, { fields: ["organisation"] });
-  if (!people.ok) return people;
-  const capped = rollUpPeople(people.value.map((row) => row.id));
-  return { ok: true, value: { people: capped.ids, complete: capped.complete && units.value.complete, units: units.value.rows } };
+async function unitsInBatches(reader: RegisterReader, organisationIds: readonly string[]): Promise<ReadResult<Map<string, string[]>>> {
+  const childrenOf = new Map<string, string[]>();
+  const seen = new Set(organisationIds);
+  let level = [...seen];
+  for (let depth = 0; depth < MOST_UNIT_LEVELS && level.length > 0; depth += 1) {
+    const read = await reader.listIn("organisation", "parentOrganisation", level, { fields: ["name", "parentOrganisation"] });
+    if (!read.ok) return read;
+    const next: string[] = [];
+    for (const unit of read.value) {
+      const parent = String(unit.parentOrganisation ?? "");
+      childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), unit.id]);
+      if (!seen.has(unit.id)) { seen.add(unit.id); next.push(unit.id); }
+    }
+    level = next;
+  }
+  const unitsOf = new Map<string, string[]>();
+  for (const id of organisationIds) {
+    const under = new Set<string>();
+    const pending = [...(childrenOf.get(id) ?? [])];
+    for (let unit = pending.pop(); unit !== undefined; unit = pending.pop()) {
+      if (unit === id || under.has(unit)) continue;
+      under.add(unit);
+      pending.push(...(childrenOf.get(unit) ?? []));
+    }
+    unitsOf.set(id, [...under]);
+  }
+  return { ok: true, value: unitsOf };
 }
 
 /**
  * The roll-up people (A-06) of several organisations at once. Each organisation's units are found with its own
- * hierarchy query (that query takes one id); the people of all the organisations and units are then read in one
- * batched `whereIn` and shared out again. Each organisation gets the same people as `rollUpOf`: its own and its
- * units', first 300 by record id.
+ * hierarchy query (that query takes one id), or, with `unitsInOneRead`, a level at a time in batches; the people of
+ * all the organisations and units are then read in one batched `whereIn` and shared out again. Each organisation gets
+ * the same people as `rollUpOf`: its own and its units', first 300 by record id.
  */
-async function rollUpsOf(reader: RegisterReader, organisationIds: readonly string[]): Promise<ReadResult<Map<string, string[]>>> {
-  const unitsOf = new Map<string, string[]>();
-  for (const id of organisationIds) {
-    const units = await reader.listUnder(id, ["name", "parentOrganisation"], 1);
-    if (!units.ok) return units;
-    unitsOf.set(id, units.value.rows.map((unit) => unit.id));
+export async function rollUpsOf(reader: RegisterReader, organisationIds: readonly string[], options: { unitsInOneRead?: boolean } = {}): Promise<ReadResult<Map<string, string[]>>> {
+  let unitsOf = new Map<string, string[]>();
+  if (options.unitsInOneRead) {
+    const found = await unitsInBatches(reader, organisationIds);
+    if (!found.ok) return found;
+    unitsOf = found.value;
+  } else {
+    for (const id of organisationIds) {
+      const units = await reader.listUnder(id, ["name", "parentOrganisation"], 1);
+      if (!units.ok) return units;
+      unitsOf.set(id, units.value.rows.map((unit) => unit.id));
+    }
   }
   const everyOrganisation = [...organisationIds, ...[...unitsOf.values()].flat()];
   const rolledUp = new Map<string, string[]>();
@@ -120,6 +150,15 @@ export async function cardsOf(
     for (const row of statuses.value) statusRows.set(row.id, referenceRowOf(row));
   }
 
+  // CR-F025-03 part A: each card's relationship status, taken from the latest assessment (F-025's relationship-status.ts),
+  // read for the whole page at once. A caller without the column profile gets null and no assessment is read for them.
+  const relationshipStatuses = await relationshipStatusesOf(reader, page.map((entry) => entry.row.id));
+  if (!relationshipStatuses.ok) return relationshipStatuses;
+  const statusFactsOf = (id: string) => {
+    const relationshipStatus = relationshipStatuses.value.get(id) ?? null;
+    return { relationshipStatus, maskedFields: relationshipStatus === null ? ["relationshipStatus"] : [] };
+  };
+
   const cards = page.map(({ table, row }): StakeholderCard => {
     if (table === "person") {
       return personCardOf(row, {
@@ -127,6 +166,7 @@ export async function cardsOf(
         lastContact: lastContact.get(row.id) ?? null,
         primaryOwner: ownerOf(row.id),
         trust: buildTrustFacts(row, whoCanSee),
+        ...statusFactsOf(row.id),
       });
     }
     const covered = new Set(rolledUp.get(row.id) ?? []);
@@ -136,6 +176,7 @@ export async function cardsOf(
       primaryOwner: ownerOf(row.id),
       trust: buildTrustFacts(row, whoCanSee),
       organisationStatus: referenceRefOf(row.status, statusRows),
+      ...statusFactsOf(row.id),
     });
   });
   return { ok: true, value: cards };
@@ -147,8 +188,17 @@ export function referenceRowOf(row: StoredRecord): ReferenceRow {
     id: row.id,
     version: String(row.version ?? ""),
     name: typeof row.name === "string" ? row.name : null,
-    parent: typeof row.parent === "string" ? row.parent : null,
+    // A stakeholder group names its parent in `parentGroup`; a category or topic in `parent`.
+    parent: typeof row.parent === "string" ? row.parent : typeof row.parentGroup === "string" ? row.parentGroup : null,
     active: row.active !== false,
+    ...(row.side === "stakeholder" || row.side === "client" ? { side: row.side } : {}),
+    // F-034 CR-06: the other columns of the nine lists, present only on the rows that have them.
+    ...(typeof row.description === "string" ? { description: row.description } : {}),
+    ...(typeof row.order === "number" ? { order: row.order } : {}),
+    ...(typeof row.liveFromRelease === "string" ? { liveFromRelease: row.liveFromRelease as "F" | "MVP" | "R2" | "R3" } : {}),
+    ...(typeof row.internalOnly === "boolean" ? { internalOnly: row.internalOnly } : {}),
+    ...(typeof row.code === "string" ? { code: row.code } : {}),
+    ...(typeof row.scale === "string" ? { scale: row.scale } : {}),
   };
 }
 

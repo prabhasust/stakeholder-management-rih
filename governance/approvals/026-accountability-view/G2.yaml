@@ -1,0 +1,12 @@
+gate: G2
+feature: 026-accountability-view
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product owner delegate under DLG-001
+date: "2026-12-10"
+conditions: []
+artifacts:
+  - path: specs/026-accountability-view/spec.md
+    sha256: "8278dd7878a79c2f060e85d21839e8cc94871516003077a1f82335f3b92977b2"
+notes: "G2 (spec) approved for F-026 by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (the record names F-026 since a8defb19, expires 18 Dec), 10 Dec 2026.\n\nReview pass 1: 0 blocking. G0 and G1 checked by the reviewer; pack hashes match.\n\nAssumed defaults accepted (each is the most restrictive option and contradicts no source):\n- Q1 A: show stored issues, closed when stored status is closed, no issue link until F-022.\n- Q2 A: columns Open, In progress, Overdue, Closed; read-only board; Cancelled in no column.\n- Q3 A: group by owner in name order with no counts, so no per-person measure and no D12 trigger. A count per owner (option B) would need the owner as compliance owner; it is not chosen.\n- Q4 A: due date on commitments only; issue and risk cards say No due date; no schema change.\n- P-01 to P-04 as proposed.\n\nCarried to the plan (Worth fixing 1 to 4 of the review): state one rule each for the status filter against the board columns (Open filter versus Overdue column, Cancelled in the table only when closed items are included, In progress for risks and issues); whether the Closed column is empty or filled by default; the two meanings of Open; and that Show all in the table for the Closed column turns on include closed. The answer key follows these rules.\n\nNoted for the product owner (no action now): the view also reads F-006, F-013, F-014, F-023 and F-048 to F-052, and plugs into the unbuilt F-022 (features.yml lists F-021 only). Item 5 (wording of the assumptions table) is cosmetic."

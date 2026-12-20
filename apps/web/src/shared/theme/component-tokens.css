@@ -1,11 +1,21 @@
 /*
  * Rules that every component shares and that read component tokens only (F-050 FR-009, UI-C2).
  * The component tokens themselves are custom properties written by apply-tokens.ts, each holding the value of the
- * semantic token it refers to, so this file declares none of its own. The motion and density files (T019) come next.
+ * semantic token it refers to. The motion and density files (T019) come next.
  */
 
-/* Every focusable element shows the one ring (UI-C2): colour, width and offset all from tokens. */
-:focus-visible {
+/* The token theme version 3 adds for the progress bar. It is named here so a reader of the styles finds it;
+   apply-tokens.ts writes the same reference over this one (F-052 FR-007). */
+:root {
+  --component-progress-track: var(--color-progress-track);
+}
+
+/* Every focusable element shows the one ring (UI-C2): colour, width and offset all from tokens.
+   A date field is named too: when the keyboard moves to the calendar button inside it, the browser no longer counts the
+   field as :focus-visible, and the ring would be lost (F-052 FR-019). */
+:focus-visible,
+input[type="date"]:focus-within,
+input[type="datetime-local"]:focus-within {
   outline: var(--component-focus-width) solid var(--component-focus-ring);
   outline-offset: var(--component-focus-offset);
 }

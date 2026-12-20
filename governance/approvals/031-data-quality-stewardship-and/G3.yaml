@@ -1,0 +1,32 @@
+gate: G3
+feature: 031-data-quality-stewardship-and
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-19"
+conditions: []
+artifacts:
+  - path: specs/031-data-quality-stewardship-and/cost-model.md
+    sha256: "4f185394bf1eac4b18b16ff15a2a4e97a943e59685ff5a66953162cd55d63d5c"
+  - path: specs/031-data-quality-stewardship-and/data-model.md
+    sha256: "11c47fb63476c4d57da161c358d07d53d9d4cd609733cd5466b9a9ab986b531c"
+  - path: specs/031-data-quality-stewardship-and/plan.md
+    sha256: "880cd68b8c1fc7c0735e041fff671b6598f0866afeb80385f3beb1fd06c5d1e2"
+  - path: specs/031-data-quality-stewardship-and/quickstart.md
+    sha256: "01c493c2844d9525eb2211a11ebaeda75fc741a815c468067b813e3dfdf5358e"
+  - path: specs/031-data-quality-stewardship-and/research.md
+    sha256: "1747920bf93ae5a943058931721d6247eed7a27b28ab91003c47a494333d5155"
+  - path: specs/031-data-quality-stewardship-and/threat-model.md
+    sha256: "084d5327c316383dc35f0f75add2dc587a5439993822adcd1a5ffa9266a83cff"
+  - path: specs/031-data-quality-stewardship-and/contracts/data-quality-answer-key.schema.json
+    sha256: "660bf79ad6f2a5e1622889daec6d80b4ba7800edd7ec0cad537cdf9934989415"
+  - path: specs/031-data-quality-stewardship-and/contracts/data-quality-bff.openapi.yaml
+    sha256: "3f981dac5041d36950983ea6928d7ecdaf2eee22ee8a34d95336793b0168cc9f"
+  - path: specs/031-data-quality-stewardship-and/contracts/data-quality-screens-ui.md
+    sha256: "72e452fb75df3a589cc8af132e8ba802babc60be94e050bb33fdd44474b55015"
+  - path: specs/031-data-quality-stewardship-and/contracts/digest-notice-job.md
+    sha256: "6c89185a6b146464372c1d7029ba161628e774adc692dc55faa90907398153da"
+  - path: specs/031-data-quality-stewardship-and/contracts/internal-person-status.md
+    sha256: "bfeffa24aa25201d9e61cb1464294c4b6a90237808e26c8b43d68ffe40b6ba96"
+notes: "Updated during implementation; re-approved at the code gate."

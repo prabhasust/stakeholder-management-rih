@@ -26,6 +26,9 @@ const AUDIT_OPERATION_NAMES: Record<AuditOperation, string> = {
 };
 
 const MINUTES_BETWEEN_EVENTS = 30;
+// F-024: the events of later documents are closer together, so that all of them still fall inside the 24-hour window
+// that the audit mock tests and the first query use.
+const MINUTES_BETWEEN_LATER_EVENTS = 10;
 const ACCESS_PLANT_MINUTES_BEFORE_T = 5;
 
 interface PlannedEvent {
@@ -94,13 +97,21 @@ function auditForm(id: string, operation: AuditOperation, actor: StaffAccount, o
   };
 }
 
-/** Returns AUDIT-001 onward as pack items, routed by the seed routing table. Both mock personas may see every one. */
-export function createAuditItems(documents: readonly PackItem[], staff: readonly StaffAccount[], routing: SeedRouting): PackItem[] {
-  const events = planAuditEvents(documents.length);
+/**
+ * Returns AUDIT-001 onward as pack items, routed by the seed routing table. Both mock personas may see every one.
+ * `earlierDocumentCount` (F-024): documents that came before these were already given their events, so only the events of
+ * the documents after them are made, numbered on from the earlier ones. With none, every document is made as before.
+ */
+export function createAuditItems(
+  documents: readonly PackItem[], staff: readonly StaffAccount[], routing: SeedRouting, earlierDocumentCount = 0,
+): PackItem[] {
+  const events = planAuditEvents(earlierDocumentCount + documents.length).filter((event) => event.documentNumber > earlierDocumentCount);
+  const firstSequence = auditEventCountFor(earlierDocumentCount) + 1;
   const responsible = staffWithPersona(staff, "engager", 0);
+  const minutesBetween = earlierDocumentCount === 0 ? MINUTES_BETWEEN_EVENTS : MINUTES_BETWEEN_LATER_EVENTS;
   return events.map((event, index) => {
-    const sequence = index + 1;
-    const objectItem = documents[event.documentNumber - 1];
+    const sequence = firstSequence + index;
+    const objectItem = documents[event.documentNumber - earlierDocumentCount - 1];
     const actor = chooseActor(staff, event);
     const form = auditForm(`AUDIT-${String(sequence).padStart(3, "0")}`, event.operation, actor, objectItem);
     const item: PackItem = {
@@ -122,7 +133,7 @@ export function createAuditItems(documents: readonly PackItem[], staff: readonly
         actorPersonId: actor.personId,
         objectItemId: objectItem.itemId,
         responsiblePersonId: responsible.personId,
-        dateOffsetMinutes: -MINUTES_BETWEEN_EVENTS * (events.length - sequence + 1),
+        dateOffsetMinutes: -minutesBetween * (events.length - index),
       },
     };
     return { ...item, seedTargets: routeItem(item, routing) };

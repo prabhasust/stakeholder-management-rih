@@ -7,7 +7,7 @@
 // scope and clearance rule alone, as before F-006.
 import { existsSync, readFileSync } from "node:fs";
 
-type KindClass = "business" | "configuration";
+type KindClass = "business" | "configuration" | "totals";
 
 /**
  * Data-model section 2, by the mock's entity set names, for the tables the access answer key judges (the tables the
@@ -22,10 +22,44 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_issues: "business",
   srih_positions: "business",
   srih_positionversions: "business",
+  // F-022 CR-F022-11: the issue-interaction relation. srih_positionreturns is left out on purpose: no signed-in read.
+  srih_issueinteractions: "business",
   srih_commitments: "business",
   srih_risks: "business",
+  // F-023: without these the role step would be skipped on a risk's history, events and relations.
+  srih_riskescalations: "business",
+  srih_escalationevents: "business",
+  srih_riskrelations: "business",
+  // F-021: likewise for a commitment's history rows.
+  srih_commitmenthistories: "business",
+  // F-033: the migration batch and rows, the knowledge session and its proposals are business records too.
+  srih_migrationbatches: "business",
+  srih_migrationrows: "business",
+  srih_knowledgesessions: "business",
+  srih_sessionproposals: "business",
   srih_documents: "business",
+  // F-024: likewise for a document's link and history rows.
+  srih_documentlinks: "business",
+  srih_documenthistories: "business",
+  // F-035 CR-F035-02 B: the mock judges `view` only; who may write is the access model's rule (actor is the caller), and
+  // the refusal of a change to an entry or a mention is RS-36 (table-privileges.ts).
+  srih_activities: "business",
+  srih_follows: "business",
+  srih_mentions: "business",
+  srih_notedmarks: "business",
+  // F-025 CR-F025-01 part C: the mock judges `view` only, so the owner rule for creating an assessment and the refusal of
+  // edit and delete are not copied here; the refusal of a change at the store is RS-24 (table-privileges.ts).
   srih_assessments: "business",
+  // F-018: the five capture tables. The owner-only rule (RS-21) is applied before this one.
+  srih_captureitems: "business",
+  srih_calendaroptins: "business",
+  srih_calendarreadpoints: "business",
+  srih_capturerates: "business",
+  srih_waitingattachments: "business",
+  // F-027: saved list views, owner-only (RS-21).
+  srih_personalviews: "business",
+  // F-031 CR-F031-02: one user's weekly digest choice, owner-only (RS-21).
+  srih_digestchoices: "business",
   // F-014 (T014): the register's owner assignments, which the records seed now holds.
   srih_relationshipassignments: "business",
   srih_stakeholdergroups: "configuration",
@@ -33,6 +67,15 @@ const KIND_CLASS_OF_ENTITY_SET: Readonly<Record<string, KindClass>> = {
   srih_settings: "configuration",
   // F-014 (T014): the classification values (organisation type and status), which the records seed now holds.
   srih_categories: "configuration",
+  // F-016: the interaction topics, a configuration list the records seed now holds.
+  srih_topics: "configuration",
+  // F-034 (CR-01, CR-03, CR-04): the two reference tables are configuration; the measure results are totals.
+  // Weekly activity is left out on purpose: RS-35 refuses every user token on it before this rule is asked.
+  srih_interactiontypes: "configuration",
+  srih_ratingvalues: "configuration",
+  srih_measureresults: "totals",
+  // An AI suggestion is a business record, as the package's kind classes have it (F-034's seed holds some, T015).
+  srih_aisuggestions: "business",
 };
 
 /**
@@ -89,12 +132,71 @@ export function mayConfirmUnverifiedStakeholder(roles: readonly string[], table:
 }
 
 /**
+ * F-031 CR-F031-03 (FR-006): the mock's own reading of the recertify right. Only an SRIH Data Steward recertifies, on an
+ * Organisation (`account`), a Person (`contact`) or a Position (`srih_position`), verified or not; an issue is not
+ * recertified. Written here again, not imported, so the comparison test can catch a mistake in either copy.
+ */
+export function mayRecertify(roles: readonly string[], table: string): boolean {
+  return roles.includes("data_steward") && (table === "account" || table === "contact" || table === "srih_position");
+}
+
+/**
+ * F-016 CR-F016-02 A: the mock's own reading of the draft rule. A draft interaction is its responsible person's alone.
+ * (RS-20 in `draft-rule.ts` applies it to the store's rows; this is the plain rule for the comparison test.)
+ */
+export function hidesDraftInteraction(status: unknown, responsiblePerson: unknown, hubUserId: string): boolean {
+  return status === "draft" && String(responsiblePerson ?? "").toLowerCase() !== hubUserId.toLowerCase();
+}
+
+/**
+ * F-016 CR-F016-02 B: the mock's own reading of the removal rights on an interaction. Soft delete is the S&E Lead's
+ * right and archive is the Data Steward's; a restore needs the right of the kind that removed it. Written here again,
+ * not imported, so the comparison test can catch a mistake in either copy.
+ */
+export function mayRemoveInteraction(roles: readonly string[], kind: string): boolean {
+  if (kind === "soft-delete") return roles.includes("se_lead");
+  if (kind === "archive") return roles.includes("data_steward");
+  return false;
+}
+
+/**
+ * F-022 CR-F022-03 (data-model section 5): the mock's own reading of who may change a position. Written here again, not
+ * imported, so the comparison test (T-CON-03) can catch a mistake in either copy. The update right is the F-006 `edit`
+ * right on the position: an Engager's only on a position they own, an S&E Lead's and a Data Steward's in scope (the
+ * scope and clearance are judged by the sight rule before this is asked). An approver or relationship owner has none.
+ */
+export function mayUpdatePosition(roles: readonly string[], isOwner: boolean): boolean {
+  return roles.includes("se_lead") || roles.includes("data_steward") || (roles.includes("engager") && isOwner);
+}
+
+/** F-022: who may create a position (CR-F022-01 part B): an Engager, an S&E Lead or a Data Steward; a Relationship Owner may not. */
+export function mayCreatePosition(roles: readonly string[]): boolean {
+  return roles.includes("engager") || roles.includes("se_lead") || roles.includes("data_steward");
+}
+
+/** F-022: the SRIH Approver role, which approving and returning a version need (and being named, which the position says). */
+export function holdsApproverRole(roles: readonly string[]): boolean {
+  return roles.includes("approver");
+}
+
+/** F-022: the S&E Lead role, the only one that may set aside an open Draft it cannot see (FR-034). */
+export function isSeLead(roles: readonly string[]): boolean {
+  return roles.includes("se_lead");
+}
+
+/**
  * Whether a user with these roles may view rows of this entity set: business rows need a role that views business,
  * configuration rows need any role, and any other table is not judged here (true).
  */
 export function rolesMayViewEntitySet(roles: readonly string[], entitySet: string): boolean {
   const kindClass = KIND_CLASS_OF_ENTITY_SET[entitySet];
+  // F-034 CR-04 (RS-35): weekly activity has no class, so no user token holds a right on it; only the service identity writes it.
+  if (entitySet === "srih_weeklyactivities") return false;
+  // F-022 CR-F022-11 (RS-44): a return reason has no signed-in read; only the store's own action writes it.
+  if (entitySet === "srih_positionreturns") return false;
   if (kindClass === "business") return roles.some((role) => ROLES_THAT_VIEW_BUSINESS.has(role));
   if (kindClass === "configuration") return roles.length > 0;
+  // F-034 CR-01: the whole-hub totals are the hub administrator's alone.
+  if (kindClass === "totals") return roles.includes("hub_administrator");
   return true;
 }

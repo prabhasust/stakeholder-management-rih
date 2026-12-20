@@ -27,6 +27,7 @@ Spectral is not installed (F-008 OD-4); the check is a Vitest test over the pars
 | RDC-11 | that is `read` and returns records is registered with the access probe (`x-srih-access-probe: <door id>`) | F-013 (first definition); F-043 `DoorRegistry` ids | present and a valid F-043 door id |
 | RDC-12 | sets `additionalProperties: false` on every request and response object | API-07 | every object schema |
 | RDC-13 | that returns records runs F-006's read sequence and writes the access-log entry it requires, failing closed with `log_unavailable` | F-006 `access-model-port.md` §3; G2 condition 1 | code review (E06) and TS-15, not the YAML check |
+| RDC-14 | Every served read door (each `get`, and each `post` not declared `x-srih-door-kind: write`) declares `x-srih-role-lens`: `required`, `served-by:<operationId>`, `not-a-list` with a reason, or `no-six-type-records`. A `required` door takes `internalRole` and `externalRole`, or `lens` in a body, and applies the lens before any cut, page or count | F-015 CR-F015-02 A (`specs/015-role-lens`); ADR-F015-06 | `tests/system/role-lens-coverage.test.ts` (TS-14) |
 
 ## The web app side
 

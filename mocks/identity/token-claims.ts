@@ -14,6 +14,8 @@ export interface UserTokenOptions {
   omitScope?: boolean;
   omitGroupsClaim?: boolean;
   guestAccount?: boolean;
+  /** F-039 (ADR-F039-03): the client the token is issued to. `power-app` needs the mock's `powerAppClientId`. Default `web-app`. */
+  clientApp?: "web-app" | "power-app";
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -51,7 +53,7 @@ export function signUserAccessToken(
     name: user.displayName,
     preferred_username: user.userPrincipalName,
     acct: options.guestAccount ? 1 : 0,
-    azp: context.settings.webClientId,
+    azp: options.clientApp === "power-app" ? context.settings.powerAppClientId : context.settings.webClientId,
     ver: "2.0",
     simulated: true,
     ...times,
@@ -80,16 +82,26 @@ export function signIdToken(context: RequestContext, user: SeedUser, tenantKey: 
 
 /** Signs the application token CON-01 uses: the one role `Directory.Read.All`, no user (ADR-003). */
 export function signApplicationToken(context: RequestContext, tenantKey: TenantKey): { jwt: string; lifetimeSeconds: number } {
-  const clientId = context.settings.connectorClientId;
+  return signServiceToken(context, tenantKey, context.settings.connectorClientId, GRAPH_AUDIENCE, { roles: [DIRECTORY_READ_ROLE] });
+}
+
+/** Signs the token of CON-22 or CON-21 for one audience: no user, no role and no `scp` (F-040 ADR-F040-04, F-039 ADR-F039-02). */
+export function signScopedServiceToken(context: RequestContext, tenantKey: TenantKey, clientId: string, audience: string): { jwt: string; lifetimeSeconds: number } {
+  return signServiceToken(context, tenantKey, clientId, audience, {});
+}
+
+function signServiceToken(
+  context: RequestContext, tenantKey: TenantKey, clientId: string, audience: string, grants: { roles?: string[] },
+): { jwt: string; lifetimeSeconds: number } {
   const jwt = context.state.keys.sign(tenantKey, {
     iss: context.issuer(tenantKey),
-    aud: GRAPH_AUDIENCE,
+    aud: audience,
     tid: context.state.tenant(tenantKey).tenantId,
     oid: clientId,
     sub: clientId,
     appid: clientId,
     idtyp: "app",
-    roles: [DIRECTORY_READ_ROLE],
+    ...grants,
     ver: "2.0",
     simulated: true,
     ...timesFor(APPLICATION_TOKEN_LIFETIME_SECONDS),

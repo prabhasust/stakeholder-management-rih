@@ -10,7 +10,8 @@
 //   1 checks its headers (Idempotency-Key; If-Match on a change) and its body against the contract's limits, and
 //     refuses with 400 naming the first one at fault, before the store is asked anything (register-write-input.ts);
 //   2 decides as the signed-in user with F-006's `decideAction` (a create on the facts it would have; a change on the
-//     stored record's). A refusal is logged by F-006 and answered 403; a record the user may not open is 404;
+//     stored record's). A refusal is logged by F-006 and answered 403; a record the user may not open is 404; a body that names
+//     `personStatus` is refused 403 too (`directory_owned`, F-031 FR-029): the directory sets that status, no user does;
 //   3 gives the kept reply of an earlier send with the same key, if there is one (decided first, then replayed, as
 //     F-006's changing routes do);
 //   4 checks the references the body names, as the user: a hidden organisation is the same 400 as an unknown one;
@@ -21,9 +22,11 @@
 import { randomUUID } from "node:crypto";
 import type { ChangeSetWrite, RecordFields, StoredRecord } from "../../../../connectors/record-store/port";
 import type { ConnectorFailureResult } from "../../../../connectors/shared/result";
+import type { VerifiedClaims } from "../auth/token-verifier";
 import { decideAction, refusal, type Decision, type RecordFacts } from "../../../../packages/access-model";
 import type { TableName } from "../../../../packages/canonical-model/types";
 import { refuse, withChangeLogged } from "../access/access-logging-steps";
+import { entriesFor, type DoorChange } from "../activity/door-entries";
 import { accessOfNamedUser, mayChangePrimaryOwner, mayOpen, newAssignment } from "../register/owners";
 import { factsOf, storeTableOf } from "../access/record-facts";
 import { likelyDuplicates } from "../register/duplicates";
@@ -33,6 +36,7 @@ import {
   duplicateCheckOf, organisationChangeOf, organisationCreateOf, personChangeOf, personCreateOf, type InputCheck,
 } from "../register/register-write-input";
 import { rowsOfList } from "../register/reference-values";
+import { reviewDateFieldFor } from "../data-quality/review-date-on-create";
 import { referenceRowOf } from "../register/stakeholder-cards";
 import { requestedOrganisation } from "../register/visible-organisation";
 import type { RegisterDoor, RegisterDoorCall, RegisterDoorOutcome, RegisterDoorServices } from "./register-door-call";
@@ -70,13 +74,13 @@ export async function refusedAndLogged(reader: RegisterReader, operation: string
 }
 
 /** The Idempotency-Key header: a uuid, or the door answers 400 naming it. */
-export function keyOf(call: RegisterDoorCall): { key: string } | { refusal: RegisterDoorOutcome } {
+export function keyOf(call: Pick<RegisterDoorCall, "headers">): { key: string } | { refusal: RegisterDoorOutcome } {
   const key = call.headers?.idempotencyKey;
   return key !== undefined && UUID.test(key) ? { key } : { refusal: refused("Idempotency-Key") };
 }
 
 /** The If-Match header of a change: the version sent, at most 100 characters. */
-export function versionOf(call: RegisterDoorCall): string | undefined {
+export function versionOf(call: Pick<RegisterDoorCall, "headers">): string | undefined {
   const version = call.headers?.ifMatch;
   return version !== undefined && version.length >= 1 && version.length <= MAX_VERSION ? version : undefined;
 }
@@ -84,14 +88,17 @@ export function versionOf(call: RegisterDoorCall): string | undefined {
 /** A reply worth keeping for a repeat: a success, or a refusal a repeat would get again. Not one a retry may change. */
 function isFinal(outcome: RegisterDoorOutcome): boolean {
   if (outcome.kind !== "problem") return true;
-  return !["unavailable", "throttled", "log_unavailable", "outcome_unknown", "not_signed_in"].includes(outcome.problem.kind);
+  return !["unavailable", "throttled", "source_throttled", "log_unavailable", "outcome_unknown", "not_signed_in"].includes(outcome.problem.kind);
 }
 
 /**
  * Serves one change once per caller, operation, record and key: a repeat gets the kept reply; a repeat sent while the
  * first is still being served waits for the first and gets its reply (FR-010, FR-027 "in flight").
+ * F-016's interaction doors use it too, so it asks only for what it reads: the caller and the operation's route.
  */
-export async function once(services: RegisterDoorServices, call: RegisterDoorCall, key: string, change: () => Promise<RegisterDoorOutcome>): Promise<RegisterDoorOutcome> {
+export async function once(
+  services: Pick<RegisterDoorServices, "replies">, call: { claims: VerifiedClaims; route: { operation: string; id?: string } }, key: string, change: () => Promise<RegisterDoorOutcome>,
+): Promise<RegisterDoorOutcome> {
   const replies = services.replies!;
   const caller = call.claims.oid;
   const route = `${call.route.operation} ${call.route.id ?? ""}`;
@@ -121,7 +128,7 @@ export async function pageAfterChange(services: RegisterDoorServices, call: Regi
 }
 
 /** The reader of a changing door: undefined when the store token or the kept replies are missing (fail closed). */
-export async function readyReader(services: RegisterDoorServices, call: RegisterDoorCall): Promise<RegisterReader | undefined> {
+export async function readyReader(services: RegisterDoorServices, call: Pick<RegisterDoorCall, "claims" | "requestId">): Promise<RegisterReader | undefined> {
   if (services.replies === undefined) return undefined;
   return createRegisterReader(services, call.claims, call.requestId, services.access.registerStore);
 }
@@ -232,6 +239,8 @@ async function createWithOwner(
   const writes: ChangeSetWrite[] = [
     { action: "create", table, id, fields: { ...fields, responsiblePerson: owner, verified: true, source: "hub" } },
     newAssignment(table, id, owner, "primary-owner", randomUUID(), now),
+    // F-035 (CR-F035-03 A): the activity entry is saved with the record, or neither is.
+    ...await entriesFor(reader, [{ recordTable: table, record: id, change: "created", revision: "created" }], now),
   ];
   const written = await withChangeLogged(reader.request, {
     operation, action: "create", storeTable: storeTableOf(table), id: undefined, call: () => reader.applyChangeSet(writes), newIdOf: () => id,
@@ -239,15 +248,40 @@ async function createWithOwner(
   return written.status === "success" ? { id } : { refusal: problemOfWrite(reader, written) };
 }
 
-/** One update of a stored record with the version the form read (If-Match). */
+/**
+ * The activity entries of an update (CR-F035-03 A): a move to another organisation is `moved-organisation`; any other
+ * field sent is `details-updated` (field names only; opinion fields never reach an entry, so such an update adds none).
+ * `revision` is the version the change starts from: it is fixed by the change, so a retry meets the entry already written.
+ */
+function updateChanges(table: StakeholderTable, id: string, version: string, sent: RecordFields): DoorChange[] {
+  const { organisation, ...others } = sent;
+  const changes: DoorChange[] = [];
+  if (table === "person" && typeof organisation === "string") {
+    changes.push({ recordTable: table, record: id, change: "moved-organisation", revision: version, related: organisation });
+  }
+  const fieldNames = Object.keys(others);
+  if (fieldNames.length > 0) changes.push({ recordTable: table, record: id, change: "details-updated", revision: version, fieldNames });
+  return changes;
+}
+
+/**
+ * One update of a stored record with the version the form read (If-Match). When the update has activity entries, it and
+ * they are one change set, all or none; otherwise it is the one update as before. `sent` names what the user sent
+ * (before any renaming helper fields were added), so an entry names only fields the user chose.
+ */
 async function updateWithVersion(
-  reader: RegisterReader, operation: string, table: StakeholderTable, id: string, version: string, changes: RecordFields,
+  reader: RegisterReader, operation: string, table: StakeholderTable, id: string, version: string, changes: RecordFields, sent: RecordFields, now: Date,
 ): Promise<RegisterDoorOutcome | undefined> {
-  const written = await withChangeLogged(reader.request, {
-    operation, action: "edit", storeTable: storeTableOf(table), id, call: () => reader.request.store.updateRecord(table, id, version, changes),
-  });
+  const entries = await entriesFor(reader, updateChanges(table, id, version, sent), now);
+  const call = () => entries.length === 0
+    ? reader.request.store.updateRecord(table, id, version, changes)
+    : reader.applyChangeSet([{ action: "update", table, id, version, changes }, ...entries]);
+  const written = await withChangeLogged<unknown>(reader.request, { operation, action: "edit", storeTable: storeTableOf(table), id, call });
   return written.status === "success" ? undefined : problemOfWrite(reader, written);
 }
+
+/** The fields of a body without one name. */
+const omit = (fields: RecordFields, name: string): RecordFields => Object.fromEntries(Object.entries(fields).filter(([key]) => key !== name));
 
 export const clock = (services: RegisterDoorServices) => (services.now ?? (() => new Date()))();
 const refusalOf = <T>(check: InputCheck<T>) => (check.ok ? undefined : refused(check.field));
@@ -271,12 +305,15 @@ export async function createPersonDoor(services: RegisterDoorServices, call: Reg
   const { scope, sensitivity, personType, organisation, primaryOwner, fields } = input.value;
   const decided = await decideCreate(services, reader, "createPerson", "person", { scope, sensitivity, personType }, primaryOwner);
   if ("refusal" in decided) return decided.refusal;
+  if (fields.personStatus !== undefined) return refusedAndLogged(reader, "createPerson", "create", "person", refusal("directory_owned"));
   return once(services, call, key.key, async () => {
     const organisationRefusal = await organisationProblem(reader, organisation, "organisation");
     if (organisationRefusal) return organisationRefusal;
     // The full name is the store's own column, made from the given and family names; it is never written (CON-08).
+    // An external person is dated by the review period setting (FR-004); an internal person never has a review date (FR-029).
+    const reviewDate = personType === "internal" ? {} : await reviewDateFieldFor(reader, "person", clock(services));
     const created = await createWithOwner(reader, "createPerson", "person", {
-      ...fields, scope, sensitivity, personType, personStatus: fields.personStatus ?? "active",
+      ...fields, ...reviewDate, scope, sensitivity, personType, personStatus: fields.personStatus ?? "active",
     }, decided.owner, clock(services));
     if ("refusal" in created) return created.refusal;
     return pageAfterChange(services, call, page, created.id, true);
@@ -298,13 +335,16 @@ export async function updatePersonDoor(services: RegisterDoorServices, call: Reg
   const id = call.route.id!;
   const decided = await decideEdit(reader, "updatePerson", "person", id, ["organisation"]);
   if ("refusal" in decided) return decided.refusal;
+  if (input.value.personStatus !== undefined) return refusedAndLogged(reader, "updatePerson", "edit", "person", refusal("directory_owned"), id);
   return once(services, call, key.key, async () => {
     const changes: RecordFields = input.value;
     if (typeof changes.organisation === "string") {
       const organisationRefusal = await organisationProblem(reader, changes.organisation, "organisation");
       if (organisationRefusal) return organisationRefusal;
     }
-    const failed = await updateWithVersion(reader, "updatePerson", "person", id, version, changes);
+    // A person already in that organisation is not "moved" (the stored one was read for the edit decision above).
+    const sent = decided.row.organisation === changes.organisation ? omit(changes, "organisation") : changes;
+    const failed = await updateWithVersion(reader, "updatePerson", "person", id, version, changes, sent, clock(services));
     return failed ?? pageAfterChange(services, call, page, id, false);
   });
 }
@@ -328,7 +368,8 @@ export async function createOrganisationDoor(services: RegisterDoorServices, cal
     }
     const referenceRefusal = await referencesProblem(reader, fields);
     if (referenceRefusal) return referenceRefusal;
-    const created = await createWithOwner(reader, "createOrganisation", "organisation", { ...fields, scope, sensitivity }, decided.owner, clock(services));
+    const reviewDate = await reviewDateFieldFor(reader, "organisation", clock(services));
+    const created = await createWithOwner(reader, "createOrganisation", "organisation", { ...fields, ...reviewDate, scope, sensitivity }, decided.owner, clock(services));
     if ("refusal" in created) return created.refusal;
     return pageAfterChange(services, call, page, created.id, true);
   });
@@ -379,6 +420,7 @@ export async function updateOrganisationDoor(services: RegisterDoorServices, cal
     const referenceRefusal = await referencesProblem(reader, input.value);
     if (referenceRefusal) return referenceRefusal;
     const { name, ...others } = input.value as Record<string, unknown>;
+    // The entry names the rename too (`name` is a field the user sent); the former-name helper fields are not.
     if (Object.hasOwn(others, "parentOrganisation")) {
       const moveRefusal = await moveProblem(reader, id, others.parentOrganisation);
       if (moveRefusal) return moveRefusal;
@@ -386,7 +428,7 @@ export async function updateOrganisationDoor(services: RegisterDoorServices, cal
     const changes: RecordFields = { ...others, ...(typeof name === "string" ? renameFieldsOf(decided.row.name, name, clock(services)) : {}) } as RecordFields;
     // The same name sent again is no change: nothing is written and the page is read as it is.
     if (Object.keys(changes).length === 0) return pageAfterChange(services, call, page, id, false);
-    const failed = await updateWithVersion(reader, "updateOrganisation", "organisation", id, version, changes);
+    const failed = await updateWithVersion(reader, "updateOrganisation", "organisation", id, version, changes, { ...others, ...(typeof name === "string" ? { name } : {}) } as RecordFields, clock(services));
     return failed ?? pageAfterChange(services, call, page, id, false);
   });
 }

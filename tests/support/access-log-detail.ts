@@ -3,7 +3,9 @@
 // not name (such as the retired `repair=` or `count=`) fails a test.
 import type { AccessBackend } from "./access-backend";
 
-export const DETAIL_KEYS: readonly string[] = ["adminRole", "door", "requestId", "lateWrite", "mode", "action", "refusal"];
+export const DETAIL_KEYS: readonly string[] = ["adminRole", "door", "requestId", "lateWrite", "mode", "action", "refusal",
+  // F-027 CR-F027-03: the keys a report request writes.
+  "view", "format", "leftOut", "filterRole", "filterTopic", "filterOrganisation", "filterOwner", "filterFrom", "filterTo"];
 
 /** The keys of one `key=value;key=value` detail. An empty detail has none. */
 export function detailKeysOf(detail: unknown): string[] {

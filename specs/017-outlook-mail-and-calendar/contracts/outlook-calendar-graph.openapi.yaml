@@ -285,7 +285,7 @@ components:
       required: true
       schema:
         type: string
-        const: "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity"
+        const: "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity,iCalUId"
   schemas:
     GraphId:
       type: string
@@ -361,6 +361,11 @@ components:
           enum: [normal, personal, private, confidential]
           description: Read by the connector only to skip (FR-008, Q5); never returned to the hub
           x-data-class: general-personal
+        iCalUId:
+          type: ["string", "null"]
+          maxLength: 1024
+          description: F-018 CR-F018-03. The same for one meeting in every attendee's calendar, and different for each occurrence of a series [Confirm]
+          x-data-class: general
     RemovedEvent:
       type: object
       additionalProperties: false

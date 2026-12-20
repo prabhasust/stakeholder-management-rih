@@ -5,7 +5,9 @@
 
 export type ProvingRoute =
   | { kind: "list"; table: ProvingListTable }
-  | { kind: "record"; table: ProvingRecordTable; id: string };
+  | { kind: "record"; table: ProvingRecordTable; id: string }
+  /** F-016: the timeline building block shown with a test-only entry kind (tests/e2e/timeline-block.spec.ts). */
+  | { kind: "timeline" };
 
 /** The proving lists (research R-16): a large one and a small one. */
 export const PROVING_LIST_TABLES = ["issue", "commitment"] as const;
@@ -19,6 +21,7 @@ export const PROVING_RECORD_TABLES = ["issue", "organisation", "commitment", "in
 export type ProvingRecordTable = (typeof PROVING_RECORD_TABLES)[number];
 
 const PROVING_PREFIX = "/framework/records/";
+const TIMELINE_PATH = "/framework/timeline";
 
 function isOneOf<T extends string>(values: readonly T[], value: string): value is T {
   return (values as readonly string[]).includes(value);
@@ -27,6 +30,7 @@ function isOneOf<T extends string>(values: readonly T[], value: string): value i
 /** The proving page an address names, or undefined when it names none (or the mode is not simulated). */
 export function provingRouteOf(path: string, environmentMode: unknown): ProvingRoute | undefined {
   if (environmentMode !== "simulated") return undefined;
+  if (path.replace(/\/+$/, "") === TIMELINE_PATH) return { kind: "timeline" };
   if (!path.startsWith(PROVING_PREFIX)) return undefined;
   const parts = path.slice(PROVING_PREFIX.length).replace(/\/+$/, "").split("/");
   if (parts.length === 1 && isOneOf(PROVING_LIST_TABLES, parts[0])) return { kind: "list", table: parts[0] };

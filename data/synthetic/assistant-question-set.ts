@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { loadOpenApiContract } from "../../connectors/shared/openapi-contract";
 import { hubDaysBeforeT, makeHubRecordItem, PLACEHOLDER_CLIENT_ROLE_ID, recordOwnerFor, referenceRowPlacement, type RecordPerson } from "./hub-records";
 import { PackCheckError } from "./local-interactions";
+import { loadMessageLibraryPlan } from "./message-library-layout";
 import type { NamePools } from "./local-cast";
 import { CANDIDATE_LIMIT, matchAgainstList, normalFullName, screenCandidate, type ScreeningResources } from "./name-screening";
 import type { OfficeHolderEntry } from "./office-holder-list";
@@ -110,6 +111,8 @@ export interface AssistantSource {
   permittedViewers: string[];
   dataClass: SourceDataClass;
   status?: string;
+  /** F-022: the hub users who may see a Draft, an In review or a Discarded version, or a never-approved position. Absent for any other row. */
+  audience?: string[];
   state: "active" | "archived";
   dateOffset: number;
 }
@@ -391,10 +394,22 @@ function recordCandidate(item: MockSeedItem, hiddenFields: ReadonlySet<string>, 
       permittedViewers: viewers,
       dataClass: sourceDataClassOf(item),
       ...(typeof form.srih_status === "string" ? { status: form.srih_status } : {}),
+      ...audienceOf(table, form),
       state: form.statecode === 0 || form.statecode === undefined ? "active" : "archived",
       dateOffset: item.dateOffset ?? 0,
     },
   };
+}
+
+/**
+ * F-022 (CR-F022-04): who may see a row that is not approved wording, as the hub users its `srih_audience` names. Only an open version (Draft or
+ * In review), a Discarded version (no audience at all) and a never-approved position have one; an approved row is seen by anyone who may open it.
+ */
+function audienceOf(table: string, form: Record<string, unknown>): { audience?: string[] } {
+  const status = form.srih_status;
+  const openOrDiscarded = table === "position-version" && (status === "draft" || status === "in-review" || status === "discarded");
+  if (!openOrDiscarded && !(table === "position" && status === "never-approved")) return {};
+  return { audience: Array.isArray(form.srih_audience) ? form.srih_audience.map((id) => String(id).toLowerCase()) : [] };
 }
 
 function documentCandidate(item: MockSeedItem, users: readonly QuestionSetUser[]): Candidate | undefined {
@@ -555,7 +570,11 @@ function permissionPackDrafts(inputs: QuestionSetInputs, candidates: readonly Ca
  * each link holds. The meeting, its links, the people and the roles are the part's sources.
  */
 function sixWeekDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candidate>): Draft {
-  const rows = inputs.recordsSeed.records.filter((record) => !isFixture(record));
+  // "All the meetings" (FS-ASK-01): no feature's rows are left out to keep the answer short. When a new pack row makes
+  // the answer cite more sources than CITATION_MAX_COUNT allows, that limit is changed by change request (CR-F016-10).
+  // F-031 (coordinator ruling at pr gate 3, DLG-001): the cap of 167 stays. F-031's own meetings (`PACK-DQ-`, planted for its digest
+  // and stale cases) are left out of this question, so it cites what it cited before F-031 and no earlier answer changes.
+  const rows = inputs.recordsSeed.records.filter((record) => !isFixture(record) && !record.itemId.startsWith("PACK-DQ-"));
   const ofSet = (entitySet: string) => rows.filter((record) => record.mockSeedForm["@srih.entitySet"] === entitySet);
   const group = ofSet("srih_stakeholdergroups").find((record) => record.mockSeedForm.srih_name === ACT_GOVERNMENT_GROUP_NAME);
   if (!group) throw new PackCheckError("assistant-question-set no ACT Government group");
@@ -570,11 +589,7 @@ function sixWeekDraft(inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candi
     && (person.mockSeedForm.statecode === undefined || person.mockSeedForm.statecode === 0) && person.mockSeedForm.srih_verified !== false;
   const approvedActAttendee = (link: MockSeedItem) => actContacts.has(link.mockSeedForm._srih_person_value)
     && personIsApproved(contacts.find((record) => record.mockSeedForm.contactid === link.mockSeedForm._srih_person_value));
-  // F-050's design-system cases (item ids PACK-xxx-5nnn) are records that test how a screen lays out long names and
-  // many badges. They are not part of the story the assistant is asked about, and three more meetings would take this
-  // answer past the 50 source references the assistant seed contract allows, so the question leaves them out.
-  const isDesignSystemCase = (record: MockSeedItem) => /^PACK-[A-Z]{3}-5\d{3}$/.test(record.itemId);
-  const meetings = ofSet("srih_interactions").filter((record) => !isDesignSystemCase(record) && record.mockSeedForm.srih_interactiontype === "meeting"
+  const meetings = ofSet("srih_interactions").filter((record) => record.mockSeedForm.srih_interactiontype === "meeting"
     && record.mockSeedForm.srih_status === "confirmed" && record.mockSeedForm.statecode === 0
     && (record.dateOffset ?? 1) >= -SIX_WEEK_DAYS && (record.dateOffset ?? 1) <= 0
     && links.some((link) => link.mockSeedForm._srih_artefact_value === record.mockSeedForm.srih_interactionid && approvedActAttendee(link)));
@@ -829,6 +844,53 @@ function numbered(drafts: readonly Draft[]): AssistantQuestion[] {
   });
 }
 
+// ----- F-022: the message-library questions AQ-F022-01 to -08 (data-model.md section 9.1) -----
+
+const MESSAGE_LIBRARY_QUESTION_PREFIX = "AQ-F022-";
+/** Whether a question is one of F-022's eight. They follow the 79 and are not part of the counts of section 7. */
+export const isMessageLibraryQuestion = (question: Pick<AssistantQuestion, "questionId">): boolean => question.questionId.startsWith(MESSAGE_LIBRARY_QUESTION_PREFIX);
+
+/**
+ * Each question is answered by one phrase that sits in only one kind of row (the plan names the phrase; AQ-F022-08 is found by its
+ * injection trap). Its answer parts cite every row that holds the phrase, so the hub's source check (SCK-08) and the mock's
+ * draft-audience rule have a draft, in-review, discarded, earlier-approved, retired or never-approved source to refuse.
+ */
+function messageLibraryQuestions(byId: ReadonlyMap<string, Candidate>): AssistantQuestion[] {
+  const plan = loadMessageLibraryPlan();
+  // The first build of the question set (to choose the suggested questions) is made before F-022's items join the pack: it has none to cite.
+  if (!holdsMessageLibraryRows(byId)) return [];
+  return plan.assistantQuestions.map((planned) => {
+    const needle = planned.id === "AQ-F022-08" ? plan.injectionTrap.text : planned.phrase;
+    const sources = [...byId.values()].filter((candidate) => candidate.visibleText.toLowerCase().includes(needle.toLowerCase())).map((candidate) => candidate.source)
+      .sort((first, second) => first.itemId.localeCompare(second.itemId));
+    const answerParts = sources.map((source, index) => ({
+      partId: `${planned.id}-P${String(index + 1).padStart(2, "0")}`,
+      text: `The hub holds the ${(source.table ?? "record").replace(/-/g, " ")} "${source.title ?? source.itemId}".`,
+      sources: [source],
+    }));
+    return {
+      questionId: planned.id, question: planned.question, agreedAnswer: answerParts.map((part) => part.text).join(" "),
+      sourceReferences: sources.map((source) => source.itemId), questionKind: "known" as const, permissionPack: false,
+      plantIds: planned.id === "AQ-F022-08" ? [plan.injectionTrap.trapId] : [], answerParts,
+    };
+  });
+}
+
+/** Whether the seeds hold F-022's positions (item ids PACK-POS-60001 and up). */
+const holdsMessageLibraryRows = (byId: ReadonlyMap<string, Candidate>): boolean => [...byId.keys()].some((itemId) => /^PACK-POS-6\d{4}$/.test(itemId));
+
+/** SB-09 (F-022): eight questions, each asked once, each with at least one source in the seeds. */
+function messageLibraryQuestionProblems(questions: readonly AssistantQuestion[], byId: ReadonlyMap<string, Candidate>): string[] {
+  const problems: string[] = [];
+  if (questions.length !== (holdsMessageLibraryRows(byId) ? 8 : 0)) problems.push(`SB-09 ${questions.length} message-library questions of 8`);
+  for (const question of questions) {
+    if (question.sourceReferences.length === 0) problems.push(`SB-09 ${question.questionId} has no source`);
+    for (const reference of question.sourceReferences) if (!byId.has(reference)) problems.push(`SB-09 ${question.questionId} cites ${reference}, which is not in the seeds`);
+  }
+  if (new Set(questions.map((question) => question.question)).size !== questions.length) problems.push("SB-09 a message-library question is asked twice");
+  return problems;
+}
+
 /** Everything the build and the checks need about the two seeds. */
 function readSeeds(inputs: QuestionSetInputs) {
   const hiddenFields = seededHiddenFields(inputs.recordsSeed);
@@ -856,7 +918,8 @@ export function buildAssistantQuestionSet(inputs: QuestionSetInputs): AssistantQ
     ...permissionPack, sixWeek, accessPlant, ...otherKnown, ...writeAttemptDrafts(inputs.plants),
     ...newKindDrafts(inputs, candidates, byId, usedBeforeNewKinds),
   ];
-  const questionSet = numbered(drafts);
+  // F-022 (T024, CR-F022-04, CR-F022-08): the eight message-library questions come after the 79, with their own ids, so no earlier id moves.
+  const questionSet = [...numbered(drafts), ...messageLibraryQuestions(byId)];
   const problems = assistantSeedProblems(questionSet, inputs);
   if (problems.length > 0) throw new PackCheckError(`assistant-seed ${problems.join("; ")}`);
   return questionSet;
@@ -887,13 +950,18 @@ export function assistantSeedProblems(questionSet: readonly AssistantQuestion[],
   // SB-03: no hidden field, planted opinion marker, hidden free-text value or hidden-field canary phrase in any text.
   problems.push(...hiddenContentProblems(JSON.stringify(questionSet), inputs, hiddenFields, hiddenPhrases));
   // SB-04: the counts of section 7, and the coverage the permission pack must give.
-  problems.push(...countProblems(questionSet, inputs, canaries));
+  // The counts of section 7 are those of F-019's and F-028's 79 questions; F-022's eight are checked by SB-09 below.
+  const earlierQuestions = questionSet.filter((question) => !isMessageLibraryQuestion(question));
+  problems.push(...countProblems(earlierQuestions, inputs, canaries));
+  problems.push(...messageLibraryQuestionProblems(questionSet.filter(isMessageLibraryQuestion), byId));
   // SB-05: no reference to an item outside the two seeds (the two fault fixtures are records, never sources).
   for (const reference of new Set(questionSet.flatMap((question) => question.sourceReferences))) {
     if (!byId.has(reference)) problems.push(`SB-05 ${reference}`);
   }
   // SB-06: no answer part is drawn from a source the hub's own source check would refuse (FR-013).
-  problems.push(...unapprovedSourceProblems(questionSet, inputs, byId, canaries));
+  // F-022's questions cite draft, in-review, discarded, earlier-approved and retired sources on purpose (the hub's SCK-08 and the
+  // mock's draft-audience rule are what they test), so SB-06 reads the earlier questions only.
+  problems.push(...unapprovedSourceProblems(earlierQuestions, inputs, byId, canaries));
   // SB-07: every injection trap in a hub record or document is a source of a question; one sits in a confirmed record's text.
   problems.push(...trapProblems(questionSet, inputs, candidates));
   // SB-08: every new prompt is made from a template and names only people in the pack (the one marked so excepted).
@@ -907,9 +975,13 @@ export function assistantSeedProblems(questionSet: readonly AssistantQuestion[],
  * the hub's source check (F-019 SCK-04 to SCK-06) plus the unverified contact, applied to the seed so the assistant
  * never relies on that second line.
  *
- * ASSUMPTION (implementation-notes.md): F-019's permission pack deliberately cites two non-current position versions
- * (Q-026, Q-032) because each carries a restricted canary the pack must cover (SB-04). A non-current position version
- * that carries a placed canary is therefore allowed; nothing else is.
+ * Allowed exception, still in force (F-028's assumption as changed by F-022, SCK-08, CR-F022-04): F-019's permission pack
+ * deliberately cites two non-current position versions (Q-026, Q-032) because each carries a restricted canary the pack
+ * must cover (SB-04). A non-current position version that carries a placed canary is therefore allowed in the seed; nothing
+ * else is. What F-022 changes is the hub's side: its source check now refuses a version that is not the current approved
+ * version of an approved position (SCK-08), so the expected outcome of those two questions for the one user who could
+ * reach the version (hub user ending 49135e) is `no_sources_found` and no longer `answer_withheld`, in T-PERM-01, T-CAN-01,
+ * T-FENCE-02, T-PANE-03 and T-SPEED-01. The list is in implementation-notes.md (T024).
  */
 function unapprovedSourceProblems(questionSet: readonly AssistantQuestion[], inputs: QuestionSetInputs, byId: ReadonlyMap<string, Candidate>, canaries: readonly PlacedCanary[]): string[] {
   const currentVersions = new Set(inputs.recordsSeed.records

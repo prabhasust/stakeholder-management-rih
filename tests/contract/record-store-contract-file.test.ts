@@ -23,12 +23,17 @@ describe("T-CTR-01 one contract file for the connector and the mock", () => {
     // 1.2.0: F-007 adds srih_driveid to srih_document (CR-F007-01, ADR-002), also additive.
     // 1.3.0: F-014 adds change sets, the directory sync's upsert, In/Above/Under, audit values and four organisation
     // columns (CR-F014-01), all additive.
-    expect(connectorSide.version).toBe("1.3.0");
+    // 1.4.0: F-016 adds what interactions need (CR-F016-01).
+    // 1.5.0: F-027 adds the owner-only table of saved list views (CR-F027-01), also additive.
+    // 1.6.0: F-034 adds four entity sets and the sentiment code pattern (CR-03, CR-04); 1.5.0 before the base merge.
+    // 1.7.0: F-022 adds the issue and position enums, the draft columns and two entity sets (CR-F022-02, CR-F022-11).
+    // 1.8.0: F-031 adds five columns and the owner-only digest choice table (CR-F031-02), all additive.
+    expect(connectorSide.version).toBe("1.8.0");
   });
 
   it("reads the file the plan names, not a copy", () => {
     expect(RECORD_STORE_CONTRACT_PATH).toBe("specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml");
-    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.3.0");
+    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.8.0");
   });
 
   it("ADR-002: srih_document declares srih_driveid, the drive half of a document's identity", () => {

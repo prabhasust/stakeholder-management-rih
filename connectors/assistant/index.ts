@@ -9,7 +9,7 @@ import { readAssistantSettings, type AssistantVariables } from "./settings";
 
 export { AssistantConnector } from "./assistant-connector";
 export type { AssistantDiagnostic } from "./assistant-connector";
-export type { AssistantPort } from "./port";
+export type { AssistantPort, CaptureProposalReply, CaptureProposalRequest, CaptureProposalValue } from "./port";
 
 /** The mock's own run-credential header (contract parameter MockRunCredential). */
 const MOCK_RUN_HEADER = "x-srih-mock-run";

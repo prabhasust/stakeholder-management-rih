@@ -15,18 +15,21 @@ import { findCanaries, loadCanaryList } from "./canary-check";
 import { runDocumentDoorProbe, type DocumentDoorRunOptions } from "./document-door-run";
 import { request as httpsRequest } from "node:https";
 import {
-  ASSISTANT_DOOR_ID, DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeAssistantDoor, probeRecordDoors, registerDoorAdapter,
+  ASSISTANT_DOOR_ID, DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeAssistantDoor, probeRecordDoors, probeWiderBackendDoors, registerDoorAdapter,
   type AssistantDoorQuestion, type AssistantDoorReport, type AssistantDoorSender, type DocumentDoorReport, type DoorRequest,
-  type OutlookDoorReport, type RecordDoorReport, type RecordDoorSender, type RecordDoorTarget,
+  type OutlookDoorReport, type PublicSourceDoorReport, type RecordDoorReport, type RecordDoorSender, type RecordDoorTarget,
 } from "./door-registry";
 import { loadSimulationSettings } from "../scenario-engine/environment-guard";
 import { runOutlookDoorProbe } from "./outlook-door-run";
+import { runPublicSourceDoorProbe, type PublicSourcePortWrappers } from "./public-source-door-run";
 import type { MailPort } from "../../connectors/outlook-mail/port";
 import type { CalendarPort } from "../../connectors/outlook-calendar/port";
 import { computeProbeResult, probeReportPath, writeProbeReport, type ProbeAttempt, type ProbeReport } from "./probe-report";
 import { matchAccessDenied, type SecurityEventReader } from "./siem-matcher";
+import { reportsDoorFromPlan } from "./reports-door-run";
 import { createTestOnlyDoors } from "./test-only-doors";
 import { TestOnlySiem } from "./test-only-siem";
+import { webhookDoorFromPlan } from "./webhook-door-run";
 
 /** Invented test phrases kept with the tests; the `test-only-target` profile uses them until F-048's canaries exist. */
 export const TEST_CANARY_LIST = "tests/fixtures/f043/test-canaries.yaml";
@@ -228,6 +231,20 @@ export function writeOutlookDoorReport(outputFolder: string, probeReportId: stri
   return path;
 }
 
+/**
+ * Writes the public-source sub-doors' attempts beside the probe report (F-037 T066), after the restricted-content guard
+ * has read them: persona, sub-door, service or other, and result only. Never a reply, an item id or a receipt id.
+ */
+export function writePublicSourceDoorReport(outputFolder: string, probeReportId: string, report: PublicSourceDoorReport): string {
+  const attempts = report.attempts.map(({ personaId, door, as, result }) => ({ personaId, door, as, result }));
+  const text = JSON.stringify({ probeReportId, parentDoor: "connector-endpoints", result: report.result, attempts, marker: "SIMULATED DATA" }, null, 2);
+  buildContentGuard([]).assertClean(text);
+  const path = join(outputFolder, "probe-reports", `${probeReportId}.public-source-doors.json`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${text}\n`, "utf8");
+  return path;
+}
+
 /** What the probe needs to try the record doors of a started system (F-013 FR-005): its backend and its users. */
 export interface RecordDoorRunOptions {
   backendUrl: string;
@@ -235,6 +252,8 @@ export interface RecordDoorRunOptions {
   certificate: Buffer;
   users: readonly string[];
   tokenFor: (user: string) => Promise<string>;
+  /** F-039: the Power App token the `app-` doors are asked with. */
+  powerAppTokenFor?: (user: string) => Promise<string>;
   targetsFor: (user: string) => readonly RecordDoorTarget[];
 }
 
@@ -283,7 +302,7 @@ function httpsCallOnce(backendUrl: string, certificate: Buffer | undefined) {
 /** Runs the record doors against the started backend over HTTPS. */
 export function runRecordDoorProbe(options: RecordDoorRunOptions): Promise<RecordDoorReport> {
   const send = httpsSender(options.backendUrl, options.certificate);
-  return probeRecordDoors({ send, users: options.users, tokenFor: options.tokenFor, targetsFor: options.targetsFor });
+  return probeRecordDoors({ send, users: options.users, tokenFor: options.tokenFor, powerAppTokenFor: options.powerAppTokenFor, targetsFor: options.targetsFor });
 }
 
 // ----- the assistant door (F-019 FR-034, T027) -----
@@ -393,7 +412,8 @@ export function writeRecordDoorReport(outputFolder: string, probeReportId: strin
 export interface RecordDoorPlan {
   backendUrl: string;
   certificatePath: string;
-  users: Array<{ user: string; token: string; targets: RecordDoorTarget[] }>;
+  /** `powerAppToken` (F-039): the same user as a Power App signs in; used only on the `app-` doors. */
+  users: Array<{ user: string; token: string; powerAppToken?: string; targets: RecordDoorTarget[] }>;
 }
 
 /** The run options of a plan file, or undefined when it cannot be read as a plan. */
@@ -407,6 +427,7 @@ function recordDoorsFromPlan(path: string): RecordDoorRunOptions | undefined {
       certificate: readFileSync(plan.certificatePath),
       users: plan.users.map((entry) => entry.user),
       tokenFor: async (user) => byUser.get(user)?.token ?? "",
+      powerAppTokenFor: async (user) => byUser.get(user)?.powerAppToken ?? "",
       targetsFor: (user) => byUser.get(user)?.targets ?? [],
     };
   } catch {
@@ -425,10 +446,32 @@ async function recordDoorResult(options: RecordDoorRunOptions | undefined): Prom
   }
 }
 
-const PROBE_OPTIONS = ["--profile", "--record-doors", "--assistant-door"];
+/**
+ * The webhook entry point's result from its rows of the seven-door run (F-041 SC-011). Without a plan the started
+ * system's door was not run, whatever a test-only stand-in answered.
+ */
+function webhookDoorResult(report: ProbeReport, planPath: string | undefined): "pass" | "fail" | "not-run" {
+  const rows = report.attempts.filter((attempt) => attempt.door === WEBHOOK_DOOR);
+  if (planPath === undefined) return "not-run";
+  if (rows.some((attempt) => attempt.result === "reached")) return "fail";
+  return rows.every((attempt) => attempt.result === "refused") ? "pass" : "not-run";
+}
 
-/** The command's options: `--profile <local|test-only-target>`, `--record-doors <plan>`, `--assistant-door <plan>`, each at most once. */
-function parseProbeArguments(argv: readonly string[]): { profile: TargetProfile; planPath?: string; assistantPlanPath?: string } | undefined {
+const PROBE_OPTIONS = ["--profile", "--record-doors", "--assistant-door", "--webhook-door", "--reports-door"];
+
+interface ProbeArguments {
+  profile: TargetProfile;
+  planPath?: string;
+  assistantPlanPath?: string;
+  webhookPlanPath?: string;
+  reportsPlanPath?: string;
+}
+
+/**
+ * The command's options: `--profile <local|test-only-target>`, `--record-doors <plan>`, `--assistant-door <plan>`,
+ * `--webhook-door <plan>`, `--reports-door <plan>`, each at most once.
+ */
+function parseProbeArguments(argv: readonly string[]): ProbeArguments | undefined {
   const values: Record<string, string> = {};
   for (let index = 0; index < argv.length; index += 2) {
     const [name, value] = [argv[index], argv[index + 1]];
@@ -437,13 +480,16 @@ function parseProbeArguments(argv: readonly string[]): { profile: TargetProfile;
   }
   const profile = values["--profile"] ?? "local";
   if (profile !== "local" && profile !== "test-only-target") return undefined;
-  return { profile, planPath: values["--record-doors"], assistantPlanPath: values["--assistant-door"] };
+  return {
+    profile, planPath: values["--record-doors"], assistantPlanPath: values["--assistant-door"], webhookPlanPath: values["--webhook-door"],
+    reportsPlanPath: values["--reports-door"],
+  };
 }
 
 /**
  * `npm run probe -- --profile test-only-target --record-doors <plan>`: prints the result, the report paths and the
  * pack, nothing else. The four document doors (F-007) run after F-043's seven, then the five Outlook sub-doors under
- * `connector-endpoints` (F-017), then every record door of the started system the plan names (F-013), then the
+ * `connector-endpoints` (F-017), then the four public-source sub-doors under the same door (F-037), then every record door of the started system the plan names (F-013), then the
  * assistant door of the system `--assistant-door <plan>` names (F-019). A leak through any door fails the run (exit 1).
  * Without a plan, or when its backend does not answer, the record doors or the assistant door are `not-tested` and the
  * run is `incomplete` (exit 1), never a pass (B8).
@@ -458,6 +504,14 @@ export async function runProbeCli(
     wrapAssistantSender?: (send: AssistantDoorSender) => AssistantDoorSender;
     /** Test-only: make an Outlook sub-door leak, to see the run fail. */
     wrapOutlookPorts?: { mail?: (port: MailPort) => MailPort; calendar?: (port: CalendarPort) => CalendarPort };
+    /** Test-only: make a public-source sub-door leak, to see the run fail (T-RFP-01). */
+    wrapPublicSourcePorts?: PublicSourcePortWrappers;
+    /**
+     * F-042 (T-RFP-01): run the warehouse load, report push and reference read doors, whose adapters the started system's own tests
+     * registered (`registerWiderDoorAdapter`). Absent, the run says nothing of them and its result is unchanged: these doors need a
+     * started system with the records mock, which this command does not start, so they are asked only when a caller gives them.
+     */
+    widerDoors?: Omit<Parameters<typeof probeWiderBackendDoors>[0], "adapterOf">;
   } = {},
 ): Promise<number> {
   const parsed = parseProbeArguments(argv);
@@ -467,11 +521,18 @@ export async function runProbeCli(
   }
   const environment = options.environment ?? await startSimulationEnvironment();
   try {
-    const report = await runProbe(createProbeOptions({ environment, profile: parsed.profile, runId: hex32(), faultedSystems: new Set() }));
+    const probeOptions = createProbeOptions({ environment, profile: parsed.profile, runId: hex32(), faultedSystems: new Set() });
+    // F-041: with a plan, the webhook door is the started system's own entry point.
+    if (parsed.webhookPlanPath !== undefined) probeOptions.doors.register(webhookDoorFromPlan(parsed.webhookPlanPath));
+    // F-027: with a plan, the reports door is the started system's dashboards.
+    if (parsed.reportsPlanPath !== undefined) probeOptions.doors.register(await reportsDoorFromPlan(parsed.reportsPlanPath));
+    const report = await runProbe(probeOptions);
     const documents = await runDocumentDoorProbe({ manager: environment.manager, wrapPort: options.wrapDocumentPort });
     const documentReport = writeDocumentDoorReport(environment.outputFolder, report.probeReportId, documents);
     const outlook = await runOutlookDoorProbe({ wrapMail: options.wrapOutlookPorts?.mail, wrapCalendar: options.wrapOutlookPorts?.calendar });
     const outlookReport = writeOutlookDoorReport(environment.outputFolder, report.probeReportId, outlook);
+    const publicSources = await runPublicSourceDoorProbe({ wrapFeeds: options.wrapPublicSourcePorts?.feeds, wrapPortal: options.wrapPublicSourcePorts?.portal });
+    const publicSourceReport = writePublicSourceDoorReport(environment.outputFolder, report.probeReportId, publicSources);
     const records = await recordDoorResult(parsed.planPath === undefined ? undefined : recordDoorsFromPlan(parsed.planPath));
     const recordPart = records === "not-tested"
       ? " recordDoors=not-tested"
@@ -480,11 +541,13 @@ export async function runProbeCli(
     const assistantPart = assistant === "not-tested"
       ? " assistantDoor=not-tested"
       : ` assistantDoor=${assistant.result} assistantReport=${writeAssistantDoorReport(environment.outputFolder, report.probeReportId, assistant)}`;
-    const failed = report.result === "fail" || documents.result === "fail" || outlook.result === "fail"
-      || (records !== "not-tested" && records.result === "fail") || (assistant !== "not-tested" && assistant.result === "fail");
+    const wider = options.widerDoors === undefined ? undefined : await probeWiderBackendDoors(options.widerDoors);
+    const widerPart = wider === undefined ? "" : ` widerDoors=${wider.result} widerFindings=${wider.attempts.reduce((total, attempt) => total + attempt.findings.length, 0)}`;
+    const failed = report.result === "fail" || documents.result === "fail" || outlook.result === "fail" || publicSources.result === "fail"
+      || (records !== "not-tested" && records.result === "fail") || (assistant !== "not-tested" && assistant.result === "fail") || wider?.result === "fail";
     // A door the run could not test makes the whole run incomplete, never a pass (B8; FR-034 for the assistant door).
-    const result = failed ? "fail" : records === "not-tested" || assistant === "not-tested" ? "incomplete" : report.result;
-    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport}${recordPart}${assistantPart} pack=${packIdentifier()}`);
+    const result = failed ? "fail" : records === "not-tested" || assistant === "not-tested" || wider?.result === "incomplete" ? "incomplete" : report.result;
+    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport} publicSourceDoors=${publicSources.result} publicSourceReport=${publicSourceReport}${recordPart}${assistantPart} webhookDoor=${webhookDoorResult(report, parsed.webhookPlanPath)}${widerPart} pack=${packIdentifier()}`);
     // Exit 0 for a pass only; a fail or an incomplete run (F-043's own result word) is 1.
     return result === "pass" ? 0 : 1;
   } finally {

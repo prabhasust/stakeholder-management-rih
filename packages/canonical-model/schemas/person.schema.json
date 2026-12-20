@@ -20,6 +20,7 @@
     "personStatus": { "type": "string", "enum": ["active", "moved", "left"], "x-data-class": "general-personal" },
     "steward": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
     "nextReviewDate": { "type": "string", "format": "date", "x-data-class": "general-personal" },
+    "lastRecertifiedOn": { "type": "string", "format": "date-time", "x-data-class": "general-personal" },
     "source": { "type": "string", "maxLength": 200, "x-data-class": "general-personal" },
     "verified": { "type": "boolean", "x-data-class": "general-personal" },
     "hubUser": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }

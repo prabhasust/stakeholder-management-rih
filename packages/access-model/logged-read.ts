@@ -39,7 +39,7 @@ export function loggedReadOf(_user: UserAccess, rows: readonly ReturnedRow[], se
 }
 
 /** A composite scope is ring-fenced when either of its team scopes is (CHK013). Hub-wide never is. */
-function isRingFenced(scope: Scope | undefined, fenced: readonly TeamScope[]): boolean {
+export function isRingFenced(scope: Scope | undefined, fenced: readonly TeamScope[]): boolean {
   if (scope === undefined || scope === "hub-wide") return false;
   if (scope === "network-and-retail-facing") return fenced.includes("network") || fenced.includes("retail-facing");
   return fenced.includes(scope);

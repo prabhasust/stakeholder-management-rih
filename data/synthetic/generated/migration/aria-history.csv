@@ -1,0 +1,7 @@
+ActivityId,Date,Type,Subject,ContactIds,Role,StaffEmail,Notes,SourceMarker
+ARIA-H-001,2025-03-12,Meeting,Gas transition timetable briefing,ARIA-P-001;ARIA-P-002,Policy setter,heather.thornley@evo-sim.example,"Positive meeting, follow-up on the timetable.",SIMULATED DATA
+ARIA-H-002,2025-05-20,Email,Planning update,ARIA-P-009,Policy setter,heather.thornley@evo-sim.example,Sent the quarterly note.,SIMULATED DATA
+ARIA-H-003,2024-11-02,Call,Introduction call,ARIA-P-004,Policy setter,heather.thornley@evo-sim.example,Spoke briefly.,SIMULATED DATA
+ARIA-H-004,2025-08-14,Meeting,Planning workshop,ARIA-P-006;ARIA-P-011,Customer / developer,heather.thornley@evo-sim.example,Workshop on corridor planning.,SIMULATED DATA
+ARIA-H-005,2025-09-01,Meeting,,ARIA-P-003,Policy setter,heather.thornley@evo-sim.example,No subject was recorded.,SIMULATED DATA
+ARIA-H-006,2025-10-09,Workshop,Access arrangements workshop,ARIA-P-008,Customer / developer,heather.thornley@evo-sim.example,Person has no organisation.,SIMULATED DATA

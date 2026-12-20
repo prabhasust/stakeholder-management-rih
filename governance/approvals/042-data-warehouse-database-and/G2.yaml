@@ -1,0 +1,12 @@
+gate: G2
+feature: 042-data-warehouse-database-and
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: product-owner
+date: "2026-12-18"
+conditions: []
+artifacts:
+  - path: specs/042-data-warehouse-database-and/spec.md
+    sha256: "676f9f6fcbe985b31c96912aee89a80f8e11aee536b5deabf07efa3cb7f3e17f"
+notes: "Spec refined by the checklist step; re-approved at the plan gate."

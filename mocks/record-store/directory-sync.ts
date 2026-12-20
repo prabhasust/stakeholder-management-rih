@@ -14,9 +14,13 @@ import type { ColumnValues, RecordStore, StoredRow } from "./store";
 /** The id the history names as the writer of a directory sync change (a fixed synthetic uuid, as for F-006's writer). */
 export const DIRECTORY_SYNC_WRITER_ID = "00000000-0000-4000-8000-00000000f014";
 
-/** The columns the directory owns: the only ones a later write may change. */
-const DIRECTORY_COLUMNS = ["firstname", "lastname", "jobtitle", "srih_branch", "emailaddress1", "telephone1"];
-const MAX_TEXT = { firstname: 100, lastname: 100, jobtitle: 200, srih_branch: 200, emailaddress1: 100, telephone1: 50 } as const;
+/**
+ * The columns the directory owns: the only ones a later write may change. F-031 (CR-F031-04 part A) adds one: `srih_personstatus`,
+ * which the sync sets on a leaver (`left`) and a rejoiner (`active`). Nothing else is widened.
+ */
+const DIRECTORY_COLUMNS = ["firstname", "lastname", "jobtitle", "srih_branch", "emailaddress1", "telephone1", "srih_personstatus"];
+const MAX_TEXT = { firstname: 100, lastname: 100, jobtitle: 200, srih_branch: 200, emailaddress1: 100, telephone1: 50, srih_personstatus: 10 } as const;
+const PERSON_STATUSES = ["active", "moved", "left"];
 
 /** The values every internal person is created with (data-model §2): hub-wide, general, from the directory, confirmed. */
 function fixedValuesFor(hubUser: string): ColumnValues {
@@ -56,6 +60,7 @@ function savedReply(origin: string, row: StoredRow): Reply {
  */
 export function upsertInternalPerson(store: RecordStore, hubUser: string, headers: IncomingHttpHeaders, body: ColumnValues, origin: string): Reply {
   if (!directoryFieldsAreText(body)) return badRequestReply("A directory field is not text within its limit.");
+  if (body.srih_personstatus !== undefined && !PERSON_STATUSES.includes(String(body.srih_personstatus))) return badRequestReply("The person status is not one of the three.");
   const existing = internalPersonOf(store, hubUser);
 
   if (headerText(headers["if-none-match"]) === "*") {

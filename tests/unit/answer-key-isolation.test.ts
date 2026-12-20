@@ -46,6 +46,9 @@ describe("FR-023 answer-key audit completeness", () => {
       "risks",
       "seededBackends",
       "expectedConnectorResults",
+      // F-041: the SaaS results.
+      "saasTests",
+      "seededInto",
       "writingRunId",
       "promptText",
       "modelSetting",
@@ -69,6 +72,12 @@ describe("FR-023 answer-key audit completeness", () => {
     const allowedFieldsIn = (path: string): string[] => {
       if (path.endsWith("pack.json")) return ["interactionType"];
       if (path.endsWith("sys-018.json")) return ["agreedAnswer", "sourceReferences"];
+      // F-027: `interactionType` is a column of the report's Interactions table, as the dataset names it (reports-seed.schema.json).
+      if (path.endsWith("sys-008.json")) return ["interactionType"];
+      // F-042: `interactionType` and `decisions` are fields of the warehouse's interaction row (data-warehouse.openapi.yaml, data-model 3.2).
+      if (path.endsWith("sys-016.json")) return ["interactionType", "decisions"];
+      // F-042: the opinion plant of the reporting seed is an interaction in its hub form (`hubRecord`, data-model section 8).
+      if (path.endsWith("sys-026.json")) return ["interactionType"];
       return [];
     };
     for (const runtimeFile of [...runtimeFiles, ...seedFiles]) {
@@ -102,9 +111,32 @@ describe("FR-023 answer-key audit completeness", () => {
       if (entry.isDirectory()) return entry.name === "node_modules" ? [] : sources(path);
       return /\.(ts|tsx)$/.test(entry.name) ? [path] : [];
     });
-    for (const folder of ["apps", "services", "connectors", "mocks"]) {
-      for (const path of sources(folder)) expect(readFileSync(path, "utf8"), `${path} names the identity answer key`).not.toMatch(/identity-answer-key|identity-answer-key\.json/);
+    // F-041 (T014, T-KEY-02): any answer key, the main `answer-key.json` included, and the shared packages too.
+    for (const folder of ["apps", "services", "connectors", "mocks", "packages"]) {
+      for (const path of sources(folder)) expect(readFileSync(path, "utf8"), `${path} names an answer key`).not.toMatch(/answer-key/);
     }
+  });
+
+  // F-042 T009 (T-KEY-03, FR-029, SYN-KEY-04): a regression guard. The scan covers `services/`, `connectors/` and `mocks/` and names both
+  // answer-key files; its mutation is a planted source file that reads the key, which the scan must report.
+  it("T-KEY-03 no source under services/, connectors/ or mocks/ reads the answer key or the export expectations", () => {
+    const readsAnswerKey = (text: string) => /answer-key|export-expectations/.test(text);
+    const sourcesOf = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+      const path = `${folder}/${entry.name}`;
+      if (entry.isDirectory()) return entry.name === "node_modules" ? [] : sourcesOf(path);
+      return /\.(ts|tsx|js|mjs|cjs|json)$/.test(entry.name) ? [path] : [];
+    });
+    // The mutation: this is the line a connector would have to contain.
+    expect(readsAnswerKey(`import key from "../../data/synthetic/answer-key/answer-key.json";`)).toBe(true);
+    expect(readsAnswerKey(`readFileSync("data/synthetic/answer-key/export-expectations.json")`)).toBe(true);
+    let scanned = 0;
+    for (const folder of ["services", "connectors", "mocks"]) {
+      for (const path of sourcesOf(folder)) {
+        scanned += 1;
+        expect(readsAnswerKey(readFileSync(path, "utf8")), `${path} reads the answer key`).toBe(false);
+      }
+    }
+    expect(scanned).toBeGreaterThan(0);
   });
 
   it("FR-023 requires every writing audit record to complete source and approval trace", () => {

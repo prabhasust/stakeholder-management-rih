@@ -6,7 +6,7 @@ import type { ConnectorFailureResult } from "../../../../connectors/shared/resul
 import type { SharedErrorCategory } from "../../../../connectors/shared/types";
 import type { ScopeChangePort } from "../../../../connectors/record-store/port";
 import {
-  accessOf, grantHeld, refusal, ROLE_RIGHTS, type AccessSettings, type Action, type Decision, type KindClass, type UserAccess,
+  accessOf, grantCoversTable, grantHeld, refusal, ROLE_RIGHTS, type AccessSettings, type Action, type Decision, type KindClass, type ReturnedRow, type UserAccess,
 } from "../../../../packages/access-model";
 import { applySupportAccess, type SupportAccessDependency } from "../directory-access/support-access";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
@@ -49,7 +49,12 @@ export interface AccessRequest {
   settings: AccessSettings | undefined;
   /** The user's access from the latest read, for the adminRole an entry names; undefined until read. */
   user: UserAccess | undefined;
+  /** Set while a request gathers the rows of all its reads into one access-log entry (F-016 FR-011). */
+  gathered?: GatheredRow[];
 }
+
+/** One returned record and the store table it is from. */
+export type GatheredRow = ReturnedRow & { storeTable: string };
 
 /** Starts a request: the store is opened as the signed-in user once, and nothing has been read yet. */
 export function createAccessRequest(dependencies: AccessControlledRecordsDependencies, caller: AccessCaller): AccessRequest {
@@ -86,21 +91,27 @@ export function adminRoleOf(user: UserAccess | undefined): "hub_administrator" |
 }
 
 /** A failed reply in the shape of the connector results, with no retry and no time spent. */
-export function failure(operation: string, category: SharedErrorCategory, fieldName?: string): ConnectorFailureResult {
-  return { status: "failure", operation, error: { category, retryable: false, fieldName }, durationMilliseconds: 0, retryCount: 0 };
+export function failure(operation: string, category: SharedErrorCategory, fieldName?: string, reason?: string): ConnectorFailureResult {
+  // F-022: a `refused` failure carries its reason (here `change_in_progress`); the key is absent for every other failure.
+  const carried = category === "refused" && reason ? { reason } : {};
+  return { status: "failure", operation, error: { category, retryable: false, fieldName, ...carried }, durationMilliseconds: 0, retryCount: 0 };
 }
 
 /**
  * Whether any role the user holds grants the action on the class at all (the role step before the store call). A
  * `while-elevated` grant counts only while the support step marked the request elevated (CR-F009-04).
  */
-function mayEverDo(user: UserAccess, action: Action, kindClass: KindClass): boolean {
-  return user.roles.some((role) => ROLE_RIGHTS[role][action].some((grant) => grant.kindClass === kindClass && grantHeld(grant, user)));
+function mayEverDo(user: UserAccess, action: Action, kindClass: KindClass, storeTable: string | undefined): boolean {
+  return user.roles.some((role) => ROLE_RIGHTS[role][action]
+    .some((grant) => grant.kindClass === kindClass && grantCoversTable(grant, storeTable) && grantHeld(grant, user)));
 }
 
-/** The role step: no role (AM-01), then whether any role grants the action on the table's class (AM-02). */
-export function roleStep(user: UserAccess, action: Action, kindClass: KindClass | undefined): Decision | undefined {
+/**
+ * The role step: no role (AM-01), then whether any role grants the action on the table's class (AM-02). The table is
+ * named so a grant about one table only (`personal-view`) never opens the rest of its class.
+ */
+export function roleStep(user: UserAccess, action: Action, kindClass: KindClass | undefined, storeTable?: string): Decision | undefined {
   if (user.roles.length === 0) return refusal("no_role");
-  if (kindClass === undefined || !mayEverDo(user, action, kindClass)) return refusal("action_not_allowed");
+  if (kindClass === undefined || !mayEverDo(user, action, kindClass, storeTable)) return refusal("action_not_allowed");
   return undefined;
 }

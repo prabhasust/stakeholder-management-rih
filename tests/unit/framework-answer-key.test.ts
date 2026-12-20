@@ -111,7 +111,8 @@ describe.each(Object.keys(LISTS) as ListId[])("TS-33 %s agrees with the seeds un
     expect(entry.visible.map((row) => row.page)).toEqual(entry.visible.map((_, index) => Math.floor(index / PAGE_SIZE) + 1));
     const defaultOrder = entry.sortedBy.find((sorted) => sorted.field === defaultSort.field && sorted.order === defaultSort.order);
     expect(entry.visible.map((row) => row.id)).toEqual(defaultOrder?.ids);
-  });
+    // The first of these builds the pack (the helper keeps it); with F-022's items that takes over the 5 s default.
+  }, 30_000);
 
   it.each(ALIAS_USERS)("fr_010 sortedBy: %s has each sortable field in both directions, in the store's order", (alias) => {
     const entry = entryOf(listId, alias);

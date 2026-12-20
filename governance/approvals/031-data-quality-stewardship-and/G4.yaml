@@ -1,0 +1,12 @@
+gate: G4
+feature: 031-data-quality-stewardship-and
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-19"
+conditions: []
+artifacts:
+  - path: specs/031-data-quality-stewardship-and/tasks.md
+    sha256: "6a7208d9060c6e8bf3668c8076b05684a9e0bbe570025e701af44b66c1aa132d"
+notes: "Updated during implementation; re-approved at the code gate."

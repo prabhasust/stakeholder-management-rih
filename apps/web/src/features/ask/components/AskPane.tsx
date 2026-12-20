@@ -11,6 +11,9 @@ import { messageText } from "../ask-messages";
 import { useAboveBottomBar } from "../hooks/useAboveBottomBar";
 import { useAskSession, type AskSession } from "../hooks/useAskSession";
 import { useReturnFocus } from "../hooks/useReturnFocus";
+// The shared card, ghost button and primary button, so the pane is drawn like every other screen (F-051 FR-056).
+import "../../../shared/components/primitives.css";
+import "../../../shared/theme-components/theme-components.css";
 import "../ask-pane.css";
 import { AskForm } from "./AskForm";
 import { ReplyView } from "./ReplyView";
@@ -44,7 +47,7 @@ export function AskPane() {
     >
       <div className="ask-pane-header">
         <h2 id="ask-pane-heading"><Icon name={ASSISTANT_PRESENTATION.icon} />{ASSISTANT_PRESENTATION.name}</h2>
-        <button type="button" data-testid="ask-close" onClick={closePane}>Close Ask</button>
+        <button type="button" className="button-ghost" data-testid="ask-close" onClick={closePane}>Close Ask</button>
       </div>
       <SuggestedQuestions questions={pane.suggestions} onChoose={(question) => { void pane.ask(question); }} />
       <AskForm working={pane.working} inputMessage={pane.inputMessage} onAsk={pane.ask} onEdit={pane.clearInputMessage} />
@@ -52,7 +55,7 @@ export function AskPane() {
       {pane.working && <p className="ask-working" data-testid="ask-working">Working on your question…</p>}
       <ol className="ask-exchanges" aria-label="Questions and replies">
         {pane.exchanges.map((exchange) => (
-          <li key={exchange.id} data-testid="ask-exchange">
+          <li key={exchange.id} className="theme-card" data-testid="ask-exchange">
             <p data-testid="ask-exchange-question">{exchange.question}</p>
             {exchange.reply && <ReplyView reply={exchange.reply} />}
           </li>

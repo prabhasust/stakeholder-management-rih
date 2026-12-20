@@ -4,8 +4,9 @@
 //   - It opens a dialog. Cancel changes nothing. "Confirm this record" is one POST on the version the page read
 //     (If-Match), as one user action through F-013's `useSave`; on success the page is read again and no longer says
 //     "Unverified". Who confirmed it and when are kept by the store's change history.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
+import { ModalCard } from "../../shared/theme-components/ModalCard";
 import { useSave } from "../../shared/records/useSave";
 import { registerSaveMessage, REGISTER_WORDS } from "./register-messages";
 import { useRegisterClient } from "./register-session";
@@ -27,13 +28,6 @@ function ConfirmDialog({ kind, id, version, onChanged, onClose }: ConfirmRecordP
   const headingId = useId();
   const [refusal, setRefusal] = useState<readonly string[] | undefined>(undefined);
 
-  // Escape closes the dialog wherever focus is (UI-08), as the move dialog does.
-  useEffect(() => {
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [onClose]);
-
   async function confirm() {
     if (state.saving) return;
     const write = { method: "POST" as const, path: `/${kind === "person" ? "people" : "organisations"}/${id}/confirm`, body: undefined, ifMatch: version };
@@ -51,7 +45,7 @@ function ConfirmDialog({ kind, id, version, onChanged, onClose }: ConfirmRecordP
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby={headingId} data-testid="confirm-record" className="register-panel">
+    <ModalCard labelledBy={headingId} testId="confirm-record" onClose={onClose}>
       <p id={headingId} className="register-panel-title">{REGISTER_WORDS.confirmRecord}</p>
       {refusal && (
         <div role="alert" data-testid="confirm-problem">
@@ -62,14 +56,18 @@ function ConfirmDialog({ kind, id, version, onChanged, onClose }: ConfirmRecordP
         <button type="button" className="button-primary" onClick={() => { void confirm(); }} disabled={state.saving}>{state.saving ? "Saving" : "Confirm this record"}</button>
         <SecondaryButton label="Cancel" onClick={onClose} disabled={state.saving} />
       </div>
-    </div>
+    </ModalCard>
   );
 }
 
 /** The "Confirm record" button of an unverified record's page and, once pressed, its dialog. */
 export function ConfirmRecord(props: ConfirmRecordProps) {
   const [open, setOpen] = useState(false);
-  return open
-    ? <ConfirmDialog {...props} onClose={() => setOpen(false)} />
-    : <SecondaryButton label="Confirm record" onClick={() => setOpen(true)} />;
+  // The button stays on the page behind the dialog, so focus has somewhere to go back to.
+  return (
+    <>
+      <SecondaryButton label="Confirm record" onClick={() => setOpen(true)} />
+      {open && <ConfirmDialog {...props} onClose={() => setOpen(false)} />}
+    </>
+  );
 }

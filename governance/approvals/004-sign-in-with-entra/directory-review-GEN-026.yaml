@@ -1,0 +1,9 @@
+generationId: GEN-026
+outcome: approved
+seedSha256: 7d15f5d20f3db82a9b8ea34a8b1f6ad49b37fd22a399697c57e1c03291959eb3
+feature: 004-sign-in-with-entra
+reviewer: "Prabha Periasamy"
+reviewer_github: "prabhasust"
+role: "product owner, as the named reviewer of the directory seed (FR-033), under WVR-001"
+date: "2026-12-11"
+checked: "Version-only regeneration for pack 2.20.0 (F-027 Dashboards and role-based reporting, merged with the base at 2.19.0 with F-024). The coordinator compared seeds/sys-001.json with chore/sdd-factory-setup (GEN-025, pack 2.19.0): identical apart from the pack version and the generation id. No person, account or group changed."

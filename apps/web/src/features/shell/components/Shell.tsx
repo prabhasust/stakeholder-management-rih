@@ -4,13 +4,31 @@
 //
 // Until the person has accepted the privacy notice on this browser, none of the hub is shown: only the status strip, the
 // notice, and after Escape a panel that reopens it (FR-022, decision I4).
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
 import type { WebSettings } from "../../../shared/config/web-settings";
+import { CaptureShellParts, captureProfilePage, registerCapturePages } from "../../capture/capture-registrations";
+import { useCaptureSignIn } from "../../capture/capture-sign-in";
+import { registerDashboardsPage } from "../../dashboards/dashboards-registrations";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
 import { registerProvingExtras } from "../../framework-proving/proving-registrations";
+import { registerInteractionPages } from "../../interactions/interaction-registrations";
 import { registerRegisterPages } from "../../register/register-registrations";
+import { registerRelationshipPages } from "../../relationships/relationship-registrations";
+import { registerCommitmentPages } from "../../commitments/commitment-registrations";
+import { registerMigrationPages } from "../../migration/migration-registrations";
+// Loaded for what it registers: the `feed` page and the Follow, Mention and Activity-tab parts of the record pages (F-035).
+import "../../activity/activity-registrations";
+import { registerIssuePages } from "../../issues/issue-registrations";
+import { registerLibraryPages } from "../../message-library/library-registrations";
+import { registerRiskPages } from "../../risks/risk-registrations";
+import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
+import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
+import { registerAdminPages } from "../../admin/admin-registrations";
+import { registerDataQualityPages } from "../../data-quality/data-quality-registrations";
+import { useOptionalDataQualitySignIn } from "../../data-quality/data-quality-session";
+import { digestPage } from "../../digest/digest-registrations";
 import { LazyStyleGuidePage } from "../../style-guide/lazy-style-guide-page";
 import { styleGuideRouteOf } from "../../style-guide/style-guide-route";
 import { featurePageOf, subPathOwners } from "../../../shared/shell/feature-pages";
@@ -18,19 +36,21 @@ import { decideRoute, type RouteDecision } from "../../../shared/shell/route-dec
 import { navigate } from "../../../shared/shell/routing";
 import { readTeamsHost } from "../../../shared/shell/teams-host";
 import { AskPaneProvider, useOptionalAskPane, type AskBff } from "../../ask/AskPaneProvider";
+import { useCommandPaletteShortcut } from "../hooks/useCommandPaletteShortcut";
 import { useCurrentPath } from "../hooks/useCurrentPath";
 import { useNavigationCollapse } from "../hooks/useNavigationCollapse";
 import { usePrivacyNotice } from "../hooks/usePrivacyNotice";
 import type { ShellSession } from "../hooks/useShellSession";
 import { BottomBar } from "./BottomBar";
-import { CommandPalette } from "./CommandPalette";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
-import { MorePanel } from "./MorePanel";
 import { Navigation } from "./Navigation";
 import { PageArea } from "./PageArea";
 import { PageErrorBoundary } from "./PageErrorBoundary";
 import { PrivacyNotice, PrivacyNoticePanel } from "./PrivacyNotice";
+import { SidebarBrand } from "./SidebarBrand";
+import { UserMenu } from "./UserMenu";
+import { greetingOf } from "./pages/greeting";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { NotReadyYetPage } from "./pages/NotReadyYetPage";
@@ -58,15 +78,24 @@ const STYLE_GUIDE_PAGE = {
   ),
 };
 
+interface HomeFacts { displayName: string; allowedKeys: readonly string[]; appName: string }
+
+/** `name` is what the breadcrumb and the browser tab say, when the title on the page says something else. */
+interface ShellPage { title: string; name?: string; content: ReactNode }
+
 /**
  * The title and the content of the page a decision names, at this address. F-014 (CR-F014-03): a built item shows the
  * page a feature registered for it; with none registered it still shows "not ready yet". A registered page that has no
  * page at this address (it returns `null`) gives the shell's own not-found page.
  */
-export function pageFor(decision: RouteDecision, path: string): { title: string; content: ReactNode } {
+export function pageFor(decision: RouteDecision, path: string, home: HomeFacts = { displayName: "", allowedKeys: [], appName: "" }): ShellPage {
   switch (decision.kind) {
+    // F-051 FR-039: Home's title is the greeting; the breadcrumb and the browser tab still say Home.
     case "home":
-      return { title: "Home", content: <HomePage /> };
+      return {
+        title: greetingOf(new Date(), home.displayName), name: "Home",
+        content: <HomePage allowedKeys={home.allowedKeys} appName={home.appName} />,
+      };
     case "item_page": {
       const registration = featurePageOf(decision.item.itemKey);
       if (!registration) return { title: decision.item.title, content: <NotReadyYetPage /> };
@@ -82,12 +111,67 @@ export function pageFor(decision: RouteDecision, path: string): { title: string;
 }
 
 const AskPane = lazy(() => import("../../ask/components/AskPane"));
+// Only a phone opens it, so it is fetched on the first press of More and does not add to the first load (F-010's
+// budget). Whether it is open is held here, so a press before it has arrived is not lost.
+const MorePanel = lazy(async () => ({ default: (await import("./MorePanel")).MorePanel }));
+
+/**
+ * The command palette, fetched just after the shell is shown: it stays out of the first load (F-010's budget) and is
+ * already there at the first Ctrl+K, so its list is complete as soon as it opens (F-013 FR-044). Not `lazy`, which
+ * would fetch it only at that first press and show nothing until it arrived.
+ */
+function useCommandPalette() {
+  const [palette, setPalette] = useState<typeof import("./CommandPalette")>();
+  useEffect(() => {
+    void import("./CommandPalette").then(setPalette);
+  }, []);
+  return palette?.CommandPalette;
+}
 
 export function Shell({ settings, session, onSignOut, status, askBff }: ShellProps) {
   // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
   // never decided before its owner is known; the effect registers again after a remount and removes them on unmount.
   useState(registerRegisterPages);
   useEffect(() => registerRegisterPages(), []);
+  // F-016 (CR-F016-04): the Interactions item's page and its quick create entry, registered the same way.
+  useState(registerInteractionPages);
+  useEffect(() => registerInteractionPages(), []);
+  // F-023 (CR-F023-04): the risk pages, registered the same way.
+  useState(registerRiskPages);
+  useEffect(() => registerRiskPages(), []);
+  // F-022 (CR-F022-06): the issue pages and "Issue" in the quick create, registered the same way.
+  useState(registerIssuePages);
+  useEffect(() => registerIssuePages(), []);
+  // F-022 (CR-F022-06): the message library's pages, registered the same way.
+  useState(registerLibraryPages);
+  useEffect(() => registerLibraryPages(), []);
+  // F-025 (CR-F025-03, CR-F025-05): the Priority map pages and the relationship parts of a person's and an organisation's page.
+  useState(registerRelationshipPages);
+  useEffect(() => registerRelationshipPages(), []);
+  // F-018 (CR-F018-05): the capture inbox's page, registered the same way.
+  useState(registerCapturePages);
+  useEffect(() => registerCapturePages(), []);
+  // F-021 (CR-F021-04): the commitment pages, "Add commitment" and "New commitment", registered the same way.
+  useState(registerCommitmentPages);
+  useEffect(() => registerCommitmentPages(), []);
+  // F-024 (CR-F024-04): the Documents tab of five record pages, registered the same way.
+  useState(registerDocumentPages);
+  useEffect(() => registerDocumentPages(), []);
+  // F-026 (FR-011): the accountability page, registered the same way.
+  useState(registerAccountabilityPages);
+  useEffect(() => registerAccountabilityPages(), []);
+  // F-027 (CR-F027-04): the Dashboards page, registered the same way.
+  useState(registerDashboardsPage);
+  useEffect(() => registerDashboardsPage(), []);
+  // F-033 (CR-F033-04 part A): the Migration review and Knowledge sessions pages, registered the same way.
+  useState(registerMigrationPages);
+  useEffect(() => registerMigrationPages(), []);
+  // F-034 (CR-07): the admin area and the access-report page, registered the same way.
+  useState(registerAdminPages);
+  useEffect(() => registerAdminPages(), []);
+  // F-031 (CR-F031-08): the Data quality page, registered the same way.
+  useState(registerDataQualityPages);
+  useEffect(() => registerDataQualityPages(), []);
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));
@@ -109,7 +193,7 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
         askBff ? <AskPaneProvider bff={askBff}>{frame}</AskPaneProvider> : frame
       ) : (
         // Nothing of the hub until the notice is accepted: the strip, and the panel once the notice is closed.
-        <div className="shell">
+        <div className="shell shell-notice">
           {status}
           {!notice.open && <PrivacyNoticePanel onReopen={notice.show} />}
         </div>
@@ -131,9 +215,29 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   const proving = decision.kind === "not_found" ? provingRouteOf(path, settings.environmentMode) : undefined;
   // F-050 FR-045: the style guide, in simulated and sandbox mode only; elsewhere its address stays not found.
   const styleGuide = decision.kind === "not_found" ? styleGuideRouteOf(path, settings.environmentMode) : undefined;
-  const page = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : pageFor(decision, path);
+  const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
+  // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here for capture users.
+  const profile = captureProfilePage(path, useCaptureSignIn());
+  // F-024 (FR-017): a document's page is not a menu item either; its address is answered here.
+  const documentView = decision.kind === "not_found" ? documentPage(path) : undefined;
+  // F-031 (CR-F031-08): the weekly digest page is not a menu item either; the notice and the profile card link to it.
+  const signedInForDigest = useOptionalDataQualitySignIn() !== undefined;
+  const digestView = decision.kind === "not_found" ? digestPage(path, signedInForDigest) : undefined;
+  const page: ShellPage = styleGuide ? STYLE_GUIDE_PAGE : proving ? provingPage(proving) : profile ?? documentView ?? digestView ?? pageFor(decision, path, home);
+  const pageName = page.name ?? page.title;
   const { collapsed, toggle } = useNavigationCollapse();
   const [moreOpen, setMoreOpen] = useState(false);
+  // Stays true after the first press, so the panel stays in the page for the dialog to close and open.
+  const [moreWanted, setMoreWanted] = useState(false);
+  const openMore = () => {
+    setMoreWanted(true);
+    setMoreOpen(true);
+  };
+  // The palette keeps its own state once it is there; until then the first request is remembered here, so a press before
+  // its code has arrived is not lost.
+  const CommandPalette = useCommandPalette();
+  const [paletteWanted, setPaletteWanted] = useState(false);
+  useCommandPaletteShortcut(useCallback(() => setPaletteWanted(true), []));
   // F-028: signing out first aborts any question in flight and empties the pane, so nothing arrives later (T-MEM-02).
   const ask = useOptionalAskPane();
   const signOut = () => {
@@ -150,33 +254,43 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
 
   // The browser tab names the page and the app (FR-020).
   useEffect(() => {
-    document.title = `${page.title} – ${settings.shell.appName.value}`;
-  }, [page.title, settings.shell.appName.value]);
+    document.title = `${pageName} – ${settings.shell.appName.value}`;
+  }, [pageName, settings.shell.appName.value]);
 
   return (
     // `hub-content` is F-004's name for "the hub is showing": the route-guard tests look for it before and after sign-in.
     <div className={host === "teams" ? "shell shell-in-teams" : "shell"} data-testid="hub-content">
       <a className="skip-link" href="#main-content" data-testid="skip-link">Skip to main content</a>
-      <Header shell={settings.shell} view={session.view} onSignOut={signOut} status={status} host={host} />
-      <div className="shell-body">
+      {/* The stylesheet places the sidebar on the left; it follows the header here so the Tab order stays F-010's. */}
+      <Header shell={settings.shell} view={session.view} onSignOut={signOut} status={status} host={host} pageTitle={pageName} />
+      <div className={collapsed ? "shell-sidebar sidebar-collapsed" : "shell-sidebar"}>
+        {/* Teams shows its own brand, so the tab has none (F-010 FR-028). */}
+        {host !== "teams" && <SidebarBrand shell={settings.shell} />}
         <Navigation allowedKeys={session.allowedItemKeys} currentPath={path} collapsed={collapsed} onToggleCollapse={toggle} />
-        <PageArea title={page.title}>
-          {/* A new path starts the boundary afresh, so a fault on one page does not stay on the next (FR-014). */}
-          <PageErrorBoundary key={path}>{page.content}</PageErrorBoundary>
-        </PageArea>
-        {/* The pane's code is fetched when it is first opened, so it does not add to the first load (F-010's budget). */}
-        {ask?.isOpen && <Suspense fallback={null}><AskPane /></Suspense>}
+        <UserMenu view={session.view} onSignOut={signOut} variant="sidebar" />
       </div>
-      <BottomBar onOpenMore={() => setMoreOpen(true)} moreRef={moreButton} />
-      <MorePanel
-        open={moreOpen}
-        allowedKeys={session.allowedItemKeys}
-        currentPath={path}
-        onClose={() => setMoreOpen(false)}
-        returnFocusTo={moreButton}
-      />
+      <PageArea title={page.title}>
+        {/* A new path starts the boundary afresh, so a fault on one page does not stay on the next (FR-014). */}
+        <PageErrorBoundary key={path}>{page.content}</PageErrorBoundary>
+      </PageArea>
+      {/* The pane's code is fetched when it is first opened, so it does not add to the first load (F-010's budget). */}
+      {ask?.isOpen && <Suspense fallback={null}><AskPane /></Suspense>}
+      <BottomBar onOpenMore={openMore} moreRef={moreButton} />
+      {moreWanted && (
+        <Suspense fallback={null}>
+          <MorePanel
+            open={moreOpen}
+            allowedKeys={session.allowedItemKeys}
+            currentPath={path}
+            onClose={() => setMoreOpen(false)}
+            returnFocusTo={moreButton}
+          />
+        </Suspense>
+      )}
       <Footer shell={settings.shell} buildVersion={settings.buildVersion} onOpenPrivacyNotice={onOpenPrivacyNotice} />
-      <CommandPalette allowedKeys={session.allowedItemKeys} />
+      {paletteWanted && CommandPalette && <CommandPalette allowedKeys={session.allowedItemKeys} openAtStart />}
+      {/* F-018: the session tick and the inbox count, for capture users only. */}
+      <CaptureShellParts />
     </div>
   );
 }

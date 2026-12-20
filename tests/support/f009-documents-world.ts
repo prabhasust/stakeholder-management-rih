@@ -79,6 +79,7 @@ export class StaleTokenDocumentStore {
       storeDocument: refused("storeDocument"),
       moveDocument: refused("moveDocument"),
       setUpScopeFolders: refused("setUpScopeFolders"),
+      relabelDocument: refused("relabelDocument"),
     };
   }
 

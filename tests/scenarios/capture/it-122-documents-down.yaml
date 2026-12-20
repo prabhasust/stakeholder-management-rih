@@ -1,0 +1,18 @@
+# IT-122 (F-018 FR-024): the document store is down when an engager confirms an email with a file. The interaction is
+# saved and the file waits. The session tick keeps being answered during and after the outage, and the file is stored
+# once. Played by tests/integration/capture-waiting-attachments.test.ts, which takes the documents mock down before the
+# first tick and brings it back after it.
+scenario: IT-122 the documents store is down at confirm
+mode: step
+steps:
+  - id: tick-during-outage
+    at: Mon 10:10
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager01@evo-sim.example
+  - id: tick-after-recovery
+    at: Mon 10:20
+    event: user.action
+    action: capture-session-tick
+    user: sim.engager01@evo-sim.example
+trace: [FR-024, FR-021, NFR-INT-03]

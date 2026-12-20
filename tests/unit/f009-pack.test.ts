@@ -62,19 +62,20 @@ function seededAccounts() {
 }
 
 describe("TS-F009-GEN-01 the change records (FR-019, FR-022, SYN-SEED-01 to -03, SYN-SAF-01, -09, -10, SYN-TIM-01)", () => {
-  it("TS-F009-GEN-01 FR-019 validates against the contract and holds 14 records covering all 12 change kinds", () => {
+  it("TS-F009-GEN-01 FR-019 validates against the contract and holds 17 records covering all 12 change kinds", () => {
     const file = changeRecords();
     const validate = validatorFor("directory-change-records.schema.json");
     expect(validate(file), JSON.stringify(validate.errors)).toBe(true);
     expect(file.packVersion).toBe(PACK_VERSION);
-    expect(file.changes).toHaveLength(14);
+    expect(file.changes).toHaveLength(17);
     expect([...new Set(file.changes.map((change) => change.changeKind))].sort()).toEqual([...CHANGE_KINDS].sort());
     // A second mover (the other direction) and a second leaver_disabled, paired with joiner_reenabled (FR-019 item 9).
     const count = (kind: string) => file.changes.filter((change) => change.changeKind === kind).length;
-    expect(count("mover")).toBe(2);
-    expect(count("leaver_disabled")).toBe(2);
+    // F-031 (CR-F031-10) adds a third mover, a third leaver_disabled and its rejoiner (CHG-SIM-015 to -017).
+    expect(count("mover")).toBe(3);
+    expect(count("leaver_disabled")).toBe(3);
     expect(file.changes.filter((change) => change.changeKind === "mover").map((change) => change.targetScope).sort())
-      .toEqual(["Network", "Retail-facing"]);
+      .toEqual(["Network", "Retail-facing", "Retail-facing"]);
   });
 
   it("TS-F009-GEN-01 FR-022 names only people of the identity seed, marks every record simulated and holds no address or identifier", () => {
@@ -126,7 +127,8 @@ describe("TS-F009-GEN-02 the build is repeatable (FR-023, SYN-SEED-05)", () => {
     const text = (value: unknown) => `${canonicalJson(value)}\n`;
     expect(text(first.changeRecords)).toBe(readFileSync(CHANGES_PATH, "utf8"));
     expect(text(first.answerKey)).toBe(readFileSync(ANSWER_KEY_PATH, "utf8"));
-  });
+    // This test runs the first full pack build of the file, which takes about 6 s, so it gets a longer limit than the 5 s default.
+  }, 30_000);
 });
 
 describe("TS-F009-GEN-03 the answer key (FR-021, SYN-KEY-01, SYN-KEY-04, SYN-KEY-06)", () => {
@@ -169,7 +171,7 @@ describe("TS-F009-GEN-04 the FR-020 additions and seed items (FR-020, FR-024, SY
   it("TS-F009-GEN-04 FR-020 gives each leaver and mover at least one record they are responsible for", () => {
     const records = seedOf("sys-006").records;
     const subjects = changeRecords().changes.filter((change) => ["leaver_removed", "leaver_disabled", "mover"].includes(change.changeKind));
-    expect(subjects).toHaveLength(5);
+    expect(subjects).toHaveLength(7);
     for (const change of subjects) {
       const owned = records.filter((record) => record.responsiblePersonId === change.directoryObjectId).length;
       expect(owned, `${change.changeId} ${change.changeKind}`).toBeGreaterThanOrEqual(1);
@@ -212,7 +214,9 @@ describe("TS-F009-GEN-04 the FR-020 additions and seed items (FR-020, FR-024, SY
         expect(record.scope, `${name} ${record.itemId}`).toBeTruthy();
         expect(record.sensitivity, `${name} ${record.itemId}`).toBeTruthy();
         expect(record.responsiblePersonId, `${name} ${record.itemId}`).toBeTruthy();
-        expect(record.permittedViewers?.length, `${name} ${record.itemId}`).toBeGreaterThan(0);
+        // F-027 (CR-F027-08 A): a restricted plant row of the reports seed names no viewer on purpose, so no fixed user sees it.
+        if (record.mockSeedForm.plant === "RESTRICTED-ROW") expect(record.permittedViewers, `${name} ${record.itemId}`).toEqual([]);
+        else expect(record.permittedViewers?.length, `${name} ${record.itemId}`).toBeGreaterThan(0);
       }
     }
   });
@@ -266,7 +270,7 @@ describe("TS-F009-GEN-05 the generation is logged and the seed is refused until 
 
   it("TS-F009-GEN-05 F-004 FR-033 loads the seed once an approved review names it", () => {
     const { seedPath, checks } = reviewWorkspace("approved");
-    expect(loadChangeRecords(seedPath, checks).changes).toHaveLength(14);
+    expect(loadChangeRecords(seedPath, checks).changes).toHaveLength(17);
   });
 });
 

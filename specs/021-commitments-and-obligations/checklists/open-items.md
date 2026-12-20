@@ -1,0 +1,40 @@
+# Open items at plan stage — F-021 Commitments and obligations
+
+These are items that no approved source decides. Each one has options, a recommendation, an owner and the gate by which
+it is decided. None is marked as satisfied. Full context: `plan.md` "Decisions and waivers".
+
+## Open
+
+| ID | Question | Options | Recommendation | Owner | Decided by |
+|---|---|---|---|---|---|
+| **DEC-F021-01** (decided: A, narrowed; security lead, plan gate feedback 1. Still open: the owner lists it in `integration-catalogue.yaml` before G4; until then the service read stays unbuilt and FR-016 is Open) | How does the background service read commitments for the reminder answer, with no user present? CON-08's catalogue entry allows one service use only (the directory sync), and P6 requires every service use to be listed | **A** the catalogue owner lists a second, read-only CON-08 use. It is limited to the listed commitment columns, the informed relationship, the `commitment.reminders` setting and the access facts of named users (wording proposed in `connector-impact.md`). **B** F-032 owns the read and its listing, and F-021 ships the rule package and the answer contract only. **C** reminders are worked out only for a signed-in user, which does not meet FR-016 | **A**. The read stays as small as the answer needs, and F-021's tests prove the rule end to end. Until a person decides: TS-18 and CR-F021-06 are not built, CR-F021-01 F (RS-23) is not built, and FR-016 is not marked satisfied | architect (catalogue owner); security lead | before G4 |
+| DEC-F021-02 | Approve CR-F021-01 (F-005: fields, status enum, required fields, history table, restore, listRelated)? | approve; reject | Approve | architect (F-005 owner, WVR-001) | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-03 | Approve CR-F021-02 (F-006: removal conditions decide commitments, history class, schedule validator, registries)? | approve; reject | Approve | product owner as F-006 owner; security lead | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-04 | Approve CR-F021-03 (F-014 list, tab, "Next steps" on the organisation page) and CR-F021-09 ("Next steps" opens the Commitments tab)? | approve; reject (FR-026 then unmet) | Approve | product owner | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-05 | Navigation item `my-commitments`: built, title "Commitments", path unchanged (CR-F021-04)? | title "Commitments"; keep "My commitments" with the list opening on "owner = me" | "Commitments", because FR-017 lists every commitment the user may open | product owner | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-06 | Home hero part registry (CR-F021-05). The "Due soon" items' trust facts are the hub's own (source "Hub", as at the reply)? | approve; show the count inside the card instead | Approve (FS 9.4 S1 puts the count in the hero line) | product owner | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-07 | Owner rule as written: a user holding only SRIH Relationship Owner has no commitment edit right (**Observed**), so they are refused as owner. `COM-OWN-RELOWNER` is owned by a user holding Relationship Owner with Engager | as written; add a commitment edit right to Relationship Owner (CR to F-006) | As written (same as DEC-F023-03) | product owner | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-08 | The cancel reason is held in `closureNote`, with no new column (A-04) | `closureNote`; a `cancelReason` column | `closureNote` | architect | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-09 | A reopen empties the note and the close facts, and the history keeps them. Setting the same status again is a no-op | as proposed; keep the note on reopen | As proposed (FR-009) | product owner | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-10 | List order after the pinned groups (due date by default, or title). Cap 1,000 with `complete: false`. Input limits: 20 consulted, 20 informed, 40 links, 200 history rows shown | as proposed; amend | As proposed | product owner | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-11 | Pack 2.15.0. The FR-032 names as written, plus `COM-REM-SENSITIVE` and `COM-REM-RESTRICTED`. C6 is the storyline C meeting nearest T−42; A6 is the storyline A interaction nearest T−90. COM-001, COM-012 and COM-014 are regenerated as open statuses with the same past due dates | as proposed; amend | As proposed | synthetic-data owner (product owner role) | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-12 | Approving G3 re-approves `spec.md` as changed by SCH-01 to SCH-07 | approve; send back to G2 | Approve. The changes apply the G2 conditions | product owner | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-14 | Message wording (`contracts/commitment-screens-ui.md` UI-06, M-01 to M-23) | accept; amend | Accept | product owner | Accepted as proposed (owner decision, plan gate feedback 1) |
+| DEC-F021-15 | Approve CR-F021-06 (F-012, conditional on DEC-F021-01), CR-F021-07 (routing and a 20,000-character body limit), CR-F021-08 (shared owner rule) and CR-F021-10 (F-048 status type and overdue reconciliation) | approve; reject one | Approve | architect; product owner | Accepted as proposed (owner decision, plan gate feedback 1) |
+| OI-F021-01 | Sandbox: the store security role for the listed service read gives only the listed columns | confirm; require changes | Confirm | architect; security lead; a person runs sandbox | first sandbox run, after DEC-F021-01 |
+| OI-F021-02 | Sandbox: a user's store role lets them associate and disassociate consulted and informed only on commitments they may edit | confirm; raise a CR for the roles | Confirm | architect; security lead | first sandbox run |
+| OI-F021-03 | Sandbox: `srih_commitmenthistory` is create and read only | confirm; require changes | Confirm | architect; security lead | first sandbox run |
+| OI-F021-04 | D14: the surfaces and the reminder hand-off meet FS-ACC-03 and FS-ACC-04 | confirm; require changes | Confirm. Interim default as F-051's and F-023's; **not recorded as confirmed** | compliance owner; security lead | before G7 at the latest (**Proposal**) |
+| OI-F021-05 | Privacy: the owner filter and overdue status are facts about commitments, not profiling (REG-003, REG-004). History and closure notes serve as evidence (REG-007) | confirm; require changes | Confirm | compliance owner | before G5 |
+| OI-F021-06 | Sandbox: column security on the history `closureNote` mirrors the commitment's `description` | confirm; require changes before any sandbox use | Confirm | architect; security lead | before G5 |
+| OI-F021-07 | F-032's plan carries these duties: read only through `dueRemindersOn`; re-decide recipients at delivery; apply mute choices; keep its own delivery state; deliver within 5 minutes (NFR-PERF-08); never widen content | carry at F-032 G3; add a guard in F-021 | Carry | product owner (F-032) | F-032 G3 |
+| OI-F021-08 | E09: agent-written pack text is logged in the writing audit and screened | check the provision now and the text when written; hold G3 until the text exists | Check the provision at G3 and the text at G5 | reviewer | G3 and G5 |
+| OI-F021-09 | Proposed glossary terms | accept; amend | Accept | glossary owner | G7 batch |
+| OI-F021-10 | `features.yml`: F-032 takes commitment reminders and depends on F-021 (G2 condition 5) | update; leave | Update | roadmap owner | before F-032 specify |
+
+## Decided
+
+| ID | Decision | By |
+|---|---|---|
+| DEC-F021-13 | Speed: quick checks only. The 95% measure moves to the end-to-end pass (WVR-PERF-01). The waiver file is a draft marked "Needs input", so it is not recorded as approved | product owner, standing rule of 7 Dec 2026 |
+| Q1 to Q5, P-05, Cancelled on no board column | As the spec's defaults | G2 approval, 9 Dec 2026 (condition 4) |

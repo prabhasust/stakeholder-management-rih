@@ -5,6 +5,10 @@ import type { AddressInfo } from "node:net";
 import { EngineIntakeRegistry, sharedIntakeRegistry } from "../shared/engine-intake-registry";
 import { BackendRouter } from "../shared/backend-router";
 import { createMockControlServer } from "../shared/mock-control-server";
+import { registerFeedsEngineIntake } from "../sys-013-public-feeds/feeds-engine-intake";
+import { registerPortalEngineIntake } from "../sys-023-consultation-portal/portal-engine-intake";
+import { createConsultationPortalMock, type ConsultationPortalMock } from "../sys-023-consultation-portal/server";
+import { createPublicFeedsMock, type PublicFeedsMock } from "../sys-013-public-feeds/server";
 import { mountAuditLabelsMock } from "../sys-010-audit-labels";
 import { mountPrivilegedAccessMock, type PrivilegedAccessMockOptions } from "../sys-012-privileged-access";
 import { mountSecurityMonitoringMock } from "../sys-011-security-monitoring";
@@ -20,9 +24,14 @@ import { TestOnlyTarget } from "./test-only-target";
 export interface SimulationEnvironment {
   mockControlUrl: string;
   manager: MockRunManager;
+  /** Where a mock that starts later mounts its own controls (F-041: the SaaS mock). */
+  backendRouter: BackendRouter;
   testOnlyTarget: TestOnlyTarget;
   /** The jobs a `tick` can trigger in the `local` profile; F-012 registers the background service's jobs here. */
   localJobs: JobTriggerRegistry;
+  /** F-037 (CR-F037-06): the feeds mock (SYS-013) and the portal mock (SYS-023). Each listens in its own start part. */
+  publicFeedsMock: PublicFeedsMock;
+  consultationPortalMock: ConsultationPortalMock;
   settings: SimulationSettings;
   outputFolder: string;
   /** The simulation control credential (the MOCK-TOKEN- one NFR-007 means) made at start (research R15). */
@@ -67,6 +76,12 @@ export async function startSimulationEnvironment(options: EnvironmentOptions = {
   const manager = options.manager ?? new MockRunManager(MAX_MOCK_RUNS, intakeRegistry);
   const testOnlyTarget = new TestOnlyTarget();
   testOnlyTarget.registerWith(intakeRegistry);
+  // F-037 (CR-F037-06): the feeds mock and the portal mock are made on this manager, which registers how each builds a
+  // run's state from its seed. What the engine plays into them finds that state through the same manager.
+  const publicFeedsMock = createPublicFeedsMock({ manager });
+  const consultationPortalMock = createConsultationPortalMock({ manager });
+  registerFeedsEngineIntake(intakeRegistry, manager);
+  registerPortalEngineIntake(intakeRegistry, manager);
 
   // The three F-008 backend mocks share this one server and its run manager, so one start brings them all up (SIM-MCK-14).
   const backendRouter = new BackendRouter();
@@ -88,8 +103,11 @@ export async function startSimulationEnvironment(options: EnvironmentOptions = {
   return {
     mockControlUrl: `http://127.0.0.1:${port}`,
     manager,
+    backendRouter,
     testOnlyTarget,
     localJobs: options.localJobs ?? sharedJobTriggers,
+    publicFeedsMock,
+    consultationPortalMock,
     settings,
     outputFolder: options.outputFolder ?? settings.outputFolder,
     controlCredential,

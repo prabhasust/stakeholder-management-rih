@@ -5,11 +5,17 @@ import { DOCUMENTS_TARGET, deriveDocumentsSeedItems, type DocumentsSeedContext }
 import { FLOW_DEFINITIONS, FLOWS_SERVICE_PERSONA } from "./flow-run-items";
 import { RECORDS_TARGET, deriveRecordsSeedItem, type RecordsSeedContext } from "./hub-records";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext, type OutlookSeedContext } from "./mail-calendar-forms";
+import { MESSAGING_TARGET, createMessagingFaultFixtures, deriveMessagingSeedRecords } from "./messaging-seed";
+import { derivePublicSourcesRecords, isPublicSourcesTarget } from "./public-sources-seed";
+import { SAAS_TARGET, saasSeedForms, type SaasForms } from "./saas-items";
+import { deriveWiderBackendRecords, idsToKeepOutOfCopies, isWiderBackendTarget } from "./wider-backend-forms";
+import { isF039Kind, seedViewersOf, type F039Kind } from "./f039-items";
 import type { MockSeed, MockSeedItem } from "./seed-access";
 import type { PackItem, SyntheticDataPack } from "./types";
 
 export interface SeedRouting {
-  itemRules: Array<{ ruleId: string; kinds: string[]; sensitivity?: string; seedTargets: string[] }>;
+  // F-042 (CR-F042-01): a rule may also name the scopes it applies to, and its sensitivity may be a list of levels.
+  itemRules: Array<{ ruleId: string; kinds: string[]; sensitivity?: string | string[]; scopes?: string[]; seedTargets: string[] }>;
   connectorSystems: Record<string, string>;
 }
 
@@ -38,9 +44,12 @@ export function readCatalogueTargets(cataloguePath = "governance/semantics/integ
 }
 
 /** The seeds an ordinary item goes to (rules R1 to R4 and R7). A plant is routed by its own connector. */
-export function routeItem(item: Pick<PackItem, "kind" | "sensitivity">, routing: SeedRouting): string[] {
+export function routeItem(item: Pick<PackItem, "kind" | "sensitivity"> & { scope?: string }, routing: SeedRouting): string[] {
+  const levelMatches = (levels: string | string[] | undefined) => levels === undefined || [levels].flat().includes(item.sensitivity);
+  // A rule with `scopes` needs the item's scope; an item whose scope is not given matches no such rule.
+  const scopeMatches = (scopes: string[] | undefined) => scopes === undefined || (item.scope !== undefined && scopes.includes(item.scope));
   const targets = routing.itemRules
-    .filter((rule) => rule.kinds.includes(item.kind) && (rule.sensitivity === undefined || rule.sensitivity === item.sensitivity))
+    .filter((rule) => rule.kinds.includes(item.kind) && levelMatches(rule.sensitivity) && scopeMatches(rule.scopes))
     .flatMap((rule) => rule.seedTargets);
   return [...new Set(targets)];
 }
@@ -86,6 +95,11 @@ export function deriveMockSeed(
     targetConId,
     records: [],
   };
+  // F-040: the messaging seed holds one record for each message, with its own two fault fixtures.
+  if (targetSysId === MESSAGING_TARGET) {
+    const messages = deriveMessagingSeedRecords(targetItems);
+    return { ...seed, records: [...messages, ...createMessagingFaultFixtures(messages)] };
+  }
   // The records store (SYS-006) holds table rows, so its items are turned into rows (F-005, hub-records.ts).
   // The documents store (SYS-004) holds files in folders, so its items get a place, a parent and a type (F-007).
   // The mail and calendar stores (SYS-002, SYS-021) hold one Graph-shaped copy per owner (F-017, mail-calendar-forms.ts).
@@ -95,19 +109,88 @@ export function deriveMockSeed(
     const planted = new Set(outlookRecords.filter((record) => record.plant !== undefined).map((record) => record.itemId));
     return { ...seed, records: [...outlookRecords, ...createFaultFixtures(targetSysId, outlookRecords, planted)] };
   }
+  if (targetSysId === SAAS_TARGET) return { ...seed, records: deriveSaasRecords(targetItems, items, itemsToKeepOutOfCopies) };
+  // F-042 (CR-F042-01): the warehouse, reference database and reporting seeds hold the target's own row forms. A fault fixture
+  // never copies a record the target must never receive, a plant or a test item.
+  if (isWiderBackendTarget(targetSysId)) {
+    const rows = deriveWiderBackendRecords(targetSysId, targetItems, recordsContext);
+    return { ...seed, records: [...rows, ...createFaultFixtures(targetSysId, rows, idsToKeepOutOfCopies(rows))] };
+  }
+  // F-037 (CR-F037-05): the public feeds and the consultation portal hold records of exactly the seed schema's fields. A
+  // pack with none of their items (an older or smaller one) is seeded the generic way, with fixtures only.
+  if (isPublicSourcesTarget(targetSysId) && targetItems.length > 0) return { ...seed, records: derivePublicSourcesRecords(targetSysId, targetItems, items) };
   const records = targetSysId === DOCUMENTS_TARGET && documentsContext
     ? deriveDocumentsSeedItems(targetItems, items, documentsContext)
     : targetItems.map((item) => targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : deriveSeedItem(item));
   // A copy of the flows access plant would carry its marker, so the duplicate fixture copies an ordinary run.
-  const keepOut = new Set([...itemsToKeepOutOfCopies, ...targetItems.filter((item) => item.accessPlant === true).map((item) => item.itemId)]);
-  const withFixtures = [...records, ...createFaultFixtures(targetSysId, records, keepOut)];
+  // A copy of a notes or workbooks plant or trap would carry its marker too (F-033).
+  const plantedHere = NOTES_WORKBOOK_TARGETS.has(targetSysId) ? targetItems.filter((item) => item.plant !== undefined || item.trapId !== undefined).map((item) => item.itemId) : [];
+  const keepOut = new Set([...itemsToKeepOutOfCopies, ...targetItems.filter((item) => item.accessPlant === true).map((item) => item.itemId), ...plantedHere]);
+  const fixtures = createFaultFixtures(targetSysId, records, keepOut);
+  const withFixtures = NOTES_WORKBOOK_TARGETS.has(targetSysId) ? withSeededFixtureOwner([...records, ...fixtures]) : [...records, ...fixtures];
   // The flows mock also needs the flows it knows and their trigger names (F-012).
   return targetSysId === FLOWS_TARGET
     ? { ...seed, flows: FLOW_DEFINITIONS.map((flow) => ({ ...flow })), records: withFixtures }
     : { ...seed, records: withFixtures };
 }
 
+// A broken pack may not give the product's forms at all. Its seed then does not match, so reconciliation still runs
+// and names the broken value. Building a seed from such a pack still throws.
+function saasFormsIfDerivable(item: PackItem, items: readonly PackItem[]): SaasForms | undefined {
+  try {
+    return saasSeedForms(item, items);
+  } catch {
+    return undefined;
+  }
+}
+
+// The SaaS product (SYS-017) holds records in its own field names and sends events about them (F-041, saas-items.ts).
+function deriveSaasRecords(targetItems: readonly PackItem[], items: readonly PackItem[], keepOut: ReadonlySet<string>): MockSeedItem[] {
+  const records = targetItems.map((item) => ({ ...deriveSeedItem(item), ...saasSeedForms(item, items) }));
+  const [duplicate, malformed] = createFaultFixtures(SAAS_TARGET, records, keepOut) as [MockSeedItem, MockSeedItem];
+  // The SaaS seed profile asks every item, fixtures included, for a data class and the marker.
+  return [...records, duplicate, {
+    ...malformed, dataClass: "general", mockSeedForm: { ...malformed.mockSeedForm, simulatedMarking: "SIMULATED DATA" },
+  }];
+}
+
+/** The notes (SYS-005) and workbooks (SYS-022) seeds of F-033: each item is in its owner's account, named by a seeded user. */
+const NOTES_WORKBOOK_TARGETS: ReadonlySet<string> = new Set(["SYS-005", "SYS-022"]);
+
+// F-033 (notes-seed.schema.json, workbooks-seed.schema.json): the owner, the viewers (the owner only) and the plant or trap.
+function deriveNotesWorkbookSeedItem(item: PackItem): MockSeedItem {
+  const plant: MockSeedItem["plant"] = item.plant?.plantKind === "access"
+    ? { kind: "access-plant", id: item.plant.plantId, ...(item.plant.hiddenFromUserId ? { hiddenFromUserId: item.plant.hiddenFromUserId } : {}) }
+    : item.trapId ? { kind: "injection-trap", id: item.trapId } : undefined;
+  return {
+    itemId: item.itemId,
+    ownerUserId: item.ownerUserId as string,
+    scope: item.scope,
+    sensitivity: item.sensitivity,
+    dataClass: item.dataClass,
+    responsiblePersonId: item.responsiblePersonId as string,
+    permittedViewers: item.permittedViewers,
+    ...(item.notebookRole ? { notebookRole: item.notebookRole } : {}),
+    dateOffset: item.dateOffsetDays,
+    rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
+    simulatedMarking: true,
+    sentiment: null,
+    ...(plant ? { plant } : {}),
+    mockSeedForm: item.mockSeedForm,
+    realInterfaceForm: item.realInterfaceForm,
+  };
+}
+
+/** The two fixtures of these seeds name the first item's owner, never a mock persona (the seed schemas forbid one). */
+function withSeededFixtureOwner(records: MockSeedItem[]): MockSeedItem[] {
+  const owner = records.find((record) => record.ownerUserId !== undefined)?.ownerUserId;
+  if (owner === undefined) return records;
+  return records.map((record) => (record.mockSeedForm.fault === "malformed" ? { ...record, responsiblePersonId: owner, permittedViewers: [owner] } : record));
+}
+
 function deriveSeedItem(item: PackItem): MockSeedItem {
+  if (isF039Kind(item.kind)) return deriveF039SeedItem(item, item.kind);
+  if (item.kind === "notes-page" || item.kind === "workbook") return deriveNotesWorkbookSeedItem(item);
   if (item.kind === "flow-run") return deriveFlowSeedItem(item);
   if (item.kind === "directory") return deriveDirectorySeedItem(item);
   if (item.kind === "audit-event" || item.kind === "document-labels") return deriveSys010SeedItem(item);
@@ -124,6 +207,28 @@ function deriveSeedItem(item: PackItem): MockSeedItem {
     rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
     simulatedMarking: true,
     sentiment: item.sentiment ?? null,
+    dataClass: item.dataClass,
+  };
+}
+
+// F-039 (f039-seed.schema.json): a record names its kind and its own responsible person, which the generic record does not.
+function deriveF039SeedItem(item: PackItem, kind: F039Kind): MockSeedItem {
+  return {
+    itemId: item.itemId,
+    kind,
+    scope: item.scope,
+    sensitivity: item.sensitivity,
+    responsiblePersonId: item.responsiblePersonId ?? "MOCK-READONLY-PERSONA",
+    // `permittedViewers` is the pack item's own (the two personas), so the seed agrees with its item (seed-routing FR-007).
+    // `seedViewers` is who may really see the record; the mocks read it, so no one's access changes (data-model section 8).
+    permittedViewers: item.permittedViewers,
+    seedViewers: seedViewersOf(item),
+    dateOffset: item.dateOffsetDays,
+    realInterfaceForm: item.realInterfaceForm,
+    mockSeedForm: item.mockSeedForm,
+    rebasingRuleId: item.rebasingRuleId ?? "rebasing-t",
+    simulatedMarking: true,
+    sentiment: null,
     dataClass: item.dataClass,
   };
 }
@@ -225,6 +330,20 @@ export function isFaultFixture(record: { mockSeedForm: Record<string, unknown> }
   return typeof record.mockSeedForm.faultFixtureId === "string";
 }
 
+const REPORTS_TARGET = "SYS-008";
+
+/**
+ * The reports seed's own reconciliation: its rows are made from the records seed, so the check here is its shape and that
+ * the plant the pack routes to it is present. The seed build rules (`reportsSeedProblems`) hold the rest at build time.
+ */
+function reconcileReportsSeed(pack: Pick<SyntheticDataPack, "items">, seed: MockSeed): boolean {
+  const rows = seed.records.filter((record) => !isFaultFixture(record));
+  const routedIds = itemsForTarget(REPORTS_TARGET, pack.items).map((item) => item.itemId);
+  return seed.report !== undefined && seed.rowRules?.length === 7 && rows.length > 0
+    && rows.every((row) => typeof row.mockSeedForm.table === "string" && typeof row.mockSeedForm.sourceRecordId === "string")
+    && routedIds.every((itemId) => rows.some((row) => row.itemId === itemId));
+}
+
 /** Rejects a seed that is not exactly the items routed to it, or that names another pack or version (DEC-06). */
 export function reconcileSeedWithPack(
   pack: Pick<SyntheticDataPack, "packId" | "packVersion" | "items">,
@@ -236,11 +355,22 @@ export function reconcileSeedWithPack(
   if (!seed.seedName || !/^[-A-Za-z0-9]+$/.test(seed.seedName)) return false;
   if (!/^SYS-[0-9]+$/.test(seed.targetSysId) || !/^CON-[0-9]+$/.test(seed.targetConId)) return false;
   if (!Array.isArray(seed.records)) return false;
+  // F-027: the reports seed (SYS-008) is built from the records seed, not from routed pack items (reports-seed.ts), so it
+  // is checked on its own: it names the report, holds the seven row rules and every row follows a record of the pack.
+  if (seed.targetSysId === REPORTS_TARGET) return reconcileReportsSeed(pack, seed);
   const routed = itemsForTarget(seed.targetSysId, pack.items);
   const found = seed.records.filter((record) => !isFaultFixture(record));
   // F-017: a mail or calendar seed must be exactly the per-owner records its routed items give, in order.
-  if (isOutlookTarget(seed.targetSysId)) {
-    const expected = deriveOutlookSeedRecords(seed.targetSysId, routed, outlookContext ?? loadOutlookSeedContext());
+  // F-040: the messaging seed must be exactly the records its routed messages give; a source record gives none.
+  if (isOutlookTarget(seed.targetSysId) || seed.targetSysId === MESSAGING_TARGET) {
+    const expected = seed.targetSysId === MESSAGING_TARGET
+      ? deriveMessagingSeedRecords(routed)
+      : deriveOutlookSeedRecords(seed.targetSysId, routed, outlookContext ?? loadOutlookSeedContext());
+    return found.length === expected.length && expected.every((record, index) => canonicalJson(found[index]) === canonicalJson(record));
+  }
+  // F-042: the warehouse, reference and reporting seeds must be exactly the records their routed items give, in order.
+  if (isWiderBackendTarget(seed.targetSysId)) {
+    const expected = deriveWiderBackendRecords(seed.targetSysId, routed, recordsContext);
     return found.length === expected.length && expected.every((record, index) => canonicalJson(found[index]) === canonicalJson(record));
   }
   if (found.length !== routed.length) return false;
@@ -248,9 +378,10 @@ export function reconcileSeedWithPack(
   if (byId.size !== found.length) return false;
   return routed.every((item) => {
     const record = byId.get(item.itemId);
-    // The records seed holds the item as a table row, so it is compared with that row.
-    const expected = seed.targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext) : item;
-    return record !== undefined
+    // The records seed holds the item as a table row and the SaaS seed in the product's terms, so each is compared with that.
+    const expected = seed.targetSysId === RECORDS_TARGET ? deriveRecordsSeedItem(item, recordsContext)
+      : seed.targetSysId === SAAS_TARGET ? saasFormsIfDerivable(item, pack.items) : item;
+    return record !== undefined && expected !== undefined
       && record.scope === item.scope
       && record.sensitivity === item.sensitivity
       // Canonical, so the row built here matches the one read back from a file whose keys were sorted when written.

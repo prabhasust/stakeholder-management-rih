@@ -55,6 +55,11 @@ function checkProfileAgreesWithSeed(profile: FixtureProfile, directory: Director
   }
 }
 
+/** The navigation setting of the fixture profile the shell config names. */
+export function shellNavigationSetting(shellConfigPath: string = DEFAULT_SHELL_CONFIG): NavigationSettingRow[] {
+  return readJson<FixtureProfile>(readJson<{ profilePath: string }>(shellConfigPath).profilePath).shell.navigation;
+}
+
 /** Builds the answer key. `shellConfigPath` names the file that points at the fixture profile. */
 export function buildShellAnswerKey(directory: Directory, pack: { packId: string; packVersion: string }, shellConfigPath: string = DEFAULT_SHELL_CONFIG): ShellAnswerKey {
   const profile = readJson<FixtureProfile>(readJson<{ profilePath: string }>(shellConfigPath).profilePath);

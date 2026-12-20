@@ -15,6 +15,10 @@ import {
   recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf,
 } from "../support/register-pack";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { withoutCaptureNoteField } from "../support/capture-pack-change";
+import { withoutF022Changes } from "../support/f022-earlier-rows";
+import { isF031Item } from "../support/f031-pack-items";
+import { withoutF033Changes } from "../support/f033-earlier-rows";
 
 /** The FR-030 cases, by item, as the spec lists them. The plan must name each one, and the seed must hold it. */
 const REQUIRED_CASES: Record<number, readonly string[]> = {
@@ -150,7 +154,9 @@ describe("TS-37 the current pack holds every FR-030 case (FR-030)", () => {
       try { return !holds(); } catch { return true; }
     }).map(([kind]) => kind);
     expect(missing).toEqual([]);
-  });
+    // The checks read the whole seed again and again, so the time grows with the pack: 5 seconds was too short once F-021
+    // added its rows, and F-025 adds some 700 more; the checks are unchanged, only the time they are given.
+  }, 60_000);
 });
 
 describe("TS-37 the register's people and organisations come from the reference file and the cast (FR-029, DEC-F014-15)", () => {
@@ -189,7 +195,8 @@ describe("TS-37 the register's people and organisations come from the reference 
     const f005Ids = ["PACK-PER-001", "PACK-PER-002", "PACK-PER-003", "PACK-PER-004", "PACK-PER-005", "PACK-PER-006"];
     const cases = itemIdsOf(recordsOf("contacts").filter((record) => isRegisterItem(record.itemId) && record.mockSeedForm.srih_source === "case" && record.mockSeedForm.srih_persontype === "external"));
     expect(itemIdsOf(external)).toEqual(new Set(f014Ids));
-    const everyExternal = itemIdsOf(recordsOf("contacts").filter((record) => record.mockSeedForm.srih_persontype !== "internal"));
+    // F-031's own people (PACK-DQ-nnnn, a named list in tests/support/f031-pack-items.ts) are set aside; every other person is still counted.
+    const everyExternal = itemIdsOf(recordsOf("contacts").filter((record) => record.mockSeedForm.srih_persontype !== "internal" && !isF031Item(record.itemId)));
     // F-050 (FR-050) adds a fourth named set: the name cases and the unverified person of the design-system pack.
     const f050Ids = Array.from({ length: 5 }, (_, index) => `PACK-PER-${5001 + index}`);
     expect(everyExternal).toEqual(new Set([...f014Ids, ...f005Ids, ...cases, ...f050Ids]));
@@ -219,11 +226,28 @@ describe("TS-37 the register's people and organisations come from the reference 
     // hidden notes of one confirmed Network General interaction (CR-F019-03). Every other field of it, and every other
     // record, is as it was in 2.5.0.
     const withF019Marker = (form: Record<string, unknown>) => ({ ...form, [FILTER_013.field]: `${String(form[FILTER_013.field] ?? "")} ${FILTER_013.marker}`.trim() });
+    // F-021 (CR-F021-10, FR-013) changes two kinds of earlier item by one value each: the commitments stored "overdue" are now
+    // open or in progress with the same due date, and the setting `commitment.reminders` holds the default schedule as JSON.
+    const byF021 = earlier.records.filter((record) => record.mockSeedForm.srih_status === "overdue" || record.mockSeedForm.srih_key === "commitment.reminders");
+    expect(byF021.map((record) => record.itemId).sort()).toEqual(["COM-001", "COM-012", "COM-014", "PACK-SET-007"]);
+    for (const record of byF021) {
+      const form = now.get(record.itemId) as Record<string, unknown>;
+      const [column, value] = record.mockSeedForm.srih_key === "commitment.reminders" ? ["srih_value", record.mockSeedForm.srih_value] : ["srih_status", "overdue"];
+      expect({ ...form, [column]: value }, record.itemId).toEqual(record.mockSeedForm);
+    }
+    const exempt = new Set(byF021.map((record) => record.itemId));
     const changed = earlier.records
+      .filter((record) => !exempt.has(record.itemId))
       .filter((record) => {
-        const unchanged = JSON.stringify(now.get(record.itemId)) === JSON.stringify(record.mockSeedForm);
+        // F-018 adds one hidden field to one setting (capture-pack-change.ts); it is taken out before comparing.
+        // F-033 (pack 2.18.0) changes two values and no others, taken out of both sides (tests/support/f033-earlier-rows.ts).
+        // F-022 (pack 2.31.0) changes seven named columns of the placeholder positions and versions (tests/support/f022-earlier-rows.ts).
+        const unchanged = JSON.stringify(withoutF022Changes(withoutF033Changes(withoutCaptureNoteField(now.get(record.itemId)), record.mockSeedForm)))
+          === JSON.stringify(withoutF022Changes(withoutF033Changes(record.mockSeedForm, record.mockSeedForm)));
         const markerOnly = JSON.stringify(now.get(record.itemId)) === JSON.stringify(withF019Marker(record.mockSeedForm));
-        return !unchanged && !markerOnly;
+        // F-027 plants FILTER-014's marker the same way, in one more interaction's hidden notes (DEC-F027-01).
+        const f027Marker = JSON.stringify(now.get(record.itemId)).replace(" OPINION-MARKER-CON10-014", "") === JSON.stringify(withoutCaptureNoteField(record.mockSeedForm));
+        return !unchanged && !markerOnly && !f027Marker;
       })
       .map((record) => record.itemId);
     expect(changed).toEqual([]);

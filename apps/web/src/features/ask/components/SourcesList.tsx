@@ -8,7 +8,7 @@ export function SourcesList({ sources }: { sources: readonly PaneSource[] }) {
     <ul className="ask-sources" aria-label="Sources">
       {sources.map((source) => (
         <li key={`${source.link}|${source.title}`}>
-          <InAppLink path={source.link} testId="ask-source">{source.title}</InAppLink>
+          <InAppLink path={source.link} testId="ask-source" className="ask-source-chip">{source.title}</InAppLink>
         </li>
       ))}
     </ul>

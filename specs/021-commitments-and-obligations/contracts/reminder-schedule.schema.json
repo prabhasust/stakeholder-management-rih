@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:f021/reminder-schedule",
+  "title": "Value of the setting commitment.reminders (F-021 FR-013; ADR-F021-07)",
+  "description": "JSON text held in srih_setting.value. Default {\"offsetsDays\":[-7,-1,0],\"overdueEveryDays\":7} (FS 5.4). A missing row, text that is not JSON, or a value that fails this schema is an unreadable schedule: no reminder is due and UST support is alerted (FR-016).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["offsetsDays", "overdueEveryDays"],
+  "properties": {
+    "offsetsDays": {
+      "description": "Days relative to the due date on which a reminder is due: -7 is 7 days before, 0 is on the day.",
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 10,
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": -60, "maximum": 0 }
+    },
+    "overdueEveryDays": {
+      "description": "While open after the due date, a reminder is due every this many days, counted from the due date. null: no overdue reminders.",
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "maximum": 28
+    }
+  },
+  "x-data-class": "general"
+}
