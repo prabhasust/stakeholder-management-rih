@@ -65,8 +65,11 @@ def sample_with_waiting_intake(tmp_path):
     git(home, "push", "-q", REMOTE, BASE_BRANCH)
     flow.config = load_config(home / "sdd-cloud.yaml")
     assert flow.config.coordination["wave_approvals"] is True
-    drafts = {**DRAFTS, "constitution.md": CONSTITUTION, "roadmap.md": "# Roadmap (draft)\n\n- W1: the probe.\n",
-              "start-pack.md": START_PACK, "baseline/BASELINE-MANIFEST.md": MANIFEST}
+    # Under wave approvals the DLG-001 draft names no wave: each start approval names its own.
+    no_wave = DRAFTS["agent-delegation.yaml"].replace("waves_named: [W1, W2]", "waves_named: []")
+    drafts = {**DRAFTS, "agent-delegation.yaml": no_wave, "constitution.md": CONSTITUTION,
+              "roadmap.md": "# Roadmap (draft)\n\n- W1: the probe.\n", "start-pack.md": START_PACK,
+              "baseline/BASELINE-MANIFEST.md": MANIFEST}
     said = intake(home, write_intent(tmp_path), flow.config, flow.store, runner=None)
     intake_id = said.split(":")[0]
     writes = tmp_path / "claude-writes"
@@ -127,9 +130,9 @@ def test_t169_the_first_wave_s_start_does_every_step_and_records_the_owner_s_wor
     g0 = (home / "governance" / "approvals" / "project" / "G0.yaml").read_text()
     assert "approver_github: \"test-owner\"" in g0 and "governance/baseline/BASELINE-MANIFEST.md" in g0 and WORDS in g0
     assert "approver_github: \"test-owner\"" in (home / "governance" / "approvals" / "project" / "G1.yaml").read_text()
-    # 3. The constitution is adopted; 4. DLG-001 names W1: the intake's draft already did.
+    # 3. The constitution is adopted; 4. DLG-001 names W1, and only W1: W2 waits for its own start approval.
     assert json.loads((home / ".sdd" / "state" / "C-0.json").read_text())["closed"] is True
-    assert "waves_named: [W1, W2]" in (home / RECORD).read_text() and "DLG-001 already names W1" in said
+    assert 'waves_named: ["W1"]' in (home / RECORD).read_text() and "DLG-001 now names W1" in said
     # 5. One commit as the owner, asked about before the push; 6. pushed, synced, and the wave made.
     assert "Push base to origin, then send the new base and sdd/W1 to the cloud? [y/N] " in confirm.asked[0]
     assert git(home, "log", "-1", "--format=%s", BASE_BRANCH) == "Start W1 (wave approve-start)"
@@ -184,9 +187,7 @@ def test_t169_a_later_wave_waits_for_the_one_before_it_to_land_then_only_names_i
         approve_start(home, "W2", "Start W2.", flow.config, flow.store, DRIVER, answering(True), environ=terminal(flow))
 
     record_wave_approval(flow.store, "W1", "end", {"at": "2026-12-19T09:00:00+00:00", "by": "test-owner", "words": "Land W1."})
-    (home / RECORD).write_text((home / RECORD).read_text().replace("waves_named: [W1, W2]", "waves_named: [W1]"))
-    git(home, "commit", "-q", "-am", "DLG-001 names W1 only, for this test")
-    git(home, "push", "-q", REMOTE, BASE_BRANCH)
+    assert 'waves_named: ["W1"]' in (home / RECORD).read_text()   # W1's start named W1 only
     before = (home / "features.yml").read_text()
     approve_start(home, "W2", "Start W2.", flow.config, flow.store, DRIVER, answering(True), environ=terminal(flow))
 
