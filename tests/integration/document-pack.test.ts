@@ -435,7 +435,9 @@ describe("TS-31 safety and the writing audit (FR-030; SYN-SAF-01, SYN-SAF-06, SY
   // F-033, merged with the base after F-020, appends its notes pages and workbooks last. F-024 never makes either; the S&E
   // master spreadsheet and the earlier export workbook hold simulation-domain work emails by design (F-033 data-model.md,
   // `se-contacts` "Work email"), and F-033's own tests check them (migration-pack-safety). So they are left out too.
-  const F033_KINDS = ["notes-page", "workbook"];
+  // F-039 adds its Dynamics 365 contacts, which hold simulation-domain work emails by design (data-model.md section 3.1,
+  // `emailaddress1`); F-039's own tests check them (f039-seed-items). So its kinds are left out the same way.
+  const F033_KINDS = ["notes-page", "workbook", "dynamics-account", "dynamics-contact", "power-app-call", "portal-submission"];
   const newItems = () => (JSON.parse(readFileSync(PATHS.pack, "utf8")) as { items: Array<{ itemId: string; kind: string }>; syntheticPersons: never[] })
     .items.slice(EARLIER_ITEM_COUNT)
     .filter((item) => !(PUBLIC_SOURCE_KINDS as readonly string[]).includes(item.kind) && item.kind !== "capture-item" && !F033_KINDS.includes(item.kind) && !isBriefingItem(item.itemId));

@@ -38,6 +38,10 @@ import { getInteractionDoor, getTimelineDoor, getTimelineFilterChoicesDoor } fro
 import { getInteractionSourceDoor, listSourceDocumentsDoor } from "./api/interaction-source-doors";
 import { listInteractionTypesDoor } from "./api/interaction-type-doors";
 import { roleLensRouteOf, serveRoleLensDoor } from "./api/role-lens-doors";
+import { f039RouteOf } from "./api/f039-doors";
+import { callerApplicationOf } from "./auth/caller-application";
+import { serveAppAction, type AppActionServices } from "./app-actions/app-action-door";
+import { serveDynamicsDoor, type DynamicsServices } from "./dynamics/dynamics-doors";
 import { listRemovedInteractionsDoor } from "./api/interaction-removed-door";
 import {
   confirmInteractionDoor, createInteractionDoor, refuseHardDeleteDoor, removeInteractionDoor, restoreInteractionDoor, updateInteractionDoor,
@@ -120,6 +124,9 @@ import { knowledgeRouteOf } from "./knowledge/routes";
 import { migrationRouteOf } from "./migration/routes";
 import { onenoteRouteOf } from "./onenote/routes";
 
+/** F-039: the path in front of a Power App action's id. */
+const APP_ACTIONS_BASE = "/api/v1/app-actions/";
+
 /** The area door a method and path name, or undefined when they name none. */
 function areaRouteOf(method: string | undefined, path: string): AreaRoute | undefined {
   return migrationRouteOf(method, path) ?? onenoteRouteOf(method, path) ?? knowledgeRouteOf(method, path) ?? listExportRouteOf(method, path);
@@ -177,6 +184,16 @@ export interface BackendOptions {
   securityEvents?: SecurityEventOutbox;
   /** F-041: what the SaaS routes need. Without it they answer 503 and nothing leaves the hub (fail closed). */
   saas?: SaasBackendServices;
+  /** F-039: CON-19 and the signed-in user's Dynamics 365 token. Without them the Dynamics routes answer 503 (fail closed). */
+  dynamics?: DynamicsServices;
+  /**
+   * F-039 (CR-F039-03): the client ids of the Power Apps allowed to call the app actions. Given (even empty), the caller
+   * rule is on: the web client reaches every route but the app actions, a listed Power App reaches only the app actions,
+   * and any other client reaches nothing. Left out, the rule is off; the started system always gives it.
+   */
+  powerAppClientIds?: readonly string[];
+  /** F-039: CON-20, the door behind `/api/v1/app-actions/{actionId}`. Without it that door answers 503 (fail closed). */
+  appActions?: AppActionServices;
   /** F-027: CON-10 and the viewer's reporting token. Without them the dashboard routes answer 503 (fail closed). */
   reports?: ReportsServices;
   /**
@@ -340,6 +357,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "admin-read" | "admin-query" | "admin-write"
   | "role-lens-read"
   | "reference-read" | "reference-query"
+  | "f039-read"
   | "briefing-read" | "briefing-query" | "briefing-write";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
@@ -359,6 +377,8 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   if (viewRoute) return method === "GET" ? "personal-view-read" : method === "DELETE" ? "personal-view-delete" : "personal-view-write";
   // F-015's role lens doors: three GETs, each with a query and no body.
   if (roleLensRouteOf(method, path)) return "role-lens-read";
+  // F-039's five doors (Dynamics 365 reads and the Power App action): GET with a query and no body; 501 until T036 and T048.
+  if (f039RouteOf(method, path)) return "f039-read";
   // F-018's capture doors, split by what the door takes: a body, a query, or neither.
   const captureRoute = captureRouteOf(method, path);
   if (captureRoute) return captureRoute.bodyLimit !== undefined ? "capture-write" : captureRoute.takesQuery ? "capture-query" : "capture-read";
@@ -462,7 +482,8 @@ const MAX_UPLOAD_BODY_CHARACTERS = 5_600_000;
 /** The routes that take a query string (each checks its own parameters' limits); on any other a query is refused. */
 const QUERY_ROUTES: readonly ApiRoute[] = [
   "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "issue-read", "position-read", "accountability-read", "saas-changes",
-  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read", "data-quality-query", "admin-query", "role-lens-read", "reference-read", "briefing-query",
+  "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read", "data-quality-query", "admin-query", "role-lens-read", "reference-read",
+  "f039-read", "briefing-query",
 ];
 /** A saved view holds up to 20 filters of up to 200 characters each. */
 const MAX_PERSONAL_VIEW_BODY_CHARACTERS = 8_000;
@@ -635,6 +656,16 @@ export function createBackendServer(options: BackendOptions): Server {
         await logRefusalBeforeQuestion(access, requestId);
       }
       return refuse(response, problemOfRefusal(outcome), outcome.reason, requestId);
+    }
+    // F-039 (CR-F039-03): which client application the token was issued to decides which routes it may use. One check,
+    // for every route, so a route added later is covered without being named here.
+    if (options.powerAppClientIds !== undefined) {
+      const wanted = apiRoute === "f039-read" && f039RouteOf(request.method, url.pathname)?.operation === "callAppAction" ? "power-app" : "web-app";
+      const caller = callerApplicationOf(outcome.claims.azp, { webClientId: profile.identity.webClientId, powerAppClientIds: options.powerAppClientIds });
+      if (caller !== wanted) {
+        if (access) await logRefusal(access, { objectId: outcome.claims.oid, requestId, action: "read", receipt: "role" });
+        return refuse(response, "not_allowed", "caller_not_allowed_on_route", requestId);
+      }
     }
     if (relayRoute !== undefined) return serveRelay(request, response, relayRoute, outcome, requestId);
     if (apiRoute === undefined) {
@@ -831,6 +862,32 @@ export function createBackendServer(options: BackendOptions): Server {
       if (served.kind === "ok") return sendJson(response, served.body, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
+    // F-039's doors: the four Dynamics 365 reads (T036). The Power App action answers 501 until T048 builds it.
+    if (apiRoute === "f039-read") {
+      const route = f039RouteOf(request.method, url.pathname)!;
+      if (route.operation === "callAppAction") {
+        // CON-20: without the door or the access services nothing is read, so the answer is 503 (fail closed).
+        if (options.appActions === undefined || access === undefined) return refuse(response, "unavailable", "connector_disabled", requestId);
+        const registerServices: RegisterDoorServices = {
+          access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies, whoCanSee,
+          groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+        };
+        const served = await serveAppAction(options.appActions, registerServices, {
+          claims: outcome.claims, requestId, actionId: url.pathname.slice(APP_ACTIONS_BASE.length), query: url.searchParams,
+        });
+        if (served.kind === "reply") return sendJson(response, served.body, requestId);
+        if (served.kind === "refused") return refuse(response, served.problem, served.reason, requestId, undefined, served.field);
+        // The web app's own refusal, with its own body. A role refusal also gets this hub's one log line.
+        const { kind, retryAfterSeconds, field } = served.problem;
+        if (kind === "not_allowed") authLog.write({ eventType: "request.refused", outcome: "refused", reason: "role_refused", requestId, mode: profile.mode });
+        return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+      }
+      const served = await serveDynamicsDoor(options.dynamics, {
+        claims: outcome.claims, requestId, operation: route.operation, path: url.pathname, query: url.searchParams,
+      });
+      if (served.kind === "reply") return sendJson(response, served.body, requestId);
+      return refuse(response, served.problem, served.reason, requestId, served.retryAfterSeconds, served.field);
     }
     // F-015's role lens doors. A door its task has not built yet answers 501.
     if (apiRoute === "role-lens-read") {

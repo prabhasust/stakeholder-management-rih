@@ -41,7 +41,7 @@ describe("TS-03 the access probe runs every risk read door (FR-019)", () => {
   it("nfr_rf_01 no risk read door gives a hidden risk's id or title to any test user", async () => {
     const base = JSON.parse(readFileSync(await system.writeRecordDoorPlan(), "utf8")) as RecordDoorPlan;
     const users: RecordDoorPlan["users"] = [];
-    for (const [user, targets] of hiddenTargets()) users.push({ user, token: await system.tokenFor(user), targets });
+    for (const [user, targets] of hiddenTargets()) users.push({ user, token: await system.tokenFor(user), powerAppToken: await system.powerAppTokenFor(user), targets });
     expect(users.length).toBeGreaterThan(2);
     // F-016's two doors by interaction id are asked only about an interaction, and a run that never asks a door fails
     // closed, so one user's hidden interaction from the system's own plan is asked as well.
@@ -66,5 +66,6 @@ describe("TS-03 the access probe runs every risk read door (FR-019)", () => {
     expect(report.attempts.filter((attempt) => attempt.result !== "refused")).toEqual([]);
     expect(report.result).toBe("pass");
     expect(code).toBe(0);
-  }, 600_000);
+  // Why 1,200 s: F-039 added doors, so the probe asks more questions; alone it takes about 540 s, too close to the old 600 s limit under load.
+  }, 1_200_000);
 });

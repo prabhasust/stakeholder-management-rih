@@ -811,6 +811,135 @@ With Q15's option B, phase 6 adds no service and no region. Option A, reading Gi
 | D18 | How the base reaches the cloud after a merge | (a) the job reads GitHub; (b) `sdd-cloud land` on the laptop | **(b), PROPOSAL, pending Q15:** the push is already the owner's act, and no service outside Australia is added |
 | D19 | What runs automatic starts and retries | (a) new kinds of the coordinator job; (b) a new job; (c) the dispatcher itself | **(a):** the coordinator already rebuilds repositories and queues runs (delegated mode); the dispatcher stays a 1 vCPU pass of seconds |
 
+## 20. Phase 7: input files in many formats, two approvals per wave, design inputs for screens (for G3)
+
+**Approved (G3).** The owner approved phase 7's spec on 19 Dec 2026 (G2): "Approve with proposals". That approval also answers Q22 to Q28 with their proposals. The owner approved this plan the same day (G3): "Approve the plan".
+
+- **The requirements** are spec SC-15 to SC-19, US-14 and FR-78 to FR-98. The detail is in `phase7-waves-and-rich-inputs.md`.
+- **The decisions:** D20 to D27 stand as proposed. ADR-SDDC-18 (D20) and ADR-SDDC-19 (D23) are written with their packages, P12 and P17.
+- **D27 changes an earlier answer of the owner's,** and is approved with the plan: when wave approvals are on, the laptop pictures check runs in `wave land` instead of at each pr gate (Q13 in `spec.md` notes it).
+- **Part B's code is built switched off.** It refuses to run until the owner's rule changes (P11) are in the base.
+- **The tasks** are T145 to T174 in `tasks.md`, for the owner's G4. Nothing is built.
+
+### 20.1 The flow
+
+```mermaid
+sequenceDiagram
+  participant O as Owner (laptop)
+  participant B as Bucket
+  participant C as Coordinator job
+  participant S as Step jobs
+  participant G as GitHub
+  O->>B: sdd-cloud intake folder (FR-78 to FR-81: converted, scanned, sent)
+  S->>B: drafts: baseline, constitution, roadmap, features.yml, design reference, start pack (FR-82, FR-86, FR-96)
+  O->>G: wave approve-start W1 (act 1): drafts into place, G0, constitution adopted, wave named, commit, push
+  O->>B: sync-base; sdd/W1 made from the base (FR-83)
+  C->>B: start W1's ready features from sdd/W1
+  S->>B: stages; each starts by merging sdd/W1's newest commit (D26)
+  C->>B: every gate decided by rule, pr included (FR-87); a reject queues a revise round
+  C->>B: pr approved: merge into sdd/W1, seed records, mark merged (FR-88)
+  C->>G: push sdd/W1 and sdd/F-NNN (FR-89)
+  C->>B: R-F-NNN, then R-W1 once every feature is closed or held (FR-90)
+  C->>G: the wave's pull request, sdd/W1 into the base, with the end pack (FR-93)
+  O->>G: wave land W1 (act 2): pictures check, merge, push; sync-base
+  C->>B: W2's start pack (FR-94)
+```
+
+### 20.2 Work packages, in build order
+
+Each is built tests first, with the stub Claude and the folder store the suite already uses, before any real run.
+
+| # | Package | Requirements | What it adds | Where | Depends on |
+|---|---|---|---|---|---|
+| P11 | **The owner's rule changes, as proposals** | FR-84; detail section 5 | The exact text of each change, for the owner to apply:<br>- constitution Article 2.1, as an amendment with its version row;<br>- AGENTS.md's G5 rule;<br>- DLG-001's new version: `wave_approvals: true`, the gates and acts it now delegates, and an expiry date the owner sets;<br>- the authority matrix;<br>- A1 rule 8;<br>- the context manifest (design inputs).<br>Runbook steps for the GitHub App (D23) and the branch rules on the base and `main`. | `docs/proposals/`, `docs/runbook.md` | none |
+| P12 | **An intake folder: conversion and checks** | FR-78 to FR-81 | **The walk:** every file, typed by its first bytes as well as its name, so a renamed file cannot slip through.<br>**Refusals:** by type, by size (25 MB a file, 200 MB in all), macro-enabled, password-protected or archive. Each comes with its reason, and nothing is sent.<br>**Hidden content:** read from the Office file's own XML with the standard library. This lists:<br>- hidden sheets, rows and columns;<br>- hidden slides and speaker notes;<br>- comments, tracked changes and hidden text.<br>The uncompressed size is checked before reading.<br>**Conversion:** by the converter (D20), run on the laptop only (D21), as a pinned `uv run --with` subprocess, so the CLI's own dependencies do not grow.<br>**What is sent:** each original with its text, plus an index of file, kind, hash, size and hidden items. The cover file `intent.md` holds the attestation (Q16: A). | new `sdd_cloud/intake_files.py`; `intake.py`; `cli.py` | none |
+| P13 | **Drafts from many files, and the design reference** | FR-82, FR-86, FR-95, FR-96 | **The intake prompt reads the index and every text.** It cites the file and page, slide or sheet, and lists conflicts.<br>**It also drafts:**<br>- the constitution and `docs/roadmap.md`;<br>- `design/reference.md` with the theme's tokens;<br>- `design/screens.yaml`: each sample screen's ID and file, and each screen-building feature's screens (D22);<br>- the start pack for W1, which holds the G0 pack.<br>**The job checks** that every required draft exists, and that every screen and feature named in `screens.yaml` exists. | `prompts/intake.md`; `intake.py` | P12 |
+| P14 | **The wave branch and the switch** | FR-83, FR-84 | **The switch:** `coordination.wave_approvals`, off by default.<br>**The guard:** a check that the base's delegation record allows wave approvals and has not expired. Every part B action refuses without it.<br>**The wave's base:** the bucket keeps it as `waves/W<n>/` (bundle and state snapshot). The starter sends a wave's features with that base, not the repository's.<br>**`status`** shows each wave and its approvals. | `config.py`, `delegated.py`, `layout.py`, `starter.py`, `cloud_status.py` | P11 (to switch on) |
+| P15 | **The orchestrator's gates** | FR-87, FR-90 to FR-92 | **With the guard passing,** the cloud's gates gain `pr` and `replan` (R-W<n>).<br>**A pr approval also needs:**<br>- the gate suite passing on the feature's head (the coordinator queues it on the gate suite job);<br>- the design check passing (P18).<br>**A reject draft becomes a decision,** which queues the revise round, counted against G04's three failed attempts. The third failure holds the feature with its reason.<br>**The end pack collects** every `ASSUMPTION:` from the wave's specs and plans. | `delegated.py`, `coordinate.py`, `retries.py`, `gate_suite.py` | P14 |
+| P16 | **Merging into the wave branch, and seed data** | FR-88, FR-90 | **A new coordinator kind, `wave-merge`, after a pr approval:**<br>1. rebuilds the wave's base and the feature's head;<br>2. merges them with the merge step (FR-61);<br>3. writes seed records with `sdd seed-record --worktree`, as trains do;<br>4. runs `sdd mark-merged F-NNN` with `SDD_DEFER_REPLAN=1`;<br>5. uploads the new wave base and state snapshot.<br>**Keeping in step (D26):** before each stage, the step job merges the wave's newest base into the feature branch. A conflict queues a `resolve-merge` run with sdd-cloud's own prompt, within G04's limit.<br>**Replanning:** R-F-NNN starts as today. Once every feature of the wave is closed or held, R-W<n> is ready (DR2) and the starter runs it. | `coordinate.py`, `merge_step.py`, `job/entrypoint.py`, new `prompts/resolve-merge.md` | P15 |
+| P17 | **Interim pushes and the wave's pull request** | FR-89, FR-93 | **The credential:** a GitHub App (D23), whose key is held in Secret Manager. Only the coordinator job reads it. The job signs the app's short-lived token with the image's `openssl`, so no new library is added; P17 checks that `openssl` is in the image.<br>**A push guard in code** refuses any ref outside `sdd/`.<br>**When it pushes:** after each wave merge and each approved gate.<br>**The pull request:** when the wave is done, the coordinator opens it from `sdd/W<n>` into the base, with the end pack as its text.<br>**ADR-SDDC-19** records this. | new `sdd_cloud/github_push.py`; `coordinate.py`; Terraform | P16; P11 (the app and branch rules) |
+| P18 | **The design check** | FR-97, FR-98 | **Before a screen-building feature's pr gate,** a light step run with sdd-cloud's own `prompts/design-check.md` compares the feature's pictures with its sample screens, per screen, size and theme. The pictures come from the feature's own screenshot script.<br>**It writes `design-check.md`:** each difference, blocking or not, by named classes (missing element, wrong token, wrong order or layout, missing state). No pictures at all is a blocking difference.<br>**FR-97 needs no job code (D25):** the start approval commits the design reference into the base, and P11's context-manifest change lets the stages load it. | `actions.py`, `job/entrypoint.py`, new `prompts/design-check.md` | P13, P15 |
+| P19 | **The two approvals** | FR-85, FR-86, FR-93, FR-94 | **`sdd-cloud wave approve-start W<n> -m`**, `wave land W<n> -m` and `wave reject W<n> F-NNN -m`. Each refuses in an agent session (`agent_context.py`), as `land` does.<br>**approve-start, first wave:**<br>1. brings back `sdd/I-<id>` and moves the drafts into place;<br>2. approves G0 with the governed approval (runbook 9.2, step 4);<br>3. adopts the constitution with `sdd constitution --skip`;<br>4. names the wave in DLG-001's `waves_named`;<br>5. commits as the owner, shows the push and asks y/N;<br>6. pushes and runs `sync-base`, then makes `sdd/W<n>`.<br>**For a later wave,** approve-start only names the wave and records the approval.<br>**wave land:**<br>1. brings back the wave branch;<br>2. runs the laptop pictures check for each screen-building feature (D27);<br>3. shows the end pack's summary and asks y/N;<br>4. merges into the base, pushes and runs `sync-base`;<br>5. records the approval with the owner's words.<br>**reject** sends the named features to a revise round. | `cli.py`, new `sdd_cloud/waves.py`, `land.py` | P13 to P18 |
+| P20 | **The end-to-end acceptance** | SC-15 to SC-19 | **First, simulated:** the whole flow on the sample repository with the folder store and the stub Claude, as one test. Its intake folder holds one file of each accepted format, built by the test, and a `design/` folder. The two approvals are made by a stand-in for the owner, and the audit trail is checked for exactly two acts per wave.<br>**Then the owner's real run:** on the sample repository under its own prefix, with T134 folded in (Q28: B). Evidence goes in `docs/phase7-evidence.md`, including runbook section 4 (break a lease). | `tests/test_phase7_end_to_end.py`, `docs/phase7-evidence.md` | P11 to P19 |
+
+### 20.3 Driver changes (each needs the owner's own OK first)
+
+- **None expected:**
+  - `base_branch()` falls back to the checked-out branch, and this repository's `features.yml` sets none. A wave's job therefore checks out `sdd/W<n>` and merges into it.
+  - `sdd constitution --skip` records a constitution that is already in place (FR-86).
+  - `sdd mark-merged` defers replanning under `SDD_DEFER_REPLAN=1` (DR1).
+  - DR2 already defers R-W<n>.
+- **DR3, only if a repository sets `defaults.base_branch`:** `base_branch()` would read the wave branch from the environment first. It would be raised then.
+- **Checked by P16's tests:** `mark_merged` calls `refuse_if_cloud`, so the job must run it as the cloud's own act on a feature it holds.
+
+### 20.4 Terraform
+
+- **New:** a Secret Manager secret for the GitHub App's key, readable by the coordinator job's service account only.
+- **No new job:**
+  - `wave-merge` is a coordinator kind;
+  - `design-check` and `resolve-merge` run on the light step job.
+- **Kept longer:** `waves/` objects stay until the wave lands, then follow `run_retention_days`.
+
+### 20.5 Security and access
+
+| Threat | Control |
+|---|---|
+| Hidden instructions in an Office file (prompt injection) | **Hidden content** is listed and marked before sending (P12).<br>**The prompt** reads every file as data (A4).<br>**The writes:** the job writes only drafts, enforced by the commit guard.<br>**The review:** the owner reads the start pack before anything is used. |
+| A file that floods the laptop (a zip bomb, a huge sheet) | **Before reading:** size limits on each file and on the uncompressed size.<br>**Refused outright:** archives, macro-enabled files and password-protected files. |
+| A secret or real data in a picture or a scanned page | gitleaks cannot read pictures. The attestation covers every file (Q16: A); the pack says which pages had no text. |
+| The push credential leaks | **Scope:** a GitHub App on one repository, with only contents and pull requests rights; its tokens last an hour.<br>**Storage:** its key is in Secret Manager, read by one service account.<br>**Limits:** the push guard in code, and branch rules on the base and `main`. |
+| The orchestrator approves weak work | **Fixed rules in code,** never the model.<br>**Checks:** the independent review, the gate suite and the design check.<br>**Containment:** the base is untouched until the owner's end approval. |
+| The cloud records a human act | **The commands:** approve-start and wave land refuse in an agent session.<br>**SC-12's tests, extended:** the coordinator never writes to the base, never pushes the base or `main` (the push guard's test), and never records either approval. |
+
+### 20.6 Residency
+
+- **Conversion runs on the laptop,** with no outside service. The files are stored in the bucket in Australia, and Claude reads them as it reads everything today (Q5).
+- **The cloud now pushes to GitHub,** which is hosted outside Australia. The repository already lives there, and the laptop pushes to it today, so this adds a route for the same code, not a new place it is stored. ADR-SDDC-19 records it.
+- **The cloud still never reads GitHub (D24),** so D18 stands.
+
+### 20.7 Cost drivers (reasoned; no prices)
+
+- **More Claude usage:**
+  - an intake reads more text;
+  - one design check per screen-building feature per pr attempt;
+  - revise rounds after rejects, within G04;
+  - `resolve-merge` runs.
+- **Gate suites:** one per pr approval, as today, now queued by the coordinator.
+- **Slots stay busier:** no feature waits for a person between the two approvals.
+
+### 20.8 Rollout
+
+1. **The owner applies P11's proposals,** creates the GitHub App and sets the branch rules.
+2. **Build and merge P12 to P19 with `wave_approvals: false`.** P12 and P13 also serve phase 6's single-file intake, so nothing else changes for this repository.
+3. **The owner rebuilds the image and applies the Terraform,** and stores the app's key (runbook sections 2 and 3).
+4. **P20's simulated test, then the owner's real run** on the sample repository.
+5. **The owner turns `wave_approvals` on** for this repository's next wave, if wanted.
+
+### 20.9 Risks
+
+| Risk | Effect | Mitigation |
+|---|---|---|
+| The rule changes are not applied | Part B cannot run | Parts A and C still work; part B refuses with the reason |
+| One pull request for a whole wave is large | A long end review | **The end pack reads feature by feature,** each with its "How to read this change" note.<br>**The owner can reject named features only.** |
+| The converter misses content, such as text inside pictures or diagrams | A gap in the drafts | **The pack shows** what each file gave (pages, slides, sheets) and which pages had no text.<br>**The owner sees it** at the start approval. |
+| The intake's constitution differs in form from Spec Kit's | A constitution unlike other repositories' | **The prompt uses the repository's constitution template** if there is one.<br>**The owner reads it** at the start approval. |
+| Merge conflicts between a wave's features | Repeated revise rounds | `resolve-merge` within G04; the third failure holds the feature (FR-92). |
+| The design check is a judgment | Disagreements on what blocks | Only named classes block; the rest are recorded, and the owner sees them all at the end. |
+| DLG-001 expires on 31 Dec 2026 | Part B stops | The new version (P11) carries an expiry the owner sets. |
+
+### 20.10 Decisions (ADR style)
+
+| ID | Decision | Options considered | Chosen and why |
+|---|---|---|---|
+| D20 | The document converter | (a) one library for PDF, Word, PowerPoint, Excel and HTML (Microsoft's MarkItDown, MIT licence), plus a standard-library reader for hidden content; (b) one library per format; (c) LibreOffice | **(a), PROPOSAL** (ADR-SDDC-18, with its version pinned): one dependency, run only by intake. Its coverage is Inferred, and the ADR checks it on a synthetic file of each format. |
+| D21 | Where conversion runs | (a) the laptop, before sending; (b) the cloud job | **(a):** the secret scan must see the text before anything leaves (FR-66, FR-80). |
+| D22 | Where each feature's screens are listed | (a) a new field in `features.yml`; (b) `design/screens.yaml` | **(b):** `features.yml` and the driver's `validate` stay as they are. |
+| D23 | The cloud's push credential | (a) a GitHub App on one repository; (b) a machine user's token; (c) the owner's own token; (d) a deploy key | **(a), PROPOSAL** (ADR-SDDC-19): it acts as itself, never as the owner (DLG-001: "never as the product owner"); its tokens last an hour; and it can open the pull request, which a deploy key cannot. |
+| D24 | Where a wave's branch lives | (a) the bucket, with GitHub copies for the owner to follow; (b) GitHub, read by the jobs | **(a):** the jobs keep working from the bucket as today, a GitHub outage does not stop a wave, and D18 stands. |
+| D25 | How stages get the design inputs | (a) in the base under `design/`, named by the constitution and the context manifest; (b) the job adds them to each stage's prompt | **(a):** no change to the protected prompts or workflows, and the same path on the laptop and in the cloud. |
+| D26 | How running features keep up with the wave | (a) each stage starts by merging the wave's newest base; (b) a separate refresh run after each wave merge | **(a):** no extra runs, and each gate sees the newest wave. |
+| D27 | The laptop pictures check (Q13: "At each pr gate") | (a) at each feature's pr gate, as today; (b) at the wave's end, in `wave land` | **(b), PROPOSAL; it changes Q13's answer:** no person acts at a feature's pr gate any more. The check still runs on the laptop before anything reaches the base. |
+
 ## Sources used
 
 The repository files and web pages are listed in `spec.md` ("Sources used"). Additionally read for

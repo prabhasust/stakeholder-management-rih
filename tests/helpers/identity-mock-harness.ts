@@ -22,6 +22,12 @@ export const MESSAGING_CLIENT_ID = "srih-sim-messaging";
 export const MESSAGING_CREDENTIAL_NAME = "con-22-client-credential";
 export const MESSAGING_CREDENTIAL_VALUE = "test-only-messaging-credential-value";
 export const MESSAGING_AUDIENCES = ["https://servicebus.azure.net", "https://logic.azure.com"] as const;
+// F-039. ASSUMPTION: the portal audience is a synthetic address; the plan names none (implementation-notes.md).
+export const POWER_APP_CLIENT_ID = "srih-sim-power-app";
+export const PORTAL_READER_CLIENT_ID = "srih-sim-portal-reader";
+export const PORTAL_READER_CREDENTIAL_NAME = "con-21-client-credential";
+export const PORTAL_READER_CREDENTIAL_VALUE = "test-only-portal-reader-credential-value";
+export const PORTAL_AUDIENCE = "https://portal.srih-sim.example";
 export const REDIRECT_URI ="https://127.0.0.1:5173/";
 export const POST_LOGOUT_URI = "https://127.0.0.1:5173/signed-out";
 export const SESSION_TIMEOUT_MINUTES = 30;
@@ -59,6 +65,10 @@ export async function startIdentityMockForTest(
     changeRecordsPath?: string; changeRecordsChecks?: { seedsFolder?: string; logPath?: string };
     /** F-040: gives the mock CON-22's client; its credential is the one below. */
     messagingClient?: boolean;
+    /** F-039: gives the mock the Power App client (`clientApp: "power-app"` test tokens). */
+    powerAppClient?: boolean;
+    /** F-039: gives the mock CON-21's client; its credential is the one above. */
+    portalReaderClient?: boolean;
   } = {},
 ): Promise<IdentityMockHarness> {
   const { certificatePath, keyPath } = createLocalCertificate();
@@ -85,9 +95,14 @@ export async function startIdentityMockForTest(
     secrets: new LocalVaultStandIn({
       [CONNECTOR_CREDENTIAL_NAME]: CONNECTOR_CREDENTIAL_VALUE,
       [MESSAGING_CREDENTIAL_NAME]: MESSAGING_CREDENTIAL_VALUE,
+      [PORTAL_READER_CREDENTIAL_NAME]: PORTAL_READER_CREDENTIAL_VALUE,
     }),
     messagingClient: overrides.messagingClient
       ? { clientId: MESSAGING_CLIENT_ID, credentialName: MESSAGING_CREDENTIAL_NAME, audiences: [...MESSAGING_AUDIENCES] }
+      : undefined,
+    powerAppClientId: overrides.powerAppClient ? POWER_APP_CLIENT_ID : undefined,
+    portalReaderClient: overrides.portalReaderClient
+      ? { clientId: PORTAL_READER_CLIENT_ID, credentialName: PORTAL_READER_CREDENTIAL_NAME, audiences: [PORTAL_AUDIENCE] }
       : undefined,
     slowDelayMilliseconds: overrides.slowDelayMilliseconds,
     throttleRetryAfterSeconds: overrides.throttleRetryAfterSeconds,

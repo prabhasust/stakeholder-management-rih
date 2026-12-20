@@ -174,6 +174,12 @@ describe("t_seed_07 nothing else changes", () => {
   // Pr feedback 6, re-recorded once after the last regeneration of the round: sys-006 and sys-016 and sys-026 changed by F-042
   // (the own-G commitment is now due 2027-03-31; sys-006 also holds F-031's PACK-DQ rows), sys-008 changed by F-042 (its report rows follow
   // sys-006), sys-001 and sys-001-changes changed by F-042 (generation and review ids). sys-025 is F-042's, unchanged this round.
+  // F-039 (pack 2.34.0), merged with the base that holds F-031 and F-042 (pr-feedback-3, point 6), re-records the fixture once, after
+  // its last regeneration. Five files differ from the base's copy: sys-001 and sys-001-changes (changed by F-039: the generation and
+  // review ids GEN-037 and GEN-009-R27, after the renumber) and F-039's own seeds sys-015, sys-019 and sys-024 (the viewers of its
+  // items, PACK_VIEWERS in f039-items.ts). sys-006 and sys-008 already match the base's copy, which holds F-031's and F-042's rows. The
+  // volume V-UNVERIFIED-AT-T is 17 (F-031: 14 unverified external people and organisations). The other 19 of the 24 seed files are the
+  // base's, unchanged. The five hashes were copied from this test's own diff after the last `npm run generate`.
   // Merge of the base that holds F-031 into F-030 (pack 2.35.0, GEN-036, GEN-009-R26), pr feedback 10 ruling 3: re-recorded only what the
   // merge changed. F-030 changed sys-006 and sys-008 (its briefing rows) and sys-001 and sys-001-changes (generation and review ids);
   // F-031 changed sys-009 (its assistant question set) and V-UNVERIFIED-AT-T 17 to 19 (its unverified counts), and also sys-006 and
@@ -187,6 +193,10 @@ describe("t_seed_07 nothing else changes", () => {
   // own-G commitment), sys-008 changed by F-030 (its report rows follow sys-006), sys-016 and sys-026 changed by F-030 (the warehouse and
   // reporting seeds F-042 builds now carry F-030's briefing commitments and risks), sys-001 and sys-001-changes changed by F-030
   // (generation and review ids GEN-037 and GEN-009-R27). Every other fingerprint and volume is unchanged.
+  // Merge of the base that holds F-039 into F-030 (pack 2.35.0; F-039 took 2.34.0): seeds-before.json was combined key by key, each
+  // fingerprint from the side that changed it: F-039's for sys-015, sys-019 and sys-024 (its own seeds), F-030's for sys-006, sys-008,
+  // sys-009, sys-016, sys-021, sys-026 and V-UNVERIFIED-AT-T. sys-001 and sys-001-changes are equal on both sides. No seed changed on
+  // both sides; every fingerprint is re-checked after the regeneration. The seed files are the same 24 on both sides.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

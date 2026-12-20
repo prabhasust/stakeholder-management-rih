@@ -56,7 +56,8 @@ describe("F-004 local start", () => {
     const { elapsedSeconds } = await start();
     for (const part of ["mock-control", "identity-mock", "backend"]) expect(written.some((line) => readyLine(part).test(line)), part).toBe(true);
     expect(elapsedSeconds).toBeLessThan(5 * 60);
-  });
+  // Why 120 s: each test starts the whole system, about 6 s with F-039's three mocks, over the 5 s default (pr-feedback-3, point 4).
+  }, 120_000);
 
   it("writes the time taken next to the operating system, processor count and memory of the machine", async () => {
     await start();
@@ -64,7 +65,7 @@ describe("F-004 local start", () => {
     expect(line).toMatch(/ready-in-seconds=\d+(\.\d+)? os=\S+ \S+ cpus=\d+ memory-gb=\d+/);
     // Echoed to stderr so the measured time is in the test output for the implementation notes (T056).
     process.stderr.write(`${line}\n`);
-  });
+  }, 120_000);
 
   it("a fixture hub user can be issued a token and the backend accepts it, with every connection on this computer", async () => {
     const { connections } = await start();
@@ -78,7 +79,7 @@ describe("F-004 local start", () => {
     expect(reply.status).toBe(200);
     expect(reply.json().userPrincipalName).toBe("test.user01@evo-sim.example");
     for (const host of connections) expect(["127.0.0.1", "localhost", "::1"]).toContain(host);
-  });
+  }, 120_000);
 
   it("the identity mock does not report ready when its seed is invalid, and says why in plain words", async () => {
     const badSeed = join(mkdtempSync(join(tmpdir(), "srih-bad-seed-")), "sys-001.json");
@@ -126,7 +127,7 @@ describe("F-004 local start", () => {
     expect((await listRuns()).status).toBe(503);
     expect((await control("POST", "reset")).status).toBe(204);
     expect((await listRuns()).status).toBe(200);
-  });
+  }, 120_000);
 
   it("only files under tests/ set the harness variable", () => {
     const sources: string[] = [];
@@ -189,7 +190,7 @@ describe("F-009 default local start on the generated seed", () => {
     expect(issued.status).toBe(201);
     const reply = await sendRequest(suite.certificate, `${suite.addresses.backend}/api/me`, { headers: bearer(issued.json()["accessToken"]) });
     expect(reply.status).toBe(200);
-  });
+  }, 120_000);
 });
 
 // F-012 T047 (FR-016, SIM-MCK-13, SIM-MCK-14, SIM-CON-10, SC-006, TS-32): the flows mock starts with the
@@ -222,5 +223,5 @@ describe("F-012 local start with the flows mock", () => {
       await system?.stop();
       globalThis.fetch = realFetch;
     }
-  });
+  }, 120_000);
 });

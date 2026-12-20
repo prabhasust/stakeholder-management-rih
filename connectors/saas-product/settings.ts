@@ -1,10 +1,10 @@
 // CON-23's settings (data-model §7). No value belongs to a client. The simulated values are test-only values (Q7):
 // the real ones come with a named product. What the catalogue approves is read from the catalogue each time.
-import { readFileSync } from "node:fs";
-import { parse } from "yaml";
+import { CATALOGUE_PATH, readCatalogueEntry } from "../shared/catalogue-entry";
 import type { ConnectorEnvironment, ConnectorMode } from "../shared/types";
 
-export const CATALOGUE_PATH = "governance/semantics/integration-catalogue.yaml";
+// Re-exported: F-041 code and tests import the path from here (CR-F039-01).
+export { CATALOGUE_PATH };
 const SAAS_SYSTEM_ID = "SYS-017";
 
 export interface SaasSettings {
@@ -95,24 +95,12 @@ export function hasRequiredSettings(settings: SaasSettings): boolean {
     Number.isInteger(settings[name]) && settings[name] >= (name === "retryLimit" ? 0 : 1));
 }
 
-interface CatalogueSystem {
-  id: string;
-  data_classes?: string[];
-  residency?: string;
-}
-
-function saasEntry(cataloguePath: string): CatalogueSystem | undefined {
-  const catalogue = parse(readFileSync(cataloguePath, "utf8")) as Record<string, unknown>;
-  const systems = Object.values(catalogue).filter(Array.isArray).flat() as CatalogueSystem[];
-  return systems.find((system) => system.id === SAAS_SYSTEM_ID);
-}
-
 /** The data classes the catalogue approves for the SaaS product. No entry means none. */
 export function catalogueDataClasses(cataloguePath: string = CATALOGUE_PATH): string[] {
-  return saasEntry(cataloguePath)?.data_classes ?? [];
+  return readCatalogueEntry(SAAS_SYSTEM_ID, cataloguePath).dataClasses;
 }
 
 /** The catalogue's recorded residency, which is what sandbox and live modes go by. */
 export function catalogueResidency(cataloguePath: string = CATALOGUE_PATH): string | undefined {
-  return saasEntry(cataloguePath)?.residency;
+  return readCatalogueEntry(SAAS_SYSTEM_ID, cataloguePath).residency;
 }

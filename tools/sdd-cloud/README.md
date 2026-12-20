@@ -4,11 +4,13 @@ sdd-cloud runs the SDD driver's feature stages (`tools/sdd.py`) as Cloud Run job
 
 From phase 6 on, it also takes one intent file to pull requests. The cloud drafts the baseline, starts the constitution, replanning and the features DLG-001 names, and retries within limits. Five acts stay with people: G0, the constitution gate, naming features in DLG-001, the pr review and merge and push.
 
+From phase 7 on, with `coordination.wave_approvals` on, it takes an intake folder of many file kinds and design inputs, and runs each wave between two approvals of yours: its start and its end. Everything between them is the cloud's, under DLG-001.
+
 - **What it must do:** [`docs/spec.md`](docs/spec.md)
 - **How it is built:** [`docs/plan.md`](docs/plan.md), and the decisions in [`docs/adr/`](docs/adr/README.md)
 - **The build tasks and their evidence:** [`docs/tasks.md`](docs/tasks.md)
 - **Every setting in `sdd-cloud.yaml`:** [`docs/sdd-cloud-yaml.md`](docs/sdd-cloud-yaml.md)
-- **How to set up, run, repair and remove it:** [`docs/runbook.md`](docs/runbook.md). Section 9 is the phase 6 flow.
+- **How to set up, run, repair and remove it:** [`docs/runbook.md`](docs/runbook.md). Section 9 is the phase 6 flow; section 10 is phase 7's two approvals per wave.
 
 ## Running a command
 
@@ -42,6 +44,16 @@ Each command prints what it did, or why it refused and what to do instead; a ref
 | `land F-NNN` | After you approve the pr gate: merges the feature into the base, asks before it pushes, pushes, and sends the new base to the cloud. `land C-0` and `land R-F-NNN` do the same for the constitution and a replanning run. Only a person runs it. |
 
 The settings `auto_start` (automatic starts) and `retry` (bounded retries) are in [`docs/sdd-cloud-yaml.md`](docs/sdd-cloud-yaml.md).
+
+### Phase 7: two approvals per wave
+
+| Command | What it does |
+|---|---|
+| `intake <folder>` | Sends an intake folder: `intent.md` at its top, files of many kinds (text, pictures, PDF, Word, PowerPoint, Excel) and a `design/` subfolder of themes, mockups and sample screens. Each file is checked, converted and indexed on the laptop first. |
+| `wave approve-start W<n> -m "..."` | Your start approval. For the first wave it brings in the intake's drafts, records G0 and the constitution, names the wave in DLG-001, commits, asks before it pushes, and makes `sdd/W<n>`. A later wave waits for the one before it to land. Only a person runs it. |
+| `wave land W<n> -m "..."` | Your end approval, once the cloud has closed the wave. It brings back `sdd/W<n>`, runs the pictures check, shows the end pack and asks, then merges into the base, pushes and writes the next wave's start pack. It waits while a revise feature from a rejection is not merged. Only a person runs it. |
+| `wave reject W<n> F-NNN ... -m "..."` | The end approval's other answer. Each named feature gets a revise feature in the same wave, with your words as its description; the cloud builds it, and the wave stays open until it is merged. Asks before it pushes. Only a person runs it. |
+
 
 ### Watch the cloud
 
