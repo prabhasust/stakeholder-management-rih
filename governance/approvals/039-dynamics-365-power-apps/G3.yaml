@@ -1,0 +1,32 @@
+gate: G3
+feature: 039-dynamics-365-power-apps
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-20"
+conditions: []
+artifacts:
+  - path: specs/039-dynamics-365-power-apps/cost-model.md
+    sha256: "8d7f719e48bf79dcdde919175e70b94ec6e322f6f2018ad0f2a6d3837007f33e"
+  - path: specs/039-dynamics-365-power-apps/data-model.md
+    sha256: "5562520284043979df1cb7502e5af9bf5390979e8774621d9d4b100f0a89d4a1"
+  - path: specs/039-dynamics-365-power-apps/plan.md
+    sha256: "7442d7326b9d56344366f6a10dc3e7e57cd572945ddb77deb54466fffcae6d07"
+  - path: specs/039-dynamics-365-power-apps/quickstart.md
+    sha256: "a50bb539b0214ed0761f69a5ab9d3f77e24e7bcc56cb39b2d650a0d033037d65"
+  - path: specs/039-dynamics-365-power-apps/research.md
+    sha256: "92592e27e797f0bfa34c3adfb7a13c32f7788e1645205a74913bc6ab27104df0"
+  - path: specs/039-dynamics-365-power-apps/threat-model.md
+    sha256: "45a290cf3eff7824623d838c9f7f02309b1a6b612e1dece796c91eaa79e4691b"
+  - path: specs/039-dynamics-365-power-apps/contracts/connector-ports.md
+    sha256: "9a89a2547b7ea6de4bdba3c56592651c0f8854e128b47134f631e479b5deca56"
+  - path: specs/039-dynamics-365-power-apps/contracts/dynamics-365-webapi.openapi.yaml
+    sha256: "0820213dfdd136f4eb6d89f56d0f08a9aa311e66e705fb4855665e819c523c13"
+  - path: specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml
+    sha256: "10d7c502c24322b6ad23f50e49246bed6ca1a704210b8c0dde88c2cd81aa4eb7"
+  - path: specs/039-dynamics-365-power-apps/contracts/f039-seed.schema.json
+    sha256: "4a58788b58285cb20a717ca42aab17c98cc207a823f13c9fc9a637b1d7a14800"
+  - path: specs/039-dynamics-365-power-apps/contracts/power-pages-submissions.openapi.yaml
+    sha256: "63e1fec0d888c8c2f092c10f8531721d2dd2ce63efffb20136bb6325312c7b6d"
+notes: "Updated during implementation; re-approved at the code gate."

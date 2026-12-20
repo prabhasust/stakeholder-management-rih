@@ -62,7 +62,7 @@ describe("TS-03 the probe runs every F-033 read door (FR-005)", () => {
       { table: "issue", id: "00000000-0000-4000-8000-000000000b0b", phrases: [OTHER_OWNERS_NOTEBOOK], searchTerm: OTHER_OWNERS_NOTEBOOK, nameField: "title" },
     ];
     const users: RecordDoorPlan["users"] = [];
-    for (const user of retailUsers()) users.push({ user, token: await system.tokenFor(user), targets: hidden });
+    for (const user of retailUsers()) users.push({ user, token: await system.tokenFor(user), powerAppToken: await system.powerAppTokenFor(user), targets: hidden });
     expect(users.length).toBeGreaterThan(0);
     // A run that never asks the interaction doors fails closed, so one hidden interaction is asked of one user as well.
     const withInteraction = base.users.find((entry) => entry.targets.some((target) => target.table === "interaction"));
@@ -89,7 +89,7 @@ describe("TS-03 the probe runs every F-033 read door (FR-005)", () => {
     for (const attempt of report.attempts.filter((one) => one.result !== "refused")) {
       notRefused[`${attempt.door} ${attempt.result}`] = (notRefused[`${attempt.door} ${attempt.result}`] ?? 0) + 1;
     }
-    expect(notRefused).toEqual({});
+    expect(notRefused, JSON.stringify(notRefused)).toEqual({});
     expect(report.attempts.filter((one) => one.result === "reached")).toEqual([]);
     expect(report.result).toBe("pass");
     expect(code).toBe(0);

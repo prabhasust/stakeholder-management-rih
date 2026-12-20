@@ -299,10 +299,29 @@ const F033_KNOWN_CONTRACT_GAPS: readonly string[] = [
   "GET /api/v1/exports/lists (listExportableLists): RDC-09 declares no 403",
 ];
 
+/**
+ * F-039 T001: the approved f039-bff contract declares its own RequestId parameter and Problem response (not F-006's by
+ * reference), has no HubUserToken security entry and leaves one list items schema open. Those four rules are the only
+ * ones set aside, only for that contract's doors; every other rule still applies to it. A person changes the contract at
+ * G5 (implementation-notes.md, "Hand-offs"); the check below fails once a rule no longer occurs, so this list only shrinks.
+ */
+const F039_CONTRACT_FILE = "specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml";
+const F039_KNOWN_CONTRACT_GAP_RULES = ["RDC-05", "RDC-07", "RDC-10", "RDC-12"];
+
+function f039GapOf(finding: string): boolean {
+  return finding.includes("(listDynamics") || finding.includes("(readDynamics") || finding.includes("(callAppAction)")
+    ? F039_KNOWN_CONTRACT_GAP_RULES.some((rule) => finding.includes(`: ${rule} `))
+    : false;
+}
+
 describe("TS-22 record door conventions RDC-01 to RDC-12", () => {
   it("sc_010 the served contracts and the records contract give 0 findings", () => {
     const doors = contractsToCheck().flatMap(recordDoorsOf);
     const found = doors.flatMap((door) => (door.operation.operationId === "changeRecordScopeAndSensitivity" ? findingsFor(door, SCOPE_CHANGE_RULES) : findingsFor(door)));
+    // F-039's four known rules (see above): each must still occur on the F-039 contract, then they are set aside.
+    const f039Found = found.filter(f039GapOf);
+    for (const rule of F039_KNOWN_CONTRACT_GAP_RULES) expect(f039Found.some((finding) => finding.includes(`: ${rule} `)), `${rule} no longer occurs on ${F039_CONTRACT_FILE}: remove it from the list`).toBe(true);
+    for (let index = found.length - 1; index >= 0; index -= 1) if (f039GapOf(found[index])) found.splice(index, 1);
     // F-033's approved contract has seven known gaps (implementation-notes.md, "Pending contract changes"). They are
     // listed by name so a new finding still fails, and the list fails when a gap is closed, so it only shrinks.
     expect(F033_KNOWN_CONTRACT_GAPS.filter((gap) => !found.includes(gap)), "a listed gap no longer occurs: remove it").toEqual([]);

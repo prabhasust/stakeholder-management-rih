@@ -131,7 +131,7 @@ export class JoseTokenVerifier implements TokenVerifier {
   }
 
   private readClaims(payload: Record<string, unknown>): VerifiedClaims {
-    const { oid, tid, name, preferred_username: upn, scp, acct, groups, iat } = payload;
+    const { oid, tid, name, preferred_username: upn, scp, acct, groups, iat, azp } = payload;
     if (typeof oid !== "string" || typeof tid !== "string" || typeof name !== "string" || typeof upn !== "string") {
       throw new TokenRefused("token_malformed");
     }
@@ -142,6 +142,8 @@ export class JoseTokenVerifier implements TokenVerifier {
       groups: Array.isArray(groups) ? groups.filter((group): group is string => typeof group === "string") : undefined,
       // F-009: with no usable `iat` a directory gain waits for a new token; nothing is widened (data-model §3 rule 4).
       iat: typeof iat === "number" ? iat : undefined,
+      // F-039: a token with no usable `azp` has an unknown caller application, which the BFF's caller rule refuses.
+      azp: typeof azp === "string" ? azp : undefined,
     };
   }
 

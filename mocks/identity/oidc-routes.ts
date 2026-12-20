@@ -3,7 +3,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { TenantKey } from "./identity-seed";
 import type { RequestContext } from "./request-context";
-import { signApplicationToken, signIdToken, signMessagingToken, signUserAccessToken } from "./token-claims";
+import { signApplicationToken, signIdToken, signScopedServiceToken, signUserAccessToken } from "./token-claims";
 import { SESSION_COOKIE, clearSessionCookie, readCookie } from "./sign-in-page";
 
 /** Form fields the token operation accepts; any other field is a bad request (the contract allows no extras). */
@@ -106,9 +106,10 @@ function redeemAuthorizationCode(context: RequestContext, tenantKey: TenantKey, 
 const DEFAULT_SCOPE_ENDING = "/" + "." + "default";
 
 function redeemClientCredentials(context: RequestContext, tenantKey: TenantKey, form: URLSearchParams, clientId: string): void {
-  const { connectorClientId, connectorCredentialName, messagingClient, secrets } = context.settings;
-  const isMessagingClient = messagingClient !== undefined && clientId === messagingClient.clientId;
-  const credentialName = isMessagingClient ? messagingClient.credentialName
+  const { connectorClientId, connectorCredentialName, messagingClient, portalReaderClient, secrets } = context.settings;
+  // CON-22's and CON-21's own clients (F-040 ADR-F040-04, F-039 ADR-F039-02): each gets a token for one audience at a time.
+  const scopedClient = [messagingClient, portalReaderClient].find((client) => client !== undefined && client.clientId === clientId);
+  const credentialName = scopedClient ? scopedClient.credentialName
     : clientId === connectorClientId ? connectorCredentialName : undefined;
   const supplied = form.get("client_secret");
   // The same answer for an unknown client and a wrong credential, so the reply does not say which was wrong.
@@ -118,13 +119,13 @@ function redeemClientCredentials(context: RequestContext, tenantKey: TenantKey, 
   if (tenantKey !== "evo-sim") return context.oauthError(400, "invalid_request", "The directory is only read at the evo-sim tenant.");
 
   let audience: string | undefined;
-  if (isMessagingClient) {
-    audience = messagingClient.audiences.find((candidate) => form.get("scope") === `${candidate}${DEFAULT_SCOPE_ENDING}`);
+  if (scopedClient) {
+    audience = scopedClient.audiences.find((candidate) => form.get("scope") === `${candidate}${DEFAULT_SCOPE_ENDING}`);
     if (!audience) return context.oauthError(400, "invalid_scope", "The scope is not one this client may ask for.");
   }
   const { jwt, lifetimeSeconds } = audience === undefined
     ? signApplicationToken(context, tenantKey)
-    : signMessagingToken(context, tenantKey, clientId, audience);
+    : signScopedServiceToken(context, tenantKey, clientId, audience);
   context.record("application_token_issued");
   context.json(200, { "token_type": "Bearer", "expires_in": lifetimeSeconds, "ext_expires_in": lifetimeSeconds, "access_token": jwt });
 }

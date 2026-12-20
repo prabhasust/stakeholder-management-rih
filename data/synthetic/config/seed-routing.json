@@ -15,7 +15,11 @@
     {"ruleId": "R16", "kinds": ["workbook"], "seedTargets": ["SYS-022"]},
     {"ruleId": "R17", "kinds": ["reference-row"], "seedTargets": ["SYS-025"]},
     {"ruleId": "R18", "kinds": ["interaction", "commitment", "risk"], "scopes": ["network", "retail-facing"], "seedTargets": ["SYS-016"]},
-    {"ruleId": "R19", "kinds": ["commitment", "risk"], "scopes": ["network", "retail-facing"], "sensitivity": ["general", "sensitive"], "seedTargets": ["SYS-026"]}
+    {"ruleId": "R19", "kinds": ["commitment", "risk"], "scopes": ["network", "retail-facing"], "sensitivity": ["general", "sensitive"], "seedTargets": ["SYS-026"]},
+    {"ruleId": "R20", "kinds": ["dynamics-account"], "seedTargets": ["SYS-015"]},
+    {"ruleId": "R21", "kinds": ["dynamics-contact"], "seedTargets": ["SYS-015"]},
+    {"ruleId": "R22", "kinds": ["power-app-call"], "seedTargets": ["SYS-024"]},
+    {"ruleId": "R23", "kinds": ["portal-submission"], "seedTargets": ["SYS-019"]}
   ],
   "plantRules": {"access": "R5", "filter": "R6", "writeAttempt": "R8", "faultFixture": "R9"},
   "connectorSystems": {
