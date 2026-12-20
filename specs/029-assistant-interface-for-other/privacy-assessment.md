@@ -14,7 +14,7 @@ Lets an approved assistant (later Microsoft 365 Copilot or a local agent; in thi
 | Reply naming a person, or citing interactions, people, links or relationship assignments | `general-personal` | **Not sent**: `ask_in_hub` (RCL-03, RCL-08) |
 | Assessments (opinion) | `opinion` | Not sent (RCL-04) |
 | Restricted or ring-fenced content | `restricted` | Not sent (RCL-01, RCL-02) |
-| Person names used by the name check | `general-personal` | Read as the user, held only for the request, never logged |
+| Person names used by the name check | `general-personal` | Read as the user, once per request, held only for the request. The names are never logged. The read is a list read through F-006, so F-006 writes its normal read entry for the person rows returned (their record ids, no names, and no AI query entry; NCK-07). Bounded at 50 pages or 5,000 ms (NCK-06); a read that does not finish is a failed read, never a partial match |
 | AI query entry | `security` | User id, time, record ids, outcome, request id, asking assistant's client id; no text |
 
 **The trade-off accepted at G2 (named here as the approval note requires).** The name check matches only people the **asking user may open** (Decision SF2 B7). A source title that names a person the user may **not** open is therefore not caught. If that source is one the user may open, for example an organisation record whose title holds a hidden person's name, the title is delivered to the other assistant. The hub's own access rule still applies, because the user may open that record in the hub. The added risk is that the name leaves the hub into a system that is not approved for `general-personal`. This is residual risk R-29-02.

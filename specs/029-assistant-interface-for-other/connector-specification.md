@@ -57,7 +57,7 @@ Nothing else is offered (FR-009). Update by chat (FS-R2-20) is not built, and no
 | Token problems, no client, unknown user, no role, guest | 401 or 403 (problem), refusal entry |
 | Hub client on the interface; unapproved assistant | 403, refusal entry |
 | Assistant token on any other route | 403, refusal entry (FR-023) |
-| Unlisted method or path | 404, no body, refusal entry |
+| Unlisted method or path | 404, fixed `not_found` problem, refusal entry |
 | Body not exactly `{question}`, or wrong length | 400, refusal entry, no echo |
 | AI off | 200 `ai_switched_off` |
 | Question names an openable person | 200 `ask_in_hub`; nothing sent |
@@ -81,7 +81,7 @@ One setting per environment, `CON18_MODE` (`data-model.md` §8), using the same 
 - Request id: T-RID-01.
 - Data-class filter: T-LEAK-04.
 - Modes: T-MODE-01 to T-MODE-03.
-- Refusals: T-AUTH-01 to T-AUTH-07.
+- Refusals: T-AUTH-01 to T-AUTH-08 (T-AUTH-08: the two health routes take no token and return no data), T-FLT-03.
 
 Full list: `test-strategy.md`. A person runs the contract tests in sandbox (T-HAND-05).
 
@@ -117,7 +117,7 @@ Each item is in the sandbox hand-off (T-HAND-01 to T-HAND-05). Evidence comes on
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `22ad25553853` |
 | `governance/standards/connector-framework-standard.md` | 2.7.0 | `9ec22835bc2e` |
 | `governance/baseline/integration-simulation-spec.md` | v1.5 | `8c40d051c99b` |
-| `specs/019-assistant-connector-and-ai/connector-specification.md` | merged F-019 | `63af547597eb` |
+| `specs/019-assistant-connector-and-ai/connector-specification.md` | merged F-019 | `333bc75d9e3d` |

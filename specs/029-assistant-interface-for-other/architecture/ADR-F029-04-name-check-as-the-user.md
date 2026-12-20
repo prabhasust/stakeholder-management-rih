@@ -4,7 +4,7 @@
 
 ## Context
 
-Decision SF2 B7 says the question and the reply are each checked for a person's name against only the people the asking user may open, read as that user. There is no wider read and no service-identity read. Matching is by full name and recorded alternative names, ignoring case, and anything else is the stated limit, OI-08. **Observed**: the person record (`contacts`) has `firstname`, `lastname` and `fullname` and **no alternative-names field** (F-005 records contract lines 774-800). The pack holds 106 person rows (`seeds/sys-006.json`).
+Decision SF2 B7 says the question and the reply are each checked for a person's name against only the people the asking user may open, read as that user. There is no wider read and no service-identity read. Matching is by full name and recorded alternative names, ignoring case, and anything else is the stated limit, OI-08. **Observed**: the person record (`contacts`) has `firstname`, `lastname` and `fullname` and **no alternative-names field** (F-005 records contract lines 774-800). The pack holds 106 person rows (`seeds/sys-006.json`, re-checked at G3 round 1).
 
 ## Decision
 
@@ -18,7 +18,11 @@ Decision SF2 B7 says the question and the reply are each checked for a person's 
 
 - A person the user may not open is never read, so the check cannot reveal them. A question naming them and a question naming an invented person behave the same (T-NAME-02).
 - **Accepted trade-off (Decision SF2; G2 approval note):** a source title that names a person the asking user may *not* open is not caught by RCL-08. If the user may open that source, its title is delivered. The privacy assessment names this case (D12 §2, R-29-02). Such a title can only belong to a record the user may open (SCK-02).
-- Cost: one paged read per question. With the pack's 106 people that is one page. Timing is in `nfr-verification-plan.md` and inside F-019's 28,000 ms budget (the read happens before the budget starts). Its own limit is the records gateway's time limit.
+- **Cost and size (G3 ruling 5; data-model NCK-06, NCK-07)**:
+  - One read per request, as the user, paged at 100. The pack's 106 people are two pages. **ASSUMPTION**: a user may open at most 5,000 people in production, which is 50 pages. No baseline figure gives a record volume.
+  - The read **does** count towards the time NFR-PERF-05 measures: it runs before F-019's 28,000 ms budget starts, so the worst case for one question is 5,000 ms plus 28,000 ms. The 90% target is judged in P-01.
+  - **Stop rule**: if a cursor remains after 50 pages, or the read has not finished in 5,000 ms (DEC-F029-13, **Proposal**), the read has failed. It never matches on part of a list. The question gets 503 `unavailable` with nothing sent. The reply check treats a failed read as class `restricted`, so the caller gets the fixed `ask_in_hub` reply. Either way nothing is answered (fail closed).
+  - **Log entries**: it is a list read through F-006, so F-006 writes its normal read entry for the person rows returned. The count is pinned by T-NAME-04. No AI query entry comes from it.
 - Not caught (OI-08): a given or family name alone, misspellings and nicknames. The privacy assessment judges this before anything leaves simulated mode.
 
 ## Alternatives considered

@@ -36,4 +36,4 @@ FR-001 says every question from another assistant passes through the same checke
 
 ## Sources
 
-F-029 spec FR-001, FR-007, FR-015, FR-024, OI-05 (`0e69d7cda069`); F-019 `ask-route.ts` (`acd77583c8cd`); catalogue SYS-018 (`1b2e5801a998`); SIM-CON-05, SIM-CON-07 @ SIM v1.5 (`8c40d051c99b`).
+F-029 spec FR-001, FR-007, FR-015, FR-024, OI-05 (`0e69d7cda069`); F-019 `ask-route.ts` (`397e550e46f4`); catalogue SYS-018 (`22ad25553853`); SIM-CON-05, SIM-CON-07 @ SIM v1.5 (`8c40d051c99b`).

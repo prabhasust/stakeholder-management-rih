@@ -44,7 +44,7 @@ Expected:
 | No bearer to `POST /api/v1/assistant-interface/questions` | 401 problem `not_signed_in` |
 | Token for `copilot-stand-in` | 403 `not_allowed` |
 | Token for `assistant-client-mock-a` on `POST /api/v1/assistant/questions` | 403 `not_allowed` |
-| `DELETE /api/v1/assistant-interface/questions` | 404, no body |
+| `DELETE /api/v1/assistant-interface/questions` | 404, fixed `not_found` problem |
 | Body `{"question": "…", "page": "x"}` | 400 `bad_request`, body does not repeat the input |
 
 ## 5. Run the suites

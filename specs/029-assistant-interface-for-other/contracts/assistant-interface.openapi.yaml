@@ -16,8 +16,8 @@ info:
     asking assistant's client; the asking assistant is taken from the token's `azp` claim, never from a header or
     body. Every question goes through F-019's checked path (`askAssistant`, as the user). The shared health checks
     `GET /health/live` and `GET /health/ready` are the BFF's (F-013) and are listed by `listOperations`, not
-    redefined here. Any other method or path under `/api/v1/assistant-interface/` is answered 404 with no body and
-    nothing changes. Rate limit: the BFF's existing per-client limit (F-019 DEC-F019-13, spec A-04) answers 429
+    redefined here. Any other method or path under `/api/v1/assistant-interface/` is answered 404 (a fixed
+    `not_found` problem) and nothing changes. Rate limit: the BFF's existing per-client limit (F-019 DEC-F019-13, spec A-04) answers 429
     `throttled` with `Retry-After`; no new limit. Simulated mode only in this build (FR-012).
 servers:
   - url: https://127.0.0.1:4443
@@ -60,6 +60,8 @@ paths:
           $ref: '#/components/responses/NotSignedIn'
         '403':
           $ref: '#/components/responses/NotAllowed'
+        '404':
+          $ref: '#/components/responses/NotOffered'
         '429':
           $ref: '#/components/responses/Throttled'
         '502':
@@ -92,6 +94,8 @@ paths:
           $ref: '#/components/responses/NotSignedIn'
         '403':
           $ref: '#/components/responses/NotAllowed'
+        '404':
+          $ref: '#/components/responses/NotOffered'
         '429':
           $ref: '#/components/responses/Throttled'
         '503':
@@ -104,10 +108,12 @@ components:
       description: >-
         The signed-in user's hub token (audience the BFF, scope `access_as_user`, F-004), issued to the asking
         assistant's client: `azp` (or `appid` for a version 1 token) names that client. A token whose client is one
-        of the hub's own clients is refused here (403 `not_allowed`); a token whose client is not on the
-        approved-assistants list is refused here (403 `not_allowed`); a token with no verifiable client is refused
-        on every route (401 `not_signed_in`). An assistant client's token is refused on every other hub route
-        (403 `not_allowed`, logged). Authorization header at most 8,192 characters.
+        of the hub's own clients, or F-039's Power App client, is refused here (403 `not_allowed`); a token whose
+        client is not on the approved-assistants list is refused here (403 `not_allowed`); a token with no
+        verifiable client is refused on every route that takes a token (401 `not_signed_in`). An assistant
+        client's token is refused on every other hub route that takes a token (403 `not_allowed`, logged). The two
+        health routes `GET /health/live` and `GET /health/ready` take no token, return no record or assistant data,
+        and are outside this rule (T-AUTH-08). Authorization header at most 8,192 characters.
   parameters:
     RequestId:
       name: X-Request-Id
@@ -139,7 +145,9 @@ components:
       description: >-
         Exactly one property. A page, a file, another user's name, an assistant identity or any other property is
         refused as 400 `bad_request` (FR-030, spec A-03). Length is counted after trimming; 1 and 2,000 characters
-        are accepted.
+        are accepted. The schema's `minLength` and `maxLength` count the characters as sent and cannot say "after
+        trimming", so IFC-08 (data-model §2) and T-BAD-01 carry that rule: a question of only spaces is refused, and
+        a question of 2,000 characters with spaces around it is accepted.
       properties:
         question:
           type: string
@@ -307,6 +315,7 @@ components:
             - urn:srih:problem:bad_request
             - urn:srih:problem:not_signed_in
             - urn:srih:problem:not_allowed
+            - urn:srih:problem:not_found
             - urn:srih:problem:throttled
             - urn:srih:problem:unavailable
             - urn:srih:problem:log_unavailable
@@ -320,7 +329,7 @@ components:
           x-data-class: general
         status:
           type: integer
-          enum: [400, 401, 403, 429, 502, 503, 504]
+          enum: [400, 401, 403, 404, 429, 502, 503, 504]
           x-data-class: general
         detail:
           type: string
@@ -335,6 +344,17 @@ components:
           enum: [question, body]
           x-data-class: general
   responses:
+    NotOffered:
+      description: >-
+        Any method or path under `/api/v1/assistant-interface/` other than the two operations above (for example
+        PUT, PATCH or DELETE, or POST on `operations`). A fixed `not_found` problem with no input in it, as F-026's
+        view answers an unoffered path. It takes no token. Nothing changes; one refusal entry that names nobody is
+        written. (G3 round 1: this was a bodyless 404; the repository ruleset rule API-06 requires every error
+        response to carry a problem body, so it has one.)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     BadRequest:
       description: Body not exactly `{question}`, question empty or over 2,000 characters, or not JSON. Refused request; nothing sent.
       content:

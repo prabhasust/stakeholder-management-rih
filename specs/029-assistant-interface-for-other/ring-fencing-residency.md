@@ -41,6 +41,6 @@
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `22ad25553853` |
 | `governance/baseline/nfr-spec.md` | v1.5 | `aa7beebf95af` |
-| `tests/security/ring-fencing-surfaces.ts` (observed) | merged | `51da56668bbe` |
+| `tests/security/ring-fencing-surfaces.ts` (observed) | merged | `594660067d2f` |

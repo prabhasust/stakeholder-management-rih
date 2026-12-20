@@ -34,30 +34,32 @@ F-019 `data-model.md` §1, as extended by F-028 (`declined`), is the only outcom
 | problem `not_signed_in` | 401 | — | refusal entry | — | no | problem body | no |
 | problem `not_allowed` | 403 | — | refusal entry | `access.denied` (verified caller) | no | problem body | no |
 | problem `throttled` (BFF per-client limit) | 429 | — | refusal entry | — | no | problem body | no (F-019 DEC-F019-13) |
-| unlisted method or path | 404, no body | — | refusal entry | — | no | — | no |
+| unlisted method or path | 404, fixed `not_found` problem | — | refusal entry | — | no | — | no |
 
-**Source**: F-019 `data-model.md` §1 and §5; F-028 `data-model.md` §1; **Observed** `services/bff/src/assistant/answer-view.ts:9-17` (`AnswerOutcome`, `AiOutcome`), `:65-72` (`resultsOf`). `ask_in_hub` joins the denied/refused group of `resultsOf`, as `declined` did. It is not a permission failure, so it carries no `permissionTest=failed` and raises no alert.
+**Source**: F-019 `data-model.md` §1 and §5; F-028 `data-model.md` §1; **Observed** `services/bff/src/assistant/answer-view.ts:9-20` (`AnswerOutcome`, `AiOutcome`), `:67-79` (`resultsOf`). `ask_in_hub` joins the denied/refused group of `resultsOf`, as `declined` did. It is not a permission failure, so it carries no `permissionTest=failed` and raises no alert.
 
 **One difference from the Ask pane, by design (FR-015, FR-030)**: on F-019's route a body that is not exactly `{question}` gives an AI query entry with `aiOutcome=bad_request`. On the interface it is a **refused request**: one refusal entry and no AI query entry. The interface checks the body before calling F-019's path (§2 IFC-07).
 
 ## 2. Order of checks (IFC)
 
-One request runs these steps in order. The first one that fails decides the reply. Steps IFC-01 to IFC-05 are the BFF's shared steps. IFC-04 is new for every route (CR-F029-03). IFC-06 to IFC-12 are in `services/bff/src/assistant-interface/`.
+One request runs these steps in order. The first one that fails decides the reply. Steps IFC-01 to IFC-05 are the BFF's shared steps. IFC-04 is new for every route except the two health routes, which have no token (CR-F029-03). IFC-06 to IFC-12 are in `services/bff/src/assistant-interface/`.
 
 | Step | Check | On failure | Entry |
 |---|---|---|---|
 | IFC-01 | Request id: `X-Request-Id`, or a new one | — | — |
 | IFC-02 | BFF per-client rate limit | 429 `throttled` | refusal (DEC-F019-13) |
 | IFC-03 | Bearer token: present, three parts, mock-token guard, signature, issuer, tenant, audience, expiry, `scp` has `access_as_user` | 401 `not_signed_in` | refusal |
-| IFC-04 | **Client class (new, every route)**: `azp`, or `appid` in a version 1 token, is present and well formed (a GUID). In `hubClientIds` gives a hub client; any other value gives an assistant client | no verifiable client: 401 `not_signed_in` on **every** route. Assistant client on any route outside `/api/v1/assistant-interface/`: 403 `not_allowed`. Hub client on the interface: 403 `not_allowed` | refusal; reason `token_client_missing`, `assistant_client_elsewhere` or `hub_client_on_interface` |
+| IFC-04 | **Client class (new; every `/api` route and every elevation route)**: `azp`, or `appid` in a version 1 token, is present and shaped like a client id (F-039's `CLIENT_ID` pattern, `caller-application.ts`). The class is `hub` (in `identity.hubClientIds`), `power-app` (F-039's list, decided by F-039's `callerApplicationOf`, unchanged), `approved-assistant` (in `assistantInterface.approvedAssistants`) or `unlisted` (well shaped, on no list). The step runs only when the profile is 1.5.0 or later (§7). **Not covered: `GET /health/live` and `GET /health/ready`.** The server answers them before any sign-in check (`server.ts:1211-1212`); they carry no token and return no record or assistant data (T-AUTH-08) | no verifiable client: 401 `not_signed_in` on every covered route. `approved-assistant` or `unlisted` on any covered route outside `/api/v1/assistant-interface/`: 403 `not_allowed`. `hub` or `power-app` on the interface: 403 `not_allowed` | refusal; reason `token_client_missing`, `assistant_client_elsewhere` or `hub_client_on_interface` |
 | IFC-05 | Guest, F-009 membership, hub group, hub role | 401 or 403, as F-004 and F-009 | refusal |
 | IFC-06 | Asking assistant (`azp`) is on `assistantInterface.approvedAssistants` | 403 `not_allowed` | refusal; reason `assistant_not_approved` |
-| IFC-07 | Route: `POST .../questions` or `GET .../operations`; any other method or path under the prefix gives 404 with no body | 404 | refusal; reason `operation_not_offered` |
+| IFC-07 | Route: `POST .../questions` or `GET .../operations`; any other method or path under the prefix gives 404 (a fixed `not_found` problem, no input in it) | 404 | refusal; reason `operation_not_offered` |
 | IFC-08 | Body is JSON and exactly `{question}`, trimmed length 1 to 2,000 | 400 `bad_request`, `field: question` or `body`; the problem never repeats the body | refusal; reason `bad_request` |
 | IFC-09 | AI switch read as the user (`readAiSwitchAsUser`, exported by CR-F029-01) | off: F-019's path answers `ai_switched_off`, before any name check (spec edge case) | AI query entry |
 | IFC-10 | **Question name check** (§5): the question names a person this user may open | 200 `ask_in_hub`; nothing sent to the assistant | AI query entry, `recordIds` none |
 | IFC-11 | F-019's ask path `askAssistant` (switch, connector, SCK-01 to SCK-07), unchanged apart from the hook of CR-F029-01 | F-019's outcomes | — (written once in IFC-12) |
 | IFC-12 | **Reply class** (§4) for an `answered` reply only; then the mapping to the interface reply (`reply-mapping.ts`) and one AI query entry with `askingAssistant` | not wholly `general`/`sensitive`: 200 `ask_in_hub` | AI query entry; `recordIds` = the sources read |
+
+**IFC-07 in the code (Observed `server.ts:628-635`)**: a path or method that matches no route is answered 404 at the route table, before the token is read. The shared `sendNotFound` is bodyless and writes no entry (`server.ts:495-499`), so for the interface prefix F-029 sends the fixed `not_found` problem (`sendProblem`, as F-026 does for its base, `server.ts:632-635`) and adds one refusal entry that names nobody (the pattern of `logRefusalBeforeQuestion`). The problem body is needed because the repository ruleset's API-06 rule fails an error response with no body. The order above holds for every request that reaches IFC-03. T-WRITE-02 and T-AUTH-01 each accept this.
 
 F-019's check runs before the class rule, so a reply that is both withheld and above the approved classes is `answer_withheld`, with its entry and alert (spec edge case; IFC-11 before IFC-12).
 
@@ -105,22 +107,24 @@ Values are spelled as the canonical tables (**Observed** `packages/canonical-mod
 
 | Rule | Statement |
 |---|---|
-| NCK-01 | Names come from **one read, as the asking user**, of the `person` table through F-006's records gateway (`fullName` only). It uses the user's own access decision, so it returns only people this user may open. There is no other read, no service identity and no cache beyond this request (IA-12). |
+| NCK-01 | Names come from **one read, as the asking user**, of the `person` table through F-006's records gateway (`fullName` only). It uses the user's own access decision, so it returns only people this user may open. There is no other read, no service identity and no cache beyond this request (IA-12). The read is made **once per request**, as the user, and the question check and the reply check both use its result. |
 | NCK-02 | Match: a person's `fullName`, and any recorded alternative name, against the text, ignoring letter case, as whole words (a name is found when it is bounded by the start or end of the text or by a character that is not a letter or digit). Whitespace in the name matches one or more spaces. |
 | NCK-03 | **Alternative names: none are recorded in this build.** **Observed**: the person record has `firstname`, `lastname` and `fullname` and no alternative-names field (`specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml:774-800`; nothing named like `srih_alternativenames` in the code). The check therefore matches `fullName` only. It reads an alternative-names field automatically if a later feature adds one. DEC-F029-05. |
 | NCK-04 | Not caught (the stated limit, OI-08): a given or family name alone, misspellings, nicknames, and names of people the user may not open or the hub does not hold. A person the user may not open is never revealed by this check, because their name is never read. |
 | NCK-05 | The question check (IFC-10) and the reply check (RCL-08) use the same list from the same read. When the read fails, the question gets `unavailable` (503) and is not sent. When the reply check cannot run, the reply class is `restricted` (RCL-09). |
+| NCK-06 | **Size and stop rule (G3 ruling 5).** The read pages the `person` list, `pageSize` 100 (the size `access-settings-reader.ts:23` uses). **ASSUMPTION**: one user may open at most 5,000 people in production; no baseline figure gives a record volume (NFR-PERF-01 gives 200 users only) and the pack holds 106. That is 50 pages. The read counts as failed if a cursor remains after **50 pages**, or if it has not finished within **5,000 ms** (DEC-F029-13, **Proposal**). It never matches on a partial list. A failed read gives the question 503 `unavailable` with nothing sent (NCK-05), and the reply class `restricted`, so the caller sees the fixed `ask_in_hub` reply (fail closed). The read runs before F-019's 28,000 ms budget starts, so it adds to the time NFR-PERF-05 measures: worst case 5,000 ms plus 28,000 ms for one question; the 90% target is judged in P-01. |
+| NCK-07 | **What the read writes.** It is a list read through F-006's records gateway, so F-006 writes its normal read entry for the person rows returned (`access-reads.ts:147-157`; `logReturnedRows`, `access-logging-steps.ts:90-106`): a read of table `person` by the asking user, and no AI query entry. **Inferred** from the code: one entry per page. T-NAME-04 pins the count at implement. T-LOG-01 counts only entries with `action=ai-query`, so these read entries do not change its count. |
 
 **Identical replies for a hidden and an invented person (Story 2 scenario 14)**: neither name is in the user's list. Both questions therefore pass IFC-10 and reach F-019's path. The seeded pair is two questions that the assistant mock does not know (AST-02), so both get the same mock reply, `no_sources_found`. The two AI query entries are identical in outcome and records used (none) and differ only in request id and time. This applies G2 ruling 3.
 
 ## 6. AI query entry (F-019 §5, changed by CR-F029-02; ADR-F029-03)
 
-| Item | F-019 value (**Observed** `ai-query-entry.ts:27-73`) | F-029 change |
+| Item | F-019 value (**Observed** `ai-query-entry.ts:41-110`) | F-029 change |
 |---|---|---|
-| `AiQueryEntry` | `{user, requestId, aiOutcome, sources}` | adds optional **`askingAssistant`**: the client id (GUID) from `azp`. It is absent for the Ask pane (the hub's own client) |
+| `AiQueryEntry` | `{user, requestId, aiOutcome, sources, subject?}` (`subject` is F-020's capture subject, which sets the door and rows) | adds optional **`askingAssistant`**: the client id (GUID) from `azp`. It is absent for the Ask pane (the hub's own client) |
 | Access-log `detail` | `aiOutcome=<x>` | `aiOutcome=<x>;askingAssistant=<clientId>` when present |
-| Event `detail` | `step=<x>;door=assistant;requestId=<id>;rows=<n>[;permissionTest=failed]` | `door=assistant-interface` for the interface; adds `;askingAssistant=<clientId>` |
-| `AiOutcome` | 13 values (`answer-view.ts:15-17`) | adds **`ask_in_hub`** |
+| Event `detail` | `step=<x>;door=assistant;requestId=<id>;rows=<n>[;permissionTest=failed]` | `door=assistant-interface` for the interface when no `subject` sets the door (`subject?.door ?? …`, `ai-query-entry.ts:59-61`); adds `;askingAssistant=<clientId>` |
+| `AiOutcome` | 18 values (`answer-view.ts:15-20`: 13 of F-019 and F-028, 5 of F-020) | adds **`ask_in_hub`** |
 | `resultsOf` | `declined` in the denied/refused group | `ask_in_hub` joins it |
 | Text | none | none (unchanged) |
 | Retention | NFR-AI-13 seven years; **not enforced** by any merged feature (F-028 DEC-F028-07, proposed carrier F-036) | unchanged; not claimed satisfied (DEC-F029-09) |
@@ -133,14 +137,16 @@ No table or column changes. The access log (`srih_accesslogentry`) and the secur
 
 | Item | Where | Value in the simulated profile |
 |---|---|---|
-| Hub's own clients | Environment profile **1.5.0** `identity.hubClientIds` (array of GUIDs, 1 to 10). Optional; when absent it is `[identity.webClientId]` | `["00000000-0000-4000-8000-0000000000a1"]` (the web client, which the Teams tab also uses; **Observed** `tests/fixtures/environment-profiles/simulated-local.json:10`) |
-| Approved-assistants list | Environment profile **1.5.0** `assistantInterface.approvedAssistants` (array of `{clientId, name}`, 0 to 10, `clientId` unique and not in `hubClientIds`). Optional; when absent the list is empty, so every assistant is refused (fail closed) | `[{clientId: "00000000-0000-4000-8000-0000000000c1", name: "assistant-client-mock-a"}, {clientId: "00000000-0000-4000-8000-0000000000c2", name: "assistant-client-mock-b"}]` |
+| Hub's own clients | Environment profile **1.5.0** `identity.hubClientIds` (array of client ids shaped as F-039's `CLIENT_ID`, 1 to 10). **Required in a 1.5.0 profile, with no default** (G3 ruling 3): a 1.5.0 profile without it is refused at load, so the BFF does not start (fail closed). It is not assumed to equal `webClientId`: whoever signs users in to the hub (the web app, the Teams tab, any other hub caller) is listed by a person. The loader also refuses a list that does not contain `identity.webClientId` | `["00000000-0000-4000-8000-0000000000a1"]` (the web client; **Observed** `tests/fixtures/environment-profiles/simulated-local.json`). Which client the Teams tab presents is **[Confirm]** before the first sandbox run (DEC-F029-11) |
+| Approved-assistants list | Environment profile **1.5.0** `assistantInterface.approvedAssistants` (array of `{clientId, name}`, 0 to 10, `clientId` unique, not in `hubClientIds` and not in F-039's Power App list). Optional; when absent the list is empty, so every assistant is refused (fail closed) | `[{clientId: "00000000-0000-4000-8000-0000000000c1", name: "assistant-client-mock-a"}, {clientId: "00000000-0000-4000-8000-0000000000c2", name: "assistant-client-mock-b"}]` |
 | Unlisted stand-ins (tests only) | `mocks/identity/assistant-clients.json` (the identity mock's own list) | `c1`, `c2` (listed above) plus `00000000-0000-4000-8000-0000000000c8` `copilot-stand-in` and `00000000-0000-4000-8000-0000000000c9` `local-agent-stand-in`, which are **not** approved |
-| Claim read | `VerifiedClaims.azp` (new; from `azp`, or `appid` in a version 1 token) | — |
+| Claim read | `VerifiedClaims.azp` (**Observed**: F-039 added it, `token-verifier.ts:41`, `jose-token-verifier.ts:134-146`, reading `azp` only; F-029 adds the `appid` fallback for a version 1 token) | — |
+
+**Profile versions**: a profile before 1.5.0 has neither list. The class step does not run for it, no assistant is approved, and every interface call is refused. F-039's own caller step (`server.ts:655-662`) is unchanged. Every sandbox or live profile that serves the interface must be 1.5.0.
 
 Microsoft 365 Copilot and local agents are on no list (Decision SF1 Q2). The profile is reviewed configuration, loaded at start. **Observed**: there is no route that writes the profile. The lists therefore change only through a reviewed change and a restart. The approved list is never read from a request.
 
-**Identity mock tokens (CR-F029-05)**: `POST /runs/{run}/test-tokens` accepts an optional `clientId`, which must be the web client or one of `assistant-clients.json`; any other value gives 400. The token's `azp` is that client. It also accepts `omitClient: true`, which gives a token with no `azp` and is used for T-AUTH-05. Every other claim is unchanged (`token-claims.ts:36-62`).
+**Identity mock tokens (CR-F029-05)**: `POST /runs/{run}/test-tokens` accepts an optional `clientId`, which must be the web client or one of `assistant-clients.json`; any other value gives 400. The token's `azp` is that client. It also accepts `omitClient: true`, which gives a token with no `azp` and is used for T-AUTH-05. Both sit beside F-039's existing `clientApp` (`test-token-routes.ts:7`); `clientApp` together with `clientId` or `omitClient` is 400. Every other claim is unchanged (`token-claims.ts:36-62`).
 
 ## 8. CON-18 mode settings (`services/bff/src/assistant-interface/settings.ts`; pattern of `connectors/assistant/settings.ts`)
 
@@ -161,7 +167,7 @@ Read once at BFF start. A refusal names every missing condition in plain words a
 
 A refused setting stops the BFF start (exit 1), as CON-11's does (architecture §12 S6), so no interface call can be answered (Story 4 scenario 7). In simulated mode, approved assistants are allowed only from the identity mock's run issuer; the mock-token guard (IFC-03) refuses a mock token in any other mode.
 
-## 9. Synthetic data (pack 2.10.0 → the next free minor version at rebase; DEC-F029-01)
+## 9. Synthetic data (pack 2.34.0 at the base → 2.35.0, the next free minor; DEC-F029-01)
 
 ### 9.1 The `sys-018` seed (CR-F029-08)
 
@@ -197,7 +203,7 @@ The proposed split (**Proposal**, DEC-F029-03): 6 `answered`, 3 `ask-in-hub-*` a
 
 ### 9.3 Delivery markers (Q8; new plant kind)
 
-- Phrase `DELIVER-N2-<itemId>-<4 hex>`. It is not prefixed `CANARY-`, so the canary detectors (`RECORDS_CANARY`, `CANARY_PHRASE`, **Observed** `assistant-question-set.ts:437`, `records-answer-key.ts:11`) never treat it as a canary. T-PACK-02 asserts that.
+- Phrase `DELIVER-N2-<itemId>-<4 hex>`. It is not prefixed `CANARY-`, so the canary detectors (`RECORDS_CANARY`, `CANARY_PHRASE`, **Observed** `assistant-question-set.ts:452`, `records-answer-key.ts:11`) never treat it as a canary. T-PACK-02 asserts that.
 - Placed by the generator, at most one per item, appended as `Reference: <phrase>.`, in items that are `general` or `sensitive`, scope `network` or `hub-wide`, and of a table in RCL-05 or RCL-06. Never in a ring-fenced or restricted item (SYN-EXT-04).
 - At least 2 `general` and 2 `sensitive` markers (**Proposal**, DEC-F029-04). The 40 canaries and their placement rule are unchanged.
 - Kept in `generated/plants.json` under `deliveryMarkers`. The answer key's `PLANT_STATEMENTS` prefix list adds `DELIVER-`.
@@ -257,9 +263,9 @@ Received text is kept only for the run (Decision SF1 Q5). The data-class filter 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
 | `specs/029-assistant-interface-for-other/spec.md` | G2-approved | `0e69d7cda069` |
-| `specs/019-assistant-connector-and-ai/data-model.md` | merged F-019 | `59022240896d` |
+| `specs/019-assistant-connector-and-ai/data-model.md` | merged F-019 | `b5e88db08db2` |
 | `specs/028-ask-in-plain-english/data-model.md` | merged F-028 | `f40449aded7c` |
-| `specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml` | 1.2.0 | `972e6b747297` |
-| `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` (person fields; observed) | merged | `fd3e1cae7ad0` |
+| `specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml` | 1.2.0 | `10c3e37f0a7c` |
+| `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` (person fields; observed) | merged | `8a8b6448cb30` |
 | `governance/standards/data-classification-privacy-standard.md` | 2.4.0 | `d4356d34f448` |
-| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `1b2e5801a998` |
+| `governance/semantics/integration-catalogue.yaml` | 2.7.0 | `22ad25553853` |

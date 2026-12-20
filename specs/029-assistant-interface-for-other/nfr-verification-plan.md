@@ -13,12 +13,12 @@
 | NFR-INT-08, NFR-INT-13 | Only approved classes leave | RCL and the received-field check | T-LEAK-04 | Security lead | G5 | Planned |
 | NFR-INT-12 | No live without certification | Mode refusal | T-MODE-03 | Tech lead | G5 | Planned |
 | NFR-RF-01, NFR-RF-04 | Interface in ring-fencing pack and probe | Surface list and probe door | T-FENCE-01, T-FENCE-02 | Security lead | G5 | Planned |
-| NFR-SEC-A01, A03, L01 | Signed-in user only; least privilege; refusals logged | IFC-03 to IFC-07 | T-AUTH-01 to T-AUTH-07, T-LOG-02 | Security lead | G5 | Planned |
+| NFR-SEC-A01, A03, L01 | Signed-in user only; least privilege; refusals logged | IFC-03 to IFC-07 | T-AUTH-01 to T-AUTH-08, T-FLT-03, T-LOG-02 | Security lead | G5 | Planned |
 | NFR-SEC-L03 | Alert on a failed source check | F-019 path | T-WITH-01 | Security lead | G5 | Planned |
 | NFR-AVL-10 | AI off or down gives a clear outcome; hub keeps working | F-019 outcomes | T-OFF-01, T-FLT-01 | Tech lead | G5 | Planned |
 | SIM-MCK-14 | Mocks ready within 300 s | Started system | T-MOCK-01 | Tech lead | G5 | Planned |
 
-**Name-check timing** (ADR-F029-04): one paged read of `person` as the user. With the Local pack's 106 people this is one page. It is measured in T-NAME-01 and reported, but has no separate target. It is inside NFR-004 when that runs.
+**Name-check timing** (ADR-F029-04, data-model NCK-06): one read of `person` as the user, paged at 100. With the Local pack's 106 people that is two pages. **ASSUMPTION**: production allows a user at most 5,000 openable people, which is 50 pages. The read counts towards NFR-PERF-05 (it runs before F-019's 28,000 ms budget). It is stopped at 50 pages or 5,000 ms, and a stopped read answers nothing: 503 `unavailable` for the question, `ask_in_hub` for the reply (fail closed). T-NAME-01 measures and reports the read; T-NAME-05 checks the stop rule with a list one page over the limit and with a slow read; real timing is in P-01.
 
 ## Sources used
 

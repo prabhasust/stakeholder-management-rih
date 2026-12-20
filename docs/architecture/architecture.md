@@ -29,7 +29,7 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-034, plan stage):** F-034 fills F-010's Admin item with the admin area: reference lists through F-014's reference-value doors (extended), a settings catalogue (`packages/settings-catalogue/`) with a generic settings door that never touches access settings, a whole-hub usage report and the success-measures page (count-only queries by the backend service identity after the administrator's view of a new `totals` class), and an access-report page for the compliance reviewer over F-008's existing door. It adds four Dataverse tables, two access-log value columns, and create-only weekly usage marks written on `GET /api/me` and after the directory pick-up. It also limits retired reference values to the hub administrator and adds current names of codes to record views. No connector, region, licence, permission or direct call is added. See "15. F-034 Administration" below.
 
-**Proposal (F-029, plan stage):** F-029 adds the hub's assistant interface for other assistants, CON-18 for SYS-018 (Microsoft 365 Copilot and approved local agents). It is an inbound route group in the backend-for-frontend (`/api/v1/assistant-interface/`) that asks the hub's assistant through F-019's checked path as the signed-in user. A reply leaves only when it is wholly `general` or `sensitive`; otherwise the caller gets "ask in the hub". The interface is read-only. It is open only to assistants on an approved list in the environment profile (1.5.0), which in this build holds only the assistant client mock's identities. Every other route now refuses a token issued to an assistant client. The feature also adds the assistant client mock (a script, SIM 5.17). It adds no store, region, permission or direct call, and the hub calls no assistant. It runs in simulated mode only. See "15. F-029 Assistant interface for other assistants" below.
+**Proposal (F-029, plan stage):** F-029 adds the hub's assistant interface for other assistants, CON-18 for SYS-018 (Microsoft 365 Copilot and approved local agents). It is an inbound route group in the backend-for-frontend (`/api/v1/assistant-interface/`) that asks the hub's assistant through F-019's checked path as the signed-in user. A reply leaves only when it is wholly `general` or `sensitive`; otherwise the caller gets "ask in the hub". The interface is read-only. It is open only to assistants on an approved list in the environment profile (1.5.0), which in this build holds only the assistant client mock's identities. Every other route now refuses a token issued to an assistant client. The feature also adds the assistant client mock (a script, SIM 5.17). It adds no store, region, permission or direct call, and the hub calls no assistant. It runs in simulated mode only. See "35. F-029 Assistant interface for other assistants" below.
 
 ## 2. Repository layout
 
@@ -8442,7 +8442,8 @@ It also restores the previous pack version and seeds (`npm run generate` to conf
                           |  HTTPS, Bearer = user's hub token issued to the assistant's client (azp), X-Request-Id
                           v  POST /api/v1/assistant-interface/questions ; GET /api/v1/assistant-interface/operations
               Backend-for-frontend (services/bff)
-              - sign-in check on EVERY route: client class (hub | assistant | none)   [CR-F029-03]
+              - sign-in check on every /api and elevation route (health routes exempt, no token):
+                client class (hub | power-app | approved assistant | unlisted | none), beside F-039's rule   [CR-F029-03]
               - assistant-interface module (CON-18): approved list, body, switch, name check, F-019 path, reply class
                           |
                           v  askAssistant(..., interfaceStep)        (F-019, unchanged path)
@@ -8475,7 +8476,7 @@ It also restores the previous pack version and seeds (`npm run generate` to conf
   - **In**: the question text and the request id.
   - **Out**: only replies whose content is wholly `general` or `sensitive` (RCL), or a fixed message.
   - The token proves the user (`oid`) and the asking assistant (`azp`).
-- **Every route**: an assistant client's token is refused outside the interface; a token with no client is refused everywhere (IFC-04).
+- **Every route that takes a token** (`/api` and elevation; not the two health routes): an assistant client's token is refused outside the interface; a token with no client is refused everywhere (IFC-04).
 - **BFF → records gateway (name check)**: as the user only, `person.fullName`, held for the request only.
 - **The approved list**: reviewed configuration. No route writes it.
 
@@ -8498,7 +8499,7 @@ See section 3 (rows for `services/bff/src/assistant-interface`, `mocks/assistant
 
 ```text
 Client mock -> BFF: POST /api/v1/assistant-interface/questions {question} (Bearer U@c1, X-Request-Id R)
-BFF -> BFF: IFC-01 request id; IFC-02 per-client limit; IFC-03 token; IFC-04 azp=c1 -> assistant client;
+BFF -> BFF: IFC-01 request id; IFC-02 per-address limit (before any token); IFC-03 token; IFC-04 azp=c1 -> approved assistant;
             IFC-05 hub role; IFC-06 c1 in approvedAssistants; IFC-07 operation; IFC-08 body {question} 1..2000
 BFF -> CON-08 (as U): read setting ai.enabled                         => true
 BFF -> F-006 records gw (as U): list person.fullName (paged)          => names U may open
@@ -8528,7 +8529,7 @@ BFF --> Client mock: 200 {outcome: ask_in_hub, requestId, message: IMSG-ASK-IN-H
 
 Failure paths:
 Any class, scope, sensitivity or table missing or unknown -> RCL-09 restricted -> ask_in_hub (fail closed)
-Name list could not be read for the reply check -> restricted -> ask_in_hub
+Name list could not be read for the reply check, or not finished within 50 pages / 5,000 ms -> restricted -> ask_in_hub
 Same question from the Ask pane -> answered as before (no interfaceStep)
 ```
 
@@ -8536,15 +8537,16 @@ Same question from the Ask pane -> answered as before (no interfaceStep)
 
 ```text
 No bearer / expired / wrong audience / no access_as_user          -> 401 not_signed_in; refusal entry; nothing sent
-Token with no azp (any route, the interface included)            -> 401 not_signed_in (token_client_missing)
+Token with no azp (any /api or elevation route, the interface included) -> 401 not_signed_in (token_client_missing)
 Token U@c8 (copilot-stand-in, not approved) on the interface      -> 403 not_allowed (assistant_not_approved)
 Token U@c1 on POST /api/v1/assistant/questions, a register write,
-  records, access, elevation or /api/me                           -> 403 not_allowed (assistant_client_elsewhere); logged;
+  records, access, an elevation route or /api/me                  -> 403 not_allowed (assistant_client_elsewhere); logged;
                                                                      nothing read, asked, created or changed
-Web-client token U@a1 on the interface                            -> 403 not_allowed (hub_client_on_interface)
-DELETE /api/v1/assistant-interface/questions, or any other path   -> 404, no body (operation_not_offered); logged
+Web-client or Power App token on the interface                    -> 403 not_allowed (hub_client_on_interface)
+GET /health/live, GET /health/ready (no token, no client check)    -> answered as today; no record or assistant data (T-AUTH-08)
+DELETE /api/v1/assistant-interface/questions, or any other path   -> 404, fixed not_found problem (operation_not_offered); logged
 Body {question, page} / empty / 2001 chars / not JSON             -> 400 bad_request; no echo; refusal entry, no AI query entry
-Over the per-client limit                                         -> 429 throttled; refusal entry only (DEC-F019-13)
+Over the per-address limit (checked before the token)              -> 429 throttled; refusal entry only (DEC-F019-13)
 ```
 
 **S4 — name check (question)**
@@ -8560,6 +8562,7 @@ question names an invented person I                                => no match -
 
 Failure paths:
 List read fails (records store down)                              -> 503 unavailable; nothing sent; no partial answer
+List read not finished within 50 pages or 5,000 ms (NCK-06)       -> 503 unavailable; nothing sent; no match on a partial list
 AI switched off                                                   -> ai_switched_off before any name check
 ```
 
@@ -8576,6 +8579,7 @@ CON18_MODE=live and CON18_ENVIRONMENT_KIND=simulation                 -> refused
 CON18_MODE=live, client environment, no CON18_CERTIFICATION          -> refused
 CON18_PROCESSING_LOCATION recorded outside Australia (any mode)      -> refused; no interface call can be answered
 Profile approved clientId also in hubClientIds, or repeated          -> profile refused at load; start exits 1
+Profile 1.5.0 with no hubClientIds, or one without webClientId      -> profile refused at load; start exits 1 (no default list)
 ```
 
 **S6 — assistant client mock start and run**
@@ -8595,7 +8599,7 @@ A reply does not validate against the contract    -> contractValid false; T-CTR-
 
 ### 35.5 Rollback (F-029)
 
-Revert the F-029 merge commit, then run `npm run generate` to rebuild pack 2.10.0 (or the base version at that time) and its seeds. All eight CRs revert with it, profile 1.5.0 support included; the simulated profile fixture reverts in the same commit. No data migration, cloud resource or tenant change.
+Revert the F-029 merge commit, then run `npm run generate` to rebuild pack 2.34.0 (or the base version at that time) and its seeds. All eight CRs revert with it, profile 1.5.0 support included; the simulated profile fixture reverts in the same commit. No data migration, cloud resource or tenant change.
 
 ### 35.6 Sources
 

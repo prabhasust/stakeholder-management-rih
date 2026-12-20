@@ -7,11 +7,11 @@
 - Decision SF1 Q4 says the entry records which assistant asked.
 - FR-015 says a reply replaced under FR-007 is recorded as "ask in the hub", with the sources read as records used.
 - OI-05 says this is a schema change that needs an ADR and a G3 change request.
-- **Observed** in F-019's entry (`ai-query-entry.ts:27-73`): it writes an access-log entry with a free-text `detail`, and an `ai.query` event with a key-value `detail`. Neither has a column for the caller's client.
+- **Observed** in F-019's entry (`ai-query-entry.ts:41-110`; F-020 added the optional `subject`, which sets the door): it writes an access-log entry with a free-text `detail`, and an `ai.query` event with a key-value `detail`. Neither has a column for the caller's client.
 
 ## Decision
 
-1. `AiQueryEntry` gains an optional `askingAssistant`, the client GUID from the token. It is written as `askingAssistant=<id>` in both `detail` strings. The event's `door` is `assistant-interface` for interface questions.
+1. `AiQueryEntry` gains an optional `askingAssistant`, the client id from the token (a client id of F-039's `CLIENT_ID` shape; a GUID for the mock identities). It is written as `askingAssistant=<id>` in both `detail` strings. The event's `door` is `assistant-interface` for interface questions.
 2. `AiOutcome` gains `ask_in_hub`, in the denied/refused result group with no permission alert.
 3. No table or column is added. The entry keeps holding no question or answer text.
 
@@ -29,4 +29,4 @@
 
 ## Sources
 
-F-029 spec FR-015, Q4, OI-05 (`0e69d7cda069`); F-019 `ai-query-entry.ts` (`0ea1c5cc0678`), `answer-view.ts` (`6f6c9701efd0`); F-028 DEC-F028-07.
+F-029 spec FR-015, Q4, OI-05 (`0e69d7cda069`); F-019 `ai-query-entry.ts` (`c6023a4dd98a`), `answer-view.ts` (`d3b2122415cc`); F-028 DEC-F028-07.

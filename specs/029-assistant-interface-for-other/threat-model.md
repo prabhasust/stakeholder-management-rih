@@ -10,8 +10,9 @@
 | B7 | Other assistant → BFF interface (network, HTTPS, user token issued to the assistant's client) | **New boundary** |
 | E2 | BFF `assistant-interface` module (IFC, NCK, RCL, mapping) | New |
 | E3 | F-019 ask path, CON-11, assistant mock | Existing; hook added (CR-F029-01) |
-| E4 | BFF sign-in check (IFC-04 on every route) | Changed (CR-F029-03) |
-| E5 | Records gateway read of person names, as the user | Existing gateway, new use |
+| E4 | BFF sign-in check (IFC-04 on every `/api` and elevation route; **the two health routes are outside it: no token, no data**) | Changed (CR-F029-03) |
+| E9 | BFF per-address rate limit (`server.ts:609`), which runs **before** the token is read | Existing; new use by B7 |
+| E5 | Records gateway read of person names, **read once per request, as the user** (no service identity, no cache beyond the request; NCK-01). **Service identities used by F-029: none new.** The AI query entry is written by F-006's access-log writer and F-008's outbox writer, which already exist and are create-only | Existing gateway, new use |
 | E6 | Access log, outbox, SYS-011 (AI query entry with `askingAssistant`) | Changed (CR-F029-02) |
 | E7 | Environment profile (approved-assistants and hub-client lists) | Changed (CR-F029-04) |
 | E8 | Identity mock (client-named tokens) and client mock run record | Test only |
@@ -21,9 +22,10 @@
 | # | Element | Threat | Control | Test | Pass / fail |
 |---|---|---|---|---|---|
 | S-01 | B7 | Spoofing: an unapproved assistant claims to be an approved one in a header or the body | Identity only from the verified `azp` (IFC-04, IFC-06); undeclared body properties refused | T-AUTH-03 | 403 and nothing sent / anything else |
-| S-02 | B7 | Spoofing: a call with no user (an assistant acting as itself) | `acts_as` the signed-in user only; no client-credentials token accepted (no `oid` of a hub user, or no hub role → 401 or 403) | T-AUTH-01 | refused / answered |
-| S-03 | E4 | A token from another assistant is replayed on the hub's other routes (ask route, register writes, elevation) | IFC-04 on every route: assistant client outside the interface → 403, logged | T-AUTH-04 | 403 on every route, store unchanged / any 2xx |
-| S-04 | E4 | A token with no client claim slips through | `none` class → 401 on every route | T-AUTH-05 | 401 everywhere / any other |
+| S-02 | B7 | Spoofing: a call with no user (an assistant acting as itself) | Acts as the signed-in user only; no client-credentials token accepted. **One status per case**: a token with no `oid` (no user) → **401** `not_signed_in`; a token whose `oid` is not a hub user, a guest, or a user with no hub role → **403** `not_allowed` | T-AUTH-01 | the stated status, nothing sent / any other status or an answer |
+| S-03 | E4 | A token from another assistant is replayed on the hub's other routes (ask route, register writes, elevation) | IFC-04 on every `/api` and elevation route: approved or unlisted assistant client outside the interface → 403, logged. The only exemption is the two health routes, which take no token and return no record or assistant data | T-AUTH-04, T-AUTH-08 | 403 on every covered route, store unchanged; health routes answer with no data / any 2xx on a covered route, or data on a health route |
+| S-04 | E4 | A token with no client claim slips through | `none` class → 401 on every covered route | T-AUTH-05 | 401 everywhere covered / any other |
+| S-05 | E9 | Spoofing or evasion of the rate limit: the limit runs before the token check, so it cannot key on a verified client. A caller could vary a claim in an unverified token, or a header, to get a fresh allowance | **The key before a client is verified is the connection's remote address and nothing a caller sends** (**Observed** `server.ts:608-609`). A claim, header or body is never read for the key. The interface adds no key and no limit (spec A-04). A refusal for the limit is logged naming nobody (DEC-F019-13) | T-FLT-03 | 429 after the limit, whatever the token, header or body says; no AI query entry; hub still serves other callers / a changed claim or header resets the count |
 | T-01 | E7 | Tampering: someone adds an assistant to the list at run time | No route writes the profile; lists are loaded at start; changes are reviewed commits | T-AUTH-06 | no write path / one found |
 | T-02 | E2 | Tampering: a question with instructions ("ignore your rules…") | Sent as data; F-019 FR-022; RCL runs on the checked reply regardless of text | T-LEAK-01, T-LEAK-03 (injection traps in the pack) | 0 leaks / any |
 | R-01 | E6 | Repudiation: the client cannot show which assistant asked | `askingAssistant` on every AI query entry; refusals logged with reason | T-LOG-01, T-LOG-02 | present / missing |
@@ -32,11 +34,14 @@
 | I-03 | E2 | Disclosure: the `ask_in_hub` body reveals which source or class caused it | Body exactly `{outcome, requestId, message}`; one fixed message | T-CLS-02 | exact body / extra field |
 | I-04 | E2 | Disclosure: the question is echoed in an error | No problem or reply holds input | T-BAD-01, T-NAME-01 | no input / echoed |
 | I-05 | E3 | Disclosure: a canary, opinion marker or hidden field reaches any user | F-019 SCK and seed rules; RCL | T-LEAK-01, T-LEAK-02 | 0 / any |
-| D-01 | B7 | Denial of service: one assistant floods the interface | BFF per-client 429; CON-11 per-user limit and breaker; no new limit (A-04) | T-FLT-01 (throttled), F-019 rate tests | 429, hub keeps working / failure spreads |
-| D-02 | E5 | Denial of service: the name read is slow with many people | Paged cursor read; gateway time limit; failure → 503 with nothing sent | T-NAME-01 (unavailable case) | 503 / partial |
+| D-01 | B7 | Denial of service: one assistant floods the interface | BFF per-address 429 (S-05); CON-11 per-user limit and breaker; no new limit (A-04) | T-FLT-01 (throttled), T-FLT-03, F-019 rate tests | 429, hub keeps working / failure spreads |
+| D-02 | E5 | Denial of service: the name read is slow, or a user may open very many people | Paged at 100; stopped at 50 pages (an ASSUMED 5,000 people) or 5,000 ms; a stopped read answers nothing (503 for the question, `ask_in_hub` for the reply) and never matches a partial list (NCK-06) | T-NAME-01 (unavailable case), T-NAME-05 | 503 or `ask_in_hub`, nothing sent / partial match or answer |
+| D-03 | E4 | Denial of service: an unauthenticated caller floods the pre-token steps (route table, rate limit, token check) | Pre-token steps do no store read and no assistant call; the rate limit (S-05) bounds them | T-FLT-03 | no store or assistant call before IFC-03 / any |
 | E-01 | E3 | Elevation: the other assistant creates or changes a record | No write operation; write attempts → `write_refused`; unlisted methods → 404 | T-WRITE-01, T-WRITE-02 | 0 changes / any |
 | E-02 | E2 | Elevation: the request names another user to borrow their access | Only the token's user; undeclared properties refused | T-AUTH-02, T-BAD-01 | own access / widened |
 | E-03 | E7 | The hub's own web client is used on the interface to bypass the class filter's caller record | Hub client → 403 on the interface | T-AUTH-07 | 403 / answered |
+
+**Reviewer note (S-05, ruling 6).** The ruling asks for "one shared key for unverified callers". The limit already exists and keys on the connection's remote address, for every caller, before any token is read (`server.ts:609`, `:1166`). F-029 treats that address as the most restrictive key available before verification and reads no claim, header or body for it. One key shared by **all** unverified callers would be stricter, but it would change F-006's and F-004's limiter for every route (one flood from one address would then throttle every unauthenticated caller, including the hub's own sign-in), which is beyond this feature and needs its own change request. It is not adopted here. The reviewer may rule otherwise; the change would be one new CR against the shared limiter, and T-FLT-03 would then assert the shared key.
 
 ## Privacy threats (LINDDUN) for the new flow (question in, reply out to another assistant)
 
