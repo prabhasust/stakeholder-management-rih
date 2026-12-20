@@ -3555,11 +3555,11 @@ migration.
 | `specs/050-design-system-and-modern/plan.md` | plan stage | see G3 pack |
 | `specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml` | 1.0.0 | see G3 pack |
 
-## 15. F-029 Assistant interface for other assistants (proposal, plan stage)
+## 35. F-029 Assistant interface for other assistants (proposal, plan stage)
 
 **Source:** `specs/029-assistant-interface-for-other/` (spec approved at G2 `0e69d7cda069`; plan, data model, contract `assistant-interface.openapi.yaml` 1.0.0, ADR-F029-01 to ADR-F029-04, CR-F029-01 to CR-F029-08). **Status:** Proposal for G3. Identifiers (IFC, RCL, NCK, ACM, outcomes) are those of the F-029 data model.
 
-### 15.1 Context (delta to 12.1 and 14.1)
+### 35.1 Context (delta to 12.1 and 14.1)
 
 ```text
  Hub user --prompt--> Other assistant (Microsoft 365 Copilot or approved local agent; in this build: assistant client mock)
@@ -3575,7 +3575,7 @@ migration.
  The hub never calls the other assistant (no outbound adapter; MS-37, D16).
 ```
 
-### 15.2 Containers and trust boundaries (delta)
+### 35.2 Containers and trust boundaries (delta)
 
 ```text
 +------------------------+  B7  +--------------------------------------------+   as U   +---------------------+
@@ -3613,11 +3613,11 @@ migration.
 5. Otherwise `askAssistant` runs F-019's path (CON-11, SCK-01 to SCK-07). For an `answered` reply, `interfaceStep.classifyAnswered` applies RCL to the facts just read. If the class is `general` or `sensitive`, the answer is sent; otherwise `ask_in_hub`.
 6. One AI query entry is written with `askingAssistant`. `reply-mapping.ts` builds the reply. Nothing is cached or kept.
 
-### 15.3 Processing locations
+### 35.3 Processing locations
 
 See section 3 (rows for `services/bff/src/assistant-interface`, `mocks/assistant-client` and SYS-018). SYS-018's location is not recorded. CON-18 refuses sandbox and live until it is recorded as Australia, and refuses to start if a location outside Australia is recorded.
 
-### 15.4 Text sequences (each with its failure path)
+### 35.4 Text sequences (each with its failure path)
 
 **S1 — ask and answer (wholly general or sensitive)**
 
@@ -3718,11 +3718,11 @@ Identity mock refuses an unknown clientId         -> 400; the client reports and
 A reply does not validate against the contract    -> contractValid false; T-CTR-01 fails
 ```
 
-### 15.5 Rollback (F-029)
+### 35.5 Rollback (F-029)
 
 Revert the F-029 merge commit, then run `npm run generate` to rebuild pack 2.10.0 (or the base version at that time) and its seeds. All eight CRs revert with it, profile 1.5.0 support included; the simulated profile fixture reverts in the same commit. No data migration, cloud resource or tenant change.
 
-### 15.6 Sources
+### 35.6 Sources
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|
