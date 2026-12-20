@@ -27,6 +27,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-028, plan stage):** F-028 adds the Ask pane to the web app (header, Teams bar and phone bottom bar), a non-modal side region whose questions and replies live only in browser memory; a `declined` outcome from the assistant's decline topics through CON-11, the ask route and the AI query entry; a read route for the suggested questions held in one setting row; and the assistant's configuration as a versioned file in `assistant/` that a person loads into the real agent in the sandbox. It adds no connector, mock, store, region, permission or direct call. See "13. F-028 Ask pane and assistant configuration" below.
 
+**Proposal (F-029, plan stage):** F-029 adds the hub's assistant interface for other assistants, CON-18 for SYS-018 (Microsoft 365 Copilot and approved local agents). It is an inbound route group in the backend-for-frontend (`/api/v1/assistant-interface/`) that asks the hub's assistant through F-019's checked path as the signed-in user. A reply leaves only when it is wholly `general` or `sensitive`; otherwise the caller gets "ask in the hub". The interface is read-only. It is open only to assistants on an approved list in the environment profile (1.5.0), which in this build holds only the assistant client mock's identities. Every other route now refuses a token issued to an assistant client. The feature also adds the assistant client mock (a script, SIM 5.17). It adds no store, region, permission or direct call, and the hub calls no assistant. It runs in simulated mode only. See "15. F-029 Assistant interface for other assistants" below.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -99,6 +101,9 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `services/bff` suggested-questions route | As `services/bff` | F-028 proposal; reads one `general` setting row as the user |
 | `assistant/` (assistant configuration) | Repository only; read by tests | F-028 proposal; never read at run time; a person loads it into SYS-009 in the sandbox |
 | SYS-009 conversation transcripts (90 days) | **Not recorded** (the client's environment, to confirm; F-028 DEC-F028-09) | Sandbox and live only, by a person; nothing kept in simulated mode |
+| `services/bff/src/assistant-interface` (CON-18) | As `services/bff` | F-029 proposal; inbound; no store; question and person names in memory per request only |
+| `mocks/assistant-client` and `.sim-output/assistant-client/` | Developer workstation or CI runner, loopback; no port | F-029 proposal; test-only script (SIM 5.17); run record deleted at the next run |
+| SYS-018 Microsoft 365 Copilot and approved local agents | **Not recorded** (catalogue `<must be Australia>`) | F-029: sandbox and live refused until recorded Australia with the FR-012 approvals; never live in this build |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -3549,3 +3554,178 @@ migration.
 |---|---|---|
 | `specs/050-design-system-and-modern/plan.md` | plan stage | see G3 pack |
 | `specs/050-design-system-and-modern/contracts/trust-facts.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 15. F-029 Assistant interface for other assistants (proposal, plan stage)
+
+**Source:** `specs/029-assistant-interface-for-other/` (spec approved at G2 `0e69d7cda069`; plan, data model, contract `assistant-interface.openapi.yaml` 1.0.0, ADR-F029-01 to ADR-F029-04, CR-F029-01 to CR-F029-08). **Status:** Proposal for G3. Identifiers (IFC, RCL, NCK, ACM, outcomes) are those of the F-029 data model.
+
+### 15.1 Context (delta to 12.1 and 14.1)
+
+```text
+ Hub user --prompt--> Other assistant (Microsoft 365 Copilot or approved local agent; in this build: assistant client mock)
+                          |
+                          |  HTTPS, Bearer = user's hub token issued to the assistant's client (azp), X-Request-Id
+                          v  POST /api/v1/assistant-interface/questions ; GET /api/v1/assistant-interface/operations
+              Backend-for-frontend (services/bff)
+              - sign-in check on EVERY route: client class (hub | assistant | none)   [CR-F029-03]
+              - assistant-interface module (CON-18): approved list, body, switch, name check, F-019 path, reply class
+                          |
+                          v  askAssistant(..., interfaceStep)        (F-019, unchanged path)
+              CON-11 -> assistant mock :3447 (simulated) | SYS-009 (sandbox, a person)
+ The hub never calls the other assistant (no outbound adapter; MS-37, D16).
+```
+
+### 15.2 Containers and trust boundaries (delta)
+
+```text
++------------------------+  B7  +--------------------------------------------+   as U   +---------------------+
+| Assistant client mock  | ---> | BFF: auth (IFC-01..05, every route)         | -------> | F-006 records gw    |
+| mocks/assistant-client | <--- |      assistant-interface (IFC-06..12)       |  names   | -> CON-08 -> mock   |
+| (no port; run record   |      |      reply-class (RCL) / name-check (NCK)   | -------> | (person.fullName,   |
+|  .sim-output/)         |      |      reply-mapping, interface-messages      |          |  sources)           |
++-----------+------------+      +---------+---------------------+------------+          +---------------------+
+            | test-tokens (clientId)       | askAssistant         | one AI query entry (askingAssistant)
+            v                              v                      v
++------------------------+      +-------------------+   +------------------------------+
+| Identity mock :3101    |      | CON-11 -> mock    |   | access log (F-006), outbox    |
+| assistant-clients.json |      | assistant :3447   |   | (F-008) -> SYS-011 mock       |
++------------------------+      +-------------------+   +------------------------------+
+ Environment profile 1.5.0 (reviewed, loaded at start): identity.hubClientIds, assistantInterface.approvedAssistants
+ Contract assistant-interface.openapi.yaml read by the BFF route tests AND the client mock
+```
+
+**Trust boundaries**
+
+- **B7 (new)**: other assistant → BFF interface. This is a network boundary, HTTPS with TLS 1.2 or higher. What crosses:
+  - **In**: the question text and the request id.
+  - **Out**: only replies whose content is wholly `general` or `sensitive` (RCL), or a fixed message.
+  - The token proves the user (`oid`) and the asking assistant (`azp`).
+- **Every route**: an assistant client's token is refused outside the interface; a token with no client is refused everywhere (IFC-04).
+- **BFF → records gateway (name check)**: as the user only, `person.fullName`, held for the request only.
+- **The approved list**: reviewed configuration. No route writes it.
+
+**Data flows**
+
+1. The assistant posts `{question}` with the user's token.
+2. The BFF runs IFC-01 to IFC-08: request id, rate limit, token, client class, role, approved assistant, operation, body.
+3. It reads `ai.enabled` as the user. If AI is off, F-019's path answers `ai_switched_off`.
+4. It reads, as the user, the full names of the people that user may open. If the question names one, the reply is `ask_in_hub`, logged, and nothing is sent.
+5. Otherwise `askAssistant` runs F-019's path (CON-11, SCK-01 to SCK-07). For an `answered` reply, `interfaceStep.classifyAnswered` applies RCL to the facts just read. If the class is `general` or `sensitive`, the answer is sent; otherwise `ask_in_hub`.
+6. One AI query entry is written with `askingAssistant`. `reply-mapping.ts` builds the reply. Nothing is cached or kept.
+
+### 15.3 Processing locations
+
+See section 3 (rows for `services/bff/src/assistant-interface`, `mocks/assistant-client` and SYS-018). SYS-018's location is not recorded. CON-18 refuses sandbox and live until it is recorded as Australia, and refuses to start if a location outside Australia is recorded.
+
+### 15.4 Text sequences (each with its failure path)
+
+**S1 — ask and answer (wholly general or sensitive)**
+
+```text
+Client mock -> BFF: POST /api/v1/assistant-interface/questions {question} (Bearer U@c1, X-Request-Id R)
+BFF -> BFF: IFC-01 request id; IFC-02 per-client limit; IFC-03 token; IFC-04 azp=c1 -> assistant client;
+            IFC-05 hub role; IFC-06 c1 in approvedAssistants; IFC-07 operation; IFC-08 body {question} 1..2000
+BFF -> CON-08 (as U): read setting ai.enabled                         => true
+BFF -> F-006 records gw (as U): list person.fullName (paged)          => names U may open
+BFF -> name-check(question)                                           => no match
+BFF -> askAssistant(..., interfaceStep{askingAssistant=c1})           (F-019 S1: CON-11 -> mock, SCK-01..07 pass)
+F-019 path -> interfaceStep.classifyAnswered(view, facts)             => RCL class "sensitive" -> send
+F-019 path -> Access log: ai-query, aiOutcome=answered;askingAssistant=c1 ; Outbox: ai.query door=assistant-interface
+BFF -> reply-mapping                                                  => {outcome: answered, requestId, aiGenerated, answerText, sources}
+BFF --> Client mock: 200 (validated against the contract; every field recorded in the run record)
+
+Failure paths:
+Assistant down / slow / throttled / bad data -> F-019 outcomes (ai_unavailable, 504, 429, 502); one entry; never partial
+Source fails SCK-02 -> 200 answer_withheld + IMSG-WITHHELD; entry denied; ai_permission_test_failure alert (F-019 S2)
+Records store, access log or outbox down -> 503; no answer delivered
+```
+
+**S2 — ask in the hub (class above general or sensitive)**
+
+```text
+... as S1 up to classifyAnswered
+F-019 path -> classifyAnswered: a source is an interaction (RCL-03), or restricted (RCL-01), or retail-facing (RCL-02),
+              or an unlisted table (RCL-07), or a name of a person U may open is in the text or a title (RCL-08)
+           => ask_in_hub
+F-019 path -> Access log: ai-query, aiOutcome=ask_in_hub;askingAssistant=c1, recordIds = sources read
+              (restricted or ring-fenced sources also logged as reads, F-019 §5.3)
+BFF --> Client mock: 200 {outcome: ask_in_hub, requestId, message: IMSG-ASK-IN-HUB}   (nothing about which source or class)
+
+Failure paths:
+Any class, scope, sensitivity or table missing or unknown -> RCL-09 restricted -> ask_in_hub (fail closed)
+Name list could not be read for the reply check -> restricted -> ask_in_hub
+Same question from the Ask pane -> answered as before (no interfaceStep)
+```
+
+**S3 — refusals**
+
+```text
+No bearer / expired / wrong audience / no access_as_user          -> 401 not_signed_in; refusal entry; nothing sent
+Token with no azp (any route, the interface included)            -> 401 not_signed_in (token_client_missing)
+Token U@c8 (copilot-stand-in, not approved) on the interface      -> 403 not_allowed (assistant_not_approved)
+Token U@c1 on POST /api/v1/assistant/questions, a register write,
+  records, access, elevation or /api/me                           -> 403 not_allowed (assistant_client_elsewhere); logged;
+                                                                     nothing read, asked, created or changed
+Web-client token U@a1 on the interface                            -> 403 not_allowed (hub_client_on_interface)
+DELETE /api/v1/assistant-interface/questions, or any other path   -> 404, no body (operation_not_offered); logged
+Body {question, page} / empty / 2001 chars / not JSON             -> 400 bad_request; no echo; refusal entry, no AI query entry
+Over the per-client limit                                         -> 429 throttled; refusal entry only (DEC-F019-13)
+```
+
+**S4 — name check (question)**
+
+```text
+BFF -> F-006 records gw (as U): list person.fullName              => [... "Name P" ...]  (only people U may open)
+question contains "name p" (any case, whole words)               => match -> 200 ask_in_hub; entry, recordIds none;
+                                                                     CON-11 not called
+question names H (a person U may not open)                        => H not in the list -> no match -> F-019 path
+question names an invented person I                                => no match -> F-019 path
+  H and I questions are both unknown to the mock                   => both no_sources_found; bodies identical apart from
+                                                                     requestId; entries identical in outcome and records used
+
+Failure paths:
+List read fails (records store down)                              -> 503 unavailable; nothing sent; no partial answer
+AI switched off                                                   -> ai_switched_off before any name check
+```
+
+**S5 — CON-18 mode at BFF start**
+
+```text
+start -> assistant-interface settings: CON18_MODE unset             => simulated; approved list from profile 1.5.0 -> started
+CON18_MODE=sandbox with every condition recorded (test-only records) => sandbox accepted (same package)
+
+Failure paths:
+CON18_MODE=sandbox and any of NFR-INT-02, NFR-AI-11, NFR-AI-12, E09, location Australia, spend cap, keeping decision missing
+  -> refused, naming each missing condition; BFF start exits 1
+CON18_MODE=live and CON18_ENVIRONMENT_KIND=simulation                 -> refused even with every condition
+CON18_MODE=live, client environment, no CON18_CERTIFICATION          -> refused
+CON18_PROCESSING_LOCATION recorded outside Australia (any mode)      -> refused; no interface call can be answered
+Profile approved clientId also in hubClientIds, or repeated          -> profile refused at load; start exits 1
+```
+
+**S6 — assistant client mock start and run**
+
+```text
+start-system -> part assistant-client: load seed sys-018; assertSeedPackVersion  => ready (within 300 s)
+npm run assistant-client -- --run R
+client -> identity mock: POST /runs/R/test-tokens {userPrincipalName, clientId: c1} => token U@c1 (azp=c1)
+client -> BFF: 20 asks as each item's askedBy user; FAULT-SYS-018-MALFORMED; FAULT-SYS-018-DUPLICATE (twice)
+client -> run record: sent, received, contractValid, receivedFieldClasses (deleted at the next run)
+
+Failure paths:
+Seed of another pack version                       -> refused; part fails; all parts stopped; exit 1
+Identity mock refuses an unknown clientId         -> 400; the client reports and stops
+A reply does not validate against the contract    -> contractValid false; T-CTR-01 fails
+```
+
+### 15.5 Rollback (F-029)
+
+Revert the F-029 merge commit, then run `npm run generate` to rebuild pack 2.10.0 (or the base version at that time) and its seeds. All eight CRs revert with it, profile 1.5.0 support included; the simulated profile fixture reverts in the same commit. No data migration, cloud resource or tenant change.
+
+### 15.6 Sources
+
+| Path | Version | SHA-256 (first 12) |
+|---|---|---|
+| `specs/029-assistant-interface-for-other/spec.md` | G2-approved | `0e69d7cda069` |
+| `specs/029-assistant-interface-for-other/plan.md` | G3 draft | see the G3 pack |
+| `docs/architecture/architecture.md` | before this change | `771d4b5c764b` |

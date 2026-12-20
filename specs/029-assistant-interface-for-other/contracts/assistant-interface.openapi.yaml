@@ -1,0 +1,387 @@
+openapi: 3.1.0
+info:
+  title: SRIH assistant interface for other assistants (CON-18)
+  version: 1.0.0
+  x-data-class-rule: >-
+    Field labels follow F-019's assistant-bff contract 1.2.0 and are never lowered (spec Q6): `question`,
+    `answerText`, a source's `title` and `link` are labelled `restricted`, which is the highest class the field MAY
+    hold. What a given reply DOES hold is worked out by the reply-class rule RCL-01 to RCL-09 (data-model.md §4);
+    only a reply whose content is wholly `general` or `sensitive` (catalogue SYS-018 `data_classes`) is sent; any
+    other gets outcome `ask_in_hub`. Identifiers, enums, flags and problem fields are `general`. `message` is fixed
+    product text, `general`.
+  description: >-
+    Lets an approved assistant (in this build only the assistant client mock's identities, ADR-F029-02) ask the
+    hub's assistant on behalf of the signed-in user (FS-ASK-05, CON-18, MS-37). Read-only: the only operation that
+    takes a body is asking a question (FS-ASK-06). The bearer token is the signed-in user's hub token issued to the
+    asking assistant's client; the asking assistant is taken from the token's `azp` claim, never from a header or
+    body. Every question goes through F-019's checked path (`askAssistant`, as the user). The shared health checks
+    `GET /health/live` and `GET /health/ready` are the BFF's (F-013) and are listed by `listOperations`, not
+    redefined here. Any other method or path under `/api/v1/assistant-interface/` is answered 404 with no body and
+    nothing changes. Rate limit: the BFF's existing per-client limit (F-019 DEC-F019-13, spec A-04) answers 429
+    `throttled` with `Retry-After`; no new limit. Simulated mode only in this build (FR-012).
+servers:
+  - url: https://127.0.0.1:4443
+    description: Backend-for-frontend on the developer workstation (simulated mode)
+security:
+  - assistantClientBearer: []
+paths:
+  /api/v1/assistant-interface/questions:
+    post:
+      operationId: askOnBehalfOfUser
+      summary: Ask the hub's assistant a question as the signed-in user
+      description: >-
+        Order of checks (data-model.md §2): request id; per-client rate limit; token (signature, issuer, audience,
+        expiry, scope `access_as_user`); client in the token (`azp`) present and verifiable; hub role; asking
+        assistant on the approved-assistants list; body; AI switch; question name check (NCK-01 to NCK-05); F-019's
+        ask path; reply-class rule (RCL-01 to RCL-09); reply. 401, 403, 404, 429 and 400 are refused requests: one
+        refusal entry, no AI query entry, nothing sent to the assistant. Every other reply gives exactly one AI query
+        entry holding the asking assistant (ADR-F029-03). No reply or problem repeats the question.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InterfaceQuestion'
+      responses:
+        '200':
+          description: The reply for this user. Never a partial answer.
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestIdEcho'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InterfaceReply'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/NotAllowed'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '502':
+          $ref: '#/components/responses/BadData'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '504':
+          $ref: '#/components/responses/Timeout'
+  /api/v1/assistant-interface/operations:
+    get:
+      operationId: listOperations
+      summary: The interface's published list of operations
+      description: >-
+        Fixed list (FR-009, Story 3 scenario 2): asking a question, this list, and the shared health checks. It
+        offers no operation that creates, changes, deletes, saves or sends anything. Same sign-in, client and
+        approved-assistant checks as asking; no AI query entry.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The list of operations
+          headers:
+            x-request-id:
+              $ref: '#/components/headers/RequestIdEcho'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationList'
+        '401':
+          $ref: '#/components/responses/NotSignedIn'
+        '403':
+          $ref: '#/components/responses/NotAllowed'
+        '429':
+          $ref: '#/components/responses/Throttled'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+components:
+  securitySchemes:
+    assistantClientBearer:
+      type: http
+      scheme: bearer
+      description: >-
+        The signed-in user's hub token (audience the BFF, scope `access_as_user`, F-004), issued to the asking
+        assistant's client: `azp` (or `appid` for a version 1 token) names that client. A token whose client is one
+        of the hub's own clients is refused here (403 `not_allowed`); a token whose client is not on the
+        approved-assistants list is refused here (403 `not_allowed`); a token with no verifiable client is refused
+        on every route (401 `not_signed_in`). An assistant client's token is refused on every other hub route
+        (403 `not_allowed`, logged). Authorization header at most 8,192 characters.
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: Carried to CON-11 and the assistant (IA-15, SIM-MCK-12). The BFF makes one when absent or not a UUID.
+      schema:
+        type: string
+        format: uuid
+        x-data-class: general
+  headers:
+    RequestIdEcho:
+      description: The request id used for this request
+      schema:
+        type: string
+        format: uuid
+        x-data-class: general
+    RetryAfter:
+      description: Whole seconds to wait
+      schema:
+        type: integer
+        minimum: 1
+        x-data-class: general
+  schemas:
+    InterfaceQuestion:
+      type: object
+      additionalProperties: false
+      required: [question]
+      description: >-
+        Exactly one property. A page, a file, another user's name, an assistant identity or any other property is
+        refused as 400 `bad_request` (FR-030, spec A-03). Length is counted after trimming; 1 and 2,000 characters
+        are accepted.
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          x-data-class: restricted
+          description: Treated as data, never as an instruction (NFR-AI-08). Never echoed, logged or kept.
+    InterfaceOutcome:
+      type: string
+      x-data-class: general
+      enum: [answered, no_sources_found, answer_withheld, write_refused, declined, ai_switched_off, ai_unavailable, ask_in_hub]
+      description: >-
+        F-019's seven outcomes (assistant-bff 1.2.0, same spelling and meaning) and `ask_in_hub`. A client treats an
+        outcome it does not know as a non-answer. `ask_in_hub`: the question or the reply holds a data class not
+        approved for SYS-018; the body says nothing about which source or class caused it.
+    InterfaceReply:
+      type: object
+      additionalProperties: false
+      required: [outcome, requestId]
+      properties:
+        outcome:
+          $ref: '#/components/schemas/InterfaceOutcome'
+        requestId:
+          type: string
+          format: uuid
+          x-data-class: general
+        aiGenerated:
+          const: true
+          x-data-class: general
+        answerText:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          x-data-class: restricted
+          description: Plain text. Render as text, never as HTML or markdown links (F-019 OI-11, SC-25).
+        sources:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/InterfaceSource'
+        message:
+          $ref: '#/components/schemas/FixedMessage'
+      allOf:
+        - if:
+            properties:
+              outcome:
+                const: answered
+          then:
+            required: [aiGenerated, answerText, sources]
+            not:
+              required: [message]
+          else:
+            required: [message]
+            not:
+              anyOf:
+                - required: [aiGenerated]
+                - required: [answerText]
+                - required: [sources]
+    InterfaceSource:
+      type: object
+      additionalProperties: false
+      required: [kind, title, link]
+      description: Same shape and rules as F-019's `AnswerSource` (assistant-bff 1.2.0); the link opens the record or document in the hub, where F-006 applies the access rule at that moment.
+      properties:
+        kind:
+          type: string
+          enum: [record, document]
+          x-data-class: general
+        table:
+          type: string
+          maxLength: 64
+          x-data-class: general
+        recordId:
+          type: string
+          format: uuid
+          x-data-class: general
+        driveId:
+          type: string
+          maxLength: 200
+          x-data-class: general
+        itemId:
+          type: string
+          maxLength: 200
+          x-data-class: general
+        title:
+          type: string
+          minLength: 1
+          maxLength: 400
+          x-data-class: restricted
+        link:
+          type: string
+          maxLength: 1000
+          x-data-class: restricted
+      allOf:
+        - if:
+            properties:
+              kind:
+                const: record
+          then:
+            required: [table, recordId]
+            not:
+              anyOf:
+                - required: [driveId]
+                - required: [itemId]
+          else:
+            required: [driveId, itemId]
+            not:
+              anyOf:
+                - required: [table]
+                - required: [recordId]
+    FixedMessage:
+      type: string
+      x-data-class: general
+      description: >-
+        One fixed text per non-answer outcome (data-model.md §3), worded as the Ask pane's message for the same
+        outcome (F-028 data-model §6), and for `ask_in_hub` "This answer can only be shown in the hub. Open the hub
+        and ask your question there." Never holds question text, a name, a source or a reason.
+      enum:
+        - No sources found for this question. Try asking it another way, or use search.
+        - This answer could not be shown. Try asking your question another way.
+        - The assistant cannot create or change records. To make a change, open the record and change it there.
+        - The assistant only answers questions about the hub's records and documents. It does not give opinions about people beyond what the records say. Try asking about meetings, commitments or other records.
+        - AI is switched off. Records, search and dashboards still work.
+        - AI is not available right now. Try again later. Records, search and dashboards still work.
+        - This answer can only be shown in the hub. Open the hub and ask your question there.
+    OperationList:
+      type: object
+      additionalProperties: false
+      required: [interfaceVersion, operations]
+      properties:
+        interfaceVersion:
+          const: 1.0.0
+          x-data-class: general
+        operations:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [method, path, operationId]
+            properties:
+              method:
+                type: string
+                enum: [GET, POST]
+                x-data-class: general
+              path:
+                type: string
+                enum: [/api/v1/assistant-interface/questions, /api/v1/assistant-interface/operations, /health/live, /health/ready]
+                x-data-class: general
+              operationId:
+                type: string
+                enum: [askOnBehalfOfUser, listOperations, healthLive, healthReady]
+                x-data-class: general
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail, requestId]
+      description: F-019's problem body (assistant-bff 1.2.0), limited to the kinds this interface sends. Never repeats what was sent.
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:srih:problem:bad_request
+            - urn:srih:problem:not_signed_in
+            - urn:srih:problem:not_allowed
+            - urn:srih:problem:throttled
+            - urn:srih:problem:unavailable
+            - urn:srih:problem:log_unavailable
+            - urn:srih:problem:identity_unavailable
+            - urn:srih:problem:timeout
+            - urn:srih:problem:bad_data
+          x-data-class: general
+        title:
+          type: string
+          maxLength: 200
+          x-data-class: general
+        status:
+          type: integer
+          enum: [400, 401, 403, 429, 502, 503, 504]
+          x-data-class: general
+        detail:
+          type: string
+          maxLength: 400
+          x-data-class: general
+        requestId:
+          type: string
+          format: uuid
+          x-data-class: general
+        field:
+          type: string
+          enum: [question, body]
+          x-data-class: general
+  responses:
+    BadRequest:
+      description: Body not exactly `{question}`, question empty or over 2,000 characters, or not JSON. Refused request; nothing sent.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotSignedIn:
+      description: No bearer, malformed, expired, wrong issuer or audience, no `access_as_user`, no verifiable client, or a mock token outside simulated mode.
+      headers:
+        www-authenticate:
+          schema:
+            type: string
+            x-data-class: general
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotAllowed:
+      description: User unknown to the hub or with no hub role; guest; a hub client's token; or an asking assistant not on the approved-assistants list.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Throttled:
+      description: The BFF's per-client limit, or the assistant throttled past the time left (F-019).
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    BadData:
+      description: The assistant's reply could not be read (F-019). Nothing from it is returned.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: A hub dependency (records store, access log, outbox, identity) failed. No partial answer.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Timeout:
+      description: F-019's 28,000 ms budget ran out. Never a partial answer.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
