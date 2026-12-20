@@ -91,7 +91,9 @@ function reminderJobs(reminders: SimulatedBackgroundOptions["reminders"], alerts
 /** F-032's job, every minute (plan: the job runs every 60 s). Without its dependencies the job is left out. */
 function notificationJobs(notifications: SimulatedBackgroundOptions["notifications"], reminders: SimulatedBackgroundOptions["reminders"], clock: () => Date): Job[] {
   if (!notifications) return [];
-  const everyMinute = { anchor: new Date().toISOString(), everyMinutes: 1 };
+  // The first run is a minute after the start, not at the start. The records mock keeps only the latest 100 requests across all
+  // mock runs, so a run at start-up (reading, claiming, sending) crowded out the first requests of tests that read that log.
+  const everyMinute = { anchor: new Date(Date.now() + 60_000).toISOString(), everyMinutes: 1 };
   // The job raises the due commitment reminders itself when the listed reminder read is available (F-032 T101, DEC-F032-10).
   const reminderRaising = reminders
     ? { sources: createCommitmentReminderReader({ ...reminders, settingsStore: seededSettingsStore() }), now: clock }

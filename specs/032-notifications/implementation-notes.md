@@ -546,3 +546,25 @@ The first three need the owner to choose between (a) allowing 21 access plants a
 ## Verify fix: teams-contract-limits timing (nfr_perf_10)
 - The full `vitest run` in verify was killed (`Killed`, no assertion failure) — a resource kill, not a test failure. I ran the F-032 test files by path instead (WVR-E2E-01).
 - `tests/integration/notifications-offline.test.ts` failed because its nested offline run failed `teams-contract-limits` > nfr_perf_10: the last send was throttled 32 ms short. The test slept `wait + 50` ms, where `wait` was what was left of the 1000 ms window after the first call; on a slow run that is shorter than the window the `again` send had just opened. It now sleeps one whole window (1050 ms). Assertions unchanged; no production code changed.
+
+## Round of 2026-12-20 (pr feedback 7, round 5 of the PR gate)
+
+**How to read this change.** One code change, one line of anchor in `scripts/start-background-simulated.ts`: the `notification-send` job's first run is a minute after the start, not at the start. The rest is notes.
+
+- **Ruling 1 (capture-observability fr_043).** **Observed:** before the change, the file run alone gave 3 failed (save, review, source) and 12 passed. The records mock's request log keeps the latest 100 entries across all mock runs (`mocks/shared/request-log.ts`, `latestEntryLimit`). The first run of the `notification-send` job came while the test's capture calls were running; it listed the rows, claimed each one and sent 11 Teams messages, and those entries pushed out the three earliest requests. It was not the log being reset, and the doors still send the id. The earlier note (round 4, item 5) was wrong: it said the daily reminder check's start-up run was the cause and that the test passed. That check no longer runs at start-up, and this test does not use it. The cause is the notification job's own first run, which the anchor moved only for the daily check. Fix: `notificationJobs` anchors the job one minute after the start, so a start-up run no longer fills the log; later runs are every minute as before. The test and the log are unchanged. **Observed:** capture-observability alone, 15 of 15 pass.
+- **Corrected note.** The round 4 items 5 and 6 above name the daily check's start-up run as the cause. For item 5 read the paragraph above. Item 6 (document-store-calls "a quiet system") passed in that round and still passes.
+- **Ruling 3 (for the product owner to confirm at approval).** `tasks.md` T039, T043 and T055 still name port 3455; the code uses 3458 (CR-F032-10). The notifications live in `data/synthetic/generated/teams-notifications.json`, not under `seeds/`. `tasks.md` text is not changed.
+- **Base failures, unchanged:** `document-store-calls` role-filter case (34 against 25) and `local-start-simulation` FR-030 (`sys-016`) fail alone with and without this change, as recorded in round 4.
+- **Not run:** full `npm test`, per the feedback; the coordinator runs the gate suite.
+
+### Re-verification (pr feedback 7, this session)
+- Gate check: G3 STALE (plan documents changed in earlier review rounds and CRs) and G4 STALE (`tasks.md` ticks); carried on as in earlier rounds. A person re-approves at G5.
+- Removed a duplicated comment in `scripts/start-background-simulated.ts`; no code change.
+- **Observed:** `npm run build`, `lint` (`token-use: 0 findings`) and `type-check` pass. `capture-observability.test.ts` alone: 15 of 15. Alone and passing: commitment-served, local-start, local-start-f008, messaging-seed, teams-answer-key, access-plants, nothing-leaves. `document-store-calls` role-filter case and `local-start-simulation` FR-030 (`sys-016`) fail as on the base (round 4).
+- `evidence/notification-delivery.json` holds timings a test rewrites on each run; the new values come from this session's runs.
+- **Not run:** full `npm test`, browser set, gitleaks and the dependency scan. T084, T085, T111 and T121 stay unticked.
+
+### Fix-failures round (verification failed, exit 1)
+- **Observed:** `.sdd-verify/verify.log` has 4,206 passing files and no `FAIL`, assertion or type-error lines. The log ends mid-run and `rerun.log` says `Killed`, so the full suite was most likely stopped for time or memory. That cause is inferred.
+- **Observed:** two runs of `npx vitest run --changed main` were each stopped at the background time limit. The second wrote 3,087 passing-dot marks and no `FAIL` or `AssertionError` lines before it stopped; it did not finish, so there is no summary.
+- No code or test changed. This needs a person to re-run the suite with more time or memory, or to confirm the known base failures (`document-store-calls` role-filter, `local-start-simulation` FR-030).
