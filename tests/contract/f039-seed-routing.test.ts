@@ -87,6 +87,8 @@ describe("t_seed_07 nothing else changes", () => {
   // chore/sdd-factory-setup -> sdd/F-039 renumbered the review records (GEN-037, GEN-009-R27), which changed
   // sys-001.json and sys-001-changes.json; the base's own later edits also changed sys-006, -008, -016, -025, -026
   // and the V-UNVERIFIED-AT-T volume (3 -> 17). F-039 does not own these files; their content equals the base's.
+  // F-032 (pack 2.35.0), merged after F-039, re-recorded this fixture once after the merge: only the review ids in sys-001 and
+  // sys-001-changes moved (GEN-038, GEN-009-R28). No other seed or volume moved.
   const before = JSON.parse(readFileSync(F039_SEEDS_BEFORE_FIXTURE, "utf8")) as SeedState;
 
   it("leaves the other 22 seed files and the SYN section 9 volumes as they were, once packVersion is left out", () => {
