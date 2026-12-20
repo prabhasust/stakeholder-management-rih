@@ -1,4 +1,4 @@
-**Needs input**
+**Ready for review** (decided 20 Dec 2026; T171 built on the decision, see the end)
 
 # Stop note: T171, `sdd-cloud wave reject`, needs a decision on how a merged feature is revised
 
@@ -48,3 +48,8 @@ phase 7, so this gap was not planned for.
 ## Next human action
 
 Choose an option (or another). With option 1, also OK the driver change. I then build T171 tests first.
+
+## Decision (G10 restart)
+
+- **20 Dec 2026, the owner, in the sdd-cloud session:** "Option 2: new feature".
+- T171 restarts on that decision: `wave reject` adds a revise feature to the wave, and the wave stays open until it is merged. No driver change.

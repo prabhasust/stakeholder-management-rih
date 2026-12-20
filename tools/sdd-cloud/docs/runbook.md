@@ -11,7 +11,7 @@ How to set up, run, repair and remove sdd-cloud (tasks T057; spec NFR-15). Each 
 - **Section 5:** its release step was tried on 18 Dec 2026, and correctly refused because the run was still going.
 - **Read, not followed:** sections 2, 4 and 7. Following them would change the live setup. The owner read them on 18 Dec 2026, which closed T057 as the owner changed it that day. Section 4 is followed in T134, under the sample repository's own prefix.
 - **Section 9 (phase 6, written 19 Dec 2026, T132):** not followed yet. The owner follows it in T134, on the sample repository. Its steps are the ones `tests/test_phase6_end_to_end.py` (T133) takes with the folder bucket and the stand-in Claude.
-- **Section 10 (phase 7, written 19 Dec 2026, T148 and T172):** not followed yet. The owner follows it in T174, on the sample repository. Sections 10.3 to 10.6 are the steps `tests/test_phase7_end_to_end.py` (T173) takes with the folder bucket and the stand-in Claude. 10.7 waits for the T171 decision.
+- **Section 10 (phase 7, written 19 Dec 2026, T148 and T172):** not followed yet. The owner follows it in T174, on the sample repository. Sections 10.3 to 10.7 are the steps `tests/test_phase7_end_to_end.py` (T173, T171) takes with the folder bucket and the stand-in Claude.
 
 ## Before any procedure
 
@@ -541,11 +541,10 @@ The feature stays merged in the driver's state; the driver's own `reset` does no
 
 **What stays yours:** two acts per wave (spec FR-85, FR-93; SC-15), each in your own terminal and each refused in an agent session.
 1. **The start approval** (10.4): `sdd-cloud wave approve-start W<n> -m "your words"`. For the first wave it is also G0 and the constitution.
-2. **The end approval** (10.6): `sdd-cloud wave land W<n> -m "your words"`, the wave's G5.
+2. **The end approval** (10.6): `sdd-cloud wave land W<n> -m "your words"`, the wave's G5. Its other answer is `sdd-cloud wave reject W<n> F-NNN -m "what to change"` (10.7): the wave stays open, and you answer its end again once the cloud has built the change.
 
 **What the cloud does between them** (10.5): the spec, plan, tasks, pr and replan gates under DLG-001; merges into the wave branch; seed records; pushes to `sdd/*` branches; the design check; retries; and the wave's pull request. It never pushes to the base or `main`.
 
-**Not built yet:** rejecting named features of a wave at its end, `wave reject` (task T171). It waits for your decision in `governance/stops/2026-12-19-sdd-cloud-T171-wave-reject.md`. Until then, 10.7 says what to do instead.
 
 ### 10.1 Before you start: the GitHub App and the branch rules
 
@@ -686,7 +685,7 @@ Nothing in this section needs you. It is here so you can follow `sdd-cloud statu
 
 **Run,** in your own terminal, with the base checked out and clean: `sdd-cloud wave land W1 -m` followed by your own words in quotes. They are kept in the merge commit, the end approval and the audit trail.
 
-**It refuses, changing nothing,** in an agent session, while the wave switch is off, before the wave's start approval, after its land, or while the cloud has not closed the wave (R-W<n> not merged into it).
+**It refuses, changing nothing,** in an agent session, while the wave switch is off, before the wave's start approval, after its land, while the cloud has not closed the wave (R-W<n> not merged into it), or while a revise feature from your rejection (10.7) is not merged into the wave yet.
 
 **Then it:**
 1. brings back `sdd/W<n>` and its driver state, by fast-forward only;
@@ -707,9 +706,27 @@ Nothing in this section needs you. It is here so you can follow `sdd-cloud statu
 
 ### 10.7 When the end pack is not right
 
-`wave reject` is not built yet (see the note at the top of section 10). By the end approval, the wave's features are merged into `sdd/W<n>` and closed, and the driver's revise round only works for a feature paused at a gate.
+**When:** the end pack shows a feature that needs a change. By then the feature is merged into `sdd/W<n>` and closed, so it cannot go back to a gate: the change becomes a revise feature in the same wave (your decision of 20 Dec 2026, "Option 2: new feature"; `governance/stops/2026-12-19-sdd-cloud-T171-wave-reject.md`).
 
-Until it is built: do not land the wave, and choose one of the stop note's options (a driver change to reopen a feature, a new feature for the fix, or a rejection that only records your words). The wave waits, closed and not landed, until you do; the next wave cannot start before it lands.
+**Run,** in your own terminal, with the base checked out and clean: `sdd-cloud wave reject W1 F-NNN -m` followed by what to change, in your own words in quotes. Name more than one feature to revise each; your words go to each.
+
+**It refuses, changing nothing,** for the same reasons as `wave land` (10.6), and for a named feature that is not in the wave, not merged into it (a held one is released instead: `sdd-cloud release F-NNN`), or already being revised.
+
+**Then it:**
+1. appends a revise feature for each named one to `features.yml`: the next free number, titled "Revise F-NNN: <its title>", in the same wave, depending on it, with your words as its description. It is appended, so no feature's number or spec folder moves;
+2. gives it the screens of the feature it revises in `design/screens.yaml`, so its stages load them and its design check compares them (the file is written again from its data, so comments in it are not kept);
+3. commits once, as you, with your words, and merges the base into `sdd/W<n>`, which keeps the wave's own driver state. A merge that does not go cleanly is undone, with the commit;
+4. asks y/N, then pushes the base, sends it to the cloud (`sync-base`, so the dispatcher asks for the revise feature's drafts), saves the new wave base and records the rejection.
+
+The cloud then builds the revise feature as any other (10.5): the starter starts it from `sdd/W<n>`, the coordinator decides its gates, and it is merged into the wave. The wave's replanning does not run again. When it is merged, answer the wave's end again: `wave land` (10.6), whose question lists what changed after each rejection, or `wave reject` once more.
+
+**Without a yes,** the commit stays on the laptop and nothing is pushed. Running the same command again goes on from the push.
+
+**Check:**
+- `sdd-cloud status` shows the wave's line ending "rejected at the end, so: F-NNN revises F-NNN", and, after the starter's next pass, the revise feature in the cloud.
+- `features.yml` on the base's remote holds the revise feature last.
+
+**Undo, in words:** before the push, reset the base to the commit before the rejection. After the push, no command withdraws a rejection yet: `wave land` waits for the revise feature while the rejection is recorded. To stop the work meanwhile, hold the revise feature (`sdd-cloud hold F-NNN`).
 
 ### 10.8 The next wave
 

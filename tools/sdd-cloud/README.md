@@ -51,9 +51,9 @@ The settings `auto_start` (automatic starts) and `retry` (bounded retries) are i
 |---|---|
 | `intake <folder>` | Sends an intake folder: `intent.md` at its top, files of many kinds (text, pictures, PDF, Word, PowerPoint, Excel) and a `design/` subfolder of themes, mockups and sample screens. Each file is checked, converted and indexed on the laptop first. |
 | `wave approve-start W<n> -m "..."` | Your start approval. For the first wave it brings in the intake's drafts, records G0 and the constitution, names the wave in DLG-001, commits, asks before it pushes, and makes `sdd/W<n>`. A later wave waits for the one before it to land. Only a person runs it. |
-| `wave land W<n> -m "..."` | Your end approval, once the cloud has closed the wave. It brings back `sdd/W<n>`, runs the pictures check, shows the end pack and asks, then merges into the base, pushes and writes the next wave's start pack. Only a person runs it. |
+| `wave land W<n> -m "..."` | Your end approval, once the cloud has closed the wave. It brings back `sdd/W<n>`, runs the pictures check, shows the end pack and asks, then merges into the base, pushes and writes the next wave's start pack. It waits while a revise feature from a rejection is not merged. Only a person runs it. |
+| `wave reject W<n> F-NNN ... -m "..."` | The end approval's other answer. Each named feature gets a revise feature in the same wave, with your words as its description; the cloud builds it, and the wave stays open until it is merged. Asks before it pushes. Only a person runs it. |
 
-`wave reject` (rejecting named features at a wave's end) is not built yet: see runbook 10.7.
 
 ### Watch the cloud
 
