@@ -82,4 +82,4 @@ As A1. When stopping, use `governance/prompts/G01-stop-and-escalate.md`.
 Status summary per A6.
 
 ## Human gate
-Every merge needs a human code-owner review (G5).
+Every merge into the base branch or `main` needs a human code-owner review (G5). Under wave approvals (DLG-001, constitution Article 2.1), a feature's merge into its wave branch is reviewed by the independent review agent and decided by fixed rules in code; the owner's end-of-wave approval is the G5 for the wave.
