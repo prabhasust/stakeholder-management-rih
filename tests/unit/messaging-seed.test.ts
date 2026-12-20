@@ -173,7 +173,7 @@ describe("t_seed_07 nothing else changes", () => {
   // Pr feedback 6, re-recorded once after the last regeneration of the round: sys-006 and sys-016 and sys-026 changed by F-042
   // (the own-G commitment is now due 2027-03-31; sys-006 also holds F-031's PACK-DQ rows), sys-008 changed by F-042 (its report rows follow
   // sys-006), sys-001 and sys-001-changes changed by F-042 (generation and review ids). sys-025 is F-042's, unchanged this round.
-  // F-032 (pack 2.34.0) re-records three after diffing: sys-001 and sys-001-changes differ in the pack version and the generation and
+  // F-032 (pack 2.35.0) re-records three after diffing: sys-001 and sys-001-changes differ in the pack version and the generation and
   // review ids (GEN-035 and its review record), and sys-003 holds the ten notification setting rows F-032 added (data-model section 5).
   // No volume moved. The sys-003 fingerprint was re-recorded once more after diffing: its two fault fixtures (duplicate and
   // malformed) each gained a faultFixtureId in their mock seed form, and nothing else in the file moved.
@@ -186,8 +186,8 @@ describe("t_seed_07 nothing else changes", () => {
   // notifications and two fixtures are in data/synthetic/generated/teams-notifications.json, outside the seeds folder.
   // F-032 round 3 (merge 794d2c8b6ef) re-records five values after diffing. Changed by F-031 (pack 2.32.0, data quality step): sys-006 (the records seed, which gained
   // its PACK-DQ records), sys-008 (the reports rows worked out from it) and the volume V-UNVERIFIED-AT-T, 3 to 17. Changed by F-031 and
-  // again by F-032's renumber to pack 2.34.0 (GEN-036, GEN-009-R26): sys-001 and sys-001-changes (directory rows, change list, generation ids).
-  // F-032, merged with the base after F-042 (F-032 renumbered to pack 2.34.0): seeds-before.json combines both sides key by key.
+  // again by F-032's renumber to pack 2.35.0 (GEN-036, GEN-009-R26): sys-001 and sys-001-changes (directory rows, change list, generation ids).
+  // F-032, merged with the base after F-042 (F-032 renumbered to pack 2.35.0): seeds-before.json combines both sides key by key.
   // sys-003 is F-032's (its Teams rows and plant); sys-006, sys-008, sys-016, sys-025 and sys-026 are the base's (F-031 and F-042);
   // sys-001 and sys-001-changes were the same on both sides. The fingerprints are re-recorded after the merged pack is regenerated.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;

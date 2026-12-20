@@ -8259,7 +8259,7 @@ Revert the F-042 merge commit. The generic `mock-SYS-016`, `mock-SYS-025` and `m
 | `specs/042-data-warehouse-database-and/plan.md` | G3 draft | see the G3 pack |
 | `docs/architecture/architecture.md` | before this change | `771d4b5c764b` |
 
-## 34. F-032 notifications (built in simulated mode; read against the code at T116; awaiting G5)
+## 35. F-032 notifications (built in simulated mode; read against the code at T116; awaiting G5)
 
 **Source**: `specs/032-notifications/plan.md`, ADR-F032-01 to ADR-F032-05, CR-F032-01 to CR-F032-09, contracts
 `teams-activity-graph.openapi.yaml`, `notifications-bff.openapi.yaml`, `teams-ports.md`. **Status**: built and run in simulated
@@ -8269,7 +8269,7 @@ and the code differ, the code is right: the differences found at T116 are listed
 §15 ("F-032 (later; reads escalation-event rows)"), §19 ("Teams and mail") and §31: F-032 reads no event row and sends
 no mail (Ruling 1, ADR-F032-04).
 
-### 34.1 Context (delta)
+### 35.1 Context (delta)
 
 ```text
   Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
@@ -8289,7 +8289,7 @@ New for F-032: two SYS-006 tables and rules RS-47 to RS-51; `packages/notificati
 (6 operations); the `notification-send` job; CON-04; the Teams mock. No new external system beyond SYS-003 (already in
 the catalogue), no new package, no direct call from the browser, no mail.
 
-### 34.2 Containers (delta)
+### 35.2 Containers (delta)
 
 ```text
 Web app
@@ -8328,7 +8328,7 @@ Mocks
   only; Australia only.
 - **B5** Teams: outside the hub's access rules (A-05), which is why a message carries no record fact.
 
-### 34.3 Data flows
+### 35.3 Data flows
 
 1. **Raise** (owner change, position submit / approve / return, escalation): the owning door builds rows with
    `notificationRowsFor` as the causing user (hub user, `mayOpen`, de-duplicate, `teamsAllowed`) and writes them in the
@@ -8342,7 +8342,7 @@ Mocks
 5. **List and count**: the viewer's rows (party-only), then each record as the viewer; hidden records give nothing.
 6. **Choices**: the viewer's own rows; risk escalation is fixed on.
 
-### 34.4 Text sequences (each with its failure path)
+### 35.4 Text sequences (each with its failure path)
 
 **S1 — Raise in the causing request (escalation shown; owner change and positions alike)**
 
@@ -8459,20 +8459,20 @@ Teams mock: holds the meeting and transcript in run state; no connector route re
 Failure paths: content above general -> refused by the intake (TM-07); unknown event type -> F-043 receipt "not taken"
 ```
 
-### 34.5 Processing locations added by F-032
+### 35.5 Processing locations added by F-032
 
 Every new part runs where its host runs (workstation, CI, or UST Azure Australian region when hosted by F-011). SYS-003
 in sandbox: residency not recorded (OI-03); CON-04 refuses to be enabled outside simulated mode until it is
 `Australia`. The Teams mock runs on loopback with synthetic data only.
 
-### 34.6 Rollback (F-032)
+### 35.6 Rollback (F-032)
 
 Revert the feature's merge commit: removes the connector, mock, job, doors, screens, rule package, the two tables and
 RS-47 to RS-51 in the simulated store, and the nine CR changes; puts back the generic `mock-SYS-003` part; restores pack
 2.31.0 (`npm run generate`). F-014, F-022 and F-023 return to writing no notification row. In a real store a person
 drops the two tables; nothing refers to them.
 
-### 34.7 Sources
+### 35.7 Sources
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
@@ -8480,7 +8480,7 @@ drops the two tables; nothing refers to them.
 | `specs/032-notifications/contracts/notifications-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 | `specs/032-notifications/contracts/teams-activity-graph.openapi.yaml` | 1.0.0 | see G3 pack |
 
-### 34.8 Differences found when this section was read against the code (T116)
+### 35.8 Differences found when this section was read against the code (T116)
 
 Components, the five trust boundaries (B1 to B5) and the eight sequences with their failure paths stand as written. Three
 points are worded differently in the code:

@@ -1,6 +1,6 @@
 # pr gate feedback #5
 
-PR gate, round 3: decided by the coordinator under DLG-001, taking the most restrictive option where the draft left a choice. The coordinator merged the base, which now holds F-042, into the branch: F-032 is renumbered to pack 2.34.0, GEN-037, GEN-009-R27 and architecture section 34. Do not merge the base again and do not renumber. Observed: no human-owned file differs between F-032's merge base and the branch.
+PR gate, round 3: decided by the coordinator under DLG-001, taking the most restrictive option where the draft left a choice. The coordinator merged the base, which now holds F-042, into the branch: F-032 is renumbered to pack 2.35.0, GEN-037, GEN-009-R27 and architecture section 34. Do not merge the base again and do not renumber. Observed: no human-owned file differs between F-032's merge base and the branch.
 
 1. Access plant count (P-ACCESS-PLANTS, SDS 9.6: exactly 20). Keep the baseline at 20.
    - Remove PLANT-ACCESS-F032-001 from the pack's access plants.
