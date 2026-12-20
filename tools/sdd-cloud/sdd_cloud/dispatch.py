@@ -23,7 +23,10 @@ while the laptop is off. One pass:
    reported has passed (Q19: B). A request marker, created only once, queues each run once. The
    entry starts the coordinator job, which decides the retry (T120); the dispatcher never moves
    the lease.
-5. Start queue entries while a slot fits: the highest priority first, then the earliest queued
+4d. Phase 7, T157: for each pr decision waiting for a gate suite (wave approvals), once the suite
+   has ended, queue the decision again, once: the coordinator decides on the draft it wrote.
+5. A gate suite the coordinator queued (`kind` suite) starts at once: it has its own job and takes
+   no slot, as when the laptop starts one. Then start queue entries while a slot fits: the highest priority first, then the earliest queued
    (FR-36). A heavy run needs a heavy slot and a total slot; a light run, a draft, the starter or a
    retry check needs a total slot. An entry whose run is no longer queued, whose gate no longer
    waits, or (for the starter and a retry check) once its setting is off, is removed.
@@ -39,8 +42,10 @@ from pathlib import Path
 from sdd_cloud.backends.base import AlreadyExists, GenerationMismatch, NotFound, ObjectStore
 from sdd_cloud.coordinate import coordination_features, read_json, waiting_gate
 from sdd_cloud.events import publish
+from sdd_cloud.gate_suite import SUITE_JOB, suite_report
 from sdd_cloud.intake import INTAKE_PREFIX
-from sdd_cloud.layout import dispatch_settings_key, draft_request_key, queue_key, requeue_request_key, result_key
+from sdd_cloud.layout import (decide_request_key, dispatch_settings_key, draft_request_key, queue_key,
+                              requeue_request_key, result_key, suite_wait_key)
 from sdd_cloud.lease import LeaseMoved, Lease, move_lease, read_lease
 from sdd_cloud.outcome import STATUS_CHECK
 from sdd_cloud.repositories import prefix_overrides
@@ -73,6 +78,9 @@ class DispatchReport:
     removed: list = field(default_factory=list)   # queue entries whose run was no longer queued
     drafts_queued: list = field(default_factory=list)   # (feature, gate)
     drafting: list = field(default_factory=list)        # (feature, gate, execution)
+    decisions_queued: list = field(default_factory=list)  # (feature, gate, suite): phase 7, T157
+    suites_started: list = field(default_factory=list)    # (feature, suite, execution): phase 7, T157
+    pushes_started: list = field(default_factory=list)    # (wave, execution): phase 7, T164
     starter_queued: bool = False                         # a start entry was queued this pass
     starting: list = field(default_factory=list)        # executions started as the starter
     requeues_queued: list = field(default_factory=list)  # (feature, result as status says it)
@@ -86,6 +94,10 @@ class DispatchReport:
         lines = [f"{feature}: started run {run_id} as execution {execution}" for feature, run_id, execution in self.started]
         lines += [f"{feature}: the {gate} gate waits; queued a coordinator draft" for feature, gate in self.drafts_queued]
         lines += [f"{feature}: drafting the {gate} gate as execution {execution}" for feature, gate, execution in self.drafting]
+        lines += [f"{feature}: gate suite {suite} has ended; queued the {gate} decision again"
+                  for feature, gate, suite in self.decisions_queued]
+        lines += [f"{feature}: gate suite {suite} runs as execution {execution}" for feature, suite, execution in self.suites_started]
+        lines += [f"{wave}: its push runs as execution {execution}" for wave, execution in self.pushes_started]
         lines += [f"{START_ENTRY}: queued the starter"] if self.starter_queued else []
         lines += [f"{START_ENTRY}: the starter runs as execution {execution}" for execution in self.starting]
         lines += [f"{feature}: its run ended {result}; queued a retry check" for feature, result in self.requeues_queued]
@@ -144,6 +156,7 @@ def dispatch(store: ObjectStore, runner, slots: dict, now: dt.datetime | None = 
             jobs["coordinate"] = COORDINATE_JOB
             if coordinate_features:
                 queue_drafts(store, coordinate_features, report, now)
+                queue_decisions(store, coordinate_features, report, now)
             if starting:
                 queue_start(store, slots, in_use, report, now)
             if retrying:
@@ -253,6 +266,36 @@ def queue_drafts(store: ObjectStore, features: list | tuple, report: DispatchRep
         report.drafts_queued.append((feature, gate))
 
 
+def queue_decisions(store: ObjectStore, features: list | tuple, report: DispatchReport, now: dt.datetime) -> None:
+    """Step 4d, phase 7, T157: a pr decision that waited for a gate suite is queued again once the suite has ended
+    (passed or not: the coordinator reads the verdict). The request marker is created only once."""
+    for lease in leases_in(store, "held"):
+        feature, run_id = lease.data["feature"], lease.data["run_id"]
+        gate = waiting_gate(store, lease.data) if feature in features else None
+        wait = read_json(store, suite_wait_key(feature, run_id, gate)) if gate else None
+        if wait is None or suite_report(store, wait["suite"], now)["verdict"] == "running":
+            continue
+        try:
+            store.create(decide_request_key(feature, run_id, gate), json.dumps({"queued_at": iso(now)}).encode())
+        except AlreadyExists:
+            continue
+        entry = {"kind": "coordinate", "decide": True, "feature": feature, "run_id": run_id, "gate": gate,
+                 "class": "coordinate", "priority": lease.data["priority"], "queued_at": iso(now)}
+        store.put_bytes(queue_key(lease.data["priority"], compact(iso(now)), f"{run_id}-decide-{gate}"),
+                        json.dumps(entry, sort_keys=True).encode())
+        report.decisions_queued.append((feature, gate, wait["suite"]))
+
+
+def enqueue_suite(store: ObjectStore, feature_id: str, run_id: str, suite_id: str, priority: int, now: str) -> str:
+    """Phase 7, T157: queue a gate suite the coordinator uploaded, for the dispatcher to start (the coordinator's
+    identity may start no job). Returns the entry's key."""
+    entry = {"kind": "suite", "feature": feature_id, "run_id": run_id, "suite": suite_id, "class": "suite",
+             "priority": priority, "queued_at": now}
+    key = queue_key(priority, compact(now), f"{run_id}-suite")
+    store.put_bytes(key, json.dumps(entry, sort_keys=True).encode())
+    return key
+
+
 def queue_start(store: ObjectStore, slots: dict, in_use: dict, report: DispatchReport, now: dt.datetime) -> None:
     """Step 4b, phase 6, FR-71: one start entry while a total slot is free and none is waiting, so
     automatic starts never queue beyond the free slots (SC-14)."""
@@ -329,6 +372,12 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
             remove_entry(store, key, generation)
             report.removed.append(key)
             continue
+        if kind == "suite":   # phase 7, T157: its own job, no slot, as when the laptop starts one
+            start_suite_entry(store, runner, key, generation, entry, report)
+            continue
+        if kind == "push":   # phase 7, T164: the coordinator's push, no slot: it takes seconds
+            start_push_entry(store, runner, key, generation, entry, report)
+            continue
         if not slot_fits(stage_class, in_use, slots):
             report.waiting.append(feature)
             continue
@@ -356,6 +405,30 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
         report.started.append((feature, run_id, execution))
 
 
+def start_suite_entry(store: ObjectStore, runner, key: str, generation: int, entry: dict, report: DispatchReport) -> None:
+    """Start the gate suite job for a suite entry; on a Cloud Run refusal keep the entry for the next pass."""
+    try:
+        execution = short_name(runner.run(SUITE_JOB, {"SDD_GATE_SUITE": entry["suite"], **prefix_overrides(store)}))
+    except Exception as error:   # any Cloud Run refusal
+        report.errors.append(f"{entry['feature']}: Cloud Run did not start {SUITE_JOB}: {error}")
+        return
+    remove_entry(store, key, generation)
+    report.suites_started.append((entry["feature"], entry["suite"], execution))
+
+
+def start_push_entry(store: ObjectStore, runner, key: str, generation: int, entry: dict, report: DispatchReport) -> None:
+    """Start the coordinator's push kind for a wave (T164); on a Cloud Run refusal keep the entry for the next pass."""
+    try:
+        execution = short_name(runner.run(COORDINATE_JOB, {"SDD_JOB_KIND": "push", "SDD_WAVE": entry["wave"],
+                                                           "SDD_FEATURE": entry["feature"], "SDD_RUN_ID": entry["run_id"],
+                                                           **prefix_overrides(store)}))
+    except Exception as error:   # any Cloud Run refusal
+        report.errors.append(f"{entry['feature']}: Cloud Run did not start the push of {entry['wave']}: {error}")
+        return
+    remove_entry(store, key, generation)
+    report.pushes_started.append((entry["wave"], execution))
+
+
 def execution_overrides(store: ObjectStore, entry: dict) -> dict:
     """The environment a queue entry's job reads: its run, its feature and its kind, and the
     repository's prefix (phase 6, SC-11), so the job opens the store the entry was queued in."""
@@ -364,6 +437,8 @@ def execution_overrides(store: ObjectStore, entry: dict) -> dict:
     elif entry.get("kind") == "coordinate":
         overrides = {"SDD_RUN_ID": entry["run_id"], "SDD_FEATURE": entry["feature"], "SDD_JOB_KIND": "coordinate",
                      "SDD_GATE": entry["gate"]}
+        if entry.get("decide"):   # phase 7, T157: decide on the draft already written
+            overrides["SDD_DECIDE"] = "1"
     else:   # a stage, or a retry check (phase 6, FR-73)
         overrides = {"SDD_RUN_ID": entry["run_id"], "SDD_FEATURE": entry["feature"],
                      "SDD_JOB_KIND": "requeue" if entry.get("kind") == "requeue" else "step"}
@@ -376,6 +451,8 @@ def still_wanted(store: ObjectStore, entry: dict, lease: Lease | None, starting:
     starter while automatic starts are on; a retry check while `retry` still sends its run again."""
     if entry.get("kind") == "start":
         return starting
+    if entry.get("kind") in ("suite", "push"):   # once queued, a suite runs (its report is evidence whatever the
+        return True                              # gate does), and a push copies what the bucket already holds
     if lease is None or lease.data["run_id"] != entry["run_id"]:
         return False
     if entry.get("kind") == "coordinate":

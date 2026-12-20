@@ -55,7 +55,12 @@ LINE_SHOWN = 120
 
 
 class MergeStepStopped(RuntimeError):
-    """The step stopped for a person. The message says what it did and what to look at."""
+    """The step stopped for a person. The message says what it did and what to look at; `files` are the
+    conflicts it could not resolve, if that is why it stopped."""
+
+    def __init__(self, message: str, files: tuple | list = ()):
+        super().__init__(message)
+        self.files = tuple(files)
 
 
 @dataclass(frozen=True)
@@ -185,11 +190,13 @@ def merge_step(repo: Path, feature_id: str, config) -> str:
 
 
 def merge_into(repo: Path, worktree: Path, feature_id: str, branch: str, base_branch: str, config,
-               train_car: bool = False) -> str:
+               train_car: bool = False, resolver=None) -> str:
     """Renumber what collides with `base_branch`, then merge it into `branch`, which is checked out in `worktree`.
     The feature's own merge step passes its worktree and the base; a train car (FR-63) passes its own folder and
     the car before it, and then the driver records seeds in that folder (`seed-record --worktree`) and the report
-    leaves the next step to the train. Returns the report; raises MergeStepStopped when a person must act."""
+    leaves the next step to the train. Returns the report; raises MergeStepStopped when a person must act.
+    `resolver(worktree, paths)` (a resolve-merge run, T161) is offered the conflicts the rules leave; it
+    returns the paths it could not resolve."""
     settings = config.merge_step
     base = f"refs/heads/{base_branch}"
     if is_ancestor(worktree, base, "HEAD"):
@@ -200,13 +207,13 @@ def merge_into(repo: Path, worktree: Path, feature_id: str, branch: str, base_br
     series = [Series.from_settings(entry) for entry in settings["numbers"]]
     renumberings = find_renumberings(worktree, merge_base, base, series)
     renumbered = renumber(worktree, feature_id, merge_base, renumberings, settings)
-    merged = merge_base_branch(worktree, branch, base_branch, series, settings)
+    merged = merge_base_branch(worktree, branch, base_branch, series, settings, resolver)
     if merged.commit and settings.get("seed_record"):
         merged.records, merged.records_refused = record_seeds(repo, config, feature_id, settings["seed_record"],
                                                               worktree if train_car else None)
     report = report_text(feature_id, branch, base_branch, renumberings, renumbered, merged, say_next=not train_car)
     if merged.stopped_on or merged.regeneration_stop or merged.records_refused:
-        raise MergeStepStopped(report)
+        raise MergeStepStopped(report, files=merged.stopped_on)
     return report
 
 
@@ -448,7 +455,8 @@ class Merged:
     records_refused: str | None = None                # what it said when it refused a seed
 
 
-def merge_base_branch(worktree: Path, branch: str, base_branch: str, series: list, settings: dict) -> Merged:
+def merge_base_branch(worktree: Path, branch: str, base_branch: str, series: list, settings: dict,
+                      resolver=None) -> Merged:
     """Merge the base into `branch` as a merge commit. A conflict is resolved only where the sides
     differ in a series' number and the feature's is newer, or both appended to a numbered list (a series' set_in
     file), and never in a never-rewrite or generated path. With `regenerate` set, the generated paths are rebuilt
@@ -469,6 +477,11 @@ def merge_base_branch(worktree: Path, branch: str, base_branch: str, series: lis
                           base_last_numbers(worktree, base_ref, series))
     left_alone = settings["never_rewrite"] + settings["generated"]
     resolved, unresolved = resolve_conflicts(worktree, to_resolve, rules, left_alone)
+    offered = [path for path in unresolved if not under(path, left_alone)] if resolver else []
+    if offered:   # T161: a resolve-merge run; a path left alone stays a person's
+        still = resolver(worktree, offered)
+        resolved += [f"{path}: resolved by the resolve-merge run" for path in offered if path not in still]
+        unresolved = [path for path in unresolved if path not in offered or path in still]
     merged = Merged(resolved=resolved, stopped_on=unresolved)
     if not unresolved and to_resolve:
         run_git(worktree, "add", "--", *to_resolve)

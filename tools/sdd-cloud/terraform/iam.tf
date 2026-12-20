@@ -138,3 +138,53 @@ resource "google_cloud_run_v2_job_iam_member" "dispatch_launches_coordinate" {
   role     = google_project_iam_custom_role.job_launcher.id
   member   = google_service_account.dispatch.member
 }
+
+# Phase 7: the coordinator's own identity ------------------------------------------------------------
+# Spec FR-89, SC-18; plan 20.4; ADR-SDDC-19; tasks T165. The coordinator job ran as sdd-agent, as the
+# step jobs do. Now it alone reads the GitHub App's key, so it runs as its own identity: no step job,
+# where Claude has Bash, can reach the key. It keeps what it had as sdd-agent: every object in the state
+# bucket, the Claude credential (it drafts gate decisions) and, in vertex mode, Vertex AI. Like the
+# agent, it cannot run, change or cancel any job.
+resource "google_service_account" "coordinator" {
+  account_id   = "sdd-coordinator"
+  display_name = "sdd-cloud coordinator"
+  description  = "Runs sdd-coordinate. Uses the state bucket, reads the credential secret and the GitHub App's key."
+
+  depends_on = [google_project_service.api]
+}
+
+resource "google_storage_bucket_iam_member" "coordinator_uses_state_objects" {
+  bucket = google_storage_bucket.state.name
+  role   = "roles/storage.objectUser"
+  member = google_service_account.coordinator.member
+}
+
+resource "google_secret_manager_secret_iam_member" "coordinator_reads_credential" {
+  count     = length(google_secret_manager_secret.credential)
+  secret_id = google_secret_manager_secret.credential[0].id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.coordinator.member
+}
+
+resource "google_project_iam_member" "coordinator_uses_vertex" {
+  count   = var.auth_mode == "vertex" ? 1 : 0
+  project = var.project_id
+  role    = "roles/aiplatform.user"
+  member  = google_service_account.coordinator.member
+}
+
+resource "google_secret_manager_secret_iam_member" "coordinator_reads_github_app_key" {
+  secret_id = google_secret_manager_secret.github_app_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = google_service_account.coordinator.member
+}
+
+# Under wave approvals the coordinator queues each pr gate's suite, and the dispatcher starts it
+# (tasks T157): the coordinator's identity still starts no job.
+resource "google_cloud_run_v2_job_iam_member" "dispatch_launches_gate_suite" {
+  count    = length(google_cloud_run_v2_job.gate_suite)
+  name     = google_cloud_run_v2_job.gate_suite[0].name
+  location = google_cloud_run_v2_job.gate_suite[0].location
+  role     = google_project_iam_custom_role.job_launcher.id
+  member   = google_service_account.dispatch.member
+}

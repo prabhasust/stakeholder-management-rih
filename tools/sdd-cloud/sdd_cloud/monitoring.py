@@ -22,6 +22,7 @@ from sdd_cloud.layout import (STARTER_REPORT_KEY, draft_key, draft_request_key, 
 from sdd_cloud.coordinate import decide_command, draft_decision
 from sdd_cloud.lease import read_lease
 from sdd_cloud.nightly import latest_nightly, result_word
+from sdd_cloud.waves import wave_line, wave_records
 
 # PROPOSAL: how long `watch` waits between reads of the bucket.
 WATCH_SECONDS = 30
@@ -48,7 +49,8 @@ def status_data(store, runner, slots: dict, now: dt.datetime | None = None, jobs
     for row in rows:
         del row["rank"]   # only the order shows it
     return {"features": rows, "slots": slots_in_use(runner, leases, slots, jobs), "nightly": latest_nightly(store),
-            "auto_start": read_json(store, STARTER_REPORT_KEY), "at": now.isoformat(timespec="seconds")}
+            "auto_start": read_json(store, STARTER_REPORT_KEY), "waves": wave_records(store),   # phase 7, FR-83
+            "at": now.isoformat(timespec="seconds")}
 
 
 def all_leases(store) -> list:
@@ -162,6 +164,7 @@ def status_text(data: dict) -> str:
         lines.append(f"auto-start at {starter['at']}: {len(starter['started'])} started, "
                      f"{len(starter['not_started'])} not started")
         lines += [f"  {line}" for line in starter["started"] + starter["not_started"]]
+    lines += [wave_line(record) for record in data.get("waves") or []]   # phase 7: each wave and its approvals
     return "\n".join(lines)
 
 
