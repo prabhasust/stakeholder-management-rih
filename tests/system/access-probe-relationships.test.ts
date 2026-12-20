@@ -44,7 +44,7 @@ describe("TS-03 the access probe runs every relationship read door (FR-019)", ()
   it("nfr_rf_01 no relationship read door gives a hidden stakeholder or its assessments to any key user", async () => {
     const base = JSON.parse(readFileSync(await system.writeRecordDoorPlan(), "utf8")) as RecordDoorPlan;
     const users: RecordDoorPlan["users"] = [];
-    for (const [user, targets] of hiddenTargets()) users.push({ user, token: await system.tokenFor(user), targets });
+    for (const [user, targets] of hiddenTargets()) users.push({ user, token: await system.tokenFor(user), powerAppToken: await system.powerAppTokenFor(user), targets });
     expect(users.length).toBeGreaterThan(1);
     // A run that never asks F-016's doors fails closed, so one user's hidden interaction from the system's own plan is asked too.
     const withInteraction = base.users.find((entry) => entry.targets.some((target) => target.table === "interaction"));

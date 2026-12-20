@@ -57,7 +57,7 @@ describe("TS-03 the access probe runs every document door (FR-022, FR-025)", () 
   it("nfr_rf_01 no document door gives a hidden document's id, title or bytes to any test user", async () => {
     const base = JSON.parse(readFileSync(await system.writeRecordDoorPlan(), "utf8")) as RecordDoorPlan;
     const users: RecordDoorPlan["users"] = [];
-    for (const [persona, targets] of hiddenTargets()) users.push({ user: userOf(persona), token: await system.tokenFor(userOf(persona)), targets });
+    for (const [persona, targets] of hiddenTargets()) users.push({ user: userOf(persona), token: await system.tokenFor(userOf(persona)), powerAppToken: await system.powerAppTokenFor(userOf(persona)), targets });
     // A count of 0 would mean the key hides nothing from anyone, and the run would prove nothing.
     expect(users.length).toBeGreaterThan(2);
     const planPath = join(mkdtempSync(join(tmpdir(), "srih-document-door-plan-")), "document-door-plan.json");

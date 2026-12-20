@@ -37,7 +37,7 @@ async function writeRegisterPlan(): Promise<string> {
     const organisations = unique(seedTable("accounts")).filter((row) => !userMayOpen(user, row)).slice(0, 2).map(organisationTarget);
     // F-016 T050: the two doors by interaction id are asked only for hidden interactions, so the plan names some.
     const targets = [...people, ...organisations, ...hiddenInteractionTargets(user)];
-    if (targets.length > 0) users.push({ user, token: await system.tokenFor(user), targets });
+    if (targets.length > 0) users.push({ user, token: await system.tokenFor(user), powerAppToken: await system.powerAppTokenFor(user), targets });
   }
   const plan: RecordDoorPlan = { backendUrl: system.addresses.backend, certificatePath: certificatePathOf(), users };
   const path = join(mkdtempSync(join(tmpdir(), "srih-register-door-plan-")), "register-door-plan.json");
@@ -84,5 +84,6 @@ describe("TS-03 the access probe runs every register read door (FR-002)", () => 
     expect(assistantReport.attempts.filter((attempt) => attempt.result === "reached")).toEqual([]);
     expect(assistantReport.result).toBe("pass");
     expect(code).toBe(0);
-  }, 600_000);
+  // Why 1,200 s: F-039 added doors, so the probe asks more questions; alone it takes about 525 s, too close to the old 600 s limit under load.
+  }, 1_200_000);
 });

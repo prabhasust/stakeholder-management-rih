@@ -61,6 +61,10 @@ export interface StartBackendOptions {
   assistant?: BackendOptions["assistant"];
   /** F-041: CON-23 and the SaaS stores, built by the caller. Absent, every SaaS route answers 503. */
   saas?: BackendOptions["saas"];
+  /** F-039: CON-19 and the user's Dynamics 365 token, built by the caller. Absent, the Dynamics routes answer 503. */
+  dynamics?: BackendOptions["dynamics"];
+  powerAppClientIds?: BackendOptions["powerAppClientIds"];
+  appActions?: BackendOptions["appActions"];
   /** F-027: CON-10 and the viewer's reporting token, built by the caller. Absent, the dashboard routes answer 503. */
   reports?: BackendOptions["reports"];
   /** F-042: CON-25 and the person's token for the reference database, built by the caller. Absent, the reference-data routes answer `not_available`. */
@@ -143,6 +147,9 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     assistant: options.assistant,
     securityEvents: options.securityEvents,
     saas: options.saas,
+    dynamics: options.dynamics,
+    powerAppClientIds: options.powerAppClientIds,
+    appActions: options.appActions,
     reports: options.reports,
     referenceData: options.referenceData,
     receiptPortal: options.receiptPortal,

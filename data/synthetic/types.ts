@@ -33,6 +33,8 @@ export interface PackItem {
     | "directory-change" | "policy-item" | "consultation" | "submission"
     // F-040: a record that exists only to be referred to by a message, and a message about it. Seeded to SYS-020 only.
     | "hub-event-record" | "hub-event-message"
+    // F-039 (CR-F039-04): Dynamics 365 accounts and contacts (SYS-015), Power App calls (SYS-024), portal submissions (SYS-019).
+    | "dynamics-account" | "dynamics-contact" | "power-app-call" | "portal-submission"
     // F-033 (CR-F033-06 A): the notes seed (SYS-005) and the workbooks seed (SYS-022). `aria-row` and `session-transcript` are
     // kinds of the migration files, which are written under generated/migration and never become a pack item or a seed record.
     | "notes-page" | "workbook" | "aria-row" | "session-transcript"

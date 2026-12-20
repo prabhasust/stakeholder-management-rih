@@ -22,6 +22,7 @@ import type { JobTriggerRegistry } from "../mocks/scenario-engine/target-map";
 import { registerPolicyWatchTrigger, type HubJobs } from "./hub-job-triggers";
 import type { LocalHubClock } from "./local-hub-clock";
 import type { SimulatedPolicyWatch } from "./simulated-policy-watch";
+import type { SimulatedPortalServices } from "./simulated-power-platform-services";
 import type { SimulatedSaasServices } from "./simulated-saas-services";
 import { seededGroupsOfRole, seededSettingsStore } from "../tests/support/seeded-access-settings";
 import { createAuditLogDouble, createCon13Double } from "../tests/stand-ins/con-13-and-audit-log-double";
@@ -48,6 +49,8 @@ export interface SimulatedBackgroundOptions {
   verifier?: MockTokenCallerVerifier;
   /** F-041: CON-23 and its stores, shared with the backend. Without them the SaaS jobs are not registered. */
   saas?: SimulatedSaasServices;
+  /** F-039: CON-21 and the `portal-submission-read` job (no schedule). Without it the job is not registered. */
+  portal?: SimulatedPortalServices;
   /** F-021 (CR-F021-06): what the commitment reminder check reads through. Without it the job is not registered. */
   reminders?: Omit<CommitmentReminderReaderDependencies, "settingsStore">;
   /**
@@ -133,9 +136,12 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
     },
     port: options.port,
     actsAs: options.actsAs,
-    jobs: [...saasJobs(options.saas, alerts), ...reminderJobs(options.reminders, alerts), ...await policyWatchJobs(options.policyWatch, alerts)],
+    jobs: [...saasJobs(options.saas, alerts), ...(options.portal ? [options.portal.job] : []), ...reminderJobs(options.reminders, alerts), ...await policyWatchJobs(options.policyWatch, alerts)],
     stores: { alerts },
-    jobCircuits: options.saas && { "CON-23": options.saas.connector.circuitState },
+    jobCircuits: {
+      ...(options.saas ? { "CON-23": options.saas.connector.circuitState } : {}),
+      ...(options.portal ? { "CON-21": options.portal.connector.circuitState } : {}),
+    },
     con09: { limits, credentialSource: createLocalStoreCredentialSource(CON09_KEY_NAME, (name) => keyStore[name]) },
   });
   // The job is given its `tick` trigger only if the runner accepted it. One the Catalogue does not list is refused by F-012's identity check.

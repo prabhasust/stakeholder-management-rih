@@ -74,6 +74,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml", servedBy: "backend", feature: "F-035" },
   // F-031 T021: the data quality and digest doors (nine operations, all built; the weekly-digest-notices trigger is not served, DEC-F031-01 option A).
   { path: "specs/031-data-quality-stewardship-and/contracts/data-quality-bff.openapi.yaml", servedBy: "backend", feature: "F-031" },
+  // F-039 T001: the four Dynamics 365 read doors and the Power App action door (each answers 501 until T036 and T048).
+  { path: "specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml", servedBy: "backend", feature: "F-039" },
   // F-045 T095 (CR-F045-12): the seven policy watch doors (list, item, decide, link, unlink, record receipt, linked-to).
   { path: "specs/045-policy-and-consultation-watch/contracts/policy-watch-bff.openapi.yaml", servedBy: "backend", feature: "F-045" },
 ];
@@ -113,4 +115,7 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   { path: "specs/042-data-warehouse-database-and/contracts/data-warehouse.openapi.yaml", reason: "Vendor interface: the data warehouse load slice that the CON-24 connector calls; the warehouse mock copies it." },
   { path: "specs/042-data-warehouse-database-and/contracts/reference-database.openapi.yaml", reason: "Vendor interface: the reference database read slice that the CON-25 connector calls; the database mock copies it." },
   { path: "specs/042-data-warehouse-database-and/contracts/reporting-tool.openapi.yaml", reason: "Vendor interface: the reporting tool push slice that the CON-26 connector calls; the reporting mock copies it." },
+  // F-039 T001: the two vendor slices that CON-19 and CON-21 call.
+  { path: "specs/039-dynamics-365-power-apps/contracts/dynamics-365-webapi.openapi.yaml", reason: "Vendor interface: the Dataverse Web API slice for Dynamics 365 accounts and contacts that the CON-19 connector calls; the Dynamics 365 mock copies it." },
+  { path: "specs/039-dynamics-365-power-apps/contracts/power-pages-submissions.openapi.yaml", reason: "Vendor interface: the Power Pages submissions slice that the CON-21 connector calls; the portal site mock copies it." },
 ];

@@ -9,6 +9,7 @@ import { PACK_VERSION } from "../helpers/pack-version";
 import { F031_ITEM_IDS } from "../support/f031-pack-items";
 import { withoutF042PackItems } from "../support/f042-added-rows";
 import { isF045Item } from "../support/f045-added-rows";
+import { isF039Item } from "../support/f039-pack-items";
 import { hubUsers, identitySeed, PATHS, readJsonIfThere, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 const KEY_PATH = "data/synthetic/answer-key/data-quality-answer-key.json";
@@ -236,8 +237,8 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
     const seedFiles = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
     expect(seedFiles.length).toBeGreaterThan(5);
     for (const name of seedFiles) expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")).packVersion, name).toBe(PACK_VERSION);
-    // F-031 took 2.32.0 and F-042 took 2.33.0 (merge-step renumber), so the version is read from the helper, never written here.
-    // F-045 then took 2.34.0 the same way (F-045 pr feedback 1, item 5).
+    // F-031 took 2.32.0, F-042 took 2.33.0, F-039 2.34.0 and F-045 2.35.0 (merge-step renumbers), so the version is read from the
+    // helper, never written here.
     expect(JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")).packVersion).toBe(PACK_VERSION);
   });
 
@@ -269,9 +270,10 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
   });
 
   it("syn_seed_01 the named list of F-031's items (tests/support/f031-pack-items.ts) is the pack's PACK-DQ items, in order and together, with only F-042's own items after them", () => {
-    // F-045's items come after F-042's (pack 2.35.0), so they are set aside before the order is checked (pr feedback 1, item 5).
+    // F-039 appends its own items after F-042's (pr-feedback-2, point 4), named in tests/support/f039-pack-items.ts, and F-045's
+    // items come after F-039's (pack 2.35.0); both are set aside before the order is checked, nothing else.
     const items = (JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Array<{ itemId: string }> }).items
-      .map((item) => item.itemId).filter((itemId) => !isF045Item(itemId));
+      .map((item) => item.itemId).filter((itemId) => !isF039Item(itemId) && !isF045Item(itemId));
     const own = items.filter((itemId) => /^PACK-DQ-/.test(itemId));
     expect(own.length).toBeGreaterThan(0);
     expect(own).toEqual([...F031_ITEM_IDS]);

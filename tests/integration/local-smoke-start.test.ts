@@ -108,7 +108,8 @@ describe("NFR-001 smoke start", () => {
     }
     expect(Number(line?.match(/elapsedMs=(\d+)/)?.[1])).toBeLessThan(300000);
     expect(existsSync(guardLog) ? readFileSync(guardLog, "utf8").trim() : "").toBe("");
-  });
+    // The command may take up to 300 seconds, so the test needs more than Vitest's 5-second default.
+  }, 360_000);
 
   it("exits 1 and names the seed and both versions when a seed has another pack version", () => {
     const folder = workingCopy();
@@ -126,5 +127,5 @@ describe("NFR-001 smoke start", () => {
     // The pack's own version, read from its configuration, so a later pack version needs no edit here.
     expect(output).toContain(PACK_VERSION);
     expect(output).toMatch(/result=failure/);
-  });
+  }, 120_000);
 });

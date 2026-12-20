@@ -14,6 +14,8 @@ export interface UserTokenOptions {
   omitScope?: boolean;
   omitGroupsClaim?: boolean;
   guestAccount?: boolean;
+  /** F-039 (ADR-F039-03): the client the token is issued to. `power-app` needs the mock's `powerAppClientId`. Default `web-app`. */
+  clientApp?: "web-app" | "power-app";
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -51,7 +53,7 @@ export function signUserAccessToken(
     name: user.displayName,
     preferred_username: user.userPrincipalName,
     acct: options.guestAccount ? 1 : 0,
-    azp: context.settings.webClientId,
+    azp: options.clientApp === "power-app" ? context.settings.powerAppClientId : context.settings.webClientId,
     ver: "2.0",
     simulated: true,
     ...times,
@@ -83,8 +85,8 @@ export function signApplicationToken(context: RequestContext, tenantKey: TenantK
   return signServiceToken(context, tenantKey, context.settings.connectorClientId, GRAPH_AUDIENCE, { roles: [DIRECTORY_READ_ROLE] });
 }
 
-/** Signs CON-22's token for one audience: no user, no role and no `scp` (F-040, ADR-F040-04). */
-export function signMessagingToken(context: RequestContext, tenantKey: TenantKey, clientId: string, audience: string): { jwt: string; lifetimeSeconds: number } {
+/** Signs the token of CON-22 or CON-21 for one audience: no user, no role and no `scp` (F-040 ADR-F040-04, F-039 ADR-F039-02). */
+export function signScopedServiceToken(context: RequestContext, tenantKey: TenantKey, clientId: string, audience: string): { jwt: string; lifetimeSeconds: number } {
   return signServiceToken(context, tenantKey, clientId, audience, {});
 }
 
