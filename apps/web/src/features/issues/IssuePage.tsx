@@ -139,6 +139,7 @@ export function IssueContent({ issue, onSaved }: { issue: IssueView; onSaved: (i
           </Card>
           {/* Sections other features register for issue pages (F-045 CR-F045-04), after the fixed cards; none registered, none drawn. */}
           {recordPageSlotsOf("srih_issue").summarySections?.({ id: issue.id })}
+          {recordPageSlotsOf("srih_issue").linkedSections?.({ id: issue.id })}
         </div>
       </div>
       {linking && <LinkDialog issue={issue} onClose={() => setLinking(false)} onSaved={(saved) => { setLinking(false); onSaved(saved); }} />}

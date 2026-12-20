@@ -145,7 +145,7 @@ packages/canonical-model/                    # five schemas, link artefact table
 packages/settings-catalogue/                 # five F-045 definitions; list `allowed` (CR-F045-05)
 packages/navigation-catalogue/, packages/access-model/areas.ts   # CR-F045-09
 apps/web/src/features/policy-watch/          # NEW: W1..W5 (components, hooks, api, registrations)
-apps/web/src/features/issues/IssuePage.tsx   # slot read (CR-F045-04)
+apps/web/src/features/issues/IssuePage.tsx   # slot read (CR-F045-04, CR-F045-14: `linkedSections`; also `PersonRecordPage.tsx` and `shared/records/record-page-slots.ts`)
 mocks/scenario-engine/run-controller.ts, target-map.ts   # grants with tick (CR-F045-06)
 mocks/ring-fence-probe/door-registry.ts      # three doors (CR-F045-11)
 scripts/local-system/{system-definition.ts,served-contracts.ts,feeds-run-selector.ts}   # CR-F045-12

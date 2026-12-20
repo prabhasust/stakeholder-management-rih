@@ -13,7 +13,7 @@ const answer = (body: unknown) => vi.fn(async (_address: string) => new Response
 const signIn = (fetchImpl: typeof fetch) => ({ getToken: async () => "token", fetchImpl });
 
 async function drawn(table: string, fetchImpl: typeof fetch) {
-  const section = recordPageSlotsOf(table).summarySections;
+  const section = recordPageSlotsOf(table).linkedSections;
   expect(section, `a section is registered for ${table}`).toBeDefined();
   render(<RiskSignInContext.Provider value={signIn(fetchImpl)}>{section!({ id: "record-1" })}</RiskSignInContext.Provider>);
   return screen.findByTestId("linked-watch-items");
@@ -38,9 +38,9 @@ describe("T066 slots for linked policy items", () => {
 
   it("registers nothing for any other kind of page, and leaves nothing behind when removed", () => {
     const remove = registerPolicyWatchSlots();
-    expect(recordPageSlotsOf("organisation").summarySections).toBeUndefined();
+    expect(recordPageSlotsOf("organisation").linkedSections).toBeUndefined();
     remove();
-    expect(recordPageSlotsOf("srih_issue").summarySections).toBeUndefined();
-    expect(recordPageSlotsOf("person").summarySections).toBeUndefined();
+    expect(recordPageSlotsOf("srih_issue").linkedSections).toBeUndefined();
+    expect(recordPageSlotsOf("person").linkedSections).toBeUndefined();
   });
 });

@@ -21,12 +21,12 @@ const LinkedSection = lazy(() => import("./LinkedSection"));
 const LINKED_PAGES: ReadonlyArray<readonly [string, LinkedRecordKind]> = [["srih_issue", "issues"], ["person", "people"]];
 
 /**
- * F-045 CR-F045-04: the issue page and the person page show the policy items linked to them. The section's code loads when such a
- * page is opened. Returns the call that takes them away.
+ * F-045 CR-F045-04, CR-F045-14: the issue page and the person page show the policy items linked to them, in the `linkedSections` slot
+ * so F-025's `summarySections` on the person page stay. The section's code loads when such a page is opened. Returns the call that takes them away.
  */
 export function registerPolicyWatchSlots(): () => void {
   const removers = LINKED_PAGES.map(([table, recordKind]) => registerRecordPageSlots(table, {
-    summarySections: (record) => <Suspense fallback={<LoadingState />}><LinkedSection recordKind={recordKind} recordId={record.id} /></Suspense>,
+    linkedSections: (record) => <Suspense fallback={<LoadingState />}><LinkedSection recordKind={recordKind} recordId={record.id} /></Suspense>,
   }));
   return () => removers.forEach((remove) => remove());
 }

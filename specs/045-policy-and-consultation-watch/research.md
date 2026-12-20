@@ -118,8 +118,9 @@ facts were checked in this checkout on 2026-12-18.
 
 ## R-12 Issue page section
 
-- **Decision**: CR-F045-04 on F-022: `IssuePage.tsx` reads `recordPageSlotsOf("srih_issue")` summary sections after its
-  fixed cards; F-045 registers its section. The person page already reads slots (F-014).
+- **Decision**: CR-F045-04 on F-022: `IssuePage.tsx` reads `recordPageSlotsOf("srih_issue")` sections after its
+  fixed cards; F-045 registers its section. CR-F045-14 (pr feedback 4): both pages draw a new `linkedSections` slot after
+  `summarySections`, because one `summarySections` function per table would replace F-025's relationship sections.
 - **Rationale**: **Observed** the issue page has no slot read; the slot registry is the shared extension point (P3).
 - **Alternatives**: edit the issue page to import F-045 (coupling one feature into another).
 

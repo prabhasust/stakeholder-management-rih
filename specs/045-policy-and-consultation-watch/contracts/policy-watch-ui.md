@@ -12,8 +12,8 @@ Item text is rendered as text, never as HTML (FE-20, FR-015).
 |---|---|---|
 | `/policy-watch` | Watch list (W1) | New item `policy-watch` "Policy watch" in the `engagement` group of `packages/navigation-catalogue` (CR-F045-09), shown to every hub role that may see watch items |
 | `/policy-watch/<id>` | Watch item page (W2) | From a row of W1, or a linked item on an issue or person page |
-| `/issues/<id>` | Linked policy items section (W5) on the issue page | Via `registerRecordPageSlots("srih_issue", …)` once CR-F045-04 lets the issue page read slots |
-| `/stakeholders/people/<id>` | Linked policy items section (W5) on the person page | Via `registerRecordPageSlots("person", { summarySections })` (F-014 slot; no CR) |
+| `/issues/<id>` | Linked policy items section (W5) on the issue page | Via `registerRecordPageSlots("srih_issue", { linkedSections })`; the issue page reads the slot (CR-F045-04, CR-F045-14) |
+| `/stakeholders/people/<id>` | Linked policy items section (W5) on the person page | Via `registerRecordPageSlots("person", { linkedSections })`, drawn after F-025's `summarySections` (CR-F045-14; `summarySections` would replace F-025's) |
 
 ## 2. Screens and named states
 
