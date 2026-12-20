@@ -194,6 +194,8 @@ describe("t_seed_07 nothing else changes", () => {
   // from them), and sys-013 and sys-023 (F-045's feed and portal items). F-042's and F-031's changes above are kept as they were.
   // F-045 merged with the base that holds F-039 (2.34.0): the fixture takes F-039's fingerprint for sys-024 (F-039's seed, which F-045
   // does not change) and F-045's for sys-023 (F-045's portal items, which F-039 does not change); every other line merged cleanly.
+  // After that merge the driver wrote the seed records GEN-038 and GEN-009-R28, so sys-001 and sys-001-changes were re-recorded
+  // (their generation and review ids only); no other file or volume moved.
   // Re-record it once more after the next `npm run generate` if this test's diff shows any file moved.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
