@@ -2,7 +2,7 @@
 
 Ready for review
 
-Q1 to Q5 were decided at spec gate pass 1 on 2026-12-08 (`review/spec-feedback-1.md`, "Decision SF1": product owner, who is also security lead and, under the single-approver waiver, compliance owner). Q6 to Q8 arose while applying that decision. Each carries a default, applied in `spec.md` and marked **(assumed - pending review)**. These three are not a person's decisions.
+Q1 to Q5 were decided at spec gate pass 1 on 2026-12-08 (`review/spec-feedback-1.md`, "Decision SF1": product owner, who is also security lead and, under the single-approver waiver, compliance owner). Q6 to Q8 arose while applying that decision. Q7 was decided at pass 2 (`review/spec-feedback-2.md`, "Decision SF2", with B2's fixed class list). Q6 and Q8 each carry a default, applied in `spec.md` and marked **(assumed - pending review)**. These two are not a person's decisions.
 
 ## Q1 — What may the interface return, given SYS-018's approved data classes? — DECIDED: A
 
@@ -42,16 +42,9 @@ Catalogue SYS-018 lists `data_classes: ["general", "sensitive"]` (NFR-INT-08), w
 **Recommended default: A.**
 **Reviewer note**: A is less restrictive than the literal words of B2. Please confirm it, or pick B.
 
-## Q7 — How is the incoming question's class judged? (assumed)
+## Q7 — How is the incoming question's class judged? — DECIDED (SF2)
 
-**Why it matters**: SF1 B2 accepts the question only as `sensitive` or lower. The hub has to be able to tell.
-
-| Option | Answer | Implications |
-|---|---|---|
-| A | The same person-name check as the reply: a question naming a person gets "ask in the hub" and never reaches the assistant | Restrictive. "When did we last meet <name>?" cannot be asked through another assistant, and an opinion or change prompt naming a person gets the same message |
-| B | Treat every question as `sensitive` by declaration of the contract | Names in questions reach the assistant; the answer is still filtered |
-
-**Recommended default: A.**
+**Decided (SF2, B7)**: the question and the reply are both checked for a person's name against only the people the asking user may open, read as that user. No wider read and no service-identity read. A question naming such a person gets "ask in the hub" and never reaches the assistant. For a user who may not open a person, a question naming that person and one naming an invented person get identical replies. The match is a full name or a recorded alternative name, ignoring case; anything beyond is a stated limit under OI-08 (FR-007).
 
 ## Q8 — Minimum counts, and canaries that can be delivered (assumed)
 
@@ -65,4 +58,4 @@ Catalogue SYS-018 lists `data_classes: ["general", "sensitive"]` (NFR-INT-08), w
 **Recommended default: A.**
 **If other counts are wanted**: only FR-017 and SC-009 change.
 
-assumed=3 open=0
+assumed=2 open=0

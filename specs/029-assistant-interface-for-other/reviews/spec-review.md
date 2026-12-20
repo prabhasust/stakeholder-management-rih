@@ -1,69 +1,54 @@
 # Independent review: spec gate
 
-Blocking findings: 2
+Blocking findings: 0
 
-Pass: 2
+Pass: 3
 
-Ready for review. Verdict: **Not ready for approval as it stands** (2 blocking, both in the new text of FR-007). Reviewed `spec.md` (`d25566572caf`), `clarifications-pending.md`, `review/` and the G2 pack against E01 and the specify list in `prompts/author-self-check.md`.
+Ready for review. Verdict: **Ready for human decision.** Reviewed `spec.md` (`0e69d7cda069`), `clarifications-pending.md` (`4d033b6e5b54`), `review/spec-feedback-1.md` and `-2.md`, and the G2 pack against E01 and the specify list in `prompts/author-self-check.md`. I relied on the valid G1 record: **Observed**, `check_gate.py --gate G1` passes.
 
-## Earlier findings
+## Earlier findings (pass 2)
 
-| Finding (pass 1) | Result |
+| Finding | Result |
 |---|---|
-| B1 Q1 conflict assumed, not decided | Fixed: decided option A, recorded; OI-01 closed |
-| B2 No rule for a reply's class | **Not fixed**: a rule now exists, but as written it blocks every sourced answer (B2 below) |
-| B3 Assistant tokens usable on other routes | Fixed: FR-023, Story 4 scenario 5, SC-013 |
-| B4 Copilot listed; list editable | Fixed: FR-010, Story 4 scenarios 1 and 6, Actors table |
-| B5 Connector obligations missing | Fixed: FR-012, FR-024 to FR-027, coverage rows |
-| B6 Tests could prove nothing | Fixed in text: FR-017, FR-025, FR-028. The "fully answered" counts cannot be met until B2 is fixed |
-| Six "worth fixing" items | All fixed |
+| B2 No workable class rule: "links or assigns a person" blocked every sourced answer | **Fixed.** FR-007 now has the fixed list from Decision SF2 (interaction, person, link, relationship assignment: `general-personal`; assessment: `opinion`; issue, position, position version, risk: at least `sensitive`; organisation, commitment, document: own level; unlisted: `restricted`). A responsible-person field that is not sent does not count. FR-017, Story 2 scenario 10 (each type tried alone) and SC-002 match. |
+| B7 Name check revealed hidden people and needed a wider read | **Fixed.** FR-007, Q7, Story 2 scenarios 8, 11 and 14, and the SYS-006 row now say: question and reply are checked only against people the asking user may open, read as that user, with no wider read. The matching rule is testable (full name or recorded alternative name, ignoring case). The limit is stated as OI-08. Scenario 14 adds the identical-reply test. |
+| Story 2 scenario 4 (delivery marker) | Fixed: "where that user's reply is fully answered". |
+| FR-015, Story 5 scenario 3, SC-007 (per-client 429) | Fixed: DEC-F019-13 exception stated in all three. |
+| FR-023 (hub clients, no client identity) | Fixed in substance: a list is named and a token with no verifiable client is refused on every route. See the wording point below. |
+| SYN §8.3 row "assumed" | Fixed: now "decided, Q3". |
 
 ## Blocking
-
-- **B2 (not fixed). `spec.md` FR-007, "each source's record type": "or a record that links or assigns a person gives at least `general-personal`".**
-  - FS-DM-08 says every artefact and stakeholder has a Responsible person. So every issue, position, risk, commitment, organisation and document assigns a person. **Observed**: `data/synthetic/hub-records.ts` sets a responsible person on each of these.
-  - Read as written, no record or document source can be `general` or `sensitive`, so every sourced answer becomes "ask in the hub".
-  - That contradicts Decision SF1 B1 and B6, FR-017 (at least 6 fully answered), Story 2 scenario 10's positive case, SC-002, and "an issue, position or risk gives at least `sensitive`" as a deliverable case.
-  - The builder would have to guess what "assigns" means, and the guess decides what leaves the hub. The clause is not in SF1 B2, which names interactions, person records and names in the text or a title.
-
-  Fix: replace the clause with a class for each source type. For example: interaction, person, link and relationship assignment give `general-personal`; assessment gives `opinion`; issue, position, position version and risk give at least `sensitive`; organisation, commitment and document take their sensitivity level; any type not listed gives `restricted`. Say that a responsible person field that is not sent does not count, and that names which are sent are caught by the name check. The product owner confirms the list.
-
-- **B7. `spec.md` FR-007 name check and "The incoming question"; Q7; Story 2 scenarios 8 and 11; Integration touchpoints, SYS-006 row.**
-  - **It shows that hidden people exist.** The check covers every person the hub holds, "whether or not this user may open that person", and applies to the question. A question naming a ring-fenced or restricted person gets "ask in the hub". The same question with an invented name goes to the assistant and gets "no sources found". Any user can therefore test whether the hub holds a person they may not see. Story 2 scenario 8 expects this for a Retail-side probe user asking about a Network record. This breaks FS-ACC-04 ("cannot find a restricted record by any route"), NFR-RF-01, and F-006's rule that a refusal never shows a record exists.
-  - **It cannot be a read as the user.** The touchpoints table says SYS-006 is "Read as the user", including person names for this check. A read as the user cannot return every person the hub holds. It needs a read with wider rights, which SIM-CON-06 does not allow for CON-08 where a user is present, unless a person decides it. Leaving it to the plan (OI-08) does not settle this.
-  - "Where the hub cannot tell whether words are a person's name, it treats them as one" has no test. For a person the hub holds no record for, it can be read as blocking any unrecognised word.
-
-  Fix: the product owner and security lead decide, and the spec records it. Suggested: check the **question** only against people the asking user may open, so that a hidden name and an invented name give the same outcome (the other assistant already holds the question, so it learns nothing new). If the **reply** check keeps the full list, say what identity reads it, and that only a yes or no result leaves that step. Add a scenario: for a user who may not open a person, a question naming that person and one naming an invented person give identical replies. Replace the "cannot tell" sentence with a testable matching rule, or move it to OI-08 as a stated limit. Update Q7 and Story 2 scenarios 8 and 11.
+- None. I checked what the fixes changed and found nothing that builds the wrong thing, weakens a control or leaves a decision open.
 
 ## Worth fixing
-
-- `spec.md` Story 2 scenario 4: "a delivery marker appears for a user who may open its item". A user who may also open a restricted source for the same question gets "ask in the hub" under FR-007, so no marker. Say "appears where that user's reply is fully answered".
-- `spec.md` FR-015, Story 5 scenario 3, SC-007: "each well-formed question from an approved caller for a hub user gives exactly one AI query entry". F-019 DEC-F019-13 gives no AI query entry for the hub's own per-client 429, only a refusal entry. State that the same exception applies, since A-01 reuses F-019 unchanged.
-- `spec.md` FR-023: "the hub's own clients" are not named, and a token with no client identity is not covered. Say where the list of hub clients is held, and that a token with no verifiable client is refused on every route.
-- `spec.md` scope coverage, SYN §8.3 row: "Count 20 assumed for the Local pack (Q3)". Q3 is now decided.
+- `spec.md` FR-023: "one list held in the identity mock's configuration and read by the backend-for-frontend's sign-in check". A mock is not a source of truth in a client environment, and this names a build choice. Say "a list of the hub's own clients, held in reviewed code or configuration"; the plan decides where.
+- `spec.md` Sources used, row for `spec-feedback-2.md`: hash is "in the G2 pack", but the pack's section 1 table lists only four files (`spec.md`, `requirements.md`, `clarifications-pending.md`, `feature.json`). **Observed**: `spec-feedback-2.md` is `f568bf71a300`. Put the hash in the spec row or add it to the pack.
+- `spec.md` Story 2 scenario 14: "the two AI query entries are identical apart from the request identifier". The time differs, and "records used" depends on what the assistant mock returns for different question text. Say "identical in outcome and records used" and state that the test question pair is chosen so that the mock gives the same retrieval, or compare outcome and records used only.
+- `spec.md` Story 1 narrative: the example "which meetings have we had with ACT Government in the last six weeks?" is, under FR-007 and scenario 7, an "ask in the hub" reply (interaction sources). A reader may expect an answer. Add one phrase saying the first build returns "ask in the hub" for it, or pick a document or commitment example.
+- `spec.md` FR-007 name check: a source title that holds the name of a person the user may **not** open is delivered, because only people the user may open are matched. This is the decided Decision SF2 trade-off and OI-08 states the limit generally, but the privacy assessment should name this case explicitly (the user can already see that title in the hub).
 
 ## Assumed defaults for the approver
 
 | Item | Default | Reviewer's view |
 |---|---|---|
-| Q6 F-019's `restricted` labels | Labels say what a field may hold; FR-007 works out what a reply does hold | Sound. It is less strict than the literal words of SF1 B2, so confirm it. The literal reading delivers no answer at all |
-| Q7 Question naming a person | Not accepted; assistant not called | Restrictive on classes, but see B7: as written it reveals hidden people |
-| Q8 Counts and delivery markers | FR-017 counts; new markers; 40 canaries unchanged | Sound. Achievable only once B2 is fixed |
+| Q6 F-019's `restricted` labels | Labels say what a field may hold; FR-007 works out what a reply does hold | Sound. It is less strict than the literal words of SF1 B2; the literal reading delivers no answer at all. Confirm it. |
+| Q8 Counts and delivery markers | FR-017 counts (5 write, 5 out of scope, of the other 10 at least 6 fully answered, at least 3 "ask in the hub", at least 4 spanning scopes and levels); extra delivery markers; 40 canaries unchanged | Sound. The counts fit inside 10 (6 + 3 = 9). Achievable now that the class list is fixed. |
 
 ## Checked and found sound
-
-- **Observed**: `check_gate.py --gate G1` passes.
-- **Observed**: the four file hashes in the G2 pack match the files; `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 12 "(assumed - pending review)" mentions, as the pack says.
-- **Observed**: the 5 write attempts in `data/synthetic/seeds/sys-018.json` name no person, so FR-007's question check does not turn their "write refused" into "ask in the hub".
-- **Observed**: `retail-facing` is the only ring-fenced scope in the seeded settings, so network and hub-wide records can still be delivered once B2 is fixed.
-- Catalogue SYS-018, MS-29, MS-37, SIM-CON-01 to 10, SIM-MCK-08 and 10 to 12, SYN §8.3 and SYN-EXT-01 to 05 are carried correctly.
-- Read-only behaviour, no outbound call, simulated mode only, and the sandbox and live blocks are stated and testable.
-- Governance flags are answered, and none decides whether a legal obligation applies.
+- **Observed**: the spec's hash `0e69d7cda069`, `clarifications-pending.md` `4d033b6e5b54` and `requirements.md` `3571d19b6278` match the G2 pack. `spec.md` has 0 `[NEEDS CLARIFICATION]` markers and 9 lines with "(assumed - pending review)"; the pack says 9; `clarifications-pending.md` ends `assumed=2 open=0`.
+- Every Decision SF1 and SF2 item is applied: Q1 option A, approved list (mock identities only, not editable at run time), class rule, token isolation (FR-023), connector obligations (FR-012, FR-024 to FR-027), minimum counts (FR-017), 50 × 4 permission pack (FR-028).
+- Numbers from the baseline are restated: 20 questions, 5 write attempts, 2,000 characters, 10-second slow mode, HTTP 429, 90% within 30 seconds, 200 asks, 40 canaries.
+- Every FR names its stories; every story scenario has an observable outcome; the coverage table lists CON-18, FS-ASK-02 to 07, IT-16, IT-119 and the SIM, SYN and NFR ids with a reason for each not-applicable row.
+- No technology choice appears beyond the FR-023 wording noted above. SYS and CON ids are used in the touchpoints table.
+- Governance flags are answered; each "yes" names its assessment; none decides whether a legal obligation applies.
+- Read-only behaviour, no outbound call, simulated-only mode, and the blocks on sandbox and live are stated and testable. Nothing sends anything outside the organisation on its own.
 
 ## Sources used
 
 | Path | Version | SHA-256 (12) |
 |---|---|---|
-| `specs/029-assistant-interface-for-other/spec.md` | Draft, revision 2 | `d25566572caf` |
-| `specs/029-assistant-interface-for-other/clarifications-pending.md` | Draft | `9d27fb3e6737` |
+| `specs/029-assistant-interface-for-other/spec.md` | Draft, revision 3 | `0e69d7cda069` |
+| `specs/029-assistant-interface-for-other/clarifications-pending.md` | Draft | `4d033b6e5b54` |
+| `specs/029-assistant-interface-for-other/review/spec-feedback-2.md` | 2026-12-08 | `f568bf71a300` |
+| `governance/packs/029-assistant-interface-for-other/G2-pack.md` | Revision 3 | not hashed (its own table checked) |
 | Baseline documents, as listed in `BASELINE-MANIFEST.md` | FS v1.5, NFR v1.5, SIM v1.5, SYN v1.3 | Covered by the G1 gate check |
