@@ -5,10 +5,13 @@ import { readPublicSourcesSettings } from "../../../connectors/public-sources/se
 import type { StartedRecordsMock } from "../../../scripts/simulated-access-services";
 import { createSimulatedPolicyWatch, type SimulatedPolicyWatchInput } from "../../../scripts/simulated-policy-watch";
 
+// A plain placeholder: the mode check refuses before any call, so no value is ever sent.
+const NOT_USED = "test-only";
+
 // The mode check comes before any connector is built or any call is made, so the started mocks are not needed to prove a refusal.
 const input = (connectorModes?: SimulatedPolicyWatchInput["connectorModes"]): SimulatedPolicyWatchInput => ({
-  records: { baseUrl: "https://127.0.0.1:1", certificatePem: "", run: { policyWatchToken: "MOCK-TOKEN-NOT-USED" } } as unknown as StartedRecordsMock,
-  feeds: { url: "http://127.0.0.1:1", credential: "MOCK-TOKEN-NOT-USED" },
+  records: { baseUrl: "https://127.0.0.1:1", certificatePem: "", run: { policyWatchToken: NOT_USED } } as unknown as StartedRecordsMock,
+  feeds: { url: "http://127.0.0.1:1", credential: NOT_USED },
   now: () => new Date("2026-12-18T02:00:00Z"),
   connectorModes,
 });

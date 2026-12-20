@@ -5,39 +5,35 @@ import { lazy, Suspense } from "react";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { registerFeaturePage, type FeaturePageView } from "../../shared/shell/feature-pages";
 import { registerRecordPageSlots } from "../../shared/records/record-page-slots";
-import { LinkedWatchItems } from "./LinkedWatchItems";
 import type { LinkedRecordKind } from "./policy-watch-client";
-import { usePolicyWatchClient } from "./policy-watch-session";
-import { WATCH_WORDS } from "./policy-watch-messages";
-import { policyWatchPageOf } from "./policy-watch-paths";
+import { POLICY_WATCH_TITLE } from "./policy-watch-title";
 
 const PolicyWatchScreens = lazy(() => import("./PolicyWatchScreens"));
 
+/** The screens read the address themselves, so the address rules load with them; an address with no screen answers "not found" there. */
 function policyWatchPage(path: string): FeaturePageView {
-  const address = policyWatchPageOf(path);
-  if (address === undefined) return null;
-  return {
-    title: address.page === "list" ? WATCH_WORDS.title : "Policy watch item",
-    content: <Suspense fallback={<LoadingState />}><PolicyWatchScreens address={address} /></Suspense>,
-  };
+  return { title: POLICY_WATCH_TITLE, content: <Suspense fallback={<LoadingState />}><PolicyWatchScreens path={path} /></Suspense> };
 }
 
-/** The linked-items section, for the kind of record page it is drawn on; it reads with the signed-in session's client. */
-function LinkedSection({ recordKind, recordId }: { recordKind: LinkedRecordKind; recordId: string }) {
-  return <LinkedWatchItems client={usePolicyWatchClient()} recordKind={recordKind} recordId={recordId} />;
-}
+const LinkedSection = lazy(() => import("./LinkedSection"));
 
-/** F-045 CR-F045-04: the issue page and the person page show the policy items linked to them. Returns the call that takes them away. */
+/** The record pages that show linked policy items, and the kind of record each is. */
+const LINKED_PAGES: ReadonlyArray<readonly [string, LinkedRecordKind]> = [["srih_issue", "issues"], ["person", "people"]];
+
+/**
+ * F-045 CR-F045-04: the issue page and the person page show the policy items linked to them. The section's code loads when such a
+ * page is opened. Returns the call that takes them away.
+ */
 export function registerPolicyWatchSlots(): () => void {
-  const removeIssue = registerRecordPageSlots("srih_issue", {
-    summarySections: (record) => <LinkedSection recordKind="issues" recordId={record.id} />,
-  });
-  const removePerson = registerRecordPageSlots("person", {
-    summarySections: (record) => <LinkedSection recordKind="people" recordId={record.id} />,
-  });
-  return () => { removeIssue(); removePerson(); };
+  const removers = LINKED_PAGES.map(([table, recordKind]) => registerRecordPageSlots(table, {
+    summarySections: (record) => <Suspense fallback={<LoadingState />}><LinkedSection recordKind={recordKind} recordId={record.id} /></Suspense>,
+  }));
+  return () => removers.forEach((remove) => remove());
 }
 
-export function registerPolicyWatchPages(): () => void {
-  return registerFeaturePage("policy-watch", { ownsSubPaths: true, render: policyWatchPage });
+/** The page, and the sections on the issue and person pages: one call for the shell, one call to take them all away. */
+export function registerPolicyWatch(): () => void {
+  const removePage = registerFeaturePage("policy-watch", { ownsSubPaths: true, render: policyWatchPage });
+  const removeSections = registerPolicyWatchSlots();
+  return () => { removePage(); removeSections(); };
 }

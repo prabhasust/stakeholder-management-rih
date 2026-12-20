@@ -1,5 +1,6 @@
 // The words of the Policy watch screens (F-045 contracts/policy-watch-ui.md sections 2 and 3). Plain English; none holds the word
 // that FS 9.6 forbids, and none repeats text a user typed.
+import { POLICY_WATCH_TITLE } from "./policy-watch-title";
 import type { WatchProblem } from "./policy-watch-write-door";
 
 /** UI-F045-10, the banner of W1 when the latest read of the public sources did not finish; the date part is left out when no read has finished. */
@@ -9,7 +10,7 @@ export const READ_FAILED_WORDS = {
 };
 
 export const WATCH_WORDS = {
-  title: "Policy watch",
+  title: POLICY_WATCH_TITLE,
   empty: "No policy items or consultations yet.",
   emptyHint: "Items appear after the hub next reads the public sources.",
   noMatch: "No policy items or consultations match these filters.",

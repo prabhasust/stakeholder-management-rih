@@ -20,7 +20,6 @@ import { ActivitySessionProvider } from "../features/activity/activity-session-p
 import { CommitmentSessionProvider } from "../features/commitments/commitment-session-provider";
 import { DocumentSessionProvider } from "../features/documents/document-session-provider";
 import { MigrationSessionProvider } from "../features/migration/migration-session-provider";
-import { PolicyWatchSessionProvider } from "../features/policy-watch/policy-watch-session-provider";
 import { IssueSessionProvider } from "../features/issues/issues-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { AccountabilitySessionProvider } from "../features/accountability/accountability-session-provider";
@@ -121,15 +120,13 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
                         <MigrationSessionProvider signIn={riskSignIn}>
                           {/* F-035: the activity screens sign in the same way; their client is built when one of them is opened. */}
                           <ActivitySessionProvider signIn={riskSignIn}>
-                            {/* F-045: the policy watch screens sign in the same way; their client is built when one is opened. */}
-                            <PolicyWatchSessionProvider signIn={riskSignIn}>
-                              <AdminSessionProvider client={admin}>
-                                {/* F-031: the data quality screens and the record sections sign in the same way. */}
-                                <DataQualitySessionProvider signIn={riskSignIn}>
-                                  <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
-                                </DataQualitySessionProvider>
-                              </AdminSessionProvider>
-                            </PolicyWatchSessionProvider>
+                            {/* F-045: the policy watch screens read the risk sign-in above (same value), so they need no provider of their own. */}
+                            <AdminSessionProvider client={admin}>
+                              {/* F-031: the data quality screens and the record sections sign in the same way. */}
+                              <DataQualitySessionProvider signIn={riskSignIn}>
+                                <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                              </DataQualitySessionProvider>
+                            </AdminSessionProvider>
                           </ActivitySessionProvider>
                         </MigrationSessionProvider>
                       </DocumentSessionProvider>

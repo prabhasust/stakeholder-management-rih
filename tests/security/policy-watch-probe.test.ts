@@ -33,7 +33,7 @@ describe("T-PROBE-01 the three policy watch doors are in the probe (fr_016)", ()
     body: leakOn.some((door) => path.includes(door)) ? { items: [{ id: HIDDEN_ITEM.id, title: HIDDEN_ITEM.phrases[1] }] } : {},
   });
   const probe = (leakOn: readonly string[]) => probeRecordDoors({
-    send: sender(leakOn), users: ["retail-user", "no-role-user"], tokenFor: async (user) => `test-token-not-a-secret-${user}`,
+    send: sender(leakOn), users: ["retail-user", "no-role-user"], tokenFor: async (user) => `test-only-${user}`,
     targetsFor: () => [HIDDEN_ITEM, { ...HIDDEN_ITEM, table: "interaction", id: "5eed0045-0000-4000-8000-000000000002", phrases: ["5eed0045-0000-4000-8000-000000000002"] }],
   });
 

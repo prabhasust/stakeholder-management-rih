@@ -89,9 +89,17 @@ describe("t_seed_07 nothing else changes", () => {
   // and the V-UNVERIFIED-AT-T volume (3 -> 17). F-039 does not own these files; their content equals the base's.
   const before = JSON.parse(readFileSync(F039_SEEDS_BEFORE_FIXTURE, "utf8")) as SeedState;
 
+  // F-045 merged after F-039 and changed these six seeds (policy watch settings, review records and feeds). F-039 does not own
+  // them, so they are set aside here by name; every other seed is still compared byte for byte (F-045 T-SEED, pr feedback 3).
+  const SET_ASIDE_FOR_F045 = ["sys-001.json", "sys-001-changes.json", "sys-006.json", "sys-008.json", "sys-013.json", "sys-023.json"];
+  const withoutF045 = (state: SeedState): SeedState => ({
+    ...state,
+    seeds: Object.fromEntries(Object.entries(state.seeds).filter(([name]) => !SET_ASIDE_FOR_F045.includes(name))),
+  });
+
   it("leaves the other 22 seed files and the SYN section 9 volumes as they were, once packVersion is left out", () => {
     expect(Object.keys(before.seeds)).toHaveLength(22);
-    expect(f039OtherSeedState()).toEqual(before);
+    expect(withoutF045(f039OtherSeedState())).toEqual(withoutF045(before));
   });
 
   it("puts no item of the four new kinds in any other seed", () => {

@@ -8,9 +8,12 @@
 //   - A hidden item answers exactly as a missing one.
 // Suggestions, links, receipts and read health arrive with US2 to US4: here they are empty. The subset a filter must return is worked
 // out from the records mock's own rows, not from the door under test. Synthetic data only.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { daysFromT } from "../../helpers/public-sources-harness";
 import { startJobBench, type JobBench } from "../../helpers/policy-watch-job";
+
+// These tests make many real door calls on a started mock; the 5 s default is too tight when files run in parallel.
+vi.setConfig({ testTimeout: 30_000 });
 
 const DAY = 86_400_000;
 const B4 = "PACK-ITEM-730001";

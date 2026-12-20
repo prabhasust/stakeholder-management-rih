@@ -5,7 +5,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { recordPageSlotsOf } from "../../../shared/records/record-page-slots";
 import { registerPolicyWatchSlots } from "../policy-watch-registrations";
-import { PolicyWatchSignInContext } from "../policy-watch-session-provider";
+import { RiskSignInContext } from "../../risks/risk-session-provider";
 
 afterEach(cleanup);
 
@@ -15,7 +15,7 @@ const signIn = (fetchImpl: typeof fetch) => ({ getToken: async () => "token", fe
 async function drawn(table: string, fetchImpl: typeof fetch) {
   const section = recordPageSlotsOf(table).summarySections;
   expect(section, `a section is registered for ${table}`).toBeDefined();
-  render(<PolicyWatchSignInContext.Provider value={signIn(fetchImpl)}>{section!({ id: "record-1" })}</PolicyWatchSignInContext.Provider>);
+  render(<RiskSignInContext.Provider value={signIn(fetchImpl)}>{section!({ id: "record-1" })}</RiskSignInContext.Provider>);
   return screen.findByTestId("linked-watch-items");
 }
 

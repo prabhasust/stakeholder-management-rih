@@ -690,10 +690,22 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // DEC-F031-PACK-01 (ruling B): earlier features' answer keys gain F-031's new records and nothing else. The earlier layouts above stay as
   // they were (no earlier case moves); only the keys that list records are made again from the earlier rows plus F-031's PACK-DQ rows.
   const dataQualityRows = recordsSeedRowsOf([...itemsBeforeDataQuality, ...dataQualityItems]).filter((row) => row.itemId.startsWith("PACK-DQ-"));
-  migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, [...earlierRelationshipRows, ...dataQualityRows]);
+  // F-045 (pr feedback 3, rulings 4 and 5): the same rule for F-045's records, which the migration key's export lists and the role
+  // lens key's lists must also hold (a person, four issues and their links). The watch reads only the items before the wider-backend
+  // and F-039 items, so building it here changes nothing it makes (see the longer note at the F-039 items below).
+  const policyWatch = buildPolicyWatch({
+    packVersion: config.packVersion,
+    items: [...itemsBeforeDataQuality, ...dataQualityItems],
+    organisations,
+    users: access.seededHubUsers,
+    routeTo: (item) => routeItem(item, routing),
+  });
+  const policyWatchItemIds = new Set(policyWatch.items.map((item) => item.itemId));
+  const policyWatchRows = recordsSeedRowsOf([...itemsBeforeDataQuality, ...dataQualityItems, ...policyWatch.items]).filter((row) => policyWatchItemIds.has(row.itemId));
+  migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, [...earlierRelationshipRows, ...dataQualityRows, ...policyWatchRows]);
   migrationGenerationLog = { ...migrationGenerationLog, entries: migrationGenerationLog.entries.map((entry) => (entry.step === "migration-answer-key" ? { ...entry, sha256: sha256Of(`${canonicalJson(migrationKey)}\n`) } : entry)) };
   roleLensKey = createRoleLensAnswerKey({
-    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: [...recordsSeedRowsOf([...itemsBeforeRoleLensInPack, ...ownGCommitmentItem]), ...dataQualityRows],
+    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: [...recordsSeedRowsOf([...itemsBeforeRoleLensInPack, ...ownGCommitmentItem]), ...dataQualityRows, ...policyWatchRows],
   });
   roleLensGenerationLog = { ...roleLensGenerationLog, entries: roleLensGenerationLog.entries.map((entry) => (entry.step === "role-lens-answer-key" ? { ...entry, sha256: sha256Of(`${canonicalJson(roleLensKey)}\n`) } : entry)) };
   // F-039 (CR-F039-04): the Dynamics 365, Power App and portal items: F-039's items come after F-042's wider-backend
@@ -711,13 +723,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // F-022's issues, F-031's rows) and F-037's feed items. F-042's and F-039's items are not hub records the watch links to, so the
   // plan does not read them. It is given only the items before the wider-backend and F-039 items; its output is unchanged by that,
   // because it reads nothing those later items hold (implementation-notes.md, "PR feedback 2 applied").
-  const policyWatch = buildPolicyWatch({
-    packVersion: config.packVersion,
-    items: [...itemsBeforeDataQuality, ...dataQualityItems],
-    organisations,
-    users: access.seededHubUsers,
-    routeTo: (item) => routeItem(item, routing),
-  });
+  // The watch is built above, with the data quality rows, because the migration and role lens keys read its rows (pr feedback 3).
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,

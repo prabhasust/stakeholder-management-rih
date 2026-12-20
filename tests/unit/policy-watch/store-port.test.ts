@@ -14,6 +14,9 @@ import { resolveSeededUserId } from "../../../data/synthetic/seeded-users";
 import { requestLogOf } from "../../support/records-connector-harness";
 import { LEAD, startRegisterStoreHarness, type RegisterStoreHarness } from "../../support/register-store-harness";
 
+// A plain placeholder: these calls are refused before any value is used.
+const NOT_USED = "test-only";
+
 const PERSONA_ID = "MOCK-RECORDS-POLICY-WATCH-PERSONA";
 const RESPONSIBLE = resolveSeededUserId(LEAD) as string;
 
@@ -44,8 +47,8 @@ describe("T-CALL-01 the call context (fr_001, nfr_sec_a11)", () => {
     expect(isPolicyWatchCallContext(context)).toBe(true);
     expect(context.policyWatchToken).toBe(tokenOf(simulated));
     expect(context.identity.kind).toBe("service");
-    expect(isPolicyWatchCallContext({ identity: { kind: "service", reference: "x" }, policyWatchToken: "test-token-not-a-secret", requestContext: createRequestContext() })).toBe(false);
-    expect(isPolicyWatchCallContext(createReminderCheckCallContext("records-reminder-check", "test-token-not-a-secret", createRequestContext()))).toBe(false);
+    expect(isPolicyWatchCallContext({ identity: { kind: "service", reference: "x" }, policyWatchToken: NOT_USED, requestContext: createRequestContext() })).toBe(false);
+    expect(isPolicyWatchCallContext(createReminderCheckCallContext("records-reminder-check", NOT_USED, createRequestContext()))).toBe(false);
   });
 
   it("gives the port exactly three operations", () => {
@@ -73,7 +76,7 @@ describe("T-CALL-01 the call context (fr_001, nfr_sec_a11)", () => {
 
   it("refuses the watch operations to every other service context (not_allowed) with no request sent", async () => {
     const port = portOf(simulated);
-    const other = createReminderCheckCallContext("records-reminder-check", "test-token-not-a-secret", createRequestContext());
+    const other = createReminderCheckCallContext("records-reminder-check", NOT_USED,createRequestContext());
     const before = requestLogOf(simulated).length;
     const results = [
       // @ts-expect-error a reminder context is not a watch context

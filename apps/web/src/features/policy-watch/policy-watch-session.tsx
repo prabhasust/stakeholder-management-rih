@@ -3,12 +3,13 @@ import { useContext, useMemo } from "react";
 import { createIssuesClient } from "../issues/issues-client";
 import { useRegisterClient } from "../register/register-session";
 import { createPolicyWatchClient, type PolicyWatchClient } from "./policy-watch-client";
-import { PolicyWatchSignInContext } from "./policy-watch-session-provider";
+// The same sign-in every feature client gets (NFR-INT-06): the app already provides it, so the watch adds no provider to the first load.
+import { RiskSignInContext } from "../risks/risk-session-provider";
 import type { WatchLookups } from "./watch-lookups";
 
 /** A watch screen shown outside a signed-in session is a programming error. */
 export function usePolicyWatchClient(): PolicyWatchClient {
-  const signIn = useContext(PolicyWatchSignInContext);
+  const signIn = useContext(RiskSignInContext);
   if (signIn === undefined) throw new Error("A policy watch screen needs a signed-in session.");
   return useMemo(() => createPolicyWatchClient(signIn), [signIn]);
 }
@@ -18,7 +19,7 @@ export function usePolicyWatchClient(): PolicyWatchClient {
  * may open (the backend decides again when the link is made).
  */
 export function usePolicyWatchLookups(): WatchLookups {
-  const signIn = useContext(PolicyWatchSignInContext);
+  const signIn = useContext(RiskSignInContext);
   const register = useRegisterClient();
   if (signIn === undefined) throw new Error("A policy watch screen needs a signed-in session.");
   return useMemo(() => {
