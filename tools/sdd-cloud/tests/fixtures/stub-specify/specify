@@ -18,6 +18,11 @@ the step is running, the artifact is written but not committed, and the stub wai
 it names exists (at most HOLD_LIMIT_SECONDS) before it reaches the gate. The test makes the file
 once it has seen what it needs, so the step never ends too soon on a busy machine.
 
+With SDD_STUB_OWN_FOLDERS=1 (tasks T171), each feature is written into its own spec folder, the one the
+workflow's `number` and `slug` inputs name (`specs/<NNN>-<slug>`, as the real workflow makes it), kept in
+.specify/feature.json for the stages after. Without it every feature is written into F-900's folder, as
+the earlier tests expect.
+
 SDD_STUB_AGENT_COMMAND stands in for an agent step that runs one of the product's tools, such as
 `npx vitest --version` (T036 finding 4). On a run or a resume the stub runs it in the worktree and
 adds "exit <code>" and its output to the file SDD_STUB_AGENT_LOG names.
@@ -164,11 +169,26 @@ def finish_run():
     write_run_state("finish", status="completed")
 
 
+def own_folder_from_inputs():
+    """specs/<NNN>-<slug> from the run's `-i number=...` and `-i slug=...`, with SDD_STUB_OWN_FOLDERS set."""
+    inputs = dict(value.split("=", 1) for flag, value in zip(sys.argv, sys.argv[1:]) if flag == "-i")
+    if os.environ.get("SDD_STUB_OWN_FOLDERS") and "number" in inputs and "slug" in inputs:
+        return f"specs/{int(inputs['number']):03d}-{inputs['slug']}"
+    return FEATURE_DIR
+
+
+def feature_folder():
+    """The folder start() chose, for the stages after it."""
+    chosen = Path(".specify/feature.json")
+    return json.loads(chosen.read_text())["feature_directory"] if chosen.is_file() else FEATURE_DIR
+
+
 def start():
-    Path(FEATURE_DIR).mkdir(parents=True, exist_ok=True)
-    Path(FEATURE_DIR, "spec.md").write_text("# Probe feature spec\n\nSynthetic content.\n")
+    folder = own_folder_from_inputs()
+    Path(folder).mkdir(parents=True, exist_ok=True)
+    Path(folder, "spec.md").write_text("# Probe feature spec\n\nSynthetic content.\n")
     Path(".specify").mkdir(exist_ok=True)
-    Path(".specify/feature.json").write_text(json.dumps({"feature_directory": FEATURE_DIR}) + "\n")
+    Path(".specify/feature.json").write_text(json.dumps({"feature_directory": folder}) + "\n")
     run_agent_command()
     write_run_state("gate-spec")
     write_gate_pack("gate-spec")
@@ -186,9 +206,9 @@ def resume():
     if take_one_failure():
         write_run_state(next_step[len("gate-"):], redo=[artifact, next_step])   # e.g. failed at "plan"
         sys.exit(os.environ.get("SDD_STUB_FAILURE_TEXT") or "stub specify: the step failed (SDD_STUB_FAILURES)")
-    Path(FEATURE_DIR, artifact).write_text(f"# Probe feature {artifact}\n\nSynthetic content.\n")
+    Path(feature_folder(), artifact).write_text(f"# Probe feature {artifact}\n\nSynthetic content.\n")
     for name, written in ALSO_WRITES.get(artifact, {}).items():
-        Path(FEATURE_DIR, name).write_text(written)
+        Path(feature_folder(), name).write_text(written)
     echo_credential()
     copy_extra_files()
     run_agent_command()

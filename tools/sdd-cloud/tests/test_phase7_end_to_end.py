@@ -15,6 +15,9 @@ wave W1 comes out landed on the base, with only the owner's two acts for the wav
    the wave; the last push opens the wave's pull request.
 7. **Act 2:** `wave land W1`, with the laptop pictures check.
 
+The second test answers the end with `wave reject W1 F-900` first (T171, the owner's decision of 20 Dec 2026):
+F-902, the revise feature, runs through the cloud as F-900 did, and `wave land` follows once it is merged.
+
 The test plays the dispatcher and Cloud Run: each pass is the real `dispatch` with an in-memory job
 runner, and the test then runs each job it started, in order, against the folder bucket. The push job
 runs in the test's process, with stand-ins for Secret Manager and GitHub's API, and pushes into the
@@ -54,7 +57,7 @@ from test_coordinate import STUB_COORDINATOR_DIR
 from test_delegated import APPROVE_DRAFT
 from test_gate_suite import gate_suite_settings, run_task
 from test_github_push import GITHUB, KEY_SECRET, NOW, remote_branches, secret_of
-from test_pictures_check import plain, png_bytes
+from test_pictures_check import RED, plain, png_bytes, with_pixel
 from test_round_trip import ENTRYPOINT, job_env
 from test_wave_pull_request import GitHub, make_app_key
 from test_intake import INTENT
@@ -73,12 +76,17 @@ from sdd_cloud.github_push import KEY_SECRET_ENV, push_wave
 from sdd_cloud.layout import dispatch_settings_key, input_folder, wave_end_pack_key, wave_pull_request_key
 from sdd_cloud.lease import read_lease
 from sdd_cloud.waves import read_wave, wave_branch
-from sdd_cloud.wave_acts import approve_start, land_wave
+from sdd_cloud.wave_acts import WaveActRefused, approve_start, land_wave, reject_wave
 
 pytestmark = pytest.mark.skipif(shutil.which("gitleaks") is None, reason="gitleaks is not installed")
 
 SLOTS = {"total": 3, "heavy": 2}
-PICTURE = "specs/001-probe-feature/evidence/home.png"
+REVISE = "F-902"   # the revise feature `wave reject W1 F-900` adds (T171)
+REJECT_WORDS = "Reject F-900: the probe must also list its synthetic sources."
+# Each feature's spec folder, as the stand-in Spec Kit makes it from the workflow's number and slug inputs.
+SPEC_FOLDERS = {FEATURE_ID: "specs/001-probe-feature", REVISE: "specs/003-revise-f-900-probe-feature"}
+# The picture of S-01 each feature's screenshot script takes: the revise feature changes one pixel.
+PICTURES = {FEATURE_ID: plain(6, 4), REVISE: with_pixel(plain(6, 4), 2, 1, RED)}
 NO_DIFFERENCES = "| Screen | Picture | Class | What differs |\n|---|---|---|---|\n"
 START_WORDS = "Start W1: the drafts and the start pack are as I want them."
 LAND_WORDS = "Land W1: the end pack and its pictures are as I want them."
@@ -198,27 +206,32 @@ class WaveFlow(Flow):
         return run_id
 
     def step(self, run_for, **settings):
-        """A stage, with the independent reviewer's findings in place: the governed driver's review pack
-        blocks a gate whose review is missing (tools/sdd_governed.py, review_summary)."""
-        return super().step(run_for, SDD_STUB_EXTRA_FILES=str(self.agent_files()), **settings)
+        """A stage, with the stand-in agent's files in place, each feature in its own spec folder."""
+        return super().step(run_for, SDD_STUB_EXTRA_FILES=str(self.agent_files(run_for)), SDD_STUB_OWN_FOLDERS="1",
+                            **settings)
 
-    def agent_files(self):
-        """What the stand-in agent leaves in the worktree besides the stage's own files: the independent
-        reviews, a picture of the screen F-900 builds, and the list the stand-in test runner reads."""
-        folder = self.tmp / "agent-files"
-        if not folder.exists():
-            for gate in ("spec", "plan", "tasks", "pr"):
-                path = folder / "specs" / "001-probe-feature" / "reviews" / f"{gate}-review.md"
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(f"# Independent review: {gate} (synthetic)\n\nBlocking findings: 0\n")
-            (folder / PICTURE).parent.mkdir(parents=True)
-            (folder / PICTURE).write_bytes(png_bytes(plain(6, 4)))
+    def agent_files(self, run_for):
+        """What the stand-in agent leaves in a feature's worktree besides the stage's own files: the independent
+        reviews (the governed driver's review pack blocks a gate whose review is missing), a picture of the
+        screen it builds, the workflow's verify result (the governed pr pack reads it), and, for F-900, the
+        list the stand-in test runner reads and the screenshot script. A replanning run leaves nothing."""
+        folder = self.tmp / "agent-files" / run_for
+        if folder.exists() or run_for not in SPEC_FOLDERS:
+            folder.mkdir(parents=True, exist_ok=True)
+            return folder
+        spec = folder / SPEC_FOLDERS[run_for]
+        for gate in ("spec", "plan", "tasks", "pr"):
+            (spec / "reviews").mkdir(parents=True, exist_ok=True)
+            (spec / "reviews" / f"{gate}-review.md").write_text(f"# Independent review: {gate} (synthetic)\n\n"
+                                                                 "Blocking findings: 0\n")
+        (spec / "evidence").mkdir()
+        (spec / "evidence" / "home.png").write_bytes(png_bytes(PICTURES[run_for]))
+        (folder / ".sdd-verify").mkdir()
+        (folder / ".sdd-verify" / "verify.exit").write_text("0\n")
+        (folder / ".sdd-verify" / "verify.log").write_text("synthetic verification: 1 passed\n")
+        if run_for == FEATURE_ID:
             (folder / "suite-files.txt").write_text("tests/probe.test.ts passed 1\n")
             (folder / "package.json").write_text(json.dumps(SHOTS) + "\n")   # the screenshot script (D27)
-            # The workflow's verify step, which the governed pr pack reads (tools/sdd.py, the pr gate).
-            (folder / ".sdd-verify").mkdir()
-            (folder / ".sdd-verify" / "verify.exit").write_text("0\n")
-            (folder / ".sdd-verify" / "verify.log").write_text("synthetic verification: 1 passed\n")
         return folder
 
     def coordinator(self, gate, run_for=FEATURE_ID, **settings):
@@ -231,14 +244,14 @@ class WaveFlow(Flow):
                  STUB_REVIEW_PACK=f".sdd/review/{run_for}/{gate}.md", STUB_WORKTREE=f".sdd/worktrees/{run_for}",
                  **settings)
 
-    def design_check(self, answer):
+    def design_check(self, answer, run_for):
         """The queued design-check run, with the stand-in Claude giving `answer` (T167)."""
         folder = self.tmp / f"design-check-{self.jobs + 1:02d}"
         folder.mkdir()
         (folder / "answer.txt").write_text(answer)
-        run_id = self.job(FEATURE_ID, path_first=[STUB_COORDINATOR_DIR], STUB_DRAFT=str(folder / "answer.txt"),
+        run_id = self.job(run_for, path_first=[STUB_COORDINATOR_DIR], STUB_DRAFT=str(folder / "answer.txt"),
                           STUB_CLAUDE_LOG=str(folder / "claude.log"))
-        return self.outcome(FEATURE_ID, run_id)
+        return self.outcome(run_for, run_id)
 
     def dispatcher(self, now=None):
         """One pass of the dispatcher, then Cloud Run's part: each job it started, run here in order.
@@ -264,7 +277,7 @@ class WaveFlow(Flow):
                                  **{key: value for key, value in overrides.items() if key.startswith("SDD_DECIDE")})
             elif overrides.get("SDD_JOB_KIND", "step") == "step":
                 self.job(overrides["SDD_FEATURE"], execution=run["execution"], SDD_STUB_DRIVER=str(self.driver),
-                         SDD_STUB_EXTRA_FILES=str(self.agent_files()))
+                         SDD_STUB_EXTRA_FILES=str(self.agent_files(overrides["SDD_FEATURE"])), SDD_STUB_OWN_FOLDERS="1")
         return runner.runs
 
     def push(self, wave):
@@ -279,6 +292,12 @@ class WaveFlow(Flow):
         assert {branch: head for branch, head in after.items() if not branch.startswith("sdd/")} == \
             {branch: head for branch, head in before.items() if not branch.startswith("sdd/")}, said
         self.pushed.append(said)
+
+    def reject(self, wave, features, words):
+        said = reject_wave(self.home, wave, features, words, self.config, self.store, DRIVER, answering(True),
+                           environ=terminal(self))
+        self.act(2, f"reject {wave}")
+        return said
 
     def land(self, wave, words, environ):
         said = land_wave(self.home, wave, words, self.config, self.store, DRIVER, answering(True), environ=environ)
@@ -296,8 +315,40 @@ class WaveFlow(Flow):
         return said
 
 
-def test_sc15_one_intake_folder_leads_to_a_landed_wave_with_only_the_owner_s_two_acts(tmp_path, owner):
-    flow = WaveFlow(tmp_path)
+def feature_through_the_cloud(flow, feature_id):
+    """Steps 3 to 5 for a feature the starter starts from W1's base: its stages, the pr gate with the design check
+    and the gate suite, the wave merge, then its replanning and that run's merge, which closes the feature."""
+    store = flow.store
+    started = flow.starter().started
+    assert [line.split(":")[0] for line in started] == [feature_id], started
+    assert flow.step(feature_id) == "awaiting spec"
+    for gate, next_gate in (("spec", "plan"), ("plan", "tasks"), ("tasks", "pr")):
+        assert jobs_of(flow.dispatcher()) == [("coordinate", gate)]
+        assert flow.step(feature_id) == f"awaiting {next_gate}"
+    # The pr gate: the design check, the gate suite, then the cloud's approval (FR-87, FR-98).
+    assert jobs_of(flow.dispatcher()) == [("coordinate", "pr")]   # its draft is asked for
+    assert read_lease(store, feature_id).data["state"] == "queued"   # the design check, not a draft
+    assert flow.design_check(NO_DIFFERENCES, feature_id) == "awaiting pr"
+    assert jobs_of(flow.dispatcher()) == [("coordinate", "pr")]   # the draft; the decision waits for the suite
+    assert [event["kind"] for event in read_events(store)][-1] == "decision-waiting"
+    assert jobs_of(flow.dispatcher()) == [("suite", None)]
+    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)
+    assert jobs_of(flow.dispatcher(now=later)) == [("decide", "pr")]
+    # The wave merge, and the feature's replanning (FR-88, FR-90).
+    wave_before = read_wave(store, "W1")["commit"]
+    flow.job(feature_id)   # the queued wave-merge run
+    assert read_wave(store, "W1")["commit"] != wave_before
+    replan = f"R-{feature_id}"
+    assert [line.split(":")[0] for line in flow.starter().started] == [replan]
+    assert flow.step(replan) == "done"   # nothing to amend: its gate approves itself (the driver's policy)
+    # The wave merge queued a push of sdd/W1, which the dispatcher starts at once; then the replanning's merge.
+    assert jobs_of(flow.dispatcher()) == [("push", feature_id), ("step", replan)]
+    assert f"{replan}: merged into sdd/W1" in flow.said
+
+
+def to_the_closed_wave(flow):
+    """Steps 1 to 6: from the intake folder to W1 closed in the cloud, its pull request open. Returns the
+    intake's ID and run."""
     home, store = flow.home, flow.store
 
     # 1. Intake of a folder of many kinds ---------------------------------------------------------
@@ -308,39 +359,8 @@ def test_sc15_one_intake_folder_leads_to_a_landed_wave_with_only_the_owner_s_two
     assert read_wave(store, "W1")["approvals"]["start"]["words"] == START_WORDS
     assert (home / "design" / "screens" / "home.png").read_bytes() == PNG   # the sample screen is on the base
 
-    # 3. The starter starts F-900 from W1's base, and the coordinator takes it to its pr gate --------
-    started = flow.starter().started
-    assert [line.split(":")[0] for line in started] == [FEATURE_ID], started
-    assert flow.step(FEATURE_ID) == "awaiting spec"
-    for gate, next_gate in (("spec", "plan"), ("plan", "tasks"), ("tasks", "pr")):
-        assert jobs_of(flow.dispatcher()) == [("coordinate", gate)]
-        assert flow.step(FEATURE_ID) == f"awaiting {next_gate}"
-
-    # 4. The pr gate: the design check, the gate suite, then the cloud's approval (FR-87, FR-98) -----
-    assert jobs_of(flow.dispatcher()) == [("coordinate", "pr")]   # its draft is asked for
-    assert read_lease(store, FEATURE_ID).data["state"] == "queued"   # the design check, not a draft
-    assert flow.design_check(NO_DIFFERENCES) == "awaiting pr"
-    assert jobs_of(flow.dispatcher()) == [("coordinate", "pr")]   # the draft; the decision waits for the suite
-    assert [event["kind"] for event in read_events(store)][-1] == "decision-waiting"
-    assert jobs_of(flow.dispatcher()) == [("suite", None)]
-    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)
-    assert jobs_of(flow.dispatcher(now=later)) == [("decide", "pr")]
-    decisions = [(event["kind"], event["details"]["gate"]) for event in read_events(store)
-                 if event["kind"] in ("delegated-approval", "delegated-rejection")]
-    # The stand-in agent leaves its independent review from the second stage on, so the first spec pack
-    # lists it as missing: the cloud rejects with the pack's reason, and the revise round adds it (FR-87).
-    assert decisions == [("delegated-rejection", "spec"), ("delegated-approval", "plan"),
-                         ("delegated-approval", "tasks"), ("delegated-approval", "pr")]
-
-    # 5. The wave merge, and the feature's replanning (FR-88, FR-90) -------------------------------
-    wave_before = read_wave(store, "W1")["commit"]
-    flow.job(FEATURE_ID)   # the queued wave-merge run
-    assert read_wave(store, "W1")["commit"] != wave_before
-    assert [line.split(":")[0] for line in flow.starter().started] == [REPLAN]
-    assert flow.step(REPLAN) == "done"   # nothing to amend: its gate approves itself (the driver's policy)
-    # F-900's wave merge queued a push of sdd/W1, which the dispatcher starts at once; then R-F-900's merge.
-    assert jobs_of(flow.dispatcher()) == [("push", FEATURE_ID), ("step", REPLAN)]
-    assert "R-F-900: merged into sdd/W1" in flow.said
+    # 3 to 5. F-900 through the cloud --------------------------------------------------------------
+    feature_through_the_cloud(flow, FEATURE_ID)
 
     # 6. The wave's replanning, decided in the cloud, and the end pack (FR-90, FR-91, FR-93) ----------
     assert [line.split(":")[0] for line in flow.starter().started] == ["R-W1"]
@@ -356,14 +376,31 @@ def test_sc15_one_intake_folder_leads_to_a_landed_wave_with_only_the_owner_s_two
         {"title": "Wave W1: end approval", "head": wave_branch("W1"), "base": BASE_BRANCH}
     assert request["body"]["body"] == store.read(wave_end_pack_key("W1"))[0].decode()
     assert json.loads(store.read(wave_pull_request_key("W1"))[0])["number"] == 42
+    return intake_id, intake_run
+
+
+def laptop_takes_the_same_pictures(flow, features):
+    """The owner's terminal for `wave land`, with the stand-in npm retaking each feature's picture unchanged."""
+    for feature_id in features:
+        picture = flow.tmp / "laptop-pictures" / SPEC_FOLDERS[feature_id] / "evidence" / "home.png"
+        picture.parent.mkdir(parents=True)
+        picture.write_bytes(png_bytes(PICTURES[feature_id]))
+    return {**terminal(flow), "PATH": f"{FIXTURES / 'stub-npm'}{os.pathsep}{terminal(flow)['PATH']}",
+            "SDD_STUB_NPM_LOG": str(flow.tmp / "npm.log"), "SDD_STUB_NPM_PICTURES": str(flow.tmp / "laptop-pictures")}
+
+
+def cloud_decisions(store):
+    return [(event["feature"], event["kind"], event["details"]["gate"]) for event in read_events(store)
+            if event["kind"] in ("delegated-approval", "delegated-rejection")]
+
+
+def test_sc15_one_intake_folder_leads_to_a_landed_wave_with_only_the_owner_s_two_acts(tmp_path, owner):
+    flow = WaveFlow(tmp_path)
+    home, store = flow.home, flow.store
+    intake_id, intake_run = to_the_closed_wave(flow)
 
     # 7. Act 2: the end approval -------------------------------------------------------------------
-    laptop_pictures = tmp_path / "laptop-pictures" / PICTURE
-    laptop_pictures.parent.mkdir(parents=True)
-    laptop_pictures.write_bytes(png_bytes(plain(6, 4)))   # the laptop takes the same picture
-    environ = {**terminal(flow), "PATH": f"{FIXTURES / 'stub-npm'}{os.pathsep}{terminal(flow)['PATH']}",
-               "SDD_STUB_NPM_LOG": str(tmp_path / "npm.log"), "SDD_STUB_NPM_PICTURES": str(tmp_path / "laptop-pictures")}
-    said = flow.land("W1", LAND_WORDS, environ)
+    said = flow.land("W1", LAND_WORDS, laptop_takes_the_same_pictures(flow, [FEATURE_ID]))
     assert "W1: 0 of 1 pictures differ between the laptop and the cloud" in said
     assert (tmp_path / "npm.log").read_text() == "test:e2e:shots-probe\n"
     assert git(home, "log", "-1", "--format=%s", BASE_BRANCH) == "Land W1 (wave land)"
@@ -390,8 +427,49 @@ def test_sc15_one_intake_folder_leads_to_a_landed_wave_with_only_the_owner_s_two
     refused = {event["details"]["branch"] for event in read_events(store) if event["kind"] == "push-refused"}
     assert refused <= {f"sdd/{FEATURE_ID}", "sdd/R-W1"}   # after-gate pushes, refused in jobs without the key
 
-    decided = [(event["feature"], event["kind"], event["details"]["gate"]) for event in read_events(store)
-               if event["kind"] in ("delegated-approval", "delegated-rejection")]
-    assert decided == [(FEATURE_ID, "delegated-rejection", "spec"), (FEATURE_ID, "delegated-approval", "plan"),
-                       (FEATURE_ID, "delegated-approval", "tasks"), (FEATURE_ID, "delegated-approval", "pr"),
-                       ("R-W1", "delegated-approval", "replan")]   # SC-19: every gate between the acts
+    # SC-19: every gate between the acts. The stand-in agent leaves its independent review from the second
+    # stage on, so the first spec pack lists it as missing: the cloud rejects with the pack's reason, and the
+    # revise round adds it (FR-87).
+    assert cloud_decisions(store) == [(FEATURE_ID, "delegated-rejection", "spec"), (FEATURE_ID, "delegated-approval", "plan"),
+                                      (FEATURE_ID, "delegated-approval", "tasks"), (FEATURE_ID, "delegated-approval", "pr"),
+                                      ("R-W1", "delegated-approval", "replan")]
+
+
+def test_t171_a_rejected_end_gets_its_revise_feature_built_in_the_cloud_before_the_land(tmp_path, owner):
+    flow = WaveFlow(tmp_path)
+    home, store = flow.home, flow.store
+    to_the_closed_wave(flow)
+
+    # 7. Act 2, answered with what to change: F-900 gets a revise feature, and W1 is open again --------
+    said = flow.reject("W1", [FEATURE_ID], REJECT_WORDS)
+    assert f"{REVISE} revises {FEATURE_ID}" in said
+    with pytest.raises(WaveActRefused, match=f"W1 is open again: {REVISE}"):
+        land_wave(home, "W1", LAND_WORDS, flow.config, store, DRIVER, answering(True), environ=terminal(flow))
+
+    # 8. The revise feature through the cloud, as F-900 went: its stages, design check, suite, merges -----
+    feature_through_the_cloud(flow, REVISE)
+    assert jobs_of(flow.dispatcher()) == [("push", f"R-{REVISE}")]
+    assert flow.starter().started == []   # W1's replanning ran already: nothing more starts in the wave
+
+    # 9. Act 2 again: the end approval, with both features' pictures --------------------------------
+    said = flow.land("W1", LAND_WORDS, laptop_takes_the_same_pictures(flow, [FEATURE_ID, REVISE]))
+    assert "W1: 0 of 2 pictures differ between the laptop and the cloud" in said
+    assert git(home, "log", "-1", "--format=%s", BASE_BRANCH) == "Land W1 (wave land)"
+    landed = yaml.safe_load((home / "features.yml").read_text())["features"][-1]
+    assert (landed["id"], landed["depends_on"]) == (REVISE, [FEATURE_ID])
+    assert yaml.safe_load((home / "design" / "screens.yaml").read_text())["features"][REVISE] == ["S-01"]
+
+    # What it counts: the owner's acts, the cloud's decisions for the revise feature, and the pushes ------
+    assert flow.acts == [(1, "start W1"), (2, "reject W1"), (2, "land W1")]
+    trail = merged_audit(home)
+    assert [(event["event"], event["feature"]) for event in trail if event.get("by") == "test-owner"] == \
+        [("wave_start_approved", "W1"), ("wave_rejected", "W1"), ("wave_landed", "W1")]
+    assert not [event for event in trail if event["event"] in ("start", "resume", "approved", "rejected")]
+    assert [decision for decision in cloud_decisions(store) if decision[0] == REVISE] == [
+        (REVISE, "delegated-rejection", "spec"), (REVISE, "delegated-approval", "plan"),
+        (REVISE, "delegated-approval", "tasks"), (REVISE, "delegated-approval", "pr")]
+    checked = [event["details"]["screens"] for event in read_events(store) if event["kind"] == "design-check-queued"]
+    assert checked == [["S-01"], ["S-01"]]   # F-900's, then F-902's, which builds the same screen
+    remote = remote_branches(flow.remote)
+    assert set(remote) == {BASE_BRANCH, wave_branch("W1")}
+    assert remote[BASE_BRANCH] == git(home, "rev-parse", BASE_BRANCH)

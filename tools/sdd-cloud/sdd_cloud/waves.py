@@ -95,16 +95,29 @@ def read_wave_and_generation(store, wave: str) -> tuple[dict, int] | None:
 
 def record_wave_approval(store, wave: str, kind: str, approval: dict) -> dict:
     """Phase 7, T169, T170: add the owner's `start` or `end` approval to the wave's latest.json, which
-    save_wave_base keeps from then on. A wave merge that saves at the same moment makes it read again."""
+    save_wave_base keeps from then on."""
+    return change_approvals(store, wave, lambda approvals: {**approvals, kind: approval}, f"the {kind} approval")
+
+
+def record_wave_rejection(store, wave: str, rejection: dict) -> dict:
+    """Phase 7, T171: add one of the owner's rejections at the wave's end to `approvals.rejections`, so
+    save_wave_base keeps it too, and `wave land` waits for its revise features."""
+    return change_approvals(store, wave, lambda approvals: {**approvals, "rejections": [
+        *(approvals.get("rejections") or []), rejection]}, "the rejection")
+
+
+def change_approvals(store, wave: str, change, what: str) -> dict:
+    """Apply `change` to the approvals in the wave's latest.json. A wave merge that saves at the same moment
+    makes it read again."""
     for _ in range(3):
         record, generation = read_wave_and_generation(store, wave)
-        record["approvals"] = {**(record.get("approvals") or {}), kind: approval}
+        record["approvals"] = change(record.get("approvals") or {})
         try:
             store.replace(wave_latest_key(wave), json.dumps(record, indent=2).encode(), generation)
             return record
         except GenerationMismatch:
             continue
-    raise GenerationMismatch(f"{wave_latest_key(wave)} kept changing; the {kind} approval was not recorded")
+    raise GenerationMismatch(f"{wave_latest_key(wave)} kept changing; {what} was not recorded")
 
 
 def started_waves(store) -> list[str]:
@@ -142,9 +155,12 @@ def wave_line(record: dict) -> str:
     """A wave in `sdd-cloud status`: its branch, its newest commit and its two approvals."""
     approvals = record.get("approvals") or {}
     start, end = approvals.get("start"), approvals.get("end")
+    revisions = [f"{new} revises {old}" for rejection in approvals.get("rejections") or []
+                 for old, new in rejection["revisions"].items()]
     return (f"wave {record['wave']}: {record['branch']} at {record['commit'][:12]}, saved {record['saved_at']}; "
             f"start: {'approved ' + start['at'] if start else 'not recorded'}; "
-            f"end: {'approved ' + end['at'] if end else 'waiting'}")
+            f"end: {'approved ' + end['at'] if end else 'waiting'}"
+            + (f"; rejected at the end, so: {', '.join(revisions)}" if revisions and not end else ""))
 
 
 # The pr gate under wave approvals (T157, FR-87) ------------------------------------------------------

@@ -687,9 +687,11 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
     if args.command == "land":   # a person only: ask() says no without a terminal
         return land(repo, args.run_id, config, store, driver, ask)
     if args.command == "wave":   # phase 7, P19: the owner's two acts per wave; ask() says no without a terminal
-        from sdd_cloud.wave_acts import approve_start, land_wave   # here, as wave_acts uses this module's pull
+        from sdd_cloud.wave_acts import approve_start, land_wave, reject_wave   # here: wave_acts uses this module's pull
         if args.wave_command == "land":
             return land_wave(repo, args.wave, args.message, config, store, driver, ask)
+        if args.wave_command == "reject":
+            return reject_wave(repo, args.wave, args.features, args.message, config, store, driver, ask)
         return approve_start(repo, args.wave, args.message, config, store, driver, ask, intake_id=args.intake)
     if args.command == "gate-suite" and args.report is not None:
         return show_report(repo, args.feature_id, args.report or None, store)
@@ -836,6 +838,12 @@ def command_line() -> argparse.ArgumentParser:
     landing.add_argument("wave", metavar="W<n>")
     landing.add_argument("-m", "--message", required=True, help="your words for the approval, kept in the merge "
                          "commit and the audit trail")
+    rejecting = wave.add_parser("reject", help="answer a wave's end with what to change: each named feature gets a "
+                                "revise feature in the same wave, and the wave stays open until each is merged")
+    rejecting.add_argument("wave", metavar="W<n>")
+    rejecting.add_argument("features", nargs="+", metavar="F-NNN", help="the merged features to revise")
+    rejecting.add_argument("-m", "--message", required=True, help="what to change, in your words: the revise "
+                           "features' description, kept in the commit and the audit trail")
     image = commands.add_parser("image", help="the job image").add_subparsers(dest="image_command", required=True)
     build = image.add_parser("build", help="build the image in Cloud Build, set its digest in owner.tfvars and "
                                            "run terraform plan; you apply")
