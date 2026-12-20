@@ -166,7 +166,7 @@ describe("DEC-F031-PACK-01: an earlier key gains only F-030's ids and the counts
 
   for (const key of keys) {
     it(`${key.file} differs from the base only by F-030's ids and counts`, () => {
-      // The copies in tests/fixtures/base-keys/ were re-taken from 39aace2a92, the base F-030 merged (19 Dec), so they already hold F-031's and F-042's rows.
+      // The copies in tests/fixtures/base-keys/ were re-taken from 29d70c36b0, the base F-030 merged (20 Dec), so they already hold F-031, F-042 and F-039 rows.
       // Nothing is set aside: every row, F-031's included, is compared.
       const base = JSON.parse(gunzipSync(readFileSync(`${FOLDER}/${key.file}.gz`)).toString("utf8")) as Json;
       const now = JSON.parse(readFileSync(key.now, "utf8")) as Json;

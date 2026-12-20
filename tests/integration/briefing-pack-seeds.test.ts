@@ -19,9 +19,9 @@ import {
 /** The merged base the feature sits on (second parent of the 18 Dec 2026 merge): pack 2.31.0 with F-022's rows, none of F-030's. Every earlier row must still be what it holds. */
 const BASE_COMMIT = "33bc90b5";
 // The base's pack version. F-031 merged into the base first and took 2.32.0, so F-030 renumbered to 2.33.0 at
-// merge-step (19 Dec 2026). F-042 then took 2.33.0 on the base, so F-030 renumbered again, to 2.34.0. BASE_COMMIT stays
-// the 18 Dec base: the rows it holds must still be unchanged.
-const BASE_VERSION = "2.33.0";
+// merge-step (19 Dec 2026). F-042 then took 2.33.0 on the base, so F-030 renumbered again, to 2.34.0. F-039 then took
+// 2.34.0 on the base, so F-030 is now 2.35.0. BASE_COMMIT stays the 18 Dec base: the rows it holds must still be unchanged.
+const BASE_VERSION = "2.34.0";
 const USERS = ["fiona-network-engager", "satoshi-executive", "asha-retail-engager", "thuy-hub-admin", "yumi-se-lead"];
 const CAUSES = ["executive", "ai-off", "mode-off", "assistant-down", "log-rule"];
 const plan = briefingPlan();
@@ -116,7 +116,7 @@ describe("T-PACK-02 the answer key has an entry for every subject, user and filt
 
 describe("T-PACK-03 the version, the seeds and the assistant seed (FR-028, FR-029)", () => {
   it("syn_seed_04 the pack takes the next minor after the base version, and the helper agrees", () => {
-    expect(BASE_VERSION).toBe("2.33.0");
+    expect(BASE_VERSION).toBe("2.34.0");
     expect(packVersion()).toBe(nextMinorVersion(BASE_VERSION));
     expect(PACK_VERSION).toBe(packVersion());
     expect(BASE_PACK_VERSION).toBe(BASE_VERSION);
@@ -134,7 +134,8 @@ describe("T-PACK-03 the version, the seeds and the assistant seed (FR-028, FR-02
   it("syn_seed_01 every earlier row of every seed is as the base commit holds it; only the version stamp differs", () => {
     // F-042 (pack 2.33.0, merged into the base after BASE_COMMIT) regenerates sys-016, sys-025 and sys-026 on purpose, so their
     // earlier rows differ from BASE_COMMIT for F-042's reasons, not F-030's; the same set-aside as data-quality-earlier-keys.
-    const f042RegeneratedSeeds = new Set(["sys-016.json", "sys-025.json", "sys-026.json"]);
+    // F-039 (pack 2.34.0, merged into the base after BASE_COMMIT) regenerates its own seeds sys-015, sys-019 and sys-024 the same way.
+    const f042RegeneratedSeeds = new Set(["sys-016.json", "sys-025.json", "sys-026.json", "sys-015.json", "sys-019.json", "sys-024.json"]);
     const names = readdirSync(SEEDS_FOLDER).filter((name) => name.endsWith(".json") && name !== "sys-001-changes.json" && !f042RegeneratedSeeds.has(name));
     let compared = 0;
     for (const name of names) {
