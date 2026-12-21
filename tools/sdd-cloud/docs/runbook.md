@@ -633,7 +633,7 @@ The feature stays merged in the driver's state; the driver's own `reset` does no
 **Refused, each with its reason, before anything is sent:** an `intent.md` without that line; macro-enabled and password-protected files, archives, programs and older Office formats (`.doc`, `.xls`, `.ppt`: save them as `.docx`, `.xlsx` or `.pptx`); and any text the secret scan flags. Hidden sheets, rows, columns and slides, speaker notes, comments and tracked changes are kept and marked as hidden, not dropped.
 
 Run, in your own terminal, `sdd-cloud intake` followed by the folder's path. The laptop converts each document to Markdown (ADR-SDDC-18), scans every text, writes the index and sends it all. An intake run then drafts, on `sdd/I-<id>`:
-- the baseline, `features.yml` with each feature's wave, and the DLG-001 change naming the new waves;
+- the baseline, `features.yml` with each feature's wave, and DLG-001's draft, which names no wave yet: each start approval names its own (10.4);
 - the G0 pack, and the start pack of the first wave (`start-pack.md`);
 - the constitution and `docs/roadmap.md`, only when the repository has none;
 - `design/` with `design/screens.yaml`, which names each sample screen's file and the screens each feature builds.

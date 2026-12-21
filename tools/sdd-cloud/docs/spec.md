@@ -361,7 +361,7 @@ the result back, as if it had run on the laptop.
 | FR-73 | `retry: {failed: 1, usage_limit: true}` in `sdd-cloud.yaml`. A failed step is sent again at most once; a usage-limit run after a wait (Q19); three failed attempts on the same check stop (G04). `secret-found`, `stopped` and `merge-conflict` are never retried. |
 | FR-74 | After the owner's merge and push, the cloud gets the new base without a separate step: `sdd-cloud land F-NNN` merges, pushes and uploads the base and the laptop's state together (Q15: the PROPOSAL, option B). |
 | FR-75 | `sdd-cloud pull --at-pr-gate` brings back every feature at its pr gate in one command, with the pictures check reminder (NFR-14). |
-| FR-76 | The intake's DLG-001 draft names exactly the new waves in `waves_named` (Q18: B), so naming them takes one review and one commit. |
+| FR-76 | The intake's DLG-001 draft names exactly the new waves in `waves_named` (Q18: B), so naming them takes one review and one commit.<br>**Under wave approvals (phase 7),** the draft names no wave, and each start approval names its own (FR-85), so no wave is named before the owner starts it. The owner's decision of 20 Dec 2026, in the sdd-cloud session: "The DLG-001 draft proposal - Yes" (raised by T173's end-to-end test). |
 | FR-77 | A `secret-found` result caused only by synthetic identifiers does not stop a run, once the owner decides how (Q17; `.gitleaks.toml` is human-owned). Until then, the release stays the owner's (runbook section 5). |
 
 ### Phase 7: input files in many formats, two approvals per wave, design inputs for screens (the owner's G2, 19 Dec 2026: "Approve with proposals"; detail in [`phase7-waves-and-rich-inputs.md`](phase7-waves-and-rich-inputs.md))

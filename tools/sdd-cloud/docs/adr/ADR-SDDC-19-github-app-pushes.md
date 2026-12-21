@@ -1,6 +1,6 @@
 # ADR-SDDC-19 — The cloud pushes `sdd/*` branches and opens each wave's pull request as a GitHub App
 
-- **Status:** Proposed, 19 Dec 2026, with tasks T163. The phase 7 plan (G3, "Approve the plan") chose option A as a PROPOSAL; the product owner accepts or changes this record at their review.
+- **Status:** Accepted, 20 Dec 2026, by the product owner: "Approve ADR-SDDC-19" (typed in the sdd-cloud session; T163). Proposed 19 Dec 2026; the phase 7 plan (G3, "Approve the plan") had chosen option A as a PROPOSAL.
 - **Plan decisions:** D23 (the cloud's push credential), D24 (where a wave's branch lives)
 - **Requirements driving it:** FR-89 (interim pushes), FR-93 (the wave's pull request); SC-18; Q26: A (the cloud pushes `sdd/*` with its own credential)
 - **Context:**
