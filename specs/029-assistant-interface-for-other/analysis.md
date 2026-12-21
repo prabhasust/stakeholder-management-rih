@@ -38,6 +38,25 @@ Critical Issues Count: 0
 
 Overflow: none (17 findings).
 
+## Run 2 (after G4 feedback round 1; tasks.md revised, 37 tasks, still within 40)
+
+Re-checked against the revised `tasks.md` (Observed: `check_traceability.py --feature 029 --stage tasks` PASSED, no requirement without a task, no task without an ID, no ID outside the spec). The independent tasks review is not re-run by the author; a reviewer does that.
+
+| Finding | Status | Where |
+|---|---|---|
+| H1 | Resolved | T021 SC-001 sweep (20 × 4 = 80, fails at zero or short); `T-C18-REFUSE` read by T015, T022; `T-C18-FLT` by T029; T009 lists the reader of each key |
+| H2 | Resolved | Prerequisite 7; the count-and-fail-at-zero wording is in T015, T021, T022, T024, T027, T029 |
+| H3 | Resolved | Exception paragraph; T024, T027, T029 name each guard and its mutation |
+| H4 | Resolved | Prerequisite 6: E04, E07, E09, E12, E14 ran before implement; findings applied; E09 and E12 run again at G5 |
+| M1 to M3, M5 to M7 | Resolved | T015, T020, T033 (M1); T032 (M2); T026 (M3); T027 (M5); T029 (M6); T035 (M7) |
+| M4 | Resolved | T029 takes one outcome per fault mode from `T-C18-FLT` |
+| L1, L3, L6 | Resolved | line 24; T005; Sources table |
+| L2 | Partly | `BI-` and `BRU-` forms fixed. `F019-FR-031` and `F019-FR-033` kept: the traceability script requires them as IDs of this feature's spec |
+| L4 | Open, by design | Plan wording; recorded for the next plan edit in T035 |
+| L5 | Not changed | `SYN-EXT-05` stays on T010: the traceability script lists it as a requirement without a task otherwise |
+
+Critical Issues Count after run 2: 0 (the single current count; the line at the top).
+
 ## Coverage summary
 
 | Requirement key | Has task? | Task IDs | Notes |

@@ -38,3 +38,16 @@ Still no plan, data model, contract or task list for F-029, so none is invalidat
 | Other features' artefacts (CR-F029-03, -05) | F-039's `caller-application.ts` and the elevation authenticator in `server.ts` (built on, not changed in behaviour), and `specs/004-sign-in-with-entra/contracts/identity-mock.openapi.yaml` 1.2.0 → 1.3.0. F-039's tests must pass unchanged (T-CTRD-01) |
 | Tasks stage | Must include: a task for the elevation authenticator; T-AUTH-08, T-FLT-03, T-NAME-04, T-NAME-05; the profile schema conditional that makes `hubClientIds` required in 1.5.0; the contract parse, `$ref` check and Spectral run (T-CTRD-02) first. DEC-F029-12's cap of 40 tasks is a risk to watch with these additions |
 | Open reviews | E04, E09, E12, E14 stay open for the coordinator (ruling 8). E02 and E03 should be re-run on this revision |
+
+# Impact of tasks feedback 1 (G4 round 1)
+
+Only `tasks.md` and `analysis.md` changed. No plan, spec, contract or governance file was edited. Plan documents that the revised tasks tell the implementer to update (threat-model.md R-29-05, mock-specification.md, nfr-verification-plan.md, cost-model.md, sandbox-handoff.md) are named in T033, T035 and T032 and recorded in `implementation-notes.md` then; G3 shows STALE for them at the code gate, as AGENTS.md expects.
+
+| Ruling | Met in |
+|---|---|
+| 1 SC-001 sweep, REFUSE, FLT keys | T021 (sweep), T015 and T022 (`T-C18-REFUSE`), T029 (`T-C18-FLT`), T009 (reader of each key), T037 (drop unread keys) |
+| 2 count and fail at zero | Prerequisite 7; T015, T021, T022, T024, T027, T029 |
+| 3 test-first honesty | Exception paragraph; T024, T027, T029 (guards with mutations) |
+| 4 carried reviews done | Prerequisite 6 |
+| 5 findings | E09-29-02 T024; -01 T032, T035; -03 T031, T032; -04, -06 T032, T031; E12-29-01 T012, T014, T023; -02, -03 T029; -05 T036; -08 T032; E04-29-01 T032, T033; -02, -05 T033; -04 T022; E07 T002, T014, T034; E14 T022, T032, T035 |
+| 6 M1 to M7, L1 to L6 | T015, T020, T033, T032, T026, T027, T029, T035; L1, L3, L6 fixed; L2 and L5 partly (see analysis.md run 2); L4 recorded in T035 |
