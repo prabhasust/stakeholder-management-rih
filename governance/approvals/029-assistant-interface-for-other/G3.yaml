@@ -1,0 +1,26 @@
+gate: G3
+feature: 029-assistant-interface-for-other
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-21"
+conditions: []
+artifacts:
+  - path: specs/029-assistant-interface-for-other/cost-model.md
+    sha256: "888a8b198048fc516dd2cc528e00240c815eee4b83be9e6e4d7d45e0e24d625d"
+  - path: specs/029-assistant-interface-for-other/data-model.md
+    sha256: "ac040c5488ddf4ce0e0baa1cd9077d41a5752f6b137d1cf13ad65a7645ca3d0e"
+  - path: specs/029-assistant-interface-for-other/plan.md
+    sha256: "0e94880c5321db3650516645f1fd9cf8d8309a20d4639918b902a56eb66a1399"
+  - path: specs/029-assistant-interface-for-other/quickstart.md
+    sha256: "cef64c5f840cd32dd99c7f5d38bb64686ec56da4f2c9ebcefadee0ec2f38a1be"
+  - path: specs/029-assistant-interface-for-other/research.md
+    sha256: "6b4f8330881dccd1470dc28b09013fe2e20679a3d7e481eaa8f1d254e7ebbf57"
+  - path: specs/029-assistant-interface-for-other/threat-model.md
+    sha256: "7fb1e9491b2a43abcad9570877c08f314f4209d88f8b8f2cc6194463a4742ca3"
+  - path: specs/029-assistant-interface-for-other/contracts/assistant-interface.openapi.yaml
+    sha256: "d20aad324bfb28659a63d063d8e3eb27d88d3881a5474d4f5293a72253931c42"
+  - path: specs/029-assistant-interface-for-other/contracts/changes-to-other-features.md
+    sha256: "5cc96c69c82d869aeb978d456f32c8e24b5be20a693fc46a67558ea1033171ad"
+notes: "F-029 plan gate (G3), round 2: approved by the product owner on the coordinator's evidence.\n\nEvidence (prepared by the coordinator):\n- Independent review pass 2 (specs/029-assistant-interface-for-other/reviews/plan-review.md): 0 blocking. It confirms the round 1 rulings, including the base merge (92312f62f0, on base f8c685c9dd, pack 2.34.0) and the code references re-checked against the current tree.\n- Contract (Observed by the coordinator, 20 Dec): assistant-interface.openapi.yaml parses; all 32 $ref resolve; every 4xx and 5xx response carries application/problem+json. Spectral was not run (not installed here); T-CTRD-02, the first implement task (DEC-F029-08), runs it.\n- Human-owned files: the review found no change outside the feature folder and its own G3 pack.\n\nDecisions taken with this approval:\n1. The 404 for an unoffered path under the prefix carries the fixed not_found problem body (review item 2). It replaces the round 1 wording \"no body\", because a bodyless error fails API-06.\n2. The rate limit for unverified callers stays keyed on the remote address, as today (review item 3). A single shared key would change the F-004/F-006 limiter for every route, the hub's own sign-in included, and needs its own change request. Open item OI-F029-RATE-KEY: a caller who varies its source address gets a fresh allowance. Revisit it through a change request before sandbox mode.\n\nFor the tasks stage (carry into tasks.md, no plan change needed):\n- D-03 and T-FLT-03: say that the only store call before the token is the one nameless refusal entry, bounded by the per-address limit (review item 4).\n- State that a question can exceed 30 s only when the name read is near its 5,000 ms limit, and that the reply is then still correct, failing closed (review item 5).\n- T-AUTH-04's route list names an elevation route explicitly (review item 6).\n\nTest values: use obvious fake values under 10 characters, and never put them next to words such as key, token, secret or password."
