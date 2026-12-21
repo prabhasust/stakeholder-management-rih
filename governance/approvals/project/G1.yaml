@@ -4,9 +4,9 @@ decision: approved
 approver: "Prabha Periasamy"
 approver_github: "prabhasust"
 role: product owner
-date: "2026-12-08"
+date: "2026-12-21"
 conditions: []
 artifacts:
   - path: .specify/memory/constitution.md
-    sha256: "b181f3125d7d31bd2d401c35a749de0970a9768c019111385883f3fa1b0a0ba9"
-notes: "Replan gate approved for R-F-041 by the product owner, 8 Dec 2026.\n\nConstitution 1.5.0 to 1.6.0 (MINOR) approved: P10 gains the answer-key rule. A test that checks seeded records takes its expected results from the answer key (SYN-KEY-06), counts the answer-key cases it ran, and fails when that count is zero. Nothing is loosened. It applies to later features from their G4 tasks and G5 evidence; merged features are not re-opened.\n\nRoadmap questions:\n- The F-041 send and error follow-ups (FU-F041-01 to -04) go with the feature that names a real SaaS product, where the data-class gate already moved (DEC-F041-OI01).\n- F-036 (Pilot readiness) takes the Pilot volumes of 200 records and 40 events."
+    sha256: "afe2b91f4295d57e9c760200315492e45f8b68ae24387ee7d1f3fe004ee614bd"
+notes: "Constitution 1.6.0 to 2.0.0 (MAJOR) approved by the product owner: Article 2.1 gains the wave approvals exception (sdd-cloud phase 7, T146, applied 20 Dec 2026). Recorded after the rule patch, which changed the constitution outside a constitution or replan gate."

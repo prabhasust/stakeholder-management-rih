@@ -60,8 +60,11 @@ def coordination_features(repo: Path, config) -> list[str]:
     record = yaml.safe_load(path.read_text()) or {}
     named = [str(feature) for feature in record.get("features_named") or []]
     waves = feature_waves(Path(repo) / config.manifest)
+    # Phase 7, FR-90 (found by T173): under wave approvals each named wave's own replanning is decided in
+    # the cloud too, so the dispatcher asks for its draft. The guard still checks the wave at the decision.
+    replans = [f"R-{wave}" for wave in record.get("waves_named") or []] if settings.get("wave_approvals") else []
     return named + [feature for feature, wave in waves.items()
-                    if feature not in named and named_by_dlg001(record, feature, wave)]
+                    if feature not in named and named_by_dlg001(record, feature, wave)] + replans
 
 
 def waiting_gate(store, lease_data: dict) -> str | None:
@@ -88,8 +91,11 @@ class Drafted:
     key: str | None = None
 
 
-def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, environ: dict, execution: str) -> Drafted:
-    """The `sdd-coordinate` job: draft the decision for the gate run `run_id` stopped at."""
+def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, environ: dict, execution: str,
+                first=None) -> Drafted:
+    """The `sdd-coordinate` job: draft the decision for the gate run `run_id` stopped at. `first(repo, inputs)`
+    runs on the rebuilt gate before Claude is asked; a line from it means something else comes first, and
+    nothing is drafted now (phase 7, T167: the design check before a pr draft)."""
     key = draft_key(feature_id, run_id, gate)
     if store.list(key):   # an earlier attempt wrote it (spec FR-32): it stands
         return Drafted(f"{feature_id}: the {gate} gate of run {run_id} already has a draft ({key}); nothing to do")
@@ -98,6 +104,9 @@ def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, envi
         return Drafted(f"{feature_id}: run {run_id} is not at the {gate} gate in the cloud now, so no draft")
 
     repo, inputs = restore_gate(store, feature_id, run_id, work)
+    said = first(repo, inputs) if first else None
+    if said:
+        return Drafted(said)
     env = keep_only(dict(environ), mode_in(environ))   # one credential only (plan section 7.3)
     env.update(DISABLE_UPDATES="1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1")
     answer = ask_claude(repo, fill_prompt(feature_id, run_id, gate), env)
@@ -112,6 +121,20 @@ def write_draft(store, feature_id: str, run_id: str, gate: str, work: Path, envi
         return Drafted(f"{feature_id}: another attempt drafted the {gate} gate first; its draft stands")
     publish(store, "draft", feature_id, run_id, execution, {"gate": gate, "decision": decision, "draft": key})
     return Drafted(f"{feature_id}: drafted {decision} for the {gate} gate: {key}", repo, inputs, decision, key)
+
+
+def draft_to_decide(store, feature_id: str, run_id: str, gate: str, work: Path) -> Drafted:
+    """Phase 7, T157: the draft already written for this gate, on the gate rebuilt again, so the delegated step
+    can decide on it once the gate suite it waited for has ended. Claude Code is not asked again."""
+    key = draft_key(feature_id, run_id, gate)
+    lease = read_lease(store, feature_id)
+    if not store.list(key):
+        return Drafted(f"{feature_id}: the {gate} gate of run {run_id} has no draft to decide on")
+    if lease is None or lease.data["run_id"] != run_id or waiting_gate(store, lease.data) != gate:
+        return Drafted(f"{feature_id}: run {run_id} is not at the {gate} gate in the cloud now, so no decision")
+    repo, inputs = restore_gate(store, feature_id, run_id, work)
+    decision = draft_decision(store.read(key)[0].decode())
+    return Drafted(f"{feature_id}: deciding the {gate} gate on its draft {key}", repo, inputs, decision, key)
 
 
 def restore_gate(store, feature_id: str, run_id: str, work: Path) -> tuple[Path, dict]:
@@ -140,10 +163,11 @@ def fill_prompt(feature_id: str, run_id: str, gate: str) -> str:
     return text
 
 
-def ask_claude(repo: Path, prompt: str, env: dict) -> subprocess.CompletedProcess:
-    """Claude Code with read tools only: no Bash, Edit or Write, and no MCP server's tools."""
+def ask_claude(repo: Path, prompt: str, env: dict, max_turns: str = MAX_TURNS) -> subprocess.CompletedProcess:
+    """Claude Code with read tools only: no Bash, Edit or Write, and no MCP server's tools. The design
+    check (T167) passes its own `max_turns`."""
     return subprocess.run(["claude", "-p", prompt, "--tools", READ_ONLY_TOOLS, "--strict-mcp-config",
-                           "--max-turns", MAX_TURNS, "--output-format", "text"],
+                           "--max-turns", max_turns, "--output-format", "text"],
                           cwd=repo, env=env, capture_output=True, text=True)
 
 

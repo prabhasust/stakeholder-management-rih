@@ -257,8 +257,9 @@ resource "google_cloud_run_v2_job" "nightly" {
 
 # The coordinator job ------------------------------------------------------------------------------
 # Plan sections 10.1 and 13; spec FR-49; tasks T049. It drafts a gate's decision with Claude Code,
-# so it runs as sdd-agent with the one credential, like the step jobs, at the light size. The
-# dispatcher starts it; the agent identity still cannot start any job.
+# with the one credential, like the step jobs, at the light size. Since phase 7 it runs as its own
+# identity, sdd-coordinator, which alone reads the GitHub App's key (T165; iam.tf). The dispatcher
+# starts it; its identity still cannot start any job.
 resource "google_cloud_run_v2_job" "coordinate" {
   count    = var.create_jobs ? 1 : 0
   name     = "sdd-coordinate"
@@ -286,7 +287,7 @@ resource "google_cloud_run_v2_job" "coordinate" {
       # A retry keeps any draft the first attempt wrote.
       max_retries     = 1
       timeout         = var.coordinate_timeout
-      service_account = google_service_account.agent.email
+      service_account = google_service_account.coordinator.email # phase 7: its own identity (T165)
 
       containers {
         image = local.image
@@ -309,6 +310,11 @@ resource "google_cloud_run_v2_job" "coordinate" {
         env {
           name  = "SDD_CLOUD_PROJECT"
           value = var.project_id
+        }
+        # Phase 7 (T165): the GitHub App's secret, by name only. The job reads the key when it pushes.
+        env {
+          name  = "SDD_GITHUB_APP_KEY_SECRET"
+          value = google_secret_manager_secret.github_app_key.secret_id
         }
 
         # The credential, read from Secret Manager when the task starts. Never a plain value.
@@ -338,8 +344,8 @@ resource "google_cloud_run_v2_job" "coordinate" {
 
   depends_on = [
     google_project_service.api,
-    google_secret_manager_secret_iam_member.agent_reads_credential,
-    google_storage_bucket_iam_member.agent_uses_state_objects,
+    google_secret_manager_secret_iam_member.coordinator_reads_credential,
+    google_storage_bucket_iam_member.coordinator_uses_state_objects,
   ]
 }
 
