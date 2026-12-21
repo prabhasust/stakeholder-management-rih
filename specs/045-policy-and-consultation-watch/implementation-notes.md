@@ -527,3 +527,23 @@ build, lint and type-check pass. `bundle-size.test.ts` 4 passed; no web code cha
 - The full `npm test` run in `.sdd-verify/verify.log` failed on 15 tests, almost all `Test timed out in 5000ms` in `tests/integration/policy-watch/*` and unrelated system and integration files, with one `expected 3.747 to be less than 3` speed ceiling. The run took 750 s under heavy parallel load.
 - **Observed:** re-running `tests/integration/policy-watch` in parallel failed 3 different timeouts (`decide`, `audit-idempotency`); re-running those two files with `--no-file-parallelism` passed 34 of 34. The failing set changes between runs, so the cause is machine load, not a defect.
 - No test was skipped or weakened and no production code changed. A person may want to raise the 5000 ms timeout for these suites or run them with fewer workers; that is a test-config decision.
+
+## PR feedback 6 applied (2026-12-21)
+
+**How to read this change.** One function, `opinionFieldsOfCanonicalModel` in `packages/access-model/settings.ts`, now works out its list once per process and returns a copy. Before, each call read and parsed the JSON schema of every canonical table. The list is the same and the schema files do not change while the process runs, so behaviour is unchanged.
+
+- **Cause (Observed, CPU profile of the board pack export):** every access log write calls `openedOpinionFieldsOf` (`services/bff/src/access/access-logging-steps.ts:34`, `record-facts.ts:106-110`), which called `opinionFieldsOfCanonicalModel()`. Each call read 92 schema files (the new test counts them), and an export makes several such calls. The profile's largest per-request self time was `readJson` in `packages/canonical-model/schemas.ts`. F-045 added five watch tables (`watch-item`, `watch-item-issue`, `watch-decision`, `watch-read-position`, `watch-receipt`) and changed the link schema, so each logged request read more files than on the base. The per-call reading was already there; F-045 made it longer. The profile showed no time in the policy watch route check, the settings view or the environment profile, so I did not back those out one at a time (Observed).
+- **Base not run here (Inferred for the base figures):** a checkout of the base outside this folder was not possible, so the base's 4.5 to 4.9 s is the feedback's figure.
+- **Test first (Observed):** `tests/unit/opinion-fields-read-once.test.ts` counts schema file reads across two calls. It failed before the change (184 reads after two calls, where 92 were expected) and passes after. A second case checks that a caller who changes its list does not change the next caller's.
+- **Measurement note:** the test harness fakes `Date.now()`, so a timing taken with it is wrong. I timed with `performance.now()`.
+- **Result (Observed), `tests/system/reports-idempotency.test.ts` alone, three runs, 7 of 7 passed each. Case "really tries again after a failure that said to try again":** 1838 ms, 2086 ms, 1831 ms (limit 5000 ms). Before the change it timed out. The test and its limit are unchanged.
+- **Other tests (Observed):** `access-settings-check`, `access-settings-reader`, `opinion-fields-read-once`, `reports-log` and `reports-export-log` passed (5 files, 28 tests). A wider run over `tests/unit/access` and `tests/integration/access` hit the time limit and was stopped, so it gave no result; those folders were not run in full. Build, lint and type-check pass.
+- **Not data by design:** the cause is not data the board pack must include, so nothing is left for the owner to decide.
+- **Plan documents updated:** none. `tasks.md` untouched.
+
+## Verification failure review (2026-12-21)
+
+- **Observed:** `.sdd-verify/verify.log` shows 53 failed tests, and the log ends with no summary. Most took 5 to 12 s, which is the 5000 ms timeout under full-suite load (see the entry above). They sit in seed, local-start, engine-start and mock-boundary files that F-045 does not touch.
+- **Observed, re-run alone:** two files fail with real assertion errors. `tests/system/document-store-calls.test.ts` (role filter: 34 store calls, limit 25) and `tests/system/role-lens-call-budget.test.ts` (updateInteraction or confirmInteraction: 13 calls, limit 10).
+- **Not F-045's (Inferred from records):** `document-store-calls` is listed as a known base failure in `review/pr-feedback-6.md`. `role-lens-call-budget` nfr_001 is recorded as a base failure in F-039's and F-022's implementation notes. F-045 changes neither the document door nor the interaction door.
+- **No code or test changed.** I did not run these on the base here, so the base claim rests on those records. A person decides whether to fix the base failures and the timeout settings.

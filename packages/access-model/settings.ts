@@ -63,11 +63,16 @@ function fieldPrefixOf(table: string): string {
   return table.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
+/** The opinion fields, found once: the schema files do not change while the process runs, and every logged access asks. */
+let opinionFields: readonly string[] | undefined;
+
 /** Every field whose data class is `opinion` in packages/canonical-model, as `table.field` (FR-010). */
 export function opinionFieldsOfCanonicalModel(): string[] {
-  return TABLE_NAMES.flatMap((table) => Object.entries(mergedProperties(loadTableSchema(table)))
+  opinionFields ??= TABLE_NAMES.flatMap((table) => Object.entries(mergedProperties(loadTableSchema(table)))
     .filter(([, property]) => property["x-data-class"] === "opinion")
     .map(([field]) => `${fieldPrefixOf(table)}.${field}`));
+  // A copy, so a caller that changes its list does not change the next caller's.
+  return [...opinionFields];
 }
 
 /** FR-009: each (team scope, level) pair has exactly one owning-team group. */
