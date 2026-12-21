@@ -98,7 +98,7 @@ START_PACK = ("**Ready for review**\n\n# Start pack: W1\n\n| # | Feature | Title
 WAVE_DRAFTS = {
     **DRAFTS,
     "agent-delegation.yaml": ('id: DLG-001\ndelegate_github: "claude-coordinator"\nexpires: "2099-12-31"\n'
-                              "wave_approvals: true\nfeatures_named: []\nwaves_named: [W1, W2]\n"),   # phase 6 FR-76
+                              "wave_approvals: true\nfeatures_named: []\nwaves_named: []\n"),   # no wave: each start names its own
     "baseline/BASELINE-MANIFEST.md": MANIFEST,
     "constitution.md": CONSTITUTION,
     "roadmap.md": "# Roadmap (draft)\n\n- W1: the probe.\n- W2: the second probe.\n",
@@ -358,6 +358,7 @@ def to_the_closed_wave(flow):
     flow.approve_start("W1", START_WORDS)
     assert read_wave(store, "W1")["approvals"]["start"]["words"] == START_WORDS
     assert (home / "design" / "screens" / "home.png").read_bytes() == PNG   # the sample screen is on the base
+    assert yaml.safe_load((home / RECORD).read_text())["waves_named"] == ["W1"]   # W2 waits for its own start
 
     # 3 to 5. F-900 through the cloud --------------------------------------------------------------
     feature_through_the_cloud(flow, FEATURE_ID)

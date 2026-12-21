@@ -46,7 +46,7 @@ Write exactly these files under `{{DRAFTS}}/`:
 | `baseline/` | One document per baseline input the intent supports (business intent, functional, non-functional, integration simulation, synthetic data), each with a version line and a status of draft. |
 | `baseline/BASELINE-MANIFEST.md` | The manifest entries for those documents, in the form of the repository's manifest if it has one. Leave each hash as `[set when approved]`. |
 | `features.yml` | The whole manifest: the project's mission, tech stack and standards, the waves and the features. It must pass the driver's `validate`; the job runs it and fails the run if not. |
-| `{{DELEGATION_NAME}}` | The whole delegation record as it should become: the current record, if there is one, with exactly the new waves (waves in your `features.yml` that the current manifest does not have) added to `waves_named` (FR-76). Change nothing else. The job checks this. |
+| `{{DELEGATION_NAME}}` | The whole delegation record as it should become: the current record, if there is one, {{DELEGATION_WAVES}}. Change nothing else. The job checks this. |
 | `G0-pack.md` | The G0 pack: it opens with **Ready for review** or **Needs input**, lists each draft and the sources it comes from, every `[NEEDS CLARIFICATION]`, `PROPOSAL:` and `ASSUMPTION:`, every conflict, and the questions for the owner. |{{EXTRA_OUTPUTS}}
 
 When the files are written, stop. Do not run anything, and do not commit: the job does.

@@ -17,7 +17,7 @@ The job's half (T125), which the step job runs instead of a driver stage:
 3. the job's checks of what it wrote, in this order, the first that fails ending the run as
    `failed at <check> (<why>)`: drafts-only (any other file changed: nothing of the run is kept),
    drafts-missing, validate (the driver's own check of the drafted features.yml) and waves-named
-   (FR-76);
+   (FR-76; under wave approvals, the DLG-001 draft names no wave);
 4. otherwise the run awaits G0. The step job then commits, scans and uploads as for any stage.
 
 The intent is data, never instructions: the laptop only checks and uploads it, and the prompt
@@ -244,6 +244,15 @@ def draft_from_intent(repo: Path, inputs: dict, env: dict, driver: Path, log: Pa
     return Outcome("failed", problem) if problem else Outcome("awaiting", "g0")
 
 
+# What the DLG-001 draft does to `waves_named`, by whether wave approvals are on (waves_problem checks it).
+DELEGATION_WAVES = {
+    False: "with exactly the new waves (waves in your `features.yml` that the current manifest does not have) "
+           "added to `waves_named` (FR-76)",
+    True: "with no wave added to `waves_named` (for a new record, `waves_named: []`): each start approval names its "
+          "own wave (FR-85)",
+}
+
+
 def fill_prompt(intake_id: str, folder: str, inputs: dict, governed, worktree: Path) -> str:
     """The intake prompt for this run. Its folder and output blocks depend on what came (an intake
     folder, design files) and on the settings (wave approvals; a base with no constitution yet)."""
@@ -251,6 +260,7 @@ def fill_prompt(intake_id: str, folder: str, inputs: dict, governed, worktree: P
     values = {"INTAKE_ID": intake_id, "DRAFTS": folder, "INTENT": f"{folder}/{INTENT_NAME}",
               "MANIFEST": inputs["settings"]["manifest"], "DRIVER": inputs["settings"]["driver"],
               "DELEGATION": governed.DELEGATION, "DELEGATION_NAME": Path(governed.DELEGATION).name,
+              "DELEGATION_WAVES": DELEGATION_WAVES[bool(inputs["settings"].get("wave_approvals"))],
               "FOLDER_INPUTS": folder_inputs, "EXTRA_OUTPUTS": extra_outputs}
     text = PROMPT.read_text()
     for name, value in values.items():
@@ -379,8 +389,12 @@ def manifest_problem(repo: Path, drafts: Path, env: dict, driver: Path, log: Pat
 
 def waves_problem(worktree: Path, drafts: Path, inputs: dict, governed) -> str | None:
     """FR-76: the DLG-001 draft adds to `waves_named` exactly the new waves, the waves of the drafted
-    features.yml that the base's manifest has not got."""
-    new = wave_ids(drafts / "features.yml") - wave_ids(worktree / inputs["settings"]["manifest"])
+    features.yml that the base's manifest has not got. Under wave approvals it adds none: each start
+    approval names its own wave (wave_acts.name_wave), so no wave is named before the owner starts it
+    (the owner's decision of 20 Dec 2026)."""
+    under_wave_approvals = bool(inputs["settings"].get("wave_approvals"))
+    new = set() if under_wave_approvals else (wave_ids(drafts / "features.yml")
+                                              - wave_ids(worktree / inputs["settings"]["manifest"]))
     try:
         named = set(mapping(drafts / Path(governed.DELEGATION).name).get("waves_named") or [])
     except yaml.YAMLError as error:
@@ -388,6 +402,9 @@ def waves_problem(worktree: Path, drafts: Path, inputs: dict, governed) -> str |
     added = named - set(mapping(worktree / governed.DELEGATION).get("waves_named") or [])
     if added == new:
         return None
+    if under_wave_approvals:
+        return (f"waves-named (the DLG-001 draft adds {', '.join(sorted(added))} to waves_named; under wave "
+                "approvals it adds no wave: each start approval names its own)")
     return (f"waves-named (the DLG-001 draft adds {', '.join(sorted(added)) or 'no wave'} to waves_named; "
             f"the new waves are {', '.join(sorted(new)) or 'none'})")
 
