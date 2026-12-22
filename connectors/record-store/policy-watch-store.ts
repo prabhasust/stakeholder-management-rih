@@ -4,7 +4,7 @@
 //   readWatchState    which watch items of a source are already stored, and where the last read stopped;
 //   upsertWatchItem   create a watch item once, then update it;
 //   saveReadPosition  keep where the read stopped and how it went.
-// It never reads a person, issue, link, decision or receipt: the port has no such operation, and the store refuses it (RS-47).
+// It never reads a person, issue, link, decision or receipt: the port has no such operation, and the store refuses it (RS-52).
 import type { ConnectorResult } from "../shared/result";
 import type { ConnectorIdentity } from "../shared/types";
 import type { RequestContext } from "../shared/request-context";

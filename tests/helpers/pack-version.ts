@@ -19,7 +19,7 @@
  * F-045 (T034, DEC-F045-12): F-022's 2.31.0 was on its base, so F-045 first took 2.32.0. F-031 (2.32.0), F-042 (2.33.0) and
  * F-039 (2.34.0) reached the base first, so F-045 renumbered to the next free minor, 2.35.0, at merge-step.
  */
-export const BASE_PACK_VERSION = "2.34.0";
+export const BASE_PACK_VERSION = "2.36.0";
 // F-031 (FR-027, DEC-F031-10): the base held 2.31.0 (F-022 took it), so F-031 took the next free minor, 2.32.0
 // (sdd-cloud merge-step renumber, 18 Dec 2026).
 // F-042: F-031 took 2.32.0 on the base first, so F-042 renumbered to the next free minor, 2.33.0, at merge-step.

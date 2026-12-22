@@ -1,7 +1,7 @@
 // F-045 T011 (T-CALL-01; FR-001, FR-002, NFR-SEC-A11, US2-9; record-store-f045-delta.md section 3; policy-watch-ports.md section 2):
 // the policy watch read's call context and store port. The context is branded and holds the watch persona's token; the port
 // gives it exactly three operations; every other operation of the connector refuses it before a request is built; outside
-// simulated mode all three are `unavailable`. The mock is the real records mock (RS-47 to RS-52), so these are the calls the
+// simulated mode all three are `unavailable`. The mock is the real records mock (RS-52 to RS-57), so these are the calls the
 // job will make.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

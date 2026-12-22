@@ -1,4 +1,4 @@
-// The item ids F-045 adds to the records seed SYS-006 (pack 2.35.0): one Retail-facing person, four issues and four links
+// The item ids F-045 adds to the records seed SYS-006 (pack 2.37.0): one Retail-facing person, four issues and four links
 // (data/synthetic/policy-watch-plan.ts, numbered from 80001). An earlier feature's "only the new rows are new" check leaves out
 // exactly these and nothing else, as it does for F-022 (tests/support/f022-added-rows.ts). The list holds only ids F-045 adds.
 // F-045's feed and portal items (PACK-ITEM-720003, 720004, 730004, 740004) are in SYS-013 and SYS-023, not in SYS-006.

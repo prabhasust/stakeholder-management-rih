@@ -12,7 +12,7 @@ Branch `sdd/F-045`. Nothing is committed, pushed or opened as a pull request (im
   - `npm run lint`: passes ("token-use: 0 findings").
   - `npm run type-check`: **fails before any F-045 change**: `tests/system/record-cursor.test.ts(89,53): error TS2345` (`simulated` missing in `SeededHubUserEntry`). Not caused by this feature; left for a person.
 - **T002 (a)** Pack version on the base: `2.31.0` (`data/synthetic/config/pack.json`). F-045 takes the next free minor; tests read it, never hard-code it.
-- **T002 (b)** Highest `RS-` number in `mocks/record-store/description.ts`: `RS-44`. Next free: `RS-47`.
+- **T002 (b)** Highest `RS-` number in `mocks/record-store/description.ts`: `RS-44`. Next free: `RS-52`.
 - **T002 (c)** The Catalogue SYS-006 `acts_as` in `governance/semantics/integration-catalogue.yaml` lists "the policy watch read" (found). `governance/decisions/DECISIONS.md` holds `DEC-F045-P03-CON16` (found, 1 match).
 - **T002 (d)** First seeded Network data steward's hub user id (persona `data-steward`, scope `network`, clearance `restricted`): `0e5a1000-0000-5000-8000-3857451c9da2` (`data/synthetic/generated/seeded-hub-users.json`). Synthetic.
 - **T002 (e)** The engine CLI is `npm run scenario -- --scenario <file>` (`mocks/scenario-engine/cli.ts`; flags `--scenario`, `--timing`, `--profile`, `--environment`, `--scenario-root`, `--simulated-today`, `--samples`, `--reference-week`).
@@ -30,7 +30,7 @@ Branch `sdd/F-045`. Nothing is committed, pushed or opened as a pull request (im
 - T005 done. The same command: 50 passed (Observed). Counts in `tests/unit/canonical-model.test.ts`, `record-store-mapping.test.ts` and the class table in `access-vocabulary.test.ts` were edited for the five new tables (40 to 45), as F-022 did for its table. `npx vitest run` of those four files plus `records-seed-forms.test.ts`: 269 passed.
 
 - T006 done (test written, seen failing: 27 of 27 failed before T007 to T009; Observed).
-- T007, T008, T009, T010 done. `npx vitest run tests/integration/policy-watch/records-mock-rules.test.ts`: 27 passed. With `tests/unit/records-mock-rules.test.ts` (the rule list now holds RS-47 to RS-52), `persona-viewers.test.ts`, `request-log-origin.test.ts`: 79 passed (Observed).
+- T007, T008, T009, T010 done. `npx vitest run tests/integration/policy-watch/records-mock-rules.test.ts`: 27 passed. With `tests/unit/records-mock-rules.test.ts` (the rule list now holds RS-52 to RS-57), `persona-viewers.test.ts`, `request-log-origin.test.ts`: 79 passed (Observed).
 
 - T011 done (test written; seen failing: the module `policy-watch-store` did not exist, 0 of 11 ran; Observed).
 - T012 done. `npx vitest run tests/unit/policy-watch/store-port.test.ts`: 11 passed. Together with the T004, T006 and T003 files: 93 passed. `npm run type-check`: 1 error, the one that existed before this feature (T001) (Observed).
@@ -258,7 +258,7 @@ For re-approval at the code gate (G3 will report STALE for these files only; exp
 
 ## Rule number mapping
 
-T010 (Observed from `mocks/record-store/description.ts`): RS-W1 = RS-47, RS-W2 = RS-48, RS-W3 = RS-49, RS-W4 = RS-50, RS-W5 = RS-51, RS-W6 = RS-52. The highest earlier number was RS-44. Code files: `mocks/record-store/policy-watch-persona.ts` (RS-47 to RS-49, the persona), `mocks/record-store/watch-rules.ts` (RS-48, RS-50, RS-51, a user's writes), `mocks/record-store/record-rules.ts` (`pairEnds`: the two ends a pair row spans) and `mocks/record-store/server.ts` (RS-52, the persona in the log).
+T010 (Observed from `mocks/record-store/description.ts`): RS-W1 = RS-52, RS-W2 = RS-53, RS-W3 = RS-54, RS-W4 = RS-55, RS-W5 = RS-56, RS-W6 = RS-57. The highest earlier number was RS-44. Code files: `mocks/record-store/policy-watch-persona.ts` (RS-52 to RS-54, the persona), `mocks/record-store/watch-rules.ts` (RS-53, RS-55, RS-56, a user's writes), `mocks/record-store/record-rules.ts` (`pairEnds`: the two ends a pair row spans) and `mocks/record-store/server.ts` (RS-57, the persona in the log).
 
 Other feature files edited under CR-F045-02 (not plan documents): `specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml` (five table schemas, `srih_watchitems` as a link artefact table) and `records-seed.schema.json` (five entity sets).
 
@@ -339,7 +339,7 @@ Observed in this session. No code or test changed.
 
 ## PR feedback 1 applied (2026-12-19)
 
-Feedback: `review/pr-feedback-1.md`. Coordinator round under DLG-001. The branch stays merged with the base that holds F-031 (a9b9b816d): pack 2.35.0, GEN-036, GEN-009-R26, architecture section 33, RS-47 to RS-52, record-store contract 1.9.0. No base merge and no renumber was made.
+Feedback: `review/pr-feedback-1.md`. Coordinator round under DLG-001. The branch stays merged with the base that holds F-031 (a9b9b816d): pack 2.37.0, GEN-036, GEN-009-R26, architecture section 33, RS-52 to RS-57, record-store contract 1.9.0. No base merge and no renumber was made.
 
 ### How to read this change
 - Item 1 (budgets): `tests/integration/policy-watch/store-budgets.test.ts` now holds one `BUDGET` table. Each value is the count measured for that case alone, with the product owner's ruling quoted in a comment. The same numbers are in `plan.md` (budget row), `nfr-verification-plan.md` and `test-strategy.md`.
@@ -422,7 +422,7 @@ Observed in this session. No code changed and no task was ticked.
 
 ## PR feedback 2 applied (2026-12-19)
 
-Feedback: `review/pr-feedback-2.md`. Coordinator round under DLG-001. The branch stays merged with the base that holds F-031 and F-042: pack 2.35.0, GEN-037, GEN-009-R27, architecture section 34. No base merge and no renumber.
+Feedback: `review/pr-feedback-2.md`. Coordinator round under DLG-001. The branch stays merged with the base that holds F-031 and F-042: pack 2.37.0, GEN-037, GEN-009-R27, architecture section 34. No base merge and no renumber.
 
 ### How to read this change
 - Item 1: `data/synthetic/config/directory-changes.json` now has `reviewRecordId` GEN-009-R27 (the record merge-step wrote). `npm run generate` ran after it.

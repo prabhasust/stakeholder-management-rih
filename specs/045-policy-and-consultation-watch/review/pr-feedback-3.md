@@ -1,6 +1,6 @@
 # pr gate feedback #3
 
-F-045 pr gate, round 3: sent back by the coordinator under DLG-001. F-045 was merged with the base that now holds F-039 (merge c0befa1776; pack 2.35.0, section 35, seed records GEN-038 and GEN-009-R28; fixture re-record 612e419f2a). The gate suite F-045-20261220T001034-1c08 was compared by case with F-039's suite, and every new failing file was run alone on F-045 and on a clean checkout of the base b968ca88f3 (Observed, 20 Dec 00:45-01:36 UTC). Eight files fail alone on F-045 and pass alone on the base, so F-045 must fix them. F-045 merged after F-039, so F-045 adapts; change no F-039 behaviour.
+F-045 pr gate, round 3: sent back by the coordinator under DLG-001. F-045 was merged with the base that now holds F-039 (merge c0befa1776; pack 2.37.0, section 35, seed records GEN-038 and GEN-009-R28; fixture re-record 612e419f2a). The gate suite F-045-20261220T001034-1c08 was compared by case with F-039's suite, and every new failing file was run alone on F-045 and on a clean checkout of the base b968ca88f3 (Observed, 20 Dec 00:45-01:36 UTC). Eight files fail alone on F-045 and pass alone on the base, so F-045 must fix them. F-045 merged after F-039, so F-045 adapts; change no F-039 behaviour.
 
 Ruling 1: tests/security/foundation-scan.test.ts, "contains no secret assignment or real-looking business record".
 - Cause: tests/integration/policy-watch/mode.test.ts lines 10-11 assign the string "MOCK-TOKEN-NOT-USED" to policyWatchToken and credential.

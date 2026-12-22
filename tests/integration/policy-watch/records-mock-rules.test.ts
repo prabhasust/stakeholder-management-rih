@@ -77,7 +77,7 @@ const receiptBody = (item: string, overrides: Record<string, unknown> = {}) => (
   srih_status: "received", srih_lastcheckedat: "2026-12-10T01:00:00.000Z", ...overrides,
 });
 
-describe("RS-47 (RS-W1) the watch persona's exact allow list (fr_001, nfr_sec_a11)", () => {
+describe("RS-52 (RS-W1) the watch persona's exact allow list (fr_001, nfr_sec_a11)", () => {
   it("reads a watch item by source item id and by id, and creates and updates it with the listed fields", async () => {
     const itemId = `PACK-ITEM-${(counter += 1)}`;
     const id = await personaCreatesItem({ srih_sourceitemid: itemId });
@@ -131,7 +131,7 @@ describe("RS-47 (RS-W1) the watch persona's exact allow list (fr_001, nfr_sec_a1
   });
 });
 
-describe("RS-48 (RS-W2) and RS-49 (RS-W3) watch item writes (fr_001, fr_002)", () => {
+describe("RS-53 (RS-W2) and RS-54 (RS-W3) watch item writes (fr_001, fr_002)", () => {
   it("a user token cannot create or update a watch item (403)", async () => {
     const id = await personaCreatesItem();
     const create = await asLead("PATCH", `${API}/${ITEMS}(${randomUUID()})`, itemBody(), { "If-None-Match": "*" });
@@ -182,7 +182,7 @@ describe("RS-48 (RS-W2) and RS-49 (RS-W3) watch item writes (fr_001, fr_002)", (
   });
 });
 
-describe("RS-50 (RS-W4) one decision per pair (fr_008)", () => {
+describe("RS-55 (RS-W4) one decision per pair (fr_008)", () => {
   it("a second decision for one (watchItem, targetKind, target) is 412 duplicate_decision; decisions never change or go", async () => {
     const item = await personaCreatesItem();
     const { person } = await baseRecords();
@@ -211,7 +211,7 @@ describe("RS-50 (RS-W4) one decision per pair (fr_008)", () => {
   });
 });
 
-describe("RS-51 (RS-W5) pair rows, receipts and watch links (fr_008, fr_010)", () => {
+describe("RS-56 (RS-W5) pair rows, receipts and watch links (fr_008, fr_010)", () => {
   it("one active pair row per pair (412); only state to archived changes, and the store sets removedBy and removedOn", async () => {
     const item = await personaCreatesItem();
     const { issue } = await baseRecords();
@@ -273,7 +273,7 @@ describe("RS-51 (RS-W5) pair rows, receipts and watch links (fr_008, fr_010)", (
   });
 });
 
-describe("RS-52 (RS-W6) the caller's persona is in every request log entry (fr_001, nfr_sec_a11)", () => {
+describe("RS-57 (RS-W6) the caller's persona is in every request log entry (fr_001, nfr_sec_a11)", () => {
   it("each call the persona makes is logged with the persona id, and a user's call with the user's id", async () => {
     const log = () => (harness.running.manager.status(run().runId)?.requestLog ?? []) as Array<{ persona?: string; requestIdentifier: string }>;
     const before = log().length;

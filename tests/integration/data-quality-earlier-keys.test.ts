@@ -52,7 +52,7 @@ const F039_SEEDS = new Set(["sys-015.json", "sys-019.json", "sys-024.json"]);
 const F039_KEYS = new Set(["f039-answer-key.json"]);
 
 /**
- * F-045's own seed files (pack 2.35.0): the feed items (sys-013) and the portal items (sys-023). They did not hold F-045's items at the
+ * F-045's own seed files (pack 2.37.0): the feed items (sys-013) and the portal items (sys-023). They did not hold F-045's items at the
  * base commit, so they cannot be compared with it. Every other seed file is still compared in full (pr feedback 1, item 5).
  */
 const F045_SEEDS = new Set(["sys-013.json", "sys-023.json"]);

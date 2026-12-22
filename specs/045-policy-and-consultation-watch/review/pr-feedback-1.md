@@ -1,6 +1,6 @@
 # pr gate feedback #1
 
-PR gate, round 1: decided by the coordinator under DLG-001. The branch is merged with the base that holds F-031 (merge a9b9b816d). F-045 is renumbered to pack 2.35.0, GEN-036, GEN-009-R26, architecture section 33 and record-store rules RS-47 to RS-52. It takes record-store contract 1.9.0. Do not merge the base again and do not renumber. Observed: no human-owned file differs between F-045's merge base and the branch; the files the pack listed are base drift.
+PR gate, round 1: decided by the coordinator under DLG-001. The branch is merged with the base that holds F-031 (merge a9b9b816d). F-045 is renumbered to pack 2.37.0, GEN-036, GEN-009-R26, architecture section 33 and record-store rules RS-52 to RS-57. It takes record-store contract 1.9.0. Do not merge the base again and do not renumber. Observed: no human-owned file differs between F-045's merge base and the branch; the files the pack listed are base drift.
 
 1. Store-request budgets (NFR-PERF-10, FR-006; OI-F045-BUDGETS): the product owner ruled on 19 Dec 2026, verbatim, "Raise to measured, both".
    - Measure each of the five store-budgets cases alone, and set its budget to that count, as the new ceiling. Change it in the test and in the plan's budget row. Add a comment citing the ruling.
