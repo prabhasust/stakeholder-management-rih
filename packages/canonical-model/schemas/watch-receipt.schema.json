@@ -1,0 +1,20 @@
+{
+  "$id": "srih:canonical/watch-receipt",
+  "title": "Watch receipt (a submission receipt as shown on a consultation watch item; F-045 data-model 1.5)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_watchreceipt",
+  "x-scope-rule": "parent:srih_watchitem",
+  "x-includes": ["common"],
+  "x-required-on-create": ["watchItem", "receiptId", "lodgedAt", "status", "lastCheckedAt"],
+  "properties": {
+    "watchItem": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "receiptId": { "type": "string", "pattern": "^RCPT-[A-Z0-9]{8}$", "x-data-class": "general" },
+    "lodgedAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "status": { "type": "string", "enum": ["received", "under_review", "closed"], "x-data-class": "general" },
+    "lastCheckedAt": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "recordedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "recordedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "statusStoredBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" }
+  }
+}

@@ -61,8 +61,10 @@ describe("T-PACK-04 allowed types and statuses at T", () => {
     }
   });
 
-  // F-022 built pack 2.31.0; F-031 (DEC-F031-PACK-01) took the next minor, 2.32.0, F-042 took 2.33.0, and F-039 renumbered to
-  // 2.34.0 at merge-step; F-029 (DEC-F029-01) then took the next free minor of that base, so the seed carries the helper's version.
+  // F-022 built pack 2.31.0; F-031 (DEC-F031-PACK-01) took the next minor, 2.32.0, F-042 took 2.33.0, F-039 renumbered to
+  // 2.34.0 and F-030 to 2.35.0 at merge-step; F-030 took 2.35.0, so F-032 renumbered to 2.36.0 at merge-step (as earlier bumps did).
+  // F-045 (T035), merged after F-032's 2.36.0, renumbered to 2.37.0 at merge-step (pack-version.ts).
+  // F-029 (DEC-F029-01) then took the next free minor of that base, so the seed carries the helper's version.
   it("syn_chk_15 records the pack version in the seed", () => {
     expect(configuredPackVersion()).toBe(PACK_VERSION);
   });

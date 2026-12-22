@@ -77,6 +77,8 @@ export const SETTING_WORDS = {
   noAiScreen: "There is no screen for it yet.",
   saved: "Saved. The new value is used from the next time it is read.",
   notSaved: "Your change was not saved.",
+  /** F-045 UI-F045-09: a source other than the two simulated ones was put in the watch's list of approved sources. */
+  sourceNotApproved: "Only the two simulated public sources can be listed until a real source has a recorded approval. Ask the product owner to record the approval first.",
 } as const;
 
 export interface SettingSaveMessage {

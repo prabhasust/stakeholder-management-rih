@@ -8,7 +8,7 @@ import { initialsOf } from "../../../shared/components/initials";
 import "../../../shared/components/primitives.css";
 import { navigate } from "../../../shared/shell/routing";
 import type { ShellUserView } from "../../../shared/shell/shell-user-view";
-import { useCaptureSignIn } from "../../capture/capture-sign-in";
+import { useNotificationsSignIn } from "../../notifications/notifications-session-provider";
 import { useDensity } from "../hooks/useDensity";
 
 interface UserMenuProps {
@@ -20,7 +20,8 @@ interface UserMenuProps {
 export function UserMenu({ view, onSignOut, variant = "avatar" }: UserMenuProps) {
   const [open, setOpen] = useState(false);
   const { density, choose } = useDensity();
-  const usesCapture = useCaptureSignIn() !== undefined;
+  // F-032: "Your profile" holds the notification choices, which every signed-in user has, so it is no longer for capture users alone.
+  const usesProfile = useNotificationsSignIn() !== undefined;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const firstRole = view.roles.length > 0 ? HUB_ROLE_LABELS[view.roles[0]] : "";
@@ -94,8 +95,8 @@ export function UserMenu({ view, onSignOut, variant = "avatar" }: UserMenuProps)
               </button>
             ))}
           </div>
-          {/* F-018 (CR-F018-05): only a capture user has anything on the profile page. */}
-          {usesCapture && (
+          {/* F-018 (CR-F018-05): the profile page is for a user with something on it. F-032 (FR-017): every signed-in user has the notification choices there. */}
+          {usesProfile && (
             <button type="button" role="menuitem" data-testid="your-profile" onClick={() => { close(); navigate(PROFILE_PAGE.path); }}>
               {PROFILE_PAGE.title}
             </button>

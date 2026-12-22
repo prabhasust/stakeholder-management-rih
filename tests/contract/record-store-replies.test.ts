@@ -31,8 +31,11 @@ describe("T-OPS-07 each reply of the mock fits its contract schema", () => {
   });
 
   it("a change feed fits the page, with removed records as DeletedEntity", async () => {
-    const reply = await mock.call(EXECUTIVE, "GET", `${API}/srih_risks?$select=srih_riskid`, { headers: { Prefer: "odata.track-changes" } });
+    const headers = { Prefer: "odata.track-changes" };
+    let reply = await mock.call(EXECUTIVE, "GET", `${API}/srih_risks?$select=srih_riskid`, { headers });
     expect(problemsOf("RecordPage", { ...reply.body, value: [] })).toEqual([]);
+    // Only the last page carries the delta link, and the pack now holds more risks than one page (F-030's volume cases), so read on to it.
+    while (reply.body["@odata.nextLink"]) reply = await mock.call(EXECUTIVE, "GET", String(reply.body["@odata.nextLink"]).replace(/^https?:\/\/[^/]+/, ""), { headers });
     expect(reply.body["@odata.deltaLink"]).toBeDefined();
   });
 

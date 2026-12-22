@@ -191,6 +191,25 @@ paths:
                 SubmissionNumber: {type: integer, minimum: 0, maximum: 1000, x-data-class: general}
                 Comment: {type: string, minLength: 1, maxLength: 2000, x-data-class: sensitive}
                 Approver: {type: string, format: uuid, x-data-class: general-personal}
+                Notifications:
+                  type: array
+                  maxItems: 50
+                  description: >-
+                    F-032 (CR-F032-04). Only submit, approve and return take it; any other Change that sends it is refused 400. The store
+                    writes these rows in the same all-or-nothing step as the change, as the caller, and judges each one by RS-47 (raised in
+                    the caller's own name, starts pending, the recipient is a hub user who may open the position). One row it refuses refuses
+                    the whole call and nothing is written. The row is about this position; it holds references only, never a title, a name or a comment.
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [Id, EventKey, Kind, Recipient, RaisedBy, RaisedOn]
+                    properties:
+                      Id: {type: string, format: uuid, x-data-class: general}
+                      EventKey: {type: string, maxLength: 200, x-data-class: general}
+                      Kind: {type: string, enum: [position-submitted, position-approved, position-returned], x-data-class: general}
+                      Recipient: {type: string, format: uuid, x-data-class: general-personal}
+                      RaisedBy: {type: string, format: uuid, x-data-class: general-personal}
+                      RaisedOn: {type: string, format: date-time, x-data-class: general}
                 LogRequestId: {type: string, maxLength: 64, x-data-class: security}
                 LogDetail: {type: string, maxLength: 500, x-data-class: security}
       responses:

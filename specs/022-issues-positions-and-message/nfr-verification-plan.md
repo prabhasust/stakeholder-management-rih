@@ -30,7 +30,7 @@ the tech lead's decision. T-SPEED-02 counts them in the records mock's request l
 
 | Door (operation) | Store requests, worst case | What they are |
 |---|---|---|
-| `listIssues` | 3 unfiltered; **20** with a viewer-dependent filter (OI-BUDGETS-LISTISSUES, product owner 19 Dec 2026, raised to the count measured with F-031's records; was 19 by DEC-F022-BUDGETS, and 9 before) | issue page 1 + links 1 (role filter) + log 1; at year-3 volume (400 issues) the filter reads at most 4 store pages: 4 + 4 + 1 |
+| `listIssues` | 3 unfiltered; **26** with a viewer-dependent filter (OI-F045-LISTISSUES, product owner 22 Dec 2026, raised to the count measured with F-030's and F-045's records together; 23 on 20 Dec 2026, the count measured with F-045's records alone; OI-BUDGETS-LISTISSUES, product owner 19 Dec 2026, raised to the count measured with F-031's and then F-030's records; 20 after F-031; was 19 by DEC-F022-BUDGETS, and 9 before) | issue page 1 + links 1 (role filter) + log 1; at year-3 volume (400 issues) the filter reads at most 4 store pages: 4 + 4 + 1 |
 | `searchIssues` | 4 | search 1 + links 1 + people 1 + log 1 |
 | `prefillIssueFromInteraction` | **7** (DEC-F022-BUDGETS; was 5) | interaction 1, links 1, people 1, organisations 1, log 1 |
 | `getIssue` | **13** (DEC-F022-BUDGETS; was 9) | issue, links, people, organisations, relation rows, interactions, positions, approved versions, log |
@@ -45,7 +45,7 @@ the tech lead's decision. T-SPEED-02 counts them in the records mock's request l
 | `createPositionVersion`, `updatePositionVersion` | `createPositionVersion` **12**, `updatePositionVersion` **10** (DEC-F022-BUDGETS-2; both were 5) | position, versions, write, log 2 |
 | `namePositionApprover` | **6** (DEC-F022-BUDGETS-2; was 5) | position, versions, eligibility 2, the action |
 | `retirePosition` | **6** (DEC-F022-BUDGETS-2; was 4) | position, versions, the action, log on a failure |
-| `submitPositionVersion`, `approvePositionVersion`, `returnPositionVersion`, `returnPositionVersionToDraft`, `discardPositionVersion` | **6 each** (the decision doors) | position, version, eligibility 1 to 2, the action, backend log on a failure |
+| `submitPositionVersion`, `approvePositionVersion`, `returnPositionVersion`, `returnPositionVersionToDraft`, `discardPositionVersion` | `submitPositionVersion` **9** and `approvePositionVersion` **9**, `returnPositionVersion` **7** (OI-F032-BUDGETS, product owner ruling 19 Dec 2026, "Raise to measured, both"; each was 6; the ceilings, any later rise fails); `returnPositionVersionToDraft` and `discardPositionVersion` 6 each | position, version, eligibility 1 to 2, the action, backend log on a failure |
 | `discardOpenDraftUnseen` | **11** (DEC-F022-BUDGETS-3; was 4; the ceiling, any later rise fails) | position, the state check, the action, log on a failure |
 
 **F-014's budgets still hold** (CR-F022-05): person page ≤ 8, organisation page ≤ 16, list ≤ 24. The two new fields

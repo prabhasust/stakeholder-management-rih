@@ -16,7 +16,7 @@ import { NAVIGATION_CATALOGUE } from "../packages/navigation-catalogue";
 export interface AppRoute { path: string; row: number | undefined }
 
 /** The row of each built navigation item. A built item missing here has no row, which fails the check. */
-const ROW_OF_BUILT_ITEM: Record<string, number> = { home: 3, stakeholders: 12, organisations: 13, "priority-map": 27, interactions: 26, risks: 27, "capture-inbox": 27, "my-commitments": 27, issues: 27, positions: 27, accountability: 27, dashboards: 27, migration: 27, "knowledge-sessions": 27, feed: 27, "data-quality": 27, admin: 28, "access-report": 29 };
+const ROW_OF_BUILT_ITEM: Record<string, number> = { home: 3, stakeholders: 12, organisations: 13, "priority-map": 27, interactions: 26, risks: 27, "capture-inbox": 27, "my-commitments": 27, issues: 27, positions: 27, accountability: 27, dashboards: 27, migration: 27, "knowledge-sessions": 27, "policy-watch": 27, feed: 27, briefings: 27, "data-quality": 27, admin: 28, "access-report": 29 };
 const ROW_NOT_READY_YET = 6;
 
 /** The feature folders whose pages the rows below cover. A page from a new folder needs a row first. */
@@ -24,7 +24,8 @@ const ROW_NOT_READY_YET = 6;
 // `activity` is F-035's feed, Following list and record activity page, opened from the navigation item `feed` (CR-F035-05 A); they are
 // counted under row 27 as the later features' pages are. F-051's plan is not edited here; see F-035 implementation-notes.md.
 // `data-quality` and `digest` are F-031's Data quality page and weekly digest page, "any other screen on the base" (row 27); F-051's plan is not edited here.
-const FEATURES_WITH_ROWS = ["accountability", "activity", "admin", "ask", "capture", "commitments", "dashboards", "data-quality", "digest", "documents", "framework-proving", "interactions", "issues", "message-library", "migration", "register", "relationships", "risks", "shell", "style-guide"];
+// `notifications` is F-032's bell, list panel and Profile section: the pages are "any other screen on the base" (row 27); F-051's plan is not edited here.
+const FEATURES_WITH_ROWS = ["accountability", "activity", "admin", "ask", "briefings", "capture", "commitments", "dashboards", "data-quality", "digest", "documents", "framework-proving", "interactions", "issues", "message-library", "migration", "notifications", "policy-watch", "register", "relationships", "risks", "shell", "style-guide"];
 
 const SOURCE = "apps/web/src";
 
@@ -44,7 +45,8 @@ export function appRoutes(): AppRoute[] {
     ...[NEW_ISSUE_PATH, issuePathOf("{id}"), editIssuePathOf("{id}"), positionPathOf("{id}")].map((path) => ({ path, row: 27 })),
     { path: STYLE_GUIDE_PATH, row: 23 },
     // F-033: one batch and one session, "any other screen on the base" (row 27).
-    ...["/migration/{id}", "/knowledge-sessions/{id}"].map((path) => ({ path, row: 27 })),
+    // F-045: one policy watch item, the same.
+    ...["/migration/{id}", "/knowledge-sessions/{id}", "/policy-watch/{id}"].map((path) => ({ path, row: 27 })),
     // F-018's own addresses beside the capture inbox.
     ...["/capture-inbox/{id}", "/profile"].map((path) => ({ path, row: 27 })),
     // F-024's document page (document-paths.ts, CR-F024-06), "any other screen on the base" (row 27) as F-021's are.

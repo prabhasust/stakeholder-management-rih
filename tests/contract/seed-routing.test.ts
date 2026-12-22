@@ -10,6 +10,7 @@ import { SEED_SCHEMA_PATH, schemaProblems } from "../helpers/documents-schemas";
 import { loadContractFile, validateAgainstSchema } from "../support/contract-shape";
 import { deriveOutlookSeedRecords, isOutlookTarget, loadOutlookSeedContext } from "../../data/synthetic/mail-calendar-forms";
 import { saasSeedForms } from "../../data/synthetic/saas-items";
+import { TEAMS_TARGET, deriveTeamsSeedRecords } from "../../data/synthetic/teams-items";
 
 const F039_SEED_PROFILE_PATH = "specs/039-dynamics-365-power-apps/contracts/f039-seed.schema.json";
 
@@ -92,6 +93,14 @@ describe("FR-007 each seed holds the items routed to it", () => {
       const expected = (isOutlookTarget(seed.targetSysId)
         ? deriveOutlookSeedRecords(seed.targetSysId, routed, loadOutlookSeedContext()).map((record) => record.itemId)
         : routed.map((item) => item.itemId)).sort();
+      // F-032: the Teams seed (SYS-003) also holds the notifications derived from the pack's records (teams-items.ts),
+      // so it must hold the derived notifications and the routed plant, nothing else.
+      if (seed.targetSysId === TEAMS_TARGET) {
+        const teamsIds = deriveTeamsSeedRecords(pack.items).filter((record) => !isFixture(record)).map((record) => record.itemId).sort();
+        expect(seed.records.filter((record) => !isFixture(record)).map((record) => record.itemId).sort(), seed.seedName).toEqual(teamsIds);
+        expect(teamsIds).toEqual(expect.arrayContaining(expected));
+        continue;
+      }
       const found = seed.records.filter((record) => !isFixture(record)).map((record) => record.itemId).sort();
       // F-027: the reports seed (SYS-008) is built by script from the records seed, so it holds the routed items
       // (the ACCESS-018 plant) and the report rows besides; the report rows are checked in reports-seed*.test.ts.
@@ -175,6 +184,8 @@ describe("FR-007 each seed holds the items routed to it", () => {
         const item = byId.get(record.itemId);
         // F-027: a report row of the reports seed is not a pack item; only the routed plant is compared.
         if (seed.targetSysId === "SYS-008" && !item) continue;
+        // F-032: a notification of the Teams seed is not a pack item either; only the routed plant is compared.
+        if (seed.targetSysId === TEAMS_TARGET && !item) continue;
         expect([record.scope, record.sensitivity, record.permittedViewers]).toEqual([item?.scope, item?.sensitivity, item?.permittedViewers]);
         // The routed plant (ACCESS-018) sits on a real report row there, in the report's own column names.
         if (seed.targetSysId === "SYS-008") continue;

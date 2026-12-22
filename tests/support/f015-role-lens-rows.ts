@@ -11,6 +11,7 @@ import { rowIdOf } from "../../data/synthetic/hub-records";
 import { ROLE_LENS_PLAN_PATH } from "../../data/synthetic/role-lens-items";
 import { isF031Item } from "./f031-pack-items";
 import { isF039Item } from "./f039-pack-items";
+import { isF045Item } from "./f045-added-rows";
 
 const PACK_PATH = "data/synthetic/generated/pack.json";
 const RECORDS_SEED_PATH = "data/synthetic/seeds/sys-006.json";
@@ -31,14 +32,20 @@ export function firstRoleLensIndex(items: readonly Item[]): number {
   return items.findIndex((item) => item.itemId === `PACK-ROL-${firstNumber}`);
 }
 
-/** F-015's items at the end of `items`, checked to be of its four kinds. Throws when there are none or a stranger follows them. */
+/**
+ * F-015's items in `items`: every item from its placeholder role on, less the items F-031 and F-045 append after it. Throws when
+ * there are none, or when any other item follows them. F-045 (T035) appends its own items, starting with PACK-ITEM-720003, and its
+ * four links PACK-LNK-80001 to 80004 match the id pattern, so they are set aside by id (isF045Item), not by pattern.
+ */
 export function roleLensItemsAtEnd<T extends Item>(items: readonly T[]): T[] {
   const start = firstRoleLensIndex(items);
   if (start < 0) throw new Error("f015-role-lens-rows: the list holds no role lens items");
   // F-031 appends its items (the named list of tests/support/f031-pack-items.ts) after F-015's, F-042 (pack 2.33.0) puts its
-  // reference rows and test items after F-031's (generate-pack.ts), and F-039 (pack 2.34.0) its own after F-042's, at the very end
-  // of the pack (tests/support/f039-pack-items.ts). All three are left out here; any other stranger is still an error.
-  const added = items.slice(start).filter((item) => !isF031Item(item.itemId) && !F042_ITEM_ID.test(item.itemId) && !isF039Item(item.itemId));
+  // reference rows and test items after F-031's (generate-pack.ts), F-039 (pack 2.34.0) its own after F-042's
+  // (tests/support/f039-pack-items.ts), and F-045 (pack 2.37.0) appends its policy watch items after F-039's, last of all. All four
+  // are left out here by id (F-045's four links match the role lens id pattern, so a run that stopped at the first stranger would
+  // not be enough); any other stranger is still an error.
+  const added = items.slice(start).filter((item) => !isF031Item(item.itemId) && !F042_ITEM_ID.test(item.itemId) && !isF039Item(item.itemId) && !isF045Item(item.itemId));
   const stranger = added.find((item) => !ROLE_LENS_ITEM_ID.test(item.itemId));
   if (stranger !== undefined) throw new Error(`f015-role-lens-rows: ${stranger.itemId} follows the role lens items`);
   return added;

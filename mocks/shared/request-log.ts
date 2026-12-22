@@ -23,6 +23,11 @@ export interface MockRequestLogEntry {
   outcome: string;
   runId: string;
   origin: RequestOrigin;
+  /**
+   * F-045 CR-F045-07: the persona of the token that made the call, so a test can list every call one identity made (SC-002).
+   * Optional: only the records mock fills it today. It is an identity, never a payload value.
+   */
+  persona?: string;
 }
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

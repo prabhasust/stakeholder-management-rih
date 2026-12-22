@@ -8,7 +8,7 @@ import type { Action, KindClass } from "./vocabulary";
 export const BUSINESS_AREAS = [
   "home", "capture-inbox", "stakeholders", "person", "organisation", "interaction", "timeline", "commitments",
   "issues", "positions", "risks", "accountability", "priority-map", "dashboards", "briefing-pack", "ask",
-  "data-quality", "migration-review", "activity-feed",
+  "data-quality", "migration-review", "activity-feed", "policy-watch",
 ] as const;
 
 const CLASSES: readonly KindClass[] = ["business", "report", "configuration", "technical", "totals"];

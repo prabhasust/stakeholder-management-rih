@@ -11,6 +11,8 @@ import { DEFAULT_CONNECTOR_SETTINGS, SIMULATION_ONLY_REQUEST_LIMIT, type RecordS
 
 export { RecordStoreConnector } from "./record-store-connector";
 export type { CallContext, RecordStorePort } from "./port";
+// F-045 CR-F045-02: the policy watch read's context and three-operation port.
+export { createPolicyWatchCallContext, type PolicyWatchCallContext, type PolicyWatchStorePort } from "./policy-watch-store";
 
 export interface RecordStoreOptions {
   /** The environment the service runs in, so live can be refused (F-002 `selectConnectorMode`). */

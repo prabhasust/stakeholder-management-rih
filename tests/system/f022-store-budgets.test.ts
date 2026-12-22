@@ -7,6 +7,11 @@
 // budget, the page-time budgets and earlier features' budgets are unchanged.
 // OI-BUDGETS-LISTISSUES (product owner, 19 Dec 2026, "Raise to measured"): listIssues with a role filter is raised from 19 to 20,
 // the count measured once F-031's data quality records are in the pack (one more store page). It is the new ceiling: any later rise fails.
+// The same ruling, applied for F-030: raised from 20 to 23, the count measured once F-030's briefing records are in the pack as well.
+// OI-F045-LISTISSUES (product owner, 20 Dec 2026, "Raise F-045 budget to 23"): raised again from 20 to 23, the count measured on F-045
+// with its policy watch records in the pack.
+// OI-F045-LISTISSUES (product owner, 22 Dec 2026, "Raise to 26"): raised from 23 to 26, the count measured with F-030's and F-045's
+// records in the pack together. It is the new ceiling: any later rise fails.
 // NOT covered, not run: F-014's person page <= 8, organisation page <= 16 and list <= 24 (they are asked through the register doors of a started system).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -37,7 +42,7 @@ describe("T-SPEED-02 the read doors' store requests (worst case, as the key's ow
   const position = () => laidPosition("ML-208");
   const cases: Array<[string, () => (requestId: string) => Promise<IssueReply>, number]> = [
     ["listIssues, unfiltered", () => issueCall(ids().owner, "GET", "/api/v1/issues", { query: { pageSize: "25" } }), 9],
-    ["listIssues, with a role filter", () => issueCall(ids().owner, "GET", "/api/v1/issues", { query: { pageSize: "2", stakeholderRole: laidIssue("ML-101").links[0].roleId } }), 20],
+    ["listIssues, with a role filter", () => issueCall(ids().owner, "GET", "/api/v1/issues", { query: { pageSize: "2", stakeholderRole: laidIssue("ML-101").links[0].roleId } }), 26],
     ["searchIssues", () => issueCall(ids().owner, "POST", "/api/v1/issues/search", { body: { keyword: "connection" }, key: null }), 4],
     ["prefillIssueFromInteraction", () => issueCall(ids().owner, "GET", "/api/v1/issues/prefill", { query: { interaction: messageLayout().interactions[0].id } }), 7],
     ["getIssue", () => issueCall(ids().owner, "GET", `/api/v1/issues/${issue().id}`), 13],
@@ -102,7 +107,9 @@ describe("T-SPEED-02 the write doors' store requests", () => {
 
     const budgets: Record<string, number> = {
       // DEC-F022-BUDGETS-2: six budgets raised to the counts measured here; they are now ceilings, any later rise fails.
-      createPosition: 12, namePositionApprover: 6, updatePositionVersion: 10, submitPositionVersion: 6, returnPositionVersion: 6, approvePositionVersion: 6,
+      // OI-F032-BUDGETS (product owner, 19 Dec 2026, "Raise to measured, both"): submitPositionVersion 6 to 9, returnPositionVersion 6 to 7 and
+      // approvePositionVersion 6 to 9, each the count measured here for that one door. They are the new ceilings: any later rise fails.
+      createPosition: 12, namePositionApprover: 6, updatePositionVersion: 10, submitPositionVersion: 9, returnPositionVersion: 7, approvePositionVersion: 9,
       updatePosition: 11, createPositionVersion: 12, discardPositionVersion: 6, retirePosition: 6,
     };
     console.log("MEASURED", JSON.stringify(measured));

@@ -24,6 +24,8 @@ export interface EngineSources {
   simulation: Simulation;
   feedsMock: PublicFeedsMock;
   portalMock: ConsultationPortalMock;
+  /** Where the feeds mock listens (F-045 reads it with its own connector). */
+  feedsUrl: string;
   /** Starts a scenario in step mode and returns the run, with no step played yet. */
   start(scenarioId: string): Promise<ScenarioRun>;
   /** CON-15 reading one engine run with the credential the engine granted. */
@@ -50,7 +52,7 @@ export async function startEngineSources(): Promise<EngineSources> {
   });
 
   return {
-    simulation, feedsMock, portalMock,
+    simulation, feedsMock, portalMock, feedsUrl: feeds.url,
     async start(scenarioId) {
       const { run } = await playScenarioById(simulation.env, scenarioId, {
         targetProfile: "local", timingMode: "step", clock: instantClock(), today: TODAY, scenarioRoot: SCENARIO_FOLDER,

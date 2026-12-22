@@ -87,12 +87,27 @@ describe("t_seed_07 nothing else changes", () => {
   // chore/sdd-factory-setup -> sdd/F-039 renumbered the review records (GEN-037, GEN-009-R27), which changed
   // sys-001.json and sys-001-changes.json; the base's own later edits also changed sys-006, -008, -016, -025, -026
   // and the V-UNVERIFIED-AT-T volume (3 -> 17). F-039 does not own these files; their content equals the base's.
+  // F-030 (pack 2.35.0), merged after F-039, re-recorded this fixture once after its last regeneration: F-030 changes sys-006,
+  // -008, -009, -016, -021 and -026 (its briefing rows), the V-UNVERIFIED-AT-T volume (17 -> 19), and the review ids in sys-001 and
+  // sys-001-changes (GEN-038, GEN-009-R28). F-039's own seeds are not in this fixture and are unchanged.
+  // F-032 (pack 2.36.0), merged after F-039, re-recorded this fixture once after the merge: only the review ids in sys-001 and
+  // sys-001-changes moved (GEN-038, GEN-009-R28). No other seed or volume moved.
+  // F-032, merged with the base after F-030 (F-032 renumbered to pack 2.36.0): the driver wrote the seed records GEN-039 and
+  // GEN-009-R29, so sys-001 and sys-001-changes were re-recorded (their generation and review ids only); no other file or volume moved.
   // F-029 (pack 2.38.0) re-records sys-001, sys-001-changes, sys-009 and sys-018 the same way; F-039 does not own them.
   const before = JSON.parse(readFileSync(F039_SEEDS_BEFORE_FIXTURE, "utf8")) as SeedState;
 
+  // F-045 merged after F-039 and changed these six seeds (policy watch settings, review records and feeds). F-039 does not own
+  // them, so they are set aside here by name; every other seed is still compared byte for byte (F-045 T-SEED, pr feedback 3).
+  const SET_ASIDE_FOR_F045 = ["sys-001.json", "sys-001-changes.json", "sys-006.json", "sys-008.json", "sys-013.json", "sys-023.json"];
+  const withoutF045 = (state: SeedState): SeedState => ({
+    ...state,
+    seeds: Object.fromEntries(Object.entries(state.seeds).filter(([name]) => !SET_ASIDE_FOR_F045.includes(name))),
+  });
+
   it("leaves the other 22 seed files and the SYN section 9 volumes as they were, once packVersion is left out", () => {
     expect(Object.keys(before.seeds)).toHaveLength(22);
-    expect(f039OtherSeedState()).toEqual(before);
+    expect(withoutF045(f039OtherSeedState())).toEqual(withoutF045(before));
   });
 
   it("puts no item of the four new kinds in any other seed", () => {

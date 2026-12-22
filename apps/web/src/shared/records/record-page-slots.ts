@@ -27,6 +27,11 @@ export interface RecordPageSlots {
   headerMark?: (record: Pick<RecordView, "id">) => ReactNode;
   /** F-025 (CR-F025-03 part B): sections after the linked records in the Summary tab of a person or organisation. */
   summarySections?: (record: Pick<RecordView, "id">) => ReactNode;
+  /**
+   * F-045 (CR-F045-14): sections of linked items, drawn right after `summarySections` on a person's Summary tab and on the issue page.
+   * Its own slot, so a feature that fills it cannot replace the relationship sections another feature put in `summarySections`.
+   */
+  linkedSections?: (record: Pick<RecordView, "id">) => ReactNode;
   tabs?: readonly RecordPageTab[];
 }
 

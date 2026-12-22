@@ -385,7 +385,7 @@ components:
           maxItems: 30
           items:
             type: string
-            enum: [home, capture-inbox, stakeholders, person, organisation, interaction, timeline, commitments, issues, positions, risks, accountability, priority-map, dashboards, briefing-pack, ask, data-quality, admin, migration-review, profile, activity-feed, access-log, operations]
+            enum: [home, capture-inbox, stakeholders, person, organisation, interaction, timeline, commitments, issues, positions, risks, accountability, priority-map, dashboards, briefing-pack, ask, data-quality, admin, migration-review, profile, activity-feed, access-log, operations, policy-watch]
           x-data-class: general
         actions:
           type: object
@@ -601,10 +601,20 @@ components:
         # CR-F022-01 G (F-022): only with type refused. The list is F-022's x-srih-refusal-reasons (data-model.md section 6).
         reason:
           type: string
-          enum: [own_draft, not_named_approver, approver_not_eligible, approver_is_self, approver_still_eligible, content_changed, stale_submission, version_open, version_in_review, version_locked, change_in_progress, not_retirable, retired, role_side_mismatch, new_version_needed]
+          # CR-F045-03 (F-045): the last five are the policy watch's reasons (data-model.md section 8 of F-045).
+          enum: [own_draft, not_named_approver, approver_not_eligible, approver_is_self, approver_still_eligible, content_changed, stale_submission, version_open, version_in_review, version_locked, change_in_progress, not_retirable, retired, role_side_mismatch, new_version_needed, already_decided, not_suggested, receipt_not_found, receipt_other_consultation, not_a_consultation]
           x-data-class: general
         # Only with reason change_in_progress, and only for an S&E Lead who may set the hidden Draft aside (FR-034).
         discardPossible: {const: true, x-data-class: general}
+        # CR-F045-03 (F-045): only with type refused. `already_decided` names who decided and how; `receipt_other_consultation`
+        # names the consultation the receipt belongs to (a public title, never the receipt id).
+        decidedByRole: {type: string, maxLength: 100, x-data-class: general}
+        decidedOutcome: {type: string, enum: [accepted, rejected], x-data-class: general}
+        receiptConsultationTitle: {type: string, maxLength: 300, x-data-class: public}
+      # CR-F045-03: the three optional properties above are sent only with type refused.
+      allOf:
+        - if: {anyOf: [{required: [decidedByRole]}, {required: [decidedOutcome]}, {required: [receiptConsultationTitle]}]}
+          then: {properties: {type: {const: "urn:srih:problem:refused"}}}
   responses:
     BadRequest:
       description: Input outside the limits, an undeclared property, a filter or sort on a hidden field, a child or link sent a scope change (field named), or a role, scope or user sent in the body.

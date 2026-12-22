@@ -35,9 +35,18 @@ const ARCHIVED_BY_MIGRATION: readonly string[] = ["statusRating.scale", "sentime
 
 const isAccessKey = (key: string): boolean => (ACCESS_SETTING_KEYS as readonly string[]).includes(key);
 
+/**
+ * Settings whose value is a hub user id. No door returns a user id that a usage mark also holds (F-034 FR-022), so these show
+ * a plain notice in place of the value and the default. The job still reads the stored value; only the reply leaves it out.
+ */
+const USER_ID_KEYS: readonly string[] = ["policyWatch.itemResponsiblePerson"];
+const USER_ID_NOT_SHOWN = "not shown";
+
 /** One defined setting with its row (or none), and why it cannot be read when it cannot. */
 export function settingViewOf(definition: SettingDefinition, row: StoredSettingRow | undefined): { view: SettingView; unreadable?: UnreadableSetting } {
-  const { key, name, description, kind, unit, limits, fsDefault, change, readOnlyReason, userMayMute, ownedBy } = definition;
+  const { key, name, description, kind, unit, limits, change, readOnlyReason, userMayMute, ownedBy } = definition;
+  const holdsUserId = USER_ID_KEYS.includes(key);
+  const fsDefault = holdsUserId ? USER_ID_NOT_SHOWN : definition.fsDefault;
   const shared = {
     key, name, description, kind, unit, limits, fsDefault, change, ownedBy,
     ...(readOnlyReason === undefined ? {} : { readOnlyReason }), ...(userMayMute === undefined ? {} : { userMayMute }),
@@ -45,7 +54,7 @@ export function settingViewOf(definition: SettingDefinition, row: StoredSettingR
   if (row === undefined) return { view: { ...shared, state: "cannot-be-read" }, unreadable: { key, reason: "no_row" } };
   const read = readStoredSetting(definition, row.value);
   if (!read.ok) return { view: { ...shared, state: "cannot-be-read" }, unreadable: { key, reason: "not_readable" } };
-  return { view: { ...shared, state: "readable", value: read.value, version: row.version } };
+  return { view: { ...shared, state: "readable", value: holdsUserId ? USER_ID_NOT_SHOWN : read.value, version: row.version } };
 }
 
 /** The reply of `listAdminSettings`: every definition in catalogue order, then each row that has none. */

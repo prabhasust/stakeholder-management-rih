@@ -6,7 +6,7 @@ import { parse } from "yaml";
 import type { AssistantQuestion, AssistantAnswerPart, AssistantSource } from "../../data/synthetic/assistant-question-set";
 import { userMaySee } from "../../data/synthetic/seed-access";
 import { seededUsers, type SeededUser } from "../../data/synthetic/seeded-users";
-import { CAPTURE_REQUEST_EVENT, captureFieldPaths } from "../../connectors/assistant/mapping";
+import { BRIEFING_REQUEST_EVENT, CAPTURE_REQUEST_EVENT, captureFieldPaths } from "../../connectors/assistant/mapping";
 import { MockTokenRefused, verifyMockToken, type MockTrust } from "../shared/mock-token-verifier";
 import { AGENT_INVOKE_PERMISSION, ASSISTANT_AUDIENCE } from "./tokens";
 
@@ -67,6 +67,17 @@ export function captureRequestOf(body: unknown): { value: unknown } | undefined 
   const { activity } = body;
   if (Object.keys(activity).some((name) => !["type", "name", "value"].includes(name)) || !("value" in activity)) return undefined;
   return activity.type === "event" && activity.name === CAPTURE_REQUEST_EVENT ? { value: activity.value } : undefined;
+}
+
+/**
+ * AST-14: a briefing lines request is `{activity: {type: "event", name: "srih.briefingLinesRequest", value}}` and nothing
+ * else. Returns the value, still unchecked (the contract judges it); undefined for any other body.
+ */
+export function briefingRequestOf(body: unknown): { value: unknown } | undefined {
+  if (!isObject(body) || Object.keys(body).some((name) => name !== "activity") || !isObject(body.activity)) return undefined;
+  const { activity } = body;
+  if (Object.keys(activity).some((name) => !["type", "name", "value"].includes(name)) || !("value" in activity)) return undefined;
+  return activity.type === "event" && activity.name === BRIEFING_REQUEST_EVENT ? { value: activity.value } : undefined;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

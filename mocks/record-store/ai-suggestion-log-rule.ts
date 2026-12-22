@@ -2,12 +2,14 @@
 // log, and what they may write. A copy of the rule, so early warning only (NFR-INT-11): the evidence that the real store
 // refuses the same writes is T-SBX-03, run by a person before the writer is first used in sandbox.
 //   RS-28a  Only the service identity `ai-suggestion-log-writer` creates a row. A user token never writes the log.
+//           F-030 (CR-F030-04): it may also create a briefing row (a `person:`, `organisation:` or `issue:` target, the field
+//           `briefing-pack.body`, no value, the action set at create). Such a row is never updated (see changedRow).
 //   RS-28b  The writer changes a row once, only while its `action` is null: it sets `action`, may re-target the row to a
 //           record the same confirm made, and with `rejected` may empty the value and the sources. Nothing else.
 //   RS-28c  Nothing is deleted, for anyone.
 //   RS-28d  Read: the child-of rule of the target (capture-owner-rule.ts, record-rules.ts); the writer reads no row.
 //   RS-28e  Every refused write raises one security event: the row id, the rule id and the time, never a value.
-import { badRequestReply, conflictReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
+import { badRequestReply, conflictReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { recordStoreContract, schemaNameOfEntitySet } from "./columns";
 import { applyChangeSetWith, type ChangeSetWrite } from "./change-set";
 import { AI_SUGGESTIONS } from "./ai-suggestion-user-rule";
@@ -100,11 +102,42 @@ function createdRoleRow(call: WriterCall, id: string, body: ColumnValues): Reply
   return { status: 204, headers: { "OData-EntityId": `/${AI_SUGGESTIONS}(${row.id})`, ETag: `W/"${row.version}"` } };
 }
 
+// F-030 (CR-F030-04, ADR-F030-04): a briefing row names the person, organisation or issue the pack is about. It is written once, with its
+// action already set when it records a person's confirm, edit or remove, and it is never updated (RS-28b only allows a row with no action).
+const BRIEFING_FIELD = "briefing-pack.body";
+const BRIEFING_TARGET_SETS: Record<string, string> = { person: "contacts", organisation: "accounts", issue: "srih_issues" };
+const BRIEFING_CREATE_COLUMNS = [...CREATE_COLUMNS, "srih_action"];
+
+/**
+ * RS-28a for a briefing row: the target is a person, organisation or issue that exists, the field is `briefing-pack.body`, the value is
+ * empty (no AI text is ever logged, FR-012) and the row takes its target's scope and sensitivity. The mock's copy of the rule: early
+ * warning only; the evidence that the real store refuses the same writes is T-SBX-03.
+ */
+function createdBriefingRow(call: WriterCall, id: string, body: ColumnValues): Reply {
+  const { store } = call;
+  const unknown = Object.keys(body).find((column) => !BRIEFING_CREATE_COLUMNS.includes(column));
+  const [kind, targetId = ""] = String(body.srih_targetrecord).split(":");
+  const target = store.find(BRIEFING_TARGET_SETS[kind] ?? "", targetId);
+  const action = body.srih_action;
+  const actionIsFine = action === undefined || action === null || OUTCOMES.includes(String(action));
+  const valueIsEmpty = body.srih_suggestedvalue === undefined || body.srih_suggestedvalue === "";
+  if (unknown || !target || body.srih_field !== BRIEFING_FIELD || !valueIsEmpty || !actionIsFine || body[SUGGESTED_PERSON_BIND] !== undefined) {
+    return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "A briefing row names its person, organisation or issue, the briefing field and no value.")));
+  }
+  if (store.find(AI_SUGGESTIONS, id)) return preconditionFailedReply("A record with this id already exists.");
+  const withAccess = { ...body, srih_action: action ?? null, srih_scope: target.columns.srih_scope, srih_sensitivity: target.columns.srih_sensitivity };
+  const problem = recordStoreContract().validateDetailed(schemaNameOfEntitySet(AI_SUGGESTIONS) as string, withAccess)[0];
+  if (problem) return badRequestReply(rule("RS-06", `${problem.property} is not accepted (${problem.keyword}).`));
+  const row = store.insert(AI_SUGGESTIONS, id, { ...withAccess, _ownerid_value: owningTeamOf(withAccess) }, AI_LOG_WRITER_ID);
+  return { status: 204, headers: { "OData-EntityId": `/${AI_SUGGESTIONS}(${row.id})`, ETag: `W/"${row.version}"` } };
+}
+
 function createdRow(call: WriterCall, id: string, body: ColumnValues): Reply {
   const { store } = call;
+  const target = String(body.srih_targetrecord ?? "");
+  if (Object.hasOwn(BRIEFING_TARGET_SETS, target.split(":")[0])) return createdBriefingRow(call, id, body);
   const unknown = Object.keys(body).find((column) => !CREATE_COLUMNS.includes(column));
   if (unknown) return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "The writer may not set that column when it creates a row.")));
-  const target = String(body.srih_targetrecord ?? "");
   if (target.startsWith("interaction:")) return createdRoleRow(call, id, body);
   if (body[SUGGESTED_PERSON_BIND] !== undefined) return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "Only a role suggestion of an interaction names a person.")));
   const item = target.startsWith("capture-item:") ? store.find(CAPTURE_ITEMS, idOf(target)) : undefined;
@@ -120,6 +153,10 @@ function createdRow(call: WriterCall, id: string, body: ColumnValues): Reply {
 
 function changedRow(call: WriterCall, row: StoredRow, body: ColumnValues): Reply {
   const { store } = call;
+  // F-030 (ADR-F030-04): a briefing row is written once, with its action at create, and never updated.
+  if (row.columns.srih_field === BRIEFING_FIELD) {
+    return refused(store, row.id, "RS-28b", forbiddenReply(rule("RS-28b", "A briefing row is never updated.")));
+  }
   if (row.columns.srih_action !== null && row.columns.srih_action !== undefined) {
     return refused(store, row.id, "RS-28b", conflictReply(rule("RS-28b", "outcome_recorded: the outcome of this row is already set.")));
   }
@@ -153,6 +190,8 @@ function changedRow(call: WriterCall, row: StoredRow, body: ColumnValues): Reply
 function writerWrite(call: WriterCall, method: string, entitySet: string, id: string, body: ColumnValues): Reply {
   const { store } = call;
   if (entitySet !== AI_SUGGESTIONS) return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "The writer writes the AI Suggestion log and nothing else.")));
+  // Test hook (F-030): the log can be made unwritable, which is the "log writer down" case of a briefing.
+  if (!store.isWritable(AI_SUGGESTIONS)) return errorReply(503, ERROR_CODES.unavailable, "The AI Suggestion log could not be written.");
   if (method === "DELETE") return refused(store, id, "RS-28c", forbiddenReply(rule("RS-28c", "Nothing is deleted from the log.")));
   if (method !== "PATCH") return refused(store, id, "RS-28a", forbiddenReply(rule("RS-28a", "The writer creates a row or sets an outcome.")));
   if (call.headers["if-none-match"] === "*") return createdRow(call, id, body);

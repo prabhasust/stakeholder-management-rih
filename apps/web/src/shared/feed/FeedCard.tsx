@@ -8,18 +8,18 @@
 // Owner, 15 Dec 2026: the trust strip is Home's compact line (ShortFacts.tsx), the usual facts as icons with their words on hover
 // and for a screen reader, so the level is not said twice beside the badge. The stylesheet places the time beside the name.
 import type { ReactNode } from "react";
-import type { components } from "../../features/activity/activity-types";
 import { Avatar } from "../components/Avatar";
 import { Icon } from "../components/Icon";
 import { InAppLink } from "../components/InAppLink";
 import { SensitivityBadge, type SensitivityLevel } from "../components/SensitivityBadge";
 import { CompactTrustLine } from "../components/ShortFacts";
+import type { FeedItem } from "./feed-item";
 import { feedSentence, type FeedSentenceFacts } from "./feed-words";
 import { FeedInteractionCard, isInteractionItem } from "./FeedInteractionCard";
 import { RelativeTime } from "./RelativeTime";
 import "./feed.css";
 
-export type FeedItem = components["schemas"]["FeedItem"];
+export type { FeedItem };
 
 /** The words that name the actor: the person's name as it was at the change, "You", or "System". */
 export function actorWords(actor: FeedItem["actor"]): string {

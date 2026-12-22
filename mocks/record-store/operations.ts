@@ -7,6 +7,7 @@ import { isOwnerOnlyTable, prepareOwnedCreate, refuseOwnedChange, refuseOwnedDel
 import { refuseUserWriteOfLog } from "./ai-suggestion-user-rule";
 import { hubUserOf } from "./draft-rule";
 import { isPartyOnlyTable, refuseCreateInAnotherName } from "./party-only-rule";
+import { isNotificationTable, judgeNotificationCreate, keepFirstReadMark, refuseNotificationChange } from "./notification-rules";
 import { alternateKeyOf, columnNamesOf, idColumnOf } from "./columns";
 import { malformedPage, pageSizeForFault, withDuplicateRow } from "./faults";
 import {
@@ -19,6 +20,7 @@ import {
 import { judgeCreate, judgeUpdate, refuseClosedTable, refuseReturnReasonRead, withRefusalEntry } from "./position-rules";
 import { checkAccessLogCreate, prepareCreate, prepareReferenceCreate, refuseAccessLogWriter, refuseChange, withRiskRating } from "./record-rules";
 import { refuseDeleteByPrivilege, refuseUpdateByPrivilege, refuseUpdateOfAppendOnly } from "./table-privileges";
+import { judgeWatchWrite, refuseWatchDelete } from "./watch-rules";
 import { badRequestReply, ERROR_CODES, errorReply, forbiddenReply, notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { ACCESS_LOG_ENTITY_SET, accessOf, ARCHIVED_STATE, type ColumnValues, type RecordStore, type StoredRow } from "./store";
 
@@ -253,8 +255,11 @@ function createRecord(context: OperationContext, entitySet: string, id: string, 
   if (inAnotherName) return inAnotherName;
   // The caller picked the id, so a retried create must not make a second record (412 = it exists).
   if (context.store.find(entitySet, id)) return preconditionFailedReply("A record with this id already exists.");
+  // F-032 (RS-47): who may raise a notification for whom, and the `teamsAllowed` the store works out.
+  const notification = isNotificationTable(entitySet) ? judgeNotificationCreate(context, owned.body) : { body: owned.body };
+  if ("refusal" in notification && notification.refusal) return notification.refusal;
   // F-022 (RS-39, RS-41 to RS-43): the rules of positions, their versions, links to them and issue-interaction rows.
-  const judged = judgeCreate(context, entitySet, owned.body);
+  const judged = judgeCreate(context, entitySet, notification.body);
   if (judged.refusal) return judged.refusal;
   const outcome = prepareCreate(context, entitySet, id, judged.body);
   if (outcome.refusal) return outcome.refusal;
@@ -267,8 +272,11 @@ function createRecord(context: OperationContext, entitySet: string, id: string, 
 
 function changeRecord(context: OperationContext, row: StoredRow, body: ColumnValues): Reply {
   // RS-14 first: a role that may not make the change is told so before any other rule is read.
-  const refusal = refuseUpdateByPrivilege(row.entitySet, body) ?? refuseChange(context, row, body) ?? refuseOwnedChange(row, body);
+  const refusal = refuseUpdateByPrivilege(row.entitySet, body) ?? refuseChange(context, row, body) ?? refuseOwnedChange(row, body)
+    ?? refuseNotificationChange(row, body);
   if (refusal) return refusal;
+  // F-032 RS-48: a repeat of the read mark keeps the first value and changes nothing.
+  if (row.entitySet === "srih_notifications" && Object.keys(keepFirstReadMark(row, body)).length === 0) return savedReply(context, row);
   // F-022 (RS-39, RS-41): only the writes of data-model 2.1 and 2.2, and only from the audience of an open version.
   const judged = judgeUpdate(context, row, body);
   if (judged.refusal) return judged.refusal;
@@ -291,12 +299,15 @@ function judgeWrite(context: OperationContext, entitySet: string, id: string, bo
   // RS-28a: a user token never writes the AI Suggestion log, whatever the role or the record.
   const logRefusal = refuseUserWriteOfLog(context.store, entitySet, id);
   if (logRefusal) return logRefusal;
-  if (isCreate) return createRecord(context, entitySet, id, body);
+  // RS-53, RS-55, RS-56 (F-045): a user's write to a watch table, and the columns the store sets from the caller.
+  const existing = isCreate ? undefined : findVisibleRow(context, entitySet, id);
+  const watch = judgeWatchWrite(context, entitySet, existing, body, isCreate);
+  if (watch.refusal) return watch.refusal;
+  if (isCreate) return createRecord(context, entitySet, id, watch.body);
   // RS-21 before the row is looked for: no user changes these rows, whether or not they can see one.
   const appendOnly = refuseUpdateOfAppendOnly(entitySet);
   if (appendOnly) return appendOnly;
-  const row = findVisibleRow(context, entitySet, id);
-  return row ? changeRecord(context, row, body) : notFoundReply();
+  return existing ? changeRecord(context, existing, watch.body) : notFoundReply();
 }
 
 /** deleteRecord: kept because the real interface has it; CON-08 never calls it. Audited (FR-028). */
@@ -305,7 +316,7 @@ export function deleteRecord(context: OperationContext, entitySet: string, id: s
   if (closed) return withRefusalEntry(context, entitySet, id, false, closed);
   const logRefusal = refuseUserWriteOfLog(context.store, entitySet, id);
   if (logRefusal) return logRefusal;
-  const unprivileged = refuseDeleteByPrivilege(entitySet);
+  const unprivileged = refuseDeleteByPrivilege(entitySet) ?? refuseWatchDelete(entitySet);
   if (unprivileged) return unprivileged;
   const row = findVisibleRow(context, entitySet, id);
   if (!row) return notFoundReply();

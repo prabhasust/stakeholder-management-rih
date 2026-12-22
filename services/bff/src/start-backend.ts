@@ -72,6 +72,8 @@ export interface StartBackendOptions {
   reports?: BackendOptions["reports"];
   /** F-042: CON-25 and the person's token for the reference database, built by the caller. Absent, the reference-data routes answer `not_available`. */
   referenceData?: BackendOptions["referenceData"];
+  /** F-045: CON-16 for the receipt reads, built by the caller. Absent, a receipt's status is shown as not checked. */
+  receiptPortal?: BackendOptions["receiptPortal"];
   /** Test only (F-018): `createBackendServer` refuses it outside a simulated test harness. */
   calendarMatchingTestSwitch?: boolean;
   /** Test only (F-025): `createBackendServer` refuses it outside a simulated test harness. */
@@ -157,6 +159,7 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     appActions: options.appActions,
     reports: options.reports,
     referenceData: options.referenceData,
+    receiptPortal: options.receiptPortal,
     calendarMatchingTestSwitch: options.calendarMatchingTestSwitch,
     relationshipClock: options.relationshipClock,
     membership:{ record: () => directoryPickup.record(), clock, maxAgeMinutes: settings.membershipMaxAgeMinutes },

@@ -280,6 +280,8 @@ export interface ChangeToLog<T> {
   oldValue?: string;
   newValue?: string;
   settingKey?: string;
+  /** F-045 (FR-014): the event word the entry names as its `door` in place of the backend's (a fixed word, never a value). */
+  event?: string;
 }
 
 /** The part of a change that its entry carries: which table and record, and the values when there are any. */
@@ -287,6 +289,7 @@ interface EntryOfChange {
   action: Action;
   storeTable: string;
   id: string | undefined;
+  event?: string;
   oldValue?: string;
   newValue?: string;
   settingKey?: string;
@@ -295,11 +298,11 @@ interface EntryOfChange {
 /** The `allowed` entry of one change; fields a change does not have are left off, as the writer expects. */
 function allowedEntryOf(request: AccessRequest, change: EntryOfChange): AccessLogEntryInput {
   const { caller } = request;
-  const { action, storeTable, id, oldValue, newValue, settingKey } = change;
+  const { action, storeTable, id, oldValue, newValue, settingKey, event } = change;
   return {
     caller: { objectId: caller.objectId }, requestId: caller.requestId, action: LOG_ACTION[action], outcome: "allowed",
     receipt: "action", recordTable: storeTable, recordIds: id === undefined ? [] : [id], recordCount: id === undefined ? 0 : 1,
-    detail: entryDetailOf(caller.requestId, adminRoleOf(request.user)),
+    detail: entryDetailOf(caller.requestId, adminRoleOf(request.user), event),
     ...(oldValue === undefined ? {} : { oldValue }), ...(newValue === undefined ? {} : { newValue }),
     ...(settingKey === undefined ? {} : { settingKey }),
   };

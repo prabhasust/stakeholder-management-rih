@@ -51,7 +51,7 @@ export interface StartedRecordsMock {
    * The run made at start: one token per seeded hub user, and the backend service persona's token. F-014 adds the
    * directory sync identity's token, read only by the internal-people sync (IPS-03).
    */
-  run: Pick<RecordStoreRun, "tokens" | "serviceToken" | "directorySyncToken" | "reminderCheckToken" | "aiLogWriterToken">;
+  run: Pick<RecordStoreRun, "tokens" | "serviceToken" | "directorySyncToken" | "reminderCheckToken" | "aiLogWriterToken" | "notificationJobToken" | "policyWatchToken">;
 }
 
 /** One started Outlook mock (F-017): the mock, its run, one delegated token per seeded hub user, and its address. */

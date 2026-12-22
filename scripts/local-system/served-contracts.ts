@@ -54,6 +54,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/027-dashboards-and-role-based/contracts/reports-bff.openapi.yaml", servedBy: "backend", feature: "F-027" },
   // F-015 T016 (CR-F015-04 D): the role lens doors (getRoleLensChoices built; the other two answer 501 until their tasks).
   { path: "specs/015-role-lens/contracts/role-lens-bff.openapi.yaml", servedBy: "backend", feature: "F-015" },
+  // F-030 T013 (CR-F030-07): the briefing doors (generate, issues and the AI-line action built; review and export T023, meetings T027).
+  { path: "specs/030-one-click-briefing-pack/contracts/briefing-bff.openapi.yaml", servedBy: "backend", feature: "F-030" },
   // F-019 T022: the ask route; the AI control routes join it at T029.
   { path: "specs/019-assistant-connector-and-ai/contracts/assistant-bff.openapi.yaml", servedBy: "backend", feature: "F-019" },
   // F-028 T013 (CR-F028-07): the Ask pane's one new route, the suggested questions.
@@ -72,10 +74,14 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml", servedBy: "backend", feature: "F-020" },
   // F-035 T033: the activity feed doors (ten operations; each answers 501 until its door task lands, T041 to T068).
   { path: "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml", servedBy: "backend", feature: "F-035" },
+  // F-032 T080: the in-hub list, the unread count, mark read and the channel choices (six operations on five paths).
+  { path: "specs/032-notifications/contracts/notifications-bff.openapi.yaml", servedBy: "backend", feature: "F-032" },
   // F-031 T021: the data quality and digest doors (nine operations, all built; the weekly-digest-notices trigger is not served, DEC-F031-01 option A).
   { path: "specs/031-data-quality-stewardship-and/contracts/data-quality-bff.openapi.yaml", servedBy: "backend", feature: "F-031" },
   // F-039 T001: the four Dynamics 365 read doors and the Power App action door (each answers 501 until T036 and T048).
   { path: "specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml", servedBy: "backend", feature: "F-039" },
+  // F-045 T095 (CR-F045-12): the seven policy watch doors (list, item, decide, link, unlink, record receipt, linked-to).
+  { path: "specs/045-policy-and-consultation-watch/contracts/policy-watch-bff.openapi.yaml", servedBy: "backend", feature: "F-045" },
   // F-029 T014 (CR-F029-07): the assistant interface's two operations (each answers 501 until T023 builds the route).
   { path: "specs/029-assistant-interface-for-other/contracts/assistant-interface.openapi.yaml", servedBy: "backend", feature: "F-029" },
 ];
@@ -110,6 +116,7 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   // F-037 (CR-F037-04): the two public-source mocks stand in for SYS-013 and SYS-023.
   { path: "specs/037-public-feeds-and-consultation/contracts/public-feeds-mock.openapi.yaml", reason: "Mock contract: stands in for the public feeds source (SYS-013); the CON-15 connector calls it." },
   { path: "specs/037-public-feeds-and-consultation/contracts/consultation-portal-mock.openapi.yaml", reason: "Mock contract: stands in for the consultation portal (SYS-023); the CON-16 connector calls it." },
+  { path: "specs/032-notifications/contracts/teams-activity-graph.openapi.yaml", reason: "Vendor interface: the one Microsoft Graph operation (sendActivityNotification) that the Teams connector (CON-04) calls; the Teams mock copies it." },
   { path: "specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml", reason: "Vendor interface: the Service Bus runtime REST and Logic Apps request trigger slice that the CON-22 connector calls; the messaging mock copies it." },
   // F-042 (T002): the three target contracts are the other systems' interfaces, which the CON-24, CON-25 and CON-26 connectors call.
   { path: "specs/042-data-warehouse-database-and/contracts/data-warehouse.openapi.yaml", reason: "Vendor interface: the data warehouse load slice that the CON-24 connector calls; the warehouse mock copies it." },

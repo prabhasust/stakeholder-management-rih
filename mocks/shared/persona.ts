@@ -71,6 +71,14 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
+  // F-032 (RS-48, RS-49, RS-51; T021): the background service's notification job. It reads the listed columns of the rows it
+  // works on and of the recipients' Teams choices, claims a row, and raises the commitment reminders. No delete, no other table.
+  {
+    personaId: "MOCK-RECORDS-NOTIFICATION-JOB-PERSONA",
+    scope: ["notifications:job"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
   // F-037 (CR-F037-01, ADR-F037-02): the identity CON-15 uses against the public feeds mock. It may read the three
   // feeds and nothing on the consultation portal.
   {
@@ -84,6 +92,14 @@ const FIXED_PERSONAS: readonly MockPersona[] = [
   {
     personaId: "MOCK-PORTAL-SERVICE-PERSONA",
     scope: ["submission-receipt:read"],
+    sensitivity: "synthetic",
+    displayName: "SIMULATED DATA",
+  },
+  // F-045 (RS-W1 to RS-W6, CR-F045-02, ADR-F045-01): the policy watch read, a listed least-permission service identity. It
+  // reads and writes watch items and its own read position, and nothing else.
+  {
+    personaId: "MOCK-RECORDS-POLICY-WATCH-PERSONA",
+    scope: ["watch-items:write", "watch-read-position:write"],
     sensitivity: "synthetic",
     displayName: "SIMULATED DATA",
   },
@@ -114,6 +130,12 @@ export const RECORDS_AUDIT_PERSONA_ID = "MOCK-RECORDS-AUDIT-PERSONA";
 
 /** The persona id of the commitment reminder check against the records mock (F-021, `records-reminder-check`, RS-23). */
 export const RECORDS_REMINDER_CHECK_PERSONA_ID = "MOCK-RECORDS-REMINDER-CHECK-PERSONA";
+
+/** The persona id of the notification job against the records mock (F-032, `records-notification-job`, RS-48, RS-49, RS-51). */
+export const RECORDS_NOTIFICATION_JOB_PERSONA_ID = "MOCK-RECORDS-NOTIFICATION-JOB-PERSONA";
+
+/** The persona id of the policy watch read against the records mock (F-045, `policy-watch-read`, RS-W1). */
+export const RECORDS_POLICY_WATCH_PERSONA_ID = "MOCK-RECORDS-POLICY-WATCH-PERSONA";
 
 /** The persona id of the AI Suggestion log writer against the records mock (F-020, `ai-suggestion-log-writer`, RS-28). */
 export const RECORDS_AI_LOG_WRITER_PERSONA_ID = "MOCK-RECORDS-AI-LOG-WRITER-PERSONA";

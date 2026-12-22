@@ -48,6 +48,10 @@ export const PARENT_COLUMN: Record<string, string> = {
   srih_follows: "srih_record",
   srih_mentions: "srih_record",
   srih_notedmarks: "srih_record",
+  // F-032 (RS-47, RS-50): a notification takes its record's scope and level, and the scope change moves it with the record.
+  srih_notifications: "srih_record",
+  // F-045 (RS-56): a receipt takes its watch item's scope and level.
+  srih_watchreceipts: "srih_watchitem@odata.bind",
 };
 
 // F-035: the column holding the record's table, beside the `srih_record` id column.
@@ -70,7 +74,7 @@ interface Target {
   id: string;
 }
 
-function targetOf(value: unknown): Target | undefined {
+export function targetOf(value: unknown): Target | undefined {
   const match = typeof value === "string" ? ADDRESS.exec(value) : null;
   return match ? { entitySet: match[1], id: match[2] } : undefined;
 }
@@ -137,7 +141,7 @@ export function checkNoScopeChange(row: StoredRow, body: ColumnValues): Reply | 
 
 // RS-08: a column the table does not declare, or one the store sets, is refused. RS-06: a value that is not
 // of the column's type, size or list is refused. Both read the contract, so the mock keeps no list of its own.
-function checkShape(entitySet: string, body: ColumnValues): Reply | undefined {
+export function checkShape(entitySet: string, body: ColumnValues): Reply | undefined {
   const storeSet = Object.keys(body).find((column) => isReadOnlyColumn(entitySet, column));
   if (storeSet) return ruleRefusal("RS-08", storeSet, "The store sets this column; it cannot be written.");
   const problems = recordStoreContract().validateDetailed(schemaNameOfEntitySet(entitySet) as string, body);
@@ -211,6 +215,25 @@ export function stricterOf(first: string, second: string): string {
   return SENSITIVITY_ORDER.indexOf(first) >= SENSITIVITY_ORDER.indexOf(second) ? first : second;
 }
 
+/**
+ * The two ends a pair row spans, each as the column that names it and the row it points at. A link spans its person and
+ * artefact; F-022's relation spans an issue and an interaction; F-045's watch link spans a watch item and an issue, and a
+ * watch decision spans a watch item and its target, which is a person or an issue by `srih_targetkind` (a plain id, not a bind).
+ */
+function pairEnds(rule: string, entitySet: string, body: ColumnValues): Array<{ column: string; target: Target | undefined }> {
+  if (rule === "link-stricter") return ["srih_person@odata.bind", "srih_artefact@odata.bind"].map((column) => ({ column, target: targetOf(body[column]) }));
+  if (entitySet === "srih_watchitemissues") return ["srih_watchitem@odata.bind", "srih_issue@odata.bind"].map((column) => ({ column, target: targetOf(body[column]) }));
+  if (entitySet === "srih_watchdecisions") {
+    const targetSet = body.srih_targetkind === "person" ? "contacts" : body.srih_targetkind === "issue" ? "srih_issues" : undefined;
+    const id = typeof body.srih_target === "string" ? body.srih_target.toLowerCase() : undefined;
+    return [
+      { column: "srih_watchitem@odata.bind", target: targetOf(body["srih_watchitem@odata.bind"]) },
+      { column: "srih_target", target: targetSet && id ? { entitySet: targetSet, id } : undefined },
+    ];
+  }
+  return ["srih_issue@odata.bind", "srih_interaction@odata.bind"].map((column) => ({ column, target: targetOf(body[column]) }));
+}
+
 // The values a record must take, or a refusal when the rule needs a parent the writer cannot find.
 function expectedAccess(context: OperationContext, entitySet: string, body: ColumnValues, ruleId: string): { scope: string; sensitivity: string } | Reply | undefined {
   const rule = scopeRuleOf(entitySet);
@@ -219,8 +242,7 @@ function expectedAccess(context: OperationContext, entitySet: string, body: Colu
   if (rule === "security") return { scope: "hub-wide", sensitivity: "restricted" };
   // F-022 (RS-43): an issue-interaction row spans its issue and its interaction as a link spans its person and its artefact.
   if (rule === "link-stricter" || rule.startsWith("pair-stricter")) {
-    const ends = rule === "link-stricter" ? ["srih_person@odata.bind", "srih_artefact@odata.bind"] : ["srih_issue@odata.bind", "srih_interaction@odata.bind"];
-    const parents = ends.map((column) => ({ column, target: targetOf(body[column]) }));
+    const parents = pairEnds(rule, entitySet, body);
     if (parents.some((parent) => !parent.target)) return undefined;
     const rows = parents.map((parent) => ({ column: parent.column, row: findVisibleRow(context, parent.target!.entitySet, parent.target!.id) }));
     const missing = rows.find((entry) => !entry.row);
@@ -301,7 +323,7 @@ function checkSuggestionUnchanged(row: StoredRow, body: ColumnValues): Reply | u
 
 function applyScopeRule(context: OperationContext, entitySet: string, body: ColumnValues): RuleOutcome {
   const rule = scopeRuleOf(entitySet);
-  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("pair-stricter") ? "RS-43" : rule.startsWith("suggestion-stricter") ? "RS-31" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
+  const ruleId = rule === "link-stricter" ? "RS-03" : rule.startsWith("pair-stricter") ? (entitySet.startsWith("srih_watch") ? "RS-56" : "RS-43") : rule.startsWith("suggestion-stricter") ? "RS-31" : rule.startsWith("child-of") ? "RS-02" : "RS-01";
   if (rule === "no-parent") {
     for (const column of ["srih_scope", "srih_sensitivity"]) {
       if (body[column] === undefined) return { refusal: ruleRefusal(ruleId, column, "A value is required when the record is created."), body };

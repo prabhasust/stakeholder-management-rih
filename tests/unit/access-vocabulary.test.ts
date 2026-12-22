@@ -21,6 +21,10 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   "digest-choice": "business",
   // F-035 CR-F035-02 part B: the four tables of the feed, follows, mentions and noted marks are class `business`.
   activity: "business", follow: "business", mention: "business", "noted-mark": "business",
+  // F-032 CR-F032-01 (T022): a notification and a Teams choice are record kind `business`, as F-035's party-only rows are. `KindClass` is
+  // the access model's record kind, not the privacy data class (general-personal, which is in F-032's data model and privacy notes only).
+  // The party columns (`recipient`, `user`) keep every other user, an administrator included, from reading them (RS-48, RS-51).
+  notification: "business", "notification-choice": "business",
   "relationship-assignment": "business", assessment: "business", "capture-item": "business", "briefing-pack": "business",
   "briefing-source": "business", "ai-suggestion": "business", "knowledge-session": "business", "migration-batch": "business",
   "migration-row": "business",
@@ -28,6 +32,8 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   "session-proposal": "business",
   // F-022 CR-F022-11: the issue-to-interaction relation is class `business`.
   "issue-interaction": "business",
+  // F-045 CR-F045-02: the five watch tables are class `business`.
+  "watch-item": "business", "watch-item-issue": "business", "watch-decision": "business", "watch-receipt": "business", "watch-read-position": "business",
   "stakeholder-group": "configuration", role: "configuration", topic: "configuration", category: "configuration",
   setting: "configuration", "ai-field-mode": "configuration",
   // F-034 CR-03 (D-01 item 2): the two new reference tables are configuration.

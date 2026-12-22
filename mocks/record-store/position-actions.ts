@@ -14,6 +14,7 @@ import {
   POSITION_ACTIONS, readCall, refuse, refusedFor, rolesOf, type Call, type Change, type Named, type PositionActionName,
 } from "./position-action-call";
 import { approverOf, isInOpenAudience, lowerCaseIds, openVersionOf, POSITION_VERSIONS, POSITIONS, refreshAudience } from "./position-audience";
+import { judgeNotifications } from "./position-notifications";
 import { POSITION_RETURNS } from "./position-rules";
 import { notFoundReply, preconditionFailedReply, type Reply } from "./reply";
 import { holdsApproverRole, isSeLead } from "./role-rights-copy";
@@ -128,8 +129,11 @@ function wrongStatusReply(version: StoredRow): Reply {
 }
 
 function finishVersionChange(call: Call, position: StoredRow, version: StoredRow, named: Named, apply: () => void): Reply {
+  // F-032: the notification rows of a submit, approve or return are all judged first; one the store refuses refuses the call (RS-47).
+  const notifications = judgeNotifications(call.context, position, call.body);
+  if (notifications.refusal) return refuse(call, notifications.refusal, named);
   const entry = entryOf(call, { outcome: "allowed", receipt: "action", named, event: EVENT_OF_CHANGE[call.change as Change] });
-  const unwritable = commit(call, entry, apply);
+  const unwritable = commit(call, entry, () => { apply(); notifications.write(); });
   if (unwritable) return unwritable;
   return { status: 200, body: { Version: etagOf(version), PositionVersion: etagOf(position), LogEntryId: entry.srih_accesslogentryid } };
 }

@@ -1,0 +1,12 @@
+gate: G2
+feature: 032-notifications
+decision: approved
+approver: "Prabhakaran"
+approver_github: "claude-coordinator"
+role: product-owner
+date: "2026-12-18"
+conditions: []
+artifacts:
+  - path: specs/032-notifications/spec.md
+    sha256: "38f05b030ac210d0319c340486f4e4061838419721ac9cbfea39ff800209a1ad"
+notes: "F-032 spec gate (G2): approved by the coordinator under DLG-001 (F-032 named since bbbd3d0850). Independent review pass 5: 0 blocking findings; the pack lists no blocking check.\n\nThe spec carries the coordinator's DLG-001 rulings. Each is the most restrictive option, and each data-handling or security choice stays an open item for the product owner:\n- no email (OI-F032-EMAIL);\n- content-free Teams messages, kind plus a link to the in-hub list only;\n- restricted or ring-fenced records in-hub only (OI-F032-RESTRICTED);\n- commitment reminders use exactly the listed SYS-006 read;\n- the capture summary stays in-hub (OI-F032-SVC-CAPTURE);\n- the security alert is not delivered (OI-F032-SECALERT);\n- the stored \"Teams allowed\" decision, set to \"no\" on reclassification, wired in F-006's change path.\n\nQ3, Q4 and Q5 defaults are accepted. Consulted users are recipients under FS-COM-02.\n\nConditions for the plan gate:\n- OI-F032-SVC-TEAMS (list the notification job's Teams send as a no-user service use of SYS-003; catalogue owner and security lead) must be closed. The plan gate does not pass while it is open.\n- The plan lists the G3 change request and ADR for the F-006 change-path hook (FR-046).\n- The plan closes the race between the stored-decision check and the Teams call with a single decision point, or states the accepted window with a test.\n- Add spec feedback 4 to the G2 pack header and section 6 when the plan pack is raised.\n\nTest values: no credential-like values anywhere. Use obvious fakes such as \"test-token-not-a-secret\"."

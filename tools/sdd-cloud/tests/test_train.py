@@ -377,4 +377,6 @@ def test_fr63_the_train_command_refuses_without_features(tmp_path, monkeypatch, 
 def test_fr63_the_repository_settings_have_a_train():
     config = load_config(MODULE_DIR.parent.parent / "sdd-cloud.yaml")
 
-    assert config.train["max_cars"] == 3 and config.train["link"] == ["node_modules"]
+    # 2 cars since T080 (22 Dec 2026): 3 suites at once need 216 vCPU, over the owner's 200 vCPU quota.
+    assert config.train["max_cars"] == 2 and config.train["link"] == ["node_modules"]
+    assert config.vcpu == {"max": 200, "heavy": 8, "light": 2}

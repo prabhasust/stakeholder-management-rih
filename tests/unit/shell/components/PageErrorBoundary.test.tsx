@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Shell } from "../../../../apps/web/src/features/shell/components/Shell";
 import type { ShellSession } from "../../../../apps/web/src/features/shell/hooks/useShellSession";
 import { allowedItemKeys } from "../../../../packages/navigation-catalogue";
+import { NOT_READY_TEST_KEY, rowsWithNotReadyItem } from "../../../helpers/not-ready-catalogue";
 import { webSettingsFixture } from "../../../helpers/web-settings-fixture";
 
 // Home is the page that faults: it throws while `homeFaults.on` is true.
@@ -17,17 +18,38 @@ vi.mock("../../../../apps/web/src/features/shell/components/pages/HomePage", () 
   },
 }));
 
-const settings = webSettingsFixture("simulated");
-const session: ShellSession = {
-  view: { displayName: "Synthetic Person", roles: ["engager"] },
-  allowedItemKeys: allowedItemKeys(["engager"], settings.shell.navigation),
-  environmentMode: "simulated",
-};
+// No real item is left without a screen, so the Shell is given a test-only copy of the catalogue that adds one item that
+// is not built (tests/helpers/not-ready-catalogue.ts). The real catalogue and the product settings are not changed.
+vi.mock("../../../../packages/navigation-catalogue", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../../../../packages/navigation-catalogue")>();
+  const helper = await import("../../../helpers/not-ready-catalogue");
+  const catalogue = helper.catalogueWithNotReadyItem(real.NAVIGATION_CATALOGUE);
+  // The two functions of the package that read the catalogue are given the same test copy.
+  const allowedItemKeys = (roles: readonly string[], rows: ReadonlyArray<{ itemKey: string; roles: string[] }>) => {
+    const allowed = new Set(rows.filter((row) => row.roles.some((role) => roles.includes(role))).map((row) => row.itemKey));
+    return catalogue.filter((item) => allowed.has(item.itemKey)).map((item) => item.itemKey);
+  };
+  const allowedGroups = (keys: readonly string[]) => real.NAVIGATION_GROUPS
+    .map((group) => ({ ...group, items: catalogue.filter((item) => item.groupKey === group.groupKey && keys.includes(item.itemKey)) }))
+    .filter((group) => group.items.length > 0);
+  return { ...real, NAVIGATION_CATALOGUE: catalogue, allowedItemKeys, allowedGroups };
+});
 
-function renderShell() {
+const baseSettings = webSettingsFixture("simulated");
+const settings = {
+  ...baseSettings,
+  shell: { ...baseSettings.shell, navigation: rowsWithNotReadyItem(baseSettings.shell.navigation) },
+};
+const sessionFor = (roles: ShellSession["view"]["roles"]): ShellSession => ({
+  view: { displayName: "Synthetic Person", roles },
+  allowedItemKeys: allowedItemKeys(roles, settings.shell.navigation),
+  environmentMode: "simulated",
+});
+
+function renderShell(roles: ShellSession["view"]["roles"] = ["engager"]) {
   const onSignOut = vi.fn();
   const status = <div data-testid="status-strip"><span data-testid="simulated-data-marker">SIMULATED DATA</span></div>;
-  render(<Shell settings={settings} session={session} onSignOut={onSignOut} status={status} />);
+  render(<Shell settings={settings} session={sessionFor(roles)} onSignOut={onSignOut} status={status} />);
   return { onSignOut };
 }
 
@@ -77,10 +99,9 @@ describe("PageErrorBoundary around the page area", () => {
   });
 
   it("moving to another page clears the fault", () => {
-    renderShell();
-    // F-014 (CR-F014-03) builds Stakeholders and F-025 (CR-F025-05) builds Priority map, so the not-ready-yet page is
-    // opened at Briefings (F-022 CR-F022-06 builds Issues), as T012 did for F-010's other examples. What the test checks is unchanged.
-    act(() => fireEvent.click(screen.getByTestId("nav-item-briefings")));
+    // The not-ready-yet page is opened at the test-only item that is not built. What the test checks is unchanged.
+    renderShell(["se_lead"]);
+    act(() => fireEvent.click(screen.getByTestId(`nav-item-${NOT_READY_TEST_KEY}`)));
     expect(screen.getByTestId("page-message").textContent).toBe("This part of the hub is not ready yet. Go to Home.");
   });
 });

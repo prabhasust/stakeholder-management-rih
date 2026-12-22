@@ -229,7 +229,8 @@ describe("T041 the return comment's audience (FR-017, NFR-SEC-A03)", () => {
     const returned = await positionDoors.returnVersion(system, ids().approverNamed, made.body.id, draft.id, submitted.body.openDraft.version, "Too vague.");
     expect(returned.status, JSON.stringify(returned.body)).toBe(200);
     // The approver of a never-approved position no longer opens it: the reply carries nothing about it.
-    expect(returned.body).toEqual({ returned: true });
+    // F-032 (CR-F032-04): the reply also carries how many people were not told. Here the owner is the only author, so nobody is left out.
+    expect(returned.body).toEqual({ returned: true, notNotifiedCount: 0 });
     expect((await positionDoors.get(system, ids().approverNamed, made.body.id)).status).toBe(404);
     const asOwner = await pageOf(owner, made.body.id);
     expect(asOwner.openDraft.returnComment).toBe("Too vague.");

@@ -16,7 +16,7 @@ import type { ShellUserView } from "../../../shared/shell/shell-user-view";
 import { Breadcrumb } from "../../../shared/theme-components/Breadcrumb";
 import { UserMenu } from "./UserMenu";
 
-// Each place is empty and hidden from screen readers until something fills it. Notifications has no way in yet.
+// Each place is empty and hidden from screen readers until something fills it. Notifications is filled by F-032's control.
 const PLACES = ["search", "ask", "capture-inbox", "notifications"] as const;
 
 interface HeaderProps {

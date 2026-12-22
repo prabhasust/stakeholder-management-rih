@@ -1,0 +1,24 @@
+# pr gate feedback #2
+
+G5 (code) returned for F-030 One-click briefing pack by the coordinator agent (claude-coordinator), product owner delegate under DLG-001 (names F-030), 17 Dec 2026. The pr review (pass 2) has no blocking findings, and the earlier rulings were applied well. It is returned because the owner has now decided the two items that held work back. T018 to T020 and the meeting section must be built before the code gate can pass. The owner's rulings follow word for word, then the coordinator's rulings for this round.
+
+OWNER RULINGS, 16 Dec 2026 (product owner, also security lead under WVR-001, in chat; recorded by the coordinator):
+
+1. DEC-F030-03, option A: briefing AI Suggestion log rows are written by F-020's existing log writer (the listed create-only service identity), after the signed-in user's create right is checked, with the row attributed to that user. CR-F030-04 (RS-28a gains the briefing targets) and ADR-F030-04 are approved on that basis. No user-token write to srih_aisuggestion, and no OI-11 schema change. FR-012's wording "written as the signed-in user under their create right" is read as "attributed to the signed-in user and written after their create right is checked". Record a spec wording note (CR-F030-FR012) in implementation-notes.md; spec.md text is changed only at the next spec revision. T018 to T020 are unblocked: remove their BLOCKED markers (a tasks.md change beyond ticks, listed for G4 re-approval at the code gate) and build them test first. The N1 rule on the row's sources stays.
+
+2. OI-F030-MEETING-BODY, option B: CR-F017-BRIEF approved. F-017's calendar connector gains a body-free event read (no body or bodyPreview in the selected fields) used only by the briefing meetings door. Capture and every other caller keep the current read unchanged, and F-017's own tests stay green. The meetings door switches back on and uses only the body-free read, with a test that the request asks for no body and that no body text reaches any reply or log. Record CR-F017-BRIEF in implementation-notes.md and in F-017's connector SPEC.md as-built section.
+
+Coordinator rulings for this round (within DLG-001):
+3. Order: build T018, T019 and T020 test first, then the body-free read and the meetings door (ruling 2). Each test fails first; record the failing run.
+4. Meeting switch: replace the constant-off gate with the body-free read. Keep F-018's switch and the user's opt-in as they are; both must still be on for any calendar call. Keep the tests that prove a real and a missing event give the same 404. Add a test that the event request's selected fields hold no body or bodyPreview, and one that no body text from the mock reaches a reply, a log line or the access log. Remove the test-only switch-on option from server.ts if nothing needs it any more.
+5. First-load budget: the bundle guard stays at 180,000 bytes and is not raised; there are 109 bytes left. Load the meeting section and any new AI-line code lazily so the first load does not grow. Run bundle-size.test.ts explicitly and record the number.
+6. The full test run: do NOT run the whole npm test in this job; it does not finish inside the 2-hour background limit. Run the F-030 files, the files you change, F-017's connector tests and bundle-size.test.ts, and record each. The coordinator runs the cloud gate suite (all files in 8 shards, with the secret scan) at the next gate and checks each failing file against the base. That gate suite is the full-suite evidence for T001's base comparison and T040's npm test row: write T001's and T040's other rows now, and leave both unticked with the note "full suite: coordinator gate suite".
+7. T036: untick it unless npm run probe now passes; otherwise write beside the tick which probe test stands in and when it ran. Tidy the notes so only the current state is written.
+8. T034 and T039: label each row as Observed only where you ran it in this job; everything else is Inferred or not run. Re-run the T034 speed and offline tests over all routes once (one pass, not a load run), or untick T034.
+9. Commits: one task per commit (message T### [FR-###] summary). Commit the types changes outside F-030 as their own separate commit naming why. Restore the tracked files under test-results/ to their committed state and commit no run output.
+10. Shared code outside F-030 (lazy-*-client.ts, activity-session.tsx, apply-tokens.ts, App.tsx): list each file with the owning feature in the pack, for those owners to accept at merge.
+11. Update the G5 pack and the "How to read this change" note to match the final state.
+
+Test values: no test or synthetic file may hold a value that looks like a credential (a long random string named key, token, secret or password). Use short obvious fakes such as "test-token-not-a-secret", so the secret scan has nothing to flag.
+
+Still open for the owner: DEC-F030-19 (caps; interim keep the caps).

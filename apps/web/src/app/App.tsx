@@ -8,11 +8,11 @@ import { Shell } from "../features/shell/components/Shell";
 import { StatusStrip } from "../features/shell/components/StatusStrip";
 import { useShellSession } from "../features/shell/hooks/useShellSession";
 import { SignInPage } from "../features/sign-in/components/SignInPage";
-import { createInteractionClient } from "../features/interactions/interaction-client";
+import { createLazyInteractionClient } from "../features/interactions/lazy-interaction-client";
 import { InteractionSessionProvider } from "../features/interactions/interaction-session";
-import { createAdminClient } from "../features/admin/api/admin-client";
+import { createLazyAdminClient } from "../features/admin/api/lazy-admin-client";
 import { AdminSessionProvider } from "../features/admin/api/admin-session";
-import { createRegisterClient } from "../features/register/register-client";
+import { createLazyRegisterClient } from "../features/register/lazy-register-client";
 import { DataQualitySessionProvider } from "../features/data-quality/data-quality-session";
 import { RegisterSessionProvider } from "../features/register/register-session";
 import { RelationshipSessionProvider } from "../features/relationships/relationship-session-provider";
@@ -23,17 +23,18 @@ import { MigrationSessionProvider } from "../features/migration/migration-sessio
 import { IssueSessionProvider } from "../features/issues/issues-session-provider";
 import { RiskSessionProvider } from "../features/risks/risk-session-provider";
 import { AccountabilitySessionProvider } from "../features/accountability/accountability-session-provider";
+import { BriefingSessionProvider } from "../features/briefings/briefing-session-provider";
 import { useSessionTimeout } from "../features/sign-in/hooks/useSessionTimeout";
 import { useSignIn } from "../features/sign-in/hooks/useSignIn";
 import type { AppDeps } from "../features/sign-in/sign-in-deps";
 import type { SignedInUser } from "../shared/api/bff-client";
 import { clearListViewStates } from "../shared/records/list-view-state";
-import { createRoleLensClient } from "../shared/role-lens/role-lens-client";
+import { createLazyRoleLensClient } from "../shared/role-lens/lazy-role-lens-client";
 import { RoleLensProvider } from "../shared/role-lens/role-lens-session";
 import { createRecordsClient } from "../shared/records/records-client";
 import { RecordsSessionProvider } from "../shared/records/records-context";
 import type { Situation } from "../shared/situation";
-import { createTimelineClient } from "../shared/timeline/timeline-client";
+import { createLazyTimelineClient } from "../shared/timeline/lazy-timeline-client";
 import { TimelineSessionProvider } from "../shared/timeline/timeline-session";
 
 export type { AppDeps };
@@ -57,29 +58,29 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
   );
   // F-014: the register screens' client, over the same sign-in client, so the register calls only the BFF too.
   const register = useMemo(
-    () => createRegisterClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    () => createLazyRegisterClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
   // F-034: the admin area's client, over the same sign-in client, so the admin calls only the BFF too.
   const admin = useMemo(
-    () => createAdminClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    () => createLazyAdminClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
   // F-023: the risk screens sign in the same way; their client is built when one of them is opened.
   const riskSignIn = useMemo(() => ({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }), [deps.client]);
   // F-016: the timeline building block's client, over the same sign-in client, so a timeline calls only the BFF too.
   const timeline = useMemo(
-    () => createTimelineClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    () => createLazyTimelineClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
   // F-015: the role lens's client; one lens choice serves every screen of the session.
   const roleLens = useMemo(
-    () => createRoleLensClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    () => createLazyRoleLensClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
   // F-016: the interaction screens' client (the page, the form), over the same sign-in client.
   const interactions = useMemo(
-    () => createInteractionClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
+    () => createLazyInteractionClient({ getToken: deps.client.getToken, onNotSignedIn: deps.client.clearCache }),
     [deps.client],
   );
   // F-028: the Ask pane asks through the same backend client, so the pane calls only the BFF too.
@@ -120,12 +121,16 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
                         <MigrationSessionProvider signIn={riskSignIn}>
                           {/* F-035: the activity screens sign in the same way; their client is built when one of them is opened. */}
                           <ActivitySessionProvider signIn={riskSignIn}>
-                            <AdminSessionProvider client={admin}>
-                              {/* F-031: the data quality screens and the record sections sign in the same way. */}
-                              <DataQualitySessionProvider signIn={riskSignIn}>
-                                <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
-                              </DataQualitySessionProvider>
-                            </AdminSessionProvider>
+                            {/* F-030: the Briefings screens sign in the same way; their client is built when one of them is opened. */}
+                            <BriefingSessionProvider signIn={riskSignIn}>
+                              {/* F-045: the policy watch screens read the risk sign-in above (same value), so they need no provider of their own. */}
+                              <AdminSessionProvider client={admin}>
+                                {/* F-031: the data quality screens and the record sections sign in the same way. */}
+                                <DataQualitySessionProvider signIn={riskSignIn}>
+                                  <Shell settings={deps.settings} session={session} onSignOut={signOut} status={status} askBff={askBff} />
+                                </DataQualitySessionProvider>
+                              </AdminSessionProvider>
+                            </BriefingSessionProvider>
                           </ActivitySessionProvider>
                         </MigrationSessionProvider>
                       </DocumentSessionProvider>

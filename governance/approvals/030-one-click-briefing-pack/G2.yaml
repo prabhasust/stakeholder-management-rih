@@ -1,0 +1,12 @@
+gate: G2
+feature: 030-one-click-briefing-pack
+decision: approved
+approver: "Coordinator agent (claude-coordinator)"
+approver_github: "claude-coordinator"
+role: product-owner
+date: "2026-12-15"
+conditions: []
+artifacts:
+  - path: specs/030-one-click-briefing-pack/spec.md
+    sha256: "9d5442aed7e6031eb4c1f0c214eea2388e678a8eda63c1bcabbbba8c807554b2"
+notes: "Approved in the cloud by the coordinator job under DLG-001. Draft: features/F-030/drafts/F-030-20261215T072532-c10e-spec.md"

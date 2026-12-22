@@ -12,7 +12,8 @@ import type { AccessRequest } from "../../services/bff/src/access/access-request
 const CONTRACT = "specs/006-access-model/contracts/access-bff.openapi.yaml";
 const SCHEMA = "packages/canonical-model/schemas/access-log-entry.schema.json";
 const DATA_MODEL = "specs/006-access-model/data-model.md";
-const EVENTS = ["submitted", "approved", "returned", "returned_to_draft", "discarded", "retired", "approver_changed"];
+const F045_REASONS = ["already_decided", "not_suggested", "receipt_not_found", "receipt_other_consultation", "not_a_consultation"];
+const EVENTS =["submitted", "approved", "returned", "returned_to_draft", "discarded", "retired", "approver_changed"];
 
 interface Node { [key: string]: unknown }
 const document = loadOpenApiContract(CONTRACT).document as unknown as { components: { schemas: Record<string, Node> } };
@@ -31,7 +32,8 @@ describe("T-CTR-01 the Problem type refused (CR-F022-01 G)", () => {
   });
 
   it("fr_016 `reason` is the enum of the store's refusal reasons, one source, and is general", () => {
-    expect(problem.properties.reason.enum).toEqual([...refusalReasons()]);
+    // F-045 (CR-F045-03) appends its five reasons, which the hub itself decides; the store's list is still the first part, exactly.
+    expect(problem.properties.reason.enum).toEqual([...refusalReasons(), ...F045_REASONS]);
     expect(problem.properties.reason["x-data-class"]).toBe("general");
   });
 

@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-029" | "F-031" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-029" | "F-030" | "F-031" | "F-032" | "F-033" | "F-034" | "F-035" | "F-040" | "F-045" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -404,6 +404,24 @@ export const ADMIN_SURFACES: readonly RingFencingSurface[] = [
 ];
 
 /**
+ * F-032's notification surfaces (FR-009 to FR-011, FR-041, NFR-RF-01, NFR-RF-04; ring-fencing-residency.md). In their own list, as
+ * F-035's are, so earlier lists stay as their features built them. `tests/security/notifications-ring-fence.test.ts` runs the pack:
+ * for seeded users in each placeholder scope it checks that both surfaces tell nobody about a record they may not open.
+ */
+export const NOTIFICATION_SURFACES: readonly RingFencingSurface[] = [
+  { id: "notifications-list", builtBy: "F-032", checkedBy: "tests/security/notifications-ring-fence.test.ts",
+    roleRule: "Only the signed-in user's own entries; each entry's record is read as the user again at read time, and one the user may not open is left out of the list and the count" },
+  { id: "notifications-count", builtBy: "F-032", checkedBy: "tests/security/notifications-ring-fence.test.ts",
+    roleRule: "The unread count is worked out over the same entries the list shows, never over a stored number" },
+  { id: "notification-choices", builtBy: "F-032", checkedBy: "tests/system/notifications-choices.test.ts",
+    roleRule: "Party-only: the choices row belongs to one user; no other user, an administrator included, reads or changes it" },
+  { id: "teams-message", builtBy: "F-032", checkedBy: "tests/security/notifications-ring-fence.test.ts",
+    roleRule: "One content-free message to a hub user, only while the hub's own answer is Teams allowed (not restricted, not a ring-fenced scope); a reclassification before the send stops it" },
+  { id: "teams-mock-log", builtBy: "F-032", checkedBy: "tests/security/notifications-access.test.ts",
+    roleRule: "The Teams mock's request log holds hub-user recipients and the fixed kind words only; the mock shows a message only to its recipient" },
+];
+
+/**
  * F-031's data quality and digest surfaces (FR-024, NFR-RF-01, NFR-RF-04; CR-F031-09; ring-fencing-residency.md). Four are listed, as tasks T108 and
  * T109 say. The digest notice is BLOCKED by DEC-F031-01 option A and has no row. The steward candidates door is asked by the probe (dq-steward-candidates)
  * and checked with the steward tests; the assessment lists it as a fifth surface, which the tasks do not (reported in implementation-notes.md).
@@ -421,7 +439,7 @@ export const DATA_QUALITY_SURFACES: readonly RingFencingSurface[] = [
 
 /** What happens to a surface built after this list (FR-036). */
 export const LATER_SURFACES_RULE =
-  "Each later surface (AI context, documents, reports, notifications; the activity feed is in ACTIVITY_SURFACES, F-035) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
+  "Each later surface (AI context, documents, reports; the activity feed is in ACTIVITY_SURFACES, F-035, and notifications are in NOTIFICATION_SURFACES, F-032) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
 
 interface SeededUser { hubUserId: string; scopes: string[] }
 
@@ -481,6 +499,35 @@ export const MESSAGE_LIBRARY_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "The blocked reply says only that a change is in progress, and offers the blind discard to an S&E Lead with scope and clearance only" },
   { id: "wording-to-use", builtBy: "F-022", checkedBy: "tests/unit/f022-wording-to-use.test.ts",
     roleRule: "A function for later features, not a route: the current approved version, read as the user" },
+];
+
+/**
+ * F-030's surfaces (CR-F030-08, FR-014, FR-015, FR-017): the briefing pack's page and generate door, its Word and PDF export, and the meetings
+ * chooser. Its own list, as F-015's is, so the earlier lists stay as their features built them.
+ */
+export const BRIEFING_SURFACES: readonly RingFencingSurface[] = [
+  { id: "briefing-page", builtBy: "F-030", checkedBy: "tests/security/briefing-fence.test.ts",
+    roleRule: "A pack holds only records the user may open, read as the user: nothing outside the user's team scope or above their level is in a line, a count or a citation; the administrator roles are refused; a subject the user may not open answers as one that does not exist" },
+  { id: "briefing-export", builtBy: "F-030", checkedBy: "tests/security/briefing-export.test.ts",
+    roleRule: "A file is made only from a pack the service finds Reviewed, rebuilt from records read as the user, and only when the user may export every record the pack draws on; one export entry is written before the file; nothing is kept" },
+  { id: "briefing-meetings", builtBy: "F-030", checkedBy: "tests/integration/briefing-meetings.test.ts (T026, not yet built)",
+    roleRule: "Only the caller's own upcoming meetings, only behind F-018's calendar switch and the caller's opt-in, never another user's event; invitees who match no verified person the user may open are left out" },
+];
+
+/**
+ * F-045's policy and consultation watch surfaces (FR-005, ring-fencing-residency.md section 1; CR-F045-11). In their own list, as F-022's are, so
+ * earlier lists stay as their features built them. `tests/security/policy-watch-ring-fence.test.ts` runs every door as every seeded user and
+ * `tests/security/policy-watch-probe.test.ts` runs the three read doors through `npm run probe`.
+ */
+export const POLICY_WATCH_SURFACES: readonly RingFencingSurface[] = [
+  { id: "policy-watch-list", builtBy: "F-045", checkedBy: "tests/security/policy-watch-ring-fence.test.ts",
+    roleRule: "F-006 read as the user: only watch items the user may open are listed and counted; organisation filter values come from those items only; a user with no hub role is refused" },
+  { id: "policy-watch-item", builtBy: "F-045", checkedBy: "tests/security/policy-watch-ring-fence.test.ts",
+    roleRule: "An item the user may not open is the same 404 as a missing id; each suggestion, link and receipt is shown only when the user may open its target" },
+  { id: "policy-watch-linked", builtBy: "F-045", checkedBy: "tests/security/policy-watch-ring-fence.test.ts",
+    roleRule: "The watch items linked to an issue or a person, only when the user may open the issue or person and each item; a hidden record is the same 404 as a missing one" },
+  { id: "policy-watch-access-log", builtBy: "F-045", checkedBy: "tests/integration/policy-watch/audit-idempotency.test.ts",
+    roleRule: "Who, when and which record; no title, no receipt id, no content; read by F-006 audit readers only" },
 ];
 
 export function seededUsersPerScope(): Record<TeamScope, string[]> {

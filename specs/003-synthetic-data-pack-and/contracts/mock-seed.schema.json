@@ -42,6 +42,7 @@
       }
     },
     "captureProposals": {"type": "array", "maxItems": 2000, "items": {"type": "object"}},
+    "briefingLines": {"$comment": "F-030 CR-F030-01 (additive, sys-009 only): the briefing lines the assistant mock returns. Shape and rules: specs/019-assistant-connector-and-ai/contracts/assistant-seed.schema.json $defs/briefingEntry.", "type": "array", "maxItems": 500, "items": {"type": "object"}},
     "marker": {"type": "string", "const": "SIMULATED DATA"},
     "report": {
       "$comment": "F-027 CR-F027-08 A (additive, sys-008 only): the report the reports mock describes. Shape and rules: specs/027-dashboards-and-role-based/contracts/reports-seed.schema.json.",

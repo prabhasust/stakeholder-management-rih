@@ -93,7 +93,8 @@ function caseCounts(pack: Pack): Array<{ name: string; atLeast: number; found: n
   // number on purpose (T043 undoes the `>= 101` loosening). F-022 (pack 2.31.0) adds three open retail-facing issues this reader may
   // open (ML-105, ML-106 and ML-110 of its plan; the restricted retail-facing one, ML-107, is not readable by them), so 107.
   // F-031 (pack 2.32.0, DEC-F031-PACK-01) adds two retail-facing issues this reader may open, so 109.
-  cases.push({ name: "109-record read in the scripted events", atLeast: 1, found: pack.expectedLogEntries.filter((entry) => entry.action === "read" && entry.recordCount === 109).length });
+  // F-045 (pack 2.37.0) adds one open general retail-facing issue, PACK-ISS-80003, which this reader may open too, so 110.
+  cases.push({ name: "110-record read in the scripted events", atLeast: 1, found: pack.expectedLogEntries.filter((entry) => entry.action === "read" && entry.recordCount === 110).length });
   const documentIds = new Set(records.filter((record) => entitySetOf(record) === "srih_documents").map((record) => String(record.mockSeedForm.srih_documentid)));
   cases.push({ name: "record with a linked Document", atLeast: 1, found: records.filter((record) => entitySetOf(record) === "srih_links" && documentIds.has(String(record.mockSeedForm._srih_artefact_value))).length });
   return cases;

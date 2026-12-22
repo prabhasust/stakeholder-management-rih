@@ -39,7 +39,9 @@ describe("T-MAP-01 every table is mapped", () => {
     // value (CR-03), which makes 39.
     // F-022 CR-F022-11 adds the issue-interaction relation, which makes 40 (the return record is kept out of the list).
     // F-031 CR-F031-02 adds `digest-choice`, which makes 41.
-    expect(TABLE_NAMES).toHaveLength(41);
+    // F-032 CR-F032-01 adds notification and notification-choice, which makes 43.
+    // F-045 CR-F045-02 adds five watch tables, which makes 48.
+    expect(TABLE_NAMES).toHaveLength(48);
     for (const table of TABLE_NAMES) expect(tableOfEntitySet(entitySetOf(table)), table).toBe(table);
   });
 

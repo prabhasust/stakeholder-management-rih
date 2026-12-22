@@ -1,0 +1,11 @@
+# F-045 T094 (negative case): a Catalogue that leaves out the watch's own line among the service uses of CON-08. F-012's identity check then refuses the job, so it is
+# reported as not registered and no `tick` trigger is made for it. Synthetic: only the two connectors the job uses, each with the line the check reads.
+systems:
+  - id: SYS-013
+    name: "Public directory and policy feeds"
+    connector: "CON-15"
+    acts_as: "service"
+  - id: SYS-008
+    name: "Records store"
+    connector: "CON-08"
+    acts_as: "signed-in user, so row and column security apply (MS-18); one service use with no user present: the directory sync creates and updates people of type Internal only, nothing else (D19, NFR-SEC-A11, F-014 FR-023)"

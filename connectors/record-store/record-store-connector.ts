@@ -34,8 +34,14 @@ import {
   type DirectorySyncCallContext, type HierarchyPageQuery, type InternalPersonFields, type RegisterStorePort,
   isReminderCheckCallContext, type ReminderCheckCallContext, type ReminderCheckPort, type ReminderFacts,
   isAiLogWriterCallContext, type AiLogWriterCallContext, type AiLogWriterPort, type AiSuggestionOutcome, type NewAiSuggestionRow,
+  isNotificationJobCallContext, type NewReminderNotification, type NotificationClaim, type NotificationJobCallContext, type NotificationJobPort,
+  type NotificationWorkRow, type TeamsChoiceRow,
   type OpenVersionState, type PositionActionLog, type PositionStateRequest, type PositionStateResult, type PositionStorePort,
 } from "./port";
+import {
+  isPolicyWatchCallContext, isSourceId, isSourceItemId, MAX_WATCH_STATE_ITEMS, WATCH_ITEM_CHANGEABLE_FIELDS, type PolicyWatchCallContext,
+  type PolicyWatchStorePort, type StoredReadPosition, type StoredWatchItemKey, type WatchItemWrite,
+} from "./policy-watch-store";
 import type { RecordStoreConnectorSettings } from "./settings";
 import { interpretVendorReply, type VendorReply } from "./vendor-errors";
 import { DATA_API_PATH, SEARCH_API_PATH, WebApiClient, type WebApiRequest } from "./web-api-client";
@@ -58,7 +64,9 @@ const MAX_AI_LOG_ROWS = 52;
 /** The most pages of related rows one call follows (100 rows a page): more than an interaction's topics, or its 250 documents. */
 const MAX_RELATED_PAGES = 10;
 /** F-021 RS-23: the step 1 columns of the reminder read, and the setting row it reads (ADR-F021-07). */
-const REMINDER_FACT_FIELDS = ["responsiblePerson", "dueDate", "dueDateSetOn", "status", "removal", "scope", "sensitivity"];
+/** RS-48: the only columns of a notification the job reads. */
+const NOTIFICATION_WORK_FIELDS = ["eventKey", "kind", "recordTable", "record", "recipient", "raisedOn", "teamsAllowed", "teamsState", "scope", "sensitivity"];
+const REMINDER_FACT_FIELDS =["responsiblePerson", "dueDate", "dueDateSetOn", "status", "removal", "scope", "sensitivity"];
 const REMINDER_SETTING_KEY = "commitment.reminders";
 const OPERATIONS = [
   "health", "capabilities", "createRecord", "readRecord", "listRecords", "updateRecord", "archiveRecord",
@@ -90,7 +98,7 @@ function requireWithin(value: number | undefined, minimum: number, maximum: numb
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
 export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
 
-export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort, AiLogWriterPort, PositionStorePort {
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort, AiLogWriterPort, PositionStorePort, NotificationJobPort, PolicyWatchStorePort {
   private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
@@ -823,16 +831,24 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
 
   /** Step 1: the hub user ids of the people a commitment names as informed. */
   public async readReminderInformed(context: ReminderCheckCallContext, commitmentId: string): Promise<ConnectorResult<string[]>> {
-    return this.runReminderRead("readReminderInformed", context, async (sender) => {
-      if (!isRecordId(commitmentId)) refuse("id");
-      const related = relatedOf("commitment", "informed");
-      if (!related) refuse("relationship");
-      const page = await this.readPage(sender, related.relatedTable, { $select: selectOf(related.relatedTable, ["hubUser"]) }, `odata.maxpagesize=${MAX_PAGE_SIZE}`,
-        `${DATA_API_PATH}/${entitySetOf("commitment")}(${commitmentId})/${related.navigation}`);
-      return page.entries.flatMap((entry) => {
-        const hubUser = (fromRow(related.relatedTable, entry) as { hubUser?: unknown }).hubUser;
-        return typeof hubUser === "string" ? [hubUser] : [];
-      });
+    return this.runReminderRead("readReminderInformed", context, (sender) => this.readNamedHubUsers(sender, commitmentId, "informed"));
+  }
+
+  /** Step 1 (F-032 CR-F032-03, FS-COM-02): the hub user ids of the people a commitment names as consulted. */
+  public async readReminderConsulted(context: ReminderCheckCallContext, commitmentId: string): Promise<ConnectorResult<string[]>> {
+    return this.runReminderRead("readReminderConsulted", context, (sender) => this.readNamedHubUsers(sender, commitmentId, "consulted"));
+  }
+
+  /** The hub user ids of the people a commitment names under one relationship, and nothing else about them. */
+  private async readNamedHubUsers(sender: CallContext, commitmentId: string, relationship: "informed" | "consulted"): Promise<string[]> {
+    if (!isRecordId(commitmentId)) refuse("id");
+    const related = relatedOf("commitment", relationship);
+    if (!related) refuse("relationship");
+    const page = await this.readPage(sender, related.relatedTable, { $select: selectOf(related.relatedTable, ["hubUser"]) }, `odata.maxpagesize=${MAX_PAGE_SIZE}`,
+      `${DATA_API_PATH}/${entitySetOf("commitment")}(${commitmentId})/${related.navigation}`);
+    return page.entries.flatMap((entry) => {
+      const hubUser = (fromRow(related.relatedTable, entry) as { hubUser?: unknown }).hubUser;
+      return typeof hubUser === "string" ? [hubUser] : [];
     });
   }
 
@@ -864,6 +880,173 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
         }
       }
       return titles;
+    });
+  }
+
+  // ----- F-032 CR-F032-01 / RS-47 to RS-49, RS-51: the notification job's reads, claim and reminder create -----
+
+  /**
+   * Runs one notification job call: refused `not_allowed` before a request is built unless the context was made by
+   * createNotificationJobCallContext, and `unavailable` outside simulated mode until a person sets and checks the store role
+   * in sandbox (the sandbox hand-off of CR-F032-01). The work is given the context as a plain caller with the job's own token.
+   */
+  private async runNotificationJob<T>(operation: string, context: NotificationJobCallContext, work: (sender: CallContext) => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = !isNotificationJobCallContext(context) ? makeFailure("not_allowed") : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked(operation, context, refusal, () => work({ identity: context.identity, userToken: context.notificationJobToken, requestContext: context.requestContext }));
+  }
+
+  /** Every row the job works on, as the listed columns and the version a claim must send. */
+  public async readNotificationWork(context: NotificationJobCallContext): Promise<ConnectorResult<NotificationWorkRow[]>> {
+    return this.runNotificationJob("readNotificationWork", context, async (sender) => {
+      const rows: NotificationWorkRow[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await this.readPage(sender, "notification", {
+          $select: selectOf("notification", NOTIFICATION_WORK_FIELDS), ...(cursor ? { $skiptoken: cursor } : {}),
+        }, `odata.maxpagesize=${MAX_PAGE_SIZE}`);
+        rows.push(...page.entries.map((entry) => fromRow("notification", entry) as unknown as NotificationWorkRow));
+        cursor = page.nextCursor;
+      } while (cursor);
+      return uniqueById(rows as unknown as StoredRecord[]) as unknown as NotificationWorkRow[];
+    });
+  }
+
+  /** The one conditional claim of RS-49: the row's version goes in `If-Match`, so a changed row is `conflict` and is not sent twice. */
+  public async claimNotification(context: NotificationJobCallContext, id: string, version: string, claim: NotificationClaim): Promise<ConnectorResult<{ version: string }>> {
+    return this.runNotificationJob("claimNotification", context, async (sender) => {
+      if (!isRecordId(id)) refuse("id");
+      const body = toWriteBody("notification", this.approvedFields("notification", { ...claim }));
+      const reply = await this.write(sender, "notification", id, {
+        method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("notification")}(${id})`, headers: { "If-Match": version }, body,
+      }, body);
+      return { version: await this.versionAfterWrite(sender, "notification", id, reply) };
+    });
+  }
+
+  /** Raises one commitment reminder under its once-only id: no raising user, state `pending`; a second create is `conflict`. */
+  public async createReminderNotification(context: NotificationJobCallContext, row: NewReminderNotification): Promise<ConnectorResult<{ version: string }>> {
+    return this.runNotificationJob("createReminderNotification", context, async (sender) => {
+      if (!isRecordId(row.id) || !isRecordId(row.record) || !isRecordId(row.recipient)) refuse("id");
+      const fields = {
+        eventKey: row.eventKey, kind: "commitment-reminder", recordTable: "commitment", record: row.record, recipient: row.recipient,
+        raisedBy: null, raisedOn: row.raisedOn, teamsState: "pending",
+      };
+      const body = toWriteBody("notification", this.approvedFields("notification", fields));
+      const reply = await this.write(sender, "notification", row.id, {
+        method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("notification")}(${row.id})`, headers: { "If-None-Match": "*" }, body,
+      }, body);
+      return { version: await this.versionAfterWrite(sender, "notification", row.id, reply) };
+    });
+  }
+
+  /** The Teams choices of the recipients of the rows the job is working on (the store limits the rows, RS-51). */
+  public async readTeamsChoices(context: NotificationJobCallContext): Promise<ConnectorResult<TeamsChoiceRow[]>> {
+    return this.runNotificationJob("readTeamsChoices", context, async (sender) => {
+      const choices: TeamsChoiceRow[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await this.readPage(sender, "notification-choice", {
+          $select: selectOf("notification-choice", ["user", "kind", "teams"]), ...(cursor ? { $skiptoken: cursor } : {}),
+        }, `odata.maxpagesize=${MAX_PAGE_SIZE}`);
+        choices.push(...page.entries.map((entry) => {
+          const { user, kind, teams } = fromRow("notification-choice", entry) as unknown as TeamsChoiceRow;
+          return { user, kind, teams };
+        }));
+        cursor = page.nextCursor;
+      } while (cursor);
+      return choices;
+    });
+  }
+
+  // ----- F-045 CR-F045-02 / RS-52 to RS-54: the policy watch read's three operations -----
+
+  /**
+   * Runs one watch operation: refused `not_allowed` before a request is built unless the context was made by
+   * createPolicyWatchCallContext, and `unavailable` outside simulated mode until the watch tables and the listed identity exist
+   * in the real store (DEC-F005-02, OI-F045-SVC). The work gets a plain caller whose token is the watch read's own.
+   */
+  private async runWatchOperation<T>(operation: string, context: PolicyWatchCallContext, work: (sender: CallContext) => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = !isPolicyWatchCallContext(context) ? makeFailure("not_allowed") : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked(operation, context, refusal, () => work({ identity: context.identity, userToken: context.policyWatchToken, requestContext: context.requestContext }));
+  }
+
+  /** The one stored row of a watch table that has these key terms, or nothing. The store allows no other list filter (RS-52). */
+  private async findWatchRow(sender: CallContext, table: "watch-item" | "watch-read-position", terms: string[], fields: readonly string[]): Promise<Json | undefined> {
+    const page = await this.readPage(sender, table, { $select: selectOf(table, fields), $filter: terms.join(" and ") }, "odata.maxpagesize=2");
+    return page.entries[0];
+  }
+
+  public async readWatchState(
+    context: PolicyWatchCallContext, sourceId: string, sourceItemIds: readonly string[],
+  ): Promise<ConnectorResult<{ position?: StoredReadPosition; items: readonly StoredWatchItemKey[] }>> {
+    return this.runWatchOperation("readWatchState", context, async (sender) => {
+      if (!isSourceId(sourceId)) refuse("sourceId");
+      if (!Array.isArray(sourceItemIds) || sourceItemIds.length > MAX_WATCH_STATE_ITEMS || !sourceItemIds.every(isSourceItemId)) refuse("sourceItemIds");
+      const stored = await this.findWatchRow(sender, "watch-read-position", [
+        equalsTerm("watch-read-position", "sourceId", sourceId), equalsTerm("watch-read-position", "feed", "policy_items"),
+      ], READ_POSITION_FIELDS);
+      const items: StoredWatchItemKey[] = [];
+      for (const sourceItemId of new Set(sourceItemIds)) {
+        const row = await this.findWatchRow(sender, "watch-item", [equalsTerm("watch-item", "sourceId", sourceId), equalsTerm("watch-item", "sourceItemId", sourceItemId)], ["sourceId", "sourceItemId"]);
+        const id = row === undefined ? undefined : (fromRow("watch-item", row) as { id?: string }).id;
+        if (typeof id === "string") items.push({ id, sourceItemId });
+      }
+      return { ...(stored === undefined ? {} : { position: storedPositionOf(fromRow("watch-read-position", stored)) }), items };
+    });
+  }
+
+  public async upsertWatchItem(context: PolicyWatchCallContext, item: WatchItemWrite): Promise<ConnectorResult<{ id: string; created: boolean }>> {
+    return this.runWatchOperation("upsertWatchItem", context, async (sender) => {
+      const fields = checkedWatchItem(item);
+      const keyTerms = [equalsTerm("watch-item", "sourceId", item.sourceId), equalsTerm("watch-item", "sourceItemId", item.sourceItemId)];
+      const update = async (id: string, stored?: Record<string, unknown>): Promise<{ id: string; created: boolean }> => {
+        const changes = pickDefined(fields, WATCH_ITEM_CHANGEABLE_FIELDS);
+        // A read that finds the item as it is changes nothing and writes nothing, so the store's change history gains no entry
+        // (T-HIST-01). `lastSeenAt` alone is not a change: it would add one entry to every item at every read.
+        const differs = Object.entries(changes).some(([name, value]) => name !== "lastSeenAt" && JSON.stringify(stored?.[name]) !== JSON.stringify(value));
+        if (stored !== undefined && !differs) return { id, created: false };
+        const body = toWriteBody("watch-item", this.approvedFields("watch-item", changes));
+        await this.write(sender, "watch-item", id, { method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("watch-item")}(${id})`, headers: { "If-Match": "*" }, body }, body);
+        return { id, created: false };
+      };
+      // The stored values come with the key, so an item that has not changed is left alone.
+      const existing = await this.findWatchRow(sender, "watch-item", keyTerms, ["sourceId", "sourceItemId", ...WATCH_ITEM_CHANGEABLE_FIELDS]);
+      const stored = existing === undefined ? undefined : (fromRow("watch-item", existing) as Record<string, unknown>);
+      const existingId = stored?.id;
+      if (typeof existingId === "string") return update(existingId, stored);
+      const id = randomUUID();
+      const body = toWriteBody("watch-item", this.approvedFields("watch-item", fields));
+      try {
+        await this.write(sender, "watch-item", id, { method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("watch-item")}(${id})`, headers: { "If-None-Match": "*" }, body }, body);
+        return { id, created: true };
+      } catch (error) {
+        // A second writer stored the same source item between our read and our create (RS-54, 412): read again and update it.
+        if (!(isConnectorFailure(error) && error.category === "conflict")) throw error;
+        const raced = await this.findWatchRow(sender, "watch-item", keyTerms, ["sourceId", "sourceItemId"]);
+        const racedId = raced === undefined ? undefined : (fromRow("watch-item", raced) as { id?: string }).id;
+        if (typeof racedId !== "string") throw error;
+        return update(racedId);
+      }
+    });
+  }
+
+  public async saveReadPosition(context: PolicyWatchCallContext, position: StoredReadPosition): Promise<ConnectorResult<void>> {
+    return this.runWatchOperation("saveReadPosition", context, async (sender) => {
+      const fields = checkedReadPosition(position);
+      const keyTerms = [equalsTerm("watch-read-position", "sourceId", position.sourceId), equalsTerm("watch-read-position", "feed", "policy_items")];
+      const existing = await this.findWatchRow(sender, "watch-read-position", keyTerms, ["sourceId", "feed"]);
+      const existingId = existing === undefined ? undefined : (fromRow("watch-read-position", existing) as { id?: string }).id;
+      const entitySet = entitySetOf("watch-read-position");
+      if (typeof existingId === "string") {
+        // A success clears the failure category of the attempt before it. Scope and sensitivity are fixed at create (RS-53).
+        const changes = pickDefined({ ...fields, ...(position.lastOutcome === "succeeded" ? { lastFailureCategory: "" } : {}) }, READ_POSITION_CHANGEABLE_FIELDS);
+        const body = toWriteBody("watch-read-position", this.approvedFields("watch-read-position", changes));
+        await this.write(sender, "watch-read-position", existingId, { method: "PATCH", path: `${DATA_API_PATH}/${entitySet}(${existingId})`, headers: { "If-Match": "*" }, body }, body);
+        return;
+      }
+      const id = randomUUID();
+      const body = toWriteBody("watch-read-position", this.approvedFields("watch-read-position", fields));
+      await this.write(sender, "watch-read-position", id, { method: "PATCH", path: `${DATA_API_PATH}/${entitySet}(${id})`, headers: { "If-None-Match": "*" }, body }, body);
     });
   }
 
@@ -1128,6 +1311,13 @@ function stateBodyOf(request: PositionStateRequest): Json {
   const body: Json = { Change: wanted.change };
   const inputs: Array<[string, string]> = [["versionId", "VersionId"], ["submissionNumber", "SubmissionNumber"], ["comment", "Comment"], ["approver", "Approver"]];
   for (const [field, name] of inputs) if (wanted[field] !== undefined) body[name] = wanted[field];
+  // F-032: the notifications the change raises go in the same action, named as the contract names them. An empty list is left out.
+  const notifications = wanted.notifications as Array<Record<string, string>> | undefined;
+  if (notifications !== undefined && notifications.length > 0) {
+    body.Notifications = notifications.map((row) => ({
+      Id: row.id, EventKey: row.eventKey, Kind: row.kind, Recipient: row.recipient, RaisedBy: row.raisedBy, RaisedOn: row.raisedOn,
+    }));
+  }
   return body;
 }
 
@@ -1203,6 +1393,49 @@ function directoryFieldsOf(person: InternalPersonFields): RecordFields {
     branch: person.branch, workEmail: person.workEmail, workPhone: person.workPhone, personStatus: person.personStatus,
   };
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+}
+
+// ----- F-045: the field lists and checks of the policy watch read -----
+
+/** The columns of a read position the watch read asks for (data-model 1.6). */
+const READ_POSITION_FIELDS = [
+  "sourceId", "feed", "since", "seenAtSince", "lastSuccessAt", "lastAttemptAt", "lastOutcome", "lastFailureCategory", "scope", "sensitivity",
+] as const;
+/** The columns of a read position an update may carry: the key, scope and sensitivity are fixed at create (RS-53). */
+const READ_POSITION_CHANGEABLE_FIELDS = ["since", "seenAtSince", "lastSuccessAt", "lastAttemptAt", "lastOutcome", "lastFailureCategory"] as const;
+const WATCH_ITEM_FIELDS: ReadonlySet<string> = new Set([...WATCH_ITEM_CHANGEABLE_FIELDS, "sourceId", "sourceItemId", "scope", "sensitivity", "responsiblePerson"]);
+
+/** The named fields of a record that hold a value; an absent field is left out, never sent as empty. */
+function pickDefined(fields: Record<string, unknown>, names: readonly string[]): RecordFields {
+  return Object.fromEntries(names.filter((name) => fields[name] !== undefined).map((name) => [name, fields[name]])) as RecordFields;
+}
+
+/** The fields of a watch item to write, after refusing a field the data model does not list or a key outside its form. */
+function checkedWatchItem(item: WatchItemWrite): RecordFields {
+  if (typeof item !== "object" || item === null) refuse();
+  const unknown = Object.keys(item).find((name) => !WATCH_ITEM_FIELDS.has(name));
+  if (unknown !== undefined) refuse(unknown);
+  if (!isSourceId(item.sourceId)) refuse("sourceId");
+  if (!isSourceItemId(item.sourceItemId)) refuse("sourceItemId");
+  return pickDefined(item as unknown as Record<string, unknown>, Object.keys(item));
+}
+
+/** The fields of a read position to write, after the same checks. */
+function checkedReadPosition(position: StoredReadPosition): RecordFields {
+  if (typeof position !== "object" || position === null) refuse();
+  const unknown = Object.keys(position).find((name) => !(READ_POSITION_FIELDS as readonly string[]).includes(name));
+  if (unknown !== undefined) refuse(unknown);
+  if (!isSourceId(position.sourceId)) refuse("sourceId");
+  if (position.feed !== "policy_items") refuse("feed");
+  return pickDefined(position as unknown as Record<string, unknown>, Object.keys(position));
+}
+
+/** A stored read position as the port gives it: empty and missing fields are left out. */
+function storedPositionOf(row: unknown): StoredReadPosition {
+  const fields = row as Record<string, unknown>;
+  return Object.fromEntries(
+    READ_POSITION_FIELDS.filter((name) => fields[name] !== undefined && fields[name] !== null && fields[name] !== "").map((name) => [name, fields[name]]),
+  ) as unknown as StoredReadPosition;
 }
 
 /** A page returns each record once, even if the store sent a row twice. */

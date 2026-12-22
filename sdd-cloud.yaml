@@ -88,6 +88,11 @@ stage_classes:
     - "retry:update-roadmap"
 timeouts: {heavy: 24h, light: 6h}          # spec Q11
 slots: {total: 10, heavy: 10}                # spec Q11
+# The Cloud Run vCPU budget (T080). The owner, 22 Dec 2026: the project's Cloud Run CPU quota in
+# australia-southeast1 is 200 and could not be raised, so "update the setup to change max vCPU to 200".
+# Nothing starts unless what runs plus what it needs stays within max; the rest waits in the queue.
+# heavy and light must equal Terraform's heavy_cpu and light_cpu (owner.tfvars, or their defaults 8 and 2).
+vcpu: {max: 200, heavy: 8, light: 2}
 records: []                                # owner-record destinations: the owner names them (plan section 3)
 nightly: {command: "npm ci --silent && npm run test:e2e", schedule: "0 1 * * *", timezone: Australia/Sydney}  # spec Q12
 coordination: {mode: delegated, features_from: governance/decisions/agent-delegation.yaml}  # spec Q8; drafts when DLG-001 does not cover
@@ -168,7 +173,11 @@ merge_step:
 
 # The merge train (spec FR-63): `sdd-cloud train F-A F-B F-C` builds one throwaway branch per feature, each with the
 # ones before it merged in, and runs a gate suite on each at once. Each car's suite runs gate_suite.shards + 1
-# tasks, so a full train needs max_cars times that within the project's Cloud Run CPU quota (the owner checks it).
+# tasks, so a full train needs max_cars times that within the project's Cloud Run CPU quota. Under vcpu.max 200,
+# 2 cars (144 vCPU, plus 9 kept free) is the most that can run at once (T080, 22 Dec 2026; it was 3).
 train:
-  max_cars: 3
+  max_cars: 2
   link: [node_modules]                           # each car's folder borrows the main checkout's packages
+
+# The engine (22 Dec 2026): the variable the Playwright configs read to pick a browser channel. The job removes it so the tests use Chromium (Q14).
+browser_channel_env: SRIH_BROWSER_CHANNEL

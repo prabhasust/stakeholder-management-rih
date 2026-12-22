@@ -1,0 +1,19 @@
+{
+  "$id": "srih:canonical/watch-item-issue",
+  "title": "Watch link to an issue (one row per watch item and issue pair; removal archives it; F-045 data-model 1.2)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_watchitemissue",
+  "x-scope-rule": "pair-stricter:srih_watchitem,srih_issue",
+  "x-includes": ["common"],
+  "x-required-on-create": ["watchItem", "issue", "linkSource"],
+  "properties": {
+    "watchItem": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "issue": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "linkSource": { "type": "string", "enum": ["suggestion", "by_hand"], "x-data-class": "general" },
+    "linkedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "linkedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "removedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "removedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

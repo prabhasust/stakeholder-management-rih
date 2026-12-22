@@ -77,9 +77,11 @@ describe("TS-05 a permitted upload stores one file and one record (FR-001, FR-00
     expect(documentContractErrors("UploadResult", reply.body)).toEqual([]);
     expect(reply.body.outcome).toBe(entry.expected.outcome);
 
-    // One file, for this request, in the documents mock.
-    const stored = system.documents.requestLog().filter((log) => log.requestId === reply.requestId && log.operation === "uploadSmallFile");
-    expect(stored).toHaveLength(entry.expected.filesStored ?? 1);
+    // One file, for this request, in the documents mock. Uploads close together can use up the label connector's 10 calls a second;
+    // the store is then sent once more under the same id (label-pacing.ts), and the mock answers 409: the file is there already.
+    const uploads = system.documents.requestLog().filter((log) => log.requestId === reply.requestId && log.operation === "uploadSmallFile");
+    expect(uploads.filter((log) => /^2\d\d$/.test(log.outcome))).toHaveLength(entry.expected.filesStored ?? 1);
+    expect(uploads.slice(1).map((log) => log.outcome).filter((outcome) => outcome !== "409")).toEqual([]);
 
     const { driveId, itemId, id } = reply.body.document as { driveId: string; itemId: string; id: string };
     await expect(system.labels.labelsOf(driveId, itemId)).resolves.toContain(entry.expected.sensitivityLabel);

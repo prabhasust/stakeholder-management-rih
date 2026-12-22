@@ -1,0 +1,26 @@
+{
+  "$id": "srih:canonical/watch-item",
+  "title": "Watch item (one policy item or consultation found by the policy watch read; F-045 data-model 1.1)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_watchitem",
+  "x-scope-rule": "own",
+  "x-includes": ["common", "responsible"],
+  "x-required-on-create": ["kind", "sourceId", "sourceItemId", "title", "organisationName", "publishedAt", "link", "lastSeenAt", "scope", "sensitivity", "responsiblePerson"],
+  "properties": {
+    "kind": { "type": "string", "enum": ["policy_item", "consultation"], "x-data-class": "public" },
+    "sourceId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9-]+$", "x-data-class": "general" },
+    "sourceItemId": { "type": "string", "pattern": "^PACK-ITEM-7[23][0-9]{4}$", "x-data-class": "public" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 300, "x-data-class": "public" },
+    "organisationName": { "type": "string", "minLength": 1, "maxLength": 200, "x-data-class": "public" },
+    "publishedAt": { "type": "string", "format": "date-time", "x-data-class": "public" },
+    "link": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 500, "x-data-class": "public" },
+    "opensAt": { "type": "string", "format": "date-time", "x-data-class": "public" },
+    "closesAt": { "type": "string", "format": "date-time", "x-data-class": "public" },
+    "questions": { "type": "array", "maxItems": 30, "items": { "type": "string", "minLength": 1, "maxLength": 500 }, "x-data-class": "public" },
+    "paperLink": { "type": "string", "format": "uri", "pattern": "^https://", "maxLength": 500, "x-data-class": "public" },
+    "paperTitle": { "type": "string", "maxLength": 300, "x-data-class": "public" },
+    "paperPublishedAt": { "type": "string", "format": "date-time", "x-data-class": "public" },
+    "lastSeenAt": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

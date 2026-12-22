@@ -8,7 +8,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { CaptureShellParts, captureProfilePage, registerCapturePages } from "../../capture/capture-registrations";
-import { useCaptureSignIn } from "../../capture/capture-sign-in";
+import { useNotificationsSignIn } from "../../notifications/notifications-session-provider";
 import { registerDashboardsPage } from "../../dashboards/dashboards-registrations";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
@@ -25,6 +25,7 @@ import { registerLibraryPages } from "../../message-library/library-registration
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
 import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
+import { registerBriefingPages } from "../../briefings/briefing-registrations";
 import { registerAdminPages } from "../../admin/admin-registrations";
 import { registerDataQualityPages } from "../../data-quality/data-quality-registrations";
 import { useOptionalDataQualitySignIn } from "../../data-quality/data-quality-session";
@@ -111,6 +112,8 @@ export function pageFor(decision: RouteDecision, path: string, home: HomeFacts =
 }
 
 const AskPane = lazy(() => import("../../ask/components/AskPane"));
+// F-032: the header control and the profile card are one chunk (notifications-ui.tsx), so the first load holds one name for them.
+const NotificationScreens = lazy(() => import("../../notifications/notifications-ui"));
 // Only a phone opens it, so it is fetched on the first press of More and does not add to the first load (F-010's
 // budget). Whether it is open is held here, so a press before it has arrived is not lost.
 const MorePanel = lazy(async () => ({ default: (await import("./MorePanel")).MorePanel }));
@@ -121,57 +124,55 @@ const MorePanel = lazy(async () => ({ default: (await import("./MorePanel")).Mor
  * would fetch it only at that first press and show nothing until it arrived.
  */
 function useCommandPalette() {
-  const [palette, setPalette] = useState<typeof import("./CommandPalette")>();
+  return useFetchedModule(() => import("./CommandPalette"))?.CommandPalette;
+}
+
+/** Fetches a module just after the shell is shown and draws again when it has arrived; undefined until then. */
+function useFetchedModule<Module>(load: () => Promise<Module>): Module | undefined {
+  const [module, setModule] = useState<Module>();
   useEffect(() => {
-    void import("./CommandPalette").then(setPalette);
+    void load().then(setModule);
+    // `load` is a fixed import() call, so the fetch is made once.
   }, []);
-  return palette?.CommandPalette;
+  return module;
+}
+
+/**
+ * Every feature's registration, in the order the shell has always made them. One list and one pair of hooks, so a feature adds a line
+ * here and not two hook calls to the app's first load (F-010's budget; F-045 pr feedback 3). Each call returns the call that removes it.
+ */
+const FEATURE_REGISTRATIONS: ReadonlyArray<() => () => void> = [
+  registerRegisterPages, // F-014 (CR-F014-03): the register's pages
+  registerInteractionPages, // F-016 (CR-F016-04): the Interactions page and its quick create entry
+  registerRiskPages, // F-023 (CR-F023-04): the risk pages
+  registerIssuePages, // F-022 (CR-F022-06): the issue pages and "Issue" in the quick create
+  registerLibraryPages, // F-022 (CR-F022-06): the message library's pages
+  registerRelationshipPages, // F-025 (CR-F025-03, CR-F025-05): the Priority map pages and the relationship parts of a person's and an organisation's page
+  registerCapturePages, // F-018 (CR-F018-05): the capture inbox's page
+  registerCommitmentPages, // F-021 (CR-F021-04): the commitment pages, "Add commitment" and "New commitment"
+  registerDocumentPages, // F-024 (CR-F024-04): the Documents tab of five record pages
+  registerAccountabilityPages, // F-026 (FR-011): the accountability page
+  registerBriefingPages, // F-030 (CR-F030-05): the Briefings page and the pack pages under it
+  registerDashboardsPage, // F-027 (CR-F027-04): the Dashboards page
+  registerMigrationPages, // F-033 (CR-F033-04 part A): the Migration review and Knowledge sessions pages
+  registerAdminPages, // F-034 (CR-07): the admin area and the access-report page
+  registerDataQualityPages, // F-031 (CR-F031-08): the Data quality page
+];
+
+function registerFeatureScreens(): () => void {
+  const removers = FEATURE_REGISTRATIONS.map((register) => register());
+  return () => removers.forEach((remove) => remove());
 }
 
 export function Shell({ settings, session, onSignOut, status, askBff }: ShellProps) {
-  // F-014 (CR-F014-03): the register's pages, registered before the first route decision so a record address is
-  // never decided before its owner is known; the effect registers again after a remount and removes them on unmount.
-  useState(registerRegisterPages);
-  useEffect(() => registerRegisterPages(), []);
-  // F-016 (CR-F016-04): the Interactions item's page and its quick create entry, registered the same way.
-  useState(registerInteractionPages);
-  useEffect(() => registerInteractionPages(), []);
-  // F-023 (CR-F023-04): the risk pages, registered the same way.
-  useState(registerRiskPages);
-  useEffect(() => registerRiskPages(), []);
-  // F-022 (CR-F022-06): the issue pages and "Issue" in the quick create, registered the same way.
-  useState(registerIssuePages);
-  useEffect(() => registerIssuePages(), []);
-  // F-022 (CR-F022-06): the message library's pages, registered the same way.
-  useState(registerLibraryPages);
-  useEffect(() => registerLibraryPages(), []);
-  // F-025 (CR-F025-03, CR-F025-05): the Priority map pages and the relationship parts of a person's and an organisation's page.
-  useState(registerRelationshipPages);
-  useEffect(() => registerRelationshipPages(), []);
-  // F-018 (CR-F018-05): the capture inbox's page, registered the same way.
-  useState(registerCapturePages);
-  useEffect(() => registerCapturePages(), []);
-  // F-021 (CR-F021-04): the commitment pages, "Add commitment" and "New commitment", registered the same way.
-  useState(registerCommitmentPages);
-  useEffect(() => registerCommitmentPages(), []);
-  // F-024 (CR-F024-04): the Documents tab of five record pages, registered the same way.
-  useState(registerDocumentPages);
-  useEffect(() => registerDocumentPages(), []);
-  // F-026 (FR-011): the accountability page, registered the same way.
-  useState(registerAccountabilityPages);
-  useEffect(() => registerAccountabilityPages(), []);
-  // F-027 (CR-F027-04): the Dashboards page, registered the same way.
-  useState(registerDashboardsPage);
-  useEffect(() => registerDashboardsPage(), []);
-  // F-033 (CR-F033-04 part A): the Migration review and Knowledge sessions pages, registered the same way.
-  useState(registerMigrationPages);
-  useEffect(() => registerMigrationPages(), []);
-  // F-034 (CR-07): the admin area and the access-report page, registered the same way.
-  useState(registerAdminPages);
-  useEffect(() => registerAdminPages(), []);
-  // F-031 (CR-F031-08): the Data quality page, registered the same way.
-  useState(registerDataQualityPages);
-  useEffect(() => registerDataQualityPages(), []);
+  // The features' pages, registered before the first route decision so a record address is never decided before its owner is
+  // known; the effect registers again after a remount and removes them on unmount (F-014 CR-F014-03).
+  useState(registerFeatureScreens);
+  useEffect(() => registerFeatureScreens(), []);
+  // F-045: the Policy watch page registers itself when this file arrives, just after the shell is shown, as the command palette is fetched,
+  // so it adds nothing to the first load (F-010's budget; pr feedback 3). The state change draws the page again once it is registered,
+  // so a direct address still opens it.
+  useFetchedModule(() => import("../../policy-watch/register-policy-watch"));
   const notice = usePrivacyNotice();
   // Read once, when the shell opens: a later page move drops the query but keeps the values (teams-host.ts).
   const [teams] = useState(() => readTeamsHost(window.location.search));
@@ -216,8 +217,10 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   // F-050 FR-045: the style guide, in simulated and sandbox mode only; elsewhere its address stays not found.
   const styleGuide = decision.kind === "not_found" ? styleGuideRouteOf(path, settings.environmentMode) : undefined;
   const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
-  // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here for capture users.
-  const profile = captureProfilePage(path, useCaptureSignIn());
+  // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here.
+  // F-032: every signed-in user has the notification choices on "Your profile", not capture users alone, so it is answered for
+  // all of them; the page itself leaves out capture's cards for a user who does not use capture (ProfilePage.tsx).
+  const profile = captureProfilePage(path, useNotificationsSignIn());
   // F-024 (FR-017): a document's page is not a menu item either; its address is answered here.
   const documentView = decision.kind === "not_found" ? documentPage(path) : undefined;
   // F-031 (CR-F031-08): the weekly digest page is not a menu item either; the notice and the profile card link to it.
@@ -291,6 +294,8 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
       {paletteWanted && CommandPalette && <CommandPalette allowedKeys={session.allowedItemKeys} openAtStart />}
       {/* F-018: the session tick and the inbox count, for capture users only. */}
       <CaptureShellParts />
+      {/* F-032: the notifications control in the header, for every signed-in user. It loads when the shell does, in its own chunk. */}
+      <Suspense fallback={null}><NotificationScreens part="control" /></Suspense>
     </div>
   );
 }

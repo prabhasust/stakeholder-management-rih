@@ -86,8 +86,9 @@ describe("T-MCK-01 the feeds mock's log (FR-022)", () => {
     await harness.call(run, "PUT", "/directory/feed-mode", tester, { body: { mode: "person_not_in_hub" } });
     const view = (await harness.call(run, "GET", "/status", tester)).body as StatusView;
     expect(view).toMatchObject({ feedMode: "person_not_in_hub", faultMode: "none" });
-    expect(view.counts.policyItems).toBe(2);
-    expect(view.counts.consultations).toBe(2);
+    // F-045 (T035) adds two seeded policy items (720003, 720004) and one seeded consultation (730004).
+    expect(view.counts.policyItems).toBe(4);
+    expect(view.counts.consultations).toBe(3);
     expect(view.counts.directoryChanges).toBeGreaterThan(40);
     expect(view.requests).toHaveLength(1);
 
@@ -138,7 +139,8 @@ describe("T-MCK-01 the portal mock's log (FR-022, DEC-F037-16)", () => {
   it("shows counts and the fault mode on /status", async () => {
     const run = harness.newRun("portal");
     const view = (await harness.call(run, "GET", "/status", run.token(TEST_PERSONA_ID))).body as StatusView;
-    expect(view).toMatchObject({ counts: { submissions: 2 }, faultMode: "none" });
+    // F-045 (T035) adds the seeded submission 740004 to the two before it.
+    expect(view).toMatchObject({ counts: { submissions: 3 }, faultMode: "none" });
   });
 });
 

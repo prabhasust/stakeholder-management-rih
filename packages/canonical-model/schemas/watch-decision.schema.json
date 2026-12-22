@@ -1,0 +1,19 @@
+{
+  "$id": "srih:canonical/watch-decision",
+  "title": "Watch decision (the outcome of one link suggestion; one row per watch item and target; never changed; F-045 data-model 1.4)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_watchdecision",
+  "x-scope-rule": "pair-stricter:srih_watchitem,target",
+  "x-includes": ["common"],
+  "x-required-on-create": ["watchItem", "targetKind", "target", "outcome"],
+  "properties": {
+    "watchItem": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "targetKind": { "type": "string", "enum": ["person", "issue"], "x-data-class": "general" },
+    "target": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "outcome": { "type": "string", "enum": ["accepted", "rejected"], "x-data-class": "general" },
+    "decidedBy": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "decidedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "link": { "type": "string", "format": "uuid", "x-data-class": "general" }
+  }
+}

@@ -13,7 +13,10 @@ export type FailureCategory =
   // F-006 added these two to the shared connector categories; kept here so the two lists stay the same.
   | "not_allowed" | "log_unavailable"
   // F-022 added `refused` (a business rule said no, a 409 with a reason); kept here so the two lists stay the same.
-  | "refused";
+  | "refused"
+  // F-032 added `outcome_unknown` (a send timed out after it may have reached its target, so it is held aside and
+  // never sent again by itself); kept here so the two lists stay the same.
+  | "outcome_unknown";
 
 export type TriggerRule = "simulation" | "client";
 export type CallerKind = "scenario-engine" | "test-runner" | "hub-administrator" | "hub-user" | "ust-support" | "unauthenticated";
@@ -64,12 +67,30 @@ export type ItemOutcome =
   /** The circuit of a connector is open: the item waits and nothing is dropped. */
   | { status: "waiting"; retries: number; omittedFieldNames: string[]; refusedRecipientCount: number };
 
+/** A credential the scenario engine gave a connector's own identity on one mock run; valid on that run only (F-037 ADR-F037-05). */
+export interface RunGrant {
+  systemId: string;
+  runId: string;
+  credential: string;
+}
+
+/**
+ * What a simulated `tick` hands a run (F-045 CR-F045-08): the step's simulated time and the engine run's grants. A grant is a
+ * credential: a job uses it to read, and writes it to no log, alert, result or stored row.
+ */
+export interface RunTriggerDetails {
+  simulatedTime?: string;
+  grants?: readonly RunGrant[];
+}
+
 export interface JobRunContext {
   /** One request identifier for the whole run, sent on every connector call (FR-004, BE-19). */
   requestIdentifier: string;
   /** The run's own id, for a job that raises a support alert itself (F-041, CR-F041-04). */
   runId: string;
   triggeringEventTime?: string;
+  /** Set only when a tick started the run; a scheduled or manual run has none. */
+  trigger?: RunTriggerDetails;
 }
 
 export interface Job {

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/teams-answer-key",
+  "title": "Teams answer-key entries (F-032 FR-039, SYN-KEY-06)",
+  "description": "One entry per Teams seed item, built by data/synthetic/teams-answer-key.ts into data/synthetic/answer-key/. Tests take their expected results from these entries (constitution P10) and count the cases they ran. Never loaded into the hub or any mock (SYN-KEY-04).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["packVersion", "entries"],
+  "properties": {
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "entries": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/entry" } }
+  },
+  "$defs": {
+    "userId": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "expected": { "type": "string", "minLength": 1, "maxLength": 300, "description": "What the test observes, for example 'one message to the recipient, kind words only' or 'not_allowed, mock receives nothing'" },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["itemId", "backend", "connectorTests"],
+      "properties": {
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "backend": { "const": "SYS-003" },
+        "recipient": { "anyOf": [ { "$ref": "#/$defs/userId" }, { "type": "null" } ], "description": "Absent only for the base's plant record (PLANT-ACCESS-007), whose seed form names no recipient; every notification and fixture names one, or null for the malformed fixture." },
+        "connectorTests": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["testId", "expected"],
+            "properties": {
+              "testId": { "type": "string", "pattern": "^T-(CON|MCK|KEY|MODE)-[0-9]{2}$" },
+              "expected": { "$ref": "#/$defs/expected" }
+            }
+          }
+        },
+        "plant": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mayView", "mayNotView", "expected"],
+          "properties": {
+            "mayView": { "$ref": "#/$defs/userId" },
+            "mayNotView": { "$ref": "#/$defs/userId" },
+            "expected": { "$ref": "#/$defs/expected" }
+          }
+        },
+        "fault": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["fault", "expectedError"],
+          "properties": {
+            "fault": { "enum": ["duplicate", "malformed"] },
+            "expectedError": { "enum": ["duplicate", "bad_data"] }
+          }
+        }
+      }
+    }
+  }
+}

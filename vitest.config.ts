@@ -8,6 +8,9 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, "tests/e2e/**", ".sdd/**"],
     // Component tests (`*.test.tsx`) opt in to jsdom with a `@vitest-environment jsdom` comment.
     environment: "node",
+    // A whole synthetic pack build takes 10 to 20 seconds, and the full run is loaded; the 5-second default failed
+    // pack tests on time alone. Assertions are unchanged.
+    testTimeout: 120_000,
     // Makes the local TLS certificate once, so parallel workers do not race to write it.
     globalSetup: ["tests/helpers/global-setup.ts"],
     include: ["**/*.test.ts", "**/*.test.tsx"],

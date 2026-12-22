@@ -84,9 +84,10 @@ describe("PF-03 the policy read (FR-020)", () => {
     const run = harness.newRun("feeds");
     const reply = await harness.call(run, "GET", policyQuery(-250), run.token(FEEDS_SERVICE_PERSONA_ID));
     expect(reply.status).toBe(200);
-    expect(idsOf(reply.body)).toEqual(["PACK-ITEM-730001", "PACK-ITEM-730002", "PACK-ITEM-720001", "PACK-ITEM-720002"]);
+    // F-045 (T035) adds the consultation 730004 (published at -30) and the policy items 720003 (-10) and 720004 (-6), in date order.
+    expect(idsOf(reply.body)).toEqual(["PACK-ITEM-730001", "PACK-ITEM-730002", "PACK-ITEM-720001", "PACK-ITEM-730004", "PACK-ITEM-720002", "PACK-ITEM-720003", "PACK-ITEM-720004"]);
     const kinds = (reply.body as { items: Array<{ itemKind: string }> }).items.map((item) => item.itemKind);
-    expect(kinds).toEqual(["consultation", "consultation", "policy_item", "policy_item"]);
+    expect(kinds).toEqual(["consultation", "consultation", "policy_item", "consultation", "policy_item", "policy_item", "policy_item"]);
   });
 
   it("holds back an item the scenario engine has not played yet", async () => {
@@ -102,7 +103,8 @@ describe("PF-04 the consultations read (FR-020)", () => {
 
   it("lists a consultation open now and not one that has closed", async () => {
     const run = harness.newRun("feeds");
-    expect(idsOf((await open(run)).body)).toEqual(["PACK-ITEM-730001"]);
+    // F-045 (T035): 730004 opens 30 days before T and closes 7 days after it, so it is open at T with 730001.
+    expect(idsOf((await open(run)).body)).toEqual(["PACK-ITEM-730001", "PACK-ITEM-730004"]);
   });
 
   it("opens at `opensAt` and closes at `closesAt`", async () => {

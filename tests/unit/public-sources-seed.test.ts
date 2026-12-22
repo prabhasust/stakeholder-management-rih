@@ -121,7 +121,8 @@ describe("T-SEED-07 the seed minimums and offsets (FR-024, US4-12)", () => {
 
   it("fr_024 a portal seed with one submission fails the check", () => {
     const portal = portalSeed();
-    const oneSubmission = { ...portal, records: portal.records.filter((record) => record.itemId !== "PACK-ITEM-740002") };
+    // F-045 (T035) adds submission 740004, so 740002 and 740004 both go to leave the one submission, 740001.
+    const oneSubmission = { ...portal, records: portal.records.filter((record) => record.itemId !== "PACK-ITEM-740002" && record.itemId !== "PACK-ITEM-740004") };
 
     // The full seed must pass, or the shortfall below would prove nothing.
     expect(seedShortfalls(feedsSeed(), portal)).toEqual([]);

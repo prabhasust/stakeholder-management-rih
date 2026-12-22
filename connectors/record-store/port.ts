@@ -8,6 +8,11 @@ import type { ChangeHistoryEntry } from "./mapping";
 import { AUDIT_MARK } from "./audit-call-mark";
 
 export type { AuditedChangeHistoryEntry, ChangedValue, ChangeHistoryEntry } from "./mapping";
+// F-045 CR-F045-02: the policy watch read's call context and its three-operation port.
+export {
+  createPolicyWatchCallContext, isPolicyWatchCallContext, POLICY_WATCH_OPERATIONS, type PolicyWatchCallContext, type PolicyWatchStorePort,
+  type StoredReadPosition, type StoredWatchItemKey, type WatchItemWrite,
+} from "./policy-watch-store";
 
 /** Who is calling and with what, for every operation. */
 export interface CallContext {
@@ -138,6 +143,11 @@ export interface NewAiSuggestionRow {
   user: string;
   /** F-015 (DEC-F015-COORD-02): set only on a role suggestion, whose target is `interaction:<id>` and whose field is `roles`. */
   suggestedPerson?: string;
+  /**
+   * F-030 (CR-F030-04, ADR-F030-04): set at create only on a briefing row (`person:`, `organisation:` or `issue:` target, field
+   * `briefing-pack.body`), which is written once and never updated. Left out, the row has no outcome yet.
+   */
+  action?: "accepted" | "edited" | "rejected";
 }
 
 /**
@@ -161,6 +171,80 @@ export interface AiLogWriterPort {
   setAiSuggestionOutcomes(context: AiLogWriterCallContext, outcomes: AiSuggestionOutcome[]): Promise<ConnectorResult<{ written: number }>>;
 }
 
+// ----- F-032 CR-F032-01 / RS-47 to RS-49, RS-51: the notification job's context -----
+
+const NOTIFICATION_JOB_MARK: unique symbol = Symbol("record-store-notification-job-call");
+
+/**
+ * The background service's notification job calling. It reads the rows it works on (only the columns RS-48 lists), claims a
+ * row with the row's version (RS-49), raises commitment reminders (RS-47) and reads Teams choices (RS-51). A private mark
+ * keeps a user's context, and any other service's, from being passed where this is asked for.
+ */
+export interface NotificationJobCallContext {
+  readonly [NOTIFICATION_JOB_MARK]: true;
+  identity: ConnectorIdentity & { kind: "service" };
+  /** The job identity's own token (a run-bound mock token in simulated mode). Never logged. */
+  notificationJobToken: string;
+  requestContext: RequestContext;
+}
+
+export function createNotificationJobCallContext(reference: string, notificationJobToken: string, requestContext: RequestContext): NotificationJobCallContext {
+  return { [NOTIFICATION_JOB_MARK]: true, identity: { kind: "service", reference }, notificationJobToken, requestContext };
+}
+
+/** Whether a context was made by createNotificationJobCallContext (a cast is not). */
+export function isNotificationJobCallContext(context: unknown): context is NotificationJobCallContext {
+  return typeof context === "object" && context !== null && (context as NotificationJobCallContext)[NOTIFICATION_JOB_MARK] === true
+    && (context as NotificationJobCallContext).identity?.kind === "service";
+}
+
+/** One row of work for the job: references and the delivery state only (RS-48's columns), with the version a claim must send. */
+export interface NotificationWorkRow {
+  id: string;
+  version: string;
+  eventKey: string;
+  kind: string;
+  recordTable: string;
+  record: string;
+  recipient: string;
+  raisedOn: string;
+  teamsAllowed: "yes" | "no";
+  teamsState: "pending" | "sending" | "held-aside" | "outcome-unknown";
+  scope: string;
+  sensitivity: string;
+}
+
+/** What a claim may write: the new state and, with it, the reason or the delivery time. Nothing else (RS-49). */
+export interface NotificationClaim {
+  teamsState: "sending" | "sent" | "not-sent" | "held-aside" | "outcome-unknown" | "discarded";
+  notSentReason?: "muted" | "teams-not-allowed" | "not-a-hub-user" | "stale";
+  teamsSentOn?: string;
+}
+
+/** The reminder the job raises (RS-47): references only, no raising user. The store works `teamsAllowed` and the scope out. */
+export interface NewReminderNotification {
+  id: string;
+  eventKey: string;
+  record: string;
+  recipient: string;
+  raisedOn: string;
+}
+
+/** One user's Teams choice, as the job reads it (RS-51). */
+export interface TeamsChoiceRow { user: string; kind: string; teams: boolean }
+
+/** The notification job's operations of CON-08. */
+export interface NotificationJobPort {
+  /** Every row in `pending`, `sending`, `held-aside` or `outcome-unknown`, all pages. */
+  readNotificationWork(context: NotificationJobCallContext): Promise<ConnectorResult<NotificationWorkRow[]>>;
+  /** One conditional claim with the row's version. A stale version is `conflict`; an unlisted move is `conflict`. */
+  claimNotification(context: NotificationJobCallContext, id: string, version: string, claim: NotificationClaim): Promise<ConnectorResult<{ version: string }>>;
+  /** Creates one reminder row under its once-only id. A second create of the same id is `conflict`. */
+  createReminderNotification(context: NotificationJobCallContext, row: NewReminderNotification): Promise<ConnectorResult<{ version: string }>>;
+  /** The Teams choices of the recipients of rows the job is working on. */
+  readTeamsChoices(context: NotificationJobCallContext): Promise<ConnectorResult<TeamsChoiceRow[]>>;
+}
+
 /** What step 1 of the reminder read gives for one commitment: facts only, never a title, description, note, link or history. */
 export interface ReminderFacts {
   id: string;
@@ -181,6 +265,8 @@ export interface ReminderCheckPort {
   readReminderFacts(context: ReminderCheckCallContext): Promise<ConnectorResult<ReminderFacts[]>>;
   /** The hub user ids of the commitment's informed people. */
   readReminderInformed(context: ReminderCheckCallContext, commitmentId: string): Promise<ConnectorResult<string[]>>;
+  /** F-032 (CR-F032-03, FS-COM-02): the hub user ids of the commitment's consulted people, read the same way and nothing more about them. */
+  readReminderConsulted(context: ReminderCheckCallContext, commitmentId: string): Promise<ConnectorResult<string[]>>;
   /** The text of the setting `commitment.reminders`, or nothing when there is no row. */
   readReminderSetting(context: ReminderCheckCallContext): Promise<ConnectorResult<string | undefined>>;
   /** The titles of general commitments, by commitment id. A commitment above general is refused, not left out. */
@@ -448,11 +534,28 @@ export interface OpenVersionState {
   canDiscardUnseen: boolean;
 }
 
+/**
+ * F-032 (CR-F032-04, ADR-F032-04): one notification the store writes in the same step as a submit, approve or return. It holds references
+ * only: the ids, the event key and the kind, never a title, a name or a comment (D12). The store works out `teamsAllowed` itself (RS-47).
+ */
+export interface PositionNotificationRow {
+  id: string;
+  eventKey: string;
+  kind: "position-submitted" | "position-approved" | "position-returned";
+  recipient: string;
+  /** The causing user, who is also the signed-in caller (RS-47). */
+  raisedBy: string;
+  /** An ISO date-time. */
+  raisedOn: string;
+}
+
 /** One lifecycle change `changePositionState` can make, with the inputs it needs (record-store-f022.openapi.yaml x-srih-inputs-by-change). */
 export type PositionStateRequest =
-  | { change: "submit" | "discard"; versionId: string }
-  | { change: "approve"; versionId: string; submissionNumber: number }
-  | { change: "return" | "return-to-draft"; versionId: string; comment: string }
+  | { change: "submit"; versionId: string; notifications?: PositionNotificationRow[] }
+  | { change: "discard"; versionId: string }
+  | { change: "approve"; versionId: string; submissionNumber: number; notifications?: PositionNotificationRow[] }
+  | { change: "return"; versionId: string; comment: string; notifications?: PositionNotificationRow[] }
+  | { change: "return-to-draft"; versionId: string; comment: string }
   | { change: "retire" }
   | { change: "name-approver"; approver: string };
 
