@@ -15,7 +15,8 @@ import { hiddenInteractionTargets } from "../support/hidden-interaction-targets"
 import type { SyncRunResult } from "../../services/bff/src/directory-access/internal-people-sync";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
-import type { PortPlan, StartedTeamsMock, SystemContext } from "../../scripts/local-system/system-definition";
+import type { PortPlan, SystemContext } from "../../scripts/local-system/system-definition";
+import type { StartedTeamsMock } from "../../scripts/simulated-notification-send";
 import type { SaasHarnessOptions } from "../../scripts/simulated-saas-services";
 import type { DynamicsHarnessOptions, PortalHarnessOptions, PowerAppsHarnessOptions } from "../../scripts/simulated-power-platform-services";
 import type { PortalReadRunResult } from "../../services/background/src/jobs/portal-submission-read";

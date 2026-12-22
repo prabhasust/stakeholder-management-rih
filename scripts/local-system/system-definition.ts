@@ -35,7 +35,7 @@ import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/do
 import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
 import { createOutlookMailMock, DEFAULT_OUTLOOK_MAIL_MOCK_PORT } from "../../mocks/outlook-mail/server";
 import { createExcelWorkbooksMock, DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT } from "../../mocks/excel-workbooks/server";
-import { createTeamsMock, DEFAULT_TEAMS_MOCK_PORT, type TeamsMock } from "../../mocks/teams/server";
+import { createTeamsMock, DEFAULT_TEAMS_MOCK_PORT } from "../../mocks/teams/server";
 import { createOnenoteNotesMock, DEFAULT_ONENOTE_NOTES_MOCK_PORT } from "../../mocks/onenote-notes/server";
 import { startProxy } from "../../mocks/direct-call-proxy/proxy-server";
 import { createFlowsMock, type FlowsMock } from "../../mocks/flows/server";
@@ -65,7 +65,7 @@ import { createLocalHubClock } from "../local-hub-clock";
 import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
-import { createSimulatedNotificationSend } from "../simulated-notification-send";
+import { createSimulatedNotificationSend, type StartedTeamsMock } from "../simulated-notification-send";
 import { createSimulatedPolicyWatch, createSimulatedReceiptPortal } from "../simulated-policy-watch";
 import { createSimulatedReminderReads } from "../simulated-reminder-reads";
 import { createSimulatedAccessServices, type StartedLabelsRun, type StartedNotesWorkbooksMocks, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
@@ -141,16 +141,6 @@ export interface PortPlan {
   flows: number;
   background: number;
   web: number;
-}
-
-/** What the start knows about the Teams mock it started (F-032 T043). The token is a run-bound mock token, never a real one. */
-export interface StartedTeamsMock {
-  mock: TeamsMock;
-  runId: string;
-  token: string;
-  /** The Graph base address, ending in `/v1.0`. */
-  baseUrl: string;
-  certificatePem: string;
 }
 
 /** What the parts of one start share. Each part fills in what later parts need. */

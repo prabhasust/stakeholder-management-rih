@@ -11,7 +11,7 @@ import { SensitivityBadge, type SensitivityLevel } from "../components/Sensitivi
 import { CompactTrustLine } from "../components/ShortFacts";
 import { formatDate } from "../format/date-time";
 import { displayOfKind } from "../timeline/entry-kind-display";
-import type { FeedItem } from "./FeedCard";
+import type { FeedItem } from "./feed-item";
 import { RelativeTime } from "./RelativeTime";
 import "./feed.css";
 
