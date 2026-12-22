@@ -6,7 +6,7 @@
 // create rules), before the change is made: one row that fails refuses the whole call and nothing is written, so there is never an
 // event without its rows or the reverse. The rows are written inside the commit, after the change, in the same all-or-nothing step.
 import { NOTIFICATIONS, judgeNotificationCreate } from "./notification-rules";
-import type { Change } from "./position-action-call";
+import type { Change } from "./position-changes";
 import { badRequestReply, type Reply } from "./reply";
 import { prepareCreate } from "./record-rules";
 import type { OperationContext } from "./operation-context";

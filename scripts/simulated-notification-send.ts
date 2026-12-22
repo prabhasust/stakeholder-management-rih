@@ -11,13 +11,23 @@ import { TEAMS_LIST_LINK } from "../data/synthetic/teams-items";
 import { seededUsers } from "../data/synthetic/seeded-users";
 import { createDataverseNotificationRows, createDataverseReminderCheck } from "../services/background/src/adapters/dataverse-notification-rows";
 import { createTeamsSender } from "../services/background/src/adapters/teams-sender";
+import type { TeamsMock } from "../mocks/teams/server";
 import type { NotificationSendDependencies } from "../services/background/src/jobs/notification-send";
-import type { StartedTeamsMock } from "./local-system/system-definition";
 import type { StartedRecordsMock } from "./simulated-access-services";
 
 /** What the job's identity is called in logs: the reference of its call context, never a token. */
 const NOTIFICATION_JOB_REFERENCE = "records-notification-job";
 const REMINDER_CHECK_REFERENCE = "records-reminder-check";
+
+/** What the start knows about the Teams mock it started (F-032 T043). The token is a run-bound mock token, never a real one. */
+export interface StartedTeamsMock {
+  mock: TeamsMock;
+  runId: string;
+  token: string;
+  /** The Graph base address, ending in `/v1.0`. */
+  baseUrl: string;
+  certificatePem: string;
+}
 
 export interface SimulatedNotificationSendOptions {
   records: StartedRecordsMock;

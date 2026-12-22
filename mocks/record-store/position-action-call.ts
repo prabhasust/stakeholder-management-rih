@@ -9,12 +9,14 @@ import { logicalNameOfEntitySet } from "./columns";
 import { hubUserOf } from "./draft-rule";
 import { etagOf, headerText, type OperationContext } from "./operation-context";
 import { ownerOf } from "./position-audience";
+import { CHANGES, type Change } from "./position-changes";
 import { readNotifications } from "./position-notifications";
 import { checkAccessLogCreate } from "./record-rules";
 import { badRequestReply, conflictReply, ERROR_CODES, errorReply, forbiddenReply, type Reply } from "./reply";
 import { holdsApproverRole, mayUpdatePosition, rolesOfGroups } from "./role-rights-copy";
 import { ACCESS_LOG_ENTITY_SET, accessOf, type ColumnValues, type StoredRow } from "./store";
 
+export type { Change };
 export const POSITION_ACTIONS = ["srih_PositionOpenVersionState", "srih_DiscardOpenDraft", "srih_ChangePositionState"] as const;
 export type PositionActionName = (typeof POSITION_ACTIONS)[number];
 
@@ -33,8 +35,6 @@ const STORE_SET_DETAIL_KEY = "positionEvent";
 
 const COMMON_PROPERTIES = ["LogRequestId", "LogDetail"];
 const CHANGE_PROPERTIES = [...COMMON_PROPERTIES, "Change", "VersionId", "SubmissionNumber", "Comment", "Approver", "Notifications"];
-const CHANGES = ["submit", "approve", "return", "return-to-draft", "discard", "retire", "name-approver"] as const;
-export type Change = (typeof CHANGES)[number];
 /** The inputs each Change takes, and no others (x-srih-inputs-by-change of the overlay). */
 const INPUTS_BY_CHANGE: Record<Change, readonly string[]> = {
   submit: ["VersionId"], approve: ["VersionId", "SubmissionNumber"], return: ["VersionId", "Comment"],
