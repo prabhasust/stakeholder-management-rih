@@ -7,6 +7,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
+import { isBriefingRow } from "../../data/synthetic/briefing-items";
+import { rowIdOf } from "../../data/synthetic/hub-records";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { f031RowIds, withoutF031Rows } from "../support/f031-earlier-keys";
 import { F042_OWN_G_ROW_ID } from "../support/f042-added-rows";
@@ -60,6 +62,23 @@ const REGENERATED_KEYS = new Set([
   "migration-answer-key.json", "activity-answer-key.json",
 ]);
 
+/** F-030 (one-click briefing pack, pack 2.35.0): the seed file F-030 changes on top of the base, besides the version. Set aside by name. */
+const F030_SEEDS = new Set(["sys-021.json"]);
+
+/** F-030: the answer keys that do not exist at the base commit because F-030 adds them. Named, so a git error is never swallowed. */
+const F030_KEYS = new Set(["briefing-answer-key.json"]);
+
+/** F-030: the earlier key F-030's two small-case risks (rows 30001 and 30002) change. Ruling B below still compares it with the base key. */
+const F030_REGENERATED_KEYS = new Set(["risk-answer-key.json"]);
+
+/** F-030: the row ids of its briefing rows in the records seed, set aside with F-031's before an earlier key is compared (ruling B). */
+function f030RowIds(): Set<string> {
+  return new Set(recordsSeed().records.filter(isBriefingRow).flatMap((record) => {
+    const id = rowIdOf(record.mockSeedForm);
+    return id === undefined ? [] : [String(id)];
+  }));
+}
+
 const atBase = (path: string): string => execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 });
 const withoutVersion = (value: unknown): string => canonicalJson(JSON.parse(JSON.stringify(value).replace(/"packVersion":"[\d.]+"/g, '"packVersion":""')));
 const shown = (rows: readonly unknown[]) => rows.slice(0, 3).map((row) => JSON.stringify(row).slice(0, 200));
@@ -95,7 +114,7 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
   });
 
   it("fr_025 every other seed file is what the base's pack 2.31.0 held, apart from its version", () => {
-    const files = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json") && name !== "sys-006.json" && name !== "sys-001.json" && !REGENERATED_SEEDS.has(name) && !F042_REGENERATED_SEEDS.has(name) && !F039_SEEDS.has(name));
+    const files = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json") && name !== "sys-006.json" && name !== "sys-001.json" && !REGENERATED_SEEDS.has(name) && !F042_REGENERATED_SEEDS.has(name) && !F039_SEEDS.has(name) && !F030_SEEDS.has(name));
     expect(files.length).toBeGreaterThan(5);
     const different = files.filter((name) => withoutVersion(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8"))) !== withoutVersion(JSON.parse(atBase(`data/synthetic/seeds/${name}`))));
     expect(different).toEqual([]);
@@ -103,9 +122,9 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
 
   it("fr_026 an earlier answer key that is not regenerated from the final seeds is what the base's pack 2.31.0 held, apart from its version", () => {
     const dir = "data/synthetic/answer-key";
-    const files = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name));
+    const files = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name) && !F030_KEYS.has(name));
     expect(files.length).toBeGreaterThan(10);
-    const different = files.filter((name) => !REGENERATED_KEYS.has(name) && !F042_NEW_KEYS.has(name) && !F039_KEYS.has(name))
+    const different = files.filter((name) => !REGENERATED_KEYS.has(name) && !F042_NEW_KEYS.has(name) && !F039_KEYS.has(name) && !F030_REGENERATED_KEYS.has(name))
       .filter((name) => withoutVersion(JSON.parse(readFileSync(`${dir}/${name}`, "utf8"))) !== withoutVersion(JSON.parse(atBase(`${dir}/${name}`))));
     expect(different).toEqual([]);
   });
@@ -123,11 +142,11 @@ describe("TS-40 earlier pack items are byte-identical, apart from what the step 
   it("fr_026 DEC-F031-PACK-01 ruling B: against the base key, the only differences are F-031's PACK-DQ ids added and the counts that follow", () => {
     const f031Ids = f031RowIds();
     expect(f031Ids.size, "F-031's rows are in the records seed").toBeGreaterThan(200);
-    // F-042's own row (the own-G commitment) is set aside the same way, so the only allowed differences stay counts that grew and
-    // lists that gained entries.
-    const ids = new Set([...f031Ids, F042_OWN_G_ROW_ID]);
+    // F-042's own row (the own-G commitment) and F-030's briefing rows are set aside the same way, so the only allowed differences
+    // stay counts that grew and lists that gained entries.
+    const ids = new Set([...f031Ids, F042_OWN_G_ROW_ID, ...f030RowIds()]);
     const dir = "data/synthetic/answer-key";
-    const names = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name) && !F042_NEW_KEYS.has(name) && !F039_KEYS.has(name));
+    const names = readdirSync(dir).filter((name) => name.endsWith(".json") && !/^data-quality-|^writing-audit/.test(name) && !F042_NEW_KEYS.has(name) && !F039_KEYS.has(name) && !F030_KEYS.has(name));
     const problems: string[] = [];
     let grewBy = 0;
     for (const name of names) {

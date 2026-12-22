@@ -11,6 +11,7 @@ import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { activityId, followId, mentionRowId, notedMarkId } from "../../services/bff/src/activity/activity-ids";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
+import { riskKeyWithF030Risks } from "../support/f030-risk-key";
 import { withoutF031Rows } from "../support/f031-earlier-keys";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
@@ -180,8 +181,9 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     expect(canonicalJson(createActivityItems())).toBe(canonicalJson(first));
     // F-035 took 2.27.0; F-034, merged after it, took 2.29.0, and F-015, merged after F-034, took 2.30.0 (pack-version.ts).
     // F-022, merged after F-015, took 2.31.0; F-031 then took the next minor, 2.32.0.
-    // F-042, merged after F-031, took 2.33.0, and F-039, merged after F-042, renumbered to 2.34.0 at merge-step.
-    expect(PACK_VERSION).toBe("2.34.0");
+    // F-042, merged after F-031, took 2.33.0; F-039, merged after F-042, renumbered to 2.34.0 at merge-step; and F-030, merged
+    // after F-039, renumbered to 2.35.0 at merge-step.
+    expect(PACK_VERSION).toBe("2.35.0");
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
     for (const item of first) expect(canonicalJson(seeded.get(item.itemId)?.mockSeedForm), item.itemId).toBe(canonicalJson(item.mockSeedForm));
@@ -209,20 +211,30 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
 
   it("fr_032 the earlier features' answer keys are unchanged but for the pack version and the hashes of the seed files", () => {
     // Drops the fields a version bump or a new seed row must change; everything else has to be equal.
+    // F-030's rows have numbers from 30001 (the last group of their ids, in any record kind's guid). The register and interaction keys list
+    // every visible organisation, commitment and so on, so those ids are dropped from the lists too.
+    const isBriefingId = (inner: unknown) => typeof inner === "string" && /^[0-9a-f]{8}-0000-4000-8000-0000000[3]\d{4}$/.test(inner);
     // F-022 (pack 2.31.0, T086) adds its own issues (rows 60001 and up), which the register key lists where they link to a
     // person or organisation. They are dropped from both sides, so every earlier entry still has to be equal.
     const isF022Row = (inner: unknown): boolean => F022_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
     const plain = (value: unknown): unknown => withoutF022InteractionEffects(JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
       // F-042 (T008) adds one hub-only commitment, PACK-REF-90001, which the interaction key lists in `commitmentOrder`.
-      // It is dropped from both sides, so every earlier entry still has to be equal.
-      return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item) && item !== F042_OWN_G_COMMITMENT_ID) : inner;
+      // It is dropped from both sides, like F-030's briefing ids, so every earlier entry still has to be equal.
+      return Array.isArray(inner) ? inner.filter((item) => !isF022Row(item) && !isBriefingId(item) && item !== F042_OWN_G_COMMITMENT_ID) : inner;
     })));
-    for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key", "commitment-answer-key", "relationship-answer-key"]) {
+    // F-030 (DEC-F031-PACK-01): the relationship key is not in this list any more. It ranks and maps every stakeholder the hub holds, so it gains F-030's
+    // people (map points, needs-attention items, list ids). tests/contract/earlier-keys-only-gain-briefing-ids.test.ts compares it with its base copy and
+    // allows only those additions and the counts that follow.
+    for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key", "commitment-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
       const before = JSON.parse(execFileSync("git", ["show", `${BASE_COMMIT}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;
+      const now = readJsonIfThere(path);
+      // F-030's risks (rows 30001 and up) change the risk key's `total` and matrix `counts`. Those numbers are compared too: each is the earlier
+      // number plus the F-030 risks the key itself lists in that view (pr feedback 6, ruling 3; DEC-F031-PACK-01 names this count field).
+      const expected = name === "risk-answer-key" ? riskKeyWithF030Risks(before, now) : before;
       // DEC-F031-PACK-01 (ruling B): F-031's new records may appear in an earlier key; every other entry still has to be equal.
-      expect(withoutF031Rows(plain(readJsonIfThere(path))), name).toEqual(withoutF031Rows(plain(before)));
+      expect(withoutF031Rows(plain(now)), name).toEqual(withoutF031Rows(plain(expected)));
     }
   });
 

@@ -4,6 +4,7 @@
 // another identity seed (F-004), the test-only proving write door (LS-08, T031) and fixed ports to make a part fail.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { expect } from "vitest";
 import { join } from "node:path";
 import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 import type { AssistantDoorPlan, RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
@@ -245,6 +246,8 @@ export interface RecordsMockControls {
   setFault(mode: FaultMode): void;
   /** Makes the access log refuse writes (false) or accept them again (true). */
   setAccessLogWritable(writable: boolean): void;
+  /** F-030: makes the AI Suggestion log refuse the log writer's writes (false) or accept them again (true). */
+  setAiLogWritable(writable: boolean): void;
   /** Every access log row the run holds, as stored. */
   accessLogRows(): ColumnValues[];
   /** The run's request log (latest 100 entries): payload-free names, outcome and the caller's request id. */
@@ -398,6 +401,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     controlCredential: manager.getRun(runId)?.credential.credential ?? "",
     setFault: (mode) => { manager.setFault(runId, mode); },
     setAccessLogWritable: (writable) => { mock.setWritable(runId, ACCESS_LOG_ENTITY_SET, writable); },
+    setAiLogWritable: (writable) => { mock.setWritable(runId, "srih_aisuggestions", writable); },
     accessLogRows: () => mock.readRows(runId, ACCESS_LOG_ENTITY_SET),
     requestLog: () => manager.status(runId)?.requestLog ?? [],
     readRow: (entitySet, id) => mock.readRow(runId, entitySet, id),

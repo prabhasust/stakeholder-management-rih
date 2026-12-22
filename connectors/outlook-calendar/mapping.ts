@@ -19,7 +19,8 @@ export interface GraphEvent {
   isOnlineMeeting: boolean;
   seriesMasterId?: string | null;
   isCancelled: boolean;
-  body: { contentType: string; content: string };
+  /** Missing on a body-free read (CR-F017-BRIEF). */
+  body?: { contentType: string; content: string };
   sensitivity?: string;
   iCalUId?: string | null;
 }
@@ -73,7 +74,11 @@ function toAttendee(attendee: GraphEvent["attendees"][number]): CalendarAttendee
   return { ...toPerson(attendee), response: RESPONSE_OF_GRAPH_RESPONSE[attendee.status.response] ?? "none" };
 }
 
-export function toCalendarEvent(event: GraphEvent): CalendarEvent {
+/**
+ * `withoutBody` is the body-free read (CR-F017-BRIEF): the event's body is never copied, even if a server sent one, and the returned
+ * `body.content` is empty. Every other caller passes nothing and gets the body as before.
+ */
+export function toCalendarEvent(event: GraphEvent, withoutBody = false): CalendarEvent {
   return {
     eventRef: event.id,
     subject: event.subject,
@@ -85,7 +90,9 @@ export function toCalendarEvent(event: GraphEvent): CalendarEvent {
     isOnlineMeeting: event.isOnlineMeeting,
     seriesRef: event.seriesMasterId ?? null,
     isCancelled: event.isCancelled,
-    body: { format: event.body.contentType === "html" ? "html" : "text", content: event.body.content },
+    body: withoutBody || event.body === undefined
+      ? { format: "text", content: "" }
+      : { format: event.body.contentType === "html" ? "html" : "text", content: event.body.content },
     // An empty value identifies nothing, so it is `null` like a missing one.
     sharedIdentity: event.iCalUId || null,
   };

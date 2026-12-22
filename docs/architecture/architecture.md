@@ -29,6 +29,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-034, plan stage):** F-034 fills F-010's Admin item with the admin area: reference lists through F-014's reference-value doors (extended), a settings catalogue (`packages/settings-catalogue/`) with a generic settings door that never touches access settings, a whole-hub usage report and the success-measures page (count-only queries by the backend service identity after the administrator's view of a new `totals` class), and an access-report page for the compliance reviewer over F-008's existing door. It adds four Dataverse tables, two access-log value columns, and create-only weekly usage marks written on `GET /api/me` and after the directory pick-up. It also limits retired reference values to the hub administrator and adds current names of codes to record views. No connector, region, licence, permission or direct call is added. See "15. F-034 Administration" below.
 
+**Proposal (F-030, plan stage):** F-030 adds the briefing pack. It is a Briefings page and a pack page in the web app, and a BFF briefing module that builds a pack from the subject's directly linked records, read as the user. For a user offered AI lines, the module asks CON-11's new operation `proposeBriefingLines`, which carries record ids only, and re-checks every citation. It writes AI Suggestion log rows through F-020's log writer (create only). It downloads a Reviewed pack as Word (F-027's writer) or PDF (a new in-house writer). A signed pack seal lets the service decide "Reviewed" while nothing of a pack is stored. Briefing from a meeting sits behind F-018's calendar switch, which ships off. It adds no store, table, region, licence, permission or direct call. See "31. F-030 briefing pack" below.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -115,6 +117,8 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `mocks/dynamics-365`, `mocks/power-pages`, `mocks/power-apps-client` | Loopback HTTPS on workstation or CI runner, ports 3464, 3465, 3466 | F-039 proposal; test-only; synthetic; never deployed; replace the generic `mock-SYS-015`, `mock-SYS-019`, `mock-SYS-024` parts |
 | SYS-015 Dynamics 365, SYS-019 Power Pages | **Not recorded** (catalogue placeholder `<must be Australia>`; F-039 OI-01) | Sandbox only, by a person, after OI-01; never live in this build |
 | SYS-024 Power Apps | Australia geography (catalogue) | Sandbox only, by a person; never live in this build |
+| `apps/web/src/features/briefings` (Briefings page, pack page) | The user's device; served as `apps/web` | F-030 proposal; the pack and its seal in browser memory only; nothing in browser storage; the file is the user's own download |
+| `services/bff/src/briefings` (pack builder, seal, Word and PDF export) and `services/bff/src/reports/pdf` | As `services/bff` | F-030 proposal; reads as the user; keeps nothing; the seal key is in process memory only (ADR-F030-01) |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -7538,7 +7542,7 @@ values) and reads of the suggestion table with its `suggestedPerson` column. Res
 
 - The failure path of a save sent again after a lost reply: the suggestions are already decided, so the door answers `outcome_unknown` and not a 400 (found by `role-suggestion-save.test.ts`).
 - The store-call budgets in `nfr-verification-plan.md` were corrected from measured figures; `getRoleLensChoices` reads one draft-owner record for each link of a retired role it returns.
-- The sections 28.5 and 28.6 say pack 2.12.0; the pack is now 2.30.0 and `npm run generate` rebuilds it.
+- The sections 28.5 and 28.6 say pack 2.12.0; the pack is now 2.31.0 and `npm run generate` rebuilds it.
 - No route calls the scope-change action until F-049.
 
 **Failure paths** (each tested): the store down, slow, throttled, returning bad data or repeating rows gives the plain busy reply with
@@ -8424,3 +8428,137 @@ It also restores the previous pack version and seeds (`npm run generate` to conf
 | `specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 | `specs/039-dynamics-365-power-apps/contracts/dynamics-365-webapi.openapi.yaml` | 1.0.0 | see G3 pack |
 | `specs/039-dynamics-365-power-apps/contracts/power-pages-submissions.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 35. F-030 briefing pack (built in simulated mode except the AI lines, which DEC-F030-03 keeps shut; awaiting G5)
+
+**Proposal (G3).** Source: `specs/030-one-click-briefing-pack/plan.md`, ADR-F030-01 to ADR-F030-04. Everything runs in simulated mode; nothing is deployed.
+
+### 35.1 Context (delta)
+
+A hub user (engager, relationship owner, S&E lead, data steward, executive or approver) asks the hub for a briefing pack about a person, an organisation, an issue or, behind F-018's calendar switch, one of their own upcoming meetings. The hub reads its own records as that user. It may ask the assistant (SYS-009, through CON-11) for summary and insight lines. It gives the pack to that user only, on screen and as their own download. No outside person or system receives anything (FR-025).
+
+### 35.2 Containers (delta)
+
+| Container | Change |
+|---|---|
+| Web app | New `apps/web/src/features/briefings/` (lazy page); shared `DocSectionNav`, `CitationLink`, `AiDraftRow`; F-014's "Brief me" link gains the kind (CR-F030-05) |
+| BFF | New `services/bff/src/briefings/` (six routes, section builders, seal, AI line checks, export mapping); new `services/bff/src/reports/pdf/`; F-027's `Marking` gains `restricted` (CR-F030-06); `AI_ENABLED_FIELDS` gains `briefing-pack.body` (CR-F030-02) |
+| `packages/access-model` | New pure function `isNoMoreRestricted` (CR-F030-03) |
+| CON-11 and the assistant mock | New operation `proposeBriefingLines`, its reader and instruction file 1.0.0; mock rule AST-14 (CR-F030-01) |
+| Records mock | RS-28a accepts briefing targets for AI Suggestion rows (CR-F030-04) |
+| Stores | **None added.** `srih_briefingpack` and `srih_briefingsource` are not written |
+
+### 35.3 Trust boundaries and data flows
+
+| Flow | From → to | Boundary | Data | Class |
+|---|---|---|---|---|
+| D1 generate | browser → BFF → records mock or Dataverse (as the user) | B1, B3 | subject and filter out; records back | up to restricted |
+| D2 AI lines | BFF → CON-11 → assistant (as the user) | B2 | **ids only**, filter and request id out; lines with citations back | general out; as the records back |
+| D3 AI log | BFF → log writer (service identity, create only) → Dataverse | B3 | references and action, no text | general |
+| D4 seal | BFF ↔ browser | B1 | ids and digests, signed | general |
+| D5 export | browser → BFF; file → browser (download) | B1 | seal and confirmed AI texts out; file back | as the pack |
+| D6 events | BFF → access log and outbox → SYS-011 | existing | read, export, refusal and AI query entries | security |
+| D7 meetings (switch on only) | BFF → CON-03 → calendar (as the user, own calendar) | B4 | subject, start and attendee addresses | general-personal |
+
+### 35.4 Text sequences (each with its failure path)
+
+**S1 Generate a pack (with AI)**
+
+```
+User -> Web: Brief me (subject, time frame, roles)
+Web -> BFF: POST /api/v1/briefings  (X-Request-Id r1)
+BFF -> Access: token, rate limit, role (view business)
+BFF -> Records (as user): subject; links; linked artefacts; assignments; [assessment only with the column profile]
+BFF: build "From records" lines; eligibility; candidates = allowed ids passing isNoMoreRestricted(target)
+BFF -> AI controls: ai.enabled; mode(briefing-pack.body); roleStep(create)
+BFF -> CON-11: proposeBriefingLines(ids only, r1)  [28 s budget]
+CON-11 -> Assistant: srih.briefingLinesRequest
+Assistant -> CON-11: srih.briefingLines (projected, validated)
+BFF: per line: candidates only; checkSources as user; isNoMoreRestricted; refs <= 4000
+BFF -> Log writer: create AI Suggestion rows (action null) for kept lines
+BFF -> Access log: one read entry (restricted / ring-fenced / statusRating); AI query entry
+BFF -> Web: 200 pack + seal (no-store)
+Failure paths:
+- subject hidden or missing -> 404 not_found (same reply); nothing else read
+- records store down -> 503 unavailable; nothing partial
+- assistant down / slow / throttled / bad data -> 200 with "From records" lines incl. history (FR-037), notice ai-unavailable
+- CON-11 retry (E12-6): one attempt, then ONE retry in a new conversation only for a time-out, 429, 502, 503 or 504,
+  all inside the 28 s budget (F-002's retry and breaker); a 429 whose Retry-After is longer than the budget is not
+  waited for -> `throttled` at once; retries exhausted or breaker open -> notice ai-unavailable, "From records" lines only
+- CON-11 sign-in (E12-6): the assistant answers 401 or 403 (user token refused or expired) -> no retry, `unauthorised`
+  or `forbidden` -> 200 with "From records" lines, notice ai-unavailable (never a hub 401 or 403); no AI line, no log row
+- a citation denied -> whole line dropped; AI query entry denied (permissionTest=failed) -> SYS-011 alert
+- a source more restricted than the target -> line left out before any log row; notice ai-lines-left-out
+- log writer refuses -> line not shown; access log not writable -> 503 log_unavailable
+```
+
+**S2 Records-only pack (Executive, Approver, AI off, mode Off)**
+
+```
+Web -> BFF: POST /api/v1/briefings
+BFF: no create grant OR ai.enabled=false OR mode=off -> no CON-11 call
+BFF: relationship-history = first, latest, counts by type (after access filtering)
+BFF -> Web: 200 pack, notice ai-not-for-role / ai-switched-off; canMarkReviewed=false for Executive and Approver
+Failure path: as S1 for records and the log
+```
+
+**S3 Act on an AI line**
+
+```
+Web -> BFF: POST /api/v1/briefings/ai-line-actions {seal, lineId, action[, text]} (Idempotency-Key)
+BFF: verify seal (HMAC, oid, expiry); roleStep(create); line is AI in the seal
+BFF -> Log writer: create row (accepted | edited | rejected)
+BFF -> Web: 200 pack + new seal (digest of the edited or confirmed text)
+Failure paths: bad seal -> 409 seal_not_valid; another user's seal -> 403 seal_not_yours (logged);
+Executive -> 403 not_allowed (logged); log writer down -> 503, seal unchanged
+```
+
+**S4 Mark reviewed**
+
+```
+Web -> BFF: POST /api/v1/briefings/reviews {seal}
+BFF: verify seal; roleStep(create); no ai-draft or ai-edited lines; >= 1 source
+BFF -> Records (as user): re-read every source; rebuild "From records" lines; compare digests
+BFF -> Access log: one read entry
+BFF -> Web: 200 status reviewed (reviewer and date set by the service) + new seal; dropped lines noticed
+Failure paths: not ready -> 409 not_ready (logged as refused); source now hidden -> line dropped,
+notice lines-dropped-access (AI line: denied entry + alert); store down -> 503, seal unchanged
+```
+
+**S5 Export**
+
+```
+Web -> BFF: POST /api/v1/briefings/exports {seal, format, confirmedTexts} (Idempotency-Key)
+BFF: verify seal; status reviewed; each confirmed text's SHA-256 = the seal's digest of an ai-confirmed line
+BFF -> Access: decideAction(export) for every id in drawnOn
+BFF -> Records (as user): re-read; rebuild; drop failing, changed and retired-position lines
+BFF: ExportContent -> docxOf | pdfOf; marking = highest level; SIMULATED DATA footer
+BFF -> Access log: export entry (alwaysLogged) -> outbox -> SYS-011 record.export
+BFF -> Web: 200 file, content-disposition attachment, no-store
+Failure paths: not reviewed -> 409 not_reviewed; foreign AI text -> 400 confirmedTexts;
+export right fails -> 403 export_not_allowed (fixed message, logged, access.denied);
+file > 20 MB -> 413; log not writable -> 503 log_unavailable, no file
+```
+
+**S6 Meetings (behind F-018's switch and the user's opt-in; body-free read, CR-F017-BRIEF, owner ruling on OI-F030-MEETING-BODY)**
+
+```
+Web -> BFF: GET /api/v1/briefings/meetings
+BFF: isMatchingSwitchedOn()? no -> 200 {switched-off, []}  (no calendar call)
+BFF -> Records (as user): srih_calendaroptin; not on -> 200 {not-opted-in, []}  (no calendar call)
+BFF -> CON-03 (as user, own calendar, body-free read `withoutBody`: $select has no body or bodyPreview): next 14 days; subject, start, attendees
+BFF: drop cancelled, private and started events -> 200 {listed, meetings}
+Failure path: calendar down or throttled -> 503 unavailable for this list only; briefing from records still works
+```
+
+### 35.5 Processing locations
+
+As the "F-030" rows of section 3. SYS-009 is not recorded, so sandbox stays refused until it is recorded as Australia (F-019 OI-02).
+
+### 35.6 Rollback (F-030)
+
+Revert the feature's merge commit. This removes the routes, the page, the CON-11 operation, AST-14, the RS-28a targets, the PDF writer and the generator slice, and restores the previous pack version (then run `npm run generate`). There is no store, table or tenant change, and no data migration. AI Suggestion rows written in a simulated run disappear with the run.
+
+### 35.7 Sources
+
+`specs/030-one-click-briefing-pack/` (plan, data model, contracts, ADRs); the F-019, F-020, F-027 and F-018 sections above.

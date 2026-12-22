@@ -12,6 +12,8 @@ The seed (questions, parts, sources and their access fields), the request log (F
 
 AST-01 to AST-12 (`data-model.md` §10.2; AST-12 added by F-028, CR-F028-03: a seed question of kind `off-topic` or `opinion` gives one `srih.declined` event and no message, after the run's fault): token and run credential (an expired mock JWT gets 401; a mock JWT without the agent-invoke permission gets 403, AST-11); exact question match; per-part access copy from the seed (`userMaySee`); "no sources found" when nothing remains, with no added delay; scripted write refusal (`srih.writeRefused`); no hidden field; field logging without text; no model, no outside address, no change notifications; F-002 fault modes; pack-version check.
 
+**AST-14 (added by F-030, CR-F030-01; `specs/030-one-click-briefing-pack/contracts/assistant-briefing-lines-port.md`, "What the mock does")**: for the event `srih.briefingLinesRequest` the mock finds the seed entry of `briefingLines[]` whose `subjectId`, `timeFrame` and sorted `roleIds` equal the request's and whose `userAlias` is the token's user, and answers its lines as one `srih.briefingLines` event. A meeting request is matched on the uuid v5 `subjectId`. Before answering it removes every citation that is not among the request's `candidateSources`, and every line left with none. No match gives a stream with no `srih.briefingLines` event. The test-only `plantBriefingLines` answers a chosen set instead, to prove that the BFF drops a line whose citation fails. Order in `server.ts`: token (AST-01, AST-11), then the run's fault (AST-09), then a planted set, then AST-14; `duplicate` last. The request log holds field names and classes only (AST-07), never a value. The mock calls no AI model.
+
 ## Routes
 
 | Route | Purpose |
@@ -41,8 +43,7 @@ The real assistant sends no change notifications to the hub; the mock sends none
 
 ## What it leaves out (SIM-M365-05; stated in its description)
 
-The real agent's judgement of what is off-topic; generative answers and answer quality; real permission trimming and column security; in-region processing; conversation state beyond one question; topics, knowledge configuration, authentication flows of the real service, and its usage metering.
-
+The real agent's judgement of what is off-topic; generative answers and answer quality; real permission trimming and column security; in-region processing; conversation state beyond one question; topics, knowledge configuration, authentication flows of the real service, and its usage metering; the real agent's judgement of what a briefing line may say and cite: each set of briefing lines is scripted from the answer key, and the mock removes citations only by the request's candidate list.
 ## Sources used
 
 | Path | Version | SHA-256 (12) |

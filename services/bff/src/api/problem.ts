@@ -15,6 +15,8 @@ export type ProblemKind = "not_signed_in" | "not_allowed" | "bad_request" | "thr
   | "not_sent" | "payload_too_large" | "unsupported_media_type"
   // F-018: Outlook throttled the hub. The contract's `throttled` type, but 503: the caller did not send too much.
   | "source_throttled"
+  // F-030 (contracts/briefing-bff.openapi.yaml, Problem): the briefing seal and export refusals, each with its own type.
+  | "export_not_allowed" | "seal_not_valid" | "seal_not_yours" | "not_ready" | "not_reviewed" | "too_large"
   // F-022 (CR-F022-01 G): a business rule refused the change; the optional `reason` says which.
   | "refused";
 
@@ -68,6 +70,15 @@ const PROBLEMS: Record<ProblemKind, ProblemText> = {
   privacy_sign_off_required: {
     status: 422, title: "The privacy review must be signed before sentiment suggestions can be switched on.", detail: "Nothing was changed.",
   },
+  // F-030: plain words that name no person, record or line. The export one is the contract's own sentence.
+  export_not_allowed: {
+    status: 403, title: "This briefing uses records your role does not let you export. You can still read it here.", detail: "Nothing was exported.",
+  },
+  seal_not_valid: { status: 409, title: "This briefing is out of date.", detail: "Make the briefing again." },
+  seal_not_yours: { status: 403, title: "This briefing was made for someone else.", detail: "Make the briefing again." },
+  not_ready: { status: 409, title: "This briefing is not ready.", detail: "Nothing was changed." },
+  not_reviewed: { status: 409, title: "This briefing has not been marked reviewed.", detail: "Mark it reviewed first." },
+  too_large: { status: 413, title: "The request is too large.", detail: "Nothing was kept." },
   // F-051 (CR-F051-04): more records than the count read walks, so no count is given rather than a partial one.
   count_limit_reached: { status: 503, title: "There are too many records to count.", detail: "Open the list to see them." },
 };

@@ -12,6 +12,7 @@ import { PACK_VERSION } from "../helpers/pack-version";
 import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
 import { withoutF031Rows } from "../support/f031-earlier-keys";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
+import { riskKeyWithF030Risks } from "../support/f030-risk-key";
 import { hubUsers, maySee, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
 /**
@@ -271,7 +272,9 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     const plain = (value: unknown): unknown => withoutF022InteractionEffects(JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
       // F-042 (T008) adds one hub-only commitment, which the interaction key lists in `commitmentOrder`; dropped from both sides.
-      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item) && !isF022Row(item) && item !== "5eed0005-0000-4000-8000-00000f042001") : inner;
+      // F-030's rows (ids numbered from 30001, any record kind) are dropped the same way, for the same reason.
+      const isF030Row = (one: unknown) => typeof one === "string" && /^[0-9a-f]{8}-0000-4000-8000-0000000[3]\d{4}$/.test(one);
+      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item) && !isF022Row(item) && !isF030Row(item) && item !== "5eed0005-0000-4000-8000-00000f042001") : inner;
     })));
     // F-026's six risks also change the risk key's totals and matrix counts, which no filter can undo. F-025 does not
     // change the risk key, so it is compared with F-026's key just before the base merge (the first parent of the merge
@@ -280,8 +283,12 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     for (const name of ["register-answer-key", "interaction-answer-key", "risk-answer-key", "capture-answer-key", "design-system-answer-key"]) {
       const path = `data/synthetic/answer-key/${name}.json`;
       const before = JSON.parse(execFileSync("git", ["show", `${beforeCommitOf(name)}:${path}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })) as unknown;
+      const now = readJsonIfThere(path);
+      // F-030's risks (rows 30001 and up) change the risk key's `total` and matrix `counts`. Those numbers are compared too: each is the earlier
+      // number plus the F-030 risks the key itself lists in that view (pr feedback 6, ruling 3; DEC-F031-PACK-01 names this count field).
+      const expected = name === "risk-answer-key" ? riskKeyWithF030Risks(before, now) : before;
       // DEC-F031-PACK-01 (ruling B): F-031's new records may appear in an earlier key; every other entry still has to be equal.
-      expect(withoutF031Rows(plain(readJsonIfThere(path))), name).toEqual(withoutF031Rows(plain(before)));
+      expect(withoutF031Rows(plain(now)), name).toEqual(withoutF031Rows(plain(expected)));
     }
   });
 

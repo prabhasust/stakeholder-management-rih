@@ -19,7 +19,8 @@
       "type": "array",
       "maxItems": 2000,
       "items": { "$ref": "#/$defs/CaptureProposalEntry" }
-    }
+    },
+    "briefingLines": { "$comment": "F-030 CR-F030-01 (additive): the briefing lines the assistant mock returns. Checked by F-019's assistant-seed.schema.json ($defs/briefingEntry), so the entries are loose here.", "type": "array", "x-data-class": "restricted", "items": { "type": "object" } }
   },
   "$defs": {
     "CaptureProposalEntry": {

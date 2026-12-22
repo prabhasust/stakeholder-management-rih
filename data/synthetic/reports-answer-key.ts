@@ -348,9 +348,13 @@ function leftOutOf(world: World, filters: Filters): number {
 
 // ----- the filter cases, chosen from the pack -----
 
+/** F-030's hub row ids end in 30001 and up (`…-000000030001`); no earlier feature numbers a row that high. */
+const isBriefingId = (id: string): boolean => /-0{7}3\d{4}$/.test(id);
+
+// DEC-F031-PACK-01: the cases are chosen from the records that came before F-030, so the cases of earlier features' keys do not move.
 function chooseFilterCases(world: World, anchorT: string): FilterCase[] {
   const period = defaultPeriod(anchorT);
-  const inside = [...world.interactions.values()].filter((rec) => inPeriod(dayOf(String(rec.form.srih_occurredat)), period));
+  const inside = [...world.interactions.values()].filter((rec) => !isBriefingId(rec.id) && inPeriod(dayOf(String(rec.form.srih_occurredat)), period));
   const most = (values: string[]) => {
     const counts = new Map<string, number>();
     for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
@@ -373,7 +377,7 @@ function chooseFilterCases(world: World, anchorT: string): FilterCase[] {
   // FC-NONE-MATCH: a topic and an organisation that no interaction has together.
   const organisationsWithTopic = new Set(inside.filter((rec) => (world.topicsOfInteraction.get(rec.id) ?? []).includes(topic))
     .flatMap((rec) => (world.linksOfInteraction.get(rec.id) ?? []).flatMap((link) => (world.orgOfPerson(link.personId) ? [world.orgOfPerson(link.personId) as string] : []))));
-  const otherOrganisation = [...world.orgName.keys()].sort().find((id) => !organisationsWithTopic.has(id));
+  const otherOrganisation = [...world.orgName.keys()].sort().find((id) => !isBriefingId(id) && !organisationsWithTopic.has(id));
   if (!otherOrganisation) throw new Error("reports-answer-key: every organisation has the topic, so no case matches nothing");
 
   return [

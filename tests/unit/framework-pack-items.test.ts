@@ -21,6 +21,7 @@ import { createAccountabilityItems } from "../../data/synthetic/accountability-i
 import { hubUsers } from "../support/register-pack";
 import { publicSourcePackItems } from "../helpers/public-sources-data";
 import { roleLensItemIds, roleLensItemsAtEnd } from "../support/f015-role-lens-rows";
+import { isBriefingItem } from "../support/briefing-pack";
 import { isF031Item } from "../support/f031-pack-items";
 import { isF039Item } from "../support/f039-pack-items";
 import { withoutF042PackItems } from "../support/f042-added-rows";
@@ -128,7 +129,9 @@ describe("TS-32 the pack holds every FR-041 item", () => {
       // before the role lens items, which stay last (tests/support/f015-role-lens-rows.ts); they are set aside the same way.
       .filter((item) => !/^PACK-[A-Z]{3}-6\d{4}$/.test(item.itemId))
       // F-039 (CR-F039-04) puts its Dynamics 365, Power App and portal items (PACK-ITEM-39nnnn) just before the role lens items.
-      .filter((item) => !/^PACK-ITEM-39\d{4}$/.test(item.itemId));
+      .filter((item) => !/^PACK-ITEM-39\d{4}$/.test(item.itemId))
+    // F-030's briefing items (ids numbered from 30001, and BRF-CAL-nn), merged after F-022, are set aside the same way.
+      .filter((item) => !isBriefingItem(item.itemId));
     let f035Count = 0;
     while (isActivityRow(allBuiltItems[allBuiltItems.length - 1 - f035Count])) f035Count += 1;
     expect(f035Count, "F-035's activity items are the last items").toBeGreaterThan(0);

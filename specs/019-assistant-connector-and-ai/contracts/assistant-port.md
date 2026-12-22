@@ -1,6 +1,8 @@
-# Contract: `AssistantPort` 1.2.0 (in-process; CON-11)
+# Contract: `AssistantPort` 1.4.0 (in-process; CON-11)
 
 **Ready for review (G3).** The only way hub code reaches the assistant (FR-001, FR-002). Implemented by `connectors/assistant/assistant-connector.ts`; created only by `createAssistantConnector(options)` in `connectors/assistant/index.ts`, the only place the mode is read. Types are in `data-model.md` §2. Errors are F-002's `ConnectorResult` (`connectors/shared/result.ts`).
+
+Version 1.4.0 (F-030, CR-F030-01): one new operation, `proposeBriefingLines(request, context)`, for the briefing pack. It sends **identifiers of records the user may open, never content** (F-030 ADR-F030-02, security lead), as the event `srih.briefingLinesRequest`, and reads back one `srih.briefingLines` event of 0 to 8 lines, each with 1 to 10 `{table, id}` citations. Same signed-in-only rule as `askQuestion`: a `service` identity is refused `forbidden` with no call. Failures use the case table of this contract unchanged (F-020's 1.3.0 delta, `proposeCaptureFields`, sits in `specs/020-ai-capture-inbound/contracts/assistant-capture-proposal-port.md`). The operation's full text is `specs/030-one-click-briefing-pack/contracts/assistant-briefing-lines-port.md`; its event values are `assistant-briefing-lines.schema.json` in this folder. `ASSISTANT_OPERATIONS` is now `["askQuestion", "proposeCaptureFields", "proposeBriefingLines", "health", "capabilities"]`.
 
 Version 1.2.0 (F-028, CR-F028-02): `AssistantReply.kind` gains `declined` (no `answerText`, no `citations`). Precedence when one reply holds several signals (A-04): `srih.writeRefused` > `srih.declined` > `message` > `no_message`. `declined` is not a breaker failure.
 

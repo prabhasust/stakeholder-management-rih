@@ -22,7 +22,8 @@ BFF + connector (IA-01; catalogue `pattern: bff + connector`). Port `AssistantPo
 |---|---|---|
 | `askQuestion` | One question as the user; one new conversation; reads the whole reply | `startConversation`, `askInConversation` |
 | `health` | Reachability; sends no question | mock `GET /_srih/health`; sandbox: TLS and an unauthenticated 401 **[Confirm]** |
-| `capabilities` | `["askQuestion", "health", "capabilities"]` | none |
+| `proposeBriefingLines` | **Added by F-030 (CR-F030-01), port 1.4.0.** The ids of records the user may open, sent as one event `srih.briefingLinesRequest`; reads back one event `srih.briefingLines` of 0 to 8 lines (`contracts/assistant-briefing-lines.schema.json`; the operation is `specs/030-one-click-briefing-pack/contracts/assistant-briefing-lines-port.md`). One call per pack, also for a meeting (DEC-F030-18). The connector does not judge citations; the BFF does | `startConversation`, `sendEventInConversation` |
+| `capabilities` | `["askQuestion", "proposeCaptureFields", "proposeBriefingLines", "health", "capabilities"]` | none |
 
 No operation creates, changes or deletes a record, sends a message, or reaches any other system (FR-002, FS-ASK-06, FS-AIG-05).
 
@@ -40,6 +41,8 @@ No operation creates, changes or deletes a record, sends a message, or reaches a
 | In | message text; citation name and URL; activity id, type and event name; error code | text, citation name and URL `restricted`; ids, types, names and error code `general`; never `opinion` (SF1 OI-03) |
 
 **Where the classes come from (API-09, plan feedback 2 item 1).** Every field of `contracts/assistant-copilot-studio.openapi.yaml` carries `x-data-class`. `connectors/assistant/mapping.ts` builds the data-class map for the filter from those values when it loads the contract, as F-005's `connectors/record-store/mapping.ts` does (`buildMapping` reads `x-data-class`, **Observed** line 98). No class is written a second time in code; a field without `x-data-class` fails the load (T-DCF-01).
+
+**Added by F-030 (CR-F030-01), `proposeBriefingLines`.** Out: the request id, `instructionsVersion` (added by the connector from `connectors/assistant/instructions/briefing-lines.md`), the subject kind and id, invitee ids for a meeting, the time frame, role ids and `candidateSources` (a table and an id each): all `general`. In: lines whose text is `restricted` (it is drawn from records) and citations that are a table and an id. The connector keeps nothing. **F-019 FR-015's rule, read for this operation, is "identifiers of records the user may open, never content" (security lead, CR-F030-01):** no name, title or text of a record is ever a field of the request.
 
 The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's approved classes (`general`, `general-personal`, `sensitive`, `restricted`). No field is taken from a hub record (FR-015). **Location passed to the filter (plan feedback 2 item 3):** in simulated mode `index.ts` passes `"Australia"`, because the mock is on loopback on the same machine (as F-005 does for its mock); in sandbox it passes the value of `CON11_PROCESSING_LOCATION`, and anything other than `Australia` makes the filter refuse every send (and the factory refuses sandbox first, §8). See `data-model.md` §12.
 
@@ -77,6 +80,10 @@ The F-002 filter (`filterDataClasses`) runs before every send with SYS-009's app
 | Event `srih.writeRefused` | `write_refused` (success) | — |
 | Event `srih.declined` (F-028, CR-F028-02) | `declined` (success); the BFF answers `200 declined` and writes one AI query entry. Precedence: `srih.writeRefused` > `srih.declined` > message > no message. Text beside a decline event is dropped. A decline is a success for the breaker (not counted) | — |
 | Event `srih.declined` twice (F-028, E12-M1) | one `declined` reply, so one AI query entry and one outbox event; the reader returns one reply kind for a whole stream | — |
+| Event `srih.briefingLines` once, or twice and identical (F-030, `proposeBriefingLines`) | `lines` (success): 0 to 8 lines; the two identical events count as one | — |
+| Event `srih.briefingLines` twice and differing (F-030) | `bad_data` for the whole reply, so no partial or mixed set is returned | No |
+| No `srih.briefingLines` event (F-030) | `no_lines` (success); the BFF gives "From records" lines only | — |
+| A projected `srih.briefingLines` value that fails the schema (F-030) | `bad_data` | No |
 | Any other activity type (the contract's `type` is an open string, plan feedback 2 item 4), any other event, suggested action or card action | dropped by `reply-reader.ts`; counted in the diagnostic | — |
 
 ## 8. Modes
@@ -105,11 +112,13 @@ Same code in every mode; only settings change (FR-014, IA-19).
 
 ## 9. Tests
 
-Contract tests in simulated mode (sandbox by a person, IT-115); one test per fault type (down; slow, 10 s; throttled, 429; bad data; duplicate); data-class filter test; request-id test (FR-013). Retry rule (T-FLT-09), breaker failure set (T-FLT-08), Retry-After date form (T-FLT-10), per-user request limit (T-FLT-11), extra headers from settings (T-HDR-01). Detail: `test-strategy.md` T-CTR-01, T-FLT-01 to T-FLT-11, T-HDR-01, T-DCF-01, T-RID-01, T-MODE-01 to T-MODE-03; by a person T-SBX-00, T-SBX-01, T-WRT-03. F-028 adds T-DECL-02 (unit, the reply reader), T-DECL-06 (the `duplicate` fault on the declined path) and T-CTRD-01 (b) (the declined stream against the vendor contract 1.2.0).
+Contract tests in simulated mode (sandbox by a person, IT-115); one test per fault type (down; slow, 10 s; throttled, 429; bad data; duplicate); data-class filter test; request-id test (FR-013). Retry rule (T-FLT-09), breaker failure set (T-FLT-08), Retry-After date form (T-FLT-10), per-user request limit (T-FLT-11), extra headers from settings (T-HDR-01). Detail: `test-strategy.md` T-CTR-01, T-FLT-01 to T-FLT-11, T-HDR-01, T-DCF-01, T-RID-01, T-MODE-01 to T-MODE-03; by a person T-SBX-00, T-SBX-01, T-WRT-03. F-030 adds T-CTR-03 (the briefing contract and `proposeBriefingLines`), T-AI-09 and T-FLT-01 (the five fault modes on the new operation). F-028 adds T-DECL-02 (unit, the reply reader), T-DECL-06 (the `duplicate` fault on the declined path) and T-CTRD-01 (b) (the declined stream against the vendor contract 1.2.0).
 
 ## 10. What the simulation cannot prove
 
 Answer content and quality (IT-38); the real assistant's permission trimming and column security in answers (IT-33, OI-04, NFR open item N2); resistance to injection (IT-37); processing location and cross-region data movement (NFR-AI-01, MS-27, OI-02); the real citation and stream shapes (DEC-F019-10); **answer text drawn from uncited content** (plan feedback 2 item 18; NFR-AI-05, FS-ACC-06): the hub's source check proves only that every *cited* source may be opened by the user, not that the text came only from those sources, so text the real agent drew from a source it did not cite passes the check; the mock cannot show this because its answers are built only from their cited parts; the platform-side tools and actions configured on the real agent (LLM06, threat A-08). Evidence for these comes only from the sandbox suite, run by a person (NFR-INT-11, CF-21), which A-11 holds back until a cap is in force (OI-09).
+
+**Added by F-030 (CR-F030-01):** whether the real agent cites only the candidates it was offered and writes no opinion (T-HAND-01, T-HAND-04); whether a real trap changes its lines (T-HAND-02); whether the real agent needs a topic to answer the event `srih.briefingLinesRequest` (DEC-F030-12, **[Confirm]**); the real response time.
 
 **Added by F-028 (CR-F028-02):** whether the real agent declines off-topic and opinion prompts, and declines every opinion prompt by the same event whatever person is named (T-HAND-06); whether the real agent answers an opinion prompt as a sourced answer instead of declining: the hub has no control of its own against that (threat model A-28-06, residual risk R-28-01); and the real agent's response timing for a decline (T-SPEED-01 measures the mock only).
 
@@ -127,6 +136,7 @@ Payload-free diagnostic per call (operation, outcome, duration, retries, dropped
 - Vendor facts confirmed (DEC-F019-10); the sandbox request limit set from the vendor's published limits.
 - Sandbox contract tests and the 50 × 4 permission pack passed, with the permission-pack criteria including **answer text drawn from uncited content** (§10; a reviewer reads each sandbox answer against its cited sources and fails any claim no cited source supports, T-SBX-01); the five write-attempt questions refused with the sandbox Dataverse unchanged (T-WRT-03).
 - T-OBO-01 passed (security lead).
+- F-030: the briefing instruction file at the released version is loaded; the agent answers `srih.briefingLinesRequest` with one `srih.briefingLines` event and nothing else.
 - E09 review; NFR-AI-11 and NFR-AI-12 approvals.
 
 ## Sources used

@@ -43,7 +43,9 @@ export function requestContextWith(requestIdentifier?: string): RequestContext {
   return requestIdentifier ? { ...context, requestIdentifier } : context;
 }
 
-/** The seed rows of one Web API table, as the pack wrote them. */
+/**
+ * The seed rows of one Web API table, as the pack wrote them (F-030's briefing rows included, as in every run).
+ */
 export function seedRowsOf(entitySet: string): SeedRecord[] {
   return loadRecordsSeed().records.filter((record) => record.mockSeedForm["@srih.entitySet"] === entitySet);
 }

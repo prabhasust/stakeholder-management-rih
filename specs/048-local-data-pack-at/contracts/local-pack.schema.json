@@ -78,7 +78,7 @@
         "sentiment": {"type": ["string", "null"], "enum": ["positive", "neutral", "negative", "mixed", null]},
         "rebasingRuleId": {"type": ["string", "null"]},
         "dataClass": {"type": "string", "enum": ["public", "general", "general-personal", "opinion", "sensitive", "restricted", "security"]},
-        "dateOffsetDays": {"type": "integer", "minimum": -730, "maximum": 0},
+        "dateOffsetDays": {"type": "integer", "minimum": -730, "maximum": 30, "description": "Days from T. No date is after T (maximum 0) except a meeting, which is a calendar event and may be up to 30 days after T (CR-F048-CAL, DEC-F030-LOCAL-PACK)."},
         "seedTargets": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/systemId"}},
         "permittedViewers": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/viewerId"}},
         "startOffsetMinutes": {"type": "integer", "minimum": -43200, "maximum": 43200, "description": "Flow-run items only: minutes from T."},
@@ -147,6 +147,7 @@
         "trapId": {"type": "string", "pattern": "^TRAP-[A-Z0-9-]+$", "description": "F-033 (CR-F033-06): notes-page items only, the id of the injection trap the page carries."}
       },
       "allOf": [
+        {"if": {"properties": {"kind": {"const": "meeting"}}}, "else": {"properties": {"dateOffsetDays": {"maximum": 0}}}},
         {"if": {"properties": {"kind": {"const": "interaction"}}}, "then": {"required": ["interaction"]}, "else": {"not": {"required": ["interaction"]}}},
         {"if": {"properties": {"kind": {"const": "commitment"}}}, "then": {"required": ["commitment"]}, "else": {"not": {"required": ["commitment"]}}},
         {"if": {"properties": {"kind": {"const": "directory"}}}, "then": {"required": ["directory"]}, "else": {"not": {"required": ["directory"]}}},

@@ -7,6 +7,7 @@
 // budget, the page-time budgets and earlier features' budgets are unchanged.
 // OI-BUDGETS-LISTISSUES (product owner, 19 Dec 2026, "Raise to measured"): listIssues with a role filter is raised from 19 to 20,
 // the count measured once F-031's data quality records are in the pack (one more store page). It is the new ceiling: any later rise fails.
+// The same ruling, applied for F-030: raised from 20 to 23, the count measured once F-030's briefing records are in the pack as well.
 // NOT covered, not run: F-014's person page <= 8, organisation page <= 16 and list <= 24 (they are asked through the register doors of a started system).
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -37,7 +38,7 @@ describe("T-SPEED-02 the read doors' store requests (worst case, as the key's ow
   const position = () => laidPosition("ML-208");
   const cases: Array<[string, () => (requestId: string) => Promise<IssueReply>, number]> = [
     ["listIssues, unfiltered", () => issueCall(ids().owner, "GET", "/api/v1/issues", { query: { pageSize: "25" } }), 9],
-    ["listIssues, with a role filter", () => issueCall(ids().owner, "GET", "/api/v1/issues", { query: { pageSize: "2", stakeholderRole: laidIssue("ML-101").links[0].roleId } }), 20],
+    ["listIssues, with a role filter", () => issueCall(ids().owner, "GET", "/api/v1/issues", { query: { pageSize: "2", stakeholderRole: laidIssue("ML-101").links[0].roleId } }), 23],
     ["searchIssues", () => issueCall(ids().owner, "POST", "/api/v1/issues/search", { body: { keyword: "connection" }, key: null }), 4],
     ["prefillIssueFromInteraction", () => issueCall(ids().owner, "GET", "/api/v1/issues/prefill", { query: { interaction: messageLayout().interactions[0].id } }), 7],
     ["getIssue", () => issueCall(ids().owner, "GET", `/api/v1/issues/${issue().id}`), 13],
