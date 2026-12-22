@@ -94,7 +94,7 @@ describe("t_seed_07 nothing else changes", () => {
   // sys-001-changes moved (GEN-038, GEN-009-R28). No other seed or volume moved.
   // F-032, merged with the base after F-030 (F-032 renumbered to pack 2.36.0): the driver wrote the seed records GEN-039 and
   // GEN-009-R29, so sys-001 and sys-001-changes were re-recorded (their generation and review ids only); no other file or volume moved.
-  // F-029 (pack 2.38.0) re-records sys-001, sys-001-changes, sys-009 and sys-018 the same way; F-039 does not own them.
+  // F-029 (pack 2.38.0) re-records sys-009 (its five added questions) and sys-018 (its 20 CON-18 items); F-039 does not own them.
   const before = JSON.parse(readFileSync(F039_SEEDS_BEFORE_FIXTURE, "utf8")) as SeedState;
 
   // F-045 merged after F-039 and changed these six seeds (policy watch settings, review records and feeds). F-039 does not own

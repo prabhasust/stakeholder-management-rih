@@ -25,8 +25,8 @@ const SEEDS = "data/synthetic/seeds";
 const KEY_PATH = "data/synthetic/answer-key/assistant-answer-key.json";
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, "utf8")) as T;
 
-/** T001's base commit: the pack at this commit is the base the new version is the next free minor of. */
-const BASE_COMMIT = "7be428f93bbcd07289bff6586251e7a6f6c00699";
+/** The base commit F-029 last merged (22 Dec): the pack at this commit is the base the new version is the next free minor of. */
+const BASE_COMMIT = "ffb6bf5ade353a199f9871b3166266c58726d6e8";
 
 /** The version the pack held at the base, read from the base itself; the helper's base is the fallback where git has no such commit. */
 function versionAtBase(): string {

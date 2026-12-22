@@ -79,10 +79,14 @@ export interface components {
             /** @description The name (never the value) of the parameter, body property or record field at fault (400 and 422 only). */
             field?: string;
             /** @enum {string} */
-            reason?: "own_draft" | "not_named_approver" | "approver_not_eligible" | "approver_is_self" | "approver_still_eligible" | "content_changed" | "stale_submission" | "version_open" | "version_in_review" | "version_locked" | "change_in_progress" | "not_retirable" | "retired" | "role_side_mismatch" | "new_version_needed";
+            reason?: "own_draft" | "not_named_approver" | "approver_not_eligible" | "approver_is_self" | "approver_still_eligible" | "content_changed" | "stale_submission" | "version_open" | "version_in_review" | "version_locked" | "change_in_progress" | "not_retirable" | "retired" | "role_side_mismatch" | "new_version_needed" | "already_decided" | "not_suggested" | "receipt_not_found" | "receipt_other_consultation" | "not_a_consultation";
             /** @constant */
             discardPossible?: true;
-        };
+            decidedByRole?: string;
+            /** @enum {string} */
+            decidedOutcome?: "accepted" | "rejected";
+            receiptConsultationTitle?: string;
+        } & unknown;
         /** @description The lens as a list read receives it (data-model §3, §4). Both absent is "All contexts". Used in a request body by getTimeline (CR-F015-01 part A) and searchRecords (CR-F015-02 part A). */
         RoleLensChoice: {
             /** Format: uuid */
