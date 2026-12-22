@@ -164,6 +164,8 @@ function planRows(inputs: PolicyWatchInputs, model: RecordsModel, b4Organisation
       srih_description: "SIMULATED DATA – an issue for a policy watch case.", _srih_responsibleperson_value: placement.responsiblePersonId,
     }, placement, "sensitive");
   };
+  // The boards sort by title and show 25 rows a column: the retail title starts with "Synthetic retail", so its row pushes no earlier row
+  // off a column (DEC-F031-PACK-01).
   const [openTitle, sensitiveTitle, retailTitle] = templates.issueTitles;
   const openIssue = issueRow(0, openTitle, "open", "network", "general");
   const sensitiveIssue = issueRow(1, sensitiveTitle, "open", "network", "sensitive");

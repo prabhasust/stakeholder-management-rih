@@ -245,6 +245,8 @@ describe("t_seed_07 nothing else changes", () => {
   // the base: sys-006 adds only F-045's 14 policy watch rows (PACK-ISS, PACK-LNK, PACK-PER and PACK-SET 8000x), sys-008 follows it
   // (the reports rows worked out from sys-006, one more row), and sys-001 and sys-001-changes moved by their review ids only
   // (GEN-040, GEN-009-R30). No volume moved.
+  // F-045 (pack 2.37.0), after its gate suite of 22 Dec 2026, re-records two after diffing against the base 47c5dc0e9a: sys-006 (its retail
+  // issue has a new title) and sys-008 (its one report row is numbered from 80001). Every base row of both is identical and in order.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

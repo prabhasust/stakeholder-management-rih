@@ -72,6 +72,8 @@ interface RowDraft {
 
 /** F-030's records seed rows are numbered from 30001 (`PACK-RSK-30001`); no earlier feature numbers a row that high. */
 const BRIEFING_SOURCE_ID = /^PACK-[A-Z]+-3\d{4}$/;
+/** F-045's records seed rows are numbered from 80001 (`PACK-PER-80001`, policy-watch-plan.ts); no other feature numbers a row that high. */
+const POLICY_WATCH_SOURCE_ID = /^PACK-[A-Z]+-8\d{4}$/;
 
 const sourceOf = (item: MockSeedItem): Source => {
   const form = item.mockSeedForm as Form;
@@ -175,7 +177,14 @@ export function deriveReportsSeed(inputs: ReportsSeedInputs): MockSeed {
   // DEC-F031-PACK-01: an earlier row keeps the number it had before F-030, so F-030's rows are counted on their own from 30001.
   let earlierCount = 0;
   let briefingCount = 30000;
-  const rows = planted.drafts.map((draft) => toRecord(draft, BRIEFING_SOURCE_ID.test(draft.source.item.itemId) ? briefingCount++ : earlierCount++, inputs));
+  // The same rule for F-045: its rows are counted on their own from 80001, so no row that was there before it changes its number.
+  let policyWatchCount = 80000;
+  const nextIndexOf = (sourceItemId: string): number => {
+    if (BRIEFING_SOURCE_ID.test(sourceItemId)) return briefingCount++;
+    if (POLICY_WATCH_SOURCE_ID.test(sourceItemId)) return policyWatchCount++;
+    return earlierCount++;
+  };
+  const rows = planted.drafts.map((draft) => toRecord(draft, nextIndexOf(draft.source.item.itemId), inputs));
   const restricted = restrictedPlantRows(inputs, inSet("srih_interactions"));
   const records = [...rows, ...restricted, ...faultFixtures(rows)];
   return {
