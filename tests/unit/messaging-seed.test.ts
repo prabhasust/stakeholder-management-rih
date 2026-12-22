@@ -241,6 +241,10 @@ describe("t_seed_07 nothing else changes", () => {
   // each fingerprint from the side that changed it: sys-009 is the base's (only the base changed it). sys-001, sys-001-changes, sys-006
   // and sys-008 changed on both sides, so F-045's value stands in until they are re-recorded after the merged pack is regenerated.
   // Re-record it once more after the next `npm run generate` if this test's diff shows any file moved.
+  // F-045, merged with the base after F-030 and F-032 (F-045 renumbered to pack 2.37.0), re-records four after diffing against
+  // the base: sys-006 adds only F-045's 14 policy watch rows (PACK-ISS, PACK-LNK, PACK-PER and PACK-SET 8000x), sys-008 follows it
+  // (the reports rows worked out from sys-006, one more row), and sys-001 and sys-001-changes moved by their review ids only
+  // (GEN-040, GEN-009-R30). No volume moved.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

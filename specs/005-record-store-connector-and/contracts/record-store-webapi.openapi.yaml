@@ -1,10 +1,10 @@
 openapi: 3.1.0
 info:
   title: Record store (Dataverse Web API) - the slice CON-08 uses
-  version: 1.9.0
+  version: 1.10.0
   description: |
-    1.9.0 (F-045 CR-F045-02, DEC-F045-20; after F-031's 1.8.0, raised at merge-step since both branches started from
-    1.7.0; additive, nothing removed or changed): five new entity sets, `srih_watchitems`, `srih_watchitemissues`,
+    1.10.0 (F-045 CR-F045-02, DEC-F045-20; after F-032's 1.9.0, raised at its merge-steps: both branches started from
+    1.7.0, then F-031 took 1.8.0 and F-032 1.9.0 on the base; additive, nothing removed or changed): five new entity sets, `srih_watchitems`, `srih_watchitemissues`,
     `srih_watchdecisions`, `srih_watchreceipts` and `srih_watchreadpositions`, and `srih_watchitems` as a link artefact
     table. Rule ids RS-52 to RS-57 are F-045's (the delta calls them RS-W1 to RS-W6; RS-45 and RS-46 are F-031's).
 
