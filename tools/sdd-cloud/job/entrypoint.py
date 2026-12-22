@@ -241,7 +241,8 @@ def run_dispatch(store, runner, now: dt.datetime | None = None) -> str:
         settings = {}
     report = dispatch(store, runner, settings.get("slots") or DEFAULT_SLOTS, now=now,
                       coordinate_features=settings.get("coordinate") or [],
-                      auto_start=settings.get("auto_start"), retry=settings.get("retry")).text()
+                      auto_start=settings.get("auto_start"), retry=settings.get("retry"),
+                      vcpu=settings.get("vcpu")).text()
     print("sdd-cloud dispatch:")
     print(report)
     return report

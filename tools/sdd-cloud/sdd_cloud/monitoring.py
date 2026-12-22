@@ -15,13 +15,15 @@ import time
 
 from sdd_cloud.agent_context import COORDINATOR
 from sdd_cloud.backends.base import NotFound
-from sdd_cloud.dispatch import STEP_JOBS, count_running, queue_entries
+from sdd_cloud.dispatch import COORDINATE_JOB, STEP_JOBS, count_running, queue_entries
 from sdd_cloud.events import read_events
 from sdd_cloud.layout import (STARTER_REPORT_KEY, draft_key, draft_request_key, input_folder, progress_key,
                               result_key)
 from sdd_cloud.coordinate import decide_command, draft_decision
 from sdd_cloud.lease import read_lease
 from sdd_cloud.nightly import latest_nightly, result_word
+from sdd_cloud.gate_suite import SUITE_JOB
+from sdd_cloud.vcpu import in_use as vcpu_in_use
 from sdd_cloud.waves import wave_line, wave_records
 
 # PROPOSAL: how long `watch` waits between reads of the bucket.
@@ -34,8 +36,10 @@ PROBLEM_RESULTS = ("failed", "usage-limit", "stopped", "merge-conflict", "infras
 RANK = {"lease failed": 0, "secret found": 1, "problem": 2, "gate or done": 3, "running": 4, "queued": 5}
 
 
-def status_data(store, runner, slots: dict, now: dt.datetime | None = None, jobs: dict = STEP_JOBS) -> dict:
-    """Every feature in the cloud, needs-action first, and the slots in use."""
+def status_data(store, runner, slots: dict, now: dt.datetime | None = None, jobs: dict = STEP_JOBS,
+                vcpu: dict | None = None) -> dict:
+    """Every feature in the cloud, needs-action first, the slots in use and, with a vCPU budget (T080), the
+    vCPU in use against its max."""
     now = now or dt.datetime.now(dt.timezone.utc)
     positions = {entry["run_id"]: number for number, (_, _, entry) in enumerate(queue_entries(store), start=1)}
     events = read_events(store)
@@ -48,9 +52,19 @@ def status_data(store, runner, slots: dict, now: dt.datetime | None = None, jobs
     rows.sort(key=lambda row: (row["rank"], row["queue_position"] or 0, row["feature"]))
     for row in rows:
         del row["rank"]   # only the order shows it
-    return {"features": rows, "slots": slots_in_use(runner, leases, slots, jobs), "nightly": latest_nightly(store),
+    data = {"features": rows, "slots": slots_in_use(runner, leases, slots, jobs), "nightly": latest_nightly(store),
             "auto_start": read_json(store, STARTER_REPORT_KEY), "waves": wave_records(store),   # phase 7, FR-83
             "at": now.isoformat(timespec="seconds")}
+    if vcpu and runner is not None:
+        data["vcpu"] = vcpu_used(runner, vcpu, jobs)
+    return data
+
+
+def vcpu_used(runner, budget: dict, jobs: dict) -> dict:
+    """T080: the vCPU in use, as the dispatcher counts it, against the budget's max."""
+    kinds = {**jobs, "coordinate": COORDINATE_JOB, "suite": SUITE_JOB}
+    running = {kind: count_running(runner.executions(job)) for kind, job in kinds.items()}
+    return {"in_use": vcpu_in_use(budget, running), "max": budget["max"], "kept_free": budget["kept_free"]}
 
 
 def all_leases(store) -> list:
@@ -157,6 +171,10 @@ def status_text(data: dict) -> str:
     slots = data["slots"]
     lines.append(f"slots: heavy {slots['heavy']['in_use']}/{slots['heavy']['limit']}, "
                  f"total {slots['total']['in_use']}/{slots['total']['limit']}")
+    used = data.get("vcpu")
+    if used:   # T080
+        lines.append(f"vCPU: {used['in_use']} of {used['max']} in use ({used['kept_free']} kept free for a nightly run "
+                     "and the dispatcher)")
     if nightly and nightly["clean"]:
         lines.append(f"nightly: {result_word(nightly)} on {nightly['commit'][:12]} at {nightly['finished_at']}")
     starter = data.get("auto_start")

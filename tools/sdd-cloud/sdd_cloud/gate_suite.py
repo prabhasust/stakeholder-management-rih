@@ -35,10 +35,11 @@ from pathlib import Path
 
 from sdd_cloud.credentials import keep_only
 from sdd_cloud.gitops import GitError, create_bundle, run_git
-from sdd_cloud.layout import feature_branch, gate_suite_folder, gate_suite_task_folder
+from sdd_cloud.layout import feature_branch, gate_suite_folder, gate_suite_queue_key, gate_suite_task_folder
 from sdd_cloud.coordinate import read_json   # not nightly's copy: nightly imports dispatch, which imports this
 from sdd_cloud.redact import credential_values, redact_text, scan_commits, scan_config
 from sdd_cloud.repositories import prefix_overrides
+from sdd_cloud.vcpu import budget_of, in_use as vcpu_in_use
 
 SUITE_JOB = "sdd-gate-suite"
 GOAL_MINUTES = 25        # NFR-16: the owner's brief asks for a code gate in 20 to 25 minutes
@@ -60,6 +61,7 @@ REPOSITORY_CONFIGS = ("vitest.config.ts", "vitest.config.mts", "vitest.config.js
 # How long a task with no result counts as running (T099): its deadline and a minute to store what it has, or, for a
 # request without a deadline, the job's timeout (gate_suite_timeout in the Terraform, 1800s by default).
 STORE_MINUTES = 1
+QUEUED_RECHECK_MINUTES = 5   # T080: how soon to look again at a suite still waiting in the queue
 TASK_TIMEOUT_MINUTES = 30
 CGROUP = Path("/sys/fs/cgroup")   # the container's memory, in cgroup v2's files
 GIB = 2 ** 30
@@ -115,6 +117,24 @@ def start_suite(repo: Path, feature_id: str, config, store, runner) -> str:
     return send_suite(repo, feature_id, branch, config, store, runner)[1]
 
 
+def no_room_for_suite(config, runner) -> str | None:
+    """T080: why a suite cannot start now under the vCPU budget, or None when it fits or there is no budget.
+    It counts every running stage, coordinator job and suite, however they were started."""
+    budget = budget_of(config)
+    if budget is None:
+        return None
+    from sdd_cloud.dispatch import COORDINATE_JOB, STEP_JOBS, count_running   # here: dispatch imports this module
+    jobs = {**STEP_JOBS, "coordinate": COORDINATE_JOB, "suite": SUITE_JOB}
+    try:
+        used = vcpu_in_use(budget, {kind: count_running(runner.executions(job)) for kind, job in jobs.items()})
+    except Exception as error:   # any Cloud Run refusal: the dispatcher counts again before it starts it
+        return f"The vCPU in use could not be counted ({error}); the dispatcher starts it once it fits."
+    if used + budget["needs"]["suite"] <= budget["max"]:
+        return None
+    return (f"{used} of {budget['max']} vCPU are in use and it needs {budget['needs']['suite']}; the dispatcher starts "
+            "it when they are free (T080).")
+
+
 def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, train: dict | None = None) -> tuple:
     """Send the head of `branch` for `feature_id` and start one execution. A train car (FR-63) passes its own branch
     and `train` ({train, car, features}), which the request and the report carry. Returns (the suite id, what it
@@ -122,6 +142,15 @@ def send_suite(repo: Path, feature_id: str, branch: str, config, store, runner, 
     suite_id, request = upload_suite(repo, feature_id, branch, config, store, train)
     settings, specs, balance = config.gate_suite, request["specs"], request["balance"]
     head, merge_base = request["head"], request["merge_base"]
+    full = no_room_for_suite(config, runner)
+    if full:   # T080: the dispatcher starts it once it fits
+        from sdd_cloud.dispatch import enqueue_suite   # here: dispatch imports this module
+        enqueue_suite(store, feature_id, suite_id, suite_id, 0, dt.datetime.now(dt.timezone.utc).isoformat())
+        return suite_id, "\n".join([
+            f"gate suite {suite_id} queued for {feature_id}: {branch} at {head[:12]}, merge base {merge_base[:12]} "
+            f"on {config.base_branch}.", full,
+            f"Next: sdd-cloud status shows when it runs; then sdd-cloud gate-suite {feature_id} --report {suite_id}",
+        ])
     execution = runner.run(SUITE_JOB, {"SDD_GATE_SUITE": suite_id, **prefix_overrides(store)})   # phase 6, SC-11
     return suite_id, "\n".join([
         f"gate suite {suite_id} started for {feature_id}: {branch} at {head[:12]}, merge base {merge_base[:12]} "
@@ -532,7 +561,8 @@ def suite_report(store, suite_id: str, now: dt.datetime | None = None) -> dict:
         raise SuiteRefused(f"there is no gate suite {suite_id} in the bucket.")
     shards = request["shards"]
     now = now or dt.datetime.now(dt.timezone.utc)
-    tasks = [task_state(store, suite_id, index, request, now) for index in range(shards + 1)]
+    began = suite_began(store, suite_id, request)
+    tasks = [task_state(store, suite_id, index, request, now, began) for index in range(shards + 1)]
     counts = {task["task_count"] for task in tasks if task.get("task_count")}
     for task in tasks:   # a job with too few tasks never starts the rest: they are not waiting
         if task["state"] == "waiting" and counts and task["task"] >= min(counts):
@@ -545,9 +575,9 @@ def suite_report(store, suite_id: str, now: dt.datetime | None = None) -> dict:
     return {
         "suite": suite_id, "feature": request["feature"], "branch": request["branch"], "commit": request["head"],
         "merge_base": request["merge_base"], "base_branch": request["base_branch"], "shards": shards,
-        "verdict": verdict(tasks, missing), "started_at": request["started_at"],
+        "verdict": verdict(tasks, missing), "started_at": began or request["started_at"],
         "last_finished_at": max(finished, default=None),
-        "wall_minutes": minutes_between(request["started_at"], max(finished, default=None)),
+        "wall_minutes": minutes_between(began or request["started_at"], max(finished, default=None)),
         "tasks": tasks, "files": files, "no_result": missing,
         "known_cloud_failures": known_cloud_failures(files, request),
         "slowest": sorted(files, key=lambda item: -item["seconds"])[:SLOWEST_SHOWN],
@@ -558,9 +588,17 @@ def suite_report(store, suite_id: str, now: dt.datetime | None = None) -> dict:
     }
 
 
-def task_state(store, suite_id: str, index: int, request: dict, now: dt.datetime) -> dict:
+def suite_began(store, suite_id: str, request: dict) -> str | None:
+    """When the suite's job was started: when it was sent, or, for a suite that waited in the queue for free vCPU
+    (T080), when the dispatcher started it. None while it still waits there."""
+    queued = read_json(store, gate_suite_queue_key(suite_id))
+    return request["started_at"] if queued is None else queued.get("started_at")
+
+
+def task_state(store, suite_id: str, index: int, request: dict, now: dt.datetime, began: str | None) -> dict:
     """The task's result, or what is known when it has none: whether it started, and whether it is still within its
-    time (T099): `running` (started) or `waiting` (not started yet), until `has_until`."""
+    time (T099): `running` (started) or `waiting` (not started yet), until `has_until`. A suite still in the queue
+    (`began` None, T080) is waiting with no limit; a person looks again after QUEUED_RECHECK_MINUTES."""
     shards = request["shards"]
     folder = gate_suite_task_folder(suite_id, index)
     result = read_json(store, f"{folder}/result.json")
@@ -569,13 +607,18 @@ def task_state(store, suite_id: str, index: int, request: dict, now: dt.datetime
     part, shard = task_part(index, shards)
     started = read_json(store, f"{folder}/started.json")
     progress = read_json(store, f"{folder}/progress.json") if started else None
-    began = started["started_at"] if started else request["started_at"]
-    has_until = (dt.datetime.fromisoformat(began) + dt.timedelta(minutes=time_allowed(request))).isoformat(timespec="seconds")
+    if not started and began is None:   # T080: still in the queue
+        has_until = (now + dt.timedelta(minutes=QUEUED_RECHECK_MINUTES)).isoformat(timespec="seconds")
+    else:
+        since = started["started_at"] if started else began
+        has_until = (dt.datetime.fromisoformat(since) + dt.timedelta(minutes=time_allowed(request))).isoformat(timespec="seconds")
     within = now < dt.datetime.fromisoformat(has_until)
     state = {"task": index, "part": part, "shard": shard, "shards": shards,
              "state": ("running" if within else "started") if started else ("waiting" if within else "not started"),
              "started_at": (started or {}).get("started_at"), "attempt": (started or {}).get("attempt", 0),
              "task_count": (started or {}).get("task_count"), "has_until": has_until}
+    if not started and began is None:   # T080
+        state.update(queued=True, minutes_allowed=time_allowed(request))
     if progress:   # what the task last uploaded before it went quiet (T097)
         state.update(planned=progress["planned"], files=progress["files"], running=progress["running"],
                      memory=progress.get("memory"), last_heard_at=progress["at"])
@@ -655,7 +698,10 @@ def notes(tasks: list[dict], shards: int) -> list[str]:
     for task in tasks:
         name = f"task {task['task']} ({describe_part(task['part'], task['shard'], shards)})"
         retry = " (Cloud Run's retry of it)" if task.get("attempt") else ""
-        if task["state"] == "waiting":
+        if task["state"] == "waiting" and task.get("queued"):   # T080
+            lines.append(f"{name}: waiting in the queue for free vCPU; it has {task['minutes_allowed']:g} minutes from "
+                         "when the dispatcher starts it")
+        elif task["state"] == "waiting":
             lines.append(f"{name}: waiting to start; it has until {task['has_until']}")
         elif task["state"] == "not started":
             lines.append(f"{name}: no result: it has not started")

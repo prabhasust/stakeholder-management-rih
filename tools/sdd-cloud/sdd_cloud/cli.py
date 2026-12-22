@@ -35,6 +35,7 @@ from sdd_cloud.audit_trail import AuditReadError, log_owner_event, merged_audit
 from sdd_cloud.backends import open_runner
 from sdd_cloud.commit_guard import set_commit_guard, worktree_settings_on
 from sdd_cloud.config import CloudConfig, ConfigError, load_config
+from sdd_cloud.vcpu import budget_of
 from sdd_cloud.coordinate import coordination_features, draft_feedback, newest_draft
 from sdd_cloud.dispatch import dispatch as dispatch_queue, enqueue, save_dispatch_settings
 from sdd_cloud.gate_suite import SuiteRefused, show_report, start_suite
@@ -708,7 +709,7 @@ def dispatch(args, repo: Path, config: CloudConfig) -> str:
         return logs(args.feature_id, store, config.region, project, read_with_gcloud, follow=args.follow,
                     out=lambda line: print(line, flush=True), execution=args.execution)
     if args.command == "status":
-        data = status_data(store, open_runner(config.region), config.slots)
+        data = status_data(store, open_runner(config.region), config.slots, vcpu=budget_of(config))
         return json.dumps(data, indent=2) if args.json else status_text(data)
     if args.command == "watch":
         print("watching the bucket's events (Ctrl-C stops)", flush=True)
