@@ -8430,11 +8430,11 @@ It also restores the previous pack version and seeds (`npm run generate` to conf
 | `specs/039-dynamics-365-power-apps/contracts/dynamics-365-webapi.openapi.yaml` | 1.0.0 | see G3 pack |
 | `specs/039-dynamics-365-power-apps/contracts/power-pages-submissions.openapi.yaml` | 1.0.0 | see G3 pack |
 
-## 35. F-029 Assistant interface for other assistants (proposal, plan stage)
+## 38. F-029 Assistant interface for other assistants (proposal, plan stage)
 
 **Source:** `specs/029-assistant-interface-for-other/` (spec approved at G2 `0e69d7cda069`; plan, data model, contract `assistant-interface.openapi.yaml` 1.0.0, ADR-F029-01 to ADR-F029-04, CR-F029-01 to CR-F029-08). **Status:** Proposal for G3; checked against the built code at implement (T035, 2026-12-22): the differences are in S2, S3, S4 and S5 below. Identifiers (IFC, RCL, NCK, ACM, outcomes) are those of the F-029 data model.
 
-### 35.1 Context (delta to 12.1 and 14.1)
+### 38.1 Context (delta to 12.1 and 14.1)
 
 ```text
  Hub user --prompt--> Other assistant (Microsoft 365 Copilot or approved local agent; in this build: assistant client mock)
@@ -8451,7 +8451,7 @@ It also restores the previous pack version and seeds (`npm run generate` to conf
  The hub never calls the other assistant (no outbound adapter; MS-37, D16).
 ```
 
-### 35.2 Containers and trust boundaries (delta)
+### 38.2 Containers and trust boundaries (delta)
 
 ```text
 +------------------------+  B7  +--------------------------------------------+   as U   +---------------------+
@@ -8489,11 +8489,11 @@ It also restores the previous pack version and seeds (`npm run generate` to conf
 5. Otherwise `askAssistant` runs F-019's path (CON-11, SCK-01 to SCK-07). For an `answered` reply, `interfaceStep.classifyAnswered` applies RCL to the facts just read. If the class is `general` or `sensitive`, the answer is sent; otherwise `ask_in_hub`.
 6. One AI query entry is written with `askingAssistant`. `reply-mapping.ts` builds the reply. Nothing is cached or kept.
 
-### 35.3 Processing locations
+### 38.3 Processing locations
 
 See section 3 (rows for `services/bff/src/assistant-interface`, `mocks/assistant-client` and SYS-018). SYS-018's location is not recorded. CON-18 refuses sandbox and live until it is recorded as Australia, and refuses to start if a location outside Australia is recorded.
 
-### 35.4 Text sequences (each with its failure path)
+### 38.4 Text sequences (each with its failure path)
 
 **S1 — ask and answer (wholly general or sensitive)**
 
@@ -8604,11 +8604,11 @@ Identity mock refuses an unknown clientId         -> 400; the client reports and
 A reply does not validate against the contract    -> contractValid false; T-CTR-01 fails
 ```
 
-### 35.5 Rollback (F-029)
+### 38.5 Rollback (F-029)
 
 Revert the F-029 merge commit, then run `npm run generate` to rebuild pack 2.34.0 (or the base version at that time) and its seeds. All eight CRs revert with it, profile 1.5.0 support included; the simulated profile fixture reverts in the same commit. No data migration, cloud resource or tenant change.
 
-### 35.6 Sources
+### 38.6 Sources
 
 | Path | Version | SHA-256 (first 12) |
 |---|---|---|

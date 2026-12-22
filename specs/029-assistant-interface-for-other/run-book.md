@@ -4,7 +4,7 @@
 
 ## Start in simulated mode
 
-1. `npm ci`, then `npm run generate` (pack 2.35.0 and its seeds).
+1. `npm ci`, then `npm run generate` (pack 2.38.0 and its seeds).
 2. `npm run start:local`. Every part, `assistant-client` included, is ready within 300 s. The default `CON18_MODE` is `simulated`; nothing needs setting.
 3. The environment profile must be 1.5.0 (`identity.hubClientIds` and `assistantInterface.approvedAssistants`; the simulated fixture is `simulated-local.json`). A 1.4.0 profile gives an empty approved list and every interface call is refused 403.
 4. **Known block on this branch:** the pack makes the system stop at start with `The seed GEN-038 has no review record yet`. A person writes `governance/approvals/004-sign-in-with-entra/directory-review-GEN-038.yaml` first. This is not a fault of the interface.

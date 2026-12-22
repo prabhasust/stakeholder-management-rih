@@ -1,7 +1,7 @@
 <!-- id: D09 | version: 2.1.0 | owner: product-owner | stage: converge | status: draft -->
 # User acceptance record — specs/029-assistant-interface-for-other/uat.md
 
-Drafted by the converge agent from the spec's acceptance criteria. People run these and record results. Only the business owner signs. All data is synthetic (pack 2.35.0).
+Drafted by the converge agent from the spec's acceptance criteria. People run these and record results. Only the business owner signs. All data is synthetic (pack 2.38.0).
 
 ## Scenarios
 | UAT ID | AC / FR IDs | Persona | Steps | Expected result | Test data (generated only) |

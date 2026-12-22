@@ -9,7 +9,7 @@
 - **A client class check on every route that takes a token.** An approved assistant's token works on the interface only; a token with no client is refused everywhere. Environment profile 1.5.0 adds `identity.hubClientIds` and `assistantInterface.approvedAssistants`.
 - **One AI query entry per question**, with `askingAssistant`; refusals logged with a reason.
 - **An assistant client mock** (`mocks/assistant-client/`) and an identity-mock option to issue a token for a named client.
-- **Pack 2.35.0**: 20 CON-18 questions with answer-key entries, delivery markers, five added `sys-009` questions.
+- **Pack 2.38.0**: 20 CON-18 questions with answer-key entries, delivery markers, five added `sys-009` questions.
 - **A ring-fencing surface and probe door** for the interface.
 - **CON-18 settings** (`CON18_*`): simulated only; sandbox and live are refused, naming each missing condition.
 

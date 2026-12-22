@@ -50,7 +50,7 @@ const F039_SEEDS = new Set(["sys-015.json", "sys-019.json", "sys-024.json"]);
 const F039_KEYS = new Set(["f039-answer-key.json"]);
 
 /**
- * F-029 (pack 2.35.0) rebuilds the CON-18 seed sys-018 (its 20-item question set), so it differs from the base commit on purpose.
+ * F-029 (pack 2.38.0) rebuilds the CON-18 seed sys-018 (its 20-item question set), so it differs from the base commit on purpose.
  * Named here, not caught; every other seed file is still compared.
  */
 const F029_REGENERATED_SEEDS = new Set(["sys-018.json"]);

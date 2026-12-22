@@ -179,7 +179,7 @@ describe("t_seed_07 nothing else changes", () => {
   // items, PACK_VIEWERS in f039-items.ts). sys-006 and sys-008 already match the base's copy, which holds F-031's and F-042's rows. The
   // volume V-UNVERIFIED-AT-T is 17 (F-031: 14 unverified external people and organisations). The other 19 of the 24 seed files are the
   // base's, unchanged. The five hashes were copied from this test's own diff after the last `npm run generate`.
-  // F-029 (pack 2.35.0) re-records four fingerprints, copied from this test's own diff after the last `npm run generate`: sys-001 and
+  // F-029 (pack 2.38.0) re-records four fingerprints, copied from this test's own diff after the last `npm run generate`: sys-001 and
   // sys-001-changes (the generation and review ids), sys-009 (F-029's five added questions AQ-F029-01 to -05) and
   // sys-018 (the CON-18 question set of 20 items). The other 20 seed files are unchanged.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;

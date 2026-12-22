@@ -1,6 +1,6 @@
 // T012 (F-029; FR-016, FR-024, NFR-001, SIM-MCK-04, SIM-MCK-14, SIM-MCK-18, SIM-ENV-05; T-MOCK-01, T-CTR-02): the assistant
 // client mock (SIM 5.17) through the started system with outbound network blocked.
-// The first block needs the started system (`startSystem()`). Pack 2.35.0's identity seed (GEN-038) has no review record
+// The first block needs the started system (`startSystem()`). Pack 2.38.0's identity seed (GEN-038) has no review record
 // yet, and a person must write it, so the system stops at `mock-SYS-001` and that block is `not run (GEN-038 review record
 // missing)`. It is written and runs as soon as the record exists. The other blocks run in this process.
 import { execFileSync } from "node:child_process";
