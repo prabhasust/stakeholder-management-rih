@@ -8,6 +8,7 @@ import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { contractErrorsOf } from "../support/data-quality-contract";
 import { DATA_QUALITY_CONTRACT } from "../support/data-quality-doors";
 import { dataQualityKey, keyCase, keyListIds, keyPageOf, keyUser, recordIdOfKeyItem } from "../support/data-quality-key";
+import { isBriefingItem } from "../support/briefing-pack";
 import { f022AddedItemIds } from "../support/f022-added-rows";
 import { readQuality } from "../support/data-quality-steward";
 import { onRunDay, sweepProfilePath } from "../support/register-doors";
@@ -43,10 +44,20 @@ async function allItems(token: string, view: "mine" | "all"): Promise<{ items: I
  * a review date in the past, so they are in "all I may open" for the S&E leads and the network steward too. The key counts them;
  * the spec's numbers below count F-031's own cases, so the check of those numbers leaves F-022's records out.
  */
-const F022_RECORD_IDS: ReadonlySet<string> = new Set(recordsSeed().records
-  .filter((record) => f022AddedItemIds().has(record.itemId))
-  .map((record) => String(record.mockSeedForm.srih_positionid ?? record.mockSeedForm.srih_issueid ?? ""))
-  .filter((id) => id !== ""));
+const F022_RECORD_IDS: ReadonlySet<string> = recordIdsOf((itemId) => f022AddedItemIds().has(itemId));
+
+/**
+ * The record ids of the positions and issues F-030 adds for its briefing pack. As with F-022's, the key counts the ones that
+ * are due for review; the spec's numbers count F-031's own cases, so the check of those numbers leaves F-030's out.
+ */
+const F030_RECORD_IDS: ReadonlySet<string> = recordIdsOf(isBriefingItem);
+
+function recordIdsOf(wanted: (itemId: string) => boolean): ReadonlySet<string> {
+  return new Set(recordsSeed().records
+    .filter((record) => wanted(record.itemId))
+    .map((record) => String(record.mockSeedForm.srih_positionid ?? record.mockSeedForm.srih_issueid ?? ""))
+    .filter((id) => id !== ""));
+}
 
 /** The numbers the spec restates (Story 2 scenario 5): F-031's own cases. */
 const EXPECTED: Array<{ alias: string; view: "mine" | "all"; total: number }> = [
@@ -60,7 +71,7 @@ describe("TS-14 the Reviews due list equals the answer key (FR-005)", () => {
   it.each(EXPECTED)("fr_005 $alias on $view gets $total items: the key's records, each with its review date and its reason", async ({ alias, view, total }) => {
     const { items, total: counted, defaultView } = await allItems(await system.tokenFor(keyUser(alias)), view);
     const expected = keyPageOf(alias, view).lists["reviews-due"];
-    const ownCases = expected.filter((one) => !F022_RECORD_IDS.has(recordIdOfKeyItem(one.caseId)));
+    const ownCases = expected.filter((one) => !F022_RECORD_IDS.has(recordIdOfKeyItem(one.caseId)) && !F030_RECORD_IDS.has(recordIdOfKeyItem(one.caseId)));
     expect(ownCases.length, `the key's ${alias} ${view} count of F-031's own cases`).toBe(total);
     expect(defaultView).toBe(view);
     expect(counted).toBe(expected.length);

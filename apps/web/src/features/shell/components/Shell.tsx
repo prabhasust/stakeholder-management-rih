@@ -25,6 +25,7 @@ import { registerLibraryPages } from "../../message-library/library-registration
 import { registerRiskPages } from "../../risks/risk-registrations";
 import { documentPage, registerDocumentPages } from "../../documents/document-registrations";
 import { registerAccountabilityPages } from "../../accountability/accountability-registrations";
+import { registerBriefingPages } from "../../briefings/briefing-registrations";
 import { registerAdminPages } from "../../admin/admin-registrations";
 import { registerDataQualityPages } from "../../data-quality/data-quality-registrations";
 import { useOptionalDataQualitySignIn } from "../../data-quality/data-quality-session";
@@ -162,6 +163,9 @@ export function Shell({ settings, session, onSignOut, status, askBff }: ShellPro
   // F-026 (FR-011): the accountability page, registered the same way.
   useState(registerAccountabilityPages);
   useEffect(() => registerAccountabilityPages(), []);
+  // F-030 (CR-F030-05): the Briefings page and the pack pages under it, registered the same way.
+  useState(registerBriefingPages);
+  useEffect(() => registerBriefingPages(), []);
   // F-027 (CR-F027-04): the Dashboards page, registered the same way.
   useState(registerDashboardsPage);
   useEffect(() => registerDashboardsPage(), []);

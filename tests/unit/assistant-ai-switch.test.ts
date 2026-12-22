@@ -47,12 +47,14 @@ describe("T-CTL-09 the AI switch fails closed", () => {
 });
 
 describe("T-CTL-10 the AI-enabled field list (DEC-F019-07)", () => {
-  it("holds exactly A-06's seven capture-item fields", () => {
+  // Updated by F-030 (CR-F030-02): one more field, the AI lines of a briefing pack.
+  it("holds exactly A-06's seven capture-item fields and F-030's briefing-pack body", () => {
     expect(AI_ENABLED_FIELDS).toEqual([
       { table: "capture-item", column: "summary" }, { table: "capture-item", column: "sentiment" },
       { table: "capture-item", column: "topics" }, { table: "capture-item", column: "people" },
       { table: "capture-item", column: "organisations" }, { table: "capture-item", column: "roles" },
       { table: "capture-item", column: "deadlines" },
+      { table: "briefing-pack", column: "body" },
     ]);
   });
 

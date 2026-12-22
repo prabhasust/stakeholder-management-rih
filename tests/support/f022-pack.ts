@@ -28,8 +28,14 @@ export function f022Rows(entitySet: string): SeedRecord[] {
     && !record.itemId.startsWith("PACK-DQ-"));
 }
 
-/** Every row of one table in the records seed, earlier features' included. */
-export const allRows = (entitySet: string): SeedRecord[] => loadRecordsSeed().records.filter((record) => entitySetOf(record) === entitySet);
+/**
+ * F-030's briefing rows (`PACK-XXX-3nnnn`, numbered from 30001). They hold a position awaiting approval and a position with two open versions on
+ * purpose (the briefing cases of FS-POS), which F-022's "exactly one awaits approval" rule (RS-24) does not cover: that rule is about F-022's own cases.
+ */
+const isBriefingRow = (record: SeedRecord): boolean => /^PACK-[A-Z]+-3\d{4}$/.test(record.itemId);
+
+/** Every row of one table in the records seed, earlier features' included but not F-030's briefing rows. */
+export const allRows = (entitySet: string): SeedRecord[] => loadRecordsSeed().records.filter((record) => entitySetOf(record) === entitySet && !isBriefingRow(record));
 
 export const idOfRow = (record: SeedRecord, column: string): string => String(record.mockSeedForm[column]);
 export const text = (record: SeedRecord, column: string): string => String(record.mockSeedForm[column] ?? "");

@@ -1,0 +1,597 @@
+openapi: 3.1.0
+info:
+  title: SRIH backend-for-frontend - Briefing pack (F-030)
+  version: 1.0.0
+  x-data-class-rule: >
+    Every field, parameter and header carries x-data-class (API-09). Pack lines name government people and quote
+    records, so their class is the highest class of the records drawn on, up to restricted; it is never opinion except
+    the relationship-status point shown to a column-profile holder (FR-007, A-07). Identifiers, enums, counts and problem
+    fields are general. The seal holds identifiers and digests only (data-model section 6).
+  description: >
+    Source: F-030 FR-001 to FR-037; data-model.md; ADR-F030-01 (pack seal). Every request carries a bearer token from the
+    hub's sign-in (F-004) and an optional X-Request-Id (UUID v4); every reply echoes x-request-id, and the same id is sent
+    to every mock the request reaches (FR-026). Request steps (token, per-client rate limit, input limits, hub role),
+    refusal logging and the problem format are the BFF's shared ones (F-006, F-013). Every record is read as the signed-in
+    user through F-006's access-checked reader; a subject the user may not open is 404 not_found, the same as one that does
+    not exist (AM-04). Nothing of a pack is stored: no srih_briefingpack or srih_briefingsource row is written (FR-019).
+    The hub administrator, compliance reviewer and support administrator (elevated or not) hold no business view right,
+    so every operation answers them 403 (FR-014). No property outside a schema is accepted or returned; an unknown
+    property, a query string where none is declared, or a body where none is declared is answered 400 with `field`.
+servers:
+  - url: https://127.0.0.1:4443
+    description: simulated mode, loopback (F-013 start command)
+security:
+  - hubBearer: []
+paths:
+  /api/v1/briefings:
+    post:
+      operationId: generateBriefing
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one pack for one subject, not a list of records; the pack has its own roles filter (roleIds) chosen on the form, so the lens does not apply (owner to confirm, F-030 pr feedback 3 ruling 2)"
+      summary: Make a briefing pack for one subject, as the signed-in user (FR-001 to FR-010, FR-014 to FR-016, FR-023, FR-024, FR-037)
+      description: >
+        Reads the subject and its directly linked records as the user (data-model section 3), builds the "From records"
+        lines, and, only when the user is offered AI lines (ai.enabled, the briefing-pack.body mode is suggest, and the
+        role holds a create grant), asks CON-11 proposeBriefingLines with candidate source ids only. Every AI citation is
+        re-checked as the user; a line failing any check is dropped (data-model section 7). An assistant failure never
+        fails this request: the reply is 200 with "From records" lines and the notice ai-unavailable. Writes one access-log
+        read entry when a restricted, ring-fenced or status-rating value was returned (FR-034), the AI query entries and
+        the AI Suggestion log entries of data-model sections 8 and 11. Synchronous; bounded by CON-11's 28,000 ms budget.
+        The pack is built within the data-model section 3 caps (160 lines, 10 sources a line, 350 records). Past a cap it
+        is cut in a fixed order, each cut section says how many lines are not shown (notShown), and the notice
+        pack-shortened is added; the signed seal's length is checked, and the pack is cut further or the request is
+        refused 503, so the seal is never over its limit. The caps are interim (DEC-F030-19). A body over 4,000
+        characters is 413 too_large.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GenerateRequest' }
+      responses:
+        '200':
+          description: The pack (status ai-draft) and its seal
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BriefingPack' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/briefings/ai-line-actions:
+    post:
+      operationId: actOnAiLine
+      x-srih-role-lens: no-six-type-records
+      x-srih-role-lens-reason: "acts on one AI line of one sealed pack and returns no record of the six types"
+      summary: Confirm, edit or remove one AI line (FR-010, FR-012, A-06)
+      description: >
+        Only for a user whose role holds a create grant (FR-033); an Executive or Approver is refused 403 and the refusal
+        is logged (Story 5 scenario 7). The line must be an AI line in the seal; a lineId that is not in the seal (or is a
+        "From records" line) is 400 bad_request with field lineId, the same reply in every case so nothing is hinted: the
+        seal is signed, so a valid seal without the line is a caller error, not a conflict (data-model section 6). A body
+        over 70,000 characters is 413 too_large. confirm moves ai-draft or ai-edited to
+        ai-confirmed; edit takes the new text (plain characters, 1 to 2,000), keeps the line's original sources and sets
+        ai-edited; remove takes the line out. Each action writes one AI Suggestion log entry (accepted, edited, rejected)
+        holding no text; if the entry cannot be written the action is refused 503 and the seal is unchanged. Replies with
+        the updated pack view and a new seal. Idempotency-Key required: a repeat with the same key and the same body gives
+        the same reply without a second log entry, after the access decision is made again (P7).
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AiLineActionRequest' }
+      responses:
+        '200':
+          description: The updated pack and a new seal
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BriefingPack' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409': { $ref: '#/components/responses/SealNotValid' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/briefings/reviews:
+    post:
+      operationId: markBriefingReviewed
+      x-srih-role-lens: no-six-type-records
+      x-srih-role-lens-reason: "marks one sealed pack Reviewed and returns no record of the six types"
+      summary: Mark a pack Reviewed (FR-011, FR-018, FR-034)
+      description: >
+        The service decides (FR-018): the caller holds a create grant; no AI line in the seal is ai-draft or ai-edited;
+        the pack has at least one source (A-12). It reads every source again as the user and rebuilds the "From records"
+        lines (research R-08): lines whose source now fails, or whose wording no longer matches the seal's digest, are
+        dropped with the notice lines-dropped-access or lines-changed; an AI line with a source that now fails is dropped
+        with the denied entry and alert (FR-010). It writes one access-log read entry (FR-034) and nothing else; it prints
+        the reviewer's display name and today's date (Canberra). A refusal is 403 (no right) or 409 (not ready) and is
+        logged as a refused request (FR-021). A body over 70,000 characters is 413 too_large. Replies with status reviewed and a new seal.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SealOnly' }
+      responses:
+        '200':
+          description: The pack, status reviewed, and a new seal
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BriefingPack' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409': { $ref: '#/components/responses/NotReady' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/briefings/exports:
+    post:
+      operationId: exportBriefing
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "one file of one Reviewed pack, rebuilt from its seal with the roles filter the pack was made with; not a list of records (owner to confirm, F-030 pr feedback 3 ruling 2)"
+      summary: Download a Reviewed pack as Word or PDF (FR-020, FR-021, FR-025, FR-033, FR-035)
+      description: >
+        Refused 409 not_reviewed unless the seal says reviewed, whatever the body says (FR-018, FR-020; Story 5 scenario
+        11). Re-reads every source as the user and rebuilds every "From records" line; AI wording is taken from
+        confirmedTexts only for lines the seal holds as ai-confirmed and only when the text's SHA-256 equals the seal's
+        digest; any other AI wording is refused 400 field confirmedTexts. Checks F-006's export right for every record in
+        the seal's drawnOn list (FR-033); any failure is 403 with the plain message, naming no person or record, and is
+        logged. The same check covers every record a count line counted but did not cite (data-model section 3). A body over 100,000 characters is 413 too_large. Drops lines that fail (lines-dropped-access, lines-changed, position-changed) and says so in the file.
+        Writes the export access-log entry (alwaysLogged) before the reply, which gives the record.export event at the
+        security monitoring mock (FR-021). The file goes only to the caller as a download; nothing is kept (Cache-Control
+        no-store). Idempotency-Key required; only the request id is kept for a repeat, never the file; a repeat is
+        decided again and, if allowed, the file is made again and logged again (P7, as F-027).
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExportRequest' }
+      responses:
+        '200':
+          description: The file
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            Content-Disposition:
+              schema: { type: string, maxLength: 200, x-data-class: general }
+              description: attachment; filename="briefing-<yyyy-mm-dd>.docx|pdf" (no subject name in the file name)
+            x-srih-sensitivity:
+              schema: { type: string, enum: [general, sensitive, restricted], x-data-class: general }
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema: { type: string, format: binary, maxLength: 20971520, x-data-class: restricted }
+            application/pdf:
+              schema: { type: string, format: binary, maxLength: 20971520, x-data-class: restricted }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '409': { $ref: '#/components/responses/NotReady' }
+        '413': { $ref: '#/components/responses/TooLarge' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/briefings/meetings:
+    get:
+      operationId: listBriefingMeetings
+      x-srih-role-lens: no-six-type-records
+      x-srih-role-lens-reason: "the caller own calendar events, which are not one of the six record types"
+      summary: The caller's own upcoming meetings to brief from (FR-002; behind F-018's calendar switch, research R-12)
+      description: >
+        With F-018's calendar switch off (the shipped default) the reply is state switched-off with no meeting and no
+        calendar is read. With the switch on and the caller's srih_calendaroptin decision not on, state not-opted-in and
+        no calendar is read. Otherwise the caller's own calendar is read as the caller through CON-03 (F-017) for the next
+        14 days (P-01): subject, start and attendee addresses only, never the body; cancelled, private and started events
+        are left out (A-10). Takes no query string and no body.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The list
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /api/v1/briefings/issues:
+    get:
+      operationId: listBriefingIssues
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "a pick list inside the form that chooses one issue to brief on (P-07 form pick lists); titles and ids only"
+      summary: Issues the caller may open, to choose one to brief on until F-022 builds the issue page (FR-001, B7)
+      description: >
+        Lists srih_issue rows visible to the caller (F-006), title containing `text` when given, newest first, at most 50.
+        Returns titles and ids only. A refused or hidden row is never counted or hinted at.
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+        - name: text
+          in: query
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 100, x-data-class: general }
+      responses:
+        '200':
+          description: The list
+          headers:
+            x-request-id: { $ref: '#/components/headers/RequestId' }
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssueChoices' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/NotSignedIn' }
+        '403': { $ref: '#/components/responses/NotAllowed' }
+        '429': { $ref: '#/components/responses/Throttled' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+components:
+  securitySchemes:
+    hubBearer:
+      type: http
+      scheme: bearer
+      description: Hub access token (F-004). Authorization header at most 8192 characters.
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      schema: { type: string, format: uuid, x-data-class: general }
+      description: UUID v4 from the web app; generated when missing; an invalid value is answered 400 (F-006 request steps).
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid, x-data-class: general }
+      description: UUID; missing or invalid is 400 field Idempotency-Key (F-006 / F-027 pattern; kept 24 hours in memory, per caller).
+  headers:
+    RequestId:
+      schema: { type: string, format: uuid, x-data-class: general }
+    RetryAfter:
+      schema: { type: integer, minimum: 1, maximum: 60, x-data-class: general }
+    NoStore:
+      schema: { type: string, const: no-store, x-data-class: general }
+  schemas:
+    Uuid: { type: string, format: uuid, x-data-class: general }
+    TimeFrame:
+      type: string
+      enum: [last-6-weeks, last-3-months, last-6-months, last-12-months, last-24-months]
+      x-data-class: general
+    Subject:
+      type: object
+      additionalProperties: false
+      required: [kind, id]
+      properties:
+        kind: { type: string, enum: [person, organisation, issue, meeting], x-data-class: general }
+        id:
+          type: string
+          minLength: 1
+          maxLength: 512
+          x-data-class: general
+          description: A uuid for person, organisation and issue (else 400 field subject.id); the calendar event id for meeting (printable ASCII only, else 400 field subject.id, so the seal stays inside its limit).
+    GenerateRequest:
+      type: object
+      additionalProperties: false
+      required: [subject, timeFrame, roleIds]
+      properties:
+        subject: { $ref: '#/components/schemas/Subject' }
+        timeFrame: { $ref: '#/components/schemas/TimeFrame' }
+        roleIds:
+          type: array
+          minItems: 0
+          maxItems: 20
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Uuid' }
+          x-data-class: general
+          description: Empty means "All roles". Each must be a stakeholder-side role the caller may open, else 400 field roleIds.
+    Seal:
+      type: string
+      minLength: 1
+      maxLength: 61000
+      pattern: '^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+      x-data-class: general
+      description: >
+        The pack seal (data-model section 6). Identifiers and digests only. The limit is worked out from the pack caps
+        (160 lines, 10 sources a line, 350 records): the worst case is 60,807 characters (DEC-F030-17).
+    SealOnly:
+      type: object
+      additionalProperties: false
+      required: [seal]
+      properties:
+        seal: { $ref: '#/components/schemas/Seal' }
+    AiLineActionRequest:
+      type: object
+      additionalProperties: false
+      required: [seal, lineId, action]
+      properties:
+        seal: { $ref: '#/components/schemas/Seal' }
+        lineId: { $ref: '#/components/schemas/LineId' }
+        action: { type: string, enum: [confirm, edit, remove], x-data-class: general }
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          x-data-class: restricted
+          description: Required for edit and refused for confirm and remove (400 field text). Plain characters; control characters other than line breaks are refused.
+    ExportRequest:
+      type: object
+      additionalProperties: false
+      required: [seal, format, confirmedTexts]
+      properties:
+        seal: { $ref: '#/components/schemas/Seal' }
+        format: { type: string, enum: [docx, pdf], x-data-class: general }
+        confirmedTexts:
+          type: array
+          minItems: 0
+          maxItems: 8
+          x-data-class: restricted
+          items:
+            type: object
+            additionalProperties: false
+            required: [lineId, text]
+            properties:
+              lineId: { $ref: '#/components/schemas/LineId' }
+              text: { type: string, minLength: 1, maxLength: 2000, x-data-class: restricted }
+          description: One entry for each ai-confirmed line in the seal, and no other. A missing, extra or non-matching entry is 400 field confirmedTexts.
+    LineId: { type: string, pattern: '^[0-9a-f]{16}$', x-data-class: general }
+    Citation:
+      type: object
+      additionalProperties: false
+      required: [number, table, recordId, title, noPageYet]
+      properties:
+        number: { type: integer, minimum: 1, maximum: 100000, x-data-class: general }
+        table: { type: string, maxLength: 64, x-data-class: general }
+        recordId: { $ref: '#/components/schemas/Uuid' }
+        title: { type: string, maxLength: 300, x-data-class: restricted }
+        link: { type: string, maxLength: 2000, x-data-class: general }
+        noPageYet: { type: boolean, x-data-class: general }
+    CommitmentRow:
+      type: object
+      additionalProperties: false
+      required: [title, owner, dueDate, overdue]
+      properties:
+        title: { type: string, maxLength: 400, x-data-class: restricted }
+        owner: { type: string, maxLength: 200, x-data-class: general-personal }
+        dueDate: { type: string, format: date, x-data-class: general }
+        overdue: { type: boolean, x-data-class: general }
+    Line:
+      type: object
+      additionalProperties: false
+      required: [lineId, kind, text, citations]
+      properties:
+        lineId: { $ref: '#/components/schemas/LineId' }
+        kind: { type: string, enum: [from-records, ai], x-data-class: general }
+        state: { type: string, enum: [ai-draft, ai-edited, ai-confirmed], x-data-class: general }
+        aiType: { type: string, enum: [relationship-summary, insight], x-data-class: general }
+        pointKind: { type: string, enum: [overdue-commitment, relationship-status, position-review-due, ai-insight], x-data-class: general }
+        text:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          x-data-class: restricted
+          description: >
+            Plain text. At most 2,000 characters in every section except approved-positions, where a position body is quoted
+            whole, up to the version body's own limit of 20,000 (data-model section 4). The BFF's response validator checks
+            the per-section limit.
+        table: { $ref: '#/components/schemas/CommitmentRow' }
+        marker: { type: string, enum: [unverified], x-data-class: general }
+        citations:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items: { $ref: '#/components/schemas/Citation' }
+          x-data-class: restricted
+    Section:
+      type: object
+      additionalProperties: false
+      required: [id, lines, noneRecorded, notShown]
+      properties:
+        id:
+          type: string
+          enum: [relationship-history, key-contacts, current-issues, risks, approved-positions, open-commitments, recent-interactions, points-to-note]
+          x-data-class: general
+        lines:
+          type: array
+          maxItems: 45
+          items: { $ref: '#/components/schemas/Line' }
+          x-data-class: restricted
+          description: >
+            At most the section's cap (data-model section 3: 6, 20, 15, 15, 15, 20, 45, 24 in section order; 160 in the
+            whole pack). 45 is the largest. The BFF's response validator checks the section's own cap and the pack total.
+        noneRecorded:
+          type: boolean
+          x-data-class: general
+          description: True exactly when lines is empty and notShown is 0.
+        notShown:
+          type: integer
+          minimum: 0
+          maximum: 5000
+          x-data-class: general
+          description: How many lines the caps left out of this section; 0 unless the notice pack-shortened is present.
+    BriefingPack:
+      type: object
+      additionalProperties: false
+      required: [packId, subject, timeFrame, roleIds, status, sensitivity, sections, notices, counts, canMarkReviewed, canExport, offersAiActions, seal]
+      properties:
+        packId: { $ref: '#/components/schemas/Uuid' }
+        subject:
+          type: object
+          additionalProperties: false
+          required: [kind, id, title]
+          properties:
+            kind: { type: string, enum: [person, organisation, issue, meeting], x-data-class: general }
+            id: { type: string, maxLength: 512, x-data-class: general }
+            title: { type: string, maxLength: 300, x-data-class: restricted }
+        timeFrame: { $ref: '#/components/schemas/TimeFrame' }
+        roleIds:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Uuid' }
+          x-data-class: general
+        status: { type: string, enum: [ai-draft, reviewed], x-data-class: general }
+        reviewedBy: { type: string, maxLength: 200, x-data-class: general-personal }
+        reviewedOn: { type: string, format: date, x-data-class: general }
+        sensitivity: { type: string, enum: [general, sensitive, restricted], x-data-class: general }
+        sections:
+          type: array
+          minItems: 8
+          maxItems: 8
+          items: { $ref: '#/components/schemas/Section' }
+          x-data-class: restricted
+        notices:
+          type: array
+          maxItems: 9
+          uniqueItems: true
+          items:
+            type: string
+            enum: [ai-switched-off, ai-unavailable, ai-not-for-role, ai-lines-left-out, lines-dropped-access, lines-changed, position-changed, some-invitees-not-covered, pack-shortened]
+            x-data-class: general
+          x-data-class: general
+        counts:
+          type: object
+          additionalProperties: false
+          required: [fromRecords, aiToConfirm]
+          properties:
+            fromRecords: { type: integer, minimum: 0, x-data-class: general }
+            aiToConfirm: { type: integer, minimum: 0, x-data-class: general }
+        canMarkReviewed: { type: boolean, x-data-class: general }
+        canExport: { type: boolean, x-data-class: general }
+        offersAiActions: { type: boolean, x-data-class: general }
+        seal: { $ref: '#/components/schemas/Seal' }
+    MeetingList:
+      type: object
+      additionalProperties: false
+      required: [state, meetings]
+      properties:
+        state: { type: string, enum: [listed, not-opted-in, switched-off], x-data-class: general }
+        meetings:
+          type: array
+          maxItems: 50
+          x-data-class: general-personal
+          items:
+            type: object
+            additionalProperties: false
+            required: [eventId, subject, startsAt]
+            properties:
+              eventId: { type: string, maxLength: 512, x-data-class: general }
+              subject: { type: string, maxLength: 255, x-data-class: general-personal }
+              startsAt: { type: string, format: date-time, x-data-class: general }
+    IssueChoices:
+      type: object
+      additionalProperties: false
+      required: [issues]
+      properties:
+        issues:
+          type: array
+          maxItems: 50
+          x-data-class: restricted
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title]
+            properties:
+              id: { $ref: '#/components/schemas/Uuid' }
+              title: { type: string, maxLength: 300, x-data-class: restricted }
+    Problem:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail, requestId]
+      description: The BFF's shared problem body (F-006). detail is fixed plain wording; it never names a person or record.
+      properties:
+        type:
+          type: string
+          enum:
+            - urn:srih:problem:bad_request
+            - urn:srih:problem:not_signed_in
+            - urn:srih:problem:token_predates_change
+            - urn:srih:problem:not_allowed
+            - urn:srih:problem:export_not_allowed
+            - urn:srih:problem:not_found
+            - urn:srih:problem:seal_not_valid
+            - urn:srih:problem:seal_not_yours
+            - urn:srih:problem:not_ready
+            - urn:srih:problem:not_reviewed
+            - urn:srih:problem:too_large
+            - urn:srih:problem:throttled
+            - urn:srih:problem:unavailable
+            - urn:srih:problem:log_unavailable
+            - urn:srih:problem:identity_unavailable
+          x-data-class: general
+        title: { type: string, maxLength: 200, x-data-class: general }
+        status: { type: integer, x-data-class: general }
+        detail: { type: string, maxLength: 500, x-data-class: general }
+        requestId: { type: string, format: uuid, x-data-class: general }
+        field: { type: string, maxLength: 64, x-data-class: general }
+  responses:
+    BadRequest:
+      description: An input outside the schema or its limits; `field` names it (for example subject.id, roleIds, text, confirmedTexts, Idempotency-Key)
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotSignedIn:
+      description: No valid hub token (WWW-Authenticate sent); or token_predates_change (the web app refreshes once)
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotAllowed:
+      description: >
+        not_allowed: no business view right (administrator roles), or no create grant for an AI-line action or a review
+        (Executive, Approver); export_not_allowed: a record drawn on is outside the caller's export right, with the
+        detail "This briefing uses records your role does not let you export. You can still read it here."; seal_not_yours:
+        the seal was made for another user. Every refusal is logged by F-006 and gives access.denied.
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotFound:
+      description: The subject does not exist or the caller may not open it (the same reply; AM-04)
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    SealNotValid:
+      description: seal_not_valid (bad signature, version, expiry, or a restart of the BFF); the person briefs again
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    NotReady:
+      description: >
+        seal_not_valid as above; not_ready (an AI line is still to confirm, or the pack has no source); not_reviewed
+        (export of a pack the seal does not hold as reviewed). Logged as a refused request.
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    TooLarge:
+      description: >
+        too_large. The request body is over the operation's limit, checked before the seal is read: 4,000 characters for
+        generateBriefing, 70,000 for actOnAiLine and markBriefingReviewed, 100,000 for exportBriefing (CR-F030-07,
+        data-model section 6). For exportBriefing it is also given when the file would exceed 20 MB. Logged as a refused
+        request. generateBriefing never returns a seal over the Seal limit: it cuts the pack at the data-model section 3
+        caps and says so (notice pack-shortened), so a 413 is never the answer to a long pack.
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Throttled:
+      description: The BFF's per-client rate limit (F-006); Retry-After in seconds, at most 60. (Assistant throttling is not a 429 here; it gives 200 with ai-unavailable.)
+      headers:
+        x-request-id: { $ref: '#/components/headers/RequestId' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+    Unavailable:
+      description: The record store, the identity check, the access log or the AI Suggestion log writer could not be reached (log_unavailable when the log cannot be written); nothing partial is returned
+      headers: { x-request-id: { $ref: '#/components/headers/RequestId' } }
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }

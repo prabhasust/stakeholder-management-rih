@@ -33,6 +33,15 @@ const SEED_NAME = "sys-021";
 const SYSTEM_ID = "SYS-021";
 export const DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT = 3446;
 const EVENT_SELECT = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity,iCalUId";
+// CR-F017-BRIEF: the contract's second `$select` value, with no body. The mock then sends no body, as Graph would.
+const EVENT_SELECT_WITHOUT_BODY = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,sensitivity,iCalUId";
+const isAllowedSelect = (select: string | null): boolean => select === EVENT_SELECT || select === EVENT_SELECT_WITHOUT_BODY;
+/** An event as the mock sends it: the body is left out when the read asked for no body. */
+function shapedEvent<T extends object>(event: T, select: string | null): Record<string, unknown> {
+  const copy = structuredClone(event) as Record<string, unknown>;
+  if (select === EVENT_SELECT_WITHOUT_BODY) delete copy.body;
+  return copy;
+}
 // Without a page-size preference a page holds up to the contract's 100 events, so a short read needs no second page.
 const DEFAULT_PAGE_SIZE = 100;
 const PAGE_SIZE_PREFERENCE = /odata\.maxpagesize=(\d{1,3})/;
@@ -57,6 +66,8 @@ export interface OutlookCalendarMock {
   listen(port: number): Promise<ListeningOutlookMock>;
   describe(): OutlookMockDescription;
   requestLog(runId: string): OutlookRequestLogEntry[];
+  /** Test-only: the `$select` of each event read and list so far (CR-F017-BRIEF). */
+  selectsAsked(runId: string): string[];
   statusView(runId: string): CalendarStatusView;
   seedSummary(runId: string): { packVersion: string; calendarCount: number; eventCount: number } | undefined;
   /** Copies of one user's events, for tests. */
@@ -94,6 +105,8 @@ interface RunExtras {
   /** When the run was made, on the run's clock; the run's simulated time counts from here. */
   createdAt: number;
   log: OutlookRequestLogEntry[];
+  /** The `$select` of every event read and list, for tests (CR-F017-BRIEF). Field names only. */
+  selects: string[];
   pages: Map<string, PendingPages>;
   deltas: Map<string, DeltaPosition>;
 }
@@ -180,7 +193,7 @@ export function createOutlookCalendarMock(options: OutlookMockOptions): OutlookC
   // The receivers trust the shared local certificate (DEC-F007-12); the mock trusts it back when it posts to them.
   const certificatePem = (): string => (localCertificate ??= readFileSync(createLocalCertificate().certificatePath, "utf8"));
   const storeOf = (runId: string): CalendarStore | undefined => manager.getBackendState<CalendarStore>(runId);
-  const freshExtras = (createdAt: number): RunExtras => ({ createdAt, log: [], pages: new Map(), deltas: new Map() });
+  const freshExtras = (createdAt: number): RunExtras => ({ createdAt, log: [], selects: [], pages: new Map(), deltas: new Map() });
   /**
    * The run's simulated time: its start time plus the time passed on its clock since it was made. The seed's events
    * were moved to that start time, so subscription expiry is measured on the same line as the events.
@@ -262,10 +275,11 @@ export function createOutlookCalendarMock(options: OutlookMockOptions): OutlookC
     const now = simulatedNow(run);
     switch (route.operation) {
       case "getEvent": {
-        if (query.get("$select") !== EVENT_SELECT) return invalidRequest();
+        if (!isAllowedSelect(query.get("$select"))) return invalidRequest();
+        runExtras.selects.push(query.get("$select") ?? "");
         const event = store.find(userId, route.id ?? "");
         if (!event) return notFound();
-        return run.faultMode === "bad_data" ? { status: 200, body: { ...MALFORMED_EVENT } } : { status: 200, body: structuredClone(event) };
+        return run.faultMode === "bad_data" ? { status: 200, body: { ...MALFORMED_EVENT } } : { status: 200, body: shapedEvent(event, query.get("$select")) };
       }
       case "listCalendarView":
       case "calendarViewDelta": {
@@ -283,8 +297,9 @@ export function createOutlookCalendarMock(options: OutlookMockOptions): OutlookC
           return page(origin, runExtras, { userId, items, offset: 0, pageSize: pageSizeOf(request), deltaSequence: store.changes.length, window: position.window }, path, run.faultMode);
         }
         const window = windowOf(query);
-        if (!window || (route.operation === "listCalendarView" && query.get("$select") !== EVENT_SELECT)) return invalidRequest();
-        const items = store.inWindow(userId, window.start, window.end).map((event) => structuredClone(event) as unknown as Record<string, unknown>);
+        if (!window || (route.operation === "listCalendarView" && !isAllowedSelect(query.get("$select")))) return invalidRequest();
+        if (route.operation === "listCalendarView") runExtras.selects.push(query.get("$select") ?? "");
+        const items = store.inWindow(userId, window.start, window.end).map((event) => shapedEvent(event, query.get("$select")));
         const deltaSequence = route.operation === "calendarViewDelta" ? store.changes.length : undefined;
         return page(origin, runExtras, { userId, items, offset: 0, pageSize: pageSizeOf(request), deltaSequence, window }, path, run.faultMode);
       }
@@ -381,6 +396,7 @@ export function createOutlookCalendarMock(options: OutlookMockOptions): OutlookC
     listen: (port) => listenOnLoopback(port, handle, graphError(503, "ServiceUnavailable", "The calendar mock failed.")),
     describe: describeCalendarMock,
     requestLog: (runId) => [...(extras.get(runId)?.log ?? [])],
+    selectsAsked: (runId) => [...(extras.get(runId)?.selects ?? [])],
     statusView(runId) {
       const run = manager.getRun(runId);
       const counts = storeOf(runId)?.counts();

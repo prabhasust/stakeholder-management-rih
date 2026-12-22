@@ -138,6 +138,11 @@ export interface NewAiSuggestionRow {
   user: string;
   /** F-015 (DEC-F015-COORD-02): set only on a role suggestion, whose target is `interaction:<id>` and whose field is `roles`. */
   suggestedPerson?: string;
+  /**
+   * F-030 (CR-F030-04, ADR-F030-04): set at create only on a briefing row (`person:`, `organisation:` or `issue:` target, field
+   * `briefing-pack.body`), which is written once and never updated. Left out, the row has no outcome yet.
+   */
+  action?: "accepted" | "edited" | "rejected";
 }
 
 /**

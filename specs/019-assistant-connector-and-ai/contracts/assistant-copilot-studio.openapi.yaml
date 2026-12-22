@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Copilot Studio agent conversation interface - slice used by CON-11 (F-019)
-  version: 1.2.0
+  version: 1.3.0
   x-copies-interface: Power Platform API, Copilot Studio published-agent conversations, api-version 2022-03-01-preview [Confirm]
   description: >
     The part of the real assistant's interface the hub uses (ADR-F019-01, research R-01). Read by the connector
@@ -21,6 +21,11 @@ info:
     seconds or an HTTP date; the mock run header is declared; 502 and 504 declared; retry rule stated.
     Version 1.2.0 (F-028, CR-F028-02): the event srih.declined is named beside srih.writeRefused (ADR-F028-01); no
     new field.
+    Version 1.3.0 (F-030, CR-F030-01): two more events are named, in the same way as srih.writeRefused. The hub sends
+    the event srih.briefingLinesRequest (ids of records the user may open, never content) and reads back at most one
+    event srih.briefingLines (up to 8 lines, each with citations that are table and id only). Their values are
+    $defs/BriefingLinesRequestValue and $defs/BriefingLinesReplyValue in assistant-briefing-lines.schema.json, beside
+    this file; every property there carries x-data-class and none is undeclared. No path, no field of this file changes.
 servers:
   - url: https://127.0.0.1:3447
     description: assistant mock (simulated mode)

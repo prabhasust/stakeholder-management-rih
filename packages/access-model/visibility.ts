@@ -4,7 +4,7 @@
 import { loadTableSchema } from "../canonical-model/schemas";
 import { ALL_TABLE_NAMES } from "../canonical-model/types";
 import type { UserAccess } from "./user-access";
-import { higherOf, isAtLeast, type Scope, type Sensitivity } from "./vocabulary";
+import { higherOf, isAtLeast, SENSITIVITY_LEVELS, type Scope, type Sensitivity } from "./vocabulary";
 
 // The owner field of each owner-only table, by the store's table name. Read once: the schemas do not change.
 let ownerFields: Map<string, string> | undefined;
@@ -48,6 +48,29 @@ export function canSee(user: UserAccess, scope: Scope | undefined, sensitivity: 
     return clearedInScope(user, "network", sensitivity) && clearedInScope(user, "retail-facing", sensitivity);
   }
   return clearedInScope(user, scope, sensitivity);
+}
+
+const KNOWN_SCOPES: readonly string[] = ["network", "retail-facing", "hub-wide", "network-and-retail-facing"];
+const TEAM_SCOPES: readonly string[] = ["network", "retail-facing"];
+
+/**
+ * F-030 CR-F030-03 (N1; research R-07): the source is no more restricted than the target when every user who may see the
+ * target may also see the source, by `canSee`. That holds exactly when the source's level is no higher than the target's,
+ * and the scopes are the same, or the target is the joint scope and the source is one of its two team scopes. Every other
+ * pair fails, a hub-wide source under a team scope included, because hub-wide clearance is separate. An unknown or missing
+ * scope or level fails (fail closed).
+ */
+export function isNoMoreRestricted(
+  source: { scope?: string; sensitivity?: string },
+  target: { scope?: string; sensitivity?: string },
+): boolean {
+  const sourceLevel = SENSITIVITY_LEVELS.findIndex((level) => level === source.sensitivity);
+  const targetLevel = SENSITIVITY_LEVELS.findIndex((level) => level === target.sensitivity);
+  if (sourceLevel < 0 || targetLevel < 0) return false;
+  if (source.scope === undefined || target.scope === undefined) return false;
+  if (!KNOWN_SCOPES.includes(source.scope) || !KNOWN_SCOPES.includes(target.scope)) return false;
+  const scopeAllows = source.scope === target.scope || (target.scope === "network-and-retail-facing" && TEAM_SCOPES.includes(source.scope));
+  return scopeAllows && sourceLevel <= targetLevel;
 }
 
 /** The user holds this team scope and is cleared, in that scope, to at least this level. */

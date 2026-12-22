@@ -27,6 +27,17 @@ describe("FR-007 the Local pack contract", () => {
     expect(pack.packVersion).toMatch(/^2\.[0-9]+\.[0-9]+$/);
   });
 
+  // DEC-F030-LOCAL-PACK: only a calendar event (kind "meeting") may be dated after T.
+  it("allows a meeting after T and refuses any other kind of item after T", () => {
+    const copy = written(pack) as unknown as { items: Array<Record<string, unknown>> };
+    const meeting = copy.items.find((item) => item.kind === "meeting") as Record<string, unknown>;
+    const other = copy.items.find((item) => item.kind !== "meeting") as Record<string, unknown>;
+    meeting.dateOffsetDays = 3;
+    expect(checkStructure(packSchema, copy)).toEqual([]);
+    other.dateOffsetDays = 3;
+    expect(checkStructure(packSchema, copy).some((error) => error.includes("dateOffsetDays"))).toBe(true);
+  });
+
   it("refuses a copy with one undeclared property", () => {
     const copy = written(pack) as unknown as { items: Array<Record<string, unknown>> };
     copy.items[0].surprise = true;

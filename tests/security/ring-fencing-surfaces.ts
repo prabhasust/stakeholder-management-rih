@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-031" | "F-032" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-030" | "F-031" | "F-032" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -496,6 +496,19 @@ export const MESSAGE_LIBRARY_SURFACES: readonly RingFencingSurface[] = [
     roleRule: "The blocked reply says only that a change is in progress, and offers the blind discard to an S&E Lead with scope and clearance only" },
   { id: "wording-to-use", builtBy: "F-022", checkedBy: "tests/unit/f022-wording-to-use.test.ts",
     roleRule: "A function for later features, not a route: the current approved version, read as the user" },
+];
+
+/**
+ * F-030's surfaces (CR-F030-08, FR-014, FR-015, FR-017): the briefing pack's page and generate door, its Word and PDF export, and the meetings
+ * chooser. Its own list, as F-015's is, so the earlier lists stay as their features built them.
+ */
+export const BRIEFING_SURFACES: readonly RingFencingSurface[] = [
+  { id: "briefing-page", builtBy: "F-030", checkedBy: "tests/security/briefing-fence.test.ts",
+    roleRule: "A pack holds only records the user may open, read as the user: nothing outside the user's team scope or above their level is in a line, a count or a citation; the administrator roles are refused; a subject the user may not open answers as one that does not exist" },
+  { id: "briefing-export", builtBy: "F-030", checkedBy: "tests/security/briefing-export.test.ts",
+    roleRule: "A file is made only from a pack the service finds Reviewed, rebuilt from records read as the user, and only when the user may export every record the pack draws on; one export entry is written before the file; nothing is kept" },
+  { id: "briefing-meetings", builtBy: "F-030", checkedBy: "tests/integration/briefing-meetings.test.ts (T026, not yet built)",
+    roleRule: "Only the caller's own upcoming meetings, only behind F-018's calendar switch and the caller's opt-in, never another user's event; invitees who match no verified person the user may open are left out" },
 ];
 
 export function seededUsersPerScope(): Record<TeamScope, string[]> {

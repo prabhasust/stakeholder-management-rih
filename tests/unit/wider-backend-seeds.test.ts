@@ -11,6 +11,7 @@ import { loadScreeningResources, matchAgainstList } from "../../data/synthetic/n
 import { parseOfficeHolderList } from "../../data/synthetic/office-holder-list";
 import { expectRanAtLeastOne, runAnswerKeyCases } from "../helpers/answer-key-cases";
 import { builtLocalPack } from "../helpers/built-local-pack";
+import { isBriefingItem } from "../support/briefing-pack";
 import {
   OWN_G_COMMITMENT_ID, countedRecords, eightClassItemId, expectedHubSeed, isFixture, isTestItem, widerSeedProblems, type SeedLike,
 } from "../helpers/wider-seed-counts";
@@ -123,7 +124,8 @@ describe("T-SEED-06 the FR-026 counts, computed from the pack, equal the seeds",
     expect(testItemsInRecords).toBe(1);
     for (const [sysId, count] of Object.entries(base)) {
       const seed = seeds.find((candidate) => candidate.targetSysId === sysId)!;
-      const found = seed.records.filter((record) => typeof record.mockSeedForm.faultFixtureId !== "string").length;
+      // F-030's briefing rows are set aside: the counts above are the base's, F-042's own, and F-042 keeps its check.
+      const found = seed.records.filter((record) => typeof record.mockSeedForm.faultFixtureId !== "string" && !isBriefingItem(record.itemId)).length;
       expect(found, sysId).toBe(count + (sysId === "SYS-006" ? testItemsInRecords : 0));
     }
   });

@@ -70,6 +70,9 @@ interface RowDraft {
   plant?: { plant: "ACCESS" | "FILTER" | "CANARY"; plantIds: string[] };
 }
 
+/** F-030's records seed rows are numbered from 30001 (`PACK-RSK-30001`); no earlier feature numbers a row that high. */
+const BRIEFING_SOURCE_ID = /^PACK-[A-Z]+-3\d{4}$/;
+
 const sourceOf = (item: MockSeedItem): Source => {
   const form = item.mockSeedForm as Form;
   const key = ID_KEY_OF_ENTITY_SET[String(form["@srih.entitySet"])];
@@ -169,7 +172,10 @@ export function deriveReportsSeed(inputs: ReportsSeedInputs): MockSeed {
   }
 
   const planted = placePlants(drafts, inputs, interactions);
-  const rows = planted.drafts.map((draft, index) => toRecord(draft, index, inputs));
+  // DEC-F031-PACK-01: an earlier row keeps the number it had before F-030, so F-030's rows are counted on their own from 30001.
+  let earlierCount = 0;
+  let briefingCount = 30000;
+  const rows = planted.drafts.map((draft) => toRecord(draft, BRIEFING_SOURCE_ID.test(draft.source.item.itemId) ? briefingCount++ : earlierCount++, inputs));
   const restricted = restrictedPlantRows(inputs, inSet("srih_interactions"));
   const records = [...rows, ...restricted, ...faultFixtures(rows)];
   return {

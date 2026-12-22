@@ -19,6 +19,7 @@ import { applyChangeSet } from "./change-set";
 import { upsertInternalPerson } from "./directory-sync";
 import { callerRequestIdentifier } from "../shared/request-log";
 import type { MockRunManager } from "../shared/run-manager";
+import type { MockSeed } from "../shared/seed-loader";
 import { withSettingsAccess } from "./access-rules";
 import { columnClass, isKnownEntitySet } from "./columns";
 import { describeRecordStoreMock, type RecordStoreMockDescription } from "./description";
@@ -88,6 +89,7 @@ export interface RecordStoreMockOptions {
   /** The `Retry-After` of the `throttled` fault, in seconds. Defaults to the F-002 value, 30; a test may shorten it. */
   retryAfterSeconds?: number;
 }
+
 
 type Level = SeededHubUser["hubWideClearance"];
 

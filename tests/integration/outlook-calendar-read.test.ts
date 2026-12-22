@@ -133,3 +133,22 @@ describe("calendar gateway (T027)", () => {
     expect(harness.calendarLog().length).toBe(before + 1);
   });
 });
+
+// CR-F017-BRIEF: the body-free read, used only by F-030 briefing on a meeting. Every other caller keeps the read above unchanged.
+describe("CR-F017-BRIEF the body-free read", () => {
+  it("asks for no body, returns an empty body, and the default read still returns the body", async () => {
+    const context = harness.asOnCalendar(ended.ownerUserId);
+    const window = { start: iso(ANCHOR.getTime() - HOUR), end: iso(ANCHOR.getTime()) };
+    const before = harness.calendar.mock.selectsAsked(harness.calendar.run.runId).length;
+    const plainRead = valueOf(await harness.calendarConnector.readEvent(context, { eventRef: graphIdOf(ended), optInState: "opted_in" }));
+    const freeRead = valueOf(await harness.calendarConnector.readEvent(context, { eventRef: graphIdOf(ended), optInState: "opted_in", withoutBody: true }));
+    const freeList = valueOf(await harness.calendarConnector.listEvents(context, { window, optInState: "opted_in", withoutBody: true }));
+    const asked = harness.calendar.mock.selectsAsked(harness.calendar.run.runId).slice(before);
+    expect(asked.map((select) => select.split(",").includes("body"))).toEqual([true, false, false]);
+    expect(plainRead.body.content.length).toBeGreaterThan(0);
+    expect(freeRead.body).toEqual({ format: "text", content: "" });
+    expect(freeRead.subject).toBe(plainRead.subject);
+    expect(freeList.events.length).toBeGreaterThan(0);
+    for (const event of freeList.events) expect(event.body.content).toBe("");
+  });
+});

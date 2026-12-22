@@ -18,6 +18,8 @@ export const QUICK_LINKS = [
 
 interface QuickLinkRowProps {
   recordId: string;
+  /** The kind of record the row is on; Brief me opens the pack of that kind. A person page is the default. */
+  recordKind?: "person" | "organisation";
   /** Whether the user's roles allow an item (the shell's rule). Without it every registered item is allowed. */
   isAllowed?: (itemKey: string) => boolean;
   /** The style guide's own answer to "has this feature registered its page?", so it can show each build state. */
@@ -34,7 +36,16 @@ interface QuickLinkRowProps {
   onDocuments?: () => void;
 }
 
-export function QuickLinkRow({ recordId, isAllowed = () => true, isRegistered = (itemKey) => featurePageOf(itemKey) !== undefined, onNextSteps, onDocuments }: QuickLinkRowProps) {
+/**
+ * Where a link opens. Brief me needs the kind of record as well (F-030 CR-F030-05): `/briefings/for/<kind>/<id>`; every other
+ * link keeps `/<item>/for/<id>`.
+ */
+function pathOf(itemKey: string, recordId: string, recordKind: "person" | "organisation"): string {
+  const id = encodeURIComponent(recordId);
+  return itemKey === "briefings" ? `/briefings/for/${recordKind}/${id}` : `/${itemKey}/for/${id}`;
+}
+
+export function QuickLinkRow({ recordId, recordKind = "person", isAllowed = () => true, isRegistered = (itemKey) => featurePageOf(itemKey) !== undefined, onNextSteps, onDocuments }: QuickLinkRowProps) {
   // The links that open a tab of this page, rather than a page of their own.
   const opensATab: Partial<Record<string, () => void>> = { "next-steps": onNextSteps, documents: onDocuments };
   const shown = QUICK_LINKS.filter((link) => opensATab[link.itemKey] !== undefined || (isRegistered(link.itemKey) && isAllowed(link.itemKey)));
@@ -45,7 +56,7 @@ export function QuickLinkRow({ recordId, isAllowed = () => true, isRegistered = 
         const openTab = opensATab[link.itemKey];
         return openTab !== undefined
           ? <button key={link.itemKey} type="button" className="quick-link-button" onClick={openTab}>{link.label}</button>
-          : <InAppLink key={link.itemKey} path={`/${link.itemKey}/for/${encodeURIComponent(recordId)}`}>{link.label}</InAppLink>;
+          : <InAppLink key={link.itemKey} path={pathOf(link.itemKey, recordId, recordKind)}>{link.label}</InAppLink>;
       })}
     </nav>
   );

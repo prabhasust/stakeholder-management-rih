@@ -398,7 +398,13 @@ const F022_ENTRIES: readonly DesignScreen[] = [
   f022Screen("f022-position-page", "position page", () => `/positions/${laidPosition("ML-208").id}`, "position-page"),
 ];
 
-export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [];
+export const NOT_ON_THE_BASE: ReadonlyArray<{ row: number; what: string; sourceFolder?: string }> = [
+  // Row 6 is one screen for each menu item whose feature is not built. F-030 builds Briefings, the last such item
+  // (F-031 built Data quality), so no real item is left and no screen can be opened for this row. NOT_READY_ENTRIES
+  // lists an item again as soon as one is marked not built. The page itself is still covered by the shell's
+  // unit tests, which use a test-only item (tests/helpers/not-ready-catalogue.ts).
+  { row: 6, what: "Not ready yet: no menu item is left without a screen" },
+];
 
 export const DESIGN_SCREENS: readonly DesignScreen[] = [
   ...F050_ENTRIES, ...SIGN_IN_ENTRIES, ...NOT_READY_ENTRIES, ...SHELL_ENTRIES, ...REGISTER_ENTRIES, ...GUIDE_AND_PROVING_ENTRIES, ...ASK_ENTRIES,

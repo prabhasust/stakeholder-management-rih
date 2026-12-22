@@ -160,6 +160,7 @@ describe("t_seed_07 nothing else changes", () => {
   // the placeholder positions (tests/support/f022-earlier-rows.ts), sys-008 follows sys-006, sys-009 adds AQ-F022-01 to -08,
   // Pr feedback 5 ruling 5: the sys-006, sys-008 and sys-009 fingerprints were re-recorded again, because F-022 gave its own
   // INT-L interactions different attendees (message-library-plan.json) so no earlier person's priority moves; only F-022's rows moved.
+  // F-030 (pack 2.35.0) re-records sys-006 and sys-008 only: they gain F-030's briefing rows (data/synthetic/briefing-items.ts).
   // and sys-001 and sys-001-changes differ in the pack version and the generation and review ids (GEN-034 and GEN-009-R24).
   // F-031 (pack 2.32.0, DEC-F031-PACK-01) re-records four after diffing: sys-006 and sys-008 add its PACK-DQ records and the reports rows
   // made from them (tests/integration/data-quality-earlier-keys.test.ts compares every earlier row with the base's), and sys-001 and
@@ -179,6 +180,25 @@ describe("t_seed_07 nothing else changes", () => {
   // items, PACK_VIEWERS in f039-items.ts). sys-006 and sys-008 already match the base's copy, which holds F-031's and F-042's rows. The
   // volume V-UNVERIFIED-AT-T is 17 (F-031: 14 unverified external people and organisations). The other 19 of the 24 seed files are the
   // base's, unchanged. The five hashes were copied from this test's own diff after the last `npm run generate`.
+  // Merge of the base that holds F-031 into F-030 (pack 2.35.0, GEN-036, GEN-009-R26), pr feedback 10 ruling 3: re-recorded only what the
+  // merge changed. F-030 changed sys-006 and sys-008 (its briefing rows) and sys-001 and sys-001-changes (generation and review ids);
+  // F-031 changed sys-009 (its assistant question set) and V-UNVERIFIED-AT-T 17 to 19 (its unverified counts), and also sys-006 and
+  // sys-008 (its PACK-DQ rows and the reports rows made from them). Every other fingerprint and volume is unchanged.
+  // Merge of the base that holds F-042 into F-030 (pack 2.35.0; F-031 took 2.32.0 and F-042 2.33.0): seeds-before.json was combined
+  // key by key: F-042's fingerprints for sys-016, sys-025 and sys-026 (only F-042 changed them), F-030's for sys-009, sys-021 and
+  // V-UNVERIFIED-AT-T (only F-030's side changed them), sys-001 and sys-001-changes equal on both sides. sys-006 and sys-008 changed on
+  // both sides, so they are re-recorded after the regeneration (F-030's value stands in until then).
+  // Pr feedback 14, ruling 5: seeds-before.json re-recorded after the last regeneration (nothing was regenerated this round), six
+  // fingerprints, each changed by the feature named: sys-006 changed by F-030 (its briefing rows, with F-031's PACK-DQ rows and F-042's
+  // own-G commitment), sys-008 changed by F-030 (its report rows follow sys-006), sys-016 and sys-026 changed by F-030 (the warehouse and
+  // reporting seeds F-042 builds now carry F-030's briefing commitments and risks), sys-001 and sys-001-changes changed by F-030
+  // (generation and review ids GEN-037 and GEN-009-R27). Every other fingerprint and volume is unchanged.
+  // Merge of the base that holds F-039 into F-030 (pack 2.35.0; F-039 took 2.34.0): seeds-before.json was combined key by key, each
+  // fingerprint from the side that changed it: F-039's for sys-015, sys-019 and sys-024 (its own seeds), F-030's for sys-006, sys-008,
+  // sys-009, sys-016, sys-021, sys-026 and V-UNVERIFIED-AT-T. sys-001 and sys-001-changes are equal on both sides. No seed changed on
+  // both sides; every fingerprint is re-checked after the regeneration. The seed files are the same 24 on both sides.
+  // After that merge the driver wrote the seed records GEN-038 and GEN-009-R28, so sys-001 and sys-001-changes were re-recorded
+  // (their generation and review ids only); no other file or volume moved.
   // F-032 (pack 2.36.0) re-records three after diffing: sys-001 and sys-001-changes differ in the pack version and the generation and
   // review ids (GEN-035 and its review record), and sys-003 holds the ten notification setting rows F-032 added (data-model section 5).
   // No volume moved. The sys-003 fingerprint was re-recorded once more after diffing: its two fault fixtures (duplicate and

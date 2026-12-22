@@ -1,7 +1,7 @@
 // F-016 T010 (TS-29, TS-30, TS-31): reads the generated pack 2.8.0, its records seed, the interaction plan and the
 // interaction answer key, and answers the questions the pack tests ask of them. Test-only: nothing here is loaded by
 // the hub or a mock. The register helpers (F-014) are reused for the seed, the tree and "who may see a row".
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { seedViewOf } from "../../data/synthetic/interaction-answer-key";
 import { PATHS as REGISTER_PATHS, readJsonIfThere, recordsSeed, rowsOf, type Row } from "./register-pack";
 
@@ -62,8 +62,17 @@ export const linkRows = (): Row[] => {
   // F-015 adds role links on existing records of all six types, and on the interactions with hub fixture people; its own pack
   // tests check them (tests/unit/role-lens-pack.test.ts), so they are left out here as F-026's issue links are.
   roleLensLinkIds ??= roleLensStepLinkIds();
-  return rowsOf("srih_links").filter((link) => !otherArtefactIds!.has(link._srih_artefact_value) && !roleLensLinkIds!.has(String(link.srih_linkid)));
+  // Reading the seed parses the whole file, and callers ask for the links once per interaction, so the answer is kept
+  // until the seed file changes (its size and modified time are the key).
+  const seedFile = statSync(REGISTER_PATHS.recordsSeed);
+  const key = `${seedFile.size}:${seedFile.mtimeMs}`;
+  if (linkRowsCache?.key !== key) {
+    const rows = rowsOf("srih_links").filter((link) => !otherArtefactIds!.has(link._srih_artefact_value) && !roleLensLinkIds!.has(String(link.srih_linkid)));
+    linkRowsCache = { key, rows };
+  }
+  return linkRowsCache.rows;
 };
+let linkRowsCache: { key: string; rows: Row[] } | undefined;
 let otherArtefactIds: Set<unknown> | undefined;
 let roleLensLinkIds: Set<string> | undefined;
 

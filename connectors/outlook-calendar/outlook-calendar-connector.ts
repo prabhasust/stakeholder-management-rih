@@ -67,6 +67,12 @@ const REQUEST_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 /** The fields every event read asks for (contract `selectEvent`). `sensitivity` is read for the skip only. */
 const EVENT_SELECT = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity,iCalUId";
+/**
+ * CR-F017-BRIEF: the same list without `body`. Only F-030's briefing on a meeting asks for it (`withoutBody: true`); no other caller does.
+ * The body is then never requested, and a body a server sends anyway is dropped before mapping.
+ */
+const EVENT_SELECT_WITHOUT_BODY = "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,sensitivity,iCalUId";
+const selectOf = (withoutBody: boolean | undefined): string => (withoutBody === true ? EVENT_SELECT_WITHOUT_BODY : EVENT_SELECT);
 const TARGET = "CON-03";
 const GRAPH_ID = /^[A-Za-z0-9=+/_-]{1,512}$/;
 /** What the calendar service may put in its address check (contract `receivingAddressCheck`). */
@@ -119,11 +125,11 @@ export class OutlookCalendarConnector implements CalendarPort {
       const pageSize = checkedPageSize(input.pageSize);
       const cursor = input.cursor === undefined ? undefined : readCursor(input.cursor, window);
 
-      const query: Record<string, string> = { startDateTime: window.start, endDateTime: window.end, $select: EVENT_SELECT };
+      const query: Record<string, string> = { startDateTime: window.start, endDateTime: window.end, $select: selectOf(input.withoutBody) };
       if (cursor) query.$skiptoken = cursor.skipToken;
       const body = await this.get(context, "/me/calendarView", query, `odata.maxpagesize=${pageSize}`);
       const { entries, nextLink } = this.pageOf("listCalendarView", body);
-      const sorted = sortEntries(entries);
+      const sorted = sortEntries(entries, input.withoutBody === true);
       const skipToken = nextLink === undefined ? undefined : tokenFromOwnLink(nextLink, this.settings.baseUrl, "$skiptoken");
       return { ...sorted, nextCursor: skipToken === undefined ? null : writeCursor({ skipToken, window }) };
     });
@@ -135,12 +141,12 @@ export class OutlookCalendarConnector implements CalendarPort {
       this.refuseOptedOut(input.optInState);
       if (typeof input.eventRef !== "string" || !GRAPH_ID.test(input.eventRef)) throw makeFailure("bad_data", { fieldName: "eventRef" });
 
-      const body = await this.get(context, `/me/events/${encodeURIComponent(input.eventRef)}`, { $select: EVENT_SELECT });
+      const body = await this.get(context, `/me/events/${encodeURIComponent(input.eventRef)}`, { $select: selectOf(input.withoutBody) });
       const event = wellFormedEvent(body);
       if (!event) throw makeFailure("bad_data");
       // A privacy-marked event is the same answer as a missing one: the caller learns only that nothing is returned (Q5).
       if (!mayReturn(event)) throw makeFailure("not_found");
-      return toCalendarEvent(event);
+      return toCalendarEvent(event, input.withoutBody === true);
     });
   }
 
@@ -463,11 +469,11 @@ function wellFormedEvent(entry: unknown): GraphEvent | undefined {
  * Sorts one page's entries into events to return, privacy-marked ones skipped, and malformed ones rejected. An event
  * sent twice is kept once (FR-013), before the skip counts it.
  */
-function sortEntries(entries: readonly unknown[]): Omit<EventPage, "nextCursor"> {
+function sortEntries(entries: readonly unknown[], withoutBody = false): Omit<EventPage, "nextCursor"> {
   const wellFormed = entries.map(wellFormedEvent).filter((event): event is GraphEvent => event !== undefined);
   const once = [...new Map(wellFormed.map((event) => [event.id, event])).values()];
   const { kept, skippedCount } = skipPrivacyMarked(once);
-  return { events: kept.map(toCalendarEvent), skippedCount, rejectedCount: entries.length - wellFormed.length };
+  return { events: kept.map((event) => toCalendarEvent(event, withoutBody)), skippedCount, rejectedCount: entries.length - wellFormed.length };
 }
 
 /** A window of at most 31 days with its end after its start, as ISO 8601 instants, or bad_data naming `window`. */

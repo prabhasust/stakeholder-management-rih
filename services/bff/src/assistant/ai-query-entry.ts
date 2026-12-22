@@ -12,6 +12,8 @@ import { mostRestrictiveOf, resultsOf, type AiOutcome, type Level } from "./answ
 export const ASSISTANT_DOOR = "assistant";
 /** The table both records name: a question is not a hub record, so it is named by its request id (data-model §5.1). */
 export const QUESTION_TABLE = "assistant_question";
+/** F-030: the door and the table a briefing entry names (data-model section 11). */
+export const BRIEFING_DOOR = "briefing";
 
 /** One source read for the answer, as the entry names it. */
 export interface LoggedSource {
@@ -47,6 +49,8 @@ export interface AiQueryEntry {
   sources: readonly LoggedSource[];
   /** Set by the capture door; the assistant's questions leave it out. */
   subject?: CaptureSubject;
+  /** F-030 (data-model section 11): a briefing entry names its own door and table (`briefing`) and lists its sources like a question's. */
+  briefing?: true;
 }
 
 export interface AiQueryEntryDependencies {
@@ -57,7 +61,7 @@ export interface AiQueryEntryDependencies {
 
 /** The event's detail: the outcome, the door, the request and the row count; `permissionTest=failed` only for `denied`. */
 export function eventDetailOf(entry: AiQueryEntry): string {
-  const door = entry.subject?.door ?? ASSISTANT_DOOR;
+  const door = entry.subject?.door ?? (entry.briefing ? BRIEFING_DOOR : ASSISTANT_DOOR);
   const rows = entry.subject?.rows ?? entry.sources.length;
   const detail = `step=${entry.aiOutcome};door=${door};requestId=${entry.requestId};rows=${rows}`;
   return entry.aiOutcome === "denied" ? `${detail};permissionTest=failed` : detail;
@@ -75,7 +79,7 @@ export async function writeAiQueryEntry(dependencies: AiQueryEntryDependencies, 
     requestId: entry.requestId,
     action: "ai-query",
     outcome: entryOutcome,
-    recordTable: subject?.table ?? QUESTION_TABLE,
+    recordTable: subject?.table ?? (entry.briefing ? BRIEFING_DOOR : QUESTION_TABLE),
     recordIds: subject ? [subject.id] : entry.sources.map((source) => source.id),
     recordCount: subject ? 1 : entry.sources.length,
     detail: `aiOutcome=${entry.aiOutcome}`,
@@ -87,7 +91,7 @@ export async function writeAiQueryEntry(dependencies: AiQueryEntryDependencies, 
   try {
     const event = buildSecurityEvent({
       time, source: "srih-hub", type: "ai.query", user: entry.user, scope: level.scope, sensitivity: level.sensitivity,
-      record: { table: subject?.table ?? QUESTION_TABLE, id: subject?.id ?? entry.requestId }, result: eventResult, detail: eventDetailOf(entry),
+      record: { table: subject?.table ?? (entry.briefing ? BRIEFING_DOOR : QUESTION_TABLE), id: subject?.id ?? entry.requestId }, result: eventResult, detail: eventDetailOf(entry),
     });
     await dependencies.securityEvents.insert(`ai.query:${entry.requestId}`, event, time);
     return true;

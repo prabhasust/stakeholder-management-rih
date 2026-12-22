@@ -57,7 +57,7 @@ organisation column of the test list (§1.7) and never enters the pack.
 |---|---|---|---|
 | `scope` | `"network"` \| `"retail-facing"` | Ring-fence scope on every Local item | SDS §9.3 scope row; AGENTS domain primer |
 | `sensitivity` | `"general"` \| `"sensitive"` \| `"restricted"` | `restricted` is SDS "Ministerial – restricted" | SDS §9.3 sensitivity row |
-| `dateOffsetDays` | integer, −730..0 | Offset from T; copied to seed `dateOffset` | SYN-TIM-01, SYN-SEED-03 |
+| `dateOffsetDays` | integer, −730..0; a `meeting` (calendar event) may be 0..30 after T (CR-F048-CAL, DEC-F030-LOCAL-PACK) | Offset from T; copied to seed `dateOffset` | SYN-TIM-01, SYN-SEED-03 |
 | `seedTargets` | `SYS-…`[] | The seeded mocks this item is routed to (§3) | ADR-F048-02; FR-002, FR-007 |
 | `permittedViewers` | string[] | `["MOCK-READONLY-PERSONA","MOCK-TEST-PERSONA"]`, or `["MOCK-TEST-PERSONA"]` for an access plant | SYN-SEED-02; IT-109 |
 | `interaction` | InteractionDetail \| absent | Required when `kind = "interaction"`, absent otherwise | FR-001, FR-003 |
