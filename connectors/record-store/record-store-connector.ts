@@ -38,6 +38,10 @@ import {
   type NotificationWorkRow, type TeamsChoiceRow,
   type OpenVersionState, type PositionActionLog, type PositionStateRequest, type PositionStateResult, type PositionStorePort,
 } from "./port";
+import {
+  isPolicyWatchCallContext, isSourceId, isSourceItemId, MAX_WATCH_STATE_ITEMS, WATCH_ITEM_CHANGEABLE_FIELDS, type PolicyWatchCallContext,
+  type PolicyWatchStorePort, type StoredReadPosition, type StoredWatchItemKey, type WatchItemWrite,
+} from "./policy-watch-store";
 import type { RecordStoreConnectorSettings } from "./settings";
 import { interpretVendorReply, type VendorReply } from "./vendor-errors";
 import { DATA_API_PATH, SEARCH_API_PATH, WebApiClient, type WebApiRequest } from "./web-api-client";
@@ -94,7 +98,7 @@ function requireWithin(value: number | undefined, minimum: number, maximum: numb
 /** What the connector needs of the Web API client; a unit test passes a fake that sends nothing. */
 export type WebApiSender = Pick<WebApiClient, "originText" | "send">;
 
-export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort, AiLogWriterPort, PositionStorePort, NotificationJobPort {
+export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, AccessLogListPort, RegisterStorePort, InteractionStorePort, ReminderCheckPort, AiLogWriterPort, PositionStorePort, NotificationJobPort, PolicyWatchStorePort {
   private readonly client: WebApiSender;
   private readonly contract: RecordStoreContract;
 
@@ -954,6 +958,98 @@ export class RecordStoreConnector implements RecordStorePort, ScopeChangePort, A
     });
   }
 
+  // ----- F-045 CR-F045-02 / RS-52 to RS-54: the policy watch read's three operations -----
+
+  /**
+   * Runs one watch operation: refused `not_allowed` before a request is built unless the context was made by
+   * createPolicyWatchCallContext, and `unavailable` outside simulated mode until the watch tables and the listed identity exist
+   * in the real store (DEC-F005-02, OI-F045-SVC). The work gets a plain caller whose token is the watch read's own.
+   */
+  private async runWatchOperation<T>(operation: string, context: PolicyWatchCallContext, work: (sender: CallContext) => Promise<T>): Promise<ConnectorResult<T>> {
+    const refusal = !isPolicyWatchCallContext(context) ? makeFailure("not_allowed") : this.settings.mode !== "simulated" ? makeFailure("unavailable") : undefined;
+    return this.runChecked(operation, context, refusal, () => work({ identity: context.identity, userToken: context.policyWatchToken, requestContext: context.requestContext }));
+  }
+
+  /** The one stored row of a watch table that has these key terms, or nothing. The store allows no other list filter (RS-52). */
+  private async findWatchRow(sender: CallContext, table: "watch-item" | "watch-read-position", terms: string[], fields: readonly string[]): Promise<Json | undefined> {
+    const page = await this.readPage(sender, table, { $select: selectOf(table, fields), $filter: terms.join(" and ") }, "odata.maxpagesize=2");
+    return page.entries[0];
+  }
+
+  public async readWatchState(
+    context: PolicyWatchCallContext, sourceId: string, sourceItemIds: readonly string[],
+  ): Promise<ConnectorResult<{ position?: StoredReadPosition; items: readonly StoredWatchItemKey[] }>> {
+    return this.runWatchOperation("readWatchState", context, async (sender) => {
+      if (!isSourceId(sourceId)) refuse("sourceId");
+      if (!Array.isArray(sourceItemIds) || sourceItemIds.length > MAX_WATCH_STATE_ITEMS || !sourceItemIds.every(isSourceItemId)) refuse("sourceItemIds");
+      const stored = await this.findWatchRow(sender, "watch-read-position", [
+        equalsTerm("watch-read-position", "sourceId", sourceId), equalsTerm("watch-read-position", "feed", "policy_items"),
+      ], READ_POSITION_FIELDS);
+      const items: StoredWatchItemKey[] = [];
+      for (const sourceItemId of new Set(sourceItemIds)) {
+        const row = await this.findWatchRow(sender, "watch-item", [equalsTerm("watch-item", "sourceId", sourceId), equalsTerm("watch-item", "sourceItemId", sourceItemId)], ["sourceId", "sourceItemId"]);
+        const id = row === undefined ? undefined : (fromRow("watch-item", row) as { id?: string }).id;
+        if (typeof id === "string") items.push({ id, sourceItemId });
+      }
+      return { ...(stored === undefined ? {} : { position: storedPositionOf(fromRow("watch-read-position", stored)) }), items };
+    });
+  }
+
+  public async upsertWatchItem(context: PolicyWatchCallContext, item: WatchItemWrite): Promise<ConnectorResult<{ id: string; created: boolean }>> {
+    return this.runWatchOperation("upsertWatchItem", context, async (sender) => {
+      const fields = checkedWatchItem(item);
+      const keyTerms = [equalsTerm("watch-item", "sourceId", item.sourceId), equalsTerm("watch-item", "sourceItemId", item.sourceItemId)];
+      const update = async (id: string, stored?: Record<string, unknown>): Promise<{ id: string; created: boolean }> => {
+        const changes = pickDefined(fields, WATCH_ITEM_CHANGEABLE_FIELDS);
+        // A read that finds the item as it is changes nothing and writes nothing, so the store's change history gains no entry
+        // (T-HIST-01). `lastSeenAt` alone is not a change: it would add one entry to every item at every read.
+        const differs = Object.entries(changes).some(([name, value]) => name !== "lastSeenAt" && JSON.stringify(stored?.[name]) !== JSON.stringify(value));
+        if (stored !== undefined && !differs) return { id, created: false };
+        const body = toWriteBody("watch-item", this.approvedFields("watch-item", changes));
+        await this.write(sender, "watch-item", id, { method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("watch-item")}(${id})`, headers: { "If-Match": "*" }, body }, body);
+        return { id, created: false };
+      };
+      // The stored values come with the key, so an item that has not changed is left alone.
+      const existing = await this.findWatchRow(sender, "watch-item", keyTerms, ["sourceId", "sourceItemId", ...WATCH_ITEM_CHANGEABLE_FIELDS]);
+      const stored = existing === undefined ? undefined : (fromRow("watch-item", existing) as Record<string, unknown>);
+      const existingId = stored?.id;
+      if (typeof existingId === "string") return update(existingId, stored);
+      const id = randomUUID();
+      const body = toWriteBody("watch-item", this.approvedFields("watch-item", fields));
+      try {
+        await this.write(sender, "watch-item", id, { method: "PATCH", path: `${DATA_API_PATH}/${entitySetOf("watch-item")}(${id})`, headers: { "If-None-Match": "*" }, body }, body);
+        return { id, created: true };
+      } catch (error) {
+        // A second writer stored the same source item between our read and our create (RS-54, 412): read again and update it.
+        if (!(isConnectorFailure(error) && error.category === "conflict")) throw error;
+        const raced = await this.findWatchRow(sender, "watch-item", keyTerms, ["sourceId", "sourceItemId"]);
+        const racedId = raced === undefined ? undefined : (fromRow("watch-item", raced) as { id?: string }).id;
+        if (typeof racedId !== "string") throw error;
+        return update(racedId);
+      }
+    });
+  }
+
+  public async saveReadPosition(context: PolicyWatchCallContext, position: StoredReadPosition): Promise<ConnectorResult<void>> {
+    return this.runWatchOperation("saveReadPosition", context, async (sender) => {
+      const fields = checkedReadPosition(position);
+      const keyTerms = [equalsTerm("watch-read-position", "sourceId", position.sourceId), equalsTerm("watch-read-position", "feed", "policy_items")];
+      const existing = await this.findWatchRow(sender, "watch-read-position", keyTerms, ["sourceId", "feed"]);
+      const existingId = existing === undefined ? undefined : (fromRow("watch-read-position", existing) as { id?: string }).id;
+      const entitySet = entitySetOf("watch-read-position");
+      if (typeof existingId === "string") {
+        // A success clears the failure category of the attempt before it. Scope and sensitivity are fixed at create (RS-53).
+        const changes = pickDefined({ ...fields, ...(position.lastOutcome === "succeeded" ? { lastFailureCategory: "" } : {}) }, READ_POSITION_CHANGEABLE_FIELDS);
+        const body = toWriteBody("watch-read-position", this.approvedFields("watch-read-position", changes));
+        await this.write(sender, "watch-read-position", existingId, { method: "PATCH", path: `${DATA_API_PATH}/${entitySet}(${existingId})`, headers: { "If-Match": "*" }, body }, body);
+        return;
+      }
+      const id = randomUUID();
+      const body = toWriteBody("watch-read-position", this.approvedFields("watch-read-position", fields));
+      await this.write(sender, "watch-read-position", id, { method: "PATCH", path: `${DATA_API_PATH}/${entitySet}(${id})`, headers: { "If-None-Match": "*" }, body }, body);
+    });
+  }
+
   // ----- the scope change (F-006 RS-14) -----
 
   /**
@@ -1297,6 +1393,49 @@ function directoryFieldsOf(person: InternalPersonFields): RecordFields {
     branch: person.branch, workEmail: person.workEmail, workPhone: person.workPhone, personStatus: person.personStatus,
   };
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+}
+
+// ----- F-045: the field lists and checks of the policy watch read -----
+
+/** The columns of a read position the watch read asks for (data-model 1.6). */
+const READ_POSITION_FIELDS = [
+  "sourceId", "feed", "since", "seenAtSince", "lastSuccessAt", "lastAttemptAt", "lastOutcome", "lastFailureCategory", "scope", "sensitivity",
+] as const;
+/** The columns of a read position an update may carry: the key, scope and sensitivity are fixed at create (RS-53). */
+const READ_POSITION_CHANGEABLE_FIELDS = ["since", "seenAtSince", "lastSuccessAt", "lastAttemptAt", "lastOutcome", "lastFailureCategory"] as const;
+const WATCH_ITEM_FIELDS: ReadonlySet<string> = new Set([...WATCH_ITEM_CHANGEABLE_FIELDS, "sourceId", "sourceItemId", "scope", "sensitivity", "responsiblePerson"]);
+
+/** The named fields of a record that hold a value; an absent field is left out, never sent as empty. */
+function pickDefined(fields: Record<string, unknown>, names: readonly string[]): RecordFields {
+  return Object.fromEntries(names.filter((name) => fields[name] !== undefined).map((name) => [name, fields[name]])) as RecordFields;
+}
+
+/** The fields of a watch item to write, after refusing a field the data model does not list or a key outside its form. */
+function checkedWatchItem(item: WatchItemWrite): RecordFields {
+  if (typeof item !== "object" || item === null) refuse();
+  const unknown = Object.keys(item).find((name) => !WATCH_ITEM_FIELDS.has(name));
+  if (unknown !== undefined) refuse(unknown);
+  if (!isSourceId(item.sourceId)) refuse("sourceId");
+  if (!isSourceItemId(item.sourceItemId)) refuse("sourceItemId");
+  return pickDefined(item as unknown as Record<string, unknown>, Object.keys(item));
+}
+
+/** The fields of a read position to write, after the same checks. */
+function checkedReadPosition(position: StoredReadPosition): RecordFields {
+  if (typeof position !== "object" || position === null) refuse();
+  const unknown = Object.keys(position).find((name) => !(READ_POSITION_FIELDS as readonly string[]).includes(name));
+  if (unknown !== undefined) refuse(unknown);
+  if (!isSourceId(position.sourceId)) refuse("sourceId");
+  if (position.feed !== "policy_items") refuse("feed");
+  return pickDefined(position as unknown as Record<string, unknown>, Object.keys(position));
+}
+
+/** A stored read position as the port gives it: empty and missing fields are left out. */
+function storedPositionOf(row: unknown): StoredReadPosition {
+  const fields = row as Record<string, unknown>;
+  return Object.fromEntries(
+    READ_POSITION_FIELDS.filter((name) => fields[name] !== undefined && fields[name] !== null && fields[name] !== "").map((name) => [name, fields[name]]),
+  ) as unknown as StoredReadPosition;
 }
 
 /** A page returns each record once, even if the store sent a row twice. */

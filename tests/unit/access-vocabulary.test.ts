@@ -32,6 +32,8 @@ const EXPECTED_CLASS: Record<(typeof TABLE_NAMES)[number], string> = {
   "session-proposal": "business",
   // F-022 CR-F022-11: the issue-to-interaction relation is class `business`.
   "issue-interaction": "business",
+  // F-045 CR-F045-02: the five watch tables are class `business`.
+  "watch-item": "business", "watch-item-issue": "business", "watch-decision": "business", "watch-receipt": "business", "watch-read-position": "business",
   "stakeholder-group": "configuration", role: "configuration", topic: "configuration", category: "configuration",
   setting: "configuration", "ai-field-mode": "configuration",
   // F-034 CR-03 (D-01 item 2): the two new reference tables are configuration.

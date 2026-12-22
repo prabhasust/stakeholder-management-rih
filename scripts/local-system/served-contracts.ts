@@ -80,6 +80,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/031-data-quality-stewardship-and/contracts/data-quality-bff.openapi.yaml", servedBy: "backend", feature: "F-031" },
   // F-039 T001: the four Dynamics 365 read doors and the Power App action door (each answers 501 until T036 and T048).
   { path: "specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml", servedBy: "backend", feature: "F-039" },
+  // F-045 T095 (CR-F045-12): the seven policy watch doors (list, item, decide, link, unlink, record receipt, linked-to).
+  { path: "specs/045-policy-and-consultation-watch/contracts/policy-watch-bff.openapi.yaml", servedBy: "backend", feature: "F-045" },
 ];
 
 // Mock contracts describe a stand-in that the start runs, not a door of the hub; vendor contracts describe the other

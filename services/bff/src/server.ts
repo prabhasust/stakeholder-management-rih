@@ -69,6 +69,7 @@ import { serveIssueDoor } from "./api/issue-door-registry";
 import { issueOperationTakesBody, issueRouteOf } from "./api/issue-doors";
 import { servePositionDoor } from "./api/position-door-registry";
 import { positionOperationTakesBody, positionRouteOf } from "./api/position-doors";
+import { policyWatchOperationIsWrite, policyWatchOperationTakesBody, policyWatchRouteOf, servePolicyWatchDoor, type PolicyWatchDoorServices, type ReceiptPortalServices } from "./policy-watch/routes";
 import type { IssueDoorServices } from "./api/issue-door-call";
 import { bodyLimitOf } from "./api/access-request-validation";
 import { documentOperationTakesBody, documentRouteOf } from "./api/document-doors";
@@ -197,6 +198,8 @@ export interface BackendOptions {
   appActions?: AppActionServices;
   /** F-027: CON-10 and the viewer's reporting token. Without them the dashboard routes answer 503 (fail closed). */
   reports?: ReportsServices;
+  /** F-045: CON-16, to read a submission's status as the opening user (DEC-F045-03). Without it a receipt's status is shown as not checked and nothing is sent. */
+  receiptPortal?: ReceiptPortalServices;
   /**
    * F-042: CON-25 and the person's token for the reference database. Without it (any mode but simulated) the reference-data
    * routes answer 200 `not_available` and no gateway is built (fail closed).
@@ -359,7 +362,9 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "role-lens-read"
   | "reference-read" | "reference-query"
   | "f039-read"
-  | "briefing-read" | "briefing-query" | "briefing-write";
+  | "briefing-read" | "briefing-query" | "briefing-write"
+  // F-045: the policy watch doors. A change that takes no body (removing a link) is its own route, so a body sent to it is refused.
+  | "policy-watch-read" | "policy-watch-write" | "policy-watch-action";
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -380,6 +385,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   if (roleLensRouteOf(method, path)) return "role-lens-read";
   // F-039's five doors (Dynamics 365 reads and the Power App action): GET with a query and no body; 501 until T036 and T048.
   if (f039RouteOf(method, path)) return "f039-read";
+  // F-045: the policy watch doors, split the same way as the issue and position doors.
+  const watchRoute = policyWatchRouteOf(method, path);
+  if (watchRoute) return policyWatchOperationTakesBody(watchRoute.operation) ? "policy-watch-write" : policyWatchOperationIsWrite(watchRoute.operation) ? "policy-watch-action" : "policy-watch-read";
   // F-018's capture doors, split by what the door takes: a body, a query, or neither.
   const captureRoute = captureRouteOf(method, path);
   if (captureRoute) return captureRoute.bodyLimit !== undefined ? "capture-write" : captureRoute.takesQuery ? "capture-query" : "capture-read";
@@ -471,10 +479,10 @@ const BODY_ROUTES: readonly ApiRoute[] = [
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
   "capture-write", "document-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "admin-write",
   "issue-write", "position-write", "reference-query",
-  "briefing-write", "notification-write",
+  "briefing-write", "notification-write", "policy-watch-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "issue-write", "position-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "reference-query", "briefing-write", "notification-write"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "issue-write", "position-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "reference-query", "briefing-write", "notification-write", "policy-watch-write"];
 /** A relationship body holds a comment of 4,000 characters and a few short fields; over this is 413 (contract TooLarge). */
 const MAX_RELATIONSHIP_BODY_CHARACTERS = 8_000;
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
@@ -487,7 +495,7 @@ const MAX_UPLOAD_BODY_CHARACTERS = 5_600_000;
 const QUERY_ROUTES: readonly ApiRoute[] = [
   "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "issue-read", "position-read", "accountability-read", "saas-changes",
   "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read", "data-quality-query", "admin-query", "role-lens-read", "reference-read",
-  "f039-read", "briefing-query", "notification-query",
+  "f039-read", "briefing-query", "notification-query", "policy-watch-read",
 ];
 /** A saved view holds up to 20 filters of up to 200 characters each. */
 const MAX_PERSONAL_VIEW_BODY_CHARACTERS = 8_000;
@@ -708,6 +716,7 @@ export function createBackendServer(options: BackendOptions): Server {
         if (apiRoute === "briefing-write" && read.reason === "too_large") return refuse(response, "too_large", "bad_request", requestId);
         if ((apiRoute === "commitment-write" || isUpload) && read.reason === "too_large") return refuse(response, "payload_too_large", "bad_request", requestId);
         // F-022's contract declares a 413 for an issue body over its limit; nothing has been saved.
+        // F-045's contract answers 400 `bad_request` for a body over its limit (x-srih-body-limit), so it is not listed here.
         if ((apiRoute === "issue-write" || apiRoute === "position-write") && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
         // F-025's contract declares a 413 for a body over its limit; nothing has been read past the limit or saved.
         if (apiRoute === "relationship-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
@@ -1016,6 +1025,21 @@ export function createBackendServer(options: BackendOptions): Server {
       if (served.kind === "not_built") return sendNotImplemented(response, requestId);
       const { kind, retryAfterSeconds, field } = served.problem;
       return sendProblem(response, kind, requestId, retryAfterSeconds, field);
+    }
+    if (apiRoute === "policy-watch-read" || apiRoute === "policy-watch-write" || apiRoute === "policy-watch-action") {
+      // F-045: the doors are served as the signed-in user; each story adds its doors to the table in policy-watch/routes.ts.
+      const services: PolicyWatchDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: issueReplies, now: () => options.membership.clock.now(),
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId), receiptPortal: options.receiptPortal,
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = policyWatchRouteOf(request.method ?? "", url.pathname)!;
+      const served = await servePolicyWatchDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field, reason, decidedByRole, decidedOutcome, receiptConsultationTitle } = served.problem;
+      // A stale If-Match is 412 on the watch doors, as on the register's; a refusal names its reason (data-model section 8).
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412, reason, decidedByRole, decidedOutcome, receiptConsultationTitle });
     }
     if (apiRoute === "document-read" || apiRoute === "document-write") {
       const services: DocumentDoorServices = {

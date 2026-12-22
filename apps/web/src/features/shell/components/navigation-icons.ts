@@ -22,6 +22,8 @@ export const NAVIGATION_ICONS: Record<NavigationItemKey, IconName> = {
   admin: "admin",
   migration: "migration",
   "knowledge-sessions": "knowledge",
+  // ASSUMPTION (F-045 T049): the existing "source" icon stands for the policy watch, which reads public sources; a new drawing would be a design-system change.
+  "policy-watch": "source",
   // The shared lock: the report is about who opened what, and no new drawing is needed (F-034 CR-07).
   "access-report": "lock",
 };

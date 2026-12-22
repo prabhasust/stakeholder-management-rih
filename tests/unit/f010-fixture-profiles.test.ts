@@ -65,11 +65,11 @@ describe("F-010 fixture profiles", () => {
     }
   });
 
-  // F-035 (CR-F035-05 A, T043) adds the `feed` item: 17 catalogue items became 18; F-034 (CR-07) adds Access report: 19.
-  it("the shell navigation holds the 19 catalogue items once each (17 since F-033 CR-F033-04 A, 18 since F-035, 19 since F-034 CR-07)", () => {
+  // F-035 (CR-F035-05 A, T043) adds the `feed` item: 17 catalogue items became 18; F-034 (CR-07) adds Access report: 19; F-045 (CR-F045-09) adds Policy watch: 20.
+  it("the shell navigation holds the 20 catalogue items once each (17 since F-033 CR-F033-04 A, 18 since F-035, 19 since F-034 CR-07, 20 since F-045 CR-F045-09)", () => {
     const keys = (read("simulated").shell.navigation as Array<{ itemKey: string }>).map((row) => row.itemKey);
-    expect(keys).toHaveLength(19);
-    expect(new Set(keys).size).toBe(19);
+    expect(keys).toHaveLength(20);
+    expect(new Set(keys).size).toBe(20);
   });
 
   it("second-brand changes the app name, the logo alt text and one colour in each value set", () => {

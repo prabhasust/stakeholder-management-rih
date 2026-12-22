@@ -72,6 +72,11 @@ engine intakes are registered by `startSimulationEnvironment`: the engine plays 
 lodging into its own run, and `ScenarioRun.connectorAccess()` gives a connector a credential for that run. The environment
 does not yet make the two mocks (T026), so the F-043 samples for these two systems are not yet `pass` in the `local` profile.
 
+**Used by F-045.** The watch read job reads the feeds mock (`playPolicyPublish` adds a consultation, and the fault modes `down`, `slow`, `throttled`,
+`bad_data` and `duplicate` are what the failure tests use); the BFF reads receipts at the portal mock, whose `PUT /gov/submissions/{id}/status` (the test
+persona) moves a status forward the way a person at the portal would. The records mock (CON-08) holds the five watch tables and the watch persona's rules
+(RS-W1 to RS-W6). A mock applies a copy of the access rules: it is early warning, never proof (NFR-INT-11).
+
 ## Messaging mock (F-040)
 
 | Mock | Stands in for | Specification | State |

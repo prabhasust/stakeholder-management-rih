@@ -26,7 +26,7 @@ describe("T-ASHL-01 the admin area", () => {
     const index = NAVIGATION_CATALOGUE.findIndex((item) => item.itemKey === "admin");
     expect(NAVIGATION_CATALOGUE[index]).toEqual({ groupKey: "care", itemKey: "admin", title: "Admin", path: "/admin", built: true });
     expect(NAVIGATION_CATALOGUE[index + 1]).toEqual({ groupKey: "care", itemKey: "access-report", title: "Access report", path: "/access-report", built: true });
-    expect(NAVIGATION_CATALOGUE).toHaveLength(19); // 18 since the F-033 base merge (Knowledge sessions, Migration review), 19 since the F-035 one (Activity feed)
+    expect(NAVIGATION_CATALOGUE).toHaveLength(20); // 18 since the F-033 base merge (Knowledge sessions, Migration review), 19 since the F-035 one (Activity feed), 20 since F-045 (CR-F045-09: Policy watch)
   });
 
   it("fr_029 shows four sections in order, and Reference lists is the one that opens", () => {

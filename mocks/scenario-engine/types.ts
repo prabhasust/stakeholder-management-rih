@@ -120,6 +120,13 @@ export interface RunStatus {
   played: RunLogEntry[];
 }
 
+/** A credential for a connector's own identity on one engine mock run. It works on that run only. */
+export interface ConnectorGrant {
+  systemId: string;
+  runId: string;
+  credential: string;
+}
+
 /** A scenario refused before anything plays. The message names the step and field and never repeats content (FR-003). */
 export class ScenarioRefusal extends Error {
   public constructor(

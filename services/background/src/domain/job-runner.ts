@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { holdAside } from "./held-aside";
 import {
-  findIdentityProblems, type ActsAsLookup, type FailureCategory, type ItemOutcome, type Job, type JobRunContext, type StartedBy, type WorkItem,
+  findIdentityProblems, type ActsAsLookup, type FailureCategory, type ItemOutcome, type Job, type JobRunContext, type RunGrant, type StartedBy, type WorkItem,
 } from "./job";
 import type { Clock } from "./ports/clock";
 import type { RunHistoryStore } from "./ports/run-history-store";
@@ -38,6 +38,9 @@ export interface RunTrigger {
   firstMissedTime?: string;
   missedCount?: number;
   triggeringEventTime?: string;
+  /** From a simulated `tick` (F-045 CR-F045-08): the step's time and the engine run's grants, handed to the job in its run context. */
+  simulatedTime?: string;
+  grants?: readonly RunGrant[];
   /** Fixed by the caller when an audit record must name the run before it starts. */
   runId?: string;
   auditRecordRef?: string;
@@ -85,8 +88,10 @@ const newTally = (): RunTally => ({
 });
 
 // A catalogue entry still marked "<confirm …>" has no location to refuse yet; one that names a place outside Australia does.
+// F-045 (T094): "n/a (public data is read; nothing is sent)", as SYS-013 and SYS-023 say, names no place either: nothing leaves the hub for it, so there is no
+// target outside Australia to refuse. Without this the watch read could never be registered against the repository's own Catalogue.
 function isRecordedOutsideAustralia(location: string | undefined): boolean {
-  return location !== undefined && !location.startsWith("<") && !/^Australia/i.test(location);
+  return location !== undefined && !location.startsWith("<") && !/^n\/a\b/i.test(location) && !/^Australia/i.test(location);
 }
 
 export class JobRunner {
@@ -234,6 +239,7 @@ export class JobRunner {
     const context: JobRunContext = {
       requestIdentifier: entry.requestIdentifier, runId: entry.runId, triggeringEventTime: trigger.triggeringEventTime,
     };
+    if (trigger.simulatedTime !== undefined || trigger.grants !== undefined) context.trigger = { simulatedTime: trigger.simulatedTime, grants: trigger.grants };
     const tally = newTally();
 
     await this.takeNewItems(job, context);

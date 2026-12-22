@@ -13,6 +13,8 @@ const ALLOWED_FIELDS: ReadonlySet<string> = new Set([
   "runId", "jobId", "itemRef", "alertId", "requestIdentifier", "connectorId",
   "startedBy", "outcome", "failureCategory", "state", "circuit", "late",
   "itemsHandled", "itemsDone", "itemsHeldAside", "itemsRejected", "itemsWaiting", "retries", "refusedRecipientCount",
+  // F-045 T090 (DEC-F045-21, CF-11): a refusal says who acted, when, on what target, doing what, and why. Each is an identifier or a time, never text.
+  "serviceIdentity", "at", "target", "operation", "reason",
 ]);
 
 const EVENT_NAME = /^[a-z0-9.-]{1,64}$/;

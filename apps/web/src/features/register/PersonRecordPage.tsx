@@ -216,7 +216,7 @@ export function PersonRecordContent({ person, onChanged }: { person: PersonRecor
             <RecordTabs chosen={chosenTab} onChoose={setChosenTab} tabs={[
               {
                 id: "summary", label: "Summary",
-                content: <>{linkedStates}{!hideLists && <LinkedRecordsSection linked={lensed.linked} />}{slots.summarySections?.(person)}</>,
+                content: <>{linkedStates}{!hideLists && <LinkedRecordsSection linked={lensed.linked} />}{slots.summarySections?.(person)}{slots.linkedSections?.(person)}</>,
               },
               { id: "commitments", label: "Commitments", content: hideLists ? linkedStates : <><LensedStates lensed={lensed} person /><LinkedCommitments commitments={lensed.linked.commitments} /></> },
               ...interactionTabsOf("person", person),

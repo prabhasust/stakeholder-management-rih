@@ -1,11 +1,17 @@
 openapi: 3.1.0
 info:
   title: Record store (Dataverse Web API) - the slice CON-08 uses
-  version: 1.9.0
+  version: 1.10.0
   description: |
+    1.10.0 (F-045 CR-F045-02, DEC-F045-20; after F-032's 1.9.0, raised at its merge-steps: both branches started from
+    1.7.0, then F-031 took 1.8.0 and F-032 1.9.0 on the base; additive, nothing removed or changed): five new entity sets, `srih_watchitems`, `srih_watchitemissues`,
+    `srih_watchdecisions`, `srih_watchreceipts` and `srih_watchreadpositions`, and `srih_watchitems` as a link artefact
+    table. Rule ids RS-52 to RS-57 are F-045's (the delta calls them RS-W1 to RS-W6; RS-45 and RS-46 are F-031's).
+
     1.9.0 (F-032 CR-F032-01; additive, after F-031's 1.8.0 on the base, so 1.8.0 below keeps its meaning): two new entity sets,
     `srih_notifications` and `srih_notificationchoices`.
     Rule ids RS-47 to RS-51 are F-032's (RS-45 and RS-46 are F-031's).
+
     1.7.0 (F-022 CR-F022-02 and CR-F022-11; the plan said 1.3.0 to 1.4.0, but the file was at 1.6.0 when this was built):
     issue `status` (open, closed) and a required `stateOfPlay`; position `positionType` and `status` enums and the
     columns `audience`, `retiredBy` and `retiredOn`; position version `status` enum, a required `authors`, and the
@@ -481,7 +487,7 @@ components:
       required: true
       schema:
         type: string
-        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories, srih_documentlinks, srih_documenthistories, srih_personalviews, srih_digestchoices, srih_sessionproposals, srih_activities, srih_follows, srih_mentions, srih_notedmarks, srih_interactiontypes, srih_ratingvalues, srih_measureresults, srih_weeklyactivities, srih_issueinteractions, srih_positionreturns, srih_notifications, srih_notificationchoices]
+        enum: [accounts, contacts, srih_stakeholdergroups, srih_roles, srih_interactions, srih_links, srih_issues, srih_positions, srih_positionversions, srih_commitments, srih_risks, srih_documents, srih_relationshipassignments, srih_assessments, srih_captureitems, srih_briefingpacks, srih_briefingsources, srih_aisuggestions, srih_knowledgesessions, srih_migrationbatches, srih_migrationrows, srih_topics, srih_categories, srih_settings, srih_aifieldmodes, srih_elevationrequests, srih_elevationsteps, srih_securityeventoutboxes, srih_readcursors, srih_riskescalations, srih_escalationevents, srih_riskrelations, srih_calendaroptins, srih_calendarreadpoints, srih_capturerates, srih_waitingattachments, srih_commitmenthistories, srih_documentlinks, srih_documenthistories, srih_personalviews, srih_digestchoices, srih_sessionproposals, srih_activities, srih_follows, srih_mentions, srih_notedmarks, srih_interactiontypes, srih_ratingvalues, srih_measureresults, srih_weeklyactivities, srih_issueinteractions, srih_positionreturns, srih_notifications, srih_notificationchoices, srih_watchitems, srih_watchitemissues, srih_watchdecisions, srih_watchreceipts, srih_watchreadpositions]
     RecordId:
       name: id
       in: path
@@ -695,6 +701,11 @@ components:
         - $ref: "#/components/schemas/PositionReturn"
         - $ref: "#/components/schemas/Notification"
         - $ref: "#/components/schemas/NotificationChoice"
+        - $ref: "#/components/schemas/WatchItem"
+        - $ref: "#/components/schemas/WatchItemIssue"
+        - $ref: "#/components/schemas/WatchDecision"
+        - $ref: "#/components/schemas/WatchReceipt"
+        - $ref: "#/components/schemas/WatchReadPosition"
       x-schema-by-entity-set:
         srih_stakeholdergroups: StakeholderGroup
         accounts: Organisation
@@ -750,6 +761,11 @@ components:
         srih_positionreturns: PositionReturn
         srih_notifications: Notification
         srih_notificationchoices: NotificationChoice
+        srih_watchitems: WatchItem
+        srih_watchitemissues: WatchItemIssue
+        srih_watchdecisions: WatchDecision
+        srih_watchreceipts: WatchReceipt
+        srih_watchreadpositions: WatchReadPosition
     RecordPage:
       type: object
       additionalProperties: false
@@ -1006,7 +1022,7 @@ components:
         _srih_person_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: person}
         "srih_person@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: person}
         _srih_artefact_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: artefact}
-        "srih_artefact@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: artefact, x-artefact-tables: [srih_interactions, srih_issues, srih_positions, srih_commitments, srih_risks, srih_documents]}
+        "srih_artefact@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: artefact, x-artefact-tables: [srih_interactions, srih_issues, srih_positions, srih_commitments, srih_risks, srih_documents, srih_watchitems]}
         srih_linktype: {type: string, maxLength: 100, x-data-class: general, x-canonical: linkType}
         _srih_role_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: role}
         "srih_role@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: role}
@@ -1124,6 +1140,106 @@ components:
         _srih_returnedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: returnedBy}
         "srih_returnedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: returnedBy}
         srih_returnedon: {type: string, format: date-time, x-data-class: general, x-canonical: returnedOn}
+    WatchItem:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]
+      unevaluatedProperties: false
+      description: F-045 CR-F045-02 (data-model 1.1). A policy item or consultation found by the policy watch read. Created and updated only by MOCK-RECORDS-POLICY-WATCH-PERSONA (RS-W2); one row per source and source item (RS-W3); never archived or deleted.
+      x-required-on-create: [srih_kind, srih_sourceid, srih_sourceitemid, srih_title, srih_organisationname, srih_publishedat, srih_link, srih_lastseenat, srih_scope, srih_sensitivity, "srih_responsibleperson@odata.bind"]
+      x-alternate-key: [srih_sourceid, srih_sourceitemid]
+      x-scope-rule: own
+      properties:
+        srih_watchitemid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_kind: {type: string, enum: [policy_item, consultation], x-data-class: public, x-canonical: kind}
+        srih_sourceid: {type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9-]+$", x-data-class: general, x-canonical: sourceId}
+        srih_sourceitemid: {type: string, pattern: "^PACK-ITEM-7[23][0-9]{4}$", x-data-class: public, x-canonical: sourceItemId}
+        srih_title: {type: string, minLength: 1, maxLength: 300, x-data-class: public, x-canonical: title}
+        srih_organisationname: {type: string, minLength: 1, maxLength: 200, x-data-class: public, x-canonical: organisationName}
+        srih_publishedat: {type: string, format: date-time, x-data-class: public, x-canonical: publishedAt}
+        srih_link: {type: string, format: uri, pattern: "^https://", maxLength: 500, x-data-class: public, x-canonical: link}
+        srih_opensat: {type: string, format: date-time, x-data-class: public, x-canonical: opensAt}
+        srih_closesat: {type: string, format: date-time, x-data-class: public, x-canonical: closesAt}
+        srih_questions: {type: array, maxItems: 30, items: {type: string, minLength: 1, maxLength: 500}, x-data-class: public, x-canonical: questions}
+        srih_paperlink: {type: string, format: uri, pattern: "^https://", maxLength: 500, x-data-class: public, x-canonical: paperLink}
+        srih_papertitle: {type: string, maxLength: 300, x-data-class: public, x-canonical: paperTitle}
+        srih_paperpublishedat: {type: string, format: date-time, x-data-class: public, x-canonical: paperPublishedAt}
+        srih_lastseenat: {type: string, format: date-time, x-data-class: general, x-canonical: lastSeenAt}
+    WatchItemIssue:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-045 CR-F045-02 (data-model 1.2). One active row per watch item and issue pair; the store sets scope, sensitivity, linkedBy, linkedOn, removedBy and removedOn (RS-W5); only `state` to archived changes.
+      x-required-on-create: ["srih_watchitem@odata.bind", "srih_issue@odata.bind", srih_linksource]
+      x-scope-rule: "pair-stricter:srih_watchitem,srih_issue"
+      properties:
+        srih_watchitemissueid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_watchitem_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: watchItem}
+        "srih_watchitem@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: watchItem}
+        _srih_issue_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: issue}
+        "srih_issue@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: issue}
+        srih_linksource: {type: string, enum: [suggestion, by_hand], x-data-class: general, x-canonical: linkSource}
+        _srih_linkedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: linkedBy}
+        "srih_linkedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: linkedBy}
+        srih_linkedon: {type: string, format: date-time, x-data-class: general, x-canonical: linkedOn}
+        _srih_removedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: removedBy}
+        "srih_removedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: removedBy}
+        srih_removedon: {type: string, format: date-time, x-data-class: general, x-canonical: removedOn}
+    WatchDecision:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-045 CR-F045-02 (data-model 1.4). The outcome of one link suggestion. One row per watch item, target kind and target (RS-W4); never changed or deleted; decidedBy and decidedOn are set by the store from the caller. `target` and `link` are plain ids, read with `targetKind`.
+      x-required-on-create: ["srih_watchitem@odata.bind", srih_targetkind, srih_target, srih_outcome]
+      x-scope-rule: "pair-stricter:srih_watchitem,target"
+      properties:
+        srih_watchdecisionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_watchitem_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: watchItem}
+        "srih_watchitem@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: watchItem}
+        srih_targetkind: {type: string, enum: [person, issue], x-data-class: general, x-canonical: targetKind}
+        srih_target: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: target}
+        srih_outcome: {type: string, enum: [accepted, rejected], x-data-class: general, x-canonical: outcome}
+        _srih_decidedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: decidedBy}
+        "srih_decidedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: decidedBy}
+        srih_decidedon: {type: string, format: date-time, x-data-class: general, x-canonical: decidedOn}
+        srih_link: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: link}
+    WatchReceipt:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-045 CR-F045-02 (data-model 1.5). A submission receipt as shown. One row per watch item and receipt id (RS-W5); only status, lastCheckedAt and statusStoredBy change. The receipt id is not published (OI-04).
+      x-required-on-create: ["srih_watchitem@odata.bind", srih_receiptid, srih_lodgedat, srih_status, srih_lastcheckedat]
+      x-scope-rule: "parent:srih_watchitem"
+      properties:
+        srih_watchreceiptid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        _srih_watchitem_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general, x-canonical: watchItem}
+        "srih_watchitem@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general, x-canonical: watchItem}
+        srih_receiptid: {type: string, pattern: "^RCPT-[A-Z0-9]{8}$", x-data-class: general, x-canonical: receiptId}
+        srih_lodgedat: {type: string, format: date-time, x-data-class: general, x-canonical: lodgedAt}
+        srih_status: {type: string, enum: [received, under_review, closed], x-data-class: general, x-canonical: status}
+        srih_lastcheckedat: {type: string, format: date-time, x-data-class: general, x-canonical: lastCheckedAt}
+        _srih_recordedby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: recordedBy}
+        "srih_recordedby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: recordedBy}
+        srih_recordedon: {type: string, format: date-time, x-data-class: general, x-canonical: recordedOn}
+        _srih_statusstoredby_value: {$ref: "#/components/schemas/Uuid", readOnly: true, x-data-class: general-personal, x-canonical: statusStoredBy}
+        "srih_statusstoredby@odata.bind": {$ref: "#/components/schemas/Bind", writeOnly: true, x-data-class: general-personal, x-canonical: statusStoredBy}
+    WatchReadPosition:
+      type: object
+      allOf: [{$ref: "#/components/schemas/Common"}]
+      unevaluatedProperties: false
+      description: F-045 CR-F045-02 (data-model 1.6). One row per source and feed; read, created and updated only by MOCK-RECORDS-POLICY-WATCH-PERSONA (RS-W1).
+      x-required-on-create: [srih_sourceid, srih_feed, srih_lastattemptat, srih_lastoutcome, srih_scope, srih_sensitivity]
+      x-alternate-key: [srih_sourceid, srih_feed]
+      x-scope-rule: own
+      properties:
+        srih_watchreadpositionid: {$ref: "#/components/schemas/Uuid", x-data-class: general, x-canonical: id}
+        srih_sourceid: {type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9-]+$", x-data-class: general, x-canonical: sourceId}
+        srih_feed: {type: string, enum: [policy_items], x-data-class: general, x-canonical: feed}
+        srih_since: {type: string, format: date-time, x-data-class: general, x-canonical: since}
+        srih_seenatsince: {type: array, maxItems: 201, items: {type: string, minLength: 1, maxLength: 100}, x-data-class: general, x-canonical: seenAtSince}
+        srih_lastsuccessat: {type: string, format: date-time, x-data-class: general, x-canonical: lastSuccessAt}
+        srih_lastattemptat: {type: string, format: date-time, x-data-class: general, x-canonical: lastAttemptAt}
+        srih_lastoutcome: {type: string, enum: [succeeded, failed], x-data-class: general, x-canonical: lastOutcome}
+        srih_lastfailurecategory: {type: string, maxLength: 64, x-data-class: general, x-canonical: lastFailureCategory}
     Commitment:
       type: object
       allOf: [{$ref: "#/components/schemas/Common"}, {$ref: "#/components/schemas/Responsible"}]

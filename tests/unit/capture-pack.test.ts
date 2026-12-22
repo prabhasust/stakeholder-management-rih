@@ -200,8 +200,10 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     // 2.29.0, so F-015, merged next, takes 2.30.0, and F-022 takes 2.31.0 (pack-version.ts).
     // F-031 then took the next minor, 2.32.0; F-042, merged after F-031, took 2.33.0; F-039, merged after F-042, renumbered to
     // 2.34.0 at merge-step; and F-030, merged after F-039, renumbered to 2.35.0 at merge-step. F-030 took 2.35.0, so F-032
-    // (2.32.0 on its branch) renumbered to 2.36.0 at merge-step.
-    expect(PACK_VERSION).toBe("2.36.0");
+    // (2.32.0 on its branch) renumbered to 2.36.0 at merge-step. F-045 (T035), merged after F-032, renumbered to 2.37.0 at
+    // merge-step: it adds the policy items 720003 and 720004, the consultation 730004 and the submission 740004, so the pack
+    // moves one minor version.
+    expect(PACK_VERSION).toBe("2.37.0");
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
     }

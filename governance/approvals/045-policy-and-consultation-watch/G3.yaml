@@ -1,0 +1,32 @@
+gate: G3
+feature: 045-policy-and-consultation-watch
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-22"
+conditions: []
+artifacts:
+  - path: specs/045-policy-and-consultation-watch/cost-model.md
+    sha256: "89e5173fde4efd8026b41edd90d72e01ca07528bb971ac3dbcb3ba56c31f1144"
+  - path: specs/045-policy-and-consultation-watch/data-model.md
+    sha256: "71eeeff73faa1ae19ede06e34ad41f9248111e129ac49be5077449ea9ff0f058"
+  - path: specs/045-policy-and-consultation-watch/plan.md
+    sha256: "008cf253f201c24d7c0ff19c18acb8a8a484fc7693d25fa5a5423eafb572a479"
+  - path: specs/045-policy-and-consultation-watch/quickstart.md
+    sha256: "38275540689548b10238a1d47ef2973ceb7579ba4c0692c312a7d855931f01c9"
+  - path: specs/045-policy-and-consultation-watch/research.md
+    sha256: "37c4bdd3ad186cd6da90e391a91f7c0386583bd86905352cc58ac1e78ba66831"
+  - path: specs/045-policy-and-consultation-watch/threat-model.md
+    sha256: "63cf83cdb38d44efb4151754146ea8683feba2ef44129b2b6405ebd8e99af7ee"
+  - path: specs/045-policy-and-consultation-watch/contracts/policy-watch-answer-key.schema.json
+    sha256: "9ad3f86f28e70fb488051c61a1de8de23b2766134e1f24cc955fb12c190c025d"
+  - path: specs/045-policy-and-consultation-watch/contracts/policy-watch-bff.openapi.yaml
+    sha256: "7fc67c8e27d22c27df5e3ead7e0253d769e53597e8d59727ea779117d4cdfdfc"
+  - path: specs/045-policy-and-consultation-watch/contracts/policy-watch-ports.md
+    sha256: "62ba9cb1853008150e938e9b5f00642b9d0fe3d7b64bd94a085062d38d7f0a84"
+  - path: specs/045-policy-and-consultation-watch/contracts/policy-watch-ui.md
+    sha256: "d0f8ed7473c281c85dfbf98c700572c2f63ad5e9519748a0797726c23faa4e10"
+  - path: specs/045-policy-and-consultation-watch/contracts/record-store-f045-delta.md
+    sha256: "5bf54a97d64cc5b6b2d407087be011f22c5ec3d9ad7fc249590944ef6acfd7d7"
+notes: "Updated during implementation; re-approved at the code gate."

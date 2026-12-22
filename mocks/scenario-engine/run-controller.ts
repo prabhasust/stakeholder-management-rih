@@ -22,7 +22,7 @@ import { chooseTimingMode, clockRate, orderSteps, planOffsets, realClock, runOnS
 import { playHubAction } from "./user-actions";
 import { createProbeOptions, runProbe } from "../ring-fence-probe/probe";
 import type {
-  ProbeResult, RunLogEntry, RunReport, RunState, RunStatus, Scenario, ScenarioStep, TargetProfile, TimingMode,
+  ConnectorGrant, ProbeResult, RunLogEntry, RunReport, RunState, RunStatus, Scenario, ScenarioStep, TargetProfile, TimingMode,
 } from "./types";
 
 /** The persona the engine acts as; a `user.action` acts as the named user's own persona instead (TM-05). */
@@ -39,12 +39,7 @@ const CONNECTOR_PERSONAS: Record<string, string> = {
   "SYS-023": PORTAL_SERVICE_PERSONA_ID,
 };
 
-/** A credential for a connector's own identity on one engine mock run. It works on that run only. */
-export interface ConnectorGrant {
-  systemId: string;
-  runId: string;
-  credential: string;
-}
+export type { ConnectorGrant };
 
 /** The run's state does not allow what was asked (HTTP 409). */
 export class RunConflictError extends Error {}
@@ -472,7 +467,8 @@ export class ScenarioRun {
     const testOnly = this.targetProfile === "test-only-target";
     const jobs = testOnly ? this.environment.testOnlyTarget.jobs : this.environment.localJobs;
     // An unregistered job is only found out now, at play time (CHK029).
-    if (!jobs.trigger(prepared.step.job ?? "", new Date(prepared.simulatedMs))) return { outcome: "target-not-present", reason: "job-not-registered" };
+    // The run's grants go to the job in process only (F-045 CR-F045-06); nothing here writes them to the log.
+    if (!jobs.trigger(prepared.step.job ?? "", new Date(prepared.simulatedMs), this.connectorAccess())) return { outcome: "target-not-present", reason: "job-not-registered" };
     if (testOnly) this.environment.testOnlyTarget.record(event);
     return { outcome: "played" };
   }

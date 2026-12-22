@@ -123,6 +123,7 @@ function SignedInSession({ deps, user, onSignOut, onEnd }: SignedInSessionProps)
                           <ActivitySessionProvider signIn={riskSignIn}>
                             {/* F-030: the Briefings screens sign in the same way; their client is built when one of them is opened. */}
                             <BriefingSessionProvider signIn={riskSignIn}>
+                              {/* F-045: the policy watch screens read the risk sign-in above (same value), so they need no provider of their own. */}
                               <AdminSessionProvider client={admin}>
                                 {/* F-031: the data quality screens and the record sections sign in the same way. */}
                                 <DataQualitySessionProvider signIn={riskSignIn}>

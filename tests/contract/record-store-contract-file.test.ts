@@ -30,12 +30,13 @@ describe("T-CTR-01 one contract file for the connector and the mock", () => {
     // 1.8.0: F-031 adds five columns and the owner-only digest choice table (CR-F031-02), all additive.
     // 1.9.0: F-032 adds two entity sets, notifications and notification choices (CR-F032-01), also additive. F-031's 1.8.0 is on the
     // base, so F-032 takes the next minor and 1.8.0 keeps its meaning (pr feedback 3, item 5).
-    expect(connectorSide.version).toBe("1.9.0");
+    // 1.10.0: F-045 adds five watch entity sets (CR-F045-02, DEC-F045-20), additive, raised at merge-step after F-032's 1.9.0.
+    expect(connectorSide.version).toBe("1.10.0");
   });
 
   it("reads the file the plan names, not a copy", () => {
     expect(RECORD_STORE_CONTRACT_PATH).toBe("specs/005-record-store-connector-and/contracts/record-store-webapi.openapi.yaml");
-    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.9.0");
+    expect(readFileSync(RECORD_STORE_CONTRACT_PATH, "utf8")).toContain("version: 1.10.0");
   });
 
   it("ADR-002: srih_document declares srih_driveid, the drive half of a document's identity", () => {

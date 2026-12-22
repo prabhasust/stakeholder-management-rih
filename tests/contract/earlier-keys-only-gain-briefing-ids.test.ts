@@ -6,10 +6,13 @@
 // One more difference is allowed, by DEC-F031-PACK-01, page follows position (owner ruling 18 Dec 2026): an earlier framework list row's `page`
 // may change when F-030's rows ahead of it push it down. The earlier rows, taken without F-030's rows, must be the base rows in the same order
 // with every other field equal, and each earlier row's new page must be the page its new position gives at the list's page size (25).
+// F-045 merged after F-030, so its own rows are in the keys too. They are set aside by name, under the same rule: only an id F-045 adds
+// (tests/support/f045-added-rows.ts and its one reports row) and its menu area `policy-watch` count as added. Everything else is still compared.
 // A capped list (a board column of 25) gets no allowance: an F-030 record that would push an earlier row off the end is changed instead.
 import { readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { F045_ROW_ID, isF045Item } from "../support/f045-added-rows";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -17,7 +20,14 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 const BRIEFING_ID_PATTERNS = [/^(PACK|RPT)-[A-Z]+-3\d{4}$/, /-0{7}3\d{4}$/, /^BRF-/, /(^|\/)config\/briefing-plan\.json$/];
 
 /** Whole-value test: an id merely mentioned inside other text is not an F-030 id. The seeded users F-030's records belong to are earlier users, not F-030 ids. */
-const isBriefingId = (text: string): boolean => BRIEFING_ID_PATTERNS.some((pattern) => pattern.test(text));
+const isBriefingId = (text: string): boolean => BRIEFING_ID_PATTERNS.some((pattern) => pattern.test(text)) || isPolicyWatchId(text);
+
+/** The row ids of F-045's five policyWatch.* settings (F045_ROW_ID covers its people, issues and links). */
+const F045_SETTING_ROW_ID = /^5eed000c-0000-4000-8000-00000008000[1-5]$/;
+/** The reports row of F-045's one person, and its menu area. */
+const F045_OTHER_IDS: ReadonlySet<string> = new Set(["RPT-STK-80001", "policy-watch"]);
+/** F-045's own ids, listed one by one: its pack items, the rows they make and the two above. */
+const isPolicyWatchId = (text: string): boolean => isF045Item(text) || F045_ROW_ID.test(text) || F045_SETTING_ROW_ID.test(text) || F045_OTHER_IDS.has(text);
 
 const isObject = (value: Json | undefined): value is { [key: string]: Json } => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -53,8 +63,14 @@ const COUNT_FIELDS: RegExp[] = [
   /^\/entries\[\]\/register\[\]\/total$/,
   /^\/exports\[\]\/leftOutRowCount$/, // the people an export leaves out: F-030's people the reader may not see are counted here
 ];
-/** Paths where a sha256 may change because the seed it names gained F-030's rows. */
-const SEED_HASH_FIELDS: RegExp[] = [/^\/generatedFrom\/[A-Za-z]+Seed\/sha256$/, /^\/generatedFrom\/[A-Za-z]+SeedSha256$/];
+/** Paths where a sha256 may change because the seed it names gained F-030's rows, or because the menu gained F-045's area. */
+const SEED_HASH_FIELDS: RegExp[] = [/^\/navigationSettingSha256$/, /^\/generatedFrom\/[A-Za-z]+Seed\/sha256$/, /^\/generatedFrom\/[A-Za-z]+SeedSha256$/];
+/** The one text that holds a count: a scripted read of every issue names how many ids it asks for, F-045's issue included. */
+const COUNT_TEXT_FIELD = /^\/accessExpectations\/scriptedEvents\[\]\/target$/;
+const withoutCount = (text: string): string => text.replace(/: \d+ ids in one request$/, ": N ids in one request");
+/** The owner of F-045's retail issue heads a group of its own in a view where that owner had no row before. */
+const OWNER_ORDER_FIELD = /^\/views\[\]\/expected\/ownerGroupOrder$/;
+const F045_RETAIL_ISSUE_OWNER = "0e5a1000-0000-5000-8000-152a6eb23dde";
 /** The pack version moves with the merge renumbering. */
 const PACK_VERSION_FIELDS: RegExp[] = [/\/packVersion$/];
 
@@ -67,6 +83,7 @@ export function disallowedDifferences(base: Json, now: Json, path = "", pageSize
   if (typeof base === "number" && typeof now === "number") return matches(COUNT_FIELDS, path) ? [] : [`${path}: number changed outside a named count field`];
   if (typeof base === "string" && typeof now === "string") {
     if (matches(SEED_HASH_FIELDS, path) || matches(PACK_VERSION_FIELDS, path)) return [];
+    if (matches([COUNT_TEXT_FIELD], path) && withoutCount(base) === withoutCount(now)) return [];
     return [`${path}: changed`];
   }
   if (Array.isArray(base) && Array.isArray(now)) return arrayDifferences(base, now, path, pageSize);
@@ -141,14 +158,16 @@ function arrayDifferences(base: Json[], now: Json[], path: string, pageSize: num
   if (path.endsWith("/mapPoints") && base.every(isMapPoint) && now.every(isMapPoint)) return mapPointDifferences(base as MapPoint[], now as MapPoint[], path);
   if (base.length > 0 && base.every(isPagedRow) && now.every(isPagedRow)) return pagedListDifferences(base as PagedRow[], now as PagedRow[], path, pageSize);
   const found: string[] = [];
+  const isNewOwnerGroup = (value: Json): boolean => matches([OWNER_ORDER_FIELD], path) && value === F045_RETAIL_ISSUE_OWNER && !base.includes(value);
+  const isAdded = (value: Json): boolean => isBriefingElement(value) || isNewOwnerGroup(value);
   let at = 0;
   base.forEach((earlier, index) => {
-    while (at < now.length && isBriefingElement(now[at])) at += 1; // an added F-030 element: step over it
+    while (at < now.length && isAdded(now[at])) at += 1; // an added F-030 element (or one of F-045's): step over it
     if (at >= now.length) { found.push(`${path}[${index}]: earlier element removed`); return; }
     for (const difference of disallowedDifferences(earlier, now[at], `${path}[${index}]`, pageSize)) found.push(difference);
     at += 1;
   });
-  for (const extra of now.slice(at)) if (!isBriefingElement(extra)) found.push(`${path}: added element that is not an F-030 record`);
+  for (const extra of now.slice(at)) if (!isAdded(extra)) found.push(`${path}: added element that is not an F-030 record`);
   return found;
 }
 
@@ -189,6 +208,17 @@ describe("DEC-F031-PACK-01: an earlier key gains only F-030's ids and the counts
     it("fails a dropped earlier row, also when the list stays the same length (a capped list)", () => {
       expect(disallowedDifferences({ rows: ["A", "B"] }, { rows: ["A"] })).not.toEqual([]);
       expect(disallowedDifferences({ rows: ["A", "B"] }, { rows: ["A", "PACK-RSK-30001"] })).not.toEqual([]);
+    });
+
+    it("sets aside F-045's own ids and nothing near them", () => {
+      expect(disallowedDifferences({ rows: ["A"] }, { rows: ["A", "PACK-ISS-80003", "policy-watch"] })).toEqual([]);
+      expect(disallowedDifferences({ rows: ["A"] }, { rows: ["A", "PACK-ISS-80009"] })).not.toEqual([]);
+      const order = (owners: string[]): Json => ({ views: [{ expected: { ownerGroupOrder: owners } }] });
+      expect(disallowedDifferences(order(["A"]), order(["A", F045_RETAIL_ISSUE_OWNER]))).toEqual([]);
+      expect(disallowedDifferences(order(["A"]), order(["A", "B"]))).not.toEqual([]);
+      const target = (text: string): Json => ({ accessExpectations: { scriptedEvents: [{ target: text }] } });
+      expect(disallowedDifferences(target("srih_issues: 109 ids in one request"), target("srih_issues: 110 ids in one request"))).toEqual([]);
+      expect(disallowedDifferences(target("srih_issues: 109 ids in one request"), target("contacts: 110 ids in one request"))).not.toEqual([]);
     });
 
     it("fails a changed earlier value and a reordered earlier row", () => {

@@ -199,7 +199,9 @@ describe("TS-37 the register's people and organisations come from the reference 
     const everyExternal = itemIdsOf(recordsOf("contacts").filter((record) => record.mockSeedForm.srih_persontype !== "internal" && !isF031Item(record.itemId)));
     // F-050 (FR-050) adds a fourth named set: the name cases and the unverified person of the design-system pack.
     const f050Ids = Array.from({ length: 5 }, (_, index) => `PACK-PER-${5001 + index}`);
-    expect(everyExternal).toEqual(new Set([...f014Ids, ...f005Ids, ...cases, ...f050Ids]));
+    // F-045 (T035) adds a fifth named set: the one Retail-facing person PACK-PER-80001 of the policy watch pack.
+    const f045Ids = ["PACK-PER-80001"];
+    expect(everyExternal).toEqual(new Set([...f014Ids, ...f005Ids, ...cases, ...f050Ids, ...f045Ids]));
     const pack = JSON.parse(readFileSync(PATHS.pack, "utf8")) as { syntheticPersons: Array<{ personId: string; personKind: string; inventedName: string }> };
     const clientStaffNames = new Set(pack.syntheticPersons.filter((person) => person.personKind === "evoenergy").map((person) => person.inventedName));
     for (const record of recordsOf("contacts")) expect(clientStaffNames.has(String(record.mockSeedForm.fullname)), record.itemId).toBe(false);

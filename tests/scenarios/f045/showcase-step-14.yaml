@@ -1,0 +1,19 @@
+# Step 14 of the showcase (F-045; FR-017, SC-006, SIM section 8): a consultation opens. The feeds mock publishes PACK-ITEM-730003 with a closing
+# date, then the policy watch read ticks and stores it. Everything after that (the suggested issue is accepted, a receipt lodged by hand is
+# recorded, its status is shown) is done by a person at the screens, or by the test as the user it names; the engine has no event for those.
+# Run it with: npm run scenario -- --scenario tests/scenarios/f045/showcase-step-14.yaml
+scenario: Step 14 a consultation opens and the policy watch lists it
+mode: step
+steps:
+  - id: consultation-opens
+    at: Mon 09:00
+    event: policy.publish
+    item: PACK-ITEM-730003
+    closes_at: Wed 17:00
+  - id: watch-read
+    at: Mon 09:30
+    event: tick
+    job: policy-watch-read
+expect:
+  - target_received: { step: watch-read, event: tick }
+trace: [FR-017, SC-006, US1-5, US2-1, US2-2, US3-1]

@@ -132,6 +132,9 @@ export const RECORD_DOORS = [
   "app-list-stakeholders", "app-read-person", "app-read-organisation", "app-list-organisation-people",
   // The names avoid the store names `accounts` and `contacts`: the probe's report guard refuses a report that holds one.
   "dynamics-company-list", "dynamics-company-one", "dynamics-person-list", "dynamics-person-one",
+  // F-045 T097 (CR-F045-11): the three read doors of the policy and consultation watch (list, one item, the items linked to a
+  // record). The writes (decide, link, unlink, record a receipt) are not asked: the probe only reads.
+  "policy-watch-list", "policy-watch-item", "policy-watch-linked",
 ] as const;
 export type RecordDoorId = typeof RECORD_DOORS[number];
 /** The F-043 door these record doors stand behind (x-srih-access-probe in the records contract). */
@@ -282,6 +285,11 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "dynamics-company-one") return send("GET", `/api/v1/dynamics/accounts/${id}`, token);
   if (door === "dynamics-person-list") return send("GET", "/api/v1/dynamics/contacts?pageSize=50", token);
   if (door === "dynamics-person-one") return send("GET", `/api/v1/dynamics/contacts/${id}`, token);
+  // F-045's read doors. The list asks for the largest page; the item door takes the target's id (a hidden or unknown id is the one 404);
+  // the linked door is asked for the target's own kind (an issue, or else a person), so a hidden record's page gives the same 404.
+  if (door === "policy-watch-list") return send("GET", "/api/v1/policy-watch/items?pageSize=50", token);
+  if (door === "policy-watch-item") return send("GET", `/api/v1/policy-watch/items/${id}`, token);
+  if (door === "policy-watch-linked") return send("GET", `/api/v1/policy-watch/linked-to/${target.table === "issue" ? "issues" : "people"}/${id}`, token);
   // F-026's read doors. The list asks for every status and a full page; the board for every status.
   if (door === "accountability-list") return send("GET", "/api/v1/accountability?status=all&pageSize=100", token);
   if (door === "accountability-board") return send("GET", "/api/v1/accountability/board?status=all", token);

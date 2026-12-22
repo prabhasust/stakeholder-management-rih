@@ -92,6 +92,7 @@ import {
   type InteractionInputs, type InteractionPlan, type SeededSourceRecord,
 } from "./interaction-items";
 import { createInteractionAnswerKey, type InteractionAnswerKey } from "./interaction-answer-key";
+import { buildPolicyWatch, type PolicyWatchBuild } from "./policy-watch-build";
 import { PUBLIC_SOURCES_TEMPLATES_PATH, buildPublicSources, type PublicSourcesBuild } from "./public-sources-build";
 import { buildDesignSystem } from "./design-system-items";
 import { createDesignSystemAnswerKey, type DesignSystemAnswerKey } from "./design-system-answer-key";
@@ -216,6 +217,8 @@ export interface BuiltPack {
   families: FamiliesBuild;
   /** F-037 (FR-026): the public feeds and consultation portal answer key, made before the items, and the log of that order. */
   publicSources: Pick<PublicSourcesBuild, "answerKey" | "generationLog">;
+  /** F-045 (FR-018): the policy watch answer key, made before the items, and the log of that order. */
+  policyWatch: Pick<PolicyWatchBuild, "answerKey" | "generationLog">;
 }
 
 /** data/synthetic/generated/design-system-generation-log.json: the answer key is step 1, the items step 2, the sample step 3 (SYN-GEN-03). */
@@ -733,6 +736,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // 30001, and new rows numbered after them would look like F-030's. The data quality key below reads the final records seed, F-030's rows included.
   // F-042's wider-backend items go after F-031's in the pack, so this layout does not read them and F-031's numbering does not move. The data
   // quality key below reads the final records seed, so it holds F-042's own-G commitment too (DEC-F031-PACK-01).
+  // F-045's policy watch items go after F-042's in the pack, so this layout does not read them either. The data quality key below
+  // reads the final records seed, so it holds F-045's rows too (DEC-F031-PACK-01).
   const itemsBeforeDataQuality: PackItem[] = [...itemsBeforeRoleLensInPack, ...roleLensItems];
   const disabledAccountIds = directory.items.filter((item) => item.directory?.accountKind === "disabled_leaver").map((item) => String(item.realInterfaceForm.id)).sort();
   const dataQualityLayout = layoutDataQuality(access.seededHubUsers, recordsSeedRowsOf(itemsBeforeDataQuality) as DataQualityRow[], disabledAccountIds);
@@ -740,13 +745,25 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   // DEC-F031-PACK-01 (ruling B): earlier features' answer keys gain F-031's new records and nothing else. The earlier layouts above stay as
   // they were (no earlier case moves); only the keys that list records are made again from the earlier rows plus F-031's PACK-DQ rows.
   const dataQualityRows = recordsSeedRowsOf([...itemsBeforeDataQuality, ...dataQualityItems]).filter((row) => row.itemId.startsWith("PACK-DQ-"));
-  migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, [...rowsWithBriefing, ...dataQualityRows]);
+  // F-045 (pr feedback 3, rulings 4 and 5): the same rule for F-045's records, which the migration key's export lists and the role
+  // lens key's lists must also hold (a person, four issues and their links). The watch reads only the items before the wider-backend
+  // and F-039 items, so building it here changes nothing it makes (see the longer note at the F-039 items below).
+  const policyWatch = buildPolicyWatch({
+    packVersion: config.packVersion,
+    items: [...itemsBeforeDataQuality, ...dataQualityItems],
+    organisations,
+    users: access.seededHubUsers,
+    routeTo: (item) => routeItem(item, routing),
+  });
+  const policyWatchItemIds = new Set(policyWatch.items.map((item) => item.itemId));
+  const policyWatchRows = recordsSeedRowsOf([...itemsBeforeDataQuality, ...dataQualityItems, ...policyWatch.items]).filter((row) => policyWatchItemIds.has(row.itemId));
+  migrationKey = createMigrationAnswerKey(access.loadedForm, config.packVersion, migrationCast, registerInputs.organisations, [...rowsWithBriefing, ...dataQualityRows, ...policyWatchRows]);
   migrationGenerationLog = { ...migrationGenerationLog, entries: migrationGenerationLog.entries.map((entry) => (entry.step === "migration-answer-key" ? { ...entry, sha256: sha256Of(`${canonicalJson(migrationKey)}\n`) } : entry)) };
   roleLensKey = createRoleLensAnswerKey({
-    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: [...recordsSeedRowsOf([...itemsBeforeRoleLensInPack, ...briefingItems, ...ownGCommitmentItem]), ...dataQualityRows],
+    packVersion: config.packVersion, layout: roleLensLayout, users: access.seededHubUsers, worldRows: [...recordsSeedRowsOf([...itemsBeforeRoleLensInPack, ...briefingItems, ...ownGCommitmentItem]), ...dataQualityRows, ...policyWatchRows],
   });
   roleLensGenerationLog = { ...roleLensGenerationLog, entries: roleLensGenerationLog.entries.map((entry) => (entry.step === "role-lens-answer-key" ? { ...entry, sha256: sha256Of(`${canonicalJson(roleLensKey)}\n`) } : entry)) };
-  // F-039 (CR-F039-04): the Dynamics 365, Power App and portal items go last of all: F-039's items come after F-042's wider-backend
+  // F-039 (CR-F039-04): the Dynamics 365, Power App and portal items: F-039's items come after F-042's wider-backend
   // items, which come after F-031's data quality items (DEC-F031-PACK-01, CR-F042-01), so no earlier item moves and F-031's rows keep their numbers. They are built from the cast, the organisations, the seeded users and
   // the hub's own person and organisation rows, so no new name is made up (FR-029). They read the hub rows before the data quality
   // step only, as on F-039's branch, and F-031's layout does not read them.
@@ -755,6 +772,13 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     hubItems: itemsBeforeDataQuality,
   };
   const f039Items = createF039Items(f039Inputs).map((item) => ({ ...item, seedTargets: routeItem(item, routing) }));
+  // F-045 (FR-018, FR-019, FR-022): the policy watch cases. The answer key is made first (SYN-KEY-01), from the plan, then the
+  // items. They go last of all, after F-031's data quality items, F-042's wider-backend items and F-039's Dynamics 365, Power App
+  // and portal items (F-039 merged first, DEC-F031-PACK-01), so no earlier item moves and F-031's rows keep their numbers (merge-step). The plan reads every earlier record (the register's organisations and people,
+  // F-022's issues, F-031's rows) and F-037's feed items. F-042's and F-039's items are not hub records the watch links to, so the
+  // plan does not read them. It is given only the items before the wider-backend and F-039 items; its output is unchanged by that,
+  // because it reads nothing those later items hold (implementation-notes.md, "PR feedback 2 applied").
+  // The watch is built above, with the data quality rows, because the migration and role lens keys read its rows (pr feedback 3).
   const pack: SyntheticDataPack = {
     packId: config.packId,
     packKind: config.packKind,
@@ -772,9 +796,10 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     // tests take "everything from PACK-ROL-<first> to the end" as F-015's own rows (CR-F030-09). F-031's data quality items go after
     // the role lens items. F-042 (CR-F042-01): the 300 reference rows and the four test items go after F-031's data quality items,
     // so no earlier item moves and F-031's rows keep their numbers. F-039 (CR-F039-04): the Dynamics 365, Power App and portal items
-    // go after F-042's, last of all, so no earlier item moves. F-030's items are left out of what F-031, F-042 and F-039 count by
+    // go after F-042's, so no earlier item moves. F-030's items are left out of what F-031, F-042 and F-039 count by
     // position (itemsBeforeDataQuality, the writing run numbers), so no earlier feature's numbers move because of F-030.
-    items: [...itemsBeforeRoleLensInPack, ...briefingItems, ...roleLensItems, ...dataQualityItems, ...widerBackendItems, ...f039Items],
+    // F-045's policy watch items go after F-039's, last of all (F-030, F-031, F-042 and F-039 merged first), so no earlier item moves.
+    items: [...itemsBeforeRoleLensInPack, ...briefingItems, ...roleLensItems, ...dataQualityItems, ...widerBackendItems, ...f039Items, ...policyWatch.items],
     worldFacts: readJson<WorldFact[]>("data/synthetic/world-facts/world-facts.json"),
     organisations,
     syntheticPersons: cast.persons,
@@ -1061,7 +1086,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
 
   const report = renderNameScreenReport(pack, screening, cast.rejections);
-  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey), JSON.stringify(documentKey), JSON.stringify(publicSources.answerKey), JSON.stringify(aiKey), JSON.stringify(capturePrompts), JSON.stringify(migrationKey), ...migrationFiles.map((migrationFile) => migrationFile.text), JSON.stringify(activityKey), JSON.stringify(roleLensKey), JSON.stringify(briefingKey)];
+  const safetyTexts = [JSON.stringify(plants), report, JSON.stringify(seeds), JSON.stringify(accessKey), JSON.stringify(frameworkKey), JSON.stringify(registerKey), JSON.stringify(interactionKey), JSON.stringify(designSystemKey), JSON.stringify(designSystemSample), JSON.stringify(families), JSON.stringify(riskKey), JSON.stringify(captureKey), JSON.stringify(commitmentKey), JSON.stringify(relationshipKey), JSON.stringify(accountabilityKey), JSON.stringify(documentKey), JSON.stringify(publicSources.answerKey), JSON.stringify(policyWatch.answerKey), JSON.stringify(aiKey), JSON.stringify(capturePrompts), JSON.stringify(migrationKey), ...migrationFiles.map((migrationFile) => migrationFile.text), JSON.stringify(activityKey), JSON.stringify(roleLensKey), JSON.stringify(briefingKey)];
   const safety = validatePackSafety({ items: pack.items, syntheticPersons: pack.syntheticPersons, texts: safetyTexts });
   if (!safety.isSafe) throw new PackCheckError(`safety-scan ${safety.reasons.join(",")}`);
   // F-017 (SYN-SAF-02): every address in the mail and calendar seeds is on one of the two simulation domains.
@@ -1136,6 +1161,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...documentRecords.map((item) => item.itemId),
       // F-037: the coding agent wrote the fixed templates every public-source title, question and submission text comes from.
       ...publicSources.items.map((item) => item.itemId),
+      // F-045: the coding agent wrote the fixed templates every policy watch title and question comes from.
+      ...policyWatch.items.map((item) => item.itemId),
       // F-033: the coding agent wrote every notes page, workbook and migration file under WVR-002.
       ...migrationItems.map((item) => item.itemId),
       // F-034: the coding agent wrote every reference name, the case titles and the case texts under WVR-002.
@@ -1146,6 +1173,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       ...dataQualityItems.map((item) => item.itemId),
     ])), report, simulation, additions,
     publicSources: { answerKey: publicSources.answerKey, generationLog: publicSources.generationLog },
+    policyWatch: { answerKey: policyWatch.answerKey, generationLog: policyWatch.generationLog },
     admin: { answerKey: adminKey, generationLog: adminGenerationLog, preMigrationRecordsSeed: preMigrationSeedOf(recordsSeed, adminItems) },
     capture: { answerKey: captureKey, generationLog: captureGenerationLog },
     aiCapture: { answerKey: aiKey, generationLog: aiGenerationLog, prompts: capturePrompts },
@@ -1473,6 +1501,9 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   // F-037 (FR-026, SYN-KEY-01): the public-sources answer key, before the items it describes, and its log.
   file(join(places.answerKeyPath, "public-sources-answer-key.json"), built.publicSources.answerKey);
   file(join(places.outputPath, "public-sources-generation-log.json"), built.publicSources.generationLog);
+  // F-045 (FR-018, SYN-KEY-01): the policy watch answer key, before the items it describes, and its log. Tests read the key; the hub and the mocks never do.
+  file(join(places.answerKeyPath, "policy-watch-answer-key.json"), built.policyWatch.answerKey);
+  file(join(places.outputPath, "policy-watch-generation-log.json"), built.policyWatch.generationLog);
   file(join(places.outputPath, "pack.json"), built.pack);
   file(join(places.outputPath, "plants.json"), built.plants);
   writeFileSync(join(places.outputPath, "name-screen-report.md"), built.report, "utf8");

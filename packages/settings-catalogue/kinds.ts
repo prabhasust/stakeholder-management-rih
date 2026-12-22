@@ -73,9 +73,19 @@ const isDayAndTime = (value: unknown): value is DayAndTime => {
 const distinctIntegers = (items: unknown[], min: number, max: number): items is number[] =>
   items.every((item) => isInteger(item) && item >= min && item <= max) && new Set(items).size === items.length;
 
+/**
+ * F-045 CR-F045-05: whether a list setting names an item its `allowed` list does not hold. A list with no `allowed` limit allows any item, as before.
+ * Apart from the other limits so a door can tell this refusal (which it logs) from a list that is only too long.
+ */
+export function holdsItemOutsideAllowed(definition: SettingDefinition, sent: unknown): boolean {
+  const { allowed } = definition.limits;
+  return definition.kind === "list" && allowed !== undefined && Array.isArray(sent) && sent.some((item) => typeof item !== "string" || !allowed.includes(item));
+}
+
 function checkedList(definition: SettingDefinition, sent: unknown): SettingValue | undefined {
   const { minItems = 1, maxItems = MAX_STORED_ITEMS, itemKind, itemMin = 0, itemMax = 1000 } = definition.limits;
   if (!Array.isArray(sent) || sent.length < minItems || sent.length > maxItems) return undefined;
+  if (holdsItemOutsideAllowed(definition, sent)) return undefined;
   if (itemKind === "days") return distinctIntegers(sent, itemMin, itemMax) ? sent : undefined;
   if (!sent.every((item) => isPlainText(item, itemMin, itemMax))) return undefined;
   // F-031 CR-F031-07: when the definition names the codes a text item may be, each item is one of them, and none twice.

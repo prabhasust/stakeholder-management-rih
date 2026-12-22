@@ -91,7 +91,15 @@ describe("feeds mock faults (SYS-013)", () => {
     expect(itemsOf(several.body)[1]).toBe(payload);
     expect(itemsOf(several.body)).toHaveLength(3);
 
-    const one = await harness.call(run, "GET", consultations, readerOf(run), { expectContractFailure: true });
+    // F-045 (T035) adds the consultation 730004, open at T, so the open read now holds two items: the payload is at index 1 and
+    // the reply holds three.
+    const two = await harness.call(run, "GET", consultations, readerOf(run), { expectContractFailure: true });
+    expect(itemsOf(two.body)[1]).toBe(payload);
+    expect(itemsOf(two.body)).toHaveLength(3);
+    expect(two.contractErrors.length).toBeGreaterThan(0);
+
+    // The case of at most one item is kept on a read that still holds one: the policy read from -7 days returns only F-045's 720004 (-6).
+    const one = await harness.call(run, "GET", policy(-7), readerOf(run), { expectContractFailure: true });
     expect(itemsOf(one.body)[1]).toBe(payload);
     expect(itemsOf(one.body)).toHaveLength(2);
     expect(one.contractErrors.length).toBeGreaterThan(0);
@@ -107,8 +115,10 @@ describe("feeds mock faults (SYS-013)", () => {
     expect(idsOf((await harness.call(run, "GET", people(-30), reader)).body)).toEqual(["PACK-ITEM-710044", "PACK-ITEM-710045", "PACK-ITEM-710043"]);
 
     expect(idsOf((await harness.call(run, "GET", policy(-250), reader)).body).filter((id) => id === "PACK-ITEM-730001")).toHaveLength(2);
-    expect(idsOf((await harness.call(run, "GET", consultations, reader)).body)).toEqual(["PACK-ITEM-730001", "PACK-ITEM-730001"]);
-    expect(idsOf((await harness.call(run, "GET", policy(-100), reader)).body)).toEqual(["PACK-ITEM-720001", "PACK-ITEM-720002"]);
+    // F-045 (T035): 730004 is open at T and follows 730001 in the open read; the read from -100 days also holds 730004 (-30), 720003 (-10) and 720004 (-6).
+    expect(idsOf((await harness.call(run, "GET", consultations, reader)).body)).toEqual(["PACK-ITEM-730001", "PACK-ITEM-730001", "PACK-ITEM-730004"]);
+    expect(idsOf((await harness.call(run, "GET", policy(-100), reader)).body))
+      .toEqual(["PACK-ITEM-720001", "PACK-ITEM-730004", "PACK-ITEM-720002", "PACK-ITEM-720003", "PACK-ITEM-720004"]);
   });
 
   it.each(FAULT_MODES)("never faults a test control in %s mode", async (mode) => {
@@ -134,7 +144,8 @@ describe("portal mock faults (SYS-023)", () => {
     harness.setFault(run, "down");
     expect((await lodge(run)).status).toBe(503);
     expect((await read(run)).status).toBe(503);
-    expect(await submissionCount(run)).toBe(2);
+    // The three seeded submissions (F-045's 740004 is the third) and no lodging.
+    expect(await submissionCount(run)).toBe(3);
   });
 
   it("slow answers the normal reply after the delay", async () => {
@@ -169,7 +180,8 @@ describe("portal mock faults (SYS-023)", () => {
     expect(received.status).toBe(200);
     expect(received.body).toBe(payload);
     expect(received.contractErrors.length).toBeGreaterThan(0);
-    expect(await submissionCount(run)).toBe(3);
+    // Three seeded (F-045's 740004 is the third) plus the one lodging.
+    expect(await submissionCount(run)).toBe(4);
   });
 
   it("duplicate keeps one receipt for a lodging and answers a read once", async () => {
@@ -177,7 +189,8 @@ describe("portal mock faults (SYS-023)", () => {
     harness.setFault(run, "duplicate");
     const lodged = await lodge(run);
     expect(lodged.status).toBe(201);
-    expect(await submissionCount(run)).toBe(3);
+    // Three seeded (F-045's 740004 is the third) plus the one lodging.
+    expect(await submissionCount(run)).toBe(4);
     expect((await read(run)).body).toMatchObject({ receiptId: "RCPT-740001XX" });
   });
 

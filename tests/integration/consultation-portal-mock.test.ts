@@ -105,7 +105,8 @@ describe("PP-05 and PP-08 what a lodging must hold", () => {
   it("answers 400 when the text lacks the simulated-data marking", async () => {
     const run = harness.newRun("portal");
     expect((await lodge(run, lodgingBody(OPEN_CONSULTATION, "A text with no marking."))).status).toBe(400);
-    expect((await statusView(run)).counts.submissions).toBe(2);
+    // Three submissions are seeded since F-045 (T035) added 740004 (was two).
+    expect((await statusView(run)).counts.submissions).toBe(3);
   });
 });
 
@@ -116,7 +117,8 @@ describe("PP-06 one receipt for one Idempotency-Key", () => {
     const first = (await lodge(run, lodgingBody(), key)).body as Receipt;
     const again = (await lodge(run, lodgingBody(), key)).body as Receipt;
     expect(again.receiptId).toBe(first.receiptId);
-    expect((await statusView(run)).counts.submissions).toBe(3);
+    // Three seeded (F-045's 740004 is the third) plus the one lodging.
+    expect((await statusView(run)).counts.submissions).toBe(4);
   });
 });
 
@@ -192,7 +194,8 @@ describe("PP-09 a malformed request (FR-022)", () => {
     expect((await lodge(run, { ...lodgingBody(), extra: "x" })).status).toBe(400);
     expect((await lodge(run, lodgingBody("not-an-item"))).status).toBe(400);
     expect((await harness.call(run, "GET", `/gov/submissions/${SEEDED_RECEIPT}?colour=red`, run.token(PORTAL_SERVICE_PERSONA_ID))).status).toBe(400);
-    expect((await statusView(run)).counts.submissions).toBe(2);
+    // The three seeded submissions (F-045's 740004 is the third) and no more.
+    expect((await statusView(run)).counts.submissions).toBe(3);
   });
 
   it("answers 413 to a body over 64 KiB", async () => {
@@ -208,7 +211,8 @@ describe("SIM-MCK-06 reset", () => {
     const run = harness.newRun("portal");
     await lodge(run);
     expect(harness.manager.reset(run.runId, TEST_PERSONA_ID)).toBe(true);
-    expect((await statusView(run)).counts.submissions).toBe(2);
+    // Back to the three seeded submissions (F-045's 740004 is the third).
+    expect((await statusView(run)).counts.submissions).toBe(3);
     expect((await statusView(run)).requests).toHaveLength(1);
   });
 });
@@ -222,7 +226,8 @@ describe("bad_data breaks the contract on purpose (T-CTR-01, SIM-MCK-05)", () =>
     });
     expect(reply.status).toBe(201);
     expect(reply.contractErrors.length).toBeGreaterThan(0);
-    expect(harness.portalMock.receiptIds(run.runId)).toHaveLength(3);
+    // Three seeded receipts (F-045's 740004 is the third) plus the one lodging.
+    expect(harness.portalMock.receiptIds(run.runId)).toHaveLength(4);
   });
 });
 

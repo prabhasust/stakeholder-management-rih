@@ -12,6 +12,7 @@ import { activityId, followId, mentionRowId, notedMarkId } from "../../services/
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
 import { riskKeyWithF030Risks } from "../support/f030-risk-key";
+import { F045_ROW_ID } from "../support/f045-added-rows";
 import { withoutF031Rows } from "../support/f031-earlier-keys";
 import { hubUsers, PATHS, readJsonIfThere, recordsOf, recordsSeed, rowsOf, scopeOf, sensitivityOf, type Row } from "../support/register-pack";
 
@@ -184,7 +185,8 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     // F-042, merged after F-031, took 2.33.0; F-039, merged after F-042, renumbered to 2.34.0 at merge-step; and F-030, merged
     // after F-039, renumbered to 2.35.0 at merge-step. F-030 took 2.35.0, so F-032 (2.32.0 on its branch) renumbered to 2.36.0
     // at merge-step.
-    expect(PACK_VERSION).toBe("2.36.0");
+    // F-045 (T035), merged after F-032, renumbered to 2.37.0 at merge-step: it adds feed items 720003, 720004, 730004 and 740004.
+    expect(PACK_VERSION).toBe("2.37.0");
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
     for (const item of first) expect(canonicalJson(seeded.get(item.itemId)?.mockSeedForm), item.itemId).toBe(canonicalJson(item.mockSeedForm));
@@ -217,7 +219,11 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     const isBriefingId = (inner: unknown) => typeof inner === "string" && /^[0-9a-f]{8}-0000-4000-8000-0000000[3]\d{4}$/.test(inner);
     // F-022 (pack 2.31.0, T086) adds its own issues (rows 60001 and up), which the register key lists where they link to a
     // person or organisation. They are dropped from both sides, so every earlier entry still has to be equal.
-    const isF022Row = (inner: unknown): boolean => F022_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
+    // F-045 (pack 2.37.0, T035) does the same with its issues 80001 to 80004 (F045_ROW_ID): the register key lists two of them on person 3003.
+    const isF022Row = (inner: unknown): boolean => {
+      const id = String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner);
+      return F022_ROW_ID.test(id) || F045_ROW_ID.test(id);
+    };
     const plain = (value: unknown): unknown => withoutF022InteractionEffects(JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
       // F-042 (T008) adds one hub-only commitment, PACK-REF-90001, which the interaction key lists in `commitmentOrder`.

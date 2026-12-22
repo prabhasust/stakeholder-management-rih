@@ -6,10 +6,11 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "../../data/synthetic/canonical-json";
-import { createRelationshipItems, isRelationshipRow } from "../../data/synthetic/relationship-items";
+import { createRelationshipItems, generatedEarlierRows, isRelationshipRow } from "../../data/synthetic/relationship-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
 import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
+import { F045_ROW_ID, isF045AddedRow } from "../support/f045-added-rows";
 import { withoutF031Rows } from "../support/f031-earlier-keys";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { riskKeyWithF030Risks } from "../support/f030-risk-key";
@@ -223,9 +224,12 @@ describe("TS-34 the named cases (FR-025 items 2 to 9)", () => {
 
 describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
   it("fr_027 two builds are identical and the seed records the pack version", () => {
-    const first = createRelationshipItems();
+    // F-045 (T035) adds a person, four issues and four links to the seed after F-025's layout is made, so the layout is
+    // rebuilt from the earlier rows without them, as the generator makes it (data/synthetic/generate-pack.ts).
+    const itemsAsGenerated = () => createRelationshipItems(hubUsers() as never, generatedEarlierRows().filter((row) => !isF045AddedRow(row.itemId)));
+    const first = itemsAsGenerated();
     expect(first.length).toBeGreaterThan(594);
-    expect(canonicalJson(createRelationshipItems())).toBe(canonicalJson(first));
+    expect(canonicalJson(itemsAsGenerated())).toBe(canonicalJson(first));
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
     for (const item of first) expect(canonicalJson(seeded.get(item.itemId)?.mockSeedForm), item.itemId).toBe(canonicalJson(item.mockSeedForm));
@@ -268,13 +272,16 @@ describe("TS-34 the pack's safety and repeatability (FR-027, FR-028)", () => {
     // F-022 (pack 2.31.0, T086) adds its own issues (rows 60001 and up), listed where they link; dropped the same way.
     const isF022Row = (inner: unknown): boolean =>
       F022_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
+    // F-045 (pack 2.37.0, T035) adds its own issues (rows 80001 to 80004), listed where they link to person 3003; dropped the same way.
+    const isF045Row = (inner: unknown): boolean =>
+      F045_ROW_ID.test(String(typeof inner === "object" && inner !== null ? (inner as { id?: unknown }).id : inner));
     // F-022's own interactions also change four derived values of the interaction key's earlier cases (see withoutF022InteractionEffects).
     const plain = (value: unknown): unknown => withoutF022InteractionEffects(JSON.parse(JSON.stringify(value, (name, inner) => {
       if (["packVersion", "recordsSeedSha256", "identitySeedSha256"].includes(name)) return undefined;
       // F-042 (T008) adds one hub-only commitment, which the interaction key lists in `commitmentOrder`; dropped from both sides.
       // F-030's rows (ids numbered from 30001, any record kind) are dropped the same way, for the same reason.
       const isF030Row = (one: unknown) => typeof one === "string" && /^[0-9a-f]{8}-0000-4000-8000-0000000[3]\d{4}$/.test(one);
-      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item) && !isF022Row(item) && !isF030Row(item) && item !== "5eed0005-0000-4000-8000-00000f042001") : inner;
+      return Array.isArray(inner) ? inner.filter((item) => !isF025Interaction(item) && !isF026Row(item) && !isF022Row(item) && !isF030Row(item) && item !== "5eed0005-0000-4000-8000-00000f042001" && !isF045Row(item)) : inner;
     })));
     // F-026's six risks also change the risk key's totals and matrix counts, which no filter can undo. F-025 does not
     // change the risk key, so it is compared with F-026's key just before the base merge (the first parent of the merge

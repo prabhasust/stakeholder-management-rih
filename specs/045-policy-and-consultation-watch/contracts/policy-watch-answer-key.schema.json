@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "srih:contracts/f045/policy-watch-answer-key",
+  "title": "F-045 policy watch answer key (FR-018; SYN-KEY-01, SYN-KEY-02, SYN-KEY-04, SYN-KEY-06)",
+  "description": "Written by data/synthetic/policy-watch-answer-key.ts before the items it describes are generated. Read only by tests; never loaded by the hub or a mock (SYN-KEY-04). Uses the F-014 answer-key envelope (marker, packVersion, entries).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["marker", "packVersion", "entries"],
+  "properties": {
+    "marker": { "const": "SIMULATED DATA" },
+    "packVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "entries": { "type": "array", "minItems": 19, "items": { "$ref": "#/$defs/Entry" } }
+  },
+  "$defs": {
+    "CaseId": {
+      "type": "string",
+      "enum": [
+        "org-with-people-and-open-issue",
+        "b4-consultation-suggested-issue",
+        "policy-publish-consultation",
+        "org-with-no-people",
+        "people-only-closed-issues",
+        "issue-above-clearance",
+        "retail-facing-same-organisation",
+        "no-access-users",
+        "q4-actors-and-read-only",
+        "rejection-hides-for-everyone",
+        "added-after-storing",
+        "wrong-form-receipt-ids",
+        "admin-adds-other-source",
+        "consultation-closes-during-run",
+        "receipt-recorded-unknown-other",
+        "receipt-status-changes-between-openings",
+        "concurrent-decision",
+        "portal-fault-modes-on-open",
+        "feeds-fault-fixtures-and-modes"
+      ],
+      "description": "One value per FR-022 case, in FR-022 order. A test compares the produced case ids with this list and fails if any is missing (US5-1)."
+    },
+    "Id": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "UserExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hubUserId", "seesItem", "suggestedPeople", "suggestedIssues", "notShown"],
+      "properties": {
+        "hubUserId": { "type": "string", "format": "uuid" },
+        "seesItem": { "type": "boolean" },
+        "suggestedPeople": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/Id" } },
+        "suggestedIssues": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/Id" } },
+        "notShown": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Id" }, "description": "People and issues that must not appear for this user." },
+        "hiddenByRejection": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/Id" } },
+        "mayAct": { "type": "boolean", "description": "Q4 right on this item." },
+        "seesReceiptId": { "type": "boolean" },
+        "issuePageShowsItem": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/Id" } },
+        "personPageShowsItem": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/Id" } }
+      }
+    },
+    "ActionExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "actor", "expected"],
+      "properties": {
+        "action": { "type": "string", "enum": ["accept", "reject", "link", "unlink", "record-receipt", "open-item", "open-list", "change-setting", "watch-read"] },
+        "actor": { "type": "string", "maxLength": 100, "description": "A seeded hub user id, or watch-read for the service identity." },
+        "target": { "$ref": "#/$defs/Id" },
+        "input": { "type": "string", "maxLength": 200, "description": "Generated input (for example a wrong-form receipt id); synthetic only." },
+        "expected": {
+          "type": "string",
+          "enum": ["done", "no-change", "refused-400", "refused-403", "refused-404", "refused-409-already_decided", "refused-409-not_suggested", "refused-409-receipt_not_found", "refused-409-receipt_other_consultation", "refused-409-role_side_mismatch", "refused-400-link_target_not_found", "shown-not-stored", "stored", "check-failed-last-known-kept"]
+        }
+      }
+    },
+    "ServiceIdentityExpectation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mayRead", "mayWrite", "neverRead", "callsCon16"],
+      "properties": {
+        "mayRead": { "type": "array", "items": { "enum": ["CON-15", "srih_watchitem", "srih_watchreadposition"] }, "maxItems": 3 },
+        "mayWrite": { "type": "array", "items": { "enum": ["srih_watchitem", "srih_watchreadposition"] }, "maxItems": 2 },
+        "neverRead": { "type": "array", "items": { "type": "string", "maxLength": 64 }, "maxItems": 20 },
+        "callsCon16": { "const": false }
+      }
+    },
+    "Entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["caseId", "itemIds", "seededBackends", "users", "serviceIdentity", "expectedResults"],
+      "properties": {
+        "caseId": { "$ref": "#/$defs/CaseId" },
+        "itemIds": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/Id" } },
+        "seededBackends": { "type": "array", "maxItems": 3, "items": { "enum": ["SYS-013", "SYS-023", "SYS-006"] } },
+        "users": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/UserExpectation" } },
+        "actions": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/ActionExpectation" } },
+        "serviceIdentity": { "$ref": "#/$defs/ServiceIdentityExpectation" },
+        "expectedResults": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 40,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["test", "expected"],
+            "properties": {
+              "test": { "type": "string", "pattern": "^T-[A-Z0-9]+-[0-9]{2}$" },
+              "expected": { "type": "string", "maxLength": 500 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

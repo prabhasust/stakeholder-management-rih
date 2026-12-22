@@ -15,13 +15,14 @@ import { createOutlookPackItems } from "../../data/synthetic/mail-calendar-forms
 import { createInteractionItems } from "../../data/synthetic/interaction-items";
 import { createRiskItems } from "../../data/synthetic/risk-items";
 import { createCaptureItems } from "../../data/synthetic/capture-items";
-import { createRelationshipItems } from "../../data/synthetic/relationship-items";
+import { createRelationshipItems, generatedEarlierRows } from "../../data/synthetic/relationship-items";
 import { createCommitmentItems } from "../../data/synthetic/commitment-items";
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { hubUsers } from "../support/register-pack";
 import { publicSourcePackItems } from "../helpers/public-sources-data";
 import { roleLensItemIds, roleLensItemsAtEnd } from "../support/f015-role-lens-rows";
 import { isBriefingItem } from "../support/briefing-pack";
+import { isF045AddedRow, isF045Item } from "../support/f045-added-rows";
 import { isF031Item } from "../support/f031-pack-items";
 import { isF039Item } from "../support/f039-pack-items";
 import { withoutF042PackItems } from "../support/f042-added-rows";
@@ -118,10 +119,10 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     // F-015 (merged after F-034) appends its role lens items after F-034's, last of all (FR-018, SYN-SEED-01); they are taken
     // off the end first, by id (tests/support/f015-role-lens-rows.ts), and every item before them is unchanged.
     // F-031 appends its named items after F-015's, and F-042 (pack 2.33.0) its reference rows and test items after F-031's, last of
-    // all; both are set aside first.
-    const withRoleLens = withoutF042PackItems(builtLocalPack().pack.items).filter((item) => !isF031Item(item.itemId))
-      // F-039's items (pack 2.34.0) come after F-031's, so they are set aside by name here, as F-031's and F-042's are.
-      .filter((item) => !isF039Item(item.itemId));
+    // all; both are set aside first. F-039's items (pack 2.34.0) come after F-031's, so they are set aside by name here, as F-031's
+    // and F-042's are. F-045 (T035, pack 2.37.0) appends its policy watch items after F-039's, so they are set aside too, by id
+    // (tests/support/f045-added-rows.ts); every item before them is unchanged.
+    const withRoleLens = withoutF042PackItems(builtLocalPack().pack.items).filter((item) => !isF031Item(item.itemId) && !isF039Item(item.itemId) && !isF045Item(item.itemId));
     const roleLensItems = roleLensItemsAtEnd(withRoleLens);
     expect(roleLensItems.map((item) => item.itemId)).toEqual([...roleLensItemIds()]);
     const allBuiltItems = withRoleLens.slice(0, withRoleLens.length - roleLensItems.length).filter((item) => !/^PACK-ADM-\d{4}$/.test(item.itemId))
@@ -149,7 +150,8 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     expect(everyPackItem.slice(-24).map((item) => item.kind)).toEqual([
       ...Array<string>(6).fill("hub-event-record"), ...Array<string>(18).fill("hub-event-message"),
     ]);
-    const publicSourceIds = publicSourcePackItems().map((item) => item.itemId);
+    // F-045's feed and portal items (720003, 720004, 730004, 740004) are the last of the pack, not with F-037's, so they are left out here.
+    const publicSourceIds = publicSourcePackItems().map((item) => item.itemId).filter((itemId) => !isF045Item(itemId));
     expect(everyPackItem.slice(-24 - publicSourceIds.length, -24).map((item) => item.itemId)).toEqual(publicSourceIds);
     const accountabilityIds = createAccountabilityItems(hubUsers() as never).map((item) => item.itemId);
     // F-024 then appends its document items (files, their labels and audit events, and the hub records), last again; they
@@ -159,7 +161,8 @@ describe("TS-32 the pack holds every FR-041 item", () => {
     const allPackItems = everyPackItem.slice(0, lastAccountabilityAt + 1);
     expect(allPackItems.slice(-accountabilityIds.length).map((item) => item.itemId)).toEqual(accountabilityIds);
     const withRelationships = allPackItems.slice(0, -accountabilityIds.length);
-    const relationshipIds = createRelationshipItems().map((item) => item.itemId);
+    // F-025's layout is made from the earlier rows without F-045's, as the generator makes it (see relationship-pack.test.ts).
+    const relationshipIds = createRelationshipItems(hubUsers() as never, generatedEarlierRows().filter((row) => !isF045AddedRow(row.itemId))).map((item) => item.itemId);
     expect(withRelationships.slice(-relationshipIds.length).map((item) => item.itemId)).toEqual(relationshipIds);
     const packItems = withRelationships.slice(0, -relationshipIds.length);
     const commitmentIds = createCommitmentItems().map((item) => item.itemId);

@@ -1,0 +1,39 @@
+{
+  "marker": "SIMULATED DATA",
+  "source": "F-045 data-model section 9, DEC-F045-12. Fixed text only: no AI writes any content. Every text carries SIMULATED DATA. {organisation} is replaced by an organisation name from the pack.",
+  "policyItemTitles": [
+    "SIMULATED DATA – Retail electricity market review summary from {organisation}",
+    "SIMULATED DATA – Network connection standards guidance note from {organisation}"
+  ],
+  "consultationTitles": [
+    "SIMULATED DATA – Consultation on metering and tariff changes ({organisation})",
+    "SIMULATED DATA – Consultation on distributed energy connection rules ({organisation})"
+  ],
+  "questions": [
+    "SIMULATED DATA – Which of the proposed changes would affect how your organisation plans its work?",
+    "SIMULATED DATA – What would make the proposed timetable easier to meet?"
+  ],
+  "paperTitles": [
+    "SIMULATED DATA – Discussion paper on metering and tariff changes",
+    "SIMULATED DATA – Discussion paper on distributed energy connection rules"
+  ],
+  "issueTitles": [
+    "SIMULATED DATA – Network connection timing for the planning branch",
+    "SIMULATED DATA – Sensitive review of a connection dispute",
+    "Synthetic retail connection timing for retail customers – SIMULATED DATA"
+  ],
+  "submissionTexts": [
+    "We ask that the final paper explain how the changes apply to existing connections. SIMULATED DATA – NOT A REAL COMMUNICATION"
+  ],
+  "wrongFormReceiptInputs": [
+    "Alex Example",
+    "SIMULATED DATA – Consultation on metering and tariff changes",
+    "ISS-0042",
+    "",
+    "RCPT-9Z8Y7X6",
+    "RCPT-9Z8Y7X6WV",
+    "RCPT-9Z8Y7x6W"
+  ],
+  "unknownReceiptId": "RCPT-ZZ000000",
+  "otherSourcePlaceholder": "https://other-source.example/feed (SIMULATED DATA placeholder, no real address)"
+}

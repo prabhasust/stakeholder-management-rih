@@ -8797,3 +8797,223 @@ points are worded differently in the code:
 3. **"Canberra" in S2 and 34.3 item 2 means the hub's configured time zone.** The hub has one zone today, F-021's
    (`packages/commitment-rules/canberra-date.ts`); no separate time-zone setting exists, so `notification.reminderTimes` is read in
    that zone. Spec A-02 and `data-model.md` now say "the hub's configured time zone".
+
+## 37. F-045 policy and consultation watch (built in simulated mode; awaiting G5)
+
+**Source:** F-045 spec (G2 approved 2026-12-18, `1daa23bb656d`) and plan (`specs/045-policy-and-consultation-watch/plan.md`), ADR-F045-01 to ADR-F045-05, CR-F045-01 to CR-F045-12. **Status:** built in simulated mode, with the open items in `specs/045-policy-and-consultation-watch/implementation-notes.md`. Labels as in the plan. The no-user watch read is listed in the Catalogue (OI-F045-SVC closed); the background service registers the job only while the Catalogue lists it (fail closed), and `tests/integration/policy-watch/start-registration.test.ts` proves both cases. Section 32.7 lists where the build differs from the plan.
+
+### 37.1 Context (delta)
+
+```text
+ S&E Lead, Data Steward (act) | Engager, Executive, Approver (read only) | Hub Administrator (settings)
+                              |
+     browser: apps/web/src/features/policy-watch (W1..W5)  -- user token (MSAL), X-Request-Id
+                              |
+                              v
+     services/bff: 7 policy-watch doors, as the signed-in user ----> CON-08 -> records store (SYS-006)
+       suggestion rule (per viewer, never stored)                       srih_watchitem, srih_watchitemissue,
+       receipt reader (sight decided first)                             srih_watchdecision, srih_watchreceipt,
+                              |                                         srih_watchreadposition, srih_link
+                              | receipt id only, CON-16 service identity
+                              v
+     CON-16 -> portal mock (SYS-023, 127.0.0.1:3450)   never from the job, never with no user
+
+ services/background job `policy-watch-read` (no user; F-012 schedule, or `tick` from the scenario engine)
+   -- CON-15 (feeds service identity) --> feeds mock (SYS-013, 127.0.0.1:3452): policy items, open consultations
+   -- CON-08 as MOCK-RECORDS-POLICY-WATCH-PERSONA --> only srih_watchitem and srih_watchreadposition (RS-W1)
+
+ Scenario engine (F-043): policy.publish -> feeds mock ; tick policy-watch-read -> job, with the run's grants in process
+ Seeded hub user (by hand, outside the hub): POST /gov/submissions at the portal mock
+```
+
+Nothing is lodged at a portal (FR-011). No direct call from the browser (NFR-INT-06). No AI.
+
+### 37.2 Containers (delta)
+
+| Container | Change |
+|---|---|
+| Web app | New feature folder `policy-watch` (W1 to W5); navigation item `policy-watch` (CR-F045-09); slot section on the issue page (CR-F045-04) and the person page (existing F-014 slot) |
+| BFF | Seven operations of `policy-watch-bff.openapi.yaml`, served and listed in `served-contracts.ts` (CR-F045-12); five F-034 setting definitions |
+| Background service | Job `policy-watch-read` (ADR-F045-01); runner trigger carries engine grants (CR-F045-08) |
+| CON-08 and records mock | Five tables, RS-W1 to RS-W6, `PolicyWatchStorePort`, `createPolicyWatchCallContext`, persona in the request log (CR-F045-02, -07) |
+| CON-15, CON-16, feeds and portal mocks | Unchanged (F-037) |
+| Scenario engine, probe | Grants passed with `tick` (CR-F045-06); three probe doors (CR-F045-11) |
+
+### 37.3 Trust boundaries and data flows
+
+| Boundary | What crosses | Control |
+|---|---|---|
+| B1 browser → BFF | filters, decisions, link targets, receipt id | token checks (F-004); F-006 decision per request; undeclared properties refused; 4,000-character body |
+| B2 BFF → CON-08 as the user | reads and writes of watch tables, people, organisations, issues, links | store access rules as the user; `pair-stricter` and `link-stricter` rows |
+| B3 BFF → CON-08 access-log identity | audit entries (no content, no receipt id) | F-006 create-only writer |
+| B4 job → CON-08 as the watch persona | watch items (public fields), read position, with the change history the store keeps for those writes | RS-W1: two tables only; anything else refused by the mock and logged there with the persona. The job writes no access-log entry |
+| B5 job → CON-15 → feeds mock | `since`, `limit`, `status` | F-037 approved list, mode, location, class filter |
+| B6 BFF → CON-16 → portal mock | receipt id | only after `DecidedSight` for the caller; never logged (DEC-F037-16) |
+
+Flows: S1 watch read; S2 open the watch list; S3 open a watch item; S4 decide a suggestion; S5 record a receipt; S6 link by hand and remove; S7 change the approved source list. One request id travels browser → BFF → connector → mock.
+
+### 37.4 Text sequences (each with its failure path)
+
+**S1 — watch read (no user)**
+
+```text
+Scheduler, or tick(policy-watch-read, simulatedTime, grants) -> JobRunner.start (one-run lock)
+Job -> F-034 settings: approvedSources, itemScope, itemSensitivity, itemResponsiblePerson
+Job -> CON-08 (watch persona): readWatchState(sourceId) -> position (first run: now - 365 days)
+Job -> CON-15 (credential from FeedsRunSelector): readPolicyItems(position) ... until hasMore = false
+Job -> CON-15: readOpenConsultations()
+Job -> Job: merge by itemId ; leave out report.rejected items (one support alert each)
+Job -> CON-08 (watch persona): upsertWatchItem(...) for each item (unique sourceId + sourceItemId)
+Job -> CON-08 (watch persona): saveReadPosition(nextPosition, lastSuccessAt = now), only after every upsert succeeded
+
+Failure paths:
+Catalogue lacks "the policy watch read" -> job not registered at start ; nothing runs
+Source not on policyWatch.approvedSources or the CON-15 list -> not_allowed, no request ; logged only in the job's
+  operational log (CF-11: target, operation, outcome, reason sourceNotApproved ; no payload) ; no access-log entry, no hub row
+CON-15 throttled / timeout / unavailable / bad_data no_progress -> nothing stored, position unchanged, lastOutcome failed ;
+  F-012 holds the item aside and raises a support alert ; the next run re-reads from the old position
+An upsert fails -> position unchanged ; failed ; a re-run upserts each item once (unique key)
+Second start during a run -> skipped-overlap
+Any call by the watch persona to another table -> 403 from the records mock, logged with the persona
+```
+
+**S2 — open the watch list (user)**
+
+```text
+User -> BFF: GET /api/v1/policy-watch/items?filters (token)
+BFF -> F-006: decide view ; read sequence as the user
+BFF -> CON-08 (user): watch items page ; read position (source health)
+BFF -> CON-08 (user): organisations by name, people, person links, Open issues, decisions, watch links, stored receipts (batched per page)
+BFF -> BFF: suggestion counts per row (data-model §3)
+BFF -> CON-16: readSubmissionReceipt, at most 10 calls in all for the request, whatever the rows or receipts (sight already decided)
+BFF --> User: WatchListPage {items, sourceHealth, organisations}   # this door never stores a status and writes nothing
+
+Failure paths:
+Not signed in -> 401 ; no role for the area -> 403, logged
+Store unavailable -> 503, error state with Try again ; store throttled -> 429
+A receipt read fails -> that receipt keeps its stored status, receiptCheck failed ; page still 200
+Receipts past the 10-call cap -> not read ; receiptCheck not_checked ; stored status and stored time shown
+A fresh status differs from the stored one -> shown, statusStored false ; nothing stored (only S3 stores)
+```
+
+**S3 — open a watch item (user)**
+
+```text
+User -> BFF: GET /api/v1/policy-watch/items/{id}
+BFF -> CON-08 (user): item (404 if hidden) ; suggestion inputs ; links ; receipts
+BFF -> CON-16: readSubmissionReceipt(receiptId) for each receipt, one credential in the started system
+                (showcase runs only: then each active engine run's SYS-023 grant, counted apart)
+BFF -> access log: receiptStatusStored, written first (F-006 change sequence), only for a Q4 viewer and only when the status
+                differs from the stored one or the stored time is 5 minutes old
+BFF -> CON-08 (user): store status and lastCheckedAt (one change set for the request)
+BFF --> User: WatchItemView {suggestions, links, receipts, actions}
+
+Failure paths:
+Hidden or missing item -> 404 (same body)
+Portal throttled / slow / down / bad reply -> stored status and lastCheckedAt, receiptCheck failed with failureKind
+Access-log write fails, or status store fails -> nothing stored ; page still 200 ; fresh status shown with
+  statusStored false and a plain-English statusNote (UI-F045-12) ; nothing else changes
+Read-only viewer, or an unchanged status seen within 5 minutes (replay, prefetch) -> shown, statusStored false, no write
+```
+
+S3 is the only door that stores on a GET, and only for a Q4 viewer, so a replayed or prefetched GET cannot make more than
+one write and one log entry per status change or per 5 minutes (threat T5, tests T-RCP-09 to T-RCP-11).
+
+**S4 — decide a suggestion (Q4 user)**
+
+```text
+User -> BFF: POST /items/{id}/decisions {targetKind, targetId, outcome, role?} (Idempotency-Key)
+BFF -> F-006: sight of the item (404) ; Q4 right (403, logged)
+BFF -> CON-08 (user): run the rule again for this target (409 not_suggested)
+accept person: one Stakeholder-side role (400 field role ; 409 role_side_mismatch) ; accept issue: edit on the issue (403)
+BFF -> access log: allowed entry (fails closed: log_unavailable)
+BFF -> CON-08 (user): on accept, create the link first (srih_link or srih_watchitemissue; an active link for the pair is kept, not doubled)
+BFF -> CON-08 (user): create srih_watchdecision (unique per pair)
+BFF --> User: WatchItemView
+
+Failure paths:
+Decision row already exists (another user first) -> store 412 -> 409 already_decided {decidedByRole, decidedOutcome} ;
+  if this request made the link and the other decision is a rejection, the link is archived again, so no active link
+  stays against a rejection ; otherwise nothing is left changed
+Decision write fails after the link -> 503 ; a link and no decision row ; shown under links ; the next accept of the pair
+  (same key, new key, any Q4 user) writes only the decision row (DEC-F045-23)
+Link create fails -> 503 ; nothing written
+Repeat with the same key -> sight and right decided again ; the kept reply only if still allowed
+```
+
+**S5 — record a receipt (Q4 user)**
+
+```text
+User -> BFF: POST /items/{id}/receipts {receiptId} (Idempotency-Key)
+BFF -> F-006: sight (404) ; Q4 right (403)
+BFF -> BFF: receiptId matches ^RCPT-[A-Z0-9]{8}$ ? (no call before this) ; item kind consultation ?
+BFF -> CON-16: readSubmissionReceipt(receiptId)
+BFF -> BFF: receipt's consultationItemId equals the item's sourceItemId ?
+BFF -> CON-08 (user): create srih_watchreceipt (unique item + receipt) ; access log receiptRecorded
+BFF --> User: WatchItemView
+
+Failure paths:
+Wrong form -> 400 field receiptId, fixed text, input not repeated, no call, nothing stored
+Not a consultation -> 409 not_a_consultation ; unknown at the portal -> 409 receipt_not_found
+Another consultation -> 409 receipt_other_consultation {receiptConsultationTitle}
+Portal throttled / slow / down -> 503, nothing stored ; already recorded -> 200, no second row
+```
+
+**S6 — link by hand and remove (Q4 user)**
+
+```text
+User -> BFF: POST /items/{id}/links {person, role} or {issue}
+BFF -> F-006: sight (404) ; Q4 right (403) ; target sight and same scope (400 link_target_not_found) ; issue edit (403)
+BFF -> CON-08 (user): create the link (an active pair already -> 200, no change) ; access log watchLinkMade
+User -> BFF: DELETE /items/{id}/links/{linkId} (If-Match)
+BFF -> CON-08 (user): state archived (removedBy, removedOn) ; access log watchLinkRemoved
+
+Failure paths:
+Hidden or other-scope target -> 400 link_target_not_found, the same body as a missing id
+Stale If-Match -> 412 ; link not visible -> 404 ; already archived -> 200, no change
+Access log unavailable -> 503 log_unavailable, nothing changed
+```
+
+**S7 — approved source list (Hub Administrator)**
+
+```text
+Admin -> BFF: PUT /api/v1/admin/settings/policyWatch.approvedSources {value} (F-034 changeAdminSetting)
+BFF -> F-034: definition kind list, limits.allowed [SYS-013-feeds-mock, SYS-023-portal-mock]
+BFF -> CON-08 (user): store the setting ; access log with old and new value
+
+Failure paths:
+An item not in allowed -> 400 field value, UI-F045-09 words, list unchanged, access-log refused entry sourceNotApproved (CR-F045-05)
+Not an administrator -> 403, logged ; stale If-Match -> 412
+```
+
+### 37.5 Processing locations added by F-045
+
+| Component | Location | In Australia? |
+|---|---|---|
+| Policy-watch doors, watch read job | existing BFF and background service (workstation, CI; Azure Australia when hosted, F-011) | Yes |
+| Five tables | records mock now; client Dataverse later (SYS-006) | Yes |
+| Real public sources | not in scope (OI-F045-SRC); refused unless recorded Australia | Not recorded |
+
+### 37.6 Rollback (F-045)
+
+Revert the F-045 merge. This removes the doors, screens, job, watch persona and rules, five tables, settings definitions, navigation item, probe doors, generator extension and scenario, and the additive CR changes, and restores the previous pack version and seeds in the same revert. No tenant, store or cloud resource is changed. A partial rollback is not supported: seeds and code move together.
+
+### 37.7 Where the build differs from the plan (T107)
+
+| Plan said | The build | Where |
+|---|---|---|
+| The BFF's receipt reads need no new wiring | `BackendOptions.receiptPortal` (CON-16 ports, one for each credential) is built by `createSimulatedReceiptPortal`; only the started system's portal run is wired. The engine runs' grants (a showcase) are not yet passed to the BFF | `scripts/simulated-policy-watch.ts`, `scripts/local-system/system-definition.ts`, `services/bff/src/server.ts` |
+| Navigation holds 19 rows | 20 rows: F-010's profile and answer-key schemas, the two loaders and their pinned counts move to 20 (as F-033, F-034 and F-035 did) | `specs/010-web-app-shell/contracts/*.schema.json`, `services/bff/src/config/environment-profile.ts`, `apps/web/src/shared/config/web-settings.ts` |
+| F-012's residency check applies to every connector the job lists | A Catalogue residency of "n/a (public data is read; nothing is sent)" (CON-15, CON-16) names no place, so it is not refused; without this the watch read could not be registered against the repository's own Catalogue | `services/background/src/domain/job-runner.ts` |
+| The operational log carries identifiers and categories | It also carries `serviceIdentity`, `at`, `target`, `operation` and `reason` (identifiers or a time, never text), for the refusal of an unlisted source (DEC-F045-21) | `services/background/src/domain/safe-log.ts` |
+| A list setting limits its items by count and length | A list with `limits.allowed` refuses an item outside it (400 on `value`) and the door writes one `refused` access-log entry with `door=sourceNotApproved` | `packages/settings-catalogue/kinds.ts`, `services/bff/src/admin/source-refusal.ts` |
+| The list makes at most 10 store requests | 14 for a lead (one is the read position for the list's health line); the budget cases fail and are the T058 CONFLICT, which needs a person's ruling | `implementation-notes.md` |
+| One diagnostic category set for the BFF | A failed receipt check writes `{diagnostic: receipt_check_failed, requestId, failureKind}` through the doors' own sink, because the access diagnostics have a closed list of five categories | `services/bff/src/policy-watch/receipt-reader.ts` |
+
+### 37.8 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/045-policy-and-consultation-watch/spec.md` | G2 approved | `1daa23bb656d` |
+| `specs/045-policy-and-consultation-watch/plan.md` | plan stage | see G3 pack |
+| `specs/045-policy-and-consultation-watch/contracts/policy-watch-bff.openapi.yaml` | 1.0.0 | see G3 pack |
