@@ -61,7 +61,7 @@ const REGENERATED_KEYS = new Set([
 ]);
 
 /**
- * F-032 (pack 2.35.0, merge 794d2c8b6ef): the seed files F-032 changes. It adds the Teams notification items (TEAMS-*) and the two Teams
+ * F-032 (pack 2.36.0, merge 794d2c8b6ef): the seed files F-032 changes. It adds the Teams notification items (TEAMS-*) and the two Teams
  * fault fixtures to sys-003, so that file is compared with F-032's own records set aside (`withoutF032Records`); every other record in it
  * must still equal the base. Any other seed file F-032 touched changed only its version.
  */
