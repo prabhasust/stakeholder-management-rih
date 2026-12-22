@@ -1,0 +1,14 @@
+generationId: GEN-009-R31
+outcome: approved
+seedSha256: 47758b94835e1c1160ed4da7ccbbeb9002a2a53f8f832ce11c172e4a91b36df9
+feature: 009-joiners-movers-and-leavers
+reviewer: claude-coordinator
+reviewer_github: claude-coordinator
+role: "coordinator agent, under WVR-SEED-01 (version-only seed regeneration)"
+date: "2026-12-22"
+waiver: WVR-SEED-01
+relies_on: "governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R30.yaml"
+relies_on_sha256: 2a977d03b54e6084c556c564a4c5592f8fb0aa36a1ab730b5363b26f90b1ea4a
+earlier_seed_sha256: 95042cb1c78b5e073210836a2ebdf9bf83d1787e90bcef52f90f26df446eb534
+compare: "identical apart from packVersion and reviewRecordId"
+checked: "Version-only regeneration for pack 2.38.0, for F-029. The driver compared data/synthetic/seeds/sys-001-changes.json with the seed approved as GEN-009-R30 (pack 2.37.0): identical apart from the pack version and the review id."
