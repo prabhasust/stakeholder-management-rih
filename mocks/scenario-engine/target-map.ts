@@ -2,8 +2,7 @@
 // the profile is chosen when the run starts.
 import { resolveAction, targetFor } from "./event-catalogue";
 import { findUserAction } from "./user-actions";
-import type { ConnectorGrant } from "./run-controller";
-import type { ScenarioStep, TargetProfile } from "./types";
+import type { ConnectorGrant, ScenarioStep, TargetProfile } from "./types";
 
 export type Route =
   | { kind: "intake"; systemId: string }
