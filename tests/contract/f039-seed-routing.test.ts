@@ -92,6 +92,8 @@ describe("t_seed_07 nothing else changes", () => {
   // sys-001-changes (GEN-038, GEN-009-R28). F-039's own seeds are not in this fixture and are unchanged.
   // F-032 (pack 2.36.0), merged after F-039, re-recorded this fixture once after the merge: only the review ids in sys-001 and
   // sys-001-changes moved (GEN-038, GEN-009-R28). No other seed or volume moved.
+  // F-032, merged with the base after F-030 (F-032 renumbered to pack 2.36.0): the driver wrote the seed records GEN-039 and
+  // GEN-009-R29, so sys-001 and sys-001-changes were re-recorded (their generation and review ids only); no other file or volume moved.
   const before = JSON.parse(readFileSync(F039_SEEDS_BEFORE_FIXTURE, "utf8")) as SeedState;
 
   it("leaves the other 22 seed files and the SYN section 9 volumes as they were, once packVersion is left out", () => {

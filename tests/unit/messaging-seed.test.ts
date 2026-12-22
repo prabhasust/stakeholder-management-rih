@@ -218,6 +218,8 @@ describe("t_seed_07 nothing else changes", () => {
   // sys-001 and sys-001-changes were the same on both sides. The fingerprints are re-recorded after the merged pack is regenerated.
   // After that merge the driver wrote the seed records GEN-038 and GEN-009-R28, so sys-001 and sys-001-changes were re-recorded
   // (their generation and review ids only); no other file or volume moved.
+  // F-032, merged with the base after F-030 (F-032 renumbered to pack 2.36.0): the driver wrote the seed records GEN-039 and
+  // GEN-009-R29, so sys-001 and sys-001-changes were re-recorded (their generation and review ids only); no other file or volume moved.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {
