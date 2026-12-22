@@ -101,7 +101,7 @@ async function allPages(records: ReturnType<AccessRecordsWorld["recordsFor"]>, t
 describe("T-RFP-01 the surface list (FR-027, FR-036)", () => {
   it("names exactly the surfaces that exist, F-008's three included, each with its role rule", () => {
     expect(RING_FENCING_SURFACES.map((surface) => surface.id).sort()).toEqual([
-      "access-log", "access-report-export", "allowed-areas", "ask-pane", "assistant", "background-job-actions", "change-feed", "direct-identifier",
+      "access-log", "access-report-export", "allowed-areas", "ask-pane", "assistant", "assistant-interface", "background-job-actions", "change-feed", "direct-identifier",
       "export", "f008-access-report", "f008-elevation", "f008-end-early", "held-document-moves", "impact-preview", "list",
       "messaging", "read", "search", "settings",
     ]);
@@ -366,6 +366,9 @@ const MOVER_CHECKS: Record<string, MoverCheck> = {
   // F-028: every source link in the pane opens a record page, which is the same F-006 read as `read` (T-FENCE-05); the
   // pane holds no copy of a record between asks (DEC-F028-05), so a mover sees nothing of the old scope there.
   "ask-pane": async (mover) => MOVER_CHECKS.read(mover),
+  // F-029: the interface asks F-019's path as the signed-in user, whose sources are read again as that user (the same F-006 read
+  // as `read`), so a mover sees nothing of the old scope there.
+  "assistant-interface": async (mover) => MOVER_CHECKS.read(mover),
   // F-040: no person reaches the messaging entities or the workflow, in the old scope or the new (MSG-01).
   messaging: async (mover) => (await messagingStatuses(userTokens(mover.directoryObjectId)))
     .filter((status) => status !== 401).map((status) => `a person's token was answered ${status}`),

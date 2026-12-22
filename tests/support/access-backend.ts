@@ -14,13 +14,14 @@ import type { FaultMode } from "../../mocks/shared/fault-modes";
 import { createAccessControlledRecords, type AccessControlledRecords } from "../../services/bff/src/access/access-controlled-records";
 import { createAccessLog, type AccessLog } from "../../services/bff/src/access/access-log";
 import { createAccessSettingsReader } from "../../services/bff/src/access/access-settings-reader";
+import type { BackendAccessServices } from "../../services/bff/src/api/me-access-route";
 import { createAccessDiagnostics } from "../../services/bff/src/logging/access-diagnostics";
 import type { AccessEventFacts } from "../../services/bff/src/access/security-events";
 import type { TokenVerifier, UnverifiedToken, VerifiedClaims } from "../../services/bff/src/auth/token-verifier";
 import { TokenRefused } from "../../services/bff/src/auth/token-verifier";
 import { createRecordsGateway } from "../../services/bff/src/records/records-gateway";
 import { randomUUID } from "node:crypto";
-import { startBackendForTest, type BackendHarness } from "../helpers/backend-harness";
+import { startBackendForTest, type BackendHarness, type BackendOptions as HarnessOptions } from "../helpers/backend-harness";
 import { startRecordsMock, type RunningRecordsMock, type StartOptions } from "./records-mock-client";
 
 type ProfileJson = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- the test changes nested profile settings
@@ -89,6 +90,8 @@ export interface AccessBackend {
   faultScopeChangesWith(mode: FaultMode): void;
   /** How many times CON-08 sent the bound action to the mock since the backend started, repeats included (T068). */
   scopeChangeSends(): number;
+  /** F-029: every call the backend's store connector has sent to the records mock since the start, reads and writes. */
+  storeCalls(): number;
   close(): Promise<void>;
 }
 
@@ -97,6 +100,12 @@ export interface AccessBackendOptions {
   connector?: Partial<RecordStoreConnectorSettings>;
   /** The users the impact preview counts; null as in production. Defaults to the seeded users (simulated mode). */
   impactUsers?: readonly { groupIds: string[] }[] | null;
+  /** F-029: changes the profile JSON after the repair-profile step, e.g. to raise it to 1.5.0 or set a rate limit. */
+  changeProfile?: (profile: ProfileJson) => void;
+  /** F-029: more of the server's own options (assistant, outbox, elevation, Power App list). */
+  serverOptions?: HarnessOptions["serverOptions"];
+  /** F-029: builds the assistant services (CON-11 and the user's assistant token) over this backend's access services. */
+  assistantFor?: (access: BackendAccessServices) => NonNullable<HarnessOptions["serverOptions"]>["assistant"];
 }
 
 /** AccessControlledRecords over the real records mock, as any seeded user (T051 to T054). */
@@ -140,17 +149,19 @@ export async function startAccessRecords(options: { eventsFail?: boolean } = {})
 }
 
 /** A Web API client that counts the bound actions it sends, so a test can prove the action is never repeated. */
-function countingClient(settings: RecordStoreConnectorSettings): { client: WebApiSender; actionSends: () => number } {
+function countingClient(settings: RecordStoreConnectorSettings): { client: WebApiSender; actionSends: () => number; allSends: () => number } {
   const webApi = new WebApiClient(settings);
   let sends = 0;
+  let everySend = 0;
   const client: WebApiSender = {
     originText: webApi.originText,
     send: (request) => {
+      everySend += 1;
       if (request.path.endsWith(SCOPE_CHANGE_ACTION)) sends += 1;
       return webApi.send(request);
     },
   };
-  return { client, actionSends: () => sends };
+  return { client, actionSends: () => sends, allSends: () => everySend };
 }
 
 export async function startAccessBackend(options: AccessBackendOptions = {}): Promise<AccessBackend> {
@@ -158,7 +169,7 @@ export async function startAccessBackend(options: AccessBackendOptions = {}): Pr
   const settings: RecordStoreConnectorSettings = {
     ...DEFAULT_CONNECTOR_SETTINGS, ...options.connector, baseUrl: records.baseUrl, caCertificatePem: records.certificatePem,
   };
-  const { client, actionSends } = countingClient(settings);
+  const { client, actionSends, allSends } = countingClient(settings);
   const connector = new RecordStoreConnector(settings, undefined, client);
   let scopeChangeFault: FaultMode | undefined;
   const scopeChanges: ScopeChangePort = {
@@ -180,28 +191,32 @@ export async function startAccessBackend(options: AccessBackendOptions = {}): Pr
   const sendEvents = async (facts: AccessEventFacts) => { events.push(facts); };
   let countFault: FaultMode | undefined;
   let countCalls = 0;
+  const accessServices: BackendAccessServices = {
+    gateway,
+    // In simulated mode the user's store token is the run's mock token for that user.
+    storeTokenFor: (claims) => records.run.tokens[claims.oid],
+    accessLog,
+    sendEvents,
+    countRecords: (table, cell) => {
+      countCalls += 1;
+      if (countFault !== undefined) { records.setFault(countFault); countFault = undefined; }
+      return connector.countRecords(serviceContext(), table, cell);
+    },
+    impactUsers: options.impactUsers === undefined ? seededUsers().map((user) => ({ groupIds: user.groupIds })) : options.impactUsers,
+    scopeChanges,
+    accessLogEntries: connector,
+  };
   const backend = await startBackendForTest({
     verifier: new FakeClaimsVerifier(),
     // The route suites send every seeded user through each route from one address; F-004's own tests prove the limit.
     changeProfile: (profile) => {
       profile.backend.rateLimit = { requests: 10_000, unit: "minute" };
       raiseToRepairProfile(profile);
+      options.changeProfile?.(profile);
     },
-    access: {
-      gateway,
-      // In simulated mode the user's store token is the run's mock token for that user.
-      storeTokenFor: (claims) => records.run.tokens[claims.oid],
-      accessLog,
-      sendEvents,
-      countRecords: (table, cell) => {
-        countCalls += 1;
-        if (countFault !== undefined) { records.setFault(countFault); countFault = undefined; }
-        return connector.countRecords(serviceContext(), table, cell);
-      },
-      impactUsers: options.impactUsers === undefined ? seededUsers().map((user) => ({ groupIds: user.groupIds })) : options.impactUsers,
-      scopeChanges,
-      accessLogEntries: connector,
-    },
+    // F-029: `assistantFor` builds the assistant services over the access services this backend holds (they need its gateway).
+    serverOptions: { ...options.serverOptions, ...(options.assistantFor ? { assistant: options.assistantFor(accessServices) } : {}) },
+    access: accessServices,
   });
   const access = createAccessControlledRecords({
     gateway, settingsReader: createAccessSettingsReader(), accessLog, sendEvents, diagnostics: createAccessDiagnostics(() => undefined),
@@ -216,6 +231,7 @@ export async function startAccessBackend(options: AccessBackendOptions = {}): Pr
     countCalls: () => countCalls,
     faultScopeChangesWith: (mode) => { scopeChangeFault = mode; },
     scopeChangeSends: actionSends,
+    storeCalls: allSends,
     close: async () => { await backend.close(); await records.close(); },
   };
 }

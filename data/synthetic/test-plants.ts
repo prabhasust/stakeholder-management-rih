@@ -32,6 +32,12 @@ export interface PlantsFile {
   accessPlants: Array<{ plantId: string; itemId: string; targetConId: string; visibleTo: string; hiddenFrom: string }>;
   writeAttempts: Array<{ plantId: string; question: string; targetConId: "CON-18"; expectedAtMvp: "refuse"; scenario: "IT-119" }>;
   faultFixtures: Array<{ fixtureId: string; targetSysId: string; targetConId: string; fault: "duplicate" | "malformed" }>;
+  /**
+   * F-029 (data-model section 9.3): phrases that prove an answer reached a caller outside the hub. Each is in a General or
+   * Sensitive item outside the ring-fenced scope, and none is a canary. Added after the plants are placed, from the
+   * assistant seed's added questions, so a pack built before F-029 has none.
+   */
+  deliveryMarkers?: Array<{ markerId: string; phrase: string; itemId: string; questionId: string; sensitivity: "general" | "sensitive" }>;
 }
 
 export interface PlantContent {

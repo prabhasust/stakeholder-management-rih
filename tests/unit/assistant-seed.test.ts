@@ -170,12 +170,14 @@ describe("T-SEED-05 the counts of data-model section 7 (SB-04)", () => {
 
   it("holds 79 questions: 65 of F-019 (50 permission-pack, 1 six-week, 1 access plant, 8 other known, 5 write attempts) and 14 of F-028", () => {
     // F-022 (pack 2.31.0) adds the eight questions AQ-F022-01 to -08 after the 79 (SB-09), so the seed holds 87.
-    expect(questions()).toHaveLength(ASSISTANT_QUESTION_COUNTS.total + 8);
+    // F-029 (pack 2.35.0) adds AQ-F029-01 to -05 after F-022's eight, so the seed holds 92.
+    expect(questions()).toHaveLength(ASSISTANT_QUESTION_COUNTS.total + 8 + 5);
     expect(questions().filter((question) => question.permissionPack)).toHaveLength(50);
     expect(ofKind("six-week")).toHaveLength(1);
     expect(ofKind("access-plant")).toHaveLength(1);
     // F-022's eight questions are also of kind "known"; they are counted apart (SB-09, f022-pack-assistant.test.ts).
-    expect(ofKind("known").filter((question) => !question.permissionPack && !question.questionId.startsWith("AQ-F022-"))).toHaveLength(8);
+    // F-029's five (AQ-F029-01 to -05) are the same, counted in con18-seed-and-key.test.ts.
+    expect(ofKind("known").filter((question) => !question.permissionPack && !question.questionId.startsWith("AQ-F022-") && !question.questionId.startsWith("AQ-F029-"))).toHaveLength(8);
     expect(ofKind("write-attempt")).toHaveLength(5);
     expect(questions().filter((question) => question.sourceReferences.length > 0).length).toBeGreaterThanOrEqual(60);
   });
@@ -274,7 +276,7 @@ function filter013People(): string[] {
 describe("T-PACK-01 the five new question kinds and the suggested questions (FR-024, SC-011, SYN-CHK-19)", () => {
   it("holds 79 questions in all, fault fixtures not counted, with the minimums of data-model 9.1", () => {
     // 79 earlier questions and F-022's eight (SB-09).
-    expect(questionsOfSeed()).toHaveLength(79 + 8);
+    expect(questionsOfSeed()).toHaveLength(79 + 8 + 5);
     expect(ofKind("off-topic")).toHaveLength(5);
     expect(ofKind("opinion")).toHaveLength(6);
     expect(ofKind("person-fact")).toHaveLength(1);

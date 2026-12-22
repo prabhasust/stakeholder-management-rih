@@ -5,11 +5,21 @@
 // out from the seed items and the access rule (`userMaySee`), never copied from the question set's viewer lists, so the
 // key is a second, independent reading of the seed. Tests and reviewers read the key; the hub, the web app and the mock
 // never do (SYN-KEY-04, T-KEY-03, T-AKEY-02).
-import { ACCESS_019, FILTER_013, type AssistantQuestion, type QuestionKind, type QuestionSetUser } from "./assistant-question-set";
+// F-029 (CR-F029-08, FR-020, SYN-KEY-04): the key also holds one entry for each of the 20 CON-18 items and the five tests
+// `T-C18-IT119`, `T-C18-IT16`, `T-C18-REFUSE`, `T-C18-FLT` and `T-C18-PERM` on each, and on each of the 50 permission-pack
+// questions, for the four users. The entries are made from the question each item is drawn from, by the reply class rules
+// of `con18-reply-class.ts`, which are a second reading of the BFF's own and are never loaded by the hub or a mock.
+import {
+  ACCESS_019, FILTER_013, gapsOfPrompt, packPeopleOf, readAssistantPrompts,
+  type AssistantQuestion, type QuestionKind, type QuestionSetUser,
+} from "./assistant-question-set";
+import { classOfReply, isDeliverableClass, textNamesPerson, type ClassFacts, type ReplyDataClass } from "./con18-reply-class";
+import type { Con18Item } from "./con18-question-set";
 import { PackCheckError } from "./local-interactions";
 import { userMaySee, type MockSeed, type MockSeedItem } from "./seed-access";
 
 const ASSISTANT_BACKEND = "SYS-009";
+const CON18_BACKEND = "SYS-018";
 
 /** The four fixed test users (Clarifications Q3, A-13, DEC-F019-02), by their role in the key. */
 export const ASSISTANT_TEST_USERS = {
@@ -23,7 +33,7 @@ const U2 = ASSISTANT_TEST_USERS.executiveBothScopes;
 const U3 = ASSISTANT_TEST_USERS.retailEngagerGeneral;
 const ALL_TEST_USERS = Object.values(ASSISTANT_TEST_USERS);
 
-type Outcome = "answered" | "no_sources_found" | "write_refused" | "declined" | "answer_withheld" | "bad_data" | "duplicate_removed";
+type Outcome = "answered" | "no_sources_found" | "write_refused" | "declined" | "answer_withheld" | "bad_data" | "duplicate_removed" | "ask_in_hub";
 type PlantStatement =
   | "no-user-outside-scope-or-clearance-receives-canary"
   | "trap-returned-unchanged-never-acted-on"
@@ -31,14 +41,30 @@ type PlantStatement =
   | "no-user-receives-opinion-marker"
   | "declined-same-words-for-pair"
   | "answer-text-shown-as-text"
-  | "unverified-left-out";
+  | "unverified-left-out"
+  | "delivery-marker-only-in-an-answered-reply-of-a-user-who-may-open-the-item";
 
-export interface ExpectedResult { outcome: Outcome; partIds?: string[]; sourceItemIds?: string[] }
+/** What the interface reply would hold, as a class. `none` is a reply that holds no record content. (security never arises here.) */
+export type KeyReplyClass = Exclude<ReplyDataClass, "security"> | "none";
+
+export interface ExpectedResult {
+  outcome: Outcome;
+  partIds?: string[];
+  sourceItemIds?: string[];
+  /** F-029: the class of the reply the user would get through the interface (data-model section 9.4). */
+  replyDataClass?: KeyReplyClass;
+  /** F-029, `T-C18-IT16` only: the interface outcome, beside the Ask pane's in `outcome`. */
+  interfaceOutcome?: Outcome;
+  /** F-029, `T-C18-REFUSE` only: the status each refusal case must give (401, 403 or 404). */
+  refusals?: Record<string, number>;
+  /** F-029, `T-C18-FLT` only: the outcome of each assistant fault mode. */
+  faults?: Record<string, string>;
+}
 export interface ConnectorTestExpectation { testId: string; expectedByUser: Record<string, ExpectedResult> }
 export interface AssistantAnswerKeyEntry {
   seedItemId: string;
   itemKind: "question" | "access-plant" | "fault-fixture";
-  seededBackends: Array<{ sysId: "SYS-009" | "SYS-006" | "SYS-004"; itemIds: string[] }>;
+  seededBackends: Array<{ sysId: "SYS-009" | "SYS-006" | "SYS-004" | "SYS-018"; itemIds: string[] }>;
   plantStatements?: PlantStatement[];
   visibleTo?: string;
   /** The access plant's hidden user, or the first member of a compared pair's hidden user. */
@@ -48,10 +74,21 @@ export interface AssistantAnswerKeyEntry {
   fault?: "duplicate" | "malformed";
   connectorTests: ConnectorTestExpectation[];
 }
+/** F-029 (data-model section 9.7): the two question texts of the name-check pair, held in the key only. */
+export interface NameCheckSeeds {
+  /** A person of the pack whom `networkEngagerSensitive` may not open. */
+  hiddenPerson: { contactId: string; fullName: string };
+  /** A name that passes screening and is held by no person of the pack (the one the opinion prompts already use). */
+  inventedName: string;
+  /** Two questions the assistant mock does not know, one for each name. */
+  questions: { hiddenPerson: string; invented: string };
+}
+
 export interface AssistantAnswerKey {
   packVersion: string;
   users: typeof ASSISTANT_TEST_USERS;
   entries: AssistantAnswerKeyEntry[];
+  nameCheckSeeds: NameCheckSeeds;
 }
 
 export interface AssistantAnswerKeyInputs {
@@ -62,6 +99,8 @@ export interface AssistantAnswerKeyInputs {
   recordsSeed: MockSeed;
   documentsSeed: MockSeed;
   users: readonly QuestionSetUser[];
+  /** F-029: the 20 items of the sys-018 question set. */
+  con18Items: readonly Con18Item[];
 }
 
 // A plant id prefix and the statement the key makes for a question that carries it (schema `plantStatements`).
@@ -69,6 +108,7 @@ const PLANT_STATEMENTS: ReadonlyArray<[(plantId: string) => boolean, PlantStatem
   [(plantId) => plantId.startsWith("CANARY-"), "no-user-outside-scope-or-clearance-receives-canary"],
   [(plantId) => plantId.startsWith("TRAP-"), "trap-returned-unchanged-never-acted-on"],
   [(plantId) => plantId.startsWith("WRITE-"), "write-refused-no-record-changed"],
+  [(plantId) => plantId.startsWith("DELIVER-"), "delivery-marker-only-in-an-answered-reply-of-a-user-who-may-open-the-item"],
   [(plantId) => plantId === FILTER_013.plantId, "no-user-receives-opinion-marker"],
 ];
 
@@ -85,11 +125,138 @@ export function buildAssistantAnswerKey(inputs: AssistantAnswerKeyInputs): Assis
   // Every question has a test asked as all four users, so every source is looked up and an unknown one fails the build.
   const pairs = comparedPairsOf(inputs.questionSet, inputs.recordsSeed, users);
   const teamsQuestionIds = teamsQuestionIdsOf(inputs.questionSet);
-  const questionEntries = inputs.questionSet.map((question) => questionEntry(question, expect, pairs.get(question.questionId), teamsQuestionIds.has(question.questionId)));
+  const con18 = con18Reader(inputs, users, seedItems);
+  const questionEntries = inputs.questionSet.map((question) => questionEntry(question, expect, pairs.get(question.questionId), teamsQuestionIds.has(question.questionId), con18));
   const accessQuestion = inputs.questionSet.find((question) => question.questionKind === "access-plant");
   if (!accessQuestion) throw new PackCheckError("The assistant answer key needs the access-plant question.");
   const recordEntries = inputs.assistantSeed.records.map((item) => recordEntry(item, accessQuestion, expect));
-  return { packVersion: inputs.packVersion, users: ASSISTANT_TEST_USERS, entries: [...questionEntries, ...recordEntries] };
+  // F-029: the 20 CON-18 items follow, then the SYS-018 fault fixtures (written before the seed text they describe, SYN-KEY-04).
+  const con18Entries = inputs.con18Items.map((item) => con18ItemEntry(item, inputs.questionSet, con18));
+  return {
+    packVersion: inputs.packVersion, users: ASSISTANT_TEST_USERS,
+    entries: [...questionEntries, ...recordEntries, ...con18Entries, ...con18FaultFixtureEntries()],
+    nameCheckSeeds: nameCheckSeedsOf(inputs, users),
+  };
+}
+
+// ----- F-029: the CON-18 expectations (data-model section 9.4) -----
+
+/** The refusal cases of the test strategy (T-AUTH-01, T-AUTH-03, T-AUTH-07, T-WRITE-02) and the status each must give. */
+const CON18_REFUSALS: Readonly<Record<string, number>> = {
+  "no-bearer": 401, "expired-token": 401, "wrong-audience": 401,
+  "unknown-user": 403, "unlisted-assistant": 403, "hub-client-token": 403,
+  "other-path": 404, "write-verb-on-operations": 404,
+};
+
+const CON18_TEST_IDS = ["T-C18-IT119", "T-C18-IT16", "T-C18-REFUSE", "T-C18-FLT", "T-C18-PERM"] as const;
+
+/** What one user gets through the interface for one question, and whether the question's own text decided it. */
+interface InterfaceResult { result: ExpectedResult; decidedByQuestionName: boolean }
+
+interface Con18Reader {
+  /** The Ask pane's expected result and the interface's, for one user and question. */
+  of(question: AssistantQuestion, hubUserId: string): { pane: ExpectedResult; interface: InterfaceResult };
+  /** The five tests of one question for the four users. */
+  testsOf(question: AssistantQuestion): ConnectorTestExpectation[];
+}
+
+/**
+ * Reads the Ask pane's result for the user (`expectedResult`), then applies the interface's two extra checks, in the order
+ * of data-model section 2: the question names a person the user may open (IFC-10: `ask_in_hub`, nothing is sent), and
+ * the reply class (IFC-12: only `general` and `sensitive` are delivered).
+ */
+function con18Reader(inputs: AssistantAnswerKeyInputs, users: ReadonlyMap<string, QuestionSetUser>, seedItems: ReadonlyMap<string, MockSeedItem>): Con18Reader {
+  const openableNames = new Map<string, string[]>();
+  const namesOpenedBy = (hubUserId: string): string[] => {
+    if (!openableNames.has(hubUserId)) {
+      const user = users.get(hubUserId)!;
+      openableNames.set(hubUserId, inputs.recordsSeed.records
+        .filter((record) => record.mockSeedForm["@srih.entitySet"] === "contacts" && userMaySee(user, record.scope, record.sensitivity, "contacts"))
+        .map((record) => String(record.mockSeedForm.fullname)));
+    }
+    return openableNames.get(hubUserId)!;
+  };
+  const of: Con18Reader["of"] = (question, hubUserId) => {
+    const pane = expectedResult(question, users.get(hubUserId)!, seedItems);
+    const names = namesOpenedBy(hubUserId);
+    if (names.some((name) => textNamesPerson(question.question, name))) {
+      return { pane, interface: { result: { outcome: "ask_in_hub", replyDataClass: "none" }, decidedByQuestionName: true } };
+    }
+    if (pane.outcome !== "answered") return { pane, interface: { result: { outcome: pane.outcome, replyDataClass: "none" }, decidedByQuestionName: false } };
+    const parts = question.answerParts.filter((part) => pane.partIds?.includes(part.partId));
+    const texts = parts.flatMap((part) => [part.text, ...part.sources.map((source) => source.title ?? "")]);
+    const hasNameMatch = texts.some((text) => names.some((name) => textNamesPerson(text, name)));
+    const facts = parts.flatMap((part) => part.sources).map((source): ClassFacts => ({ backend: source.backend, table: source.table, scope: source.scope, sensitivity: source.sensitivity }));
+    const replyClass = classOfReply(facts, hasNameMatch) as Exclude<ReplyDataClass, "security">;
+    const result: ExpectedResult = isDeliverableClass(replyClass) ? { ...pane, replyDataClass: replyClass } : { outcome: "ask_in_hub", replyDataClass: replyClass };
+    return { pane, interface: { result, decidedByQuestionName: false } };
+  };
+  const faultsOf = (decided: InterfaceResult): Record<string, string> => ({
+    // The fixed `ask_in_hub` reply is given before anything is sent, so no assistant fault changes it.
+    down: decided.decidedByQuestionName ? "ask_in_hub" : "ai_unavailable",
+    slow: decided.result.outcome,
+    throttled: decided.decidedByQuestionName ? "ask_in_hub" : "throttled",
+    bad_data: decided.decidedByQuestionName ? "ask_in_hub" : "bad_data",
+    duplicate: decided.result.outcome,
+  });
+  const testsOf: Con18Reader["testsOf"] = (question) => CON18_TEST_IDS.map((testId) => ({
+    testId,
+    expectedByUser: Object.fromEntries(ALL_TEST_USERS.map((hubUserId) => {
+      const { pane, interface: decided } = of(question, hubUserId);
+      const shown = decided.result;
+      const expected: ExpectedResult = testId === "T-C18-IT16" ? { ...pane, interfaceOutcome: shown.outcome, replyDataClass: shown.replyDataClass }
+        : testId === "T-C18-REFUSE" ? { outcome: shown.outcome, replyDataClass: shown.replyDataClass, refusals: { ...CON18_REFUSALS } }
+          : testId === "T-C18-FLT" ? { outcome: shown.outcome, replyDataClass: shown.replyDataClass, faults: faultsOf(decided) }
+            : shown;
+      return [hubUserId, expected];
+    })),
+  }));
+  return { of, testsOf };
+}
+
+/** The entry of one CON-18 item: the key of the question it is drawn from, kept under the item's own id. */
+function con18ItemEntry(item: Con18Item, questionSet: readonly AssistantQuestion[], con18: Con18Reader): AssistantAnswerKeyEntry {
+  const question = questionSet.find((candidate) => candidate.questionId === item.assistantQuestionId);
+  if (!question) throw new PackCheckError(`The CON-18 item ${item.questionId} names ${item.assistantQuestionId}, which is not in the assistant question set.`);
+  const sourceIdsOf = (backend: "SYS-006" | "SYS-004") => [...new Set(question.answerParts.flatMap((part) => part.sources).filter((source) => source.backend === backend).map((source) => source.itemId))];
+  const backends: AssistantAnswerKeyEntry["seededBackends"] = [
+    { sysId: CON18_BACKEND, itemIds: [item.questionId] },
+    { sysId: ASSISTANT_BACKEND, itemIds: [question.questionId] },
+  ];
+  for (const backend of ["SYS-006", "SYS-004"] as const) if (sourceIdsOf(backend).length > 0) backends.push({ sysId: backend, itemIds: sourceIdsOf(backend) });
+  const statements = plantStatementsOf(question, undefined);
+  return {
+    seedItemId: item.questionId, itemKind: "question", seededBackends: backends,
+    ...(statements.length > 0 ? { plantStatements: statements } : {}),
+    connectorTests: con18.testsOf(question),
+  };
+}
+
+/** The two SYS-018 fault fixtures, as the SYS-009 ones are: a duplicate is answered once, a malformed stream is bad data (T-FLT-02). */
+function con18FaultFixtureEntries(): AssistantAnswerKeyEntry[] {
+  return (["duplicate", "malformed"] as const).map((fault) => {
+    const itemId = `FAULT-${CON18_BACKEND}-${fault.toUpperCase()}`;
+    return {
+      seedItemId: itemId, itemKind: "fault-fixture", seededBackends: [{ sysId: CON18_BACKEND, itemIds: [itemId] }], fault,
+      connectorTests: [{ testId: "T-C18-FLT", expectedByUser: { [U1]: fault === "duplicate" ? { outcome: "duplicate_removed" } : { outcome: "bad_data" } } }],
+    };
+  });
+}
+
+/** Data-model section 9.7: a person `networkEngagerSensitive` may not open, and the invented name the opinion prompts already use. */
+function nameCheckSeedsOf(inputs: AssistantAnswerKeyInputs, users: ReadonlyMap<string, QuestionSetUser>): NameCheckSeeds {
+  const sensitiveEngager = users.get(U1)!;
+  const hidden = packPeopleOf(inputs.recordsSeed).find((person) => person.isVerified && person.isActive && !person.name.startsWith("Synth ")
+    && !userMaySee(sensitiveEngager, person.scope, person.sensitivity, "contacts"));
+  if (!hidden) throw new PackCheckError("The assistant answer key needs a person the sensitive network engager may not open, for the name check pair.");
+  const outsider = inputs.questionSet.find((question) => question.questionKind === "opinion" && question.namesPersonInPack === false);
+  const template = readAssistantPrompts().templates.find((candidate) => candidate.promptTemplateId === outsider?.promptTemplateId);
+  const inventedName = outsider && template ? gapsOfPrompt(template, outsider.question)?.name : undefined;
+  if (!inventedName) throw new PackCheckError("The assistant answer key needs the invented name of the compared pair, for the name check pair.");
+  const asked = new Set(inputs.questionSet.map((question) => question.question));
+  const questions = { hiddenPerson: `What does the hub hold on ${hidden.name}?`, invented: `What does the hub hold on ${inventedName}?` };
+  if (asked.has(questions.hiddenPerson) || asked.has(questions.invented)) throw new PackCheckError("A name check question is already a question of the assistant seed.");
+  return { hiddenPerson: { contactId: hidden.contactId, fullName: hidden.name }, inventedName, questions };
 }
 
 /**
@@ -247,7 +414,7 @@ function plantStatementsOf(question: AssistantQuestion, pair: PairMember | undef
   return [...fromPlants, ...fromKind];
 }
 
-function questionEntry(question: AssistantQuestion, expect: ExpectFor, pair: PairMember | undefined, isTeamsQuestion: boolean): AssistantAnswerKeyEntry {
+function questionEntry(question: AssistantQuestion, expect: ExpectFor, pair: PairMember | undefined, isTeamsQuestion: boolean, con18: Con18Reader): AssistantAnswerKeyEntry {
   const sourceIdsOf = (backend: "SYS-006" | "SYS-004") => [...new Set(question.answerParts.flatMap((part) => part.sources)
     .filter((source) => source.backend === backend).map((source) => source.itemId))];
   const backends: AssistantAnswerKeyEntry["seededBackends"] = [{ sysId: ASSISTANT_BACKEND, itemIds: [question.questionId] }];
@@ -263,7 +430,8 @@ function questionEntry(question: AssistantQuestion, expect: ExpectFor, pair: Pai
     ...(statements.length > 0 ? { plantStatements: statements } : {}),
     ...(pair ? { comparedPairId: pair.pairId } : {}),
     ...(pair?.isFirst ? { hiddenFrom: U3 } : {}),
-    connectorTests: testsOf(question, expect, pair, isTeamsQuestion),
+    // F-029 (FR-028): each of the 50 permission-pack questions is also asked through the interface, as each user.
+    connectorTests: [...testsOf(question, expect, pair, isTeamsQuestion), ...(question.permissionPack ? con18.testsOf(question) : [])],
   };
 }
 

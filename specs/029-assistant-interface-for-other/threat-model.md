@@ -84,6 +84,9 @@
 | R-29-02 | A source title naming a person the user may **not** open is delivered (G2 approval note) | The check reads only openable people | Compliance owner; accepted at G2 |
 | R-29-03 | What the real assistant does with a reply (keeps, rewords, shows without the AI mark) | Outside the hub | Compliance owner (OI-04); sandbox blocked until decided |
 | R-29-04 | A stolen user token issued to an approved assistant can ask as that user | Same as any bearer token; short expiry (F-004); logging with `askingAssistant` | Security lead |
+| R-29-05 | The other assistant may act on instructions in the reply text. A trap planted in a `general` or `sensitive` document passes the reply-class rule (RCL-06) and reaches Microsoft 365 Copilot, which has tools of its own, so the hub can carry an indirect injection into Copilot (E09-29-01; NFR-AI-08, MS-37) | The hub returns F-019's checked reply unchanged and cannot control what the other assistant does with it. The hub itself takes no action on reply text | Security lead; hand-off test T-HAND-06 through the real Copilot (`sandbox-handoff.md`) |
+
+**Built note (S-03, T015).** On an elevation route an assistant or unlisted client's token gets 401 `unauthenticated` with one refusal entry, not 403: the elevation router answers a caller it cannot name as it answers an unknown caller, and F-008's status was not changed. Every covered `/api` route answers 403. A person rules at G5 (implementation-notes, open items).
 
 ## Sources used
 

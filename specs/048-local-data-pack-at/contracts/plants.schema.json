@@ -101,6 +101,21 @@
         }
       }
     },
+    "deliveryMarkers": {
+      "$comment": "F-029 (CR-F029-08, additive, optional): phrases that prove an answer reached a caller outside the hub (data-model section 9.3). Never a canary: the phrase is not prefixed CANARY-.",
+      "type": "array", "maxItems": 50,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["markerId", "phrase", "itemId", "questionId", "sensitivity"],
+        "properties": {
+          "markerId": {"type": "string", "pattern": "^DELIVER-[0-9]{3}$"},
+          "phrase": {"type": "string", "pattern": "^DELIVER-N2-[A-Z0-9-]+-[0-9A-F]{4}$", "maxLength": 160},
+          "itemId": {"type": "string", "minLength": 1, "maxLength": 64},
+          "questionId": {"type": "string", "pattern": "^AQ-F029-0[1-9]$"},
+          "sensitivity": {"type": "string", "enum": ["general", "sensitive"]}
+        }
+      }
+    },
     "faultFixtures": {
       "type": "array", "maxItems": 200,
       "items": {

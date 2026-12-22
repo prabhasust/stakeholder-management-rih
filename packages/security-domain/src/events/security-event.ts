@@ -35,7 +35,8 @@ const TABLE_NAME = /^[a-z_]{1,64}$/;
 const RECORD_IDENTIFIER = /^[A-Za-z0-9-]{1,64}$/;
 
 // The detail grammar: key=value pairs joined by ";" (research R-10, Proposal P-F008-06).
-const DETAIL_KEYS = ["step", "rows", "adminRole", "permissionTest", "origin", "auditId", "flowId", "action", "refusal", "door", "requestId"];
+// `askingAssistant` (F-029 ADR-F029-03) is the client id of another assistant, a value of the same plain shape as `requestId`.
+const DETAIL_KEYS = ["step", "rows", "adminRole", "permissionTest", "origin", "auditId", "flowId", "action", "refusal", "door", "requestId", "askingAssistant"];
 const DETAIL_VALUE = /^[A-Za-z0-9_.:-]{1,64}$/;
 const MAX_DETAIL_LENGTH = 512;
 

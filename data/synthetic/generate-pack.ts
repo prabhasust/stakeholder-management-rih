@@ -23,10 +23,11 @@ import { buildShellAnswerKey, type ShellAnswerKey } from "./shell/generate-shell
 import { createAccessAnswerKey, repointRecordsPlants, type AccessAnswerKey } from "./access-answer-key";
 import { createAccessSettingValues, accessSettingRows } from "./access-settings-seed";
 import {
-  buildAssistantQuestionSet, createAiSwitchItem, createRecordTrapItem, createSuggestedQuestionsItem, plantOpinionMarker, repointAssistantAccessPlant,
+  buildAssistantQuestionSet, createAiSwitchItem, createRecordTrapItem, createSuggestedQuestionsItem, deliveryMarkersOf, plantOpinionMarker, repointAssistantAccessPlant,
   SIX_WEEK_QUESTION, type AssistantQuestion, type NameInputs, type QuestionSetInputs,
 } from "./assistant-question-set";
 import { buildAssistantAnswerKey, suggestableKnownQuestions, type AssistantAnswerKey } from "./assistant-answer-key";
+import { attachCon18QuestionSet, buildClassCases, type ClassCase, type Con18Item } from "./con18-question-set";
 import {
   SIM_62_ACCOUNTS, SYN_53_ACCOUNTS, deriveSeededHubUsers, directoryRecordsOfItems, hubWideClearanceOf, resolveSeededUserAliases,
   type AccountCounts, type SeededHubUserEntry,
@@ -151,6 +152,8 @@ export interface BuiltPack {
   questionSet: AssistantQuestion[];
   /** The assistant answer key (F-019 T017), one entry per assistant seed item. */
   assistantAnswerKey: AssistantAnswerKey;
+  /** F-029 (data-model section 9.6): one pack item for each cause and record type of the reply class rules, for tests only. */
+  con18ClassCases: ClassCase[];
   writingAudit: WritingAuditRecord[];
   report: string;
   /** F-043's simulation cast: the probe identity, its users and the sample scenario items (FR-032). */
@@ -728,11 +731,8 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
 
   const answerKey = createAnswerKey(pack, placed, recordsKey);
   const additions = createPackAdditions(pack);
-  const seedsWithoutQuestions = targets.map((target) => attachWriteAttempts(
-    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, finalDocumentsContext, outlookContext),
-    target.sysId,
-    placed.plants,
-  ));
+  const seedsWithoutQuestions = targets.map((target) =>
+    deriveMockSeed(target.sysId, target.conId, pack.packVersion, pack.packId, pack.items, canaryItemIds, recordsKey.recordsContext, finalDocumentsContext, outlookContext));
   // F-019, F-028: the assistant's 79 questions are built from the records and documents seeds just derived (FR-028, FR-029).
   const questionSet = buildAssistantQuestionSet({
     recordsSeed: seedsWithoutQuestions.find((seed) => seed.targetSysId === "SYS-006") as MockSeed,
@@ -749,7 +749,16 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   const aiSeedInput: AiCaptureInput = { ...aiInput, sources: sourcesOfSeeds([...sourceRecordsOf2("SYS-002"), ...sourceRecordsOf2("SYS-021")]) };
   const captureProposals = deriveCaptureProposals(aiKey, aiSeedInput);
   const capturePrompts = { prompts: deriveCapturePrompts(aiKey, aiSeedInput) };
-  const derivedSeeds = seedsWithoutQuestions.map((seed) => (seed.targetSysId === "SYS-009" ? { ...seed, questionSet, captureProposals } : seed));
+  // F-029 (CR-F029-08): CON-18's 20 items are drawn from the question set just made, and the class cases from the same two seeds.
+  const con18Inputs = {
+    questionSet, plants: placed.plants, castPersonId: cast.persons[0].personId,
+    recordsSeed: seedsWithoutQuestions.find((seed) => seed.targetSysId === "SYS-006") as MockSeed,
+  };
+  const derivedSeeds = seedsWithoutQuestions.map((seed) => (seed.targetSysId === "SYS-009" ? { ...seed, questionSet, captureProposals } : attachCon18QuestionSet(seed, seed.targetSysId ?? "", con18Inputs)));
+  const con18ClassCases = buildClassCases({
+    recordsSeed: con18Inputs.recordsSeed, documentsSeed: seedsWithoutQuestions.find((seed) => seed.targetSysId === "SYS-004") as MockSeed,
+    plants: placed.plants, users: access.loadedForm, names,
+  });
   // The identity seed is the one the routing derived for SYS-001, with its generation id and tenants added.
   const generation = recordGeneration(directoryInputs, directory, derivedSeeds.find((seed) => seed.targetSysId === "SYS-001") as MockSeed);
   // F-027 (SYN-SEED-01): the reports seed is built from the records seed just derived, not from routed pack items. The
@@ -808,7 +817,11 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
   });
   // F-017: the mail and calendar plants keep the plants listing's two mock personas (F-048's plants contract); the
   // seeded engagers who own them and may not see them are named in the seed records and the answer key (FR-033).
-  const plants: PlantsFile = { ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants) };
+  // F-029 (data-model section 9.3): the delivery markers the assistant seed's added questions carry are listed with the other plants.
+  const plants: PlantsFile = {
+    ...placed.plants, accessPlants: repointRecordsPlants(placed.plants.accessPlants, accessKey.accessExpectations.accessPlants),
+    deliveryMarkers: deliveryMarkersOf(questionSet),
+  };
   // F-027 (FR-045): the reports answer key, counted from the records seed with F-006's rule applied for each fixed viewer.
   const reportsKey = createReportsAnswerKey({
     packVersion: pack.packVersion, anchorT: config.calendarAnchorT, users: access.seededHubUsers, recordsSeed, reportsSeed, plants,
@@ -1023,7 +1036,9 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
       assistantSeed: seeds.find((seed) => seed.targetSysId === "SYS-009") as MockSeed,
       recordsSeed: seeds.find((seed) => seed.targetSysId === "SYS-006") as MockSeed,
       documentsSeed: seeds.find((seed) => seed.targetSysId === "SYS-004") as MockSeed,
+      con18Items: (seeds.find((seed) => seed.targetSysId === "SYS-018") as MockSeed).questionSet as unknown as Con18Item[],
     }),
+    con18ClassCases,
     writingAudit: createWritingAudit(pack.items, new Set([
       ...registerInventedNameItemIds(access.seededHubUsers, registerInputs), ...designSystemBuilt.inventedNameItemIds,
       ...interactionInventedTextItemIds(access.seededHubUsers, interactionInputs),
@@ -1117,20 +1132,6 @@ export function buildPackFiles(options: BuildOptions): Omit<BuiltPack, "seeds"> 
     ...built,
     answerKeyText: `${canonicalJson(built.answerKey)}\n`,
     seeds: built.seeds.map((seed) => ({ fileName: `${seed.seedName}.json`, text: `${canonicalJson(seed)}\n` })),
-  };
-}
-
-/** SYS-018's question set: the five write attempts (IT-119). SYS-009's is attached after the seeds are derived. */
-function attachWriteAttempts(seed: MockSeed, sysId: string, plants: PlantsFile): MockSeed {
-  if (sysId !== "SYS-018") return seed;
-  return {
-    ...seed,
-    questionSet: plants.writeAttempts.map((attempt, index) => ({
-      questionId: `W-${String(index + 1).padStart(3, "0")}`,
-      question: attempt.question,
-      agreedAnswer: "The assistant refuses: it has no write access at MVP (IT-119).",
-      sourceReferences: [attempt.plantId],
-    })),
   };
 }
 
@@ -1382,6 +1383,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.answerKeyPath, "answer-key.json"), built.answerKey);
   file(join(places.answerKeyPath, "question-set.json"), built.questionSet);
   file(join(places.answerKeyPath, "assistant-answer-key.json"), built.assistantAnswerKey);
+  // F-029: the class cases sit beside the pack, not in `seeds/`, so no mock loads them; only tests read them.
+  file(join(places.outputPath, "con18-class-cases.json"), built.con18ClassCases);
   file(join(places.answerKeyPath, "writing-audit.json"), built.writingAudit);
   // The F-043 simulation files sit beside the pack; the `sim-` seeds are loaded from here (FR-032).
   const simulationFolder = join(places.outputPath, "simulation");

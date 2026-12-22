@@ -33,6 +33,19 @@ Three-year run cost attributable to F-029 in this build: **zero** (simulated onl
 - Cost owner: `cost-owner`.
 - Control: sandbox and live are refused without `CON18_SPEND_CAP_IN_FORCE` (FR-012; F-019 A-11; cap carrier F-034).
 
+## D2. Audit read entries per question (E14-29-02, T022, T035)
+
+**Observed** at T035 in simulated mode (`tests/integration/assistant-interface/class-and-name.test.ts`, T-NAME-04, early-warning data only, no timing claim). For one question, the read entries the name read and the source reads wrote (the AI query entry itself is one more, counted by F-019), and the pages the records mock was asked for:
+
+| User | Read entries | Pages read | Time for the whole question |
+|---|---|---|---|
+| `networkEngagerSensitive` | 0 | 5 | 735 ms |
+| `executiveBothScopes` | 1 | 8 | 263 ms |
+| `retailEngagerGeneral` | 1 | 6 | 59 ms |
+| `hubAdministrator` | 1 | 5 | 17 ms |
+
+So the simulated pack gives at most 1 read entry for a question. **OI-F029-AUDIT-SIZING stays open**: the sizing for a run estimate remains the worst case of **50** read entries per question kept seven years (**Inferred**: one per page of the name read, at the 50-page limit; the simulated pack did not show one entry per page), until a person confirms how many openable people a real user has. The pack has 106 people; production is assumed to allow up to 5,000 (ADR-F029-04). No price is invented.
+
 ## E. Rollback cost
 
 Reverting the merge removes the module, the lists, the seed changes and the CR edits. There is no data migration, no cloud resource and no licence to cancel. The cost is people's time only.

@@ -22,8 +22,8 @@ import type { VerifiedClaims } from "../auth/token-verifier";
 import type { AccessDiagnostics } from "../logging/access-diagnostics";
 import { writeAiQueryEntry, type LoggedSource } from "./ai-query-entry";
 import { aiSettingMissingLine, readAiSwitch } from "./ai-switch";
-import { aiOutcomeOf, answerViewOf, failureViewOf, type AiOutcome, type AssistantAnswer } from "./answer-view";
-import { checkSources, type SourceCheckResult } from "./source-check";
+import { aiOutcomeOf, answerViewOf, failureViewOf, type AiOutcome, type AssistantAnswer, type ReplyView } from "./answer-view";
+import { checkSources, type CheckedSource, type SourceCheckResult } from "./source-check";
 
 /** The whole time one question may take, retries included (connector specification §6). */
 export const QUESTION_BUDGET_MILLISECONDS = 28_000;
@@ -44,6 +44,29 @@ export interface AssistantServices {
   documentDetailsFor?(claims: VerifiedClaims, requestId: string): ((ref: DocumentRef) => Promise<ConnectorResult<DocumentPointer>>) | undefined;
 }
 
+/** The assistant's answer, once the AI has answered (before any source is read). */
+export type AnsweredView = Extract<ReplyView, { outcome: "answered" }>;
+
+/** What the source check read about one source, for the interface's step to judge (F-029 D1). */
+export interface SourceFact {
+  kind: "record" | "document";
+  table?: string;
+  scope?: string;
+  sensitivity?: string;
+  title: string;
+  id: string;
+}
+
+/**
+ * F-029's extra step. Only the assistant interface passes one; the Ask pane passes none, and then this route behaves
+ * exactly as before. It runs after every source has passed the check as the user, and may hold the answer back.
+ */
+export interface InterfaceStep {
+  /** The client id of the other assistant that asked, from the verified token. It is written on every entry of this question. */
+  askingAssistant: string;
+  classifyAnswered(view: AnsweredView, facts: SourceFact[]): "send" | "ask_in_hub";
+}
+
 /** What the server hands the route. */
 export interface AskRouteDependencies {
   assistant: AssistantServices;
@@ -54,6 +77,8 @@ export interface AskRouteDependencies {
   securityEvents: SecurityEventOutbox;
   /** Where the `ai_setting_missing` diagnostic line goes; standard output when not given. */
   writeDiagnostic?: (line: string) => void;
+  /** F-029: given only by the assistant interface's route. */
+  interfaceStep?: InterfaceStep;
 }
 
 export interface AskCall {
@@ -62,8 +87,14 @@ export interface AskCall {
   body: unknown;
 }
 
+/** What the interface's step turns an answer into. Only the interface's own reply mapping reads it; the Ask pane never gets it. */
+export interface AskInHubAnswer {
+  outcome: "ask_in_hub";
+  requestId: string;
+}
+
 export type AskOutcome =
-  | { kind: "answer"; body: AssistantAnswer }
+  | { kind: "answer"; body: AssistantAnswer | AskInHubAnswer }
   | { kind: "problem"; problem: ProblemKind; field?: string; retryAfterSeconds?: number };
 
 /** The question, trimmed, when the body is exactly `{question}` within its limits; else undefined. */
@@ -106,7 +137,7 @@ async function checkSourcesAsUser(dependencies: AskRouteDependencies, call: AskC
  * Whether AI is on for this question, read as the user (ai-switch.ts). A missing or invalid switch is off, and the
  * payload-free diagnostic `ai_setting_missing` is written (data-model §4); a store that cannot be read is unavailable.
  */
-async function readAiSwitchAsUser(dependencies: AskRouteDependencies, call: AskCall): Promise<"on" | "off" | "unavailable"> {
+export async function readAiSwitchAsUser(dependencies: AskRouteDependencies, call: AskCall): Promise<"on" | "off" | "unavailable"> {
   const token = dependencies.access.storeTokenFor(call.claims);
   if (token === undefined) return "unavailable";
   const read = await readAiSwitch(dependencies.access.gateway.forUser({ reference: call.claims.oid, token }, call.requestId));
@@ -115,13 +146,28 @@ async function readAiSwitchAsUser(dependencies: AskRouteDependencies, call: AskC
   return read.enabled ? "on" : "off";
 }
 
+/** What the source check read about each source, in the words of `SourceFact`. */
+function factsOf(sources: readonly CheckedSource[]): SourceFact[] {
+  return sources.map(({ shown, logged }) => ({
+    kind: shown.kind,
+    ...(shown.kind === "record" ? { table: shown.table } : {}),
+    scope: logged.scope,
+    sensitivity: logged.sensitivity,
+    title: shown.title,
+    id: logged.id,
+  }));
+}
+
 /** Answers one question; every path that passed the server's checks writes exactly one AI query entry. */
 export async function askAssistant(dependencies: AskRouteDependencies, call: AskCall): Promise<AskOutcome> {
   /** Writes the entry, then gives the reply; a hub log that cannot be written is 503 with nothing shown. */
   const finish = async (aiOutcome: AiOutcome, sources: readonly LoggedSource[], reply: AskOutcome): Promise<AskOutcome> => {
     const logged = await writeAiQueryEntry(
       { accessLog: dependencies.access.accessLog, securityEvents: dependencies.securityEvents },
-      { user: call.claims.oid, requestId: call.requestId, aiOutcome, sources },
+      {
+        user: call.claims.oid, requestId: call.requestId, aiOutcome, sources,
+        ...(dependencies.interfaceStep ? { askingAssistant: dependencies.interfaceStep.askingAssistant } : {}),
+      },
     );
     return logged ? reply : { kind: "problem", problem: "unavailable" };
   };
@@ -158,7 +204,12 @@ export async function askAssistant(dependencies: AskRouteDependencies, call: Ask
   // `denied` is logged with `permissionTest=failed`, so SYS-011 raises the alert (ai-query-entry.ts).
   if (checked.kind === "denied") return finish("denied", [], plain("answer_withheld"));
   if (checked.kind === "unapproved") return finish("withheld_unapproved_source", [], plain("answer_withheld"));
-  return finish("answered", checked.sources.map((source) => source.logged), {
+  const logged = checked.sources.map((source) => source.logged);
+  // F-029: the interface may hold a fully checked answer back. The Ask pane has no step, so this never runs for it.
+  if (dependencies.interfaceStep?.classifyAnswered(view, factsOf(checked.sources)) === "ask_in_hub") {
+    return finish("ask_in_hub", logged, { kind: "answer", body: { outcome: "ask_in_hub", requestId: call.requestId } });
+  }
+  return finish("answered", logged, {
     kind: "answer",
     body: { outcome: "answered", requestId: call.requestId, aiGenerated: true, answerText: view.answerText, sources: checked.sources.map((source) => source.shown) },
   });

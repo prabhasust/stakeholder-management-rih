@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.4.0",
+  "schemaVersion": "1.5.0",
   "profileId": "fixture-simulated-local",
   "mode": "simulated",
   "environment": "developer",
@@ -8,6 +8,7 @@
     "trustedIssuer": "https://127.0.0.1:3101/runs/default/evo-sim/v2.0",
     "metadataUrl": "https://127.0.0.1:3101/runs/default/evo-sim/v2.0/.well-known/openid-configuration",
     "webClientId": "00000000-0000-4000-8000-0000000000a1",
+    "hubClientIds": ["00000000-0000-4000-8000-0000000000a1"],
     "backendAudience": "api://00000000-0000-4000-8000-0000000000b1",
     "backendScope": "api://00000000-0000-4000-8000-0000000000b1/access_as_user",
     "hubGroupIds": [
@@ -95,6 +96,12 @@
     "retryLimit": 3
   },
   "jobControl": { "baseUrl": "http://127.0.0.1:3410" },
+  "assistantInterface": {
+    "approvedAssistants": [
+      { "clientId": "00000000-0000-4000-8000-0000000000c1", "name": "assistant-client-mock-a" },
+      { "clientId": "00000000-0000-4000-8000-0000000000c2", "name": "assistant-client-mock-b" }
+    ]
+  },
   "simulatedDataMarker": true,
   "trustStrip": {
     "whoCanSee": [

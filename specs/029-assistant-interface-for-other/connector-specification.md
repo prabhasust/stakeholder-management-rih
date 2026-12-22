@@ -46,7 +46,7 @@ Nothing else is offered (FR-009). Update by chat (FS-R2-20) is not built, and no
 
 - Rate: the BFF's per-client limit gives 429 (DEC-F019-13). CON-11 has its own per-user limit (F-019). No new limit (spec A-04).
 - Size: question up to 2,000 characters; answer up to 20,000; sources up to 50 (F-019 DEC-F019-06).
-- Time: F-019's 28,000 ms budget. The name-check read is a records-gateway read, before the budget starts.
+- Time: F-019's 28,000 ms budget. The name-check read is a records-gateway read, before the budget starts. It is stopped at 50 pages or 5,000 ms and then fails closed, so a reply slower than 30 s can happen only when that read runs near its limit. **Built note:** a `slow` assistant (10,000 ms for each of its two calls) gives 504 `timeout` at CON-11's default attempt limit of 20,000 ms; the T-FLT-01 test sets the limit to 25,000 ms. A person rules on this (implementation-notes, open items).
 - No cache of any reply, and of the name list only within the request (IA-12).
 - Duplicates: the same request twice gives two replies from the same path and changes nothing.
 
@@ -56,7 +56,7 @@ Nothing else is offered (FR-009). Update by chat (FS-R2-20) is not built, and no
 |---|---|
 | Token problems, no client, unknown user, no role, guest | 401 or 403 (problem), refusal entry |
 | Hub client on the interface; unapproved assistant | 403, refusal entry |
-| Assistant token on any other route | 403, refusal entry (FR-023) |
+| Assistant token on any other route | 403, refusal entry (FR-023). **Built difference:** on an elevation route it is 401 `unauthenticated` (the elevation router answers an assistant or unlisted client as an unknown caller; F-008's status is not changed), with the one refusal entry |
 | Unlisted method or path | 404, fixed `not_found` problem, refusal entry |
 | Body not exactly `{question}`, or wrong length | 400, refusal entry, no echo |
 | AI off | 200 `ai_switched_off` |
@@ -83,7 +83,7 @@ One setting per environment, `CON18_MODE` (`data-model.md` §8), using the same 
 - Modes: T-MODE-01 to T-MODE-03.
 - Refusals: T-AUTH-01 to T-AUTH-08 (T-AUTH-08: the two health routes take no token and return no data), T-FLT-03.
 
-Full list: `test-strategy.md`. A person runs the contract tests in sandbox (T-HAND-05).
+Full list: `test-strategy.md`. A person runs the contract tests in sandbox (T-HAND-05). The six hand-off tests are in `sandbox-handoff.md`.
 
 ## 10. What the simulation cannot prove
 
@@ -94,7 +94,7 @@ Full list: `test-strategy.md`. A person runs the contract tests in sandbox (T-HA
 - The name, icon and tone in Copilot (FS §9.8).
 - Real timing.
 
-Each item is in the sandbox hand-off (T-HAND-01 to T-HAND-05). Evidence comes only from the sandbox (NFR-INT-11).
+Each item is in the sandbox hand-off (T-HAND-01 to T-HAND-06; T-HAND-06 is whether Copilot acts on instructions in a reply, R-29-05). Evidence comes only from the sandbox (NFR-INT-11).
 
 ## 11. Operations
 

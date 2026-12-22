@@ -54,6 +54,7 @@ import type { DynamicsMock } from "../../mocks/dynamics-365/server";
 import { PORTAL_AUDIENCE } from "../../mocks/power-pages/tokens";
 import type { PortalMock } from "../../mocks/power-pages/server";
 import type { AppClientMock } from "../../mocks/power-apps-client/server";
+import type { AssistantClientMock } from "../../mocks/assistant-client/client";
 import type { SecurityEvent } from "../../packages/security-domain/src/ports/records";
 import { createFrameworkWriteDoor } from "../stand-ins/framework-write-door";
 import { sendRequest } from "./identity-mock-harness";
@@ -155,6 +156,8 @@ export interface StartedSystem {
   };
   /** F-039: the app client mock, its run and the mock credential of that run. */
   appClient: Pick<StartedMock<AppClientMock>, "mock" | "runId" | "url" | "certificatePem"> & { credential(): string };
+  /** F-029: the assistant client mock (SYS-018). It listens on nothing; a test asks the hub's interface through it. */
+  assistantClient: AssistantClientMock;
   /** F-027: the reports mock's address, run and a viewer's token for it. */
   reports: ReportsMockControls;
   /** F-042: the warehouse, database and reporting mocks, each with its run and a person's token for its audience. */
@@ -195,6 +198,11 @@ export interface StartedSystem {
    * `retail-facing`). Mode 0600: it holds bearer tokens. Returns the file's path.
    */
   writeAssistantDoorPlan(): Promise<string>;
+  /**
+   * F-029 T026: writes the plan `npm run probe -- --assistant-interface-door <plan>` runs the assistant interface door from (mode 0600):
+   * each Retail-side user's identity-mock token, issued to the first approved assistant (assistant-client-mock-a).
+   */
+  writeAssistantInterfaceDoorPlan(): Promise<string>;
   /** F-041 T033: writes the plan `npm run probe -- --webhook-door <plan>` runs the webhook entry point from (mode 0600). */
   writeWebhookDoorPlan(): Promise<string>;
   /** Returns every mock run to its seed through mock control, with no restart (FR-007, LS-07). */
@@ -652,6 +660,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     notesWorkbooks: context.notesWorkbooks as StartedNotesWorkbooksMocks,
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
+    assistantClient: context.assistantClient as AssistantClientMock,
     reports: reportsControls(context.reportsMock as StartedReportsMock),
     wider: {
       warehouse: widerControls(context.warehouseMock as NonNullable<SystemContext["warehouseMock"]>, "warehouse", context.tls.cert, manager),
@@ -773,6 +782,16 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
       for (const user of seededUsersPerScope()["retail-facing"]) users.push({ user, token: await tokenFor(user) });
       const plan: AssistantDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
       const path = join(mkdtempSync(join(tmpdir(), "srih-assistant-door-plan-")), "assistant-door-plan.json");
+      writeFileSync(path, JSON.stringify(plan), { mode: 0o600 });
+      return path;
+    },
+
+    async writeAssistantInterfaceDoorPlan() {
+      const users: AssistantDoorPlan["users"] = [];
+      const client = context.assistantClient as AssistantClientMock;
+      for (const user of seededUsersPerScope()["retail-facing"]) users.push({ user, token: await client.tokenFor(user) });
+      const plan: AssistantDoorPlan = { backendUrl: context.addresses.backend, certificatePath: context.tls.certificatePath, users };
+      const path = join(mkdtempSync(join(tmpdir(), "srih-assistant-interface-door-plan-")), "assistant-interface-door-plan.json");
       writeFileSync(path, JSON.stringify(plan), { mode: 0o600 });
       return path;
     },

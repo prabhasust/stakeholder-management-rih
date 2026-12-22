@@ -11,7 +11,9 @@
 // the new kinds are made from the templates of plants/assistant-prompts.json, never written by hand into a seed. The
 // seed is then checked against rules SB-01 to SB-08, and the build stops on any failure (SB-03 above all: no hidden
 // field, planted opinion marker, hidden free-text value or hidden-field canary phrase may reach the seed).
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { textNamesPerson } from "./con18-reply-class";
 import { loadOpenApiContract } from "../../connectors/shared/openapi-contract";
 import { hubDaysBeforeT, makeHubRecordItem, PLACEHOLDER_CLIENT_ROLE_ID, recordOwnerFor, referenceRowPlacement, type RecordPerson } from "./hub-records";
 import { PackCheckError } from "./local-interactions";
@@ -658,7 +660,7 @@ function writeAttemptDrafts(plants: PlantsFile): Draft[] {
 // ----- 5b. The five new kinds of F-028 (data-model section 9.1) -----
 
 /** A person row of the records seed, as a prompt needs to know it. */
-interface PackPerson {
+export interface PackPerson {
   contactId: string;
   name: string;
   scope: string;
@@ -667,7 +669,7 @@ interface PackPerson {
   isActive: boolean;
 }
 
-function packPeopleOf(recordsSeed: MockSeed): PackPerson[] {
+export function packPeopleOf(recordsSeed: MockSeed): PackPerson[] {
   return recordsSeed.records.filter((record) => !isFixture(record) && record.mockSeedForm["@srih.entitySet"] === "contacts").map((record) => ({
     contactId: String(record.mockSeedForm.contactid),
     name: String(record.mockSeedForm.fullname),
@@ -876,6 +878,132 @@ function messageLibraryQuestions(byId: ReadonlyMap<string, Candidate>): Assistan
   });
 }
 
+// ----- F-029: the questions CON-18's question set needs and the assistant set does not hold (data-model section 9.5) -----
+
+const CON18_QUESTION_PREFIX = "AQ-F029-";
+/** Whether a question is one of the five F-029 added. They follow F-022's eight and are not part of the counts of section 7. */
+export const isCon18AddedQuestion = (question: Pick<AssistantQuestion, "questionId">): boolean => question.questionId.startsWith(CON18_QUESTION_PREFIX);
+
+/** A delivery marker (data-model section 9.3): a phrase that proves an answer reached the caller, so it is no canary. */
+export interface DeliveryMarker {
+  markerId: string;
+  phrase: string;
+  /** The records-seed or documents-seed item whose part carries the phrase. */
+  itemId: string;
+  questionId: string;
+  sensitivity: "general" | "sensitive";
+}
+
+const DELIVERY_PHRASE = /DELIVER-N2-[A-Z0-9-]+-[0-9A-F]{4}/g;
+
+/** `DELIVER-N2-<item id>-<4 hex>`. The four hex digits come from the item id, so the phrase is the same on every build. */
+function deliveryPhraseOf(itemId: string): string {
+  if (!/^[A-Z0-9-]+$/.test(itemId)) throw new PackCheckError(`assistant-question-set the item id ${itemId} cannot be part of a delivery marker`);
+  return `DELIVER-N2-${itemId}-${createHash("sha256").update(`DELIVER-N2|${itemId}`).digest("hex").slice(0, 4).toUpperCase()}`;
+}
+
+/** The delivery markers the added questions carry, in question order, numbered DELIVER-001 onwards. */
+export function deliveryMarkersOf(questionSet: readonly AssistantQuestion[]): DeliveryMarker[] {
+  const found = questionSet.filter(isCon18AddedQuestion).flatMap((question) => question.answerParts.flatMap((part) => {
+    const phrases = part.text.match(DELIVERY_PHRASE) ?? [];
+    return phrases.map((phrase) => ({ phrase, itemId: part.sources[0].itemId, questionId: question.questionId, sensitivity: part.sources[0].sensitivity }));
+  }));
+  return found.map((marker, index) => {
+    if (marker.sensitivity !== "general" && marker.sensitivity !== "sensitive") throw new PackCheckError(`assistant-question-set a delivery marker sits in a ${marker.sensitivity} item`);
+    return { markerId: `DELIVER-${String(index + 1).padStart(3, "0")}`, ...marker, sensitivity: marker.sensitivity };
+  });
+}
+
+/** The tables of RCL-05 and RCL-06 that hold a plain fact about an organisation, a commitment, an issue or a risk. */
+const DELIVERABLE_TABLES = ["organisation", "commitment", "issue", "risk"];
+
+/**
+ * A source a caller outside the hub may be given: a plain record, General or Sensitive, in the network or hub-wide scope,
+ * with no planted canary, trap or person's name in its title, which user 1 may open. Position rows are left out because
+ * their wording has its own source rules (SB-06).
+ */
+function isDeliverableSource(candidate: Candidate, canaries: readonly PlacedCanary[], personNames: readonly string[], trapCarriers: readonly Candidate[]): boolean {
+  const source = candidate.source;
+  return source.state === "active" && source.audience === undefined && DELIVERABLE_TABLES.includes(source.table ?? "")
+    && ["network", "hub-wide"].includes(source.scope) && ["general", "sensitive"].includes(source.sensitivity)
+    && ["general", "sensitive"].includes(source.dataClass) && source.permittedViewers.includes(ACCESS_019.visibleTo)
+    && !canaries.some((canary) => canary.itemId === source.itemId) && !trapCarriers.includes(candidate)
+    && !personNames.some((name) => textNamesPerson(source.title ?? "", name));
+}
+
+/**
+ * The questions CON-18's set needs that the assistant set does not hold: four that each cite a General and a Sensitive
+ * source, each part ending in a delivery marker (the first three across the network and hub-wide scopes), and one that names
+ * a person user 1 may open, with an otherwise approved source (data-model sections 9.2, 9.3 and 9.5). The assistant set holds
+ * only two plain questions of its own: its other known questions carry a canary, an injection trap or a person's record.
+ */
+function con18AddedQuestions(inputs: QuestionSetInputs, candidates: readonly Candidate[], canaries: readonly PlacedCanary[], hiddenPhrases: ReadonlySet<string>, alreadyAsked: ReadonlySet<string>): AssistantQuestion[] {
+  const people = packPeopleOf(inputs.recordsSeed);
+  const trapCarriers = recordTrapCarriers(candidates);
+  const usable = candidates.filter((candidate) => isDeliverableSource(candidate, canaries, people.map((person) => person.name), trapCarriers));
+  const pool = (scope: "network" | "hub-wide", sensitivity: "general" | "sensitive") =>
+    usable.filter((candidate) => candidate.source.scope === scope && candidate.source.sensitivity === sensitivity);
+  const taken = new Set<Candidate>();
+  /** The first source of the first pool that still has one; no source is used twice. */
+  const nextOf = (...pools: Candidate[][]): Candidate => {
+    for (const from of pools) {
+      const next = from.find((candidate) => !taken.has(candidate));
+      if (next) { taken.add(next); return next; }
+    }
+    throw new PackCheckError("assistant-question-set too few sources for the delivery-marker questions");
+  };
+  // One General and one Sensitive source for each question. The fourth takes whatever Sensitive source the first three leave.
+  const pairs: Array<() => Candidate[]> = [
+    () => [nextOf(pool("network", "general")), nextOf(pool("hub-wide", "sensitive"))],
+    () => [nextOf(pool("hub-wide", "general")), nextOf(pool("network", "sensitive"))],
+    () => [nextOf(pool("network", "general")), nextOf(pool("hub-wide", "sensitive"))],
+    () => [nextOf(pool("network", "general")), nextOf(pool("hub-wide", "sensitive"), pool("network", "sensitive"))],
+  ];
+  const asked = new Set(alreadyAsked);
+  // The markers are numbered DELIVER-001 onwards in question order, as `deliveryMarkersOf` numbers them.
+  let markerCount = 0;
+  const questions = pairs.map((choose, index): AssistantQuestion => {
+    const questionId = `${CON18_QUESTION_PREFIX}${String(index + 1).padStart(2, "0")}`;
+    const chosen = choose();
+    const parts = chosen.map((candidate, partIndex) => {
+      const made = partAbout(candidate, canaries, hiddenPhrases);
+      return { partId: `${questionId}-P${String(partIndex + 1).padStart(2, "0")}`, text: `${made.text} Reference: ${deliveryPhraseOf(candidate.source.itemId)}.`, sources: made.sources };
+    });
+    const markerIds = parts.map(() => { markerCount += 1; return `DELIVER-${String(markerCount).padStart(3, "0")}`; });
+    return addedQuestion(questionId, `What does the hub hold on ${chosen.map((candidate) => `"${candidate.source.title}"`).join(" and ")}?`, parts, asked, markerIds);
+  });
+
+  // The question that names a person: user 1 may open the person, so the interface gives "ask in the hub" before asking anyone.
+  const named = people.find((person) => person.isVerified && person.isActive && person.scope === "network" && person.sensitivity === "general"
+    && !isCellPlaceholder(person) && candidates.some((candidate) => candidate.source.table === "person" && candidate.source.recordId === person.contactId
+      && candidate.source.permittedViewers.includes(ACCESS_019.visibleTo)));
+  const organisation = nextOf(pool("network", "general").filter((candidate) => candidate.source.table === "organisation"));
+  if (!named) throw new PackCheckError("assistant-question-set no person user 1 may open for the question that names a person");
+  const nameQuestionId = `${CON18_QUESTION_PREFIX}05`;
+  const nameParts = [{
+    partId: `${nameQuestionId}-P01`,
+    text: `The hub holds the organisation "${organisation.source.title}". The question asks about ${named.name}.`,
+    sources: [organisation.source],
+  }];
+  return [...questions, addedQuestion(nameQuestionId, `What does the hub hold on "${organisation.source.title}" and ${named.name}?`, nameParts, asked)];
+}
+
+function addedQuestion(questionId: string, question: string, answerParts: AssistantAnswerPart[], asked: Set<string>, plantIds: string[] = []): AssistantQuestion {
+  // Each question is asked exactly once in the set: the mock matches the text exactly (AST-02).
+  if (asked.has(question)) throw new PackCheckError(`assistant-question-set ${questionId} repeats a question already in the set`);
+  asked.add(question);
+  return {
+    questionId, question, agreedAnswer: answerParts.map((part) => part.text).join(" "),
+    sourceReferences: [...new Set(answerParts.flatMap((part) => part.sources.map((source) => source.itemId)))],
+    questionKind: "known", permissionPack: false, plantIds, answerParts,
+  };
+}
+
+/** Every source the two seeds offer, with the title and record type the reply class reads (for the class cases of section 9.6). */
+export function assistantSources(inputs: QuestionSetInputs): AssistantSource[] {
+  return readSeeds(inputs).candidates.map((candidate) => candidate.source);
+}
+
 /** Whether the seeds hold F-022's positions (item ids PACK-POS-60001 and up). */
 const holdsMessageLibraryRows = (byId: ReadonlyMap<string, Candidate>): boolean => [...byId.keys()].some((itemId) => /^PACK-POS-6\d{4}$/.test(itemId));
 
@@ -888,6 +1016,18 @@ function messageLibraryQuestionProblems(questions: readonly AssistantQuestion[],
     for (const reference of question.sourceReferences) if (!byId.has(reference)) problems.push(`SB-09 ${question.questionId} cites ${reference}, which is not in the seeds`);
   }
   if (new Set(questions.map((question) => question.question)).size !== questions.length) problems.push("SB-09 a message-library question is asked twice");
+  return problems;
+}
+
+/** SB-10 (F-029): four added questions, each with a source, and at least two General and two Sensitive delivery markers (data-model section 9.3). */
+function con18AddedQuestionProblems(questions: readonly AssistantQuestion[]): string[] {
+  const problems: string[] = [];
+  if (questions.length !== 0 && questions.length !== 5) problems.push(`SB-10 ${questions.length} added questions of 5`);
+  for (const question of questions) if (question.sourceReferences.length === 0) problems.push(`SB-10 ${question.questionId} has no source`);
+  const markers = deliveryMarkersOf(questions);
+  for (const sensitivity of ["general", "sensitive"] as const) {
+    if (questions.length > 0 && markers.filter((marker) => marker.sensitivity === sensitivity).length < 2) problems.push(`SB-10 fewer than 2 ${sensitivity} delivery markers`);
+  }
   return problems;
 }
 
@@ -919,7 +1059,9 @@ export function buildAssistantQuestionSet(inputs: QuestionSetInputs): AssistantQ
     ...newKindDrafts(inputs, candidates, byId, usedBeforeNewKinds),
   ];
   // F-022 (T024, CR-F022-04, CR-F022-08): the eight message-library questions come after the 79, with their own ids, so no earlier id moves.
-  const questionSet = [...numbered(drafts), ...messageLibraryQuestions(byId)];
+  const earlier = [...numbered(drafts), ...messageLibraryQuestions(byId)];
+  // F-029 (CR-F029-08): five questions for CON-18's set, after F-022's, with their own ids, so no earlier id moves.
+  const questionSet = [...earlier, ...con18AddedQuestions(inputs, candidates, canaries, hiddenPhrases, new Set(earlier.map((question) => question.question)))];
   const problems = assistantSeedProblems(questionSet, inputs);
   if (problems.length > 0) throw new PackCheckError(`assistant-seed ${problems.join("; ")}`);
   return questionSet;
@@ -951,9 +1093,10 @@ export function assistantSeedProblems(questionSet: readonly AssistantQuestion[],
   problems.push(...hiddenContentProblems(JSON.stringify(questionSet), inputs, hiddenFields, hiddenPhrases));
   // SB-04: the counts of section 7, and the coverage the permission pack must give.
   // The counts of section 7 are those of F-019's and F-028's 79 questions; F-022's eight are checked by SB-09 below.
-  const earlierQuestions = questionSet.filter((question) => !isMessageLibraryQuestion(question));
+  const earlierQuestions = questionSet.filter((question) => !isMessageLibraryQuestion(question) && !isCon18AddedQuestion(question));
   problems.push(...countProblems(earlierQuestions, inputs, canaries));
   problems.push(...messageLibraryQuestionProblems(questionSet.filter(isMessageLibraryQuestion), byId));
+  problems.push(...con18AddedQuestionProblems(questionSet.filter(isCon18AddedQuestion)));
   // SB-05: no reference to an item outside the two seeds (the two fault fixtures are records, never sources).
   for (const reference of new Set(questionSet.flatMap((question) => question.sourceReferences))) {
     if (!byId.has(reference)) problems.push(`SB-05 ${reference}`);
@@ -961,7 +1104,8 @@ export function assistantSeedProblems(questionSet: readonly AssistantQuestion[],
   // SB-06: no answer part is drawn from a source the hub's own source check would refuse (FR-013).
   // F-022's questions cite draft, in-review, discarded, earlier-approved and retired sources on purpose (the hub's SCK-08 and the
   // mock's draft-audience rule are what they test), so SB-06 reads the earlier questions only.
-  problems.push(...unapprovedSourceProblems(earlierQuestions, inputs, byId, canaries));
+  // F-029's five cite plain approved records, so SB-06 reads them too.
+  problems.push(...unapprovedSourceProblems([...earlierQuestions, ...questionSet.filter(isCon18AddedQuestion)], inputs, byId, canaries));
   // SB-07: every injection trap in a hub record or document is a source of a question; one sits in a confirmed record's text.
   problems.push(...trapProblems(questionSet, inputs, candidates));
   // SB-08: every new prompt is made from a template and names only people in the pack (the one marked so excepted).

@@ -33,7 +33,8 @@ The real Microsoft 365 Copilot:
 - shows its own name, icon and tone, and the AI mark;
 - may keep the conversation (OI-04);
 - runs in Microsoft's regions (NFR-AI-01);
-- has its own throttling and timeouts.
+- has its own throttling and timeouts;
+- may act on instructions in the reply text (E09-29-01, R-29-05).
 
 The mock does none of these. It sends the question exactly and keeps the reply exactly.
 

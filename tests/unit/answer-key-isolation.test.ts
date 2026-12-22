@@ -139,6 +139,34 @@ describe("FR-023 answer-key audit completeness", () => {
     expect(scanned).toBeGreaterThan(0);
   });
 
+  // F-029 T008 (T-PACK-05, FR-020, SYN-KEY-04): the import graph. No module of the hub, a connector, a mock or a shared package
+  // imports the assistant answer key, the CON-18 expectation modules or the class cases. The mutation is a planted import.
+  it("T-PACK-05 no hub or mock module imports the assistant answer key, the CON-18 modules or the class cases", () => {
+    const importsKey = (text: string) => {
+      const specifiers = [...text.matchAll(/(?:from|import|require)\s*\(?\s*["']([^"']+)["']/g)].map((match) => match[1]);
+      return specifiers.some((specifier) => /assistant-answer-key|con18-question-set|con18-reply-class|con18-class-cases/.test(specifier));
+    };
+    // The mutation: these are the lines a hub or mock module would have to contain.
+    expect(importsKey(`import { buildAssistantAnswerKey } from "../../data/synthetic/assistant-answer-key";`)).toBe(true);
+    expect(importsKey(`const cases = await import("../../data/synthetic/con18-reply-class");`)).toBe(true);
+    expect(importsKey(`import { loadMockSeed } from "../shared/seed-loader";`)).toBe(false);
+    const sourcesOf = (folder: string): string[] => readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+      const path = `${folder}/${entry.name}`;
+      if (entry.isDirectory()) return entry.name === "node_modules" ? [] : sourcesOf(path);
+      return /\.(ts|tsx|js|mjs|cjs)$/.test(entry.name) ? [path] : [];
+    });
+    let scanned = 0;
+    for (const folder of ["apps", "services", "connectors", "mocks", "packages"]) {
+      for (const path of sourcesOf(folder)) {
+        scanned += 1;
+        const text = readFileSync(path, "utf8");
+        expect(importsKey(text), `${path} imports the answer key or a CON-18 expectation module`).toBe(false);
+        expect(text, `${path} names the class cases`).not.toContain("con18-class-cases");
+      }
+    }
+    expect(scanned).toBeGreaterThan(0);
+  });
+
   it("FR-023 requires every writing audit record to complete source and approval trace", () => {
     const audit = JSON.parse(readFileSync("data/synthetic/answer-key/writing-audit.json", "utf8")) as Array<Record<string, unknown>>;
     const pack = JSON.parse(readFileSync("data/synthetic/generated/pack.json", "utf8")) as { items: Array<{ itemId: string }> };

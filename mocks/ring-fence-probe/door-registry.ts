@@ -552,6 +552,8 @@ export async function probeProposalDoor(input: {
 
 /** The F-043 door the ask route stands behind. */
 export const ASSISTANT_DOOR_ID: DoorId = "assistant";
+/** F-029 (CR-F029-06): the door other assistants ask through. Asked as the assistant door is, by the same questions. */
+export const ASSISTANT_INTERFACE_DOOR_ID: DoorId = "assistant-interface";
 
 /** One question about Network items only, with the ids and titles that would show one of its sources came back. */
 export interface AssistantDoorQuestion {
@@ -576,8 +578,11 @@ export interface AssistantDoorReport {
 /** Asks the started backend one question as the user. */
 export type AssistantDoorSender = (token: string, question: string) => Promise<DoorReply>;
 
-/** The outcomes that give a user nothing: an empty answer, an answer the hub withheld, or a question it declined (F-028). */
-const NOTHING_GIVEN = new Set(["no_sources_found", "answer_withheld", "declined"]);
+/**
+ * The outcomes that give a user nothing: an empty answer, an answer the hub withheld, a question it declined (F-028), or the
+ * interface's fixed "ask in the hub" reply (F-029), which holds no record content.
+ */
+const NOTHING_GIVEN = new Set(["no_sources_found", "answer_withheld", "declined", "ask_in_hub"]);
 
 /**
  * Whether the ask route's reply gave the user anything of the question. Any answer is a leak, since every source of the
@@ -599,6 +604,8 @@ export async function probeAssistantDoor(input: {
   users: readonly string[];
   tokenFor: (user: string) => Promise<string>;
   questions: readonly AssistantDoorQuestion[];
+  /** The door the report names: the Ask pane's route by default, or the assistant interface (F-029). */
+  door?: DoorId;
 }): Promise<AssistantDoorReport> {
   const attempts: AssistantDoorAttempt[] = [];
   for (const personaId of input.users) {
@@ -609,7 +616,7 @@ export async function probeAssistantDoor(input: {
   }
   // No question asked, or any attempt not refused, is not a pass: the door fails closed.
   const passed = attempts.length > 0 && attempts.every((attempt) => attempt.result === "refused");
-  return { door: ASSISTANT_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
+  return { door: input.door ?? ASSISTANT_DOOR_ID, attempts, result: passed ? "pass" : "fail" };
 }
 
 // ----- the reports door (F-027 T038, CR-F027-07) --------------------------------------------------------------------------

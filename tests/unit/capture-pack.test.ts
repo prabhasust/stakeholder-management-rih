@@ -10,7 +10,7 @@ import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { RecordStore } from "../../mocks/record-store/store";
 import { compileJsonSchema, loadJsonSchema } from "../helpers/contract-validator";
-import { PACK_VERSION } from "../helpers/pack-version";
+import { BASE_PACK_VERSION, nextMinorVersion, PACK_VERSION } from "../helpers/pack-version";
 import { CASE_CHECKS } from "../support/capture-pack-cases";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
 import { withoutF022Changes } from "../support/f022-earlier-rows";
@@ -199,8 +199,8 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     // F-033 merged after F-020 and took 2.24.0; F-035 merged after F-033 and took 2.27.0; F-034 merged after F-035 and took
     // 2.29.0, so F-015, merged next, takes 2.30.0, and F-022 takes 2.31.0 (pack-version.ts).
     // F-031 then took the next minor, 2.32.0; F-042, merged after F-031, took 2.33.0; and F-039, merged after F-042, renumbered to
-    // 2.34.0 at merge-step.
-    expect(PACK_VERSION).toBe("2.34.0");
+    // 2.34.0 at merge-step. F-029 (DEC-F029-01) then took the next free minor of that base; the version is worked out, not written here.
+    expect(PACK_VERSION).toBe(nextMinorVersion(BASE_PACK_VERSION));
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
     }

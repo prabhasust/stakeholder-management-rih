@@ -57,6 +57,14 @@ python3 governance/scripts/check_residency.py
 python3 governance/scripts/check_graph_scopes.py   # unchanged: no new scope
 ```
 
+## 5a. What was run in this build (T035, 2026-12-22)
+
+- `npm run generate`, `npm run validate`, `npm run reconcile` (step 1): run; pack 2.35.0; 70 reconciliation rows pass.
+- Steps 2 and 3 (`npm run start:local`, `npm run assistant-client -- --run quickstart`) and `npm run probe -- --assistant-interface-door <plan>`: **not run (GEN-038 review record missing)**. The new pack makes the started system stop with `The seed GEN-038 has no review record yet`; a person writes `governance/approvals/004-sign-in-with-entra/directory-review-GEN-038.yaml`, then these run. `npx tsx mocks/assistant-client/run.ts --describe` was run and prints the description.
+- Step 4 (refusals) is covered in process by `tests/integration/assistant-interface/access.test.ts`, `bad-request.test.ts` and `tests/security/assistant-interface/client-class.test.ts`. An assistant token on an **elevation** route is 401, not 403 (see `connector-specification.md` §7).
+- Step 5 runs: `npm test` (see `implementation-notes.md` for the result), `npm run lint`, `npm run type-check`, `npm run build`, both Python checks. The F-029 suite alone: `npx vitest run tests/unit/assistant-interface tests/contract/assistant-interface tests/integration/assistant-interface tests/security/assistant-interface`. The offline run: `npx vitest run tests/security/assistant-interface/offline.test.ts`.
+- Step 6 (`CON18_MODE=sandbox npm run start:local`): the refusal itself is tested in process by `tests/unit/assistant-interface/settings.test.ts`; the started-system exit code is `not run`.
+
 ## 6. Modes
 
 ```bash

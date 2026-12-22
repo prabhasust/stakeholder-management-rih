@@ -47,7 +47,7 @@ export interface ShellSettings {
 /** Shape of `contracts/environment-profile.schema.json`; field meanings are in data-model.md. */
 export interface EnvironmentProfile {
   // 1.1.0 adds F-010's shell settings; 1.2.0 adds F-006's repair group on top of them; 1.3.0 adds F-009's pick-up.
-  schemaVersion: "1.1.0" | "1.2.0" | "1.3.0" | "1.4.0";
+  schemaVersion: "1.1.0" | "1.2.0" | "1.3.0" | "1.4.0" | "1.5.0";
   profileId: string;
   mode: ConnectorMode;
   environment: ConnectorEnvironment;
@@ -60,6 +60,8 @@ export interface EnvironmentProfile {
     backendScope: string;
     hubGroupIds: string[];
     hubGroupRoles: HubGroupRolesEntry[];
+    /** 1.5.0 (F-029): the client applications that are the hub's own. Required from 1.5.0; always holds `webClientId`. */
+    hubClientIds?: string[];
     clockSkewSeconds: number;
     keyFetchTimeLimitSeconds: number;
     keyRefetchCooldownSeconds: number;
@@ -91,11 +93,15 @@ export interface EnvironmentProfile {
   jobControl?: JobControlSettings;
   /** 1.4.0 (F-050): backend only, never copied to the browser. One phrase per (ring fence, sensitivity) pair. */
   trustStrip?: { whoCanSee: Array<{ ringFence: string; sensitivity: string; phrase: ContentValue }> };
+  /** 1.5.0 (F-029): absent means no approved assistants. */
+  assistantInterface?: { approvedAssistants: Array<{ clientId: string; name: string }> };
 }
 
 /** What the loader needs from outside the profile file (F-009: F-008's support group, from the security settings). */
 export interface ProfileLoadOptions {
   supportGroupId?: string;
+  /** F-039's Power App client ids. They come from the environment, not the profile, so the start passes them in (F-029 D4). */
+  powerAppClientIds?: readonly string[];
 }
 
 /** A refusal at start-up. The message names the setting and never holds a settings value. */
@@ -171,6 +177,24 @@ function checkHubGroupRolesCoverage(profile: EnvironmentProfile): void {
   }
 }
 
+/**
+ * F-029: the hub's own clients must include the web client, and no approved assistant may be a hub client, a Power App
+ * client or listed twice (a client in two roles would be treated as the more trusted one). The messages name the
+ * setting only, never a client id.
+ */
+function checkClientLists(profile: EnvironmentProfile, options: ProfileLoadOptions): void {
+  const { hubClientIds, webClientId } = profile.identity;
+  if (hubClientIds !== undefined && !hubClientIds.includes(webClientId)) {
+    throw new ProfileError("The setting identity.hubClientIds must include identity.webClientId.");
+  }
+  const approvedIds = (profile.assistantInterface?.approvedAssistants ?? []).map((assistant) => assistant.clientId);
+  const twice = new Set(approvedIds).size !== approvedIds.length;
+  const isAlsoOtherClient = approvedIds.some((id) => (hubClientIds ?? []).includes(id) || (options.powerAppClientIds ?? []).includes(id));
+  if (twice || isAlsoOtherClient) {
+    throw new ProfileError("The setting assistantInterface.approvedAssistants must list each client once, and no client that is a hub client or a Power App client.");
+  }
+}
+
 /** The shell navigation rows must be the 19 catalogue items, once each, in catalogue order. */
 function checkNavigationRows(profile: EnvironmentProfile): void {
   const keys = profile.shell.navigation.map((row) => row.itemKey);
@@ -239,6 +263,7 @@ export function parseEnvironmentProfile(value: unknown, options: ProfileLoadOpti
   }
   checkHubGroupRolesCoverage(profile);
   checkNavigationRows(profile);
+  checkClientLists(profile, options);
   // A repair group the hub does not know would open repair mode to people outside the hub's own groups (F-006 AM-16).
   const { repairAdministratorGroupId, hubGroupIds } = profile.identity;
   if (repairAdministratorGroupId !== undefined && !hubGroupIds.includes(repairAdministratorGroupId)) {

@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-031" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-029" | "F-031" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -55,6 +55,9 @@ export const RING_FENCING_SURFACES: readonly RingFencingSurface[] = [
   // F-028 (FR-012 to FR-014; CR-F028-05): the pane shows what the route returned and decides nothing itself.
   { id: "ask-pane", builtBy: "F-028", checkedBy: "tests/e2e/ask-pane-ring-fence.spec.ts",
     roleRule: "The pane shows only what the ask route returned for the signed-in user; the route decides who sees what, so the pane has no filter of its own, and every source link opens a record page that applies the user's access again" },
+  // F-029 (FR-008; CR-F029-06): the door other assistants ask through. It asks F-019's checked path as the signed-in user.
+  { id: "assistant-interface", builtBy: "F-029", checkedBy: "tests/security/assistant-interface-fence.test.ts",
+    roleRule: "An approved assistant asks as the signed-in user; the answer is what F-019's checked path gives that user, sent only when its data class is general or sensitive; a Retail-side user is given nothing of a Network question, and an assistant never reads a record as itself" },
   // F-040 (FR-009, FR-021): the record rule on what may be put there is proved by tests/security/con-22-refusals.test.ts.
   { id: "messaging", builtBy: "F-040", checkedBy: "tests/security/con-22-mock-tokens.test.ts",
     roleRule: "No person reaches it: only CON-22's service identity does, and only hub-wide General or Sensitive records may be put on it" },

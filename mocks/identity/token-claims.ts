@@ -16,6 +16,17 @@ export interface UserTokenOptions {
   guestAccount?: boolean;
   /** F-039 (ADR-F039-03): the client the token is issued to. `power-app` needs the mock's `powerAppClientId`. Default `web-app`. */
   clientApp?: "web-app" | "power-app";
+  /** F-029 (CR-F029-05): issue the token to this client; the caller has checked it is one the mock knows. */
+  clientId?: string;
+  /** F-029 (CR-F029-05): issue a token with no `azp`, so a test can show a caller with no client is refused. */
+  omitClient?: boolean;
+}
+
+/** The client a user token is issued to: the one asked for, else F-039's Power App client, else the web client. */
+function clientOf(context: RequestContext, options: UserTokenOptions): string | undefined {
+  if (options.omitClient) return undefined;
+  if (options.clientId !== undefined) return options.clientId;
+  return options.clientApp === "power-app" ? context.settings.powerAppClientId : context.settings.webClientId;
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -53,7 +64,7 @@ export function signUserAccessToken(
     name: user.displayName,
     preferred_username: user.userPrincipalName,
     acct: options.guestAccount ? 1 : 0,
-    azp: options.clientApp === "power-app" ? context.settings.powerAppClientId : context.settings.webClientId,
+    azp: clientOf(context, options),
     ver: "2.0",
     simulated: true,
     ...times,

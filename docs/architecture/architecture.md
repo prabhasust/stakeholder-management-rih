@@ -8432,7 +8432,7 @@ It also restores the previous pack version and seeds (`npm run generate` to conf
 
 ## 35. F-029 Assistant interface for other assistants (proposal, plan stage)
 
-**Source:** `specs/029-assistant-interface-for-other/` (spec approved at G2 `0e69d7cda069`; plan, data model, contract `assistant-interface.openapi.yaml` 1.0.0, ADR-F029-01 to ADR-F029-04, CR-F029-01 to CR-F029-08). **Status:** Proposal for G3. Identifiers (IFC, RCL, NCK, ACM, outcomes) are those of the F-029 data model.
+**Source:** `specs/029-assistant-interface-for-other/` (spec approved at G2 `0e69d7cda069`; plan, data model, contract `assistant-interface.openapi.yaml` 1.0.0, ADR-F029-01 to ADR-F029-04, CR-F029-01 to CR-F029-08). **Status:** Proposal for G3; checked against the built code at implement (T035, 2026-12-22): the differences are in S2, S3, S4 and S5 below. Identifiers (IFC, RCL, NCK, ACM, outcomes) are those of the F-029 data model.
 
 ### 35.1 Context (delta to 12.1 and 14.1)
 
@@ -8529,6 +8529,7 @@ BFF --> Client mock: 200 {outcome: ask_in_hub, requestId, message: IMSG-ASK-IN-H
 
 Failure paths:
 Any class, scope, sensitivity or table missing or unknown -> RCL-09 restricted -> ask_in_hub (fail closed)
+A source in table `document` is classed by its own sensitivity, as organisation and commitment are (RCL-06; `document` added in the build)
 Name list could not be read for the reply check, or not finished within 50 pages / 5,000 ms -> restricted -> ask_in_hub
 Same question from the Ask pane -> answered as before (no interfaceStep)
 ```
@@ -8540,8 +8541,12 @@ No bearer / expired / wrong audience / no access_as_user          -> 401 not_sig
 Token with no azp (any /api or elevation route, the interface included) -> 401 not_signed_in (token_client_missing)
 Token U@c8 (copilot-stand-in, not approved) on the interface      -> 403 not_allowed (assistant_not_approved)
 Token U@c1 on POST /api/v1/assistant/questions, a register write,
-  records, access, an elevation route or /api/me                  -> 403 not_allowed (assistant_client_elsewhere); logged;
+  records, access or /api/me                                      -> 403 not_allowed (assistant_client_elsewhere); logged;
                                                                      nothing read, asked, created or changed
+Token U@c1 on an elevation route                                  -> 401 unauthenticated, one refusal entry with the reason
+                                                                     (the elevation router answers an assistant or unlisted client
+                                                                     as it answers an unknown caller; built so, T015 note, F-008's
+                                                                     status not changed)
 Web-client or Power App token on the interface                    -> 403 not_allowed (hub_client_on_interface)
 GET /health/live, GET /health/ready (no token, no client check)    -> answered as today; no record or assistant data (T-AUTH-08)
 DELETE /api/v1/assistant-interface/questions, or any other path   -> 404, fixed not_found problem (operation_not_offered); logged
@@ -8561,7 +8566,9 @@ question names an invented person I                                => no match -
                                                                      requestId; entries identical in outcome and records used
 
 Failure paths:
-List read fails (records store down)                              -> 503 unavailable; nothing sent; no partial answer
+List read fails (records store down, or no store token)           -> 503 unavailable; one AI query entry (aiOutcome unavailable);
+                                                                     nothing sent; no partial answer
+F-006 refuses the list (the role has no person right)             -> an empty list, not "unavailable" (built so; NCK-01 note)
 List read not finished within 50 pages or 5,000 ms (NCK-06)       -> 503 unavailable; nothing sent; no match on a partial list
 AI switched off                                                   -> ai_switched_off before any name check
 ```
@@ -8574,7 +8581,7 @@ CON18_MODE=sandbox with every condition recorded (test-only records) => sandbox 
 
 Failure paths:
 CON18_MODE=sandbox and any of NFR-INT-02, NFR-AI-11, NFR-AI-12, E09, location Australia, spend cap, keeping decision missing
-  -> refused, naming each missing condition; BFF start exits 1
+  -> refused, naming each missing condition; BFF start throws (the exit code 1 is not run: it needs the started system, GEN-038)
 CON18_MODE=live and CON18_ENVIRONMENT_KIND=simulation                 -> refused even with every condition
 CON18_MODE=live, client environment, no CON18_CERTIFICATION          -> refused
 CON18_PROCESSING_LOCATION recorded outside Australia (any mode)      -> refused; no interface call can be answered
