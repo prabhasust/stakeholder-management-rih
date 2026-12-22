@@ -249,7 +249,8 @@ export function createCommitmentAnswerKey(inputs: CommitmentAnswerKeyInputs): Co
       if (rules.offsetsDays.includes(k) && k <= 0) kind = k === 0 ? "due-today" : k === -1 ? "due-tomorrow" : "due-in-days";
       else if (k > 0 && rules.overdueEveryDays !== null && k % rules.overdueEveryDays === 0) kind = "overdue";
       if (kind === null) continue;
-      const wanted = [one.ownerId, ...(kind === "overdue" ? one.informedIds : [])];
+      // F-032 CR-F032-03 (FS-COM-02, A-03): once overdue, a consulted user is treated as informed. An owner who is also consulted is counted once.
+      const wanted = [one.ownerId, ...(kind === "overdue" ? [...one.informedIds, ...one.consultedIds] : [])];
       const recipients = [...new Set(wanted)].filter((userId) => sees(userId, one));
       if (recipients.length === 0) continue;
       const general = one.sensitivity === "general";

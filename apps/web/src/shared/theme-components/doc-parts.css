@@ -1,0 +1,26 @@
+/*
+ * The look of the document parts F-030 adds for later features: the section list, a numbered citation and an AI row. Tokens only (NFR-UX-07).
+ * The AI row is set apart by its icon, its word and a tinted background; colour is never the only signal (NFR-UX-04).
+ */
+.doc-section-nav ol { margin: 0; padding: 0; list-style: none; }
+.doc-section-nav li { padding: var(--space-1) 0; }
+.doc-section-nav-title { margin: 0 0 var(--space-1); font-size: var(--component-type-heading-size); }
+.doc-section-count { color: var(--component-text-muted); }
+
+.citation-number {
+  min-height: var(--density-control);
+  padding: 0 var(--space-1);
+  color: var(--component-link-text);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.citation-number[aria-pressed="true"] { font-weight: var(--component-type-label-weight); }
+.citation-source { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: baseline; padding: var(--space-1) 0; }
+.citation-source-kind, .citation-no-page { color: var(--component-text-muted); }
+
+.ai-draft-row { margin: var(--space-1) 0; padding: var(--space-1) var(--space-2); background: var(--color-surface); border-radius: var(--radius-small); list-style: none; }
+.ai-draft-text { margin: 0; }
+.ai-draft-word { font-weight: var(--component-type-label-weight); }
+.ai-draft-actions { display: flex; gap: var(--space-1); flex-wrap: wrap; margin-top: var(--space-1); }

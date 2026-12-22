@@ -1053,6 +1053,7 @@ components:
       required: [returned]
       properties:
         returned: {type: boolean, const: true, x-data-class: general}
+        notNotifiedCount: {$ref: '#/components/schemas/NotNotifiedCount'}
     PositionView:
       type: object
       additionalProperties: false
@@ -1081,6 +1082,15 @@ components:
           maxItems: 13
           description: Guides which buttons show; every door decides again (FR-012). The blind discard is never listed; it is offered only by a blocked reply (discardPossible).
           items: {type: string, enum: [new-version, edit-draft, submit, approve, return, return-to-draft, discard, name-approver, change-owner, change-review-date, link, retire, reclassify], x-data-class: general}
+        notNotifiedCount: {$ref: '#/components/schemas/NotNotifiedCount'}
+    NotNotifiedCount:
+      type: integer
+      minimum: 0
+      maximum: 50
+      x-data-class: general
+      description: >
+        F-032 (CR-F032-04). Only submit, approve and return carry it: how many people the event names who got no notification
+        because they are not hub users or may not open the position. Never who. Absent on every other reply.
     PositionCreate:
       type: object
       additionalProperties: false

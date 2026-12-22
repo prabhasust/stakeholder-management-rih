@@ -87,6 +87,13 @@ describe("t_seed_07 nothing else changes", () => {
   // chore/sdd-factory-setup -> sdd/F-039 renumbered the review records (GEN-037, GEN-009-R27), which changed
   // sys-001.json and sys-001-changes.json; the base's own later edits also changed sys-006, -008, -016, -025, -026
   // and the V-UNVERIFIED-AT-T volume (3 -> 17). F-039 does not own these files; their content equals the base's.
+  // F-030 (pack 2.35.0), merged after F-039, re-recorded this fixture once after its last regeneration: F-030 changes sys-006,
+  // -008, -009, -016, -021 and -026 (its briefing rows), the V-UNVERIFIED-AT-T volume (17 -> 19), and the review ids in sys-001 and
+  // sys-001-changes (GEN-038, GEN-009-R28). F-039's own seeds are not in this fixture and are unchanged.
+  // F-032 (pack 2.36.0), merged after F-039, re-recorded this fixture once after the merge: only the review ids in sys-001 and
+  // sys-001-changes moved (GEN-038, GEN-009-R28). No other seed or volume moved.
+  // F-032, merged with the base after F-030 (F-032 renumbered to pack 2.36.0): the driver wrote the seed records GEN-039 and
+  // GEN-009-R29, so sys-001 and sys-001-changes were re-recorded (their generation and review ids only); no other file or volume moved.
   const before = JSON.parse(readFileSync(F039_SEEDS_BEFORE_FIXTURE, "utf8")) as SeedState;
 
   // F-045 merged after F-039 and changed these six seeds (policy watch settings, review records and feeds). F-039 does not own

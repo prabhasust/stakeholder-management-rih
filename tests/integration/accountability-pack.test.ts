@@ -12,6 +12,7 @@ import { layoutAccountability, type LaidCase } from "../../data/synthetic/accoun
 import { createAccountabilityItems } from "../../data/synthetic/accountability-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { PACK_VERSION } from "../helpers/pack-version";
+import { isBriefingItem } from "../support/briefing-pack";
 import { withoutF022Changes } from "../support/f022-earlier-rows";
 import { withoutF033Changes } from "../support/f033-earlier-rows";
 import { isF022AddedRow } from "../support/f022-added-rows";
@@ -163,7 +164,7 @@ describe("TS-16 the earlier items are as they were (FR-018 item 8; SIM-DAT-08)",
     // administration items (PACK-ADM-nnnn, FR-033) and changes no earlier row; its rows are left out by id as well.
     // F-045 (T035) adds one person, four issues and four links (PACK-PER-80001, PACK-ISS-80001 to 80004, PACK-LNK-80001 to 80004).
     const added = recordsSeed().records
-      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isActivityRow(record) && !isF034Row(record.itemId) && !isF022AddedRow(record.itemId) && !isF031Item(record.itemId) && !isF042Row(record.itemId) && !isF045AddedRow(record.itemId))
+      .filter((record) => !before.some((record_) => record_.itemId === record.itemId) && !isF024Row(record.itemId) && !isF020Row(record.itemId) && !isActivityRow(record) && !isF034Row(record.itemId) && !isF022AddedRow(record.itemId) && !isBriefingItem(record.itemId) && !isF031Item(record.itemId) && !isF042Row(record.itemId) && !isF045AddedRow(record.itemId))
       .map((record) => record.itemId);
     expect(new Set(added)).toEqual(newIds);
   });

@@ -57,7 +57,7 @@ function resolved(schema: Json, definitions: Record<string, Json>): Json {
  * Keeps, at every level, only the properties the schema declares. A property the schema does not declare is dropped
  * with everything inside it and counted once. A value of the wrong shape is left as it is: step 3 refuses it.
  */
-function project(value: unknown, schema: Json, definitions: Record<string, Json>, counter: { dropped: number }): unknown {
+export function project(value: unknown, schema: Json, definitions: Record<string, Json>, counter: { dropped: number }): unknown {
   const node = resolved(schema, definitions);
   if (isObject(node.properties) && isObject(value)) {
     const declared = node.properties as Record<string, Json>;

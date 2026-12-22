@@ -101,8 +101,50 @@ export type CaptureProposalReply =
   | { kind: "proposal"; value: CaptureProposalValue; droppedActivityCount: number; droppedPartCount: number }
   | { kind: "no_proposal"; droppedActivityCount: number };
 
+// ----- F-030 (CR-F030-01, port 1.4.0): proposing the lines of a briefing pack -----
+
+/** The time frames of a briefing pack (F-030 data-model §1). */
+export type BriefingTimeFrame = "last-6-weeks" | "last-3-months" | "last-6-months" | "last-12-months" | "last-24-months";
+
+/** A record the hub may offer to the assistant as a source: its table and id, never its content. */
+export interface BriefingSourceReference {
+  table: string;
+  id: string;
+}
+
+/**
+ * Ids only (ADR-F030-02): no name, title or text of any record is a field here. The connector adds `instructionsVersion`
+ * itself, from the instruction file, so a caller cannot send another (NFR-AI-10).
+ */
+export interface BriefingLinesRequest {
+  /** UUID v4; sent as x-ms-client-request-id (FR-026). */
+  requestIdentifier: string;
+  subjectKind: "person" | "organisation" | "issue" | "meeting";
+  /** A hub record id; for a meeting, the uuid v5 of the event id, so no calendar id leaves the hub. */
+  subjectId: string;
+  /** 1 to 50 person ids; only for a meeting. One call per pack, also for a meeting (DEC-F030-18). */
+  inviteeIds?: string[];
+  timeFrame: BriefingTimeFrame;
+  /** 0 to 20; empty means all roles. */
+  roleIds: string[];
+  /** 1 to 400 records the user may open. An empty list means no call is made. */
+  candidateSources: BriefingSourceReference[];
+}
+
+/** One line the assistant proposes. The BFF, not the connector, checks every citation (data-model §7). */
+export interface BriefingLine {
+  lineType: "relationship-summary" | "insight";
+  text: string;
+  citations: BriefingSourceReference[];
+}
+
+/** 0 to 8 lines, or none. Never a partial or mixed set. */
+export type BriefingLinesReply =
+  | { kind: "lines"; lines: BriefingLine[]; droppedActivityCount: number; droppedPartCount: number }
+  | { kind: "no_lines"; droppedActivityCount: number };
+
 /** The operations of CON-11, and nothing else (FR-002). */
-export const ASSISTANT_OPERATIONS = ["askQuestion", "proposeCaptureFields", "health", "capabilities"] as const;
+export const ASSISTANT_OPERATIONS = ["askQuestion", "proposeCaptureFields", "proposeBriefingLines", "health", "capabilities"] as const;
 
 export interface AssistantPort {
   /** Ask one question as the user. One new conversation per call; nothing kept afterwards (FR-006). */
@@ -112,8 +154,13 @@ export interface AssistantPort {
    * and is safe to ask again (FR-030). Anything in the reply but the declared values is dropped (FR-029).
    */
   proposeCaptureFields(request: CaptureProposalRequest, context: AssistantCallContext): Promise<ConnectorResult<CaptureProposalReply>>;
+  /**
+   * Send the ids of the records a user may open and read back up to 8 proposed briefing lines (F-030). A read: it changes
+   * nothing and is safe to ask again. A `service` identity is refused `forbidden` with no call.
+   */
+  proposeBriefingLines(request: BriefingLinesRequest, context: AssistantCallContext): Promise<ConnectorResult<BriefingLinesReply>>;
   /** Reachability only: starts no conversation and sends no question (Story 6 scenario 7). */
   health(context: { requestContext: RequestContext }): Promise<ConnectorResult<AssistantHealth>>;
-  /** `["askQuestion", "proposeCaptureFields", "health", "capabilities"]`. */
+  /** `["askQuestion", "proposeCaptureFields", "proposeBriefingLines", "health", "capabilities"]`. */
   capabilities(): ConnectorResult<readonly string[]>;
 }

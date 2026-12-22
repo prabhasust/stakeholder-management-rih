@@ -12,7 +12,7 @@ import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
 import type { AssistantQuestion } from "../../data/synthetic/assistant-question-set";
 import type { CaptureProposalEntry } from "../../data/synthetic/ai-capture-seed";
-import { loadCaptureContract, loadVendorContract, VENDOR_CONTRACT_PATH } from "../../connectors/assistant/mapping";
+import { loadBriefingContract, loadCaptureContract, loadVendorContract, VENDOR_CONTRACT_PATH } from "../../connectors/assistant/mapping";
 import { createLocalCertificate } from "../../scripts/create-local-certificate";
 import type { FaultMode } from "../shared/fault-modes";
 import { callerRequestIdentifier, type MockRequestLogEntry } from "../shared/request-log";
@@ -23,7 +23,8 @@ import { activityStream, answerActivities, declinedActivity, SIMULATED_CITATION_
 import { describeAssistantMock, type AssistantMockDescription } from "./description";
 import { DEFAULT_RETRY_AFTER_SECONDS, DEFAULT_SLOW_DELAY_MILLISECONDS, replyForFault, vendorError, type MockReply } from "./faults";
 import { captureActivities, findCaptureProposal, type CaptureRequestIdentity } from "./capture-proposals";
-import { activityFieldNames, captureRequestOf, checkCaller, findQuestion, isDeclinedKind, isStartBody, partsFor, questionTextOf, receivedFields } from "./rules";
+import { briefingActivity, briefingAliasOf, findBriefingEntry, linesAmongCandidates, type BriefingRequestIdentity, type BriefingSeedEntry } from "./briefing-lines";
+import { activityFieldNames, briefingRequestOf, captureRequestOf, checkCaller, findQuestion, isDeclinedKind, isStartBody, partsFor, questionTextOf, receivedFields } from "./rules";
 import type { AssistantIdentity } from "./tokens";
 
 export { VENDOR_CONTRACT_PATH };
@@ -101,6 +102,19 @@ export interface CaptureOverride {
   beforeReply?: () => void | Promise<void>;
 }
 
+/**
+ * Test-only (F-030 T015, T016): answers a briefing lines request for one subject with a chosen reply, whoever asks and
+ * whatever was offered, so a test can make the assistant cite a record the hub never offered, add a property the contract does
+ * not declare, or send a message beside the event. A reset builds a new state, so a plant goes with it.
+ */
+export interface PlantedBriefingLines {
+  subjectId: string;
+  /** The `srih.briefingLines` event's value, sent as it is (not filtered to the candidates). */
+  value: Record<string, unknown>;
+  extraActivities?: readonly Activity[];
+  beforeReply?: () => void | Promise<void>;
+}
+
 export interface ListeningAssistantMock {
   url: string;
   certificatePem: string;
@@ -131,6 +145,10 @@ export interface AssistantMock {
    * field log never holds a value (AST-07); a test reads this to see what the hub sent (a cut body, no attachment).
    */
   receivedCaptureRequests(runId: string): unknown[];
+  /** Test-only: answers one subject's briefing lines request with a planted reply until the run is reset (PlantedBriefingLines). */
+  plantBriefingLines(runId: string, planted: PlantedBriefingLines): void;
+  /** Test-only: the briefing lines request values that fit the contract, in the order received, until the run is reset. */
+  receivedBriefingRequests(runId: string): unknown[];
 }
 
 /** The planted answer as one message activity citing each address in order. */
@@ -161,10 +179,17 @@ class AssistantRunState {
   public readonly captureOverrides = new Map<string, CaptureOverride>();
   /** Test-only: the capture request values received (receivedCaptureRequests). */
   public readonly receivedCaptureValues: unknown[] = [];
+  /** AST-14: the scripted briefing lines, one entry for each subject, user, time frame and set of roles. */
+  public readonly briefingLines: BriefingSeedEntry[];
+  /** Test-only planted briefing replies, by subject id (plantBriefingLines). */
+  public readonly plantedBriefing = new Map<string, PlantedBriefingLines>();
+  /** Test-only: the briefing request values received (receivedBriefingRequests). */
+  public readonly receivedBriefingValues: unknown[] = [];
 
   public constructor(seed: MockSeed, public readonly simulationNow: Date) {
     this.questions = (seed.questionSet ?? []) as AssistantQuestion[];
     this.captureProposals = (seed.captureProposals ?? []) as CaptureProposalEntry[];
+    this.briefingLines = (seed.briefingLines ?? []) as BriefingSeedEntry[];
     this.packVersion = seed.packVersion ?? "";
     // Dates are re-based at start: each source is dated T plus its day offset.
     for (const source of this.questions.flatMap((question) => question.answerParts.flatMap((part) => part.sources))) {
@@ -238,7 +263,8 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
   const agentSchemaName = options.agentSchemaName ?? DEFAULT_AGENT_SCHEMA_NAME;
   // The classes of every field a call may carry, from the two contract files (AST-07): the vendor's and the capture event's.
   const captureContract = loadCaptureContract();
-  const fieldClasses = { ...loadVendorContract(VENDOR_CONTRACT_PATH).outgoingDataClasses, ...captureContract.requestClasses };
+  const briefingContract = loadBriefingContract();
+  const fieldClasses = { ...loadVendorContract(VENDOR_CONTRACT_PATH).outgoingDataClasses, ...captureContract.requestClasses, ...briefingContract.requestClasses };
   manager.registerStateFactory(SEED_NAME, (seed, simulationNow) => new AssistantRunState(seed, simulationNow));
   const runIds = new Set<string>();
 
@@ -330,6 +356,8 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
     }
     const captureRequest = captureRequestOf(body);
     if (captureRequest) return answerCaptureRequest(response, state, run, userId, conversationId, captureRequest.value, names, log);
+    const briefingRequest = briefingRequestOf(body);
+    if (briefingRequest) return answerBriefingRequest(response, state, run, userId, conversationId, briefingRequest.value, names, log);
     const questionText = questionTextOf(body);
     if (questionText === undefined) {
       log("400", userId, "unknown", names);
@@ -383,6 +411,37 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
     // `duplicate` sends every activity twice (AST-09).
     if (run.faultMode === "duplicate") activities = activities.flatMap((one) => [one, one]);
     log(entry ? "proposal" : "no_proposal", userId, entry?.caseId ?? "unknown", names);
+    sendReply(response, { status: 200, contentType: "text/event-stream", body: activityStream(activities) });
+  }
+
+  /**
+   * AST-14: a briefing lines request. The value must fit the contract (a name, a title, an extra property, an empty candidate
+   * list is a 400). Order after the fault: a planted reply, then the seed entry for the token's user; `duplicate` last. The
+   * request is the user's own conversation and lasts one request, as for a capture request.
+   */
+  async function answerBriefingRequest(response: ServerResponse, state: AssistantRunState, run: MockRun, userId: string, conversationId: string, value: unknown, names: string[], log: Log): Promise<void> {
+    if (briefingContract.validateRequest(value).length > 0) {
+      log("400", userId, "unknown", names);
+      return sendReply(response, vendorError(400, "BadRequest", "The request body does not fit the interface."));
+    }
+    state.conversations.delete(conversationId);
+    state.receivedBriefingValues.push(value);
+    const request = value as BriefingRequestIdentity;
+    const planted = state.plantedBriefing.get(request.subjectId);
+    let activities: Activity[];
+    let outcome: string;
+    if (planted) {
+      await planted.beforeReply?.();
+      activities = [briefingActivity(conversationId, planted.value), ...(planted.extraActivities ?? [])];
+      outcome = "planted";
+    } else {
+      const entry = findBriefingEntry(state.briefingLines, request, briefingAliasOf(userId));
+      activities = entry ? [briefingActivity(conversationId, { lines: linesAmongCandidates(entry, request) })] : [];
+      outcome = entry ? "briefing_lines" : "no_lines";
+    }
+    // `duplicate` sends every activity twice (AST-09).
+    if (run.faultMode === "duplicate") activities = activities.flatMap((one) => [one, one]);
+    log(outcome, userId, "unknown", names);
     sendReply(response, { status: 200, contentType: "text/event-stream", body: activityStream(activities) });
   }
 
@@ -445,5 +504,11 @@ export function createAssistantMock(options: AssistantMockOptions): AssistantMoc
       state.captureOverrides.set(override.caseId, override);
     },
     receivedCaptureRequests: (runId) => [...(stateOf(runId)?.receivedCaptureValues ?? [])],
+    plantBriefingLines(runId, planted) {
+      const state = stateOf(runId);
+      if (!state) throw new Error(`The assistant mock has no run ${runId}.`);
+      state.plantedBriefing.set(planted.subjectId, planted);
+    },
+    receivedBriefingRequests: (runId) => [...(stateOf(runId)?.receivedBriefingValues ?? [])],
   };
 }

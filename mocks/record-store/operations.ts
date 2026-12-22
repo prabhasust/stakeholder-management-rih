@@ -7,6 +7,7 @@ import { isOwnerOnlyTable, prepareOwnedCreate, refuseOwnedChange, refuseOwnedDel
 import { refuseUserWriteOfLog } from "./ai-suggestion-user-rule";
 import { hubUserOf } from "./draft-rule";
 import { isPartyOnlyTable, refuseCreateInAnotherName } from "./party-only-rule";
+import { isNotificationTable, judgeNotificationCreate, keepFirstReadMark, refuseNotificationChange } from "./notification-rules";
 import { alternateKeyOf, columnNamesOf, idColumnOf } from "./columns";
 import { malformedPage, pageSizeForFault, withDuplicateRow } from "./faults";
 import {
@@ -254,8 +255,11 @@ function createRecord(context: OperationContext, entitySet: string, id: string, 
   if (inAnotherName) return inAnotherName;
   // The caller picked the id, so a retried create must not make a second record (412 = it exists).
   if (context.store.find(entitySet, id)) return preconditionFailedReply("A record with this id already exists.");
+  // F-032 (RS-47): who may raise a notification for whom, and the `teamsAllowed` the store works out.
+  const notification = isNotificationTable(entitySet) ? judgeNotificationCreate(context, owned.body) : { body: owned.body };
+  if ("refusal" in notification && notification.refusal) return notification.refusal;
   // F-022 (RS-39, RS-41 to RS-43): the rules of positions, their versions, links to them and issue-interaction rows.
-  const judged = judgeCreate(context, entitySet, owned.body);
+  const judged = judgeCreate(context, entitySet, notification.body);
   if (judged.refusal) return judged.refusal;
   const outcome = prepareCreate(context, entitySet, id, judged.body);
   if (outcome.refusal) return outcome.refusal;
@@ -268,8 +272,11 @@ function createRecord(context: OperationContext, entitySet: string, id: string, 
 
 function changeRecord(context: OperationContext, row: StoredRow, body: ColumnValues): Reply {
   // RS-14 first: a role that may not make the change is told so before any other rule is read.
-  const refusal = refuseUpdateByPrivilege(row.entitySet, body) ?? refuseChange(context, row, body) ?? refuseOwnedChange(row, body);
+  const refusal = refuseUpdateByPrivilege(row.entitySet, body) ?? refuseChange(context, row, body) ?? refuseOwnedChange(row, body)
+    ?? refuseNotificationChange(row, body);
   if (refusal) return refusal;
+  // F-032 RS-48: a repeat of the read mark keeps the first value and changes nothing.
+  if (row.entitySet === "srih_notifications" && Object.keys(keepFirstReadMark(row, body)).length === 0) return savedReply(context, row);
   // F-022 (RS-39, RS-41): only the writes of data-model 2.1 and 2.2, and only from the audience of an open version.
   const judged = judgeUpdate(context, row, body);
   if (judged.refusal) return judged.refusal;

@@ -1,0 +1,14 @@
+gate: G5
+feature: 032-notifications
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: code-owner
+date: "2026-12-22"
+conditions: []
+artifacts:
+  - path: specs/032-notifications/tasks.md
+    sha256: "3634644b72686a37d398be21531561edc3f04eb1a22e8e12a8ebe4961d1c0f22"
+  - path: governance/packs/032-notifications/G5-pack.md
+    sha256: "f9e093061a7f86627b6fae5d9e2ae77ab215f516e22394d6e44b5b1875cc5a4b"
+notes: "F-032 pr gate (G5): approved by the product owner on the coordinator's evidence.\n\nEvidence (prepared by the coordinator; Observed unless marked):\n- Code: round 5 (f169e47ec4), independent review pass 7: 0 blocking. Since then only the merge steps: renumber to pack 2.35.0 and section 35 (12a9f2824e), the driver's seed records GEN-038 and GEN-009-R28, the coordinator's fixture commit cd8fe53a09 after the base that holds F-039, and the base merge 3f1d453d11 onto 7be428f93b (G1 record and sdd-cloud tool files only).\n- Gate suite F-032-20261220T080435-e422 (at cd8fe53a09, merge base 29d70c36b0): 1877 files, 27 failed, 0 gitleaks findings. Compared by case with F-039's suite: 15 files failed only here. Run alone on the laptop: 8 pass; access-offline, scenario-cli-exit FR-018, document-store-calls nfr_perf_02, relationship-budgets and role-lens-call-budget nfr_001 fail on the clean base too; interaction-doors-reached and reports-faults-other-screens failed on time limits and pass alone on re-run.\n- The reviewer's two base questions: document-store-calls (role filter within 25 store calls) fails on the base too; local-start-simulation FR-030 fails on the base too (20 Dec). Neither is F-032's.\n- Browser specs: framework-form TS-25 in-place edit passes alone (3 of 3); shell-frame.spec.ts:46 fails on the base.\n- Pictures: npm run test:e2e:shots-notifications took all 14 pictures (7 states at 1440 and 390); the notifications panel and the profile settings (risk escalation fixed) checked by eye.\n- On the merged branch (3f1d453d11): npm run build, bundle-size (4 of 4), type-check and lint pass.\n- Human-owned files: against the merge base, only the driver's seed records and F-032's own approvals and packs changed.\n- Gate check: G1 passes; G3 and G4 are stale only for the plan documents and tasks.md that the approved tasks told the implementer to update. This approval re-records them.\n\nNoted for the owner with this approval:\n- tasks.md names Teams port 3455; the code uses 3458 (the port plan). Recorded in implementation-notes.md.\n- F-032 adds its notification seed files under data/synthetic/generated/, as the generator writes them.\n- F-032 edits two earlier features' files: F-013's ProvingPage.tsx and the shared canberra-date.ts helper.\n\nTest values: use obvious fake values under 10 characters, and never put them next to words such as key, token, secret or password."

@@ -128,7 +128,7 @@ Five rules keep the goal from shrinking as the phase is planned and built:
 | Task | Needed before | Status on 18 Dec 2026 |
 |---|---|---|
 | T058 final checks | the phase starts | **Closed 18 Dec 2026:** plan exit 0; secret scans clean (the run sample's input findings are false positives); residency passed. |
-| T080 CPU quota | automatic starts are turned on (FR-71) | The quota value is awaited. The worst case is 296 vCPU: 10 heavy slots, plus 3 gate suites at once. |
+| T080 CPU quota | automatic starts are turned on (FR-71) | **22 Dec 2026:** the quota is 200 vCPU, below the 296 worst case (10 heavy slots, plus 3 gate suites at once). `vcpu: {max: 200}` now bounds every start (spec Q29); the gate suite run on a feature is still open. |
 | T047 overnight run, then Q7 | automatic starts are turned on | Not run. |
 | T057 runbook | the phase starts | **Closed 18 Dec 2026,** as changed by the owner: section 6 followed on a scratch object; sections 2, 4 and 7 read; the probe run moved to T134. |
 | T036 and T072 pictures check | the end-to-end acceptance (SC-11) | One check at a pr gate not yet recorded. |

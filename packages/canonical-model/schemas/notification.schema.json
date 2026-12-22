@@ -1,0 +1,25 @@
+{
+  "$id": "srih:canonical/notification",
+  "title": "Notification (one in-hub notice and its Teams delivery state, per event and recipient; references only; only the recipient reads it)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_notification",
+  "x-scope-rule": "child-of:<record>",
+  "x-party-columns": ["recipient"],
+  "x-includes": ["common"],
+  "x-required-on-create": ["eventKey", "kind", "recordTable", "record", "recipient", "raisedOn", "teamsState"],
+  "properties": {
+    "eventKey": { "type": "string", "maxLength": 200, "x-data-class": "general" },
+    "kind": { "type": "string", "enum": ["commitment-reminder", "position-submitted", "position-approved", "position-returned", "risk-escalated", "owner-changed"], "x-data-class": "general" },
+    "recordTable": { "type": "string", "enum": ["commitment", "position", "risk", "person", "organisation"], "x-data-class": "general" },
+    "record": { "type": "string", "format": "uuid", "x-data-class": "general" },
+    "recipient": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "raisedBy": { "type": ["string", "null"], "format": "uuid", "x-data-class": "general-personal" },
+    "raisedOn": { "type": "string", "format": "date-time", "x-data-class": "general" },
+    "teamsAllowed": { "type": "string", "enum": ["yes", "no"], "x-data-class": "general" },
+    "teamsState": { "type": "string", "enum": ["pending", "sending", "sent", "not-sent", "held-aside", "outcome-unknown", "discarded"], "x-data-class": "general" },
+    "notSentReason": { "type": ["string", "null"], "enum": ["muted", "teams-not-allowed", "not-a-hub-user", "stale", null], "x-data-class": "general" },
+    "teamsSentOn": { "type": ["string", "null"], "format": "date-time", "x-data-class": "general" },
+    "readOn": { "type": ["string", "null"], "format": "date-time", "x-data-class": "general-personal" }
+  }
+}

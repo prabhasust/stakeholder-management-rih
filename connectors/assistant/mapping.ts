@@ -210,22 +210,51 @@ export interface CaptureContract {
 
 /** Loads the capture schema file. A scalar with no `x-data-class` stops the load, as for the vendor contract. */
 export function loadCaptureContract(path: string = CAPTURE_CONTRACT_PATH): CaptureContract {
+  return loadEventContract(path, "CaptureProposalRequestValue", "CaptureProposalReplyValue", "capture proposal");
+}
+
+/**
+ * Loads a schema file that holds one event's request value and reply value. Every scalar of both must carry an
+ * `x-data-class`, or the load stops, so a field never reaches the filter without a class (API-09).
+ */
+function loadEventContract(path: string, requestDefinition: string, replyDefinition: string, label: string): CaptureContract {
   const document = JSON.parse(readFileSync(path, "utf8")) as Json;
   const definitions = document.$defs as Record<string, Json>;
   const unclassed: string[] = [];
-  const requestClasses = { ...classesOfValue(REQUEST_VALUE_PREFIX, definitions.CaptureProposalRequestValue, definitions, unclassed), ...EVENT_NAME_CLASS };
-  classesOfValue("reply", definitions.CaptureProposalReplyValue, definitions, unclassed);
-  if (unclassed.length > 0) throw new Error(`The capture proposal contract has fields with no x-data-class, so the connector does not start: ${unclassed.join(", ")}`);
+  const requestClasses = { ...classesOfValue(REQUEST_VALUE_PREFIX, definitions[requestDefinition], definitions, unclassed), ...EVENT_NAME_CLASS };
+  classesOfValue("reply", definitions[replyDefinition], definitions, unclassed);
+  if (unclassed.length > 0) throw new Error(`The ${label} contract has fields with no x-data-class, so the connector does not start: ${unclassed.join(", ")}`);
 
   const ajv = new Ajv2020({ strict: false, allErrors: true });
   addFormats(ajv);
   ajv.addSchema(document);
   const checker = (definition: string) => (value: unknown): string[] => {
     const validate = ajv.getSchema(`${String(document.$id)}#/$defs/${definition}`);
-    if (!validate) throw new Error(`The capture proposal contract has no ${definition}`);
+    if (!validate) throw new Error(`The ${label} contract has no ${definition}`);
     return validate(value) ? [] : (validate.errors ?? []).map((problem) => `${problem.instancePath || "/"} ${problem.message ?? "is invalid"}`);
   };
-  return { path, requestClasses, document, validateRequest: checker("CaptureProposalRequestValue"), validateReply: checker("CaptureProposalReplyValue") };
+  return { path, requestClasses, document, validateRequest: checker(requestDefinition), validateReply: checker(replyDefinition) };
+}
+
+// ----- 4. The briefing lines contract and its instruction file (F-030, CR-F030-01) -----
+
+/** The schema file for the briefing lines event values: written before any connector code (E12-5). */
+export const BRIEFING_CONTRACT_PATH = "specs/019-assistant-connector-and-ai/contracts/assistant-briefing-lines.schema.json";
+/** The instructions given to the agent's briefing topic. Version-controlled, and the only copy in the code (NFR-AI-10). */
+export const BRIEFING_INSTRUCTIONS_PATH = "connectors/assistant/instructions/briefing-lines.md";
+export const BRIEFING_REQUEST_EVENT = "srih.briefingLinesRequest";
+export const BRIEFING_REPLY_EVENT = "srih.briefingLines";
+
+/** The same shape as the capture contract: the class of every request field, the file as parsed, and the two checks. */
+export type BriefingContract = CaptureContract;
+
+export function loadBriefingContract(path: string = BRIEFING_CONTRACT_PATH): BriefingContract {
+  return loadEventContract(path, "BriefingLinesRequestValue", "BriefingLinesReplyValue", "briefing lines");
+}
+
+/** The version in the header of the briefing instruction file; a file with no version stops the connector (NFR-AI-10). */
+export function loadBriefingInstructionsVersion(path: string = BRIEFING_INSTRUCTIONS_PATH): string {
+  return versionOfInstructions(path, "briefing");
 }
 
 /** The class of each scalar under `schema`, keyed by path; an array's items are written `[]`. A scalar with no class is listed in `unclassed`. */
@@ -249,8 +278,12 @@ export function captureFieldPaths(value: unknown, path: string = REQUEST_VALUE_P
 
 /** The version in the header of the capture instruction file; a file with no version stops the connector (NFR-AI-10). */
 export function loadCaptureInstructionsVersion(path: string = CAPTURE_INSTRUCTIONS_PATH): string {
+  return versionOfInstructions(path, "capture");
+}
+
+function versionOfInstructions(path: string, topic: string): string {
   const header = readFileSync(path, "utf8").split("\n").slice(0, 10);
   const version = header.map((line) => VERSION_LINE.exec(line)?.[1]).find((found) => found !== undefined);
-  if (!version) throw new Error(`The capture instruction file ${path} has no "Version: x.y.z" line in its header, so the connector does not start.`);
+  if (!version) throw new Error(`The ${topic} instruction file ${path} has no "Version: x.y.z" line in its header, so the connector does not start.`);
   return version;
 }

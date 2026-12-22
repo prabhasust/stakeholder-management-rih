@@ -30,6 +30,9 @@ while the laptop is off. One pass:
    (FR-36). A heavy run needs a heavy slot and a total slot; a light run, a draft, the starter or a
    retry check needs a total slot. An entry whose run is no longer queued, whose gate no longer
    waits, or (for the starter and a retry check) once its setting is off, is removed.
+   With a vCPU budget (T080, spec Q29; `sdd_cloud/vcpu.py`), every entry, a suite included, also
+   waits until the vCPU in use plus what it needs fits within `vcpu.max`, and while a suite waits
+   for room no new heavy stage starts.
 6. Release the lock.
 """
 from __future__ import annotations
@@ -44,11 +47,12 @@ from sdd_cloud.coordinate import coordination_features, read_json, waiting_gate
 from sdd_cloud.events import publish
 from sdd_cloud.gate_suite import SUITE_JOB, suite_report
 from sdd_cloud.intake import INTAKE_PREFIX
-from sdd_cloud.layout import (decide_request_key, dispatch_settings_key, draft_request_key, queue_key,
+from sdd_cloud.layout import (decide_request_key, gate_suite_queue_key, dispatch_settings_key, draft_request_key, queue_key,
                               requeue_request_key, result_key, suite_wait_key)
 from sdd_cloud.lease import LeaseMoved, Lease, move_lease, read_lease
 from sdd_cloud.outcome import STATUS_CHECK
 from sdd_cloud.repositories import prefix_overrides
+from sdd_cloud.vcpu import Room, budget_of, in_use as vcpu_in_use
 
 # The step jobs for each class, as terraform/jobs.tf names them (local.step_jobs).
 STEP_JOBS = {"heavy": "sdd-step", "light": "sdd-step-light"}
@@ -73,6 +77,8 @@ class DispatchReport:
     """What one pass did, for the person or the job log."""
     started: list = field(default_factory=list)   # (feature, run ID, execution)
     waiting: list = field(default_factory=list)   # features still queued for want of a slot
+    waiting_vcpu: list = field(default_factory=list)   # (feature, why): still queued for want of vCPU (T080)
+    suites_waiting: list = field(default_factory=list)   # (feature, suite, vCPU in use, max): T080
     failed: list = field(default_factory=list)    # (feature, reason): leases marked failed
     held: list = field(default_factory=list)      # features whose execution ended after its result
     removed: list = field(default_factory=list)   # queue entries whose run was no longer queued
@@ -103,6 +109,9 @@ class DispatchReport:
         lines += [f"{feature}: its run ended {result}; queued a retry check" for feature, result in self.requeues_queued]
         lines += [f"{feature}: checking the retry as execution {execution}" for feature, execution in self.requeuing]
         lines += [f"{feature}: queued, waiting for a free slot" for feature in self.waiting]
+        lines += [f"{feature}: queued, waiting for free vCPU{why}" for feature, why in self.waiting_vcpu]
+        lines += [f"{feature}: gate suite {suite} waits for free vCPU ({used} of {most} in use)"
+                  for feature, suite, used, most in self.suites_waiting]
         lines += [f"{feature}: lease marked failed ({reason}). Give it back with: sdd-cloud lease break {feature}"
                   for feature, reason in self.failed]
         lines += [f"{feature}: its execution ended after writing its result. Bring it back with: sdd-cloud pull {feature}"
@@ -130,15 +139,15 @@ def save_dispatch_settings(repo: Path, config, store: ObjectStore) -> None:
     store.put_bytes(dispatch_settings_key(), json.dumps({"slots": config.slots, "jobs": STEP_JOBS,
                                                          "coordinate": coordination_features(repo, config),
                                                          "auto_start": config.auto_start,
-                                                         "retry": config.retry}).encode())
+                                                         "retry": config.retry, "vcpu": budget_of(config)}).encode())
 
 
 def dispatch(store: ObjectStore, runner, slots: dict, now: dt.datetime | None = None,
              jobs: dict = STEP_JOBS, coordinate_features: list | tuple = (),
-             auto_start: dict | None = None, retry: dict | None = None) -> DispatchReport:
+             auto_start: dict | None = None, retry: dict | None = None, vcpu: dict | None = None) -> DispatchReport:
     """One pass of the dispatcher (steps 1 to 6 of the module docstring). `coordinate_features`
-    are the features open to coordination, `auto_start` the automatic-start setting and `retry`
-    the retry setting, as `run` recorded them."""
+    are the features open to coordination, `auto_start` the automatic-start setting, `retry`
+    the retry setting and `vcpu` the vCPU budget (T080), as `run` recorded them."""
     now = now or dt.datetime.now(dt.timezone.utc)
     report = DispatchReport()
     lock = take_lock(store, now)
@@ -161,10 +170,27 @@ def dispatch(store: ObjectStore, runner, slots: dict, now: dt.datetime | None = 
                 queue_start(store, slots, in_use, report, now)
             if retrying:
                 queue_requeues(store, retry, report, now)
-        start_queued(store, runner, slots, jobs, in_use, report, now, starting, retry)
+        room = room_now(runner, vcpu, in_use, report) if vcpu else None
+        start_queued(store, runner, slots, jobs, in_use, report, now, starting, retry, room)
     finally:
         release_lock(store, lock)
     return report
+
+
+def room_now(runner, budget: dict, in_use: dict, report: DispatchReport) -> Room:
+    """T080: the vCPU in use before this pass starts anything: the stages counted for the slots, and the
+    coordinator's and the gate suites' running executions, however they were started. A job that cannot be
+    listed counts as none running, with an error in the report."""
+    running = {"heavy": in_use["heavy"], "light": in_use["light"]}
+    for kind, job in (("coordinate", COORDINATE_JOB), ("suite", SUITE_JOB)):
+        if kind in in_use:
+            running[kind] = in_use[kind]
+            continue
+        try:
+            running[kind] = count_running(runner.executions(job))
+        except Exception as error:   # any Cloud Run refusal
+            report.errors.append(f"vCPU in use counted without {job}: it could not be listed ({error})")
+    return Room(budget, vcpu_in_use(budget, running))
 
 
 def take_lock(store: ObjectStore, now: dt.datetime) -> int | None:
@@ -292,6 +318,7 @@ def enqueue_suite(store: ObjectStore, feature_id: str, run_id: str, suite_id: st
     entry = {"kind": "suite", "feature": feature_id, "run_id": run_id, "suite": suite_id, "class": "suite",
              "priority": priority, "queued_at": now}
     key = queue_key(priority, compact(now), f"{run_id}-suite")
+    store.put_bytes(gate_suite_queue_key(suite_id), json.dumps({"queued_at": now}).encode())   # T080
     store.put_bytes(key, json.dumps(entry, sort_keys=True).encode())
     return key
 
@@ -361,11 +388,15 @@ def reset_time(text) -> dt.datetime | None:
 
 
 def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: dict, report: DispatchReport,
-                 now: dt.datetime, starting: bool = False, retry: dict | None = None) -> None:
+                 now: dt.datetime, starting: bool = False, retry: dict | None = None, room: Room | None = None) -> None:
     """Step 5, spec FR-36. A draft (`kind` coordinate) and a retry check (`kind` requeue) leave the
     lease as it is (FR-49, FR-73); the starter (`kind` start) has none. `starting` says whether
-    automatic starts are on, and `retry` is the retry setting."""
-    for key, generation, entry in queue_entries(store):
+    automatic starts are on, and `retry` is the retry setting. With a vCPU budget (`room`, T080), an
+    entry starts only if it fits, and while a gate suite waits for room no new heavy stage starts."""
+    entries = queue_entries(store)
+    if room:   # wherever the suite is in the queue: a stage of a higher priority comes before it
+        room.suite_waiting = not room.fits("suite") and any(entry.get("kind") == "suite" for _, _, entry in entries)
+    for key, generation, entry in entries:
         feature, run_id, stage_class, kind = entry["feature"], entry["run_id"], entry["class"], entry.get("kind")
         lease = None if kind == "start" else read_lease(store, feature)
         if not still_wanted(store, entry, lease, starting, retry, now):
@@ -373,13 +404,30 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
             report.removed.append(key)
             continue
         if kind == "suite":   # phase 7, T157: its own job, no slot, as when the laptop starts one
-            start_suite_entry(store, runner, key, generation, entry, report)
+            if room and not room.fits("suite"):
+                room.suite_waiting = True
+                report.suites_waiting.append((feature, entry["suite"], room.used, room.budget["max"]))
+                continue
+            if room:
+                room.take("suite")
+            start_suite_entry(store, runner, key, generation, entry, report, now)
             continue
         if kind == "push":   # phase 7, T164: the coordinator's push, no slot: it takes seconds
+            if room and not room.fits("coordinate"):
+                report.waiting_vcpu.append((feature, f" ({room.used} of {room.budget['max']} in use)"))
+                continue
+            if room:
+                room.take("coordinate")
             start_push_entry(store, runner, key, generation, entry, report)
             continue
         if not slot_fits(stage_class, in_use, slots):
             report.waiting.append(feature)
+            continue
+        if room and stage_class == "heavy" and room.suite_waiting:
+            report.waiting_vcpu.append((feature, ": a gate suite waits first"))
+            continue
+        if room and not room.fits(stage_class):
+            report.waiting_vcpu.append((feature, f" ({room.used} of {room.budget['max']} in use)"))
             continue
         job = jobs[stage_class]
         try:
@@ -388,6 +436,8 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
             report.errors.append(f"{feature}: Cloud Run did not start {job}: {error}")
             return
         in_use[stage_class] += 1
+        if room:
+            room.take(stage_class)
         remove_entry(store, key, generation)
         if kind == "start":
             report.starting.append(execution)
@@ -405,13 +455,17 @@ def start_queued(store: ObjectStore, runner, slots: dict, jobs: dict, in_use: di
         report.started.append((feature, run_id, execution))
 
 
-def start_suite_entry(store: ObjectStore, runner, key: str, generation: int, entry: dict, report: DispatchReport) -> None:
-    """Start the gate suite job for a suite entry; on a Cloud Run refusal keep the entry for the next pass."""
+def start_suite_entry(store: ObjectStore, runner, key: str, generation: int, entry: dict, report: DispatchReport,
+                      now: dt.datetime) -> None:
+    """Start the gate suite job for a suite entry; on a Cloud Run refusal keep the entry for the next pass. The
+    suite's tasks have their time from now, not from when it was queued (T080)."""
     try:
         execution = short_name(runner.run(SUITE_JOB, {"SDD_GATE_SUITE": entry["suite"], **prefix_overrides(store)}))
     except Exception as error:   # any Cloud Run refusal
         report.errors.append(f"{entry['feature']}: Cloud Run did not start {SUITE_JOB}: {error}")
         return
+    queued = read_json(store, gate_suite_queue_key(entry["suite"])) or {"queued_at": entry["queued_at"]}
+    store.put_bytes(gate_suite_queue_key(entry["suite"]), json.dumps({**queued, "started_at": iso(now)}).encode())
     remove_entry(store, key, generation)
     report.suites_started.append((entry["feature"], entry["suite"], execution))
 

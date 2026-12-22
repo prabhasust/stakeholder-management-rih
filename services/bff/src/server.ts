@@ -62,6 +62,8 @@ import {
 } from "./api/data-quality-doors";
 import { registerCommitmentFollowUp } from "./commitments/commitment-follow-up";
 import { commitmentOperationTakesBody, commitmentRouteOf, type CommitmentDoorServices } from "./api/commitment-doors";
+import { serveBriefingDoor } from "./briefings/briefing-door-registry";
+import { briefingBodyLimitOf, briefingOperationTakesBody, briefingOperationTakesQuery, briefingRouteOf, type BriefingDoorServices } from "./briefings/briefing-doors";
 import { serveDocumentDoor } from "./api/document-door-registry";
 import { serveIssueDoor } from "./api/issue-door-registry";
 import { issueOperationTakesBody, issueRouteOf } from "./api/issue-doors";
@@ -102,6 +104,7 @@ import type { SecurityEventOutbox } from "../../../packages/security-domain/src/
 import { readSaasChanges } from "./saas/changes-route";
 import { readSaasHealth } from "./saas/health-route";
 import { captureRouteOf, serveCaptureDoor } from "./api/capture-doors";
+import { notificationRouteOf, serveNotificationDoor, type NotificationDoorServices } from "./api/notification-doors";
 import type { CaptureDoorServices } from "./api/capture-door-call";
 import { isMatchingSwitchedOn } from "./capture/calendar-matching-switch";
 import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
@@ -353,12 +356,13 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "commitment-read" | "commitment-write" | "document-read" | "document-write" | "accountability-read" | "saas-send" | "saas-changes" | "saas-health"
   | "issue-read" | "issue-write" | "position-read" | "position-write" | "position-action" | "capture-read" | "capture-query" | "capture-write" | "relationship-read" | "relationship-write" | "dashboards" | "dashboard-export"
   | "personal-view-read" | "personal-view-write" | "personal-view-delete" | "area-read" | "area-query" | "area-write"
-  | "activity-read" | "activity-write"
+  | "activity-read" | "activity-write" | "notification-read" | "notification-query" | "notification-write"
   | "data-quality-query" | "data-quality-read" | "data-quality-write"
   | "admin-read" | "admin-query" | "admin-write"
   | "role-lens-read"
   | "reference-read" | "reference-query"
   | "f039-read"
+  | "briefing-read" | "briefing-query" | "briefing-write"
   // F-045: the policy watch doors. A change that takes no body (removing a link) is its own route, so a body sent to it is refused.
   | "policy-watch-read" | "policy-watch-write" | "policy-watch-action";
 
@@ -387,6 +391,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-018's capture doors, split by what the door takes: a body, a query, or neither.
   const captureRoute = captureRouteOf(method, path);
   if (captureRoute) return captureRoute.bodyLimit !== undefined ? "capture-write" : captureRoute.takesQuery ? "capture-query" : "capture-read";
+  // F-032's notification doors: the list takes a query, the choices save takes a body, the rest neither.
+  const notificationRoute = notificationRouteOf(method, path);
+  if (notificationRoute) return notificationRoute.takesBody ? "notification-write" : notificationRoute.takesQuery ? "notification-query" : "notification-read";
   // F-033's doors, split the same way. A POST with no body limit (check, load, sign-off) takes no body and no query.
   const areaRoute = areaRouteOf(method, path);
   if (areaRoute) return areaRoute.bodyLimit !== undefined ? "area-write" : areaRoute.takesQuery ? "area-query" : "area-read";
@@ -411,6 +418,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-034's administration doors: a write takes a body, the usage report takes a query, the others neither.
   const adminRoute = adminRouteOf(method, path);
   if (adminRoute) return adminOperationTakesBody(adminRoute.operation) ? "admin-write" : adminOperationTakesQuery(adminRoute.operation) ? "admin-query" : "admin-read";
+  // F-030's briefing doors, split by what each takes: a body, a query, or neither.
+  const briefingRoute = briefingRouteOf(method, path);
+  if (briefingRoute) return briefingOperationTakesBody(briefingRoute.operation) ? "briefing-write" : briefingOperationTakesQuery(briefingRoute.operation) ? "briefing-query" : "briefing-read";
   // F-021's commitment doors, split the same way.
   // F-024 T042: the document doors, split the same way.
   const documentRoute = documentRouteOf(method, path);
@@ -468,10 +478,11 @@ const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
   "capture-write", "document-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "admin-write",
-  "issue-write", "position-write", "reference-query", "policy-watch-write",
+  "issue-write", "position-write", "reference-query",
+  "briefing-write", "notification-write", "policy-watch-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "issue-write", "position-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "reference-query", "policy-watch-write"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "issue-write", "position-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "reference-query", "briefing-write", "notification-write", "policy-watch-write"];
 /** A relationship body holds a comment of 4,000 characters and a few short fields; over this is 413 (contract TooLarge). */
 const MAX_RELATIONSHIP_BODY_CHARACTERS = 8_000;
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
@@ -484,7 +495,7 @@ const MAX_UPLOAD_BODY_CHARACTERS = 5_600_000;
 const QUERY_ROUTES: readonly ApiRoute[] = [
   "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "issue-read", "position-read", "accountability-read", "saas-changes",
   "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read", "data-quality-query", "admin-query", "role-lens-read", "reference-read",
-  "f039-read", "policy-watch-read",
+  "f039-read", "briefing-query", "notification-query", "policy-watch-read",
 ];
 /** A saved view holds up to 20 filters of up to 200 characters each. */
 const MAX_PERSONAL_VIEW_BODY_CHARACTERS = 8_000;
@@ -561,6 +572,7 @@ export function createBackendServer(options: BackendOptions): Server {
   const commitmentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const relationshipReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const adminReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const notificationReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const captureReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const issueReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const documentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
@@ -682,6 +694,7 @@ export function createBackendServer(options: BackendOptions): Server {
     const isUpload = apiRoute === "document-write" && documentRouteOf(request.method, url.pathname)?.operation === "uploadDocument";
     if (BODY_ROUTES.includes(apiRoute)) {
       const limit = apiRoute === "interaction-write" ? MAX_INTERACTION_BODY_CHARACTERS
+        : apiRoute === "briefing-write" ? briefingBodyLimitOf(briefingRouteOf(request.method, url.pathname)!.operation)!
         : apiRoute === "data-quality-write" ? MAX_DATA_QUALITY_BODY_CHARACTERS
         : apiRoute === "risk-write" ? MAX_RISK_BODY_CHARACTERS
           : apiRoute === "commitment-write" ? MAX_COMMITMENT_BODY_CHARACTERS
@@ -699,6 +712,8 @@ export function createBackendServer(options: BackendOptions): Server {
       if (!read.ok && apiRoute !== "assistant-ask") {
         // The commitment contract answers a body over its limit with 413 and a body that is not JSON with 400 (CR-F021-07).
         // An upload over its limit is 413 as well, and the rest of the body is not read (F-024 FR-004).
+        // F-030's contract answers a body over its operation's limit with 413 too_large, before the seal is read.
+        if (apiRoute === "briefing-write" && read.reason === "too_large") return refuse(response, "too_large", "bad_request", requestId);
         if ((apiRoute === "commitment-write" || isUpload) && read.reason === "too_large") return refuse(response, "payload_too_large", "bad_request", requestId);
         // F-022's contract declares a 413 for an issue body over its limit; nothing has been saved.
         // F-045's contract answers 400 `bad_request` for a body over its limit (x-srih-body-limit), so it is not listed here.
@@ -708,7 +723,7 @@ export function createBackendServer(options: BackendOptions): Server {
         // F-033's contract declares a 413 for a body over its limit (CR-F033-05); nothing has been read past the limit.
         if (apiRoute === "area-write" && read.reason === "too_large" && areaRouteOf(request.method, url.pathname)?.answersTooLarge) return refuse(response, "payload_too_large", "body_too_large", requestId);
         // F-035's contract declares a 413 for a sendMention body over the limit; nothing has been saved.
-        if (apiRoute === "activity-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
+        if ((apiRoute === "activity-write" || apiRoute === "notification-write") && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
         // F-031's contract declares a 413 for a body over the limit as well; nothing has been read past it or saved.
         if (apiRoute === "data-quality-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
         return refuse(response, "bad_request", "bad_request", requestId, undefined, BODY_NAMING_ROUTES.includes(apiRoute) ? "body" : undefined);
@@ -747,6 +762,25 @@ export function createBackendServer(options: BackendOptions): Server {
       // A send that sent nothing also has its reason in the log (FR-010).
       if (sent.logReason) return refuse(response, sent.problem, sent.logReason, requestId);
       return sendProblem(response, sent.problem, requestId, undefined, sent.field);
+    }
+
+    if (apiRoute === "notification-read" || apiRoute === "notification-query" || apiRoute === "notification-write") {
+      const services: NotificationDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: notificationReplies, now: () => options.membership.clock.now(),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = notificationRouteOf(request.method, url.pathname)!;
+      const served = await serveNotificationDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      // "Mark one read" is the contract's one 204: no body.
+      if (served.kind === "ok" && route.operation === "markNotificationRead") {
+        response.statusCode = 204;
+        response.setHeader("x-request-id", requestId);
+        return void response.end();
+      }
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field, detail } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { detail });
     }
 
     if (apiRoute === "capture-read" || apiRoute === "capture-query" || apiRoute === "capture-write") {
@@ -903,6 +937,8 @@ export function createBackendServer(options: BackendOptions): Server {
       const services: RegisterDoorServices = {
         access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies, whoCanSee,
         groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+        // F-032: an owner change tells the old and the new owner only if they are hub users F-009's last read saw (as the position doors do).
+        knownHubUsers: () => [...options.membership.record().entries.keys()],
       };
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
       const served = await serveRegisterDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
@@ -967,6 +1003,28 @@ export function createBackendServer(options: BackendOptions): Server {
       const { kind, retryAfterSeconds, field, reason, discardPossible } = served.problem;
       // A stale If-Match is 412 on the position doors, as on the issue doors; a refusal names its reason (data-model section 6).
       return sendProblem(response, kind, requestId, retryAfterSeconds, field, { conflictStatus: 412, reason, discardPossible });
+    }
+    if (apiRoute === "briefing-read" || apiRoute === "briefing-query" || apiRoute === "briefing-write") {
+      const services: BriefingDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies, connectorMode: profile.mode, calendarMatchingSwitchedOn,
+        securityEvents: options.securityEvents, ai: options.assistant === undefined ? undefined : { assistant: options.assistant },
+        groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = briefingRouteOf(request.method, url.pathname)!;
+      const served = await serveBriefingDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "file") {
+        // An export goes only to the caller: its safe headers say so (no-store) and nothing else is added.
+        response.statusCode = 200;
+        for (const [name, value] of Object.entries(served.headers)) response.setHeader(name, value);
+        response.setHeader("x-request-id", requestId);
+        response.end(served.bytes);
+        return;
+      }
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field);
     }
     if (apiRoute === "policy-watch-read" || apiRoute === "policy-watch-write" || apiRoute === "policy-watch-action") {
       // F-045: the doors are served as the signed-in user; each story adds its doors to the table in policy-watch/routes.ts.

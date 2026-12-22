@@ -24,6 +24,7 @@ import {
   sortKeyOf,
   type MergeOutcome,
 } from "../../services/bff/src/timeline/timeline-merge";
+import { isBriefingItem } from "../support/briefing-pack";
 
 const NOW = new Date("2026-12-01T12:00:00Z"); // the interaction answer key's "now"
 const PERSON_ID = "00000000-0000-4000-8000-0000000000a1";
@@ -90,9 +91,12 @@ function kindOver(
 /** The pack's commitments: overdue = due before now and not done; upcoming = due later; the others are not shown. */
 function packCommitments(): TimelineEntry[] {
   const seed = JSON.parse(readFileSync("data/synthetic/seeds/sys-006.json", "utf8")) as {
-    records: Array<{ mockSeedForm: Record<string, unknown> }>;
+    records: Array<{ itemId: string; mockSeedForm: Record<string, unknown> }>;
   };
   return seed.records
+    // F-030's briefing rows (numbered from 30001) are a case set of their own, with a long list of commitments for one person; the
+    // earlier features' order is of the commitments before them.
+    .filter((record) => !isBriefingItem(record.itemId))
     .map((record) => record.mockSeedForm)
     // F-034 (FR-033) seeds one commitment with no due date, brought over from the old system; it has no place in this order.
     .filter((row) => row["@srih.entitySet"] === "srih_commitments" && row.srih_status !== "done" && row.srih_duedate !== undefined)
@@ -118,8 +122,9 @@ const NOTES = [
  * added many commitments due on the same day, the key's ties are put in the block's order here. The days stay the key's.
  */
 function keyCommitmentOrder(): string[] {
-  const ids = (JSON.parse(readFileSync("data/synthetic/answer-key/interaction-answer-key.json", "utf8")) as { commitmentOrder: string[] }).commitmentOrder;
   const byId = new Map(packCommitments().map((entry) => [entry.id, entry]));
+  // The key also lists F-030's commitments, which `packCommitments` leaves out.
+  const ids = (JSON.parse(readFileSync("data/synthetic/answer-key/interaction-answer-key.json", "utf8")) as { commitmentOrder: string[] }).commitmentOrder.filter((id) => byId.has(id));
   const sameDay = (first: string, second: string) => byId.get(first)!.date === byId.get(second)!.date;
   const ordered: string[] = [];
   for (let start = 0; start < ids.length;) {

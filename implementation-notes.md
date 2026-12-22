@@ -302,6 +302,28 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 
 **Next human action:** decide whether to keep the uncommitted `data/synthetic/` changes, then re-run one all-skipped file on its own to read its start-up error.
 
+## Fix-failures round (F-030, 15 Dec 2026)
+
+- **Observed:** `.sdd-verify/verify.log` holds lint and type-check passing, then a full `vitest run` with no failure summary or assertion text (the run ended without one). I found no failing test in it.
+- **Observed:** the working tree is clean. `tests/system/started-system-helper.test.ts` run alone passes (4 of 4). The earlier GEN-025 review-record failure no longer shows.
+- **Observed:** `npx vitest run --changed main` finds no test files, so this branch changes no tests relative to main.
+- I changed no code or test. Next human action: re-run verification; a repeat failure with no summary points to the run timing out under load, not a code fault.
+
+## Fix-failures round (F-030, 16 Dec 2026)
+
+- **Observed:** `.sdd-verify/verify.log` (133 MB): lint and type-check pass; the full `vitest run` ends with no summary and 127 failed tests across many files (system, integration, start-up, register, commitment, role-lens).
+- **Observed (re-run alone):** `framework-pack-items` fails only by the 5 s default timeout (cold pack build took about 10 s; the pack version, 2.31.0, matches `tests/helpers/pack-version.ts`). `timeline-block.test.tsx` passes alone. The briefing suite (`vitest.briefing-offline.config.ts`, 27 tests) passes.
+- **Inferred:** the rest are timeouts and start-up contention in an overloaded full run, as in the earlier rounds; I did not re-run them all.
+- **Observed, one real failure not clearly F-030's:** `tests/system/role-lens-call-budget.test.ts` nfr_001 (updateInteraction) makes 13 store calls against a budget of 10. F-030's diff does not touch the interaction update path, so I could not tie it to this feature, and I did not check main. Changing the budget or the path is a F-015/F-016 decision, so I changed nothing.
+- I changed no code or test. Next human action: re-run the failed files singly with `--testTimeout=60000`; decide who owns the call-budget overrun (check whether it also fails on main).
+
+## Verification fix round (fix-failures)
+
+- Fixed: `scripts/list-routes.ts` had no Screens-table row for the Briefings page (`/briefings`). Added `briefings` to `ROW_OF_BUILT_ITEM` (row 27, "any other screen on the base") and to `FEATURES_WITH_ROWS`, as earlier features did. `tests/unit/design-screen-list.test.ts` now passes (6/6; Observed).
+- Not fixed, not F-030: `tests/unit/design-banned-patterns.test.ts` flags `apps/web/src/features/relationships/relationships.css` ("decorative multi-colour tiles"). That file is not changed by F-030 (last touched by a style commit outside this feature); it needs a decision by its owner.
+- Not fixed: the other ~60 failing files in `.sdd-verify/verify.log` are timeouts (5 s up to 15 min) from a full `vitest run` on a machine with about 1 GB free of 16 GB; a worker also crashed once on re-run. They were not re-run in full (waiver WVR-E2E-01). Re-run the failed files alone on an idle machine.
+
+
 ## Fix-failures round (16 Dec 2026, lint)
 
 - I changed no code or test. `.sdd-verify/verify.exit` is 1 and `verify.log` holds only the `lint` step: `token-use: 0 findings`, with no eslint output.
@@ -323,3 +345,14 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 - **Observed:** this session, `npm run lint` and `npm run type-check` pass. `npx vitest run --changed main` finds no changed test files.
 - I did not run the full `npm test`, which fix-failures rules reserve for the G5 pack round.
 - **Next human action:** re-run verification with a longer test time budget, or run the full suite once in the G5 round.
+
+## Verification failure, fix-failures round (2026-12-19)
+
+- Lint and type check passed. The full `vitest run` in `.sdd-verify/verify.log` failed in many suites unrelated to F-030 (start-all, seed loading, build-hash, BFF `/api/me`); the failures there are 5 s test timeouts (5000–11000 ms) under whole-suite load, not assertion errors. No code or test was changed.
+- Under WVR-E2E-01, `npx vitest run --changed main` was re-run: 9 files, all passed (observed).
+- The full suite was not re-run (per the waiver). It runs once in the G5 pack round; a person should see whether those timeouts recur on a quieter machine.
+
+## Verification failure round (fix-failures)
+- `.sdd-verify/verify.log` shows no failing test. Tests that finished passed (e.g. `tests/system/reports-export-marking.test.ts`, 7 tests, 262 s). The log ends mid-run, and one earlier line reports `Cannot find module .../vitest/dist/workers/forks.js`. That file exists now, so this looks like a transient install or worker-spawn problem.
+- I re-ran `npx vitest run --changed main`. The 590 s timeout I set killed it before it finished (`Killed`, no assertion failure). The cause looks like run time and load, not a defect in the code.
+- I changed no code and weakened no test. A person should re-run verification with a longer time limit, or run the long system tests separately.

@@ -29,6 +29,8 @@ F-001 establishes a repository foundation. F-002 adds shared connector behavior 
 
 **Proposal (F-034, plan stage):** F-034 fills F-010's Admin item with the admin area: reference lists through F-014's reference-value doors (extended), a settings catalogue (`packages/settings-catalogue/`) with a generic settings door that never touches access settings, a whole-hub usage report and the success-measures page (count-only queries by the backend service identity after the administrator's view of a new `totals` class), and an access-report page for the compliance reviewer over F-008's existing door. It adds four Dataverse tables, two access-log value columns, and create-only weekly usage marks written on `GET /api/me` and after the directory pick-up. It also limits retired reference values to the hub administrator and adds current names of codes to record views. No connector, region, licence, permission or direct call is added. See "15. F-034 Administration" below.
 
+**Proposal (F-030, plan stage):** F-030 adds the briefing pack. It is a Briefings page and a pack page in the web app, and a BFF briefing module that builds a pack from the subject's directly linked records, read as the user. For a user offered AI lines, the module asks CON-11's new operation `proposeBriefingLines`, which carries record ids only, and re-checks every citation. It writes AI Suggestion log rows through F-020's log writer (create only). It downloads a Reviewed pack as Word (F-027's writer) or PDF (a new in-house writer). A signed pack seal lets the service decide "Reviewed" while nothing of a pack is stored. Briefing from a meeting sits behind F-018's calendar switch, which ships off. It adds no store, table, region, licence, permission or direct call. See "31. F-030 briefing pack" below.
+
 ## 2. Repository layout
 
 **Proposal:** The repository uses the following work areas:
@@ -115,6 +117,8 @@ This layout separates future browser, backend, connector, mock, contract, infras
 | `mocks/dynamics-365`, `mocks/power-pages`, `mocks/power-apps-client` | Loopback HTTPS on workstation or CI runner, ports 3464, 3465, 3466 | F-039 proposal; test-only; synthetic; never deployed; replace the generic `mock-SYS-015`, `mock-SYS-019`, `mock-SYS-024` parts |
 | SYS-015 Dynamics 365, SYS-019 Power Pages | **Not recorded** (catalogue placeholder `<must be Australia>`; F-039 OI-01) | Sandbox only, by a person, after OI-01; never live in this build |
 | SYS-024 Power Apps | Australia geography (catalogue) | Sandbox only, by a person; never live in this build |
+| `apps/web/src/features/briefings` (Briefings page, pack page) | The user's device; served as `apps/web` | F-030 proposal; the pack and its seal in browser memory only; nothing in browser storage; the file is the user's own download |
+| `services/bff/src/briefings` (pack builder, seal, Word and PDF export) and `services/bff/src/reports/pdf` | As `services/bff` | F-030 proposal; reads as the user; keeps nothing; the seal key is in process memory only (ADR-F030-01) |
 
 **Proposal:** No component is deployed and no Azure region is used by F-001 to F-003. From F-011, the same components can be deployed by a person to Azure in the region the environment profile names, one of `australiaeast`, `australiasoutheast`, `australiacentral` or `australiacentral2` (section 7.3).
 
@@ -7538,7 +7542,7 @@ values) and reads of the suggestion table with its `suggestedPerson` column. Res
 
 - The failure path of a save sent again after a lost reply: the suggestions are already decided, so the door answers `outcome_unknown` and not a 400 (found by `role-suggestion-save.test.ts`).
 - The store-call budgets in `nfr-verification-plan.md` were corrected from measured figures; `getRoleLensChoices` reads one draft-owner record for each link of a retired role it returns.
-- The sections 28.5 and 28.6 say pack 2.12.0; the pack is now 2.30.0 and `npm run generate` rebuilds it.
+- The sections 28.5 and 28.6 say pack 2.12.0; the pack is now 2.31.0 and `npm run generate` rebuilds it.
 - No route calls the scope-change action until F-049.
 
 **Failure paths** (each tested): the store down, slow, throttled, returning bad data or repeating rows gives the plain busy reply with
@@ -8424,6 +8428,375 @@ It also restores the previous pack version and seeds (`npm run generate` to conf
 | `specs/039-dynamics-365-power-apps/contracts/f039-bff.openapi.yaml` | 1.0.0 | see G3 pack |
 | `specs/039-dynamics-365-power-apps/contracts/dynamics-365-webapi.openapi.yaml` | 1.0.0 | see G3 pack |
 | `specs/039-dynamics-365-power-apps/contracts/power-pages-submissions.openapi.yaml` | 1.0.0 | see G3 pack |
+
+## 35. F-030 briefing pack (built in simulated mode except the AI lines, which DEC-F030-03 keeps shut; awaiting G5)
+
+**Proposal (G3).** Source: `specs/030-one-click-briefing-pack/plan.md`, ADR-F030-01 to ADR-F030-04. Everything runs in simulated mode; nothing is deployed.
+
+### 35.1 Context (delta)
+
+A hub user (engager, relationship owner, S&E lead, data steward, executive or approver) asks the hub for a briefing pack about a person, an organisation, an issue or, behind F-018's calendar switch, one of their own upcoming meetings. The hub reads its own records as that user. It may ask the assistant (SYS-009, through CON-11) for summary and insight lines. It gives the pack to that user only, on screen and as their own download. No outside person or system receives anything (FR-025).
+
+### 35.2 Containers (delta)
+
+| Container | Change |
+|---|---|
+| Web app | New `apps/web/src/features/briefings/` (lazy page); shared `DocSectionNav`, `CitationLink`, `AiDraftRow`; F-014's "Brief me" link gains the kind (CR-F030-05) |
+| BFF | New `services/bff/src/briefings/` (six routes, section builders, seal, AI line checks, export mapping); new `services/bff/src/reports/pdf/`; F-027's `Marking` gains `restricted` (CR-F030-06); `AI_ENABLED_FIELDS` gains `briefing-pack.body` (CR-F030-02) |
+| `packages/access-model` | New pure function `isNoMoreRestricted` (CR-F030-03) |
+| CON-11 and the assistant mock | New operation `proposeBriefingLines`, its reader and instruction file 1.0.0; mock rule AST-14 (CR-F030-01) |
+| Records mock | RS-28a accepts briefing targets for AI Suggestion rows (CR-F030-04) |
+| Stores | **None added.** `srih_briefingpack` and `srih_briefingsource` are not written |
+
+### 35.3 Trust boundaries and data flows
+
+| Flow | From → to | Boundary | Data | Class |
+|---|---|---|---|---|
+| D1 generate | browser → BFF → records mock or Dataverse (as the user) | B1, B3 | subject and filter out; records back | up to restricted |
+| D2 AI lines | BFF → CON-11 → assistant (as the user) | B2 | **ids only**, filter and request id out; lines with citations back | general out; as the records back |
+| D3 AI log | BFF → log writer (service identity, create only) → Dataverse | B3 | references and action, no text | general |
+| D4 seal | BFF ↔ browser | B1 | ids and digests, signed | general |
+| D5 export | browser → BFF; file → browser (download) | B1 | seal and confirmed AI texts out; file back | as the pack |
+| D6 events | BFF → access log and outbox → SYS-011 | existing | read, export, refusal and AI query entries | security |
+| D7 meetings (switch on only) | BFF → CON-03 → calendar (as the user, own calendar) | B4 | subject, start and attendee addresses | general-personal |
+
+### 35.4 Text sequences (each with its failure path)
+
+**S1 Generate a pack (with AI)**
+
+```
+User -> Web: Brief me (subject, time frame, roles)
+Web -> BFF: POST /api/v1/briefings  (X-Request-Id r1)
+BFF -> Access: token, rate limit, role (view business)
+BFF -> Records (as user): subject; links; linked artefacts; assignments; [assessment only with the column profile]
+BFF: build "From records" lines; eligibility; candidates = allowed ids passing isNoMoreRestricted(target)
+BFF -> AI controls: ai.enabled; mode(briefing-pack.body); roleStep(create)
+BFF -> CON-11: proposeBriefingLines(ids only, r1)  [28 s budget]
+CON-11 -> Assistant: srih.briefingLinesRequest
+Assistant -> CON-11: srih.briefingLines (projected, validated)
+BFF: per line: candidates only; checkSources as user; isNoMoreRestricted; refs <= 4000
+BFF -> Log writer: create AI Suggestion rows (action null) for kept lines
+BFF -> Access log: one read entry (restricted / ring-fenced / statusRating); AI query entry
+BFF -> Web: 200 pack + seal (no-store)
+Failure paths:
+- subject hidden or missing -> 404 not_found (same reply); nothing else read
+- records store down -> 503 unavailable; nothing partial
+- assistant down / slow / throttled / bad data -> 200 with "From records" lines incl. history (FR-037), notice ai-unavailable
+- CON-11 retry (E12-6): one attempt, then ONE retry in a new conversation only for a time-out, 429, 502, 503 or 504,
+  all inside the 28 s budget (F-002's retry and breaker); a 429 whose Retry-After is longer than the budget is not
+  waited for -> `throttled` at once; retries exhausted or breaker open -> notice ai-unavailable, "From records" lines only
+- CON-11 sign-in (E12-6): the assistant answers 401 or 403 (user token refused or expired) -> no retry, `unauthorised`
+  or `forbidden` -> 200 with "From records" lines, notice ai-unavailable (never a hub 401 or 403); no AI line, no log row
+- a citation denied -> whole line dropped; AI query entry denied (permissionTest=failed) -> SYS-011 alert
+- a source more restricted than the target -> line left out before any log row; notice ai-lines-left-out
+- log writer refuses -> line not shown; access log not writable -> 503 log_unavailable
+```
+
+**S2 Records-only pack (Executive, Approver, AI off, mode Off)**
+
+```
+Web -> BFF: POST /api/v1/briefings
+BFF: no create grant OR ai.enabled=false OR mode=off -> no CON-11 call
+BFF: relationship-history = first, latest, counts by type (after access filtering)
+BFF -> Web: 200 pack, notice ai-not-for-role / ai-switched-off; canMarkReviewed=false for Executive and Approver
+Failure path: as S1 for records and the log
+```
+
+**S3 Act on an AI line**
+
+```
+Web -> BFF: POST /api/v1/briefings/ai-line-actions {seal, lineId, action[, text]} (Idempotency-Key)
+BFF: verify seal (HMAC, oid, expiry); roleStep(create); line is AI in the seal
+BFF -> Log writer: create row (accepted | edited | rejected)
+BFF -> Web: 200 pack + new seal (digest of the edited or confirmed text)
+Failure paths: bad seal -> 409 seal_not_valid; another user's seal -> 403 seal_not_yours (logged);
+Executive -> 403 not_allowed (logged); log writer down -> 503, seal unchanged
+```
+
+**S4 Mark reviewed**
+
+```
+Web -> BFF: POST /api/v1/briefings/reviews {seal}
+BFF: verify seal; roleStep(create); no ai-draft or ai-edited lines; >= 1 source
+BFF -> Records (as user): re-read every source; rebuild "From records" lines; compare digests
+BFF -> Access log: one read entry
+BFF -> Web: 200 status reviewed (reviewer and date set by the service) + new seal; dropped lines noticed
+Failure paths: not ready -> 409 not_ready (logged as refused); source now hidden -> line dropped,
+notice lines-dropped-access (AI line: denied entry + alert); store down -> 503, seal unchanged
+```
+
+**S5 Export**
+
+```
+Web -> BFF: POST /api/v1/briefings/exports {seal, format, confirmedTexts} (Idempotency-Key)
+BFF: verify seal; status reviewed; each confirmed text's SHA-256 = the seal's digest of an ai-confirmed line
+BFF -> Access: decideAction(export) for every id in drawnOn
+BFF -> Records (as user): re-read; rebuild; drop failing, changed and retired-position lines
+BFF: ExportContent -> docxOf | pdfOf; marking = highest level; SIMULATED DATA footer
+BFF -> Access log: export entry (alwaysLogged) -> outbox -> SYS-011 record.export
+BFF -> Web: 200 file, content-disposition attachment, no-store
+Failure paths: not reviewed -> 409 not_reviewed; foreign AI text -> 400 confirmedTexts;
+export right fails -> 403 export_not_allowed (fixed message, logged, access.denied);
+file > 20 MB -> 413; log not writable -> 503 log_unavailable, no file
+```
+
+**S6 Meetings (behind F-018's switch and the user's opt-in; body-free read, CR-F017-BRIEF, owner ruling on OI-F030-MEETING-BODY)**
+
+```
+Web -> BFF: GET /api/v1/briefings/meetings
+BFF: isMatchingSwitchedOn()? no -> 200 {switched-off, []}  (no calendar call)
+BFF -> Records (as user): srih_calendaroptin; not on -> 200 {not-opted-in, []}  (no calendar call)
+BFF -> CON-03 (as user, own calendar, body-free read `withoutBody`: $select has no body or bodyPreview): next 14 days; subject, start, attendees
+BFF: drop cancelled, private and started events -> 200 {listed, meetings}
+Failure path: calendar down or throttled -> 503 unavailable for this list only; briefing from records still works
+```
+
+### 35.5 Processing locations
+
+As the "F-030" rows of section 3. SYS-009 is not recorded, so sandbox stays refused until it is recorded as Australia (F-019 OI-02).
+
+### 35.6 Rollback (F-030)
+
+Revert the feature's merge commit. This removes the routes, the page, the CON-11 operation, AST-14, the RS-28a targets, the PDF writer and the generator slice, and restores the previous pack version (then run `npm run generate`). There is no store, table or tenant change, and no data migration. AI Suggestion rows written in a simulated run disappear with the run.
+
+### 35.7 Sources
+
+`specs/030-one-click-briefing-pack/` (plan, data model, contracts, ADRs); the F-019, F-020, F-027 and F-018 sections above.
+
+## 36. F-032 notifications (built in simulated mode; read against the code at T116; awaiting G5)
+
+**Source**: `specs/032-notifications/plan.md`, ADR-F032-01 to ADR-F032-05, CR-F032-01 to CR-F032-09, contracts
+`teams-activity-graph.openapi.yaml`, `notifications-bff.openapi.yaml`, `teams-ports.md`. **Status**: built and run in simulated
+mode only; sandbox is a person's (`connectors/teams/SANDBOX-HANDOFF.md`). The catalogue lines OI-F032-SVC-TEAMS and
+OI-F032-SVC-OUTBOX are closed and the consulted users are in the reminder read (OI-F032-CONSULTED closed). Where this section
+and the code differ, the code is right: the differences found at T116 are listed in 34.8. This section replaces, for F-032, the forward notes in
+§15 ("F-032 (later; reads escalation-event rows)"), §19 ("Teams and mail") and §31: F-032 reads no event row and sends
+no mail (Ruling 1, ADR-F032-04).
+
+### 36.1 Context (delta)
+
+```text
+  Hub user (browser) --HTTPS, user token--> Backend-for-frontend --CON-08 as the user--> SYS-006 Dataverse (records mock)
+      ^ header control, profile section        |  (owner change, position action, escalation: + notification rows)
+      |                                        |  (list, count, read marks, choices: party-only rows)
+      |                                        v
+      |                                   SYS-006 srih_notification, srih_notificationchoice
+      |                                        ^
+  Background service: notification-send job ---+--CON-08 notification delivery use (claim, outcome; OI-F032-SVC-OUTBOX)
+      |                                        +--CON-08 commitment reminder read (listed; consulted: OI-F032-CONSULTED)
+      +--F-012 HubUserDirectory --> SYS-001 hub-user list
+      +--CON-04 as the notification service (OI-F032-SVC-TEAMS, OI-01)--> SYS-003 Teams (simulated: Teams mock :3458)
+  Scenario engine --teams.meeting--> Teams mock (simulation only; nothing reads it)
+```
+
+New for F-032: two SYS-006 tables and rules RS-47 to RS-51; `packages/notification-rules`; the BFF notification doors
+(6 operations); the `notification-send` job; CON-04; the Teams mock. No new external system beyond SYS-003 (already in
+the catalogue), no new package, no direct call from the browser, no mail.
+
+### 36.2 Containers (delta)
+
+```text
+Web app
+  features/notifications/* (NotificationsControl in the header place "notifications" (CR-F032-07), NotificationList,
+                            ProfileNotificationSection); shared/feed/* reused for item layout and words
+Backend-for-frontend
+  api/notification-doors.ts (listMyNotifications, countMyUnreadNotifications, markNotificationRead,
+                             markAllNotificationsRead, getMyNotificationChoices, saveMyNotificationChoices)
+    --> notifications/* (list, count, choices, capture-summary (F-018 countNewItems), item-words)
+    --> F-006 access-reads / access-changes --> CON-08 as the user
+  notifications/raise.ts: notificationRowsFor -- called inside
+    api/register-owner-doors.ts changePrimaryOwnerDoor (CR-F032-06), api/position-write-doors.ts (CR-F032-04),
+    risks/escalation.ts escalateWrites (CR-F032-05)
+Background service (F-012)
+  jobs/notification-send.ts --> adapters/dataverse-notification-rows.ts --> CON-08 (delivery use)
+                            --> adapters/commitment-reminder-reader.ts --> CON-08 (listed reminder read)
+                            --> RecipientGuard (HubUserDirectory, seeded hub users in simulation, CR-F032-08)
+                            --> adapters/teams-sender.ts --> CON-04
+                            --> HeldAsideActions (send-back, discard; outcome_unknown added, CR-F032-08)
+packages/notification-rules (kinds, words, teamsAllowedFor, event keys, channel defaults, wording validator)
+Connectors
+  CON-04 connectors/teams (sendNotification, health, capabilities; F-002 call guard, filter, mode, limiter)
+  CON-08: + srih_notification, srih_notificationchoice, conditional claim (CR-F032-01)
+Mocks
+  teams mock :3458 (TM-01 to TM-07; teams.meeting intake) -- replaces the generic mock-SYS-003 part (CR-F032-08)
+  records mock: + RS-47 to RS-51; the scope-change action also applies RS-50; changePositionState writes rows (CR-F032-04)
+  ring-fence probe: + notifications-list, notifications-count, notification-choices
+```
+
+**Trust boundaries**:
+- **B1** browser ↔ backend: user token; every door decides with F-006.
+- **B2** backend ↔ CON-08 as the signed-in user: row security, party-only rows (RS-48, RS-51), create rule RS-47.
+- **B3** background service ↔ CON-08 under the delivery use (RS-48, RS-49) and the listed reminder read; refused to user
+  tokens; reads no business record.
+- **B4** background service ↔ CON-04 ↔ Teams: service identity; `general` only plus the recipient id (OI-02); hub users
+  only; Australia only.
+- **B5** Teams: outside the hub's access rules (A-05), which is why a message carries no record fact.
+
+### 36.3 Data flows
+
+1. **Raise** (owner change, position submit / approve / return, escalation): the owning door builds rows with
+   `notificationRowsFor` as the causing user (hub user, `mayOpen`, de-duplicate, `teamsAllowed`) and writes them in the
+   same change as the event; the reply carries `notNotifiedCount`.
+2. **Reminder raise**: each minute the job asks whether a step time has passed today (Canberra); if so it calls
+   `dueRemindersOn(today)` under the listed read and creates rows under the delivery use; the row id stops a repeat.
+3. **Send**: the job lists pending rows, checks the hub-user list and the recipient's choice, claims the row (RS-49),
+   calls CON-04, and records the outcome. The in-hub row exists whatever happens.
+4. **Scope change**: the store's scope-change action changes the record and, in the same transaction, sets
+   `teamsAllowed = no` on the record's open rows (RS-50).
+5. **List and count**: the viewer's rows (party-only), then each record as the viewer; hidden records give nothing.
+6. **Choices**: the viewer's own rows; risk escalation is fixed on.
+
+### 36.4 Text sequences (each with its failure path)
+
+**S1 — Raise in the causing request (escalation shown; owner change and positions alike)**
+
+```text
+User -> BFF: escalateRisk(riskId, level) (user token, Idempotency-Key)
+BFF -> F-006: decide escalate (as the user)
+BFF -> raise.ts: notificationRowsFor(event{kind risk-escalated, record, recipients from risks.escalationContacts.<level>}, user)
+raise.ts -> HubUserDirectory: is each a hub user?
+raise.ts -> F-006: accessOfNamedUser + mayOpen for each (as the record is in this request)
+raise.ts -> notification-rules: teamsAllowedFor(sensitivity, scope, ringFencedScopes)
+raise.ts --> BFF: rows (one per recipient, id UUID v5), notNotifiedCount
+BFF -> CON-08 (as the user): one change set: flag + history + event + notification rows
+CON-08 --> BFF: saved
+BFF --> User: 200 {notified, notNotifiedCount}
+
+Failure paths:
+Store refuses or is down -> the whole change set fails -> 503; no flag, no event, no row
+Hub-user list unreadable -> every recipient refused (fail closed) -> rows for none; notNotifiedCount = all
+Same level again -> F-023 writes no event (E-1) -> no row
+A recipient may not open the risk -> no row for them; counted only
+Row id already exists (a repeat) -> store refuses the second create; the first row stands (FR-008)
+```
+
+**S2 — Reminder raise**
+
+```text
+Scheduler -> notification-send: run (every 60 s)
+Job -> settings: notification.reminderTimes (Canberra); has a step time passed today and no raise yet today?
+Job -> commitment-reminder-reader (listed read): dueRemindersOn(today)
+Reader --> Job: reminders {commitmentId, kind|null, recipients, sensitivity, scope}
+Job -> CON-08 (delivery use): create rows (eventKey reminder:<id>:<day>, teamsAllowed from sensitivity and scope)
+Failure paths:
+Schedule unreadable -> no reminders, one support alert (F-021 R-1)
+Store down during creates -> run ends partial; rows not created are created by the next run (same ids, no repeat)
+Catalogue does not list the delivery use -> the job is refused at registration (OI-F032-SVC-OUTBOX); nothing runs
+```
+
+**S3 — Send with the single decision point**
+
+```text
+Job -> CON-08: list pending rows (RS-48 columns only)
+Job -> RecipientGuard: hub user? (no -> claim pending->not-sent, notSentReason not-a-hub-user)
+Job -> CON-08: recipient's choice for the kind (RS-51); muted and kind not risk-escalated -> not-sent (muted)
+Job -> CON-08: claim pending->sending with If-Match version (RS-49; accepted only if teamsAllowed yes)
+CON-08 --> Job: claimed
+Job -> CON-04: sendNotification({recipient, kind}, requestId)
+CON-04 -> Teams mock / Teams: POST /users/{id}/teamwork/sendActivityNotification (kind words + list link)
+Teams --> CON-04: 204
+Job -> CON-08: sending->sent, teamsSentOn; run history: event time, ready time
+Failure paths:
+Claim refused, teamsAllowed no -> pending->not-sent (teams-not-allowed); no call
+Claim refused, version changed -> conflict; the row is left for the next run; no call
+429 Retry-After n -> wait >= n, retry (<= 2); still 429 -> sending->held-aside (throttled); support alert
+Slow (10 s) -> attempt limit 8,000 ms -> timeout after the request was sent -> sending->outcome-unknown; no resend
+Down -> retries, breaker opens 30,000 ms -> held-aside (unavailable)
+Malformed reply -> bad_data -> held-aside; never sent
+Process stops while a row is sending -> start-up recovery marks it outcome-unknown
+```
+
+**S4 — Scope change while a send is pending (Story 5 scenarios 12, 13)**
+
+```text
+User -> BFF: changeScopeAndSensitivity(record, target) (F-006; route from F-049)
+BFF -> CON-08 (as the user): bound scope-change action
+CON-08: change the record and its children; RS-50 sets teamsAllowed no on open rows of that record; one transaction
+Job -> CON-08: claim -> refused (teamsAllowed no) -> not-sent; no call; the in-hub row stays, shown only to a viewer who may open the record
+Failure / window path:
+The job claimed the row before the change -> the one call goes (content-free); the row ends sent with teamsAllowed no;
+  the window is at most one call (<= 30,000 ms) (ADR-F032-03, T-RACE-01)
+Scope-change action fails -> nothing changes, including teamsAllowed
+```
+
+**S5 — Held-aside send-back**
+
+```text
+Hub administrator -> job control: POST /v1/held-aside-items/{itemRef}/send-back (audit first, F-012)
+Job: checks again: hub user; for a reminder, the step 1 facts (status, sensitivity, scope) and the recipient's access;
+     claim held-aside->sending (accepted only if teamsAllowed yes) -> send
+Failure paths:
+Commitment Done or Cancelled, or access removed -> held-aside->discarded (stale), reason source-record-withdrawn, logged
+teamsAllowed no -> discarded (teams-not-allowed); the in-hub row stays
+Risk escalation held aside -> the in-hub row is in the contact's list throughout (FS-NOT-04)
+```
+
+**S6 — List and count**
+
+```text
+User -> BFF: listMyNotifications / countMyUnreadNotifications
+BFF -> CON-08 (as the user): own rows within notification.listRetentionDays, newest first (party-only)
+BFF -> F-006 read sequence: each row's record as the user; hidden -> dropped
+BFF -> F-018 countNewItems (as the user): capture summary when > 0
+BFF -> item-words: wording from placeholders; title only for a general commitment reminder
+BFF --> User: page (no name, no hidden or opinion field)
+Failure paths:
+recipient query names another user -> 403; security-log entry, no content
+Store down -> 503; no partial page
+A record became hidden since the notification -> not listed, not counted
+```
+
+**S7 — Save Teams choices**
+
+```text
+User -> BFF: saveMyNotificationChoices(choices)
+BFF: refuse risk-escalated (400 risk_escalation_fixed)
+BFF -> CON-08 (as the user): own rows (RS-51); access log entry
+Failure paths: store down -> 503 nothing saved; another user's row -> refused by the store
+```
+
+**S8 — Scenario-engine meeting intake**
+
+```text
+Scenario engine -> Teams mock intake: teams.meeting {host side, transcript at or below general}
+Teams mock: holds the meeting and transcript in run state; no connector route reads it
+Failure paths: content above general -> refused by the intake (TM-07); unknown event type -> F-043 receipt "not taken"
+```
+
+### 36.5 Processing locations added by F-032
+
+Every new part runs where its host runs (workstation, CI, or UST Azure Australian region when hosted by F-011). SYS-003
+in sandbox: residency not recorded (OI-03); CON-04 refuses to be enabled outside simulated mode until it is
+`Australia`. The Teams mock runs on loopback with synthetic data only.
+
+### 36.6 Rollback (F-032)
+
+Revert the feature's merge commit: removes the connector, mock, job, doors, screens, rule package, the two tables and
+RS-47 to RS-51 in the simulated store, and the nine CR changes; puts back the generic `mock-SYS-003` part; restores pack
+2.31.0 (`npm run generate`). F-014, F-022 and F-023 return to writing no notification row. In a real store a person
+drops the two tables; nothing refers to them.
+
+### 36.7 Sources
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `specs/032-notifications/plan.md` | plan stage | see G3 pack |
+| `specs/032-notifications/contracts/notifications-bff.openapi.yaml` | 1.0.0 | see G3 pack |
+| `specs/032-notifications/contracts/teams-activity-graph.openapi.yaml` | 1.0.0 | see G3 pack |
+
+### 36.8 Differences found when this section was read against the code (T116)
+
+Components, the five trust boundaries (B1 to B5) and the eight sequences with their failure paths stand as written. Three
+points are worded differently in the code:
+
+1. **Where position rows are raised.** S1 names `api/position-write-doors.ts`; the rows for submit, approve and return are built by
+   `notifications/position-events.ts` and written from `api/position-version-doors.ts` (the door that changes a version's state).
+   `api/register-owner-doors.ts` (owner change) and `api/risk-escalation-doors.ts` (escalation) are as written.
+2. **The reminder step is its own file.** S2's raise runs from `jobs/notification-reminders.ts`, called by `jobs/notification-send.ts`
+   on each of its 60-second runs; the step reads the clock the start-up gives it (a test sets one).
+3. **"Canberra" in S2 and 34.3 item 2 means the hub's configured time zone.** The hub has one zone today, F-021's
+   (`packages/commitment-rules/canberra-date.ts`); no separate time-zone setting exists, so `notification.reminderTimes` is read in
+   that zone. Spec A-02 and `data-model.md` now say "the hub's configured time zone".
 
 ## 37. F-045 policy and consultation watch (built in simulated mode; awaiting G5)
 

@@ -28,6 +28,8 @@ describe("T-CTR-01 one contract file for the connector and the mock", () => {
     // 1.6.0: F-034 adds four entity sets and the sentiment code pattern (CR-03, CR-04); 1.5.0 before the base merge.
     // 1.7.0: F-022 adds the issue and position enums, the draft columns and two entity sets (CR-F022-02, CR-F022-11).
     // 1.8.0: F-031 adds five columns and the owner-only digest choice table (CR-F031-02), all additive.
+    // 1.9.0: F-032 adds two entity sets, notifications and notification choices (CR-F032-01), also additive. F-031's 1.8.0 is on the
+    // base, so F-032 takes the next minor and 1.8.0 keeps its meaning (pr feedback 3, item 5).
     // 1.9.0: F-045 adds five watch entity sets (CR-F045-02, DEC-F045-20), additive, raised at merge-step after F-031's 1.8.0.
     expect(connectorSide.version).toBe("1.9.0");
   });

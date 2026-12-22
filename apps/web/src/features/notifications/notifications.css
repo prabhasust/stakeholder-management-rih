@@ -1,0 +1,74 @@
+/*
+ * Where the notification screens' blocks sit (F-032; design-system.md 12). Layout only: every card, button, chip and badge keeps the
+ * look the shared components give it. Tokens only.
+ */
+
+.notifications-control {
+  position: relative;
+}
+
+/* The panel opens under the button, on top of the page, and never wider than the screen. */
+.notifications-panel {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: 20;
+  inline-size: min(calc(var(--space-unit) * 50), calc(100vw - var(--space-2) * 2));
+  max-block-size: calc(var(--space-unit) * 48);
+  overflow-y: auto;
+  padding: var(--space-2);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+/* On a phone the header wraps, so the button is not at the screen's edge: the panel is placed against the screen instead (picture review). */
+@media (max-width: 767px) {
+  .notifications-panel {
+    position: fixed;
+    inset-inline: var(--space-2);
+    inset-block-start: calc(var(--space-unit) * 14);
+    inline-size: auto;
+  }
+}
+
+/* The "Unread" word is a small chip, not a bar across the entry (picture review). */
+.notification-unread-word {
+  align-self: flex-start;
+}
+
+.notifications-title {
+  margin: 0 0 var(--space-1);
+}
+
+.notification-entries,
+.notification-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.notification-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  inline-size: 100%;
+  text-align: start;
+  background: none;
+  border: 0;
+  padding: var(--space-1);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Unread is shown by the word and by weight; colour is never the only signal (NFR-UX-04). */
+.notification-text-unread {
+  font-weight: var(--font-weight-strong);
+}
+
+.notification-meta {
+  color: var(--color-text-muted);
+}

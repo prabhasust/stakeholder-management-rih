@@ -7,8 +7,11 @@ import { ROLE_RIGHTS } from "../../packages/access-model";
 import type { HeldRow } from "../../mocks/data-warehouse/store";
 import { expectRanAtLeastOne, runAnswerKeyCases, type AnswerKeyCase } from "../helpers/answer-key-cases";
 import { expectationsFor, requesterId } from "../helpers/export-expectations";
+import { IDS_PER_ENTRY } from "../../services/bff/src/access/access-log";
 import { startSystem, type StartedSystem } from "../helpers/started-system";
 import { warehouseLoads } from "../helpers/started-wider-gateways";
+import { isBriefingItem } from "../support/briefing-pack";
+import { recordsSeed } from "../support/register-pack";
 import { seededUsersWithGroups } from "../support/seeded-access-settings";
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -31,6 +34,11 @@ const entryOf = (test: string, requester: string) => {
   if (!entry) throw new Error(`The answer key has no ${test} entry for ${requester}.`);
   return entry;
 };
+/** The row ids of F-030's briefing commitments and risks in the records seed. */
+const briefingRowIds = (): Set<string> => new Set(recordsSeed().records
+  .filter((record) => isBriefingItem(record.itemId))
+  .map((record) => String(record.mockSeedForm.srih_commitmentid ?? record.mockSeedForm.srih_riskid ?? ""))
+  .filter((id) => id !== ""));
 const logRowsOf = (action: string, person: string) => system.records.accessLogRows().filter((row) => row.srih_action === action && row.srih_actinguser === person);
 
 describe("T-EXP-01 a role with no export right is refused, and the refusal is logged", () => {
@@ -81,8 +89,15 @@ describe("T-EXP-03 one export entry per table, and a read entry for a requester 
     const tables = Object.keys(expected.rowsByTable ?? {});
     const cases: Array<AnswerKeyCase<string>> = tables.map((table) => ({ name: table, expected: "one export entry" }));
     const entries = logRowsOf("export", person).filter((row) => row.srih_outcome === "allowed");
+    const briefingIds = briefingRowIds();
     expectRanAtLeastOne(runAnswerKeyCases(cases, ({ name }) => {
-      expect(entries.filter((row) => String(row.srih_recordtable).endsWith(name)), name).toHaveLength(1);
+      const ofTable = entries.filter((row) => String(row.srih_recordtable).endsWith(name));
+      const ids = ofTable.flatMap((row) => String(row.srih_recordids).match(/[0-9a-f-]{36}/g) ?? []);
+      // F-042's check: the table's own rows fill one entry (no more than IDS_PER_ENTRY ids), so the table has one entry.
+      expect(ids.filter((id) => !briefingIds.has(id)).length, `${name} rows without F-030's`).toBeLessThanOrEqual(IDS_PER_ENTRY);
+      // F-030's rows are set aside, not the check: they can push the table past the log's limit of ids for one entry, so the
+      // table has one entry for each IDS_PER_ENTRY ids it holds, and a table that fits in one still has exactly one.
+      expect(ofTable, name).toHaveLength(Math.ceil(ids.length / IDS_PER_ENTRY));
     }));
     expect(logRowsOf("read", person).length).toBeGreaterThan(0);
   });

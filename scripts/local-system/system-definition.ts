@@ -35,6 +35,7 @@ import { createDocumentsMock, DEFAULT_DOCUMENTS_MOCK_PORT } from "../../mocks/do
 import { createOutlookCalendarMock, DEFAULT_OUTLOOK_CALENDAR_MOCK_PORT } from "../../mocks/outlook-calendar/server";
 import { createOutlookMailMock, DEFAULT_OUTLOOK_MAIL_MOCK_PORT } from "../../mocks/outlook-mail/server";
 import { createExcelWorkbooksMock, DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT } from "../../mocks/excel-workbooks/server";
+import { createTeamsMock, DEFAULT_TEAMS_MOCK_PORT, type TeamsMock } from "../../mocks/teams/server";
 import { createOnenoteNotesMock, DEFAULT_ONENOTE_NOTES_MOCK_PORT } from "../../mocks/onenote-notes/server";
 import { startProxy } from "../../mocks/direct-call-proxy/proxy-server";
 import { createFlowsMock, type FlowsMock } from "../../mocks/flows/server";
@@ -64,6 +65,7 @@ import { createLocalHubClock } from "../local-hub-clock";
 import { localSecurityJobs } from "../local-security-jobs";
 import { bridgeSupportGroupToIdentity } from "../pam-identity-bridge";
 import { startSimulatedBackground, type SimulatedBackground } from "../start-background-simulated";
+import { createSimulatedNotificationSend } from "../simulated-notification-send";
 import { createSimulatedPolicyWatch, createSimulatedReceiptPortal } from "../simulated-policy-watch";
 import { createSimulatedReminderReads } from "../simulated-reminder-reads";
 import { createSimulatedAccessServices, type StartedLabelsRun, type StartedNotesWorkbooksMocks, type StartedOutlookMocks, type StartedRecordsMock } from "../simulated-access-services";
@@ -121,6 +123,8 @@ export interface PortPlan {
    */
   onenoteNotes: number;
   excelWorkbooks: number;
+  /** F-032: the Teams mock (SYS-003, 3458), after the workbooks mock. */
+  teams: number;
   /** F-041: the SaaS product mock (SYS-017, DEC-F041-14). */
   saas: number;
   /** F-042: the warehouse mock (SYS-016, 3455), the reference database mock (SYS-025, 3456) and the reporting mock (SYS-026, 3457). */
@@ -137,6 +141,16 @@ export interface PortPlan {
   flows: number;
   background: number;
   web: number;
+}
+
+/** What the start knows about the Teams mock it started (F-032 T043). The token is a run-bound mock token, never a real one. */
+export interface StartedTeamsMock {
+  mock: TeamsMock;
+  runId: string;
+  token: string;
+  /** The Graph base address, ending in `/v1.0`. */
+  baseUrl: string;
+  certificatePem: string;
 }
 
 /** What the parts of one start share. Each part fills in what later parts need. */
@@ -201,6 +215,8 @@ export interface SystemContext {
   publicSources?: Record<string, { runId: string; url: string; credential: string }>;
   /** F-033: the notes and workbooks mocks, their runs and per-user tokens. */
   notesWorkbooks?: Partial<StartedNotesWorkbooksMocks>;
+  /** F-032: the Teams mock, its run and the run's one service token. */
+  teamsMock?: StartedTeamsMock;
   /** F-041: the SaaS mock, its run and address. */
   saasMock?: { mock: SaasProductMock; runId: string; url: string; certificatePem: string };
   /** F-041: the connector and stores the backend and the background service share. */
@@ -223,6 +239,8 @@ export interface SystemContext {
   portal?: SimulatedPortalServices;
   /** F-039: what a harness adds to CON-20; never set by the command. */
   powerAppsHarness?: PowerAppsHarnessOptions;
+  /** F-032 T101 of the tests: the clock the `notification-send` job raises reminders by; never set by the command. */
+  reminderClock?: () => Date;
   /** Every access decision the backend sent a security event for, for tests to read. */
   accessEventFacts?: AccessEventFacts[];
   engineUrl?: string;
@@ -283,11 +301,13 @@ function seedNames(): string[] {
  * `mock-SYS-005` or `mock-SYS-022` part is made.
  * F-039 (CR-F039-05): the Dynamics 365, portal site and app client seeds by `dynamics-365-mock`, `portal-site-mock` and
  * `app-client-mock`, so no generic `mock-SYS-015`, `mock-SYS-019` or `mock-SYS-024` part is made.
+ * F-032 (ADR-F032-05): the Teams seed by `teams-mock`, so no generic `mock-SYS-003` part is made.
  */
 // F-042: the warehouse seed (sys-016) by `warehouse-mock`; the database (sys-025) and reporting (sys-026) seeds join below.
 // F-039's three seeds (sys-015, sys-019, sys-024) come after the base's list.
+// F-032: the Teams seed (sys-003) by the Teams mock, in its place in the base's list.
 const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set([
-  "sys-005", "sys-008", "sys-009", "sys-013", "sys-016", "sys-017", "sys-020", "sys-022", "sys-023", "sys-025", "sys-026",
+  "sys-003", "sys-005", "sys-008", "sys-009", "sys-013", "sys-016", "sys-017", "sys-020", "sys-022", "sys-023", "sys-025", "sys-026",
   "sys-015", "sys-019", "sys-024",
 ]);
 
@@ -648,6 +668,21 @@ const excelWorkbooks: SystemPart = {
   },
 };
 
+/** F-032's Teams mock (SYS-003), on the same run manager. Making its run loads and checks the seed. */
+const teamsMock: SystemPart = {
+  name: "teams-mock",
+  async start(context) {
+    const mock = createTeamsMock({ manager: needed(context.manager, "Mock control") });
+    const run = mock.createRun({ simulationNow: simulationNowOf(context) });
+    const listening = await mock.listen(context.ports.teams);
+    context.teamsMock = { mock, ...run, baseUrl: `${listening.url}/v1.0`, certificatePem: listening.certificatePem };
+    return {
+      name: "teams-mock", url: listening.url, stop: listening.close,
+      ready: async () => { if (!mock.seedSummary(run.runId)) throw new Error("The Teams mock has no seed loaded."); },
+    };
+  },
+};
+
 /** F-041's SaaS product mock (SYS-017), on the same run manager. It sends its webhooks to the backend once that listens. */
 const saasProductMock: SystemPart = {
   name: "saas-product-mock",
@@ -969,6 +1004,11 @@ const backgroundService: SystemPart = {
       saas: context.saas,
       // F-021 (CR-F021-06): the reminder check reads the records mock as its own identity, in a simulated start only.
       reminders: context.profile.mode === "simulated" && context.recordsMock ? createSimulatedReminderReads(context.recordsMock) : undefined,
+      // F-032 (CR-F032-08): the `notification-send` job, against the records mock and the Teams mock, in a simulated start only.
+      notifications: context.profile.mode === "simulated" && context.recordsMock && context.teamsMock
+        ? createSimulatedNotificationSend({ records: context.recordsMock, teams: context.teamsMock })
+        : undefined,
+      reminderClock: context.reminderClock,
       // F-045 (T095, CR-F045-12): the policy watch read, with its `tick` trigger. It reads the started feeds mock as CON-15 and writes the records mock as its own identity.
       policyWatch: policyWatchOf(context),
     });
@@ -1031,6 +1071,7 @@ export function systemDefinition(): SystemStep[] {
     consultationPortalMock,
     onenoteNotes,
     excelWorkbooks,
+    teamsMock,
     saasProductMock,
     dynamicsMock,
     portalSiteMock,
@@ -1085,6 +1126,7 @@ export function settingsPorts(settings: SimulationSettings, profile: Environment
     consultationPortal: Number(env.CONSULTATION_PORTAL_MOCK_PORT ?? DEFAULT_CONSULTATION_PORTAL_MOCK_PORT),
     onenoteNotes: Number(env.ONENOTE_NOTES_MOCK_PORT ?? DEFAULT_ONENOTE_NOTES_MOCK_PORT),
     excelWorkbooks: Number(env.EXCEL_WORKBOOKS_MOCK_PORT ?? DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT),
+    teams: Number(env.TEAMS_MOCK_PORT ?? DEFAULT_TEAMS_MOCK_PORT),
     saas: Number(env.SAAS_MOCK_PORT ?? DEFAULT_SAAS_MOCK_PORT),
     warehouse: Number(env.WAREHOUSE_MOCK_PORT ?? DEFAULT_WAREHOUSE_MOCK_PORT),
     database: Number(env.DATABASE_MOCK_PORT ?? DEFAULT_DATABASE_MOCK_PORT),

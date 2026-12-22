@@ -8,16 +8,19 @@ import type { AddressInfo } from "node:net";
 import { resolveSeededUserId, seededUserAliasIds } from "../../data/synthetic/seeded-users";
 import { getFaultBehavior } from "../shared/fault-modes";
 import {
-  findSeededUser, listSeededUsers, RECORDS_AI_LOG_WRITER_PERSONA_ID, RECORDS_AUDIT_PERSONA_ID, RECORDS_DIRECTORY_SYNC_PERSONA_ID, RECORDS_POLICY_WATCH_PERSONA_ID, RECORDS_REMINDER_CHECK_PERSONA_ID,
+  findSeededUser, listSeededUsers, RECORDS_AI_LOG_WRITER_PERSONA_ID, RECORDS_AUDIT_PERSONA_ID, RECORDS_DIRECTORY_SYNC_PERSONA_ID,
+  RECORDS_NOTIFICATION_JOB_PERSONA_ID, RECORDS_POLICY_WATCH_PERSONA_ID, RECORDS_REMINDER_CHECK_PERSONA_ID,
   RECORDS_SERVICE_PERSONA_ID, RECORDS_SERVICE_WRITER_ID, type SeededHubUser,
 } from "../shared/persona";
 import { aiLogWriterReply } from "./ai-suggestion-log-rule";
+import { notificationJobReply } from "./notification-job-rule";
 import { reminderCheckReply } from "./reminder-read";
 import { policyWatchReply } from "./policy-watch-persona";
 import { applyChangeSet } from "./change-set";
 import { upsertInternalPerson } from "./directory-sync";
 import { callerRequestIdentifier } from "../shared/request-log";
 import type { MockRunManager } from "../shared/run-manager";
+import type { MockSeed } from "../shared/seed-loader";
 import { withSettingsAccess } from "./access-rules";
 import { columnClass, isKnownEntitySet } from "./columns";
 import { describeRecordStoreMock, type RecordStoreMockDescription } from "./description";
@@ -88,6 +91,7 @@ export interface RecordStoreMockOptions {
   retryAfterSeconds?: number;
 }
 
+
 type Level = SeededHubUser["hubWideClearance"];
 
 /**
@@ -132,6 +136,8 @@ export interface RecordStoreRun {
   reminderCheckToken: string;
   /** F-020: the AI Suggestion log writer's token for this run (RS-28). Accepted in simulated mode only. */
   aiLogWriterToken: string;
+  /** F-032: the notification job's token for this run (RS-48, RS-49, RS-51). Accepted in simulated mode only. */
+  notificationJobToken: string;
   /** F-045: the policy watch read's token for this run (RS-W1). Accepted in simulated mode only. */
   policyWatchToken: string;
 }
@@ -353,6 +359,8 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
     const isReminderCheck = found?.personaId === RECORDS_REMINDER_CHECK_PERSONA_ID && mode === "simulated";
     // F-020 (RS-28): the AI Suggestion log writer, accepted in simulated mode only.
     const isAiLogWriter = found?.personaId === RECORDS_AI_LOG_WRITER_PERSONA_ID && mode === "simulated";
+    // F-032 (RS-48, RS-49, RS-51): the background service's notification job, accepted in simulated mode only.
+    const isNotificationJob = found?.personaId === RECORDS_NOTIFICATION_JOB_PERSONA_ID && mode === "simulated";
     // F-045 (RS-W1): the policy watch read, accepted in simulated mode only.
     const isPolicyWatch = found?.personaId === RECORDS_POLICY_WATCH_PERSONA_ID && mode === "simulated";
     const seededUser = found && found.run.seedName === SEED_NAME ? findSeededUser(found.personaId) : undefined;
@@ -363,7 +371,7 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       ? withChanges(withSettingsAccess(seededUser), userChanges.get(`${found.run.runId}:${seededUser.personaId}`))
       : undefined;
     const store = found ? storeOf(found.run.runId) : undefined;
-    if (!found || !store || (!user && !isServiceIdentity && !isDirectorySync && !isAuditIdentity && !isReminderCheck && !isAiLogWriter && !isPolicyWatch)) {
+    if (!found || !store || (!user && !isServiceIdentity && !isDirectorySync && !isAuditIdentity && !isReminderCheck && !isAiLogWriter && !isNotificationJob && !isPolicyWatch)) {
       return sendReply(response, errorReply(401, ERROR_CODES.unauthorised, "The access token is missing or not accepted."));
     }
     const { run } = found;
@@ -426,6 +434,19 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
           });
         },
       }));
+    }
+
+    // F-032 (RS-47 to RS-49, RS-51): the notification job reads the listed columns, claims a row and raises a reminder, and
+    // does nothing else; every other route, table and column is refused to it with nothing changed.
+    if (isNotificationJob) {
+      const recordRoute = RECORD_ROUTE.exec(url.pathname);
+      return finish(operation
+        ? notificationJobReply({
+          store, operationName: operation.name, entitySet, id: undefined, recordId: recordRoute?.[2]?.toLowerCase(), method: request.method ?? "",
+          body, query: url.searchParams, rawQuery: url.search.replace(/^\?/, ""), pathname: url.pathname, origin, headers: request.headers,
+          faultMode: run.faultMode,
+        })
+        : forbiddenReply("SRIH:RS-48 The notification job may not use this route."));
     }
 
     // F-045 (RS-W1): the policy watch read reads and writes watch items and its read position, and nothing else.
@@ -505,8 +526,9 @@ export function createRecordStoreMock(options: RecordStoreMockOptions): RecordSt
       const auditToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_AUDIT_PERSONA_ID)?.credential ?? "";
       const reminderCheckToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_REMINDER_CHECK_PERSONA_ID)?.credential ?? "";
       const aiLogWriterToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_AI_LOG_WRITER_PERSONA_ID)?.credential ?? "";
+      const notificationJobToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_NOTIFICATION_JOB_PERSONA_ID)?.credential ?? "";
       const policyWatchToken = manager.issueFixedPersonaCredential(run.runId, RECORDS_POLICY_WATCH_PERSONA_ID)?.credential ?? "";
-      return { runId: run.runId, tokens, serviceToken, directorySyncToken, auditToken, reminderCheckToken, aiLogWriterToken, policyWatchToken };
+      return { runId: run.runId, tokens, serviceToken, directorySyncToken, auditToken, reminderCheckToken, aiLogWriterToken, notificationJobToken, policyWatchToken };
     },
     changeUserAccess(runId, personaId, changes) {
       userChanges.set(`${runId}:${hubUserIdOf(personaId)}`, changes);

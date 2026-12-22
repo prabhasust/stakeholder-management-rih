@@ -197,9 +197,9 @@ describe("T-SEED-02 AST-07, AST-08 the field log holds names and classes, never 
 });
 
 describe("T-OPS-01 mock part: the mock describes AST-13", () => {
-  it("lists rule AST-13 and the version 1.2.0 of the mock", () => {
+  it("lists rule AST-13 and the version of the mock (1.3.0 since F-030 added AST-14)", () => {
     const description = running.mock.describe();
-    expect(description.mockVersion).toBe("1.2.0");
+    expect(description.mockVersion).toBe("1.3.0");
     expect(description.rules.map((rule) => rule.ruleId)).toContain("AST-13");
     expect(description.rules.find((rule) => rule.ruleId === "AST-13")?.summary).toMatch(/fingerprint/i);
   });

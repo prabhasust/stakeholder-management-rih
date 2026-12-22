@@ -29,6 +29,10 @@ export interface ReminderCommitment {
   sensitivity: "general" | "sensitive" | "restricted";
   owner: string;              // hub user id (responsiblePerson)
   informed: readonly string[];// hub user ids
+  /** F-032 CR-F032-03: hub user ids; from the overdue step on a consulted user is treated as informed (R-4). Left out means none. */
+  consulted?: readonly string[];
+  /** F-032 CR-F032-03: the commitment's scope, carried to the reminder so the notification job can decide whether Teams may be told. */
+  scope?: string;
 }
 
 /** Where the rule gets its inputs. The background adapter reads CON-08 under the listed use (CR-F021-06). */
@@ -51,6 +55,8 @@ export interface Reminder {
   title: string | null;       // null unless sensitivity is general (G2 condition 1)
   dueDate: string | null;     // null unless sensitivity is general (G2 condition 1)
   recipients: readonly string[]; // hub user ids only, class general; never names or emails
+  sensitivity: "general" | "sensitive" | "restricted"; // F-032 CR-F032-03: never null; an unknown value is given as "restricted"
+  scope: string;              // F-032 CR-F032-03: never null; a label, not content
   notRemindedCount: number;   // named users left out because they may not open it; never who
 }
 
@@ -77,8 +83,9 @@ export function dueRemindersOn(day: string, source: ReminderSource): Promise<Rem
 - **R-4 Who.**
   - The owner always gets the reminder.
   - Each informed user also gets it, but only for kind `overdue`.
-  - Consulted users never get it.
-  - Each person is listed once per reminder, even when they are both owner and informed.
+  - Each consulted user also gets it, but only for kind `overdue`: a consulted user is treated as informed (F-032
+    CR-F032-03, spec A-03, FS-COM-02). Before the due date consulted users never get it.
+  - Each person is listed once per reminder, even when they are owner, informed and consulted at once.
   - Each recipient is kept only if `mayOpen` is true. The others are counted in `notRemindedCount` and never named.
   - A reminder left with no recipient is not returned.
 - **R-5 What it carries.**
@@ -89,6 +96,8 @@ export function dueRemindersOn(day: string, source: ReminderSource): Promise<Rem
     no description (G2 condition 1, narrowed by the security lead at plan gate feedback 1; Story 4 sc. 11).
   - Which day a commitment is due is still worked out (R-3), so the reminder is raised on the right day; it is just not
     carried when the commitment is above general.
+  - Every reminder, whatever its sensitivity, also carries `sensitivity` and `scope` (F-032 CR-F032-03): two labels the
+    notification job needs to decide whether Teams may be told. They are never null, so a reminder holds nine fields.
   - Never the description, closure note, links, people or stakeholder names (FR-015).
 - **R-6 Order.** By due date, then `commitmentId`, then kind.
 - **R-7 Same answer.** The same day with the same store state gives the identical answer (FR-014; NFR-INT-03).

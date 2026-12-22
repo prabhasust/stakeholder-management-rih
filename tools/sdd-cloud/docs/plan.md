@@ -782,7 +782,7 @@ With Q15's option B, phase 6 adds no service and no region. Option A, reading Gi
   - one R-\* run per merge.
 - **Automatic starts keep slots full,** up to `max_running`, so the bill tracks the backlog rather than the owner's attention.
 - **Retries add at most one execution per failed step.** Usage-limit retries spend the subscription's limit once it resets.
-- **The quota (T080):** the worst case stays 296 vCPU (10 heavy slots plus 3 gate suites). Phase 6 adds no parallelism beyond `max_running`.
+- **The quota (T080):** the worst case was 296 vCPU (10 heavy slots plus 3 gate suites). The owner's quota is 200 (Q29, 22 Dec 2026), so `vcpu: {max: 200}` bounds every start and the rest waits in the queue (`sdd_cloud/vcpu.py`). Phase 6 adds no parallelism beyond `max_running`.
 
 ### 19.8 Rollout
 

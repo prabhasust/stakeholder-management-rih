@@ -4,6 +4,7 @@
 // another identity seed (F-004), the test-only proving write door (LS-08, T031) and fixed ports to make a part fail.
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { expect } from "vitest";
 import { join } from "node:path";
 import { resolveSeededUserId } from "../../data/synthetic/seeded-users";
 import type { AssistantDoorPlan, RecordDoorPlan } from "../../mocks/ring-fence-probe/probe";
@@ -14,7 +15,7 @@ import { hiddenInteractionTargets } from "../support/hidden-interaction-targets"
 import type { SyncRunResult } from "../../services/bff/src/directory-access/internal-people-sync";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
-import type { PortPlan, SystemContext } from "../../scripts/local-system/system-definition";
+import type { PortPlan, StartedTeamsMock, SystemContext } from "../../scripts/local-system/system-definition";
 import type { SaasHarnessOptions } from "../../scripts/simulated-saas-services";
 import type { DynamicsHarnessOptions, PortalHarnessOptions, PowerAppsHarnessOptions } from "../../scripts/simulated-power-platform-services";
 import type { PortalReadRunResult } from "../../services/background/src/jobs/portal-submission-read";
@@ -63,6 +64,8 @@ import type { SaasProductMock } from "../../mocks/saas-product/server";
 const TEST_SEED_PROFILE = "tests/fixtures/environment-profiles/simulated.json";
 
 export interface SystemOptions {
+  /** F-032 T101: the clock the `notification-send` job raises reminders by. A test sets one before every step time so the job's own runs raise none. */
+  reminderClock?: () => Date;
   /** `free` (default): the computer picks every port. `settings`: the command's ports (the end-to-end run, F-010). */
   ports?: "free" | "settings";
   /** Single ports to use instead, to make one part fail on purpose. */
@@ -127,6 +130,8 @@ export interface StartedSystem {
   outlook: StartedOutlookMocks;
   /** F-033: the notes and workbooks mocks, their runs and one delegated token per seeded hub user. */
   notesWorkbooks: StartedNotesWorkbooksMocks;
+  /** F-032: the Teams mock, its run, its service token, and the request log of that run (the sends the mock took). */
+  teamsMock: StartedTeamsMock & { requestLog(): Array<{ method: string; path: string; body?: unknown }> };
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
@@ -245,6 +250,8 @@ export interface RecordsMockControls {
   setFault(mode: FaultMode): void;
   /** Makes the access log refuse writes (false) or accept them again (true). */
   setAccessLogWritable(writable: boolean): void;
+  /** F-030: makes the AI Suggestion log refuse the log writer's writes (false) or accept them again (true). */
+  setAiLogWritable(writable: boolean): void;
   /** Every access log row the run holds, as stored. */
   accessLogRows(): ColumnValues[];
   /** The run's request log (latest 100 entries): payload-free names, outcome and the caller's request id. */
@@ -398,6 +405,7 @@ function recordsControls(manager: MockRunManager, recordStore: { mock: RecordSto
     controlCredential: manager.getRun(runId)?.credential.credential ?? "",
     setFault: (mode) => { manager.setFault(runId, mode); },
     setAccessLogWritable: (writable) => { mock.setWritable(runId, ACCESS_LOG_ENTITY_SET, writable); },
+    setAiLogWritable: (writable) => { mock.setWritable(runId, "srih_aisuggestions", writable); },
     accessLogRows: () => mock.readRows(runId, ACCESS_LOG_ENTITY_SET),
     requestLog: () => manager.status(runId)?.requestLog ?? [],
     readRow: (entitySet, id) => mock.readRow(runId, entitySet, id),
@@ -429,6 +437,14 @@ function assistantControls(manager: MockRunManager, started: StartedAssistantMoc
       if (!mock.resetRun(runId)) throw new Error(`The assistant run ${runId} could not be reset.`);
     },
     plantAnswer: (planted) => { mock.plantAnswer(runId, planted); },
+  };
+}
+
+/** F-032: the Teams mock's run as a test reads it. The log shows the sends the mock took, with only the body it held. */
+function teamsControls(started: StartedTeamsMock): StartedSystem["teamsMock"] {
+  return {
+    ...started,
+    requestLog: () => started.mock.requestLog(started.runId).map(({ method, path, body }) => ({ method, path, ...(body ? { body } : {}) })),
   };
 }
 
@@ -613,6 +629,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     dynamics: options.dynamics,
     portal: options.portal,
     powerApps: options.powerApps,
+    reminderClock: options.reminderClock,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
     env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1" },
   };
@@ -650,6 +667,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     records: recordsControls(manager, recordStore),
     outlook: context.outlook as StartedOutlookMocks,
     notesWorkbooks: context.notesWorkbooks as StartedNotesWorkbooksMocks,
+    teamsMock: teamsControls(context.teamsMock as StartedTeamsMock),
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     reports: reportsControls(context.reportsMock as StartedReportsMock),

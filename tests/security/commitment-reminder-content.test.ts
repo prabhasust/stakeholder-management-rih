@@ -20,6 +20,8 @@ function readOf(caseId: string): ReminderCommitment {
   return {
     id: laid.id, title: laid.sensitivity === "general" ? laid.title : null, dueDate: laid.dueDate, dueDateSetOn: laid.dueSetOn, status: laid.status,
     removal: laid.removal, sensitivity: laid.sensitivity, owner: laid.ownerId, informed: laid.informedIds,
+    // F-032 CR-F032-03: the contract now also carries the consulted users and the scope.
+    consulted: laid.consultedIds, scope: laid.scope,
   };
 }
 
@@ -36,13 +38,22 @@ async function everyReminder(mayOpen?: ReminderSource["mayOpen"]) {
 }
 
 describe("TS-16 what a reminder holds (FR-015)", () => {
-  it("fr_015 each reminder holds exactly the eight listed fields, and the answer exactly its four", async () => {
+  it("fr_015 each reminder holds exactly the nine listed fields, and the answer exactly its four", async () => {
     const answer = await dueRemindersOn(dayOf(7), sourceOf(reminderCases.map(readOf)));
     expect(Object.keys(answer).sort()).toEqual(["day", "notRemindedCount", "reminders", "scheduleReadable"]);
     const found = await everyReminder();
     expect(found.length).toBeGreaterThan(0);
+    // F-032 CR-F032-03 adds `sensitivity` and `scope` (the two words the notification job needs to decide whether Teams may be told); nothing else.
     for (const { caseId, reminder } of found) {
-      expect(Object.keys(reminder).sort(), caseId).toEqual(["commitmentId", "days", "dueDate", "kind", "path", "recipients", "title"]);
+      expect(Object.keys(reminder).sort(), caseId).toEqual(["commitmentId", "days", "dueDate", "kind", "path", "recipients", "scope", "sensitivity", "title"]);
+    }
+  });
+
+  it("fr_015 sensitivity and scope are the commitment's own, and never null whatever the sensitivity", async () => {
+    const found = await everyReminder();
+    for (const { caseId, reminder } of found) {
+      const laid = layout.commitments.find((candidate) => candidate.caseId === caseId)!;
+      expect([reminder.sensitivity, reminder.scope], caseId).toEqual([laid.sensitivity, laid.scope]);
     }
   });
 

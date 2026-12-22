@@ -285,7 +285,10 @@ components:
       required: true
       schema:
         type: string
-        const: "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity,iCalUId"
+        # CR-F017-BRIEF: the second value is the body-free read, used only by F-030 briefing on a meeting.
+        enum:
+          - "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,body,sensitivity,iCalUId"
+          - "id,subject,start,end,organizer,attendees,location,isOnlineMeeting,seriesMasterId,isCancelled,sensitivity,iCalUId"
   schemas:
     GraphId:
       type: string
@@ -325,7 +328,7 @@ components:
     Event:
       type: object
       additionalProperties: false
-      required: [id, subject, start, end, organizer, attendees, isOnlineMeeting, isCancelled, body, sensitivity]
+      required: [id, subject, start, end, organizer, attendees, isOnlineMeeting, isCancelled, sensitivity]
       properties:
         id: { $ref: "#/components/schemas/GraphId" }
         subject: { type: string, maxLength: 1024, x-data-class: general-personal }

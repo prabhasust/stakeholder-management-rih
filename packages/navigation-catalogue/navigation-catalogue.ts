@@ -97,7 +97,7 @@ export const NAVIGATION_CATALOGUE: readonly NavigationCatalogueItem[] = [
   // F-045 (CR-F045-09, DEC-F045-19): the policy watch list. Not built until T051 builds its screens.
   { groupKey: "engagement", itemKey: "policy-watch", title: "Policy watch", path: "/policy-watch", built: true },
   { groupKey: "insight", itemKey: "dashboards", title: "Dashboards", path: "/dashboards", built: true },
-  { groupKey: "insight", itemKey: "briefings", title: "Briefings", path: "/briefings", built: false },
+  { groupKey: "insight", itemKey: "briefings", title: "Briefings", path: "/briefings", built: true },
   // F-031 CR-F031-08 part A: the Data quality page (S17), for the data steward and the S&E lead.
   { groupKey: "care", itemKey: "data-quality", title: "Data quality", path: "/data-quality", built: true },
   // F-033 (CR-F033-04 part A): Migration review (S19), for the data steward.

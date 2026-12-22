@@ -1,0 +1,430 @@
+openapi: 3.1.0
+info:
+  title: SRIH notifications - the in-hub list and channel choices (backend-for-frontend)
+  version: 1.0.0
+  description: >
+    F-032 FR-006, FR-010 to FR-015, FR-047; Story 4 scenarios 2 and 3, Story 5 scenarios 4, 5, 8 and 10, Story 6
+    scenarios 1 to 7. The doors the header notifications control and the profile notification section use. Served by
+    services/bff (ADR-F032-01). Every door follows F-013's record-door conventions RDC-01 to RDC-13
+    (specs/013-record-screens-framework/contracts/record-door-conventions.md), reused, not copied. Every request is
+    decided by F-006's access decision against the current settings, a repeat included (constitution P7). The caller's
+    identity comes only from the validated token (BE-08, BE-09); no door takes another user's id except to refuse it.
+
+    The list and the unread count are worked out as the caller each time they are read (FR-010, DC-05): the caller's own
+    notification rows are read as the caller (party-only rows, RS-N1), then each row's record is read as the caller
+    through F-006's read sequence, and a row whose record the caller may not open now is neither listed nor counted. A
+    record the caller may not open gives no item, name, count, placeholder or gap. The content of an item is worked
+    out from the record at that moment (Key Entities); the store row holds no record content (D12).
+
+    An item never holds a person's name, a hidden field (notes, sentiment, stakeholder views, relationship comment), an
+    opinion field or a comment (FR-011). Only a commitment reminder for a commitment of sensitivity general carries its
+    title (FR-002 step 2). Scope is never returned (FS 9.6).
+
+    Problem replies, the request identifier, the idempotency key, the security scheme, Sensitivity, PageSize and Cursor
+    are F-006's and F-013's definitions, referenced (constitution P3); F-032 adds no problem type and no problem
+    property. Every object schema sets additionalProperties false. Refused requests (401, 403) are written to the
+    security log with the operation, the reason category and the request id, and no notification content (FR-014,
+    FR-047, NFR-SEC-L01). Nothing here sends anything outside the hub.
+  x-srih-feature: F-032
+servers:
+  - url: https://localhost
+security:
+  - HubUserToken: []
+x-srih-rate-limit: >
+  Every operation is under the backend's per-client-address limit from the environment profile (backend.rateLimit,
+  F-004). Over the limit: 429 throttled with Retry-After of 1 to 60 seconds and no hub data. A store throttle that
+  outlasts the connector's retries is also 429 with Retry-After.
+paths:
+  /api/v1/notifications:
+    get:
+      operationId: listMyNotifications
+      summary: One page of the caller's own notifications, newest first (FR-014, FR-010, FR-011, FR-006)
+      description: >
+        Rows for the caller within the retention window (setting notifications.listRetentionDays, data-model §4) are read
+        newest first, as the caller. Each row's record is read as the caller; rows whose record the caller may not open
+        now are dropped without trace (FR-010; Story 5 scenario 8). The capture summary item, when the caller has at least
+        one capture item waiting that they may open, is the first item of the first page and is worked out now as the
+        caller (FR-006); it is never stored. The optional recipient parameter exists only so that a request for another
+        user's list is refused and security-logged (Story 6 scenario 3): a value other than the caller's own hub user id
+        is 403 with nothing read.
+      x-srih-door-kind: read
+      x-srih-access-probe: notifications-list
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the caller's own notifications, one row per event, not a list of the six record types"
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Recipient'
+      responses:
+        '200':
+          description: One page of the caller's notifications as the caller may see them now.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/notifications/unread-count:
+    get:
+      operationId: countMyUnreadNotifications
+      summary: The number of the caller's unread notifications they may still open (FR-014, FR-010; Story 6 scenario 1)
+      description: >
+        Counts the caller's unread rows within the retention window whose record the caller may open now, plus one for
+        the capture summary when it would be shown. At most notifications.countReadLimit rows (200, data-model §4) are
+        read; when more unread rows exist, atLeast is true and the header shows the number with a plus sign. A row the
+        caller may not open now is not counted (Story 5 scenario 8).
+      x-srih-door-kind: read
+      x-srih-access-probe: notifications-count
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "a count of the caller's own unread notifications, not a list"
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The count.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UnreadCount'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/notifications/{notificationId}/read:
+    put:
+      operationId: markNotificationRead
+      summary: Mark one of the caller's notifications as read (P-01; Story 6 scenario 2)
+      description: >
+        The row is read as the caller (RS-N1: party-only) and its record read as the caller; a row that is missing, is
+        another user's, or whose record the caller may not open now is 404 with one body (FS-ACC-04), and a row of
+        another user is also security-logged. Only readOn changes (RS-N2). A repeat leaves the first readOn.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/NotificationId'
+      responses:
+        '204':
+          description: Marked read (or already read).
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/KeyReused'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      summary: Mark every unread notification the caller may open now as read (P-01; Story 6 scenario 2)
+      description: >
+        Marks at most notifications.countReadLimit (200) unread rows, newest first, whose record the caller may open now.
+        Rows the caller may not open are left as they are and never named or counted. The reply gives the number marked
+        and whether unread rows remain (more than the limit).
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Rows marked.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadAllResult'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '409': {$ref: '#/components/responses/KeyReused'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+  /api/v1/me/notification-choices:
+    get:
+      operationId: getMyNotificationChoices
+      summary: The caller's Teams choice for each kind of notification (FR-015; Story 6 scenario 4)
+      description: >
+        One entry per kind. A kind with no own choice shows the administrator's default (FR-016) with source default.
+        Risk escalation is always on and fixed (FS 6.17). There is no email choice (Ruling 1) and no daily summary choice
+        (Ruling 3).
+      x-srih-door-kind: read
+      x-srih-access-probe: notification-choices
+      x-srih-role-lens: not-a-list
+      x-srih-role-lens-reason: "the caller's own notification settings, not a list of the six record types"
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: The caller's choices.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+            Cache-Control: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/NoStore'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChannelChoices'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    put:
+      operationId: saveMyNotificationChoices
+      summary: Save the caller's Teams choices (FR-015; Story 6 scenarios 4 to 6)
+      description: >
+        Takes 1 to 5 choices, one per kind at most. Risk escalation is not in the input's kinds; a body naming it, or
+        turning it off, is 400 field kind with the reason risk_escalation_fixed and nothing saved (Story 6 scenario 5,
+        SC-006). The rows are the caller's own (RS-N4: party-only). The change takes effect for the next send, because the
+        job reads the choice when it sends (data-model §3). The change is logged in F-006's access log.
+      x-srih-door-kind: write
+      parameters:
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/RequestId'
+        - $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChannelChoiceInput'}
+      responses:
+        '200':
+          description: Saved; the caller's choices as they now stand.
+          headers:
+            X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChannelChoices'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/NotSignedIn'}
+        '403': {$ref: '#/components/responses/NotAllowed'}
+        '409': {$ref: '#/components/responses/KeyReused'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/Throttled'}
+        '503': {$ref: '#/components/responses/WriteUnavailable'}
+components:
+  securitySchemes:
+    HubUserToken:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/securitySchemes/HubUserToken'
+  parameters:
+    PageSize:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/PageSize'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/parameters/Cursor'
+    NotificationId:
+      name: notificationId
+      in: path
+      required: true
+      schema: {type: string, format: uuid, x-data-class: general}
+    Recipient:
+      name: recipient
+      in: query
+      required: false
+      description: >
+        Optional. When present it must be the caller's own hub user id; any other value is 403 not_allowed, nothing is
+        read, and the refusal is written to the security log without the value (Story 6 scenario 3).
+      schema: {type: string, format: uuid, x-data-class: general-personal}
+  schemas:
+    Sensitivity:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Sensitivity'
+    Problem:
+      $ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/schemas/Problem'
+    Cursor:
+      $ref: '../../013-record-screens-framework/contracts/records-bff.openapi.yaml#/components/schemas/Cursor'
+    NotificationKind:
+      description: The kind of notification (FS 6.17). One spelling across plan, data model and contracts (data-model §1).
+      type: string
+      enum: [commitment-reminder, position-submitted, position-approved, position-returned, risk-escalated, owner-changed]
+      x-data-class: general
+    TeamsKind:
+      description: The kinds a user may turn Teams on or off for (FR-015). risk-escalated is not one of them.
+      type: string
+      enum: [commitment-reminder, position-submitted, position-approved, position-returned, owner-changed]
+      x-data-class: general
+    RecordKind:
+      type: string
+      enum: [commitment, position, risk, person, organisation]
+      x-data-class: general
+    NotificationItem:
+      description: >
+        One stored notification as the caller may see it now (FR-011). Worked out from the record at read time. Never a
+        person's name, hidden field, opinion field or comment.
+      type: object
+      additionalProperties: false
+      required: [notificationId, kind, whatHappened, recordKind, recordPath, sensitivity, raisedOn, read]
+      properties:
+        notificationId: {type: string, format: uuid, x-data-class: general}
+        kind: {$ref: '#/components/schemas/NotificationKind'}
+        whatHappened:
+          description: The fixed wording of FR-013 filled from approved placeholders only.
+          type: string
+          minLength: 1
+          maxLength: 200
+          x-data-class: general
+        recordKind: {$ref: '#/components/schemas/RecordKind'}
+        recordPath:
+          description: The hub path of the record page, for example /my-commitments/<id>. Access is checked again on opening (FR-012).
+          type: string
+          maxLength: 200
+          pattern: '^/[a-z-]+/[0-9a-f-]{36}$'
+          x-data-class: general
+        dateThatMatters:
+          description: The due date of a commitment reminder; null for every other kind and for a commitment above general.
+          type: [string, 'null']
+          format: date
+          x-data-class: general
+        title:
+          description: Only for a commitment reminder whose commitment's sensitivity is general (FR-002 step 2); null otherwise.
+          type: [string, 'null']
+          maxLength: 200
+          x-data-class: general
+        sensitivity: {$ref: '#/components/schemas/Sensitivity'}
+        raisedOn: {type: string, format: date-time, x-data-class: general}
+        read: {type: boolean, x-data-class: general}
+    CaptureSummaryItem:
+      description: The capture summary (FR-006). Worked out as the caller when the list is read; never stored; nothing about the items' content.
+      type: object
+      additionalProperties: false
+      required: [kind, waitingCount, capturePath]
+      properties:
+        kind: {type: string, const: capture-waiting, x-data-class: general}
+        waitingCount: {type: integer, minimum: 1, maximum: 1000, x-data-class: general}
+        capturePath: {type: string, const: /capture, x-data-class: general}
+    NotificationPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        captureSummary:
+          oneOf:
+            - $ref: '#/components/schemas/CaptureSummaryItem'
+            - type: 'null'
+        items:
+          type: array
+          maxItems: 100
+          items: {$ref: '#/components/schemas/NotificationItem'}
+        nextCursor: {$ref: '#/components/schemas/Cursor'}
+    UnreadCount:
+      type: object
+      additionalProperties: false
+      required: [unread, atLeast]
+      properties:
+        unread: {type: integer, minimum: 0, maximum: 201, x-data-class: general}
+        atLeast: {type: boolean, x-data-class: general}
+    ReadAllResult:
+      type: object
+      additionalProperties: false
+      required: [marked, moreUnread]
+      properties:
+        marked: {type: integer, minimum: 0, maximum: 200, x-data-class: general}
+        moreUnread: {type: boolean, x-data-class: general}
+    ChannelChoice:
+      type: object
+      additionalProperties: false
+      required: [kind, teams, source]
+      properties:
+        kind: {$ref: '#/components/schemas/NotificationKind'}
+        teams: {type: boolean, x-data-class: general-personal}
+        source:
+          type: string
+          enum: [own, default, fixed]
+          description: own = the caller's saved choice; default = the administrator's default (FR-016); fixed = risk escalation.
+          x-data-class: general
+    ChannelChoices:
+      type: object
+      additionalProperties: false
+      required: [choices]
+      properties:
+        choices:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items: {$ref: '#/components/schemas/ChannelChoice'}
+    ChannelChoiceInput:
+      type: object
+      additionalProperties: false
+      required: [choices]
+      properties:
+        choices:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, teams]
+            properties:
+              kind: {$ref: '#/components/schemas/TeamsKind'}
+              teams: {type: boolean, x-data-class: general-personal}
+  responses:
+    BadRequest:
+      description: An input outside the contract's limits; field names it (pageSize, cursor, recipient, kind, choices).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotSignedIn:
+      description: No valid token (urn:srih:problem:not_signed_in). No hub data. Security-logged.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotAllowed:
+      description: >
+        F-006 refused the caller (no hub role), or the request named another user (urn:srih:problem:not_allowed). Nothing
+        read or changed. Security-logged without notification content.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    NotFound:
+      description: The notification is missing, another user's, or its record is one the caller may not open now - one body for all (FS-ACC-04).
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    KeyReused:
+      description: The same Idempotency-Key was sent with a different body or target (urn:srih:problem:conflict, field Idempotency-Key). Nothing new is saved.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    TooLarge:
+      description: Request body over the backend's body limit (urn:srih:problem:payload_too_large). Nothing saved.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Throttled:
+      description: Over the rate limit or the store throttled (urn:srih:problem:throttled). No hub data.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+        Retry-After: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RetryAfter'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    Unavailable:
+      description: The store is down, slow past the time-out, or sent bad data; or the access log could not be written (unavailable, log_unavailable). No partial page.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+    WriteUnavailable:
+      description: Nothing written (unavailable, log_unavailable), or the store timed out after the write was sent (urn:srih:problem:outcome_unknown). Nothing is shown as saved.
+      headers:
+        X-Request-Id: {$ref: '../../006-access-model/contracts/access-bff.openapi.yaml#/components/headers/RequestId'}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}

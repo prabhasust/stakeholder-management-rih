@@ -12,11 +12,13 @@ from pathlib import Path
 
 import yaml
 
+from sdd_cloud.vcpu import DEFAULT_SIZES, budget_of
+
 REQUIRED_KEYS = ("base_branch", "driver", "manifest", "region", "driver_inputs",
                  "worktree_ignored_keep", "stage_classes")
 OPTIONAL_KEYS = ("snapshot_exclude", "timeouts", "slots", "records", "nightly", "coordination",
                  "image_extra_tools", "laptop_only", "gate_suite", "merge_step", "train", "bucket_prefix",
-                 "auto_start", "retry", "github")
+                 "auto_start", "retry", "github", "vcpu")
 
 # Defaults from plan section 3 (PROPOSAL values the owner accepted under spec Q11).
 DEFAULT_TIMEOUTS = {"heavy": "24h", "light": "6h"}
@@ -55,6 +57,10 @@ MERGE_STEP_OPTIONAL_KEYS = ("regenerate", "seed_record")
 # Spec FR-63: the merge train. max_cars bounds how many gate suites run at once (the CPU quota); link names
 # folders of the main checkout each car's folder borrows (node_modules, for the regenerate command).
 TRAIN_KEYS = ("max_cars",)
+# T080: the Cloud Run vCPU budget (sdd_cloud/vcpu.py). max is the project's Cloud Run CPU quota in the region;
+# heavy and light are Terraform's heavy_cpu and light_cpu, and must say the same numbers.
+VCPU_KEYS = ("max",)
+VCPU_OPTIONAL_KEYS = ("heavy", "light")
 TRAIN_OPTIONAL_KEYS = ("link",)
 SERIES_KEYS = ("series", "rule", "set_in", "set_as", "written_as")
 SERIES_OPTIONAL_KEYS = ("last_taken_as", "maybe_as")
@@ -91,6 +97,7 @@ class CloudConfig:
     auto_start: dict | None = None   # read_auto_start fills it; None only in a CloudConfig built by hand
     retry: dict | None = None        # read_retry fills it; None only in a CloudConfig built by hand
     github: dict | None = None       # phase 7, FR-89: the GitHub App the coordinator pushes as (T164)
+    vcpu: dict | None = None         # T080: the Cloud Run vCPU budget; None counts nothing, as before
 
 
 def load_config(path: Path) -> CloudConfig:
@@ -104,7 +111,7 @@ def load_config(path: Path) -> CloudConfig:
     check_keys(raw)
     check_region(raw["region"])
     heavy, light = read_stage_classes(raw["stage_classes"])
-    return CloudConfig(
+    config = CloudConfig(
         base_branch=raw["base_branch"],
         driver=raw["driver"],
         manifest=raw["manifest"],
@@ -128,7 +135,10 @@ def load_config(path: Path) -> CloudConfig:
         auto_start=read_auto_start(raw.get("auto_start")),
         retry=read_retry(raw.get("retry")),
         github=read_github(raw.get("github")),
+        vcpu=read_vcpu(raw.get("vcpu")),
     )
+    check_vcpu_fits(config)
+    return config
 
 
 def check_keys(raw: dict) -> None:
@@ -313,6 +323,45 @@ def read_train(settings: dict | None) -> dict | None:
     if not isinstance(link, list) or not all(isinstance(path, str) and path for path in link):
         raise ConfigError("train link must be a list of folders in the main checkout, such as [node_modules].")
     return {"max_cars": cars, "link": list(link)}
+
+
+def read_vcpu(settings: dict | None) -> dict | None:
+    """T080: the vCPU budget's settings, with Terraform's default job sizes where none are given, or None."""
+    if settings is None:
+        return None
+    if not isinstance(settings, dict):
+        raise ConfigError("vcpu must be a set of keys, such as {max: 200}.")
+    check_known_keys("vcpu", settings, VCPU_KEYS, VCPU_KEYS + VCPU_OPTIONAL_KEYS)
+    vcpu = {**DEFAULT_SIZES, **settings}
+    for key in ("max", "heavy", "light"):
+        value = vcpu[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ConfigError(f"vcpu {key} is '{value}': it must be a whole number of vCPU, 1 or more (T080).")
+    return {"max": vcpu["max"], "heavy": vcpu["heavy"], "light": vcpu["light"]}
+
+
+def check_vcpu_fits(config) -> None:
+    """T080: refuse a budget in which the biggest job could never start, or a merge train whose suites, which
+    start together, could never run at once."""
+    budget = budget_of(config)
+    if budget is None:
+        return
+    most, kept, needs = budget["max"], budget["kept_free"], budget["needs"]
+    biggest = max(needs.values())
+    if kept + biggest > most:
+        what = "one gate suite" if biggest == needs["suite"] else "one heavy stage"
+        raise ConfigError(f"vcpu max is {most}: {what} needs {biggest} vCPU and {kept} stay free for a nightly run "
+                          "and the dispatcher, so it could never start. Set max to the project's Cloud Run CPU quota "
+                          "(runbook section 1, step 9).")
+    if config.train and config.gate_suite:
+        cars = config.train["max_cars"]
+        if cars * needs["suite"] + kept > most:
+            fitting = (most - kept) // needs["suite"]
+            advice = (f"Set max_cars to {fitting}" if fitting >= 2
+                      else "Remove the train settings: two of its gate suites cannot run at once")
+            raise ConfigError(f"train max_cars is {cars}: its {cars} gate suites need {cars * needs['suite']} vCPU at "
+                              f"once, and {kept} stay free for a nightly run and the dispatcher, but vcpu max is "
+                              f"{most}. {advice}.")
 
 
 def check_known_keys(where: str, settings: dict, required: tuple, allowed: tuple) -> None:

@@ -71,10 +71,12 @@ How to set up, run, repair and remove sdd-cloud (tasks T057; spec NFR-15). Each 
    ```
    SDD_CLOUD_TEST_BUCKET=<state bucket> SDD_CLOUD_TEST_PROJECT=<project> uv run --python 3.11 --with pytest --with pyyaml --with google-cloud-storage==3.17.3 --with google-cloud-run==0.16.3 pytest tools/sdd-cloud/tests/test_gcp_contract.py -q
    ```
-9. **The CPU quota (T080):** in the console's Quotas page, filter for Cloud Run CPU in `australia-southeast1`. It must cover every job that can run at once:
-   - the stage slots (`slots` in `sdd-cloud.yaml`) at their sizes;
-   - plus `train.max_cars` gate suites of `gate_suite.shards + 1` tasks each, at the heavy size (`heavy_cpu`, 8 vCPU by default).
-   Ask Google for more if it does not.
+9. **The CPU quota (T080):** in the console's Quotas page, filter for Cloud Run CPU in `australia-southeast1` and read its value. Set `vcpu.max` in `sdd-cloud.yaml` to it (200 for this repository, spec Q29):
+   - the dispatcher and the laptop then start a stage, a coordinator job or a gate suite only if the vCPU in use plus what it needs stays within `max`; the rest waits in the queue, and `sdd-cloud status` shows `vCPU: N of 200 in use`;
+   - 9 vCPU stay free for a nightly run (8) and the dispatcher (1);
+   - a gate suite needs `gate_suite.shards + 1` tasks at the heavy size: 72 vCPU with 8 shards;
+   - the settings refuse a `train.max_cars` whose suites could never run together: 2 under 200.
+   `vcpu.heavy` and `vcpu.light` must equal Terraform's `heavy_cpu` and `light_cpu` (8 and 2 unless `owner.tfvars` changes them).
 10. **The nightly's base:** upload the base branch. Do it again whenever the base moves: the nightly tests the newest base in the bucket.
     ```
     sdd-cloud sync-base

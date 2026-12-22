@@ -19,8 +19,9 @@ describe("T-CM-01 canonical types and schemas list the same fields", () => {
     // 37 since F-035 CR-F035-01 A: activity, follow, mention and noted-mark are four more tables; 39 since F-034 CR-03 (interaction types, rating values).
     // F-022 CR-F022-11 adds the issue-interaction relation (the return record is kept out of this list).
     // F-031 (data-model section 4) adds the digest choice table, which makes 41.
-    // F-045 CR-F045-02 adds the five watch tables, which makes 46.
-    expect(TABLE_NAMES).toHaveLength(46);
+    // F-032 CR-F032-01: notification and notification-choice are two more tables, which makes 43.
+    // F-045 CR-F045-02 adds the five watch tables, which makes 48.
+    expect(TABLE_NAMES).toHaveLength(48);
   });
 
   it.each(TABLE_NAMES)("%s: the schema fields equal the type's field list", (table) => {

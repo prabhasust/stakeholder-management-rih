@@ -1,0 +1,36 @@
+gate: G3
+feature: 032-notifications
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-22"
+conditions: []
+artifacts:
+  - path: specs/032-notifications/cost-model.md
+    sha256: "33fb7911d2d742a1d4c3df5279fa90916846a31fce3e1e18ea2a6476c831c14a"
+  - path: specs/032-notifications/data-model.md
+    sha256: "3df67c88920b0eb2b9fe77a85e53dd04291fbf5f73142f339f984c87e4a1cc9c"
+  - path: specs/032-notifications/plan.md
+    sha256: "b71a81344b50022c2f7c93426efb6b98c12a1437f286014c7ec5fdb5b9a1b990"
+  - path: specs/032-notifications/quickstart.md
+    sha256: "51820732e3e020ed089823ae1a5444e8272d66ea35ddbe8012b85f4188852fb0"
+  - path: specs/032-notifications/research.md
+    sha256: "bfe2fcc21e0240de4e7f0ecb694ab9a17458bb8681610de6446dd1c2335d53a8"
+  - path: specs/032-notifications/threat-model.md
+    sha256: "317c0178c255be0aa4229c3fb4dfecd70cd3bed8cfa8884c7a89855c22d95265"
+  - path: specs/032-notifications/contracts/notification-screens-ui.md
+    sha256: "f5aeaaaf5898a72637a82e490def1bea788b0be418ccf39d3d98faa05831d044"
+  - path: specs/032-notifications/contracts/notification-settings.schema.json
+    sha256: "3c30d146e7383489a38d10bf4822f10f458d7cb89f7347c885a970e7eece649b"
+  - path: specs/032-notifications/contracts/notifications-bff.openapi.yaml
+    sha256: "ced856ed9100be43326acc5ffeea478e2f9ce3436347bec77419b5e808386a06"
+  - path: specs/032-notifications/contracts/teams-activity-graph.openapi.yaml
+    sha256: "0df7fba1a243e228e2be516056a4ef4b1d0876576f4fda14592846d907e33348"
+  - path: specs/032-notifications/contracts/teams-answer-key.schema.json
+    sha256: "f4481a4faf29da34e8cc40cafb0d0d2eaa18e45ab830ed62a2779ddda5253feb"
+  - path: specs/032-notifications/contracts/teams-ports.md
+    sha256: "38a463f500de9320ec02cad2dcee694018714ddff7fbbb61128585af62511ca2"
+  - path: specs/032-notifications/contracts/teams-seed.schema.json
+    sha256: "51ab6e1d88c3b084c4fcff7dee219ab52b7fc4190647879c2507556f824f8d3d"
+notes: "Updated during implementation; re-approved at the code gate."

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { profileWithBackendRateLimit } from "../helpers/assistant-ask";
 import { callBackend } from "../helpers/record-doors";
 import { auditedHistoryOf } from "../support/register-owners";
-import { rowsOf } from "../support/register-pack";
+import { recordsSeed, rowsOf } from "../support/register-pack";
 import {
   actAsKeySays, answerKey, callMigration, checkUntilDone, generatedFile, loadUntilDone, networkSteward, rowsOfBatch, stageCsv, stageWorkbook, type KeyRow, type RowReply,
 } from "../helpers/migration-batches";
@@ -20,7 +20,10 @@ const masterTable = (JSON.parse(readFileSync("data/synthetic/seeds/sys-022.json"
 
 const steward = networkSteward();
 const batchesInLoadOrder = [...answerKey.batches].sort((first, second) => first.loadOrder - second.loadOrder);
-const hub = { contacts: rowsOf("contacts"), accounts: rowsOf("accounts") };
+// The people the hub holds before any load. `rowsOf` leaves out F-030's briefing people (they have their own tests), but the store holds them
+// from the start, so a load did not create them (DEC-F031-PACK-01: earlier counts gain F-030's records and nothing else).
+const seededRowsOf = (entitySet: string) => recordsSeed().records.filter((record) => !record.itemId.startsWith("FAULT-") && record.mockSeedForm["@srih.entitySet"] === entitySet).map((record) => record.mockSeedForm);
+const hub = { contacts: seededRowsOf("contacts"), accounts: rowsOf("accounts") };
 
 let system: StartedSystem;
 // A rehearsal is hundreds of calls from one address, which would meet the default 120-a-minute limit (the limit has its own tests).

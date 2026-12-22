@@ -19,6 +19,8 @@ function reminderCommitmentOf(caseId: string): ReminderCommitment {
   return {
     id: laid.id, title: laid.sensitivity === "general" ? laid.title : null, dueDate: laid.dueDate, dueDateSetOn: laid.dueSetOn, status: laid.status,
     removal: laid.removal, sensitivity: laid.sensitivity, owner: laid.ownerId, informed: laid.informedIds,
+    // F-032 CR-F032-03: the consulted users the key now counts among the overdue recipients, and the commitment's scope.
+    consulted: laid.consultedIds, scope: laid.scope,
   };
 }
 

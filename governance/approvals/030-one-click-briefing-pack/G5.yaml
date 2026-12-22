@@ -1,0 +1,14 @@
+gate: G5
+feature: 030-one-click-briefing-pack
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: code-owner
+date: "2026-12-22"
+conditions: []
+artifacts:
+  - path: specs/030-one-click-briefing-pack/tasks.md
+    sha256: "b53cca469bc0e54e7568c884ad45a07799466b33163d49c9dbcf93e93545aba0"
+  - path: governance/packs/030-one-click-briefing-pack/G5-pack.md
+    sha256: "5271ab02507330ca97c52883c0e32f55f5dc2e8203928f8b5ade76551fd61f2b"
+notes: "F-030 pr gate (G5): approved by the product owner on the coordinator's evidence.\n\nEvidence (prepared by the coordinator; Observed unless marked):\n- Code: round 16 (c0b4ec2efe), independent review pass 13: 0 blocking. Since then only the merge steps: renumber to pack 2.35.0 and section 35 (3ab7a82a34), the driver's seed records GEN-038 and GEN-009-R28 (269ca8329d), the coordinator's fixture commit after the base that holds F-039 (01e1789e28), and the base merge 4d8a45b906 onto 7be428f93b (G1 record and sdd-cloud tool files only).\n- Pictures: the 15 briefing pictures from round 16 show the three round 16 fixes (font, date only, full stops); no web code changed since.\n- Gate suite F-030-20261220T080151-b75e (at 01e1789e28, merge base 29d70c36b0): 1871 files, 60 failed. Compared by case with F-039's suite: 26 files failed only here. Run alone on the laptop: 18 pass; 6 fail on the clean base too (access-offline, data-quality-offline, scenario-cli-exit FR-018, admin-retired-values, mock-boundary T-13, data-quality-budgets); reports-faults-other-screens and generation-log failed on time limits and pass alone on re-run. Browser specs: only shell-frame.spec.ts:46, which fails on the base.\n- gitleaks: the same 5 generic-api-key findings in tests/security/briefing-meetings.test.ts at the historical commits f14df5c339 and 045bd84c5a, as in the four earlier F-030 suites; no value is a credential.\n- On the merged branch (4d8a45b906): npm run build, bundle-size (4 of 4), type-check and lint pass.\n- Human-owned files: against the merge base, only the driver's seed records and F-030's own approvals and packs changed.\n- Gate check: G1 passes; G3 and G4 are stale only for the plan documents and tasks.md that the approved tasks told the implementer to update. This approval re-records them.\n\nBase failures to know about (not F-030's): the six files above, shell-frame.spec.ts:46, role-lens-call-budget nfr_001, relationship-budgets, and the shots-capture CAP-02/CAP-12 pictures.\n\nTest values: use obvious fake values under 10 characters, and never put them next to words such as key, token, secret or password."

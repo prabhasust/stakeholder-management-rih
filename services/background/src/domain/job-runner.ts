@@ -59,7 +59,7 @@ const SENSITIVITIES = ["general", "sensitive", "restricted"];
 
 // The most significant failure of a run is the first of these that happened.
 const FAILURE_PRECEDENCE: readonly FailureCategory[] = [
-  "forbidden", "unauthorised", "bad_data", "throttled", "timeout", "unavailable", "not_found", "conflict", "duplicate",
+  "forbidden", "unauthorised", "outcome_unknown", "bad_data", "throttled", "timeout", "unavailable", "not_found", "conflict", "duplicate",
 ];
 
 /** Why an item cannot be handled at all, or nothing when it is well formed. Malformed items are held aside, not retried. */

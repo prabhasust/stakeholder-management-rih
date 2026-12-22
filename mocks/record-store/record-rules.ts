@@ -48,6 +48,8 @@ export const PARENT_COLUMN: Record<string, string> = {
   srih_follows: "srih_record",
   srih_mentions: "srih_record",
   srih_notedmarks: "srih_record",
+  // F-032 (RS-47, RS-50): a notification takes its record's scope and level, and the scope change moves it with the record.
+  srih_notifications: "srih_record",
   // F-045 (RS-56): a receipt takes its watch item's scope and level.
   srih_watchreceipts: "srih_watchitem@odata.bind",
 };

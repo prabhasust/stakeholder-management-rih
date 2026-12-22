@@ -160,6 +160,7 @@ describe("t_seed_07 nothing else changes", () => {
   // the placeholder positions (tests/support/f022-earlier-rows.ts), sys-008 follows sys-006, sys-009 adds AQ-F022-01 to -08,
   // Pr feedback 5 ruling 5: the sys-006, sys-008 and sys-009 fingerprints were re-recorded again, because F-022 gave its own
   // INT-L interactions different attendees (message-library-plan.json) so no earlier person's priority moves; only F-022's rows moved.
+  // F-030 (pack 2.35.0) re-records sys-006 and sys-008 only: they gain F-030's briefing rows (data/synthetic/briefing-items.ts).
   // and sys-001 and sys-001-changes differ in the pack version and the generation and review ids (GEN-034 and GEN-009-R24).
   // F-031 (pack 2.32.0, DEC-F031-PACK-01) re-records four after diffing: sys-006 and sys-008 add its PACK-DQ records and the reports rows
   // made from them (tests/integration/data-quality-earlier-keys.test.ts compares every earlier row with the base's), and sys-001 and
@@ -179,7 +180,47 @@ describe("t_seed_07 nothing else changes", () => {
   // items, PACK_VIEWERS in f039-items.ts). sys-006 and sys-008 already match the base's copy, which holds F-031's and F-042's rows. The
   // volume V-UNVERIFIED-AT-T is 17 (F-031: 14 unverified external people and organisations). The other 19 of the 24 seed files are the
   // base's, unchanged. The five hashes were copied from this test's own diff after the last `npm run generate`.
-  // F-045 (pack 2.37.0, renumbered after F-031, F-042 and F-039 at merge-step) re-records the same way after diffing each against the base: sys-001 and
+  // Merge of the base that holds F-031 into F-030 (pack 2.35.0, GEN-036, GEN-009-R26), pr feedback 10 ruling 3: re-recorded only what the
+  // merge changed. F-030 changed sys-006 and sys-008 (its briefing rows) and sys-001 and sys-001-changes (generation and review ids);
+  // F-031 changed sys-009 (its assistant question set) and V-UNVERIFIED-AT-T 17 to 19 (its unverified counts), and also sys-006 and
+  // sys-008 (its PACK-DQ rows and the reports rows made from them). Every other fingerprint and volume is unchanged.
+  // Merge of the base that holds F-042 into F-030 (pack 2.35.0; F-031 took 2.32.0 and F-042 2.33.0): seeds-before.json was combined
+  // key by key: F-042's fingerprints for sys-016, sys-025 and sys-026 (only F-042 changed them), F-030's for sys-009, sys-021 and
+  // V-UNVERIFIED-AT-T (only F-030's side changed them), sys-001 and sys-001-changes equal on both sides. sys-006 and sys-008 changed on
+  // both sides, so they are re-recorded after the regeneration (F-030's value stands in until then).
+  // Pr feedback 14, ruling 5: seeds-before.json re-recorded after the last regeneration (nothing was regenerated this round), six
+  // fingerprints, each changed by the feature named: sys-006 changed by F-030 (its briefing rows, with F-031's PACK-DQ rows and F-042's
+  // own-G commitment), sys-008 changed by F-030 (its report rows follow sys-006), sys-016 and sys-026 changed by F-030 (the warehouse and
+  // reporting seeds F-042 builds now carry F-030's briefing commitments and risks), sys-001 and sys-001-changes changed by F-030
+  // (generation and review ids GEN-037 and GEN-009-R27). Every other fingerprint and volume is unchanged.
+  // Merge of the base that holds F-039 into F-030 (pack 2.35.0; F-039 took 2.34.0): seeds-before.json was combined key by key, each
+  // fingerprint from the side that changed it: F-039's for sys-015, sys-019 and sys-024 (its own seeds), F-030's for sys-006, sys-008,
+  // sys-009, sys-016, sys-021, sys-026 and V-UNVERIFIED-AT-T. sys-001 and sys-001-changes are equal on both sides. No seed changed on
+  // both sides; every fingerprint is re-checked after the regeneration. The seed files are the same 24 on both sides.
+  // After that merge the driver wrote the seed records GEN-038 and GEN-009-R28, so sys-001 and sys-001-changes were re-recorded
+  // (their generation and review ids only); no other file or volume moved.
+  // F-032 (pack 2.36.0) re-records three after diffing: sys-001 and sys-001-changes differ in the pack version and the generation and
+  // review ids (GEN-035 and its review record), and sys-003 holds the ten notification setting rows F-032 added (data-model section 5).
+  // No volume moved. The sys-003 fingerprint was re-recorded once more after diffing: its two fault fixtures (duplicate and
+  // malformed) each gained a faultFixtureId in their mock seed form, and nothing else in the file moved.
+  // F-032 round 4 (pr feedback 4, ruling 1) re-recorded sys-003 once more after diffing: PLANT-ACCESS-007 is back in it as the base held it.
+  // Pr feedback 5 (item 1) withdrew F-032's own plant PLANT-ACCESS-F032-001, so sys-003 holds PLANT-ACCESS-007, F-032's ten notifications
+  // and its two fixtures. Pr feedback 5 re-recorded after the last regeneration, three files, each changed by F-032: sys-003 (the Teams
+  // seed, as above) and sys-001 and sys-001-changes (F-032's renumber after F-042: generation id GEN-037 and review id GEN-009-R27).
+  // sys-006, sys-008, sys-016, sys-025 and sys-026 are unchanged: they are F-031's and F-042's and F-032 did not touch them.
+  // Pr feedback 6 (item 1), the last word on sys-003: it is back as the base holds it (the fingerprint is the base's), and F-032's ten
+  // notifications and two fixtures are in data/synthetic/generated/teams-notifications.json, outside the seeds folder.
+  // F-032 round 3 (merge 794d2c8b6ef) re-records five values after diffing. Changed by F-031 (pack 2.32.0, data quality step): sys-006 (the records seed, which gained
+  // its PACK-DQ records), sys-008 (the reports rows worked out from it) and the volume V-UNVERIFIED-AT-T, 3 to 17. Changed by F-031 and
+  // again by F-032's renumber to pack 2.36.0 (GEN-036, GEN-009-R26): sys-001 and sys-001-changes (directory rows, change list, generation ids).
+  // F-032, merged with the base after F-042 (F-032 renumbered to pack 2.36.0): seeds-before.json combines both sides key by key.
+  // sys-003 is F-032's (its Teams rows and plant); sys-006, sys-008, sys-016, sys-025 and sys-026 are the base's (F-031 and F-042);
+  // sys-001 and sys-001-changes were the same on both sides. The fingerprints are re-recorded after the merged pack is regenerated.
+  // After that merge the driver wrote the seed records GEN-038 and GEN-009-R28, so sys-001 and sys-001-changes were re-recorded
+  // (their generation and review ids only); no other file or volume moved.
+  // F-032, merged with the base after F-030 (F-032 renumbered to pack 2.36.0): the driver wrote the seed records GEN-039 and
+  // GEN-009-R29, so sys-001 and sys-001-changes were re-recorded (their generation and review ids only); no other file or volume moved.
+  // F-045 (pack 2.37.0, renumbered after F-031, F-042, F-039, F-030 and F-032 at merge-step) re-records the same way after diffing each against the base: sys-001 and
   // sys-001-changes differ only in the pack version and the generation and review ids; sys-006, sys-013 and sys-023 only add F-045's
   // rows (people, issues and links; policy items and consultations; the receipt submission) and change the pack version; sys-008 adds
   // one report row and its RPT-INT item ids renumber after it.
@@ -196,6 +237,9 @@ describe("t_seed_07 nothing else changes", () => {
   // does not change) and F-045's for sys-023 (F-045's portal items, which F-039 does not change); every other line merged cleanly.
   // After that merge the driver wrote the seed records GEN-038 and GEN-009-R28, so sys-001 and sys-001-changes were re-recorded
   // (their generation and review ids only); no other file or volume moved.
+  // F-045, merged with the base after F-032 (F-045 renumbered to pack 2.37.0): seeds-before.json combines both sides key by key,
+  // each fingerprint from the side that changed it: sys-009 is the base's (only the base changed it). sys-001, sys-001-changes, sys-006
+  // and sys-008 changed on both sides, so F-045's value stands in until they are re-recorded after the merged pack is regenerated.
   // Re-record it once more after the next `npm run generate` if this test's diff shows any file moved.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
