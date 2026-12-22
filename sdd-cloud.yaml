@@ -178,3 +178,6 @@ merge_step:
 train:
   max_cars: 2
   link: [node_modules]                           # each car's folder borrows the main checkout's packages
+
+# The engine (22 Dec 2026): the variable the Playwright configs read to pick a browser channel. The job removes it so the tests use Chromium (Q14).
+browser_channel_env: SRIH_BROWSER_CHANNEL
