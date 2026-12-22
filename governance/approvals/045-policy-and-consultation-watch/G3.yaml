@@ -2,9 +2,9 @@ gate: G3
 feature: 045-policy-and-consultation-watch
 decision: approved
 approver: "Prabhakaran"
-approver_github: "claude-coordinator"
+approver_github: "prabhasust"
 role: architect
-date: "2026-12-18"
+date: "2026-12-22"
 conditions: []
 artifacts:
   - path: specs/045-policy-and-consultation-watch/cost-model.md
@@ -12,21 +12,21 @@ artifacts:
   - path: specs/045-policy-and-consultation-watch/data-model.md
     sha256: "71eeeff73faa1ae19ede06e34ad41f9248111e129ac49be5077449ea9ff0f058"
   - path: specs/045-policy-and-consultation-watch/plan.md
-    sha256: "b7f84ba005590c2dba8a38bbed7770fa00dca646706b29744111360ce7433491"
+    sha256: "008cf253f201c24d7c0ff19c18acb8a8a484fc7693d25fa5a5423eafb572a479"
   - path: specs/045-policy-and-consultation-watch/quickstart.md
     sha256: "38275540689548b10238a1d47ef2973ceb7579ba4c0692c312a7d855931f01c9"
   - path: specs/045-policy-and-consultation-watch/research.md
-    sha256: "5596153adb5bdc1bcd3d0bbdd711946f8ca935a96bf45f9fb572517654895901"
+    sha256: "37c4bdd3ad186cd6da90e391a91f7c0386583bd86905352cc58ac1e78ba66831"
   - path: specs/045-policy-and-consultation-watch/threat-model.md
     sha256: "63cf83cdb38d44efb4151754146ea8683feba2ef44129b2b6405ebd8e99af7ee"
   - path: specs/045-policy-and-consultation-watch/contracts/policy-watch-answer-key.schema.json
     sha256: "9ad3f86f28e70fb488051c61a1de8de23b2766134e1f24cc955fb12c190c025d"
   - path: specs/045-policy-and-consultation-watch/contracts/policy-watch-bff.openapi.yaml
-    sha256: "da1854f2e64c0cb74e61af2cdff7c4c517cdfb6c56e6b04682875efec3ac6fc0"
+    sha256: "7fc67c8e27d22c27df5e3ead7e0253d769e53597e8d59727ea779117d4cdfdfc"
   - path: specs/045-policy-and-consultation-watch/contracts/policy-watch-ports.md
     sha256: "62ba9cb1853008150e938e9b5f00642b9d0fe3d7b64bd94a085062d38d7f0a84"
   - path: specs/045-policy-and-consultation-watch/contracts/policy-watch-ui.md
-    sha256: "53dddb56e46ce5d6377f9d5f32c857a492d6dc3be9d730867f50bfadb89e2fa8"
+    sha256: "d0f8ed7473c281c85dfbf98c700572c2f63ad5e9519748a0797726c23faa4e10"
   - path: specs/045-policy-and-consultation-watch/contracts/record-store-f045-delta.md
     sha256: "5bf54a97d64cc5b6b2d407087be011f22c5ec3d9ad7fc249590944ef6acfd7d7"
-notes: "F-045 plan gate (G3): approved by the coordinator under DLG-001. Independent review pass 2: 0 blocking findings.\n\nThe product owner's answers in chat (18 Dec 2026), recorded on the base in commit 19ea4778f:\n- OI-F045-SVC: \"Approve the listing\". The catalogue's SYS-006 `acts_as` now lists the policy watch read, with the exact read and write set of plan feedback 1, Ruling 1.\n- P-03, REG-004 / DC-09: \"Not applicable\" (DEC-F045-P03-CON16).\n- P-03, DEC-F045-18 data classes and the P-01 rejection effect: \"Accept both\" (DEC-F045-P03-CON16; the rejection effect is reviewed again at G5).\n- DEC-F045-03: \"Yes, as described\". CON-16 is called with its listed identity only after the viewing user's sight is decided, and never with no user present (DEC-F045-P03-CON16).\n\nFill in privacy-assessment.md \u00a76 from these answers, citing DEC-F045-P03-CON16. Mark the G3 conditions P6 (OI-F045-SVC, DEC-F045-03) and P8 (P-03) as met, citing commit 19ea4778f, once the base is merged.\n\nCoordinator rulings on the other questions:\n- FR-014 reading: accepted. The job's refusal goes to the operational log only, as the catalogue text says. The entry carries who (the service identity), when and what.\n- DEC-F045-22: keep the 5-minute re-store threshold.\n- DEC-F045-16: the contract parse runs first at implement (T-CTR-01). The Spectral lint is a G5 entry condition and needs a person. The tasks stage adds a task for its fixes.\n- The tasks stage includes the `decideSuggestion` sentence (\"link made by this request\") in the contract and in T-SUG-07.\n\nTest values: no credential-like values anywhere. Use obvious fakes such as \"test-token-not-a-secret\"."
+notes: "Updated during implementation; re-approved at the code gate."

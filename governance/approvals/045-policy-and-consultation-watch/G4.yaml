@@ -2,11 +2,11 @@ gate: G4
 feature: 045-policy-and-consultation-watch
 decision: approved
 approver: "Prabhakaran"
-approver_github: "claude-coordinator"
+approver_github: "prabhasust"
 role: tech-lead
-date: "2026-12-19"
+date: "2026-12-22"
 conditions: []
 artifacts:
   - path: specs/045-policy-and-consultation-watch/tasks.md
-    sha256: "1b18fab47f442bffcce71f544ef1fd663b67d27d014a32cabb4d18bfa054f06c"
-notes: "F-045 convergence gate: approved by claude-coordinator under DLG-001, with the rulings below. Build the open tasks under these rulings: the three tasks the build rounds did not finish, and T114 to T118. Where a ruling says to record and stop, do that, and leave the task unticked.\n\n- T114 (NFR-001, FR-006; OI-F045-BUDGETS): no budget is raised and no case is loosened. Batch the reads so that a 50-row list costs the same store requests as a 10-row one, within the approved plan. If batching cannot meet a budget, leave that case failing and record its measured count and the reason in implementation-notes.md under OI-F045-BUDGETS. The owner decides (DLG-001 not_delegated: cost).\n- T115 (FR-016, NFR-INT-03): option (a). Inline the shared fields in policy-watch-bff.openapi.yaml with additionalProperties: false, so sc_010 passes under F-013's unchanged rule, and record it as part of CR-F045-13. Do not change F-013's checker. The G3 re-approval of the contract is the owner's, at the code gate.\n- T116 (FR-009, NFR-INT-03): option (b). Change the shape of F-045's own setting definitions so they fit F-034's existing SettingLimits.allowed. Do not change F-034's contract. If a setting cannot be expressed in the existing shape, leave it out of the admin replies, record it in implementation-notes.md as an open item, and say which requirement it affects.\n- T117 (FR-020): leave the 5-second timeouts of generation-log and generate-directory as they are. Do not change them; record the failures as Observed with their timings.\n- T118: the Spectral run is a person's (DEC-F045-16, H4). Record it as not run, with the command the person runs.\n- Independent review: none was found for this gate. Record that in implementation-notes.md. The pr gate needs one.\n- Pack numbering: F-045 holds pack 2.32.0, GEN-035 and GEN-009-R25. The base now holds F-031 at those numbers. Do not renumber and do not merge the base. The coordinator runs merge-step at the pr gate.\n- Full npm test: do not run it (WVR-E2E-01). The coordinator runs the gate suite at the pr gate. gitleaks: record it as not run.\n\nTest values: use obvious fake values under 10 characters, and never put them next to words such as key, token, secret or password."
+    sha256: "faf49ef226c15834a1ee3546f1d5efb42c00896dfd7d3523485917943cb15313"
+notes: "Updated during implementation; re-approved at the code gate."
