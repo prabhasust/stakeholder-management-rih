@@ -174,6 +174,11 @@ def gate_suite_folder(suite_id: str) -> str:
     return f"gate-suite/{suite_id}"
 
 
+def gate_suite_queue_key(suite_id: str) -> str:
+    """T080: a suite that waited in the queue: when it was queued and when the dispatcher started it."""
+    return f"{gate_suite_folder(suite_id)}/queue.json"
+
+
 def gate_suite_task_folder(suite_id: str, index: int) -> str:
     """One task of a gate suite: started.json, result.json, log.txt and vitest's report.json (FR-60)."""
     return f"{gate_suite_folder(suite_id)}/task-{index}"

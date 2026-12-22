@@ -288,7 +288,7 @@ the result back, as if it had run on the laptop.
 
 | ID | Requirement |
 |---|---|
-| FR-36 | The dispatcher starts queued runs within a total-slot limit and a heavy-slot limit, by priority and then queue time. A stage is heavy or light by the class set for it in `sdd-cloud.yaml` (for example implement and convergence rounds are heavy). |
+| FR-36 | The dispatcher starts queued runs within a total-slot limit and a heavy-slot limit, by priority and then queue time. With a vCPU budget (Q29), it also starts nothing that would take the vCPU in use over it. A stage is heavy or light by the class set for it in `sdd-cloud.yaml` (for example implement and convergence rounds are heavy). |
 | FR-37 | The dispatcher runs when the CLI queues a run and on a Cloud Scheduler interval, so queued work starts while the laptop is off. Only one dispatcher acts at a time. |
 | FR-38 | The dispatcher compares leases with Cloud Run's list of executions, marks a lease whose execution ended without a result as `failed`, and writes an event. |
 | FR-39 | Each execution writes its events (started, gate reached, failed, done, usage limit) as objects in the bucket. |
@@ -488,6 +488,7 @@ for the owner to sign before phase 1 (Q9).
 | Q25 | Phase 7: the first wave's approvals | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"): A,** one approval covers G0, the constitution and W1. | FR-86 |
 | Q26 | Phase 7: interim pushes | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"): A,** the cloud pushes `sdd/*` branches with its own credential, and the remote's branch rules refuse the base and `main`. This needs a new secret, an ADR and the branch rules. | FR-89 |
 | Q27 | Phase 7: when the next wave starts | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"): A,** only after the previous wave has landed. | FR-94 |
+| Q29 | The Cloud Run CPU quota (T080) | **Answered by the owner, 22 Dec 2026 ("for step #5 part 1 - I could not update quota to 296 (current value is 200). update the setup to change max vCPU to 200"):** the quota in `australia-southeast1` stays 200 vCPU. `vcpu: {max: 200}` in `sdd-cloud.yaml` bounds every start: the dispatcher and the laptop start a stage, a coordinator job or a gate suite only if the vCPU in use plus what it needs stays within 200, keeping 9 free for a nightly run and the dispatcher; the rest waits in the queue. The slots (Q11) and the 8 shards (DEC-SDDC-GATE-01) are unchanged; `train.max_cars` drops from 3 to 2. | FR-36, FR-59, FR-63 |
 | Q28 | Phase 7: phase 6's real run (T134) | **Answered by the owner, 19 Dec 2026 ("Approve with proposals"): B,** folded into phase 7's acceptance run (SC-15). | SC-15 |
 
 ## 10. Findings that refine the agreed design

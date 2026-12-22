@@ -49,7 +49,7 @@ The owner ran the commands on 18 Dec 2026 and wrote the files below to `/tmp` on
 
 ## D. Not yet recorded
 
-- **T080:** the Cloud Run CPU quota in `australia-southeast1`. It must cover the 10 stage slots, plus 3 gate suites of 9 tasks at 8 vCPU each.
+- **T080:** the Cloud Run CPU quota in `australia-southeast1`. It is 200 vCPU (the owner, 22 Dec 2026), below the 296 that the 10 stage slots plus 3 gate suites need, so `vcpu: {max: 200}` in `sdd-cloud.yaml` keeps every start within it (spec Q29).
 - **T057:** the owner follows `docs/runbook.md` once on the probe clone.
 
 ## Sources used
