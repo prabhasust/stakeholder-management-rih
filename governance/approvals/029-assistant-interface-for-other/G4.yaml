@@ -1,0 +1,12 @@
+gate: G4
+feature: 029-assistant-interface-for-other
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-22"
+conditions: []
+artifacts:
+  - path: specs/029-assistant-interface-for-other/tasks.md
+    sha256: "3db27016c03e2d10d5e33cf09096b513d97a44c77ee523afd8725252ade1dc7f"
+notes: "F-029 tasks gate (G4), round 2: approved by the product owner on the coordinator's evidence.\n\nEvidence (prepared by the coordinator):\n- Independent tasks review pass 2 (specs/029-assistant-interface-for-other/reviews/tasks-review.md): 0 blocking. Round 1's four blocking items and the carried review findings are met in tasks.md.\n- The carried reviews E04, E07, E09, E12 and E14 ran before implement (governance/packs/029-assistant-interface-for-other/reviews/, commit fff1e216ad): 0 critical, 0 high.\n- Gate chain (Observed by the coordinator, 21 Dec): check_gate G3 for 029 passes. The revise round changed only tasks.md, analysis.md and the feature's review files; no plan document and no human-owned file.\n\nConditions for the build (carry into implementation-notes.md; tasks.md changes only to tick boxes):\n1. T029 and T015: T-LOG-03, T-LOG-04 and T-AUTH-08 also pass at their first run. Record each as a regression guard with a named mutation that makes it fail; never record a failure that did not happen (review item 1).\n2. T035: compare against the base the run was started from, not main (review item 3).\n3. The owners for the three Copilot settings in T031 and T032 (no web search, the cross-region data setting, no training on client data) are confirmed as proposed: tech lead and compliance owner (review item 4).\n4. analysis.md still describes Run 1 in parts (review item 2). It is a record, not a build input; refresh it at the next analysis run.\n\nOpen items carried (owner; most restrictive interim, unchanged): OI-F029-RATE-KEY, OI-F029-COPILOT-LICENCE (no sandbox run with real Copilot until answered), OI-F029-AUDIT-SIZING (size at 50 read entries per question).\n\nTest values: use obvious fake values under 10 characters, and never put them next to words such as key, token, secret or password."
