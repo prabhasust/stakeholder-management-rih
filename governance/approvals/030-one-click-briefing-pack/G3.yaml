@@ -2,19 +2,19 @@ gate: G3
 feature: 030-one-click-briefing-pack
 decision: approved
 approver: "Prabhakaran"
-approver_github: "claude-coordinator"
+approver_github: "prabhasust"
 role: architect
-date: "2026-12-15"
+date: "2026-12-22"
 conditions: []
 artifacts:
   - path: specs/030-one-click-briefing-pack/cost-model.md
     sha256: "435b2fbb9efb8d195b1f8cef135298da7705fc92dfe5ccdf3c4a998ac3839d14"
   - path: specs/030-one-click-briefing-pack/data-model.md
-    sha256: "5f0b30704d167743f6486f4a0d0e95cd80ebc9d70b370f2b8af1d6de512da815"
+    sha256: "50d61608b541f7a7a7609b248136113ee9ab6c13ef10cecd456798aa3af78b9c"
   - path: specs/030-one-click-briefing-pack/plan.md
-    sha256: "e858b97346d1a93af3af7233ade25681301c818244a586ed7e130d3dabcd9f7e"
+    sha256: "8bd710f3c2e59859449a9f9de6f6b52886512929ef2354df1ef7643802ea6d4d"
   - path: specs/030-one-click-briefing-pack/quickstart.md
-    sha256: "0e4baf025641b3cfa61f08ceab94e31352043b6b599fde274dad6e42e5c4075d"
+    sha256: "9b70509edb99054dd61c90f9a0d7097898a60947dc8a73aaf18709ccad336041"
   - path: specs/030-one-click-briefing-pack/research.md
     sha256: "b1e4cc761dbc093d9eedba320f4d6fa6d379e644403e21feec5b1832686942a5"
   - path: specs/030-one-click-briefing-pack/threat-model.md
@@ -22,7 +22,7 @@ artifacts:
   - path: specs/030-one-click-briefing-pack/contracts/assistant-briefing-lines-port.md
     sha256: "050dc77b6eb23db53dd0724fe7035e4d33f855babf816ddb8f4a8212c7536b73"
   - path: specs/030-one-click-briefing-pack/contracts/briefing-bff.openapi.yaml
-    sha256: "7063b20e59344ff3fcb2668176368c2b1cf6f640df64ad624662941eed6bdd86"
+    sha256: "5804f56d2b0de02a52ba984148ee8cf3f8c677daadd9f89fe5db58dd978bacf1"
   - path: specs/030-one-click-briefing-pack/contracts/briefing-page-ui.md
     sha256: "3d00425f1e8c626803f7efa22c351221b701f8d38a6b555e2f4064d1d354d3b3"
-notes: "Coordinator ruling under DLG-001, most restrictive interim (owner may overturn). DEC-F030-03 and CR-F030-04 touch a security control, so they are not approved: do not extend RS-28a and write no briefing AI Suggestion rows. Until the owner decides, a briefing pack has no AI lines, because an AI line needs its log row. Write the AI-line and RS-28a tasks in the task list but mark them blocked by DEC-F030-03; build the rest. Open item OI-F030-DEC03 for the owner (keep FR-012 via the OI-11 schema change, or accept the service-identity write and amend FR-012). DEC-F030-19: keep the caps as interim and say every cut in words; BRF-LONG-01 expects the cut result; open item for the owner to amend the edge case or choose another design. E12-5 and E12-6 become tasks (vendor event schema; CON-11 retry and 429 lines in the sequence diagrams). E04, E07 and E14 run at G5. Rulings 5 to 7 of feedback 2 stand."
+notes: "Updated during implementation; re-approved at the code gate."

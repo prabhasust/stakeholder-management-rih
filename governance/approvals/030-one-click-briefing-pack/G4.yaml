@@ -4,9 +4,9 @@ decision: approved
 approver: "Prabhakaran"
 approver_github: "prabhasust"
 role: tech-lead
-date: "2026-12-15"
+date: "2026-12-22"
 conditions: []
 artifacts:
   - path: specs/030-one-click-briefing-pack/tasks.md
-    sha256: "7ba53321ff7a81b11331cf74dc9d9efbe48cdf0b9bce1ebfb5bcc7b471390405"
-notes: "G10 restart: the T001 stop is closed (base type fix 3c8af0981f merged as b85c07866f). Build the 40 approved tasks as they stand; T018 to T020 stay blocked by OI-F030-DEC03 and the AI path stays off; the interim line limits hold."
+    sha256: "b53cca469bc0e54e7568c884ad45a07799466b33163d49c9dbcf93e93545aba0"
+notes: "Updated during implementation; re-approved at the code gate."
