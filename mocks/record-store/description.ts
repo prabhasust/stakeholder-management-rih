@@ -51,7 +51,7 @@ const RULES: MockRule[] = [
   // F-021 CR-F021-01. RS-22 is the next free id after RS-21; the duplicate RS-20 in SPEC.md is left alone.
   { ruleId: "RS-22", summary: "Rows of srih_commitmenthistories are created and read only: every change, archive and delete is refused with 403, for every user. The closure note reads as null for a user without the column profile." },
   // F-021 CR-F021-01 part F (DEC-F021-01, narrowed).
-  { ruleId: "RS-23", summary: "The reminder check persona reads only the listed commitment facts, the informed people, the commitment.reminders setting and, for a general commitment only, the title; any other column, table or write is refused with 403." },
+  { ruleId: "RS-23", summary: "The reminder check persona reads only the listed commitment facts, the informed and consulted people, the commitment.reminders setting and, for a general commitment only, the title; any other column, table or write is refused with 403." },
   // F-025 CR-F025-02: the next free id after F-021's RS-22 and RS-23 (F-021 merged first, so F-025's rule moved from RS-22).
   { ruleId: "RS-24", summary: "Rows of srih_assessments are created and read only: every change, archive and delete is refused with 403, for every user; a create with an id that exists is refused with 412." },
   // F-024 CR-F024-01. RS-25 is the next free id after F-025's RS-24 (F-025 merged first, so F-024's rules moved from RS-24).
@@ -86,6 +86,12 @@ const RULES: MockRule[] = [
   { ruleId: "RS-41", summary: "While a position has an open version, a change to the position, a link to it, a new version and a scope change are accepted from that version's audience only; anyone else gets 409 change_in_progress." },
   { ruleId: "RS-42", summary: "A position has at most one open version (409 version_open), and a new version's number is the count of approved versions plus one (400 srih_versionnumber)." },
   { ruleId: "RS-43", summary: "A row of srih_issueinteractions is one for each issue and interaction pair, takes the shared scope and the stricter level of its two ends, is returned only to a caller who may open both, and is never changed or deleted (403)." },
+  // F-032 CR-F032-01 (data-model sections 2 and 3). RS-47 to RS-51 are the next free ids after F-022's RS-38 to RS-44.
+  { ruleId: "RS-47", summary: "A signed-in user creates a row of srih_notifications only in their own name (raisedBy), pending, for a record they may open and a hub user the record names; the store works out teamsAllowed and refuses one that is sent; nothing is deleted, by any caller or the job; a row past the retention setting is left out of lists and stays in the store." },
+  { ruleId: "RS-48", summary: "A user reads only the notifications that name them as recipient and changes only readOn, once (a repeat keeps the first value); the notification job identity reads only rows in pending, sending, held-aside or outcome-unknown, and only the listed columns; any other reader or column is refused." },
+  { ruleId: "RS-49", summary: "The notification job changes teamsState only by a conditional update with the row's version (412 when stale): pending to sending or not-sent, sending to sent, held-aside or outcome-unknown, held-aside or outcome-unknown to sending or discarded; sending needs teamsAllowed yes; any other move is 409 conflict." },
+  { ruleId: "RS-50", summary: "The scope-change action sets teamsAllowed to no and copies the new scope and sensitivity onto every notification of the record whose state is pending, held-aside or outcome-unknown, in the same step; a sent row is unchanged and no write turns no back to yes." },
+  { ruleId: "RS-51", summary: "A user creates, reads and changes only their own rows of srih_notificationchoices; a choice for risk-escalated is refused; the job identity reads only user, kind and teams, of the recipients of rows it is working on." },
   { ruleId: "RS-44", summary: "A row of srih_positionreturns (a return reason) is created only inside srih_ChangePositionState; no signed-in user lists, reads, creates, changes or deletes one (403)." },
 ];
 

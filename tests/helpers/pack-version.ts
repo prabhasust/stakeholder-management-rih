@@ -15,14 +15,18 @@
  *
  * F-039 (T061, DEC-F039-08): F-022's 2.31.0 is on this base (`data/synthetic/config/pack.json` at the start of F-039), so F-039 takes the
  * next free minor, 2.32.0. Re-check it against the other branches when the base is merged.
+ *
+ * F-032 (T031, DEC-F032-13): F-022's 2.31.0 was on F-032's base, so F-032 took the next free minor, 2.32.0, on its branch.
  */
-export const BASE_PACK_VERSION = "2.34.0";
+export const BASE_PACK_VERSION = "2.35.0";
 // F-031 (FR-027, DEC-F031-10): the base held 2.31.0 (F-022 took it), so F-031 took the next free minor, 2.32.0
 // (sdd-cloud merge-step renumber, 18 Dec 2026).
 // F-042: F-031 took 2.32.0 on the base first, so F-042 renumbered to the next free minor, 2.33.0, at merge-step.
 // F-039: F-042 took 2.33.0 on the base first, so F-039 renumbered to the next free minor, 2.34.0, at merge-step.
 // F-030 (T011, FR-029): the base now holds 2.34.0 (F-031 took 2.32.0, F-042 2.33.0 and F-039 2.34.0), so F-030 renumbered to the
 // next free minor, 2.35.0, at merge-step. Re-check when the base is merged again at the code gate.
+// F-032: F-031 took 2.32.0, F-042 2.33.0, F-039 2.34.0 and F-030 2.35.0 on the base first; F-030 took 2.35.0, so F-032 renumbered
+// to the next free minor, 2.36.0, at merge-step.
 
 /** The next minor version after `version`: 2.8.0 gives 2.9.0. */
 export function nextMinorVersion(version: string): string {

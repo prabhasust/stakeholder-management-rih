@@ -121,6 +121,9 @@ export const RECORD_DOORS = [
   // F-030 T029 (CR-F030-08): the briefing's generate, export and issue-chooser doors. Generate is asked for every hidden target as its
   // subject; export, which needs a seal only a pack the user could open gives, is asked with a seal that cannot be opened.
   "briefing-generate", "briefing-export", "briefing-issues",
+  // F-032 T106 (FR-041): the three notification read doors. The list and the count take no id and are asked for every target;
+  // the choices door is the user's own, so it too must hold nothing about a record. None may carry the hidden target.
+  "notifications-list", "notifications-count", "notification-choices",
   // F-031 T109 (CR-F031-09): the six data quality and digest read doors. The three writes (recertify, assign steward, change digest
   // choice) are not asked: the probe only reads; their refusals are tested with the doors. The two by record take the target's kind.
   "dq-summary", "dq-list", "dq-record", "dq-steward-candidates", "dq-digest", "dq-digest-choice",
@@ -308,6 +311,10 @@ function askRecordDoor(send: RecordDoorSender, door: RecordDoorId, token: string
   if (door === "activity-following") return send("GET", "/api/v1/activity/following?pageSize=100", token);
   if (door === "activity-social") return send("GET", `/api/v1/activity/records/${activityKind}/${id}/social`, token);
   if (door === "activity-colleagues") return send("GET", `/api/v1/activity/colleagues?q=${encodeURIComponent(target.searchTerm.slice(0, 60))}`, token);
+  // F-032's three notification read doors (the mark-read writes are not asked: the probe only reads).
+  if (door === "notifications-list") return send("GET", "/api/v1/notifications?pageSize=100", token);
+  if (door === "notifications-count") return send("GET", "/api/v1/notifications/unread-count", token);
+  if (door === "notification-choices") return send("GET", "/api/v1/me/notification-choices", token);
   // F-034's read doors: each answers a hub administrator with settings and totals only, and every other user with 403.
   if (door === "admin-settings") return send("GET", "/api/v1/admin/settings", token);
   if (door === "admin-setting-one") return send("GET", "/api/v1/settings/stale.days", token);

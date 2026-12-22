@@ -236,8 +236,9 @@ describe("TS-40 digest cases, choices, settings and the pack's own rules (FR-025
     const seedFiles = readdirSync("data/synthetic/seeds").filter((name) => name.endsWith(".json"));
     expect(seedFiles.length).toBeGreaterThan(5);
     for (const name of seedFiles) expect(JSON.parse(readFileSync(`data/synthetic/seeds/${name}`, "utf8")).packVersion, name).toBe(PACK_VERSION);
-    // F-031 took 2.32.0, F-042 took 2.33.0, F-039 2.34.0 and F-030 2.35.0 (merge-step renumbers), so the version is read from the
-    // helper, never written here.
+    // F-031 took 2.32.0, F-042 took 2.33.0, F-039 2.34.0 and F-030 2.35.0 (merge-step renumbers); F-030 took 2.35.0, so F-032
+    // renumbered to 2.36.0 at merge-step. The version is read from the helper, never written here, so the next renumber changes
+    // one file, not this test.
     expect(JSON.parse(readFileSync("data/synthetic/config/pack.json", "utf8")).packVersion).toBe(PACK_VERSION);
   });
 

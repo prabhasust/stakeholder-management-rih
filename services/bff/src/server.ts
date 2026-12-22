@@ -103,6 +103,7 @@ import type { SecurityEventOutbox } from "../../../packages/security-domain/src/
 import { readSaasChanges } from "./saas/changes-route";
 import { readSaasHealth } from "./saas/health-route";
 import { captureRouteOf, serveCaptureDoor } from "./api/capture-doors";
+import { notificationRouteOf, serveNotificationDoor, type NotificationDoorServices } from "./api/notification-doors";
 import type { CaptureDoorServices } from "./api/capture-door-call";
 import { isMatchingSwitchedOn } from "./capture/calendar-matching-switch";
 import { createSendReplies, requestSaasSend } from "./saas/send-request-route";
@@ -352,7 +353,7 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "commitment-read" | "commitment-write" | "document-read" | "document-write" | "accountability-read" | "saas-send" | "saas-changes" | "saas-health"
   | "issue-read" | "issue-write" | "position-read" | "position-write" | "position-action" | "capture-read" | "capture-query" | "capture-write" | "relationship-read" | "relationship-write" | "dashboards" | "dashboard-export"
   | "personal-view-read" | "personal-view-write" | "personal-view-delete" | "area-read" | "area-query" | "area-write"
-  | "activity-read" | "activity-write"
+  | "activity-read" | "activity-write" | "notification-read" | "notification-query" | "notification-write"
   | "data-quality-query" | "data-quality-read" | "data-quality-write"
   | "admin-read" | "admin-query" | "admin-write"
   | "role-lens-read"
@@ -382,6 +383,9 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   // F-018's capture doors, split by what the door takes: a body, a query, or neither.
   const captureRoute = captureRouteOf(method, path);
   if (captureRoute) return captureRoute.bodyLimit !== undefined ? "capture-write" : captureRoute.takesQuery ? "capture-query" : "capture-read";
+  // F-032's notification doors: the list takes a query, the choices save takes a body, the rest neither.
+  const notificationRoute = notificationRouteOf(method, path);
+  if (notificationRoute) return notificationRoute.takesBody ? "notification-write" : notificationRoute.takesQuery ? "notification-query" : "notification-read";
   // F-033's doors, split the same way. A POST with no body limit (check, load, sign-off) takes no body and no query.
   const areaRoute = areaRouteOf(method, path);
   if (areaRoute) return areaRoute.bodyLimit !== undefined ? "area-write" : areaRoute.takesQuery ? "area-query" : "area-read";
@@ -467,10 +471,10 @@ const BODY_ROUTES: readonly ApiRoute[] = [
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
   "capture-write", "document-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "admin-write",
   "issue-write", "position-write", "reference-query",
-  "briefing-write",
+  "briefing-write", "notification-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
-const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "issue-write", "position-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "reference-query", "briefing-write"];
+const BODY_NAMING_ROUTES: readonly ApiRoute[] = ["record-search", "register-write", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "issue-write", "position-write", "capture-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "reference-query", "briefing-write", "notification-write"];
 /** A relationship body holds a comment of 4,000 characters and a few short fields; over this is 413 (contract TooLarge). */
 const MAX_RELATIONSHIP_BODY_CHARACTERS = 8_000;
 /** A risk body holds a description and actions of 4,000 characters each, more than the other routes' limit. */
@@ -483,7 +487,7 @@ const MAX_UPLOAD_BODY_CHARACTERS = 5_600_000;
 const QUERY_ROUTES: readonly ApiRoute[] = [
   "log-entries", "record-list", "record-one", "register-read", "interaction-removed", "risk-read", "commitment-read", "issue-read", "position-read", "accountability-read", "saas-changes",
   "capture-query", "relationship-read", "document-read", "dashboards", "personal-view-read", "area-query", "activity-read", "data-quality-query", "admin-query", "role-lens-read", "reference-read",
-  "f039-read", "briefing-query",
+  "f039-read", "briefing-query", "notification-query",
 ];
 /** A saved view holds up to 20 filters of up to 200 characters each. */
 const MAX_PERSONAL_VIEW_BODY_CHARACTERS = 8_000;
@@ -560,6 +564,7 @@ export function createBackendServer(options: BackendOptions): Server {
   const commitmentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const relationshipReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const adminReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
+  const notificationReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const captureReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const issueReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
   const documentReplies: RegisterReplies = { kept: createIdempotentReplies<RegisterDoorOutcome>(), inFlight: new Map() };
@@ -709,7 +714,7 @@ export function createBackendServer(options: BackendOptions): Server {
         // F-033's contract declares a 413 for a body over its limit (CR-F033-05); nothing has been read past the limit.
         if (apiRoute === "area-write" && read.reason === "too_large" && areaRouteOf(request.method, url.pathname)?.answersTooLarge) return refuse(response, "payload_too_large", "body_too_large", requestId);
         // F-035's contract declares a 413 for a sendMention body over the limit; nothing has been saved.
-        if (apiRoute === "activity-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
+        if ((apiRoute === "activity-write" || apiRoute === "notification-write") && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
         // F-031's contract declares a 413 for a body over the limit as well; nothing has been read past it or saved.
         if (apiRoute === "data-quality-write" && read.reason === "too_large") return refuse(response, "payload_too_large", "body_too_large", requestId);
         return refuse(response, "bad_request", "bad_request", requestId, undefined, BODY_NAMING_ROUTES.includes(apiRoute) ? "body" : undefined);
@@ -748,6 +753,25 @@ export function createBackendServer(options: BackendOptions): Server {
       // A send that sent nothing also has its reason in the log (FR-010).
       if (sent.logReason) return refuse(response, sent.problem, sent.logReason, requestId);
       return sendProblem(response, sent.problem, requestId, undefined, sent.field);
+    }
+
+    if (apiRoute === "notification-read" || apiRoute === "notification-query" || apiRoute === "notification-write") {
+      const services: NotificationDoorServices = {
+        access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: notificationReplies, now: () => options.membership.clock.now(),
+      };
+      const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
+      const route = notificationRouteOf(request.method, url.pathname)!;
+      const served = await serveNotificationDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });
+      // "Mark one read" is the contract's one 204: no body.
+      if (served.kind === "ok" && route.operation === "markNotificationRead") {
+        response.statusCode = 204;
+        response.setHeader("x-request-id", requestId);
+        return void response.end();
+      }
+      if (served.kind === "ok") return sendJson(response, served.body, requestId, served.status ?? 200);
+      if (served.kind === "not_built") return sendNotImplemented(response, requestId);
+      const { kind, retryAfterSeconds, field, detail } = served.problem;
+      return sendProblem(response, kind, requestId, retryAfterSeconds, field, { detail });
     }
 
     if (apiRoute === "capture-read" || apiRoute === "capture-query" || apiRoute === "capture-write") {
@@ -904,6 +928,8 @@ export function createBackendServer(options: BackendOptions): Server {
       const services: RegisterDoorServices = {
         access, cursorKey, settingsReader, diagnostics: accessDiagnostics, replies: registerReplies, whoCanSee,
         groupsOfNamedUser: (hubUserId) => groupsOfNamedUser(options.membership.record(), hubUserId),
+        // F-032: an owner change tells the old and the new owner only if they are hub users F-009's last read saw (as the position doors do).
+        knownHubUsers: () => [...options.membership.record().entries.keys()],
       };
       const headers = { idempotencyKey: headerOf(request, "idempotency-key"), ifMatch: headerOf(request, "if-match") };
       const served = await serveRegisterDoor(services, { claims: outcome.claims, requestId, route, query: url.searchParams, body, headers });

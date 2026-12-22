@@ -20,6 +20,10 @@ export interface ReminderCommitment {
   owner: string;
   /** Hub user ids. */
   informed: readonly string[];
+  /** Hub user ids. F-032 (CR-F032-03, FS-COM-02): from the overdue step on, a consulted user is reminded like an informed one. Left out means none. */
+  consulted?: readonly string[];
+  /** The commitment's scope, so the notification job can tell whether Teams may be told (F-032 R-06). */
+  scope?: string;
 }
 
 /** Where the rule gets its inputs. The background adapter reads them under the one listed service use. */
@@ -48,6 +52,12 @@ export interface Reminder {
   dueDate: string | null;
   /** Hub user ids only: never names or emails. */
   recipients: readonly string[];
+  /**
+   * F-032 (CR-F032-03): the commitment's own sensitivity and scope, never null, so the notification job can set whether Teams may be told. They
+   * are labels, not content. A sensitivity that is not one of the three levels is given as `restricted`, and a missing scope as an empty text.
+   */
+  sensitivity: "general" | "sensitive" | "restricted";
+  scope: string;
 }
 
 export interface ReminderAnswer {
@@ -73,9 +83,16 @@ function kindOn(daysPast: number, schedule: ReminderSchedule): ReminderKind | nu
   return daysPast > 0 && every !== null && daysPast % every === 0 ? "overdue" : null;
 }
 
-/** Who the reminder is for before access is checked: the owner, and the informed users once it is overdue. Each once. */
+/**
+ * Who the reminder is for before access is checked: the owner, and the informed users and the consulted users once it is overdue (F-032 A-03:
+ * a consulted user is treated as informed). Each once, in that order.
+ */
 const wantedRecipients = (commitment: ReminderCommitment, kind: ReminderKind): string[] =>
-  [...new Set([commitment.owner, ...(kind === "overdue" ? commitment.informed : [])])];
+  [...new Set([commitment.owner, ...(kind === "overdue" ? [...commitment.informed, ...(commitment.consulted ?? [])] : [])])];
+
+const SENSITIVITIES: readonly string[] = ["general", "sensitive", "restricted"];
+/** The commitment's sensitivity as one of the three levels; anything else counts as the strictest. */
+const levelOf = (value: string): "general" | "sensitive" | "restricted" => (SENSITIVITIES.includes(value) ? value as "general" | "sensitive" | "restricted" : "restricted");
 
 const byDueDateThenIdThenKind = (first: { dueDate: string; reminder: Reminder; kind: ReminderKind }, second: typeof first) =>
   first.dueDate.localeCompare(second.dueDate) || first.reminder.commitmentId.localeCompare(second.reminder.commitmentId) || first.kind.localeCompare(second.kind);
@@ -106,6 +123,7 @@ export async function dueRemindersOn(day: string, source: ReminderSource): Promi
         commitmentId: commitment.id, path: `/my-commitments/${commitment.id}`,
         kind: general ? kind : null, days: general ? daysBetween(day, commitment.dueDate) : null,
         title: general ? commitment.title : null, dueDate: general ? commitment.dueDate : null, recipients,
+        sensitivity: levelOf(commitment.sensitivity), scope: commitment.scope ?? "",
       },
     });
   }

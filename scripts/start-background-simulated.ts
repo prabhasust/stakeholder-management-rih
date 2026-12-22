@@ -14,12 +14,14 @@ import type { Job } from "../services/background/src/domain/job";
 import type { SupportAlert, SupportAlertSink } from "../services/background/src/domain/ports/support-alert-sink";
 import { createCommitmentReminderReader, type CommitmentReminderReaderDependencies } from "../services/background/src/adapters/commitment-reminder-reader";
 import { createCommitmentRemindersCheckJob } from "../services/background/src/jobs/commitment-reminders-check";
+import { createNotificationSendJob, type NotificationSendDependencies } from "../services/background/src/jobs/notification-send";
 import { createSaasSendJob } from "../services/background/src/jobs/saas-send";
 import { createSaasReadbackJob } from "../services/background/src/jobs/saas-webhook-readback";
 import { startBackgroundService, type BackgroundService } from "../services/background/src/main";
 import type { SimulatedPortalServices } from "./simulated-power-platform-services";
 import type { SimulatedSaasServices } from "./simulated-saas-services";
-import { seededGroupsOfRole, seededSettingsStore } from "../tests/support/seeded-access-settings";
+import type { HubUserDirectory } from "../services/background/src/domain/ports/hub-user-directory";
+import { seededGroupsOfRole, seededSettingsStore, seededUsersWithGroups } from "../tests/support/seeded-access-settings";
 import { createAuditLogDouble, createCon13Double } from "../tests/stand-ins/con-13-and-audit-log-double";
 import { createMockTokenCallerVerifier, type MockTokenCallerVerifier } from "../tests/stand-ins/mock-token-caller-verifier";
 import { createTestElevation } from "../tests/stand-ins/test-elevation";
@@ -48,10 +50,16 @@ export interface SimulatedBackgroundOptions {
   portal?: SimulatedPortalServices;
   /** F-021 (CR-F021-06): what the commitment reminder check reads through. Without it the job is not registered. */
   reminders?: Omit<CommitmentReminderReaderDependencies, "settingsStore">;
+  /** F-032 (CR-F032-08): what the `notification-send` job works with. Without it the job is not registered. */
+  notifications?: Omit<NotificationSendDependencies, "log">;
+  /** Test harness only (F-032 T101): the clock the reminder step uses. Without it, the real time. */
+  reminderClock?: () => Date;
 }
 
 export interface SimulatedBackground {
   service: BackgroundService;
+  /** The hub-user list the recipient guard asks (the seeded hub users). */
+  hubUsers: HubUserDirectory;
   /** A mock bearer for one caller kind, accepted only by this process (for tests and for trying the interface by hand). */
   issueBearer: MockTokenCallerVerifier["issueToken"];
   /** The alerts the CON-13 stand-in has accepted, as it holds them now. */
@@ -75,8 +83,25 @@ function saasJobs(saas: SimulatedSaasServices | undefined, alerts: SupportAlertS
 function reminderJobs(reminders: SimulatedBackgroundOptions["reminders"], alerts: SupportAlertSink): Job[] {
   if (!reminders) return [];
   const sources = createCommitmentReminderReader({ ...reminders, settingsStore: seededSettingsStore() });
-  const oncePerDay = { anchor: new Date().toISOString(), everyMinutes: 24 * 60 };
+  // F-032: the first run is a day after the start, not at the start. At start-up the system is busy (the first run took about 2.5
+  // seconds), so a person who started the check by hand soon after, through job control, met that run still going and got
+  // `skipped-overlap` with no counts. The notification-send job raises due reminders itself every minute (notification-reminders.ts),
+  // so nothing waits for a start-up run of this check; it still runs when job control starts it.
+  const oncePerDay = { anchor: new Date(Date.now() + 24 * 60 * 60_000).toISOString(), everyMinutes: 24 * 60 };
   return [createCommitmentRemindersCheckJob({ sources, alerts, now: () => new Date() }, oncePerDay)];
+}
+
+/** F-032's job, every minute (plan: the job runs every 60 s). Without its dependencies the job is left out. */
+function notificationJobs(notifications: SimulatedBackgroundOptions["notifications"], reminders: SimulatedBackgroundOptions["reminders"], clock: () => Date): Job[] {
+  if (!notifications) return [];
+  // The first run is a minute after the start, not at the start. The records mock keeps only the latest 100 requests across all
+  // mock runs, so a run at start-up (reading, claiming, sending) crowded out the first requests of tests that read that log.
+  const everyMinute = { anchor: new Date(Date.now() + 60_000).toISOString(), everyMinutes: 1 };
+  // The job raises the due commitment reminders itself when the listed reminder read is available (F-032 T101, DEC-F032-10).
+  const reminderRaising = reminders
+    ? { sources: createCommitmentReminderReader({ ...reminders, settingsStore: seededSettingsStore() }), now: clock }
+    : undefined;
+  return [createNotificationSendJob({ ...notifications, ...(reminderRaising === undefined ? {} : { reminderRaising }) }, everyMinute)];
 }
 
 /** Starts the background service in simulated mode and prints nothing. */
@@ -91,11 +116,14 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
   // One outbox for the runner's alerts and the one a SaaS job raises itself.
   const alerts = new SupportAlertOutbox(alertDelivery);
 
+  // The recipient guard knows the seeded hub users, so a notification to one of them is not refused as a stranger (F-032 FR-045).
+  const hubUsers = createTestHubUserList(seededUsersWithGroups().map((user) => user.hubUserId));
+
   const service = await startBackgroundService({
     verifier,
     auditLog: createAuditLogDouble(),
     alertDelivery,
-    hubUsers: createTestHubUserList([]),
+    hubUsers,
     elevation: createTestElevation(),
     // F-006 (FR-025): job actions are decided from the token's groups and the seeded access settings.
     access: createAccessDecisionSource({ settingsStore: seededSettingsStore() }),
@@ -105,7 +133,7 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
       CON09_BASE_URL: options.flowsUrl ?? env.CON09_BASE_URL,
     },
     port: options.port,
-    jobs: [...saasJobs(options.saas, alerts), ...(options.portal ? [options.portal.job] : []), ...reminderJobs(options.reminders, alerts)],
+    jobs: [...saasJobs(options.saas, alerts), ...(options.portal ? [options.portal.job] : []), ...reminderJobs(options.reminders, alerts), ...notificationJobs(options.notifications, options.reminders, options.reminderClock ?? (() => new Date()))],
     stores: { alerts },
     jobCircuits: {
       ...(options.saas ? { "CON-23": options.saas.connector.circuitState } : {}),
@@ -115,6 +143,7 @@ export async function startSimulatedBackground(options: SimulatedBackgroundOptio
   });
   return {
     service,
+    hubUsers,
     issueBearer: (callerKind, userId, groups) => verifier.issueToken(callerKind, userId, groups),
     supportAlerts: alertDelivery.received,
   };

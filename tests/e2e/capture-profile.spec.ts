@@ -53,11 +53,12 @@ test("TS-48 as shipped the card says it is not switched on and offers no switch"
   await expect(card.getByRole("switch")).toHaveCount(0);
 });
 
-test("TS-47 a user without capture has no profile entry and no profile page", async ({ page }) => {
+// F-032 changed this test (listed in the G5 pack): the profile page now also holds every user's notification choices (FR-015), so a user
+// without capture has the entry and the page, with the notifications card and without the calendar matching card.
+test("TS-47 a user without capture has the profile page with the notification choices and no calendar matching card", async ({ page }) => {
   await signInToShell(page, singleRoleUser("executive"));
   await page.getByTestId("user-menu-button").click();
-  await expect(page.getByRole("menuitem", { name: "Your profile" })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await moveTo(page, "/profile");
-  await expect(page.getByTestId("page-title")).toHaveText("Page not found");
+  await page.getByRole("menuitem", { name: "Your profile" }).click();
+  await expect(page.getByRole("region", { name: "Notifications" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Calendar matching" })).toHaveCount(0);
 });

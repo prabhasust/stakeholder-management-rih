@@ -11,7 +11,7 @@ export interface RingFencingSurface {
   /** Who may use the surface and what they get; a refusal is logged with a receipt unless the rule says otherwise. */
   roleRule: string;
   /** The feature that built the surface. */
-  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-030" | "F-031" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
+  builtBy: "F-006" | "F-008" | "F-014" | "F-015" | "F-016" | "F-018" | "F-019" | "F-020" | "F-021" | "F-022" | "F-023" | "F-024" | "F-025" | "F-026" | "F-027" | "F-028" | "F-030" | "F-031" | "F-032" | "F-033" | "F-034" | "F-035" | "F-040" | "F-050" | "F-051";
   /** The test that runs it. */
   checkedBy: string;
 }
@@ -401,6 +401,24 @@ export const ADMIN_SURFACES: readonly RingFencingSurface[] = [
 ];
 
 /**
+ * F-032's notification surfaces (FR-009 to FR-011, FR-041, NFR-RF-01, NFR-RF-04; ring-fencing-residency.md). In their own list, as
+ * F-035's are, so earlier lists stay as their features built them. `tests/security/notifications-ring-fence.test.ts` runs the pack:
+ * for seeded users in each placeholder scope it checks that both surfaces tell nobody about a record they may not open.
+ */
+export const NOTIFICATION_SURFACES: readonly RingFencingSurface[] = [
+  { id: "notifications-list", builtBy: "F-032", checkedBy: "tests/security/notifications-ring-fence.test.ts",
+    roleRule: "Only the signed-in user's own entries; each entry's record is read as the user again at read time, and one the user may not open is left out of the list and the count" },
+  { id: "notifications-count", builtBy: "F-032", checkedBy: "tests/security/notifications-ring-fence.test.ts",
+    roleRule: "The unread count is worked out over the same entries the list shows, never over a stored number" },
+  { id: "notification-choices", builtBy: "F-032", checkedBy: "tests/system/notifications-choices.test.ts",
+    roleRule: "Party-only: the choices row belongs to one user; no other user, an administrator included, reads or changes it" },
+  { id: "teams-message", builtBy: "F-032", checkedBy: "tests/security/notifications-ring-fence.test.ts",
+    roleRule: "One content-free message to a hub user, only while the hub's own answer is Teams allowed (not restricted, not a ring-fenced scope); a reclassification before the send stops it" },
+  { id: "teams-mock-log", builtBy: "F-032", checkedBy: "tests/security/notifications-access.test.ts",
+    roleRule: "The Teams mock's request log holds hub-user recipients and the fixed kind words only; the mock shows a message only to its recipient" },
+];
+
+/**
  * F-031's data quality and digest surfaces (FR-024, NFR-RF-01, NFR-RF-04; CR-F031-09; ring-fencing-residency.md). Four are listed, as tasks T108 and
  * T109 say. The digest notice is BLOCKED by DEC-F031-01 option A and has no row. The steward candidates door is asked by the probe (dq-steward-candidates)
  * and checked with the steward tests; the assessment lists it as a fifth surface, which the tasks do not (reported in implementation-notes.md).
@@ -418,7 +436,7 @@ export const DATA_QUALITY_SURFACES: readonly RingFencingSurface[] = [
 
 /** What happens to a surface built after this list (FR-036). */
 export const LATER_SURFACES_RULE =
-  "Each later surface (AI context, documents, reports, notifications; the activity feed is in ACTIVITY_SURFACES, F-035) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
+  "Each later surface (AI context, documents, reports; the activity feed is in ACTIVITY_SURFACES, F-035, and notifications are in NOTIFICATION_SURFACES, F-032) is added to this list by the feature that builds it, with its role rule and its test, before that feature's code gate.";
 
 interface SeededUser { hubUserId: string; scopes: string[] }
 

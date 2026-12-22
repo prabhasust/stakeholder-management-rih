@@ -24,6 +24,11 @@ export interface CommitmentReminderReaderDependencies {
   settingsStore: SettingsListStore;
   /** The groups a hub user is in now, or nothing for a user the directory does not know (no access, fail closed). */
   groupsOf: (hubUserId: string) => Promise<readonly string[] | undefined>;
+  /**
+   * Whether the consulted users are read (F-032 CR-F032-03, FS-COM-02). The catalogue lists "the consulted and informed relationships" for
+   * step 1, so this is on unless a caller turns it off; with it off, consulted users are never read and no reminder reaches them.
+   */
+  readConsulted?: boolean;
 }
 
 /** The value of a successful read, or a thrown `StoreCallFailed` that names the operation and the category only. */
@@ -36,6 +41,7 @@ const dueWithin = (facts: ReminderFacts, day: string) => facts.dueDate >= addDay
 
 export function createCommitmentReminderReader(dependencies: CommitmentReminderReaderDependencies): CommitmentReminderSourceFactory {
   const { port, context, settingsStore, groupsOf } = dependencies;
+  const readConsulted = dependencies.readConsulted ?? true;
   return {
     async openForRun() {
       const settings = await createAccessSettingsReader().read(settingsStore);
@@ -61,11 +67,18 @@ export function createCommitmentReminderReader(dependencies: CommitmentReminderR
           const commitments: ReminderCommitment[] = [];
           for (const facts of inWindow) {
             factsById.set(facts.id, facts);
+            // The informed and the consulted users are asked for together: the consulted read is F-032's, and asking one after the
+            // other doubled the time of the whole check, which a manual start through job control then met still running (skipped-overlap).
+            const [informedRead, consultedRead] = await Promise.all([
+              port.readReminderInformed(context(), facts.id),
+              readConsulted ? port.readReminderConsulted(context(), facts.id) : undefined,
+            ]);
             commitments.push({
               id: facts.id, title: facts.sensitivity === "general" ? titles[facts.id] ?? null : null, dueDate: facts.dueDate, dueDateSetOn: facts.dueDateSetOn,
               // The store leaves `removal` out of a row that was never removed; the rule's "not removed" is null.
               status: facts.status, removal: facts.removal ?? null, sensitivity: facts.sensitivity, owner: facts.responsiblePerson,
-              informed: valueOf(await port.readReminderInformed(context(), facts.id)),
+              informed: valueOf(informedRead),
+              consulted: consultedRead === undefined ? [] : valueOf(consultedRead), scope: facts.scope,
             });
           }
           return commitments;

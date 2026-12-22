@@ -1,0 +1,238 @@
+openapi: 3.1.0
+info:
+  title: Microsoft Teams activity notification (Microsoft Graph v1.0) - the slice CON-04 uses
+  version: 1.0.0
+  description: |
+    Contract for the one part of Microsoft Graph v1.0 that the Teams connector (CON-04) calls and that
+    the Teams mock (SYS-003 mock) serves. Both read this one file (FR-023, SIM-CON-03, SIM-MCK-01,
+    API-03; ADR-F032-02).
+
+    Conventions: this is a consumed vendor interface. SIM-M365-01 requires the mock to use the vendor's
+    addresses, field names and error format, so the hub's own API-04, API-06, API-07, API-08 and API-10
+    conventions do not apply to this file (the F-005, F-007 and F-017 precedent). API-05 (auth, limits,
+    responses, rate limit), API-09 (x-data-class), API-13 and API-14 (synthetic examples only) do. Every
+    object schema refuses undeclared properties (`additionalProperties: false`). The real service may
+    send more in an error body, so the connector's validator uses `x-vendor-extra: ignore` on vendor
+    replies and drops them; the mock never sends a property that is not declared here.
+
+    Scope (FR-018, FR-019; Rulings 2 and 4): send one content-free activity notification to one hub
+    user. There is no read of chats, channels, meetings, transcripts or messages, no channel post, no
+    chat message, no path that lists or searches users, and no way to address a guest or a person
+    outside the tenant. The body carries only the kind of notification in words and one fixed link to
+    the recipient's own in-hub notification list (FR-011). It never carries a title, name, date,
+    sensitivity badge, record link or other record fact.
+
+    Identity: `notificationService` only, the hub's service identity for notifications (SIM v1.5 §3.2,
+    FR-018). The Graph permission is not in the permission register (OI-01) and SYS-003 `acts_as` lists
+    this service use (the notification job's send, F-032 FR-043; OI-F032-SVC-TEAMS closed). No scope string is named in code while the
+    permission is not approved (DEC-F032-14). In simulated mode the token is a run-bound mock token and
+    the connector sends the mock-only header `x-mock-token-kind: service` (F-008 convention); the mock
+    refuses any other kind with 403 and any token it did not issue with 401. A real call never sends
+    that header.
+
+    Rate limit (API-05): Graph throttles with 429 and Retry-After. SYS-003 has no recorded limit
+    (Observed), so the connector's own limiter uses a test-only limit and the headroom measure is
+    F-036's (FR-028, NFR-005). The mock throttles on its own above 30 requests per 1,000 ms with
+    Retry-After 1 (Proposal P-03, DEC-F032-07). Every operation can return 429 and 503.
+
+    [Confirm] (DEC-F032-15, a person, before the first sandbox run): the address
+    `/users/{userId}/teamwork/sendActivityNotification`, the 204 reply, the body field names, the
+    activity type declared in the hub's Teams app manifest, the error codes used below, and whether
+    resource-specific consent can grant this send (MS-08). Microsoft's documentation is not cited as a
+    source; the sandbox parity run corrects the mock if they differ (CF-22).
+  x-copies: "Microsoft Graph v1.0 user teamwork sendActivityNotification [Confirm]"
+  x-connector: CON-04
+  x-system: SYS-003
+servers:
+  - url: "https://127.0.0.1:{port}/v1.0"
+    description: Teams mock, simulated mode (loopback, TLS 1.2 or higher)
+    variables:
+      port:
+        default: "3458"
+  - url: "https://graph.microsoft.com/v1.0"
+    description: Sandbox (UST simulation tenant), set by a person. Live is never configured in this repository.
+security:
+  - notificationService: []
+tags:
+  - name: send
+paths:
+  /users/{userId}/teamwork/sendActivityNotification:
+    parameters:
+      - $ref: "#/components/parameters/userId"
+      - $ref: "#/components/parameters/clientRequestId"
+      - $ref: "#/components/parameters/mockTokenKind"
+    post:
+      operationId: sendActivityNotification
+      tags: [send]
+      summary: Send one content-free activity notification to one hub user
+      description: |
+        The connector calls this only after its recipient check (the hub-user list, FR-019) and its
+        data-class filter (FR-025). Not idempotent at the target: a repeat makes a second notification
+        (the mock copies this; duplicate removal is the notification job's sent record, FR-042).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ActivityNotification" }
+            examples:
+              reminder:
+                summary: A commitment reminder (synthetic)
+                value:
+                  topic:
+                    source: text
+                    value: "SRIH notifications"
+                    webUrl: "https://teams.microsoft.com/l/entity/00000000-0000-4000-8000-000000000032/notifications"
+                  activityType: srihNotification
+                  previewText:
+                    content: "Commitment reminder"
+                  templateParameters:
+                    - name: kind
+                      value: "Commitment reminder"
+      responses:
+        "204":
+          description: Accepted. No body.
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorised" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/Throttled" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+components:
+  securitySchemes:
+    notificationService:
+      type: http
+      scheme: bearer
+      description: >-
+        The hub's service identity for notifications (SIM v1.5 §3.2). Permission not yet in the register
+        (OI-01); a run-bound mock token of kind `service` in simulated mode.
+  parameters:
+    userId:
+      name: userId
+      in: path
+      required: true
+      description: >-
+        The recipient's directory object id. Class general-personal (the recipient identifier, OI-02).
+        Only a hub user's id reaches this path; the connector refuses any other before calling.
+      schema:
+        type: string
+        format: uuid
+        x-data-class: general-personal
+    clientRequestId:
+      name: client-request-id
+      in: header
+      required: true
+      description: The request identifier of the request that raised the notification (FR-027); the mock records it in its request log
+      schema: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9-]+$", x-data-class: general }
+    mockTokenKind:
+      name: x-mock-token-kind
+      in: header
+      required: false
+      description: Simulated mode only (F-008 convention). Never sent to a real service.
+      schema: { type: string, enum: [service] }
+  schemas:
+    KindWords:
+      description: >-
+        The kind of notification in words (FR-011, FR-013). The only text a Teams message carries. One
+        fixed label per kind; an administrator cannot add free text (FR-013).
+      type: string
+      enum:
+        - "Commitment reminder"
+        - "Position waiting for approval"
+        - "Position approved"
+        - "Position returned"
+        - "Risk escalation"
+        - "Relationship owner changed"
+      x-data-class: general
+    ActivityNotification:
+      type: object
+      additionalProperties: false
+      required: [topic, activityType, previewText, templateParameters]
+      properties:
+        topic:
+          type: object
+          additionalProperties: false
+          required: [source, value, webUrl]
+          properties:
+            source: { type: string, const: text, x-data-class: general }
+            value: { type: string, const: "SRIH notifications", x-data-class: general }
+            webUrl:
+              description: >-
+                One fixed link to the recipient's own in-hub notification list (setting CON04_LIST_LINK).
+                The same for every message and every user; it names no record (FR-011, FR-012).
+              type: string
+              format: uri
+              maxLength: 2048
+              pattern: "^https://"
+              x-data-class: general
+        activityType: { type: string, const: srihNotification, x-data-class: general }
+        previewText:
+          type: object
+          additionalProperties: false
+          required: [content]
+          properties:
+            content: { $ref: "#/components/schemas/KindWords" }
+        templateParameters:
+          type: array
+          minItems: 1
+          maxItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, value]
+            properties:
+              name: { type: string, const: kind, x-data-class: general }
+              value: { $ref: "#/components/schemas/KindWords" }
+    GraphError:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [BadRequest, InvalidAuthenticationToken, Forbidden, NotFound, TooManyRequests, ServiceUnavailable]
+              x-data-class: general
+            message: { type: string, maxLength: 500, x-data-class: general }
+  responses:
+    BadRequest:
+      description: BadRequest - a body that does not match ActivityNotification
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Unauthorised:
+      description: InvalidAuthenticationToken - no token, an expired one, or a token the mock did not issue (a real or F-004 backend token)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Forbidden:
+      description: Forbidden - the wrong mock token kind (delegated), or a recipient the target refuses (guest or outside the tenant)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    NotFound:
+      description: NotFound - no such user in the tenant
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Throttled:
+      description: TooManyRequests
+      headers:
+        Retry-After:
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 3600 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }
+    Unavailable:
+      description: ServiceUnavailable
+      headers:
+        Retry-After:
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 3600 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/GraphError" }

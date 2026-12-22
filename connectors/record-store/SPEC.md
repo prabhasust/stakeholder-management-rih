@@ -96,6 +96,7 @@ Contract overlay: `specs/016-interaction-history/contracts/record-store-hidden-l
 - The five capture tables belong to one user each: the store answers anyone else as for a missing row, and refuses a change to a closed capture item or an opt-in row (`bad_data`, RS-21). The connector adds no rule of its own (CF-04).
 - Not built here: the real store's user-owned tables and User-depth privileges (data-model §8; a person sets and checks them, OI-10).
 - F-031 (CR-F031-02, contract 1.8.0, after F-022's 1.7.0): `issue` and `position` gain `steward`; `interaction` gains `confirmedOn`; `person`, `organisation` and `position` gain `lastRecertifiedOn`; one new table `digest-choice` (`user`, `channel`, `day`; owner-only, RS-21). The mapping reads the contract's `x-canonical` names, so it holds no list of its own. A write that names `confirmedOn` or `lastRecertifiedOn` on its own is refused as `bad_data` (RS-46).
+- F-032 (CR-F032-01, contract 1.9.0, after F-031's 1.8.0): two new tables, `notification` (`srih_notifications`) and `notification-choice` (`srih_notificationchoices`), and the notification job's reads, claim and reminder create. RS-47 to RS-51 apply in the store; the connector adds no rule of its own.
 
 ## F-022 changes (CR-F022-03 and CR-F022-11, as built; the D11 delta for CON-08)
 

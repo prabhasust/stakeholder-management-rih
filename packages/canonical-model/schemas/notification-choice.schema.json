@@ -1,0 +1,17 @@
+{
+  "$id": "srih:canonical/notification-choice",
+  "title": "Notification choice (one user's Teams choice for one kind of notification; own rows only)",
+  "type": "object",
+  "additionalProperties": false,
+  "x-table": "srih_notificationchoice",
+  "x-scope-rule": "no-parent",
+  "x-party-columns": ["user"],
+  "x-includes": ["common"],
+  "x-required-on-create": ["user", "kind", "teams", "changedOn"],
+  "properties": {
+    "user": { "type": "string", "format": "uuid", "x-data-class": "general-personal" },
+    "kind": { "type": "string", "enum": ["commitment-reminder", "position-submitted", "position-approved", "position-returned", "owner-changed"], "x-data-class": "general" },
+    "teams": { "type": "boolean", "x-data-class": "general-personal" },
+    "changedOn": { "type": "string", "format": "date-time", "x-data-class": "general" }
+  }
+}

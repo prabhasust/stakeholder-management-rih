@@ -12,7 +12,9 @@ const DECLARED_NAMES = new Set(["x-ms-client-request-id", "x-ms-client-tracking-
 const PORT_FILES = [
   // F-021 adds `commitment-reminder-source.ts`, the reminder check's read-only port (it sends nothing).
   "access-decision-source.ts", "audit-log.ts", "caller-verifier.ts", "clock.ts", "commitment-reminder-source.ts", "elevation-check.ts", "flow-runner.ts",
-  "hub-user-directory.ts", "notification-sink.ts", "run-history-store.ts", "support-alert-sink.ts", "work-item-store.ts",
+  // F-032 adds `notification-delivery.ts` (plan section 3 and P4): the notification-send job's ports. Its sender reaches
+  // Teams only through CON-04 (no direct call, NFR-INT-06), so the port is approved.
+  "hub-user-directory.ts", "notification-delivery.ts", "notification-sink.ts", "run-history-store.ts", "support-alert-sink.ts", "work-item-store.ts",
 ];
 
 function sourcesUnder(directory: string): string[] {
@@ -50,7 +52,9 @@ describe("nothing leaves on its own", () => {
     expect(JSON.stringify(harness.notifications.delivered)).not.toContain("outside.");
   });
 
-  it("has exactly the twelve ports and no port or adapter that sends outside the client", () => {
+  // F-032 (plan section 3 and P4): the thirteenth port, `notification-delivery.ts`, is the notification-send job's. Its only
+  // sender is the Teams connector, CON-04, so nothing here sends outside the client.
+  it("has exactly the thirteen ports and no port or adapter that sends outside the client", () => {
     expect(readdirSync("services/background/src/domain/ports").sort()).toEqual(PORT_FILES);
 
     const sources = [...sourcesUnder("services"), ...sourcesUnder("connectors")];
@@ -65,5 +69,15 @@ describe("nothing leaves on its own", () => {
         expect(text, `${path} makes its own outbound call`).not.toMatch(/\bfetch\(|node:https|http\.request|net\.connect|node:dns/);
       }
     }
+  });
+
+  it("gives the notification-send adapter one way out, the Teams connector (CON-04)", () => {
+    const text = readFileSync("services/background/src/adapters/teams-sender.ts", "utf8").replace(/\/\/.*$/gm, "");
+    // Every import that leaves the service goes into connectors/teams, and into no other connector.
+    const connectorImports = [...text.matchAll(/from "([^"]*connectors\/[^"]*)"/g)].map((match) => match[1]);
+    expect(connectorImports.length).toBeGreaterThan(0);
+    for (const path of connectorImports) expect(path, `${path} is not the Teams connector`).toMatch(/connectors\/teams\//);
+    // It makes no call of its own and names no address: the connector holds the address, the limits and the refusals.
+    expect(text).not.toMatch(/\bfetch\(|node:https|http\.request|net\.connect|node:dns|https?:\/\//);
   });
 });

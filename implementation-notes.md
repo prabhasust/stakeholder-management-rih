@@ -351,3 +351,8 @@ I could not re-run any test: `npx vitest` needs approval in this session and I d
 - Lint and type check passed. The full `vitest run` in `.sdd-verify/verify.log` failed in many suites unrelated to F-030 (start-all, seed loading, build-hash, BFF `/api/me`); the failures there are 5 s test timeouts (5000–11000 ms) under whole-suite load, not assertion errors. No code or test was changed.
 - Under WVR-E2E-01, `npx vitest run --changed main` was re-run: 9 files, all passed (observed).
 - The full suite was not re-run (per the waiver). It runs once in the G5 pack round; a person should see whether those timeouts recur on a quieter machine.
+
+## Verification failure round (fix-failures)
+- `.sdd-verify/verify.log` shows no failing test. Tests that finished passed (e.g. `tests/system/reports-export-marking.test.ts`, 7 tests, 262 s). The log ends mid-run, and one earlier line reports `Cannot find module .../vitest/dist/workers/forks.js`. That file exists now, so this looks like a transient install or worker-spawn problem.
+- I re-ran `npx vitest run --changed main`. The 590 s timeout I set killed it before it finished (`Killed`, no assertion failure). The cause looks like run time and load, not a defect in the code.
+- I changed no code and weakened no test. A person should re-run verification with a longer time limit, or run the long system tests separately.

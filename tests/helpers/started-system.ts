@@ -15,7 +15,7 @@ import { hiddenInteractionTargets } from "../support/hidden-interaction-targets"
 import type { SyncRunResult } from "../../services/bff/src/directory-access/internal-people-sync";
 import type { SimulatedBackground } from "../../scripts/start-background-simulated";
 import { startLocalSystem, type StartOptions } from "../../scripts/local-system/start-system";
-import type { PortPlan, SystemContext } from "../../scripts/local-system/system-definition";
+import type { PortPlan, StartedTeamsMock, SystemContext } from "../../scripts/local-system/system-definition";
 import type { SaasHarnessOptions } from "../../scripts/simulated-saas-services";
 import type { DynamicsHarnessOptions, PortalHarnessOptions, PowerAppsHarnessOptions } from "../../scripts/simulated-power-platform-services";
 import type { PortalReadRunResult } from "../../services/background/src/jobs/portal-submission-read";
@@ -64,6 +64,8 @@ import type { SaasProductMock } from "../../mocks/saas-product/server";
 const TEST_SEED_PROFILE = "tests/fixtures/environment-profiles/simulated.json";
 
 export interface SystemOptions {
+  /** F-032 T101: the clock the `notification-send` job raises reminders by. A test sets one before every step time so the job's own runs raise none. */
+  reminderClock?: () => Date;
   /** `free` (default): the computer picks every port. `settings`: the command's ports (the end-to-end run, F-010). */
   ports?: "free" | "settings";
   /** Single ports to use instead, to make one part fail on purpose. */
@@ -128,6 +130,8 @@ export interface StartedSystem {
   outlook: StartedOutlookMocks;
   /** F-033: the notes and workbooks mocks, their runs and one delegated token per seeded hub user. */
   notesWorkbooks: StartedNotesWorkbooksMocks;
+  /** F-032: the Teams mock, its run, its service token, and the request log of that run (the sends the mock took). */
+  teamsMock: StartedTeamsMock & { requestLog(): Array<{ method: string; path: string; body?: unknown }> };
   /** The background service and the mock bearers it accepts. */
   background: SimulatedBackground;
   /** F-019: the assistant mock's address, run and test controls. */
@@ -436,6 +440,14 @@ function assistantControls(manager: MockRunManager, started: StartedAssistantMoc
   };
 }
 
+/** F-032: the Teams mock's run as a test reads it. The log shows the sends the mock took, with only the body it held. */
+function teamsControls(started: StartedTeamsMock): StartedSystem["teamsMock"] {
+  return {
+    ...started,
+    requestLog: () => started.mock.requestLog(started.runId).map(({ method, path, body }) => ({ method, path, ...(body ? { body } : {}) })),
+  };
+}
+
 function widerControls<Mock>(started: StartedMockOfTarget<Mock>, target: "warehouse" | "database" | "reporting", certificate: Buffer, manager: MockRunManager): WiderMockControls<Mock> {
   const { url, certificatePem, runId, runCredential, mock, identity } = started;
   return {
@@ -617,6 +629,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     dynamics: options.dynamics,
     portal: options.portal,
     powerApps: options.powerApps,
+    reminderClock: options.reminderClock,
     // Only files under tests/ set this; it is what lets the harness options through (LS-08).
     env: { ...process.env, ...options.env, SRIH_TEST_HARNESS: "1" },
   };
@@ -654,6 +667,7 @@ export async function startSystem(options: SystemOptions = {}): Promise<StartedS
     records: recordsControls(manager, recordStore),
     outlook: context.outlook as StartedOutlookMocks,
     notesWorkbooks: context.notesWorkbooks as StartedNotesWorkbooksMocks,
+    teamsMock: teamsControls(context.teamsMock as StartedTeamsMock),
     background: context.background as SimulatedBackground,
     assistant: assistantControls(manager, context.assistantMock as StartedAssistantMock),
     reports: reportsControls(context.reportsMock as StartedReportsMock),

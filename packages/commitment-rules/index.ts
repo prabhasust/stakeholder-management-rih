@@ -1,7 +1,7 @@
 // The commitment rules package (F-021 ADR-F021-03): the pure rules that decide overdue, due soon, the board column and,
 // from T048, which reminders are due. No I/O, so the backend, the background service and the web app share one answer.
 // It imports nothing from a service, a connector or a mock.
-export { addDaysTo, canberraDateOf } from "./canberra-date";
+export { addDaysTo, canberraDateOf, canberraTimeOf } from "./canberra-date";
 export {
   DUE_SOON_DAYS, dueState, dueThisWeek, isOpenStatus, pinnedGroup,
   type CommitmentStatusValue, type DueFacts, type DueState, type PinnedGroup,

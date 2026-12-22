@@ -23,6 +23,12 @@ const KIND_CLASS_OF_TABLE: Readonly<Record<string, KindClass>> = {
   srih_follow: "business",
   srih_mention: "business",
   srih_notedmark: "business",
+  // F-032 CR-F032-01 (T022): both tables are record kind `business`. `KindClass` is the access model's record kind (business, report,
+  // configuration, technical, totals); it is not the privacy data class. Without a kind a table grants nothing (P7). Both tables are
+  // party-only (`recipient`, `user`), so the kind gives a user no more than their own rows, and no role, an administrator included,
+  // reads another user's. The privacy data class (general-personal) is in F-032's data model and privacy assessment only.
+  srih_notification: "business",
+  srih_notificationchoice: "business",
   srih_risk: "business",
   srih_riskescalation: "business",
   srih_escalationevent: "business",

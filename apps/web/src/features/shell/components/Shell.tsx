@@ -8,7 +8,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNod
 import { NAVIGATION_CATALOGUE } from "../../../../../../packages/navigation-catalogue";
 import type { WebSettings } from "../../../shared/config/web-settings";
 import { CaptureShellParts, captureProfilePage, registerCapturePages } from "../../capture/capture-registrations";
-import { useCaptureSignIn } from "../../capture/capture-sign-in";
+import { useNotificationsSignIn } from "../../notifications/notifications-session-provider";
 import { registerDashboardsPage } from "../../dashboards/dashboards-registrations";
 import { provingPage } from "../../framework-proving/ProvingPage";
 import { provingRouteOf } from "../../framework-proving/proving-routes";
@@ -112,6 +112,8 @@ export function pageFor(decision: RouteDecision, path: string, home: HomeFacts =
 }
 
 const AskPane = lazy(() => import("../../ask/components/AskPane"));
+// F-032: the header control and the profile card are one chunk (notifications-ui.tsx), so the first load holds one name for them.
+const NotificationScreens = lazy(() => import("../../notifications/notifications-ui"));
 // Only a phone opens it, so it is fetched on the first press of More and does not add to the first load (F-010's
 // budget). Whether it is open is held here, so a press before it has arrived is not lost.
 const MorePanel = lazy(async () => ({ default: (await import("./MorePanel")).MorePanel }));
@@ -220,8 +222,10 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
   // F-050 FR-045: the style guide, in simulated and sandbox mode only; elsewhere its address stays not found.
   const styleGuide = decision.kind === "not_found" ? styleGuideRouteOf(path, settings.environmentMode) : undefined;
   const home = { displayName: session.view.displayName, allowedKeys: session.allowedItemKeys, appName: settings.shell.appName.value };
-  // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here for capture users.
-  const profile = captureProfilePage(path, useCaptureSignIn());
+  // F-018 (CR-F018-05): "Your profile" is not a menu item, so its address is answered here.
+  // F-032: every signed-in user has the notification choices on "Your profile", not capture users alone, so it is answered for
+  // all of them; the page itself leaves out capture's cards for a user who does not use capture (ProfilePage.tsx).
+  const profile = captureProfilePage(path, useNotificationsSignIn());
   // F-024 (FR-017): a document's page is not a menu item either; its address is answered here.
   const documentView = decision.kind === "not_found" ? documentPage(path) : undefined;
   // F-031 (CR-F031-08): the weekly digest page is not a menu item either; the notice and the profile card link to it.
@@ -295,6 +299,8 @@ function ShellFrame({ settings, session, onSignOut, status, host, onOpenPrivacyN
       {paletteWanted && CommandPalette && <CommandPalette allowedKeys={session.allowedItemKeys} openAtStart />}
       {/* F-018: the session tick and the inbox count, for capture users only. */}
       <CaptureShellParts />
+      {/* F-032: the notifications control in the header, for every signed-in user. It loads when the shell does, in its own chunk. */}
+      <Suspense fallback={null}><NotificationScreens part="control" /></Suspense>
     </div>
   );
 }

@@ -109,6 +109,8 @@ import { createPendingPackReview } from "./pack-review";
 import type { MockSeed } from "./seed-access";
 import { buildScreeningRecord, renderNameScreenReport } from "./screening-record";
 import { placePlants, plantReportsOpinionMarker } from "./test-plants";
+import { countMeetingItemsAboveGeneral, deriveTeamsNotificationRecords, TEAMS_NOTIFICATIONS_FILE, TEAMS_TARGET } from "./teams-items";
+import { createTeamsAnswerKey, type TeamsAnswerKey } from "./teams-answer-key";
 import { referenceRowItems } from "./reference-rows";
 import { OWN_G_COMMITMENT_ID, REFERENCE_TARGET, REPORTING_TARGET, WAREHOUSE_TARGET, widerBackendTestItems } from "./wider-backend-forms";
 import { addWiderAnswerKey, createWiderAnswerKey, type ExportExpectations } from "./wider-answer-key";
@@ -182,6 +184,8 @@ export interface BuiltPack {
   relationships: { answerKey: RelationshipAnswerKey; generationLog: RelationshipGenerationLog };
   /** F-027 (FR-045): the reports answer key, written beside the others; test material only. */
   reports: { answerKey: ReportsAnswerKey };
+  /** F-032: what the Teams seed holds and what it leaves out (types 5 and 6 above general are counted, not seeded, P-09). */
+  teams: { generationLog: TeamsGenerationLog; answerKey: TeamsAnswerKey; notificationSeed: Record<string, unknown> };
   /** F-035: the activity answer key, written before the activity items, and the log of that order. */
   activity: { answerKey: ActivityAnswerKey; generationLog: ActivityGenerationLog };
   /** F-030: the briefing answer key, written before the briefing items, and the log of that order. */
@@ -247,6 +251,19 @@ export interface AccountabilityGenerationLog { packVersion: string; entries: Arr
 
 /** data/synthetic/generated/commitment-generation-log.json: each commitment step, in the order written, with its hash. */
 export interface CommitmentGenerationLog { packVersion: string; entries: Array<{ step: "commitment-answer-key" | "commitment-items"; order: number; sha256: string }> }
+
+/**
+ * data/synthetic/generated/teams-generation-log.json (F-032 FR-033): the Teams seed's record counts and the meetings it leaves
+ * out. The seed itself has no room for these (F-003's seed schema is closed), so the mock's description reads them here.
+ */
+export interface TeamsGenerationLog {
+  packVersion: string;
+  seedRecords: number;
+  meetingItemsSeeded: number;
+  /** Content type 5 or 6 items above `general` that the pack routes to Teams: not seeded, counted (P-09). */
+  meetingItemsAboveGeneralNotSeeded: number;
+  entries: Array<{ step: "teams-seed"; order: number; sha256: string }>;
+}
 
 /** data/synthetic/generated/role-lens-generation-log.json: each role lens step, in the order written, with its hash. */
 /** data/synthetic/generated/data-quality-generation-log.json: each data quality step, in the order written, with its hash. */
@@ -1056,6 +1073,34 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     ...access.file,
     seededHubUsers: access.file.seededHubUsers.map((user) => (optIn.has(user.hubUserId) ? { ...user, calendarOptIn: optIn.get(user.hubUserId) } : user)),
   };
+  // F-032 (FR-033): the Teams seed's counts, and the meetings it leaves out, in a log file beside the pack.
+  // The base's seed (sys-003.json) is untouched; F-032's records are a second file beside it (teams-items.ts says why).
+  const teamsSeed = seeds.find((seed) => seed.targetSysId === TEAMS_TARGET) as MockSeed;
+  const teamsNotificationRecords = deriveTeamsNotificationRecords(pack.items);
+  const teamsNotificationSeed = {
+    marker: teamsSeed.marker,
+    packId: teamsSeed.packId,
+    packVersion: pack.packVersion,
+    seedName: teamsSeed.seedName,
+    targetConId: teamsSeed.targetConId,
+    targetSysId: teamsSeed.targetSysId,
+    records: teamsNotificationRecords,
+  };
+  const meetingCounts = countMeetingItemsAboveGeneral(pack.items);
+  const teamsGenerationLog: TeamsGenerationLog = {
+    packVersion: pack.packVersion,
+    seedRecords: teamsSeed.records.length + teamsNotificationRecords.length,
+    meetingItemsSeeded: meetingCounts.seeded,
+    meetingItemsAboveGeneralNotSeeded: meetingCounts.aboveGeneralNotSeeded,
+    entries: [{ step: "teams-seed", order: 1, sha256: hashCanonicalJson([...teamsSeed.records, ...teamsNotificationRecords]) }],
+  };
+  // F-032 (FR-039, SYN-KEY-06): the Teams answer key, from the notification records and the CON-04 plants. Test material only.
+  // The key covers the base's PLANT-ACCESS-007 record too, like every other record of the Teams view (pr feedback 5, item 2).
+  const teamsKey = createTeamsAnswerKey(
+    pack.packVersion,
+    [...teamsSeed.records.filter((record) => record.itemId === "PLANT-ACCESS-007"), ...teamsNotificationRecords],
+    plants.accessPlants.filter((plant) => plant.targetConId === "CON-04"),
+  );
   // The simulation items join the answer key after the question set is made, so every played and probe item has an
   // agreed answer (FR-032) without changing the questions F-048 asks.
   return {
@@ -1115,6 +1160,7 @@ export function buildLocalPack(options: BuildOptions): BuiltPack {
     accountability: { answerKey: accountabilityKey, generationLog: accountabilityGenerationLog },
     documents: { answerKey: documentKey, generationLog: documentGenerationLog, uploads: uploadFiles },
     reports: { answerKey: reportsKey },
+    teams: { generationLog: teamsGenerationLog, answerKey: teamsKey, notificationSeed: teamsNotificationSeed },
     roleLens: { answerKey: roleLensKey, generationLog: roleLensGenerationLog },
     briefing: { answerKey: briefingKey, generationLog: briefingGenerationLog },
     dataQuality: { answerKey: dataQualityKey, generationLog: dataQualityGenerationLog, layout: { cases: dataQualityLayout.cases, leaverParts: dataQualityLayout.leaverParts } },
@@ -1366,6 +1412,9 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
   file(join(places.outputPath, "relationship-generation-log.json"), built.relationships.generationLog);
   // F-027 (FR-045, SYN-KEY-01): the reports answer key, test material only.
   file(join(places.answerKeyPath, "reports-answer-key.json"), built.reports.answerKey);
+  // F-032 (FR-033): the Teams seed's counts and what it leaves out; the seed's own file has no room for them.
+  file(join(places.outputPath, "teams-generation-log.json"), built.teams.generationLog);
+  file(join(places.answerKeyPath, "teams-answer-key.json"), built.teams.answerKey);
   // F-033 (FR-054): the migration answer key, before the notes pages and workbooks it describes, its log, and the files
   // (ARIA CSV files and the transcript) that are never pack items or seed records (NFR-DAT-07).
   file(join(places.answerKeyPath, "migration-answer-key.json"), built.migration.answerKey);
@@ -1432,6 +1481,8 @@ export function writeLocalPack(built: BuiltPack, places: OutputPlaces): void {
     itemHashes: built.pack.items.map((item) => ({ itemId: item.itemId, hash: hashCanonicalJson(item) })),
   });
   for (const seed of built.seeds) file(join(places.seedsPath, `${seed.seedName}.json`), seed);
+  // F-032: the Teams notifications, beside the pack and not in the seeds folder (teams-items.ts says why).
+  file(join(places.outputPath, TEAMS_NOTIFICATIONS_FILE), built.teams.notificationSeed);
   // F-009: the access-change answer key, then the change records it was written before (SYN-KEY-04).
   writeDirectoryChangeFiles(built.directoryChanges, places, file);
   // F-009 (T048): the engine scenario files that play those records and the elevations.

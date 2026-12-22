@@ -6,6 +6,7 @@
 // a refusal to 409 with its reason, a stale version to 412, a reply lost after the send to 503 outcome_unknown (never sent again), an access
 // log that could not be written to 503 log_unavailable. A refusal is never retried.
 import type { PositionStateRequest } from "../../../../connectors/record-store/port";
+import { positionEventRows, type NotifyingChange } from "../notifications/position-events";
 import { eligibleApproversOf } from "../positions/approver-eligibility";
 import { commentOf, oneIdOf, submissionNumberOf } from "../positions/position-write-input";
 import { decideAction, refusal } from "../../../../packages/access-model";
@@ -33,9 +34,14 @@ function targetOf(call: PositionDoorCall, withVersion: boolean): Target {
 /** What each change needs from the request, or the 400 that refuses it. `undefined` for a change that takes no body. */
 type Request = (target: { id: string; versionId?: string }) => PositionStateRequest | { field: string };
 
+/** A reply that is a body gains the count of people the event named who got no notification (F-032, CR-F032-04); any other reply is as it was. */
+function withNotNotified(outcome: PositionDoorOutcome, notNotifiedCount: number): PositionDoorOutcome {
+  return outcome.kind === "ok" ? ok({ ...(outcome.body as object), notNotifiedCount }, outcome.status) : outcome;
+}
+
 /** The steps every lifecycle door shares: check, send once, answer the position's page (or `onGone` when the caller can no longer see it). */
 async function lifecycle(
-  services: PositionDoorServices, call: PositionDoorCall, withVersion: boolean, request: Request, receiptWhenGone = false,
+  services: PositionDoorServices, call: PositionDoorCall, withVersion: boolean, request: Request, receiptWhenGone = false, notify?: NotifyingChange,
 ): Promise<PositionDoorOutcome> {
   const target = targetOf(call, withVersion);
   if (isOutcome(target)) return target;
@@ -48,19 +54,29 @@ async function lifecycle(
   const reader = await readyReader(services, call);
   if (!reader) return unavailable;
   return once(services, call, idempotency.key, async () => {
-    const changed = await reader.changePositionState(target.id, asked, ifMatch);
+    // The people this change tells are worked out first and sent inside the same store action, so a refused change tells nobody (ADR-F032-04).
+    let notNotifiedCount = 0;
+    let sent: PositionStateRequest = asked;
+    if (notify !== undefined && "versionId" in asked) {
+      const raised = await positionEventRows(reader, services, notify, target.id, asked.versionId, (services.now ?? (() => new Date()))());
+      if (!raised.ok) return problemOfWrite(reader, raised.failure);
+      notNotifiedCount = raised.value.notNotifiedCount;
+      sent = { ...asked, notifications: raised.value.rows } as PositionStateRequest;
+    }
+    const changed = await reader.changePositionState(target.id, sent, ifMatch);
     if (changed.status === "failure") return problemOfWrite(reader, changed);
-    if (!receiptWhenGone) return pageAfter(services, call, target.id);
+    const answer = (outcome: PositionDoorOutcome) => (notify === undefined ? outcome : withNotNotified(outcome, notNotifiedCount));
+    if (!receiptWhenGone) return answer(await pageAfter(services, call, target.id));
     // A return ends a never-approved position's approver's sight of it: the reply then carries nothing about the position (ReturnReceipt).
     const read = await getPositionDoor(services, { ...call, route: { operation: "getPosition", id: target.id }, query: new URLSearchParams(), body: undefined });
-    if (read.kind === "ok") return read;
-    return read.kind === "problem" && read.problem.kind === "not_found" ? ok({ returned: true }) : { kind: "problem", problem: { kind: "outcome_unknown" } };
+    if (read.kind === "ok") return answer(read);
+    return read.kind === "problem" && read.problem.kind === "not_found" ? answer(ok({ returned: true })) : { kind: "problem", problem: { kind: "outcome_unknown" } };
   });
 }
 
 /** POST .../versions/{versionId}/submit */
 export const submitPositionVersionDoor = (services: PositionDoorServices, call: PositionDoorCall) =>
-  lifecycle(services, call, true, (target) => ({ change: "submit", versionId: target.versionId as string }));
+  lifecycle(services, call, true, (target) => ({ change: "submit", versionId: target.versionId as string }), false, "submit");
 
 /** POST .../versions/{versionId}/discard */
 export const discardPositionVersionDoor = (services: PositionDoorServices, call: PositionDoorCall) =>
@@ -69,13 +85,13 @@ export const discardPositionVersionDoor = (services: PositionDoorServices, call:
 /** POST .../versions/{versionId}/approve: the submission number the approver read, so a version submitted again is not approved unread. */
 export function approvePositionVersionDoor(services: PositionDoorServices, call: PositionDoorCall): Promise<PositionDoorOutcome> {
   const submission = submissionNumberOf(call.body);
-  return lifecycle(services, call, true, (target) => (submission.ok ? { change: "approve", versionId: target.versionId as string, submissionNumber: submission.value } : submission));
+  return lifecycle(services, call, true, (target) => (submission.ok ? { change: "approve", versionId: target.versionId as string, submissionNumber: submission.value } : submission), false, "approve");
 }
 
 /** POST .../versions/{versionId}/return: the named approver, with a comment. */
 export function returnPositionVersionDoor(services: PositionDoorServices, call: PositionDoorCall): Promise<PositionDoorOutcome> {
   const comment = commentOf(call.body);
-  return lifecycle(services, call, true, (target) => (comment.ok ? { change: "return", versionId: target.versionId as string, comment: comment.value } : comment), true);
+  return lifecycle(services, call, true, (target) => (comment.ok ? { change: "return", versionId: target.versionId as string, comment: comment.value } : comment), true, "return");
 }
 
 /** POST .../versions/{versionId}/return-to-draft: the owner, only while the named approver cannot decide, with a reason. */

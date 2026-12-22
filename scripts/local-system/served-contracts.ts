@@ -74,6 +74,8 @@ export const SERVED_CONTRACTS: readonly ServedContract[] = [
   { path: "specs/020-ai-capture-inbound/contracts/ai-capture-bff.openapi.yaml", servedBy: "backend", feature: "F-020" },
   // F-035 T033: the activity feed doors (ten operations; each answers 501 until its door task lands, T041 to T068).
   { path: "specs/035-activity-feed-and-light/contracts/activity-bff.openapi.yaml", servedBy: "backend", feature: "F-035" },
+  // F-032 T080: the in-hub list, the unread count, mark read and the channel choices (six operations on five paths).
+  { path: "specs/032-notifications/contracts/notifications-bff.openapi.yaml", servedBy: "backend", feature: "F-032" },
   // F-031 T021: the data quality and digest doors (nine operations, all built; the weekly-digest-notices trigger is not served, DEC-F031-01 option A).
   { path: "specs/031-data-quality-stewardship-and/contracts/data-quality-bff.openapi.yaml", servedBy: "backend", feature: "F-031" },
   // F-039 T001: the four Dynamics 365 read doors and the Power App action door (each answers 501 until T036 and T048).
@@ -110,6 +112,7 @@ export const EXCLUDED_CONTRACTS: readonly ExcludedContract[] = [
   // F-037 (CR-F037-04): the two public-source mocks stand in for SYS-013 and SYS-023.
   { path: "specs/037-public-feeds-and-consultation/contracts/public-feeds-mock.openapi.yaml", reason: "Mock contract: stands in for the public feeds source (SYS-013); the CON-15 connector calls it." },
   { path: "specs/037-public-feeds-and-consultation/contracts/consultation-portal-mock.openapi.yaml", reason: "Mock contract: stands in for the consultation portal (SYS-023); the CON-16 connector calls it." },
+  { path: "specs/032-notifications/contracts/teams-activity-graph.openapi.yaml", reason: "Vendor interface: the one Microsoft Graph operation (sendActivityNotification) that the Teams connector (CON-04) calls; the Teams mock copies it." },
   { path: "specs/040-azure-integration-services-connector/contracts/azure-integration-services.openapi.yaml", reason: "Vendor interface: the Service Bus runtime REST and Logic Apps request trigger slice that the CON-22 connector calls; the messaging mock copies it." },
   // F-042 (T002): the three target contracts are the other systems' interfaces, which the CON-24, CON-25 and CON-26 connectors call.
   { path: "specs/042-data-warehouse-database-and/contracts/data-warehouse.openapi.yaml", reason: "Vendor interface: the data warehouse load slice that the CON-24 connector calls; the warehouse mock copies it." },

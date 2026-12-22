@@ -32,8 +32,14 @@ function historyLine(risk: StoredRecord, entryType: "set" | "clear", level: stri
   };
 }
 
-/** The flag, its history line and the one event. The event carries the title and rating, never the free text. */
-export function escalateWrites(risk: StoredRecord, level: EscalationLevel, act: Act, told: Recipients): ChangeSetWrite[] {
+/** The id of the event an escalation of this risk at this version writes: the same id gives the same notification keys (F-032 FR-008). */
+export const eventIdOf = (risk: StoredRecord): string => escalationEventId(risk.id, String(risk.version));
+
+/**
+ * The flag, its history line, the one event and, when F-032 gives them, the notification rows of the event's recipients, all in one change
+ * (ADR-F032-04). The event carries the title and rating, never the free text; a notification row holds ids only.
+ */
+export function escalateWrites(risk: StoredRecord, level: EscalationLevel, act: Act, told: Recipients, notifications: readonly ChangeSetWrite[] = []): ChangeSetWrite[] {
   return [
     {
       action: "update", table: "risk", id: risk.id, version: String(risk.version),
@@ -41,12 +47,13 @@ export function escalateWrites(risk: StoredRecord, level: EscalationLevel, act: 
     },
     historyLine(risk, "set", level, act),
     {
-      action: "create", table: "escalation-event", id: escalationEventId(risk.id, String(risk.version)),
+      action: "create", table: "escalation-event", id: eventIdOf(risk),
       fields: {
         risk: risk.id, riskTitle: String(risk.title), riskRating: Number(risk.rating), level, flaggedBy: act.by, flaggedOn: act.on,
         recipients: JSON.stringify(told.recipients), notNotifiedCount: told.notNotifiedCount,
       },
     },
+    ...notifications,
   ];
 }
 

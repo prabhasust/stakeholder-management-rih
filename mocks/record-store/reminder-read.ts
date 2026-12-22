@@ -2,7 +2,7 @@
 // check may read, and nothing else. A copy of the rule the real store's role enforces, so early warning only (NFR-INT-11).
 //
 //   Step 1: commitments, only the columns commitment.{responsiblePerson, dueDate, dueDateSetOn, status, removal, scope,
-//           sensitivity}; the people a commitment names as informed, only person.hubUser; the setting row
+//           sensitivity}; the people a commitment names as informed or as consulted (F-032 CR-F032-03), only person.hubUser; the setting row
 //           `commitment.reminders`, only setting.{key, value}.
 //   Step 2: commitment.title, and only when every commitment asked about is general. One that is not is refused, never
 //           left out, so a request can never be used to learn which commitments are above general.
@@ -28,6 +28,8 @@ const SETTING_FIELDS = new Set(["setting.key", "setting.value"]);
 const INFORMED_FIELDS = new Set(["person.hubUser"]);
 const REMINDER_SETTING_KEY = "commitment.reminders";
 const INFORMED_NAVIGATION = "srih_commitment_informed";
+/** F-032 CR-F032-03 (FS-COM-02): the consulted people are read exactly as the informed ones are, the catalogue lists both. */
+const CONSULTED_NAVIGATION = "srih_commitment_consulted";
 
 const refusal = (what: string): Reply => forbiddenReply(`SRIH:RS-23 The reminder check may not ${what}.`);
 
@@ -48,17 +50,17 @@ export interface ReminderCall {
 }
 
 /** The columns the call asks for, as canonical fields; nothing when a column is not one the mock knows. */
-function askedFields(call: ReminderCall, entitySet: string): { columns: string[]; fields: string[] } | undefined {
+export function askedFields(call: ReminderCall, entitySet: string): { columns: string[]; fields: string[] } | undefined {
   const idColumn = idColumnOf(entitySet);
   const columns = parseSelect(call.query.get("$select")).filter((column) => column !== idColumn);
   const fields = columns.map((column) => canonicalFieldOf(entitySet, column));
   return fields.every((field) => field !== undefined) ? { columns, fields: fields as string[] } : undefined;
 }
 
-const onlyFrom = (fields: string[], allowed: ReadonlySet<string>) => fields.length > 0 && fields.every((field) => allowed.has(field));
+export const onlyFrom = (fields: string[], allowed: ReadonlySet<string>) => fields.length > 0 && fields.every((field) => allowed.has(field));
 
 /** The rows of a page, each with its etag and the selected columns, as the real service shapes them. */
-function pageOf(call: ReminderCall, entitySet: string, rows: StoredRow[], columns: string[]): Reply {
+export function pageOf(call: ReminderCall, entitySet: string, rows: StoredRow[], columns: string[]): Reply {
   if (call.faultMode === "bad_data") return malformedPage(call.store.malformedFixture());
   const idColumn = idColumnOf(entitySet);
   const entries = rows.map((row): ColumnValues => {
@@ -81,7 +83,7 @@ function pageOf(call: ReminderCall, entitySet: string, rows: StoredRow[], column
 }
 
 /** The rows the call's `$filter` keeps (a missing filter keeps every row), archived ones left out as for any caller. */
-function filteredRows(call: ReminderCall, entitySet: string): StoredRow[] {
+export function filteredRows(call: ReminderCall, entitySet: string): StoredRow[] {
   const filterText = call.query.get("$filter");
   const predicate = filterText === null ? undefined : parseFilter(filterText);
   const noContext = { linksOf: () => [], relatedOf: () => [], hierarchyOf: undefined };
@@ -115,12 +117,12 @@ function settingReply(call: ReminderCall, entitySet: string): Reply {
   return pageOf(call, entitySet, rows, asked.columns);
 }
 
-function informedReply(call: ReminderCall): Reply {
+function namedPeopleReply(call: ReminderCall, navigation: string): Reply {
   const asked = askedFields(call, "contacts");
   if (!asked || !onlyFrom(asked.fields, INFORMED_FIELDS)) return refusal("read that column of a person");
   const owner = call.store.find("srih_commitments", call.id as string);
   if (!owner) return notFoundReply();
-  const rows = call.store.associatedIds(owner.id, INFORMED_NAVIGATION)
+  const rows = call.store.associatedIds(owner.id, navigation)
     .flatMap((targetId) => call.store.find("contacts", targetId) ?? []);
   return pageOf(call, "contacts", rows, asked.columns);
 }
@@ -130,7 +132,9 @@ export function reminderCheckReply(call: ReminderCall): Reply {
   try {
     if (call.operationName === "listRecords" && call.entitySet === "srih_commitments") return commitmentsReply(call, call.entitySet);
     if (call.operationName === "listRecords" && call.entitySet === "srih_settings") return settingReply(call, call.entitySet);
-    if (call.operationName === "listRelated" && call.entitySet === "srih_commitments" && call.navigation === INFORMED_NAVIGATION) return informedReply(call);
+    if (call.operationName === "listRelated" && call.entitySet === "srih_commitments" && (call.navigation === INFORMED_NAVIGATION || call.navigation === CONSULTED_NAVIGATION)) {
+      return namedPeopleReply(call, call.navigation);
+    }
     return refusal("use this route");
   } catch (error) {
     if (error instanceof QueryError) return badRequestReply(error.message);
