@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { Card } from "../../shared/theme-components/Card";
+import "../../shared/theme-components/home-look.css";
 import type { PolicyWatchClient, WatchItemView } from "./policy-watch-client";
 import { WATCH_WORDS } from "./policy-watch-messages";
 import type { WatchLookups } from "./watch-lookups";
@@ -35,7 +36,7 @@ export function SuggestionsSection({ client, lookups, item, onChanged }: Section
   function buttonsFor(name: string, onAccept: () => void, onReject: () => void) {
     if (!item.actions.decide) return null;
     return (
-      <span className="register-buttons">
+      <span className="line-list-end">
         <SecondaryButton label={WATCH_WORDS.accept} name={`${WATCH_WORDS.accept} ${name}`} onClick={onAccept} disabled={write.saving} />
         <SecondaryButton label={WATCH_WORDS.reject} name={`${WATCH_WORDS.reject} ${name}`} onClick={onReject} disabled={write.saving} />
       </span>
@@ -44,18 +45,18 @@ export function SuggestionsSection({ client, lookups, item, onChanged }: Section
 
   return (
     <Card title={WATCH_WORDS.suggestedLinks}>
-      <div data-testid="watch-suggestions">
+      <div data-testid="watch-suggestions" className="card-stack">
         {people.length === 0 && issues.length === 0 ? <p>{WATCH_WORDS.noSuggestions}</p> : (
-          <ul>
+          <ul className="line-list">
             {people.map((person) => (
               <li key={person.personId}>
-                {person.fullName}{person.positionTitle === undefined ? "" : `, ${person.positionTitle}`}, {person.organisationName}{" "}
+                <span className="line-list-words">{person.fullName}{person.positionTitle === undefined ? "" : `, ${person.positionTitle}`}, {person.organisationName}</span>
                 {buttonsFor(person.fullName, () => { write.clear(); setAccepting(person); }, () => { void decide("person", person.personId, "reject"); })}
               </li>
             ))}
             {issues.map((issue) => (
               <li key={issue.issueId}>
-                {issue.title}{" "}
+                <span className="line-list-words">{issue.title}</span>
                 {buttonsFor(issue.title, () => { void decide("issue", issue.issueId, "accept"); }, () => { void decide("issue", issue.issueId, "reject"); })}
               </li>
             ))}
@@ -83,16 +84,18 @@ export function LinksSection({ client, lookups, item, onChanged }: SectionProps)
 
   return (
     <Card title={WATCH_WORDS.linkedHeading}>
-      <div data-testid="watch-links">
+      <div data-testid="watch-links" className="card-stack">
         {item.links.length === 0 ? <p>{WATCH_WORDS.noLinks}</p> : (
-          <ul>
+          <ul className="line-list">
             {item.links.map((link) => {
               const name = link.person?.fullName ?? link.issue?.title ?? "";
               return (
                 <li key={link.linkId}>
-                  {name}
-                  {link.roleName !== undefined && ` (${link.roleName})`}
-                  {link.issue !== undefined && ` (${link.issue.issueStatus === "open" ? WATCH_WORDS.statusOpen : WATCH_WORDS.statusClosed})`}{" "}
+                  <span className="line-list-words">
+                    {name}
+                    {link.roleName !== undefined && ` (${link.roleName})`}
+                    {link.issue !== undefined && ` (${link.issue.issueStatus === "open" ? WATCH_WORDS.statusOpen : WATCH_WORDS.statusClosed})`}
+                  </span>
                   {item.actions.unlink && (
                     <SecondaryButton label="Remove" name={`Remove link to ${name}`} onClick={() => { void remove(link.linkId, link.version); }} disabled={write.saving} />
                   )}
