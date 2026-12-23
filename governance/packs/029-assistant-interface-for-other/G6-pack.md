@@ -1,38 +1,44 @@
 **Needs input**
 
-# G6 pack — 029-assistant-interface-for-other — prepared by the converge agent (B09)
+# G6 pack — 029-assistant-interface-for-other — prepared by the converge agent (B09), round 2
 
-Outcome: **tasks_appended** — 3 tasks (T038 to T040) under Phase 13: Convergence.
+Outcome: **tasks_appended** — 2 tasks (T041, T042) under Phase 14: Convergence.
 
 ## Gate check
-The G4 check failed only on G3 STALE for plan documents the tasks tell the implementer to update (cost-model, quickstart, threat-model, interface contract: T002, T034, T035). That is expected; a person re-approves them. I carried on.
+The G4 check failed only on G3 STALE for five plan documents: `cost-model.md`, `quickstart.md`, `threat-model.md` and the interface contract (T002, T034, T035 told the implementer to update them), and `plan.md`. `plan.md` was not changed by an implement task. The sdd driver's renumber step (commit c2070364) changed one cell, architecture §35 to §38 in the P4 row. I carried on; a person re-approves all five at the code gate and should know about the `plan.md` one.
 
 ## Findings
-| ID | Gap | Severity | Source | Evidence (**Observed**, simulated mode) | Task |
+| ID | Gap | Severity | Source | Evidence | Task |
 |---|---|---|---|---|---|
-| C1 | partial | HIGH | T021, FR-001, SC-001 | `ask.test.ts`: 4 loop tests time out at 5,000 ms, also when the file runs alone | T038 |
-| C2 | partial | HIGH | T022, FR-010 | `access.test.ts` T-AUTH-02 times out at 5,000 ms | T039 |
-| C3 | partial | MEDIUM | T034, T035 | Work is present (R-29-05 and the eighth leaves-out item found) but the boxes are unticked; no passing full run this session | T040 |
-| C4 | blocked | HIGH | T012, T014 | The started-system test fails: GEN-038 has no review record | none; person action |
+| C1 | partial | HIGH | T034, FR-026, NFR-002 | The full `npm test` run left 30 failing files, and their names were not kept. Nobody has classified them as F-029's or not. | T041 |
+| C2 | partial | MEDIUM | T035, GTE-ARCH-03 | The governance diff check ran against an old base (`7be428f9`). It now lists other features' packs and stops, so it proves nothing. One F-029 path remains for a person to rule on (the G1 stop note). | T042 |
+
+Round 1's findings (T038, T039, T040) are done. The GEN-038 review record exists (GEN-038 and GEN-039 records are under `governance/approvals/004-sign-in-with-entra/`).
 
 ## Met / partial / missing
-Observed passing: contract tests, sc001-sweep (80 asks), bad-request, faults, read-only, log-entries, no-text-kept, withheld, class-and-name, and client-mock apart from the started-system step. The first run of the three feature test folders passed 243 of 252 tests (5 failed, 4 skipped). I found no constitution violation. The only extra work is the schema widenings already listed in `implementation-notes.md` (items 9 and 10).
+- **Met (Observed, simulated):** this session I ran `npx vitest run tests/integration/assistant-interface tests/contract/assistant-interface tests/unit/assistant-interface`. 21 files and 252 tests passed. Per `implementation-notes.md` (not re-run by me), build, lint, type-check, residency and graph-scopes passed in T040.
+- **Partial:** T034 and T035, see C1 and C2.
+- **Missing, none** against FR-001 to FR-029 in the F-029 test folders.
+- **Extra, none found.**
+- Open design points that need a person and are not tasks: the throttled-call refusal row (D-03, notes item 4), `askingAssistant` added to F-008's `DETAIL_KEYS` (T006), the real-verifier "no `oid`" case (item 13), the `GEN-009-R28` review record (item 25), and the circular import in `apps/web/src/shared/feed` (item 23, not F-029's).
 
 ## Mode of evidence
-All evidence is from simulated mode (mocks). Evidence for access rules, AI behaviour and report security counts only from real services in sandbox mode (NFR-INT-11). A person must still run:
+All evidence is from simulated mode (mocks) and is early warning only. Evidence for access rules, AI behaviour, report security and Microsoft platform limits counts only from real services in sandbox mode (NFR-INT-11). A person must still run:
 - the T-HAND checks in `sandbox-handoff.md`
-- the Spectral lint and the gitleaks scan (`not run`)
+- the Spectral lint and the gitleaks scan (`not run`, not installed here)
 - real timing, T-SPEED-01 (deferred under WVR-PERF-01)
-- the browser smoke set and e2e (`not run`)
+- the browser smoke set and e2e (`not run` last round)
+- the `uat.md` scenarios
 
 ## Human actions
-1. Write `governance/approvals/004-sign-in-with-entra/directory-review-GEN-038.yaml` and `governance/approvals/009-joiners-movers-and-leavers/change-records-review-GEN-009-R28.yaml` (human-owned).
-2. Run `/speckit-implement` for T038 to T040, then converge again.
-3. Re-approve the stale G3 plan documents at the code gate.
+1. Run `/speckit-implement` for T041 and T042, then converge again.
+2. Rule on the open design points above and on the G1 stop note path (T042).
+3. Re-approve the stale G3 plan documents, including the `plan.md` renumber, at the code gate.
 4. Run the `uat.md` scenarios; the business owner signs.
 
 ## Sources used
 | Path | Version | Hash (12) |
 |---|---|---|
-| `specs/029-assistant-interface-for-other/tasks.md` | with Phase 13 | not computed |
+| `specs/029-assistant-interface-for-other/tasks.md` | with Phase 14 | not computed |
 | `specs/029-assistant-interface-for-other/implementation-notes.md` | current | not computed |
+| `governance/approvals/029-assistant-interface-for-other/G3.yaml` | 2026-12-21 | not computed |

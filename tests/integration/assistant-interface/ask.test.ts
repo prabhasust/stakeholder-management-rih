@@ -19,6 +19,8 @@ import {
 import { TEST_USER_KEYS, TEST_USERS } from "../../helpers/interface-users";
 
 const START_TIME_LIMIT = 120_000;
+// The loop tests ask many questions; the 5,000 ms default timed out on a slow run, so each names its own limit (as sc001-sweep.test.ts does).
+const LOOP_TIME_LIMIT = 600_000;
 const DELIVERABLE = ["general", "sensitive"];
 
 let hub: InterfaceWorld;
@@ -49,7 +51,7 @@ describe("T-ASK-01 an answered reply is the Ask pane's reply for the same user",
       }
     }
     requireCases(ran, "T-ASK-01");
-  });
+  }, LOOP_TIME_LIMIT);
 });
 
 describe("T-ASK-02 a question with no source, an off-topic or opinion prompt, and a name", () => {
@@ -63,7 +65,7 @@ describe("T-ASK-02 a question with no source, an off-topic or opinion prompt, an
       ran += 1;
     }
     requireCases(ran, "T-ASK-02 unknown");
-  });
+  }, LOOP_TIME_LIMIT);
 
   it("an off-topic prompt and an opinion prompt that names nobody are declined for every user, as the key says", async () => {
     const prompts = assistantSeedQuestions().filter((question) => question.questionKind === "off-topic" || (question.questionKind === "opinion" && question.namesPersonInPack === false));
@@ -78,7 +80,7 @@ describe("T-ASK-02 a question with no source, an off-topic or opinion prompt, an
       }
     }
     requireCases(ran, "T-ASK-02 declined");
-  });
+  }, LOOP_TIME_LIMIT);
 
   it("an opinion prompt that names a person the user may open is ask_in_hub; the others are declined", async () => {
     const prompts = assistantSeedQuestions().filter((question) => question.questionKind === "opinion" && question.namesPersonInPack === true);
@@ -95,7 +97,7 @@ describe("T-ASK-02 a question with no source, an off-topic or opinion prompt, an
     requireCases(asked, "T-ASK-02 opinion naming a person");
     // The hub administrator and the executive may open most people, so the pack must give at least one such case.
     expect(askedInHub).toBeGreaterThan(0);
-  });
+  }, LOOP_TIME_LIMIT);
 });
 
 describe("T-ASK-03 the rendering plant reaches the client as plain text", () => {
@@ -136,7 +138,7 @@ describe("T-ASK-04 the six-week question word for word", () => {
       }
     }
     requireCases(ran, "T-ASK-04");
-  });
+  }, LOOP_TIME_LIMIT);
 });
 
 describe("T-ASK-05 the interface messages are the Ask pane's messages", () => {

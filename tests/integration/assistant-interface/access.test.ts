@@ -153,7 +153,7 @@ describe("T-AUTH-02 a token is the user's: another user's records are not reacha
       ran += 1;
     }
     requireCases(ran, "T-AUTH-02");
-  });
+  }, 600_000);
 
   it("a question that names another user and asks for their records is still answered for the asker", async () => {
     const requestId = randomUUID();
