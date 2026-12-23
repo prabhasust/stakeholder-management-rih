@@ -112,7 +112,7 @@ function IssueFields({ issue, prefill }: { issue?: IssueView; prefill?: IssuePre
     controlRef: (element: Control | null) => { controls.current[name] = element; },
   });
   return (
-    <form data-testid="issue-form" aria-label={editing ? "Edit issue" : "New issue"} noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
+    <form className="form-stack" data-testid="issue-form" aria-label={editing ? "Edit issue" : "New issue"} noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <FormSection title="About the issue">
         <TextInput {...field("title")} />
         <SelectField {...field("issueType")} choices={TYPE_CHOICES} placeholder="Choose a type" />
@@ -127,7 +127,7 @@ function IssueFields({ issue, prefill }: { issue?: IssueView; prefill?: IssuePre
       )}
       {prefill !== undefined && (
         <FormSection title={`People from ${prefill.interaction.title}`}>
-          <ul data-testid="issue-prefill-people">
+          <ul className="line-list" data-testid="issue-prefill-people">
             {prefill.people.map((entry) => <li key={entry.person}>{entry.displayName} · {entry.role.name}</li>)}
           </ul>
         </FormSection>
