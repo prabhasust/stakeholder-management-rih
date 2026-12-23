@@ -45,7 +45,7 @@ function Entry({ item, now, onOpen }: { item: NotificationItem; now: string; onO
             {item.dateThatMatters ? ` · ${NOTIFICATION_WORDS.due(formatDate(item.dateThatMatters))}` : ""}
             {` · ${formatRelative(item.raisedOn, now)}`}
           </span>
-          <span className="record-cell-group">
+          <span className="notification-marks">
             {!item.read && <span className="kind-chip">{NOTIFICATION_WORDS.unreadWord}</span>}
             <SensitivityBadge level={item.sensitivity} />
           </span>

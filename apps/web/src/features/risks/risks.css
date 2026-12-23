@@ -289,5 +289,7 @@
   .risk-record .documents-toolbar select {
     min-height: var(--size-touch);
     height: var(--size-touch);
+    /* Full-size type: a phone zooms the page when a field with smaller text takes focus. */
+    font-size: var(--component-type-input-touch);
   }
 }

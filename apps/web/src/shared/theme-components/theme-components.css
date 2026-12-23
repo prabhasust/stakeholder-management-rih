@@ -997,6 +997,12 @@ aside.detail-panel .detail-panel-close-words {
     min-height: var(--size-touch);
     height: var(--size-touch);
   }
+
+  /* Full-size type in the fields: a phone zooms the page when a field with smaller text takes focus. */
+  .compact-controls .search-field input,
+  .compact-controls .filter-select select {
+    font-size: var(--component-type-input-touch);
+  }
 }
 
 /* A large icon, as in a band's tile. */
@@ -1315,6 +1321,15 @@ aside.detail-panel .detail-panel-close-words {
     min-height: var(--size-touch);
   }
 
+  /* The small type above is for a wide screen: a phone zooms the page when a field with smaller text takes focus. */
+  .filter-bar > .search-field input,
+  .filter-bar > .filter-select select,
+  .filter-bar-end > .filter-select select,
+  .filter-bar-panel .filter-select select,
+  .filter-bar-panel .form-control {
+    font-size: var(--component-type-input-touch);
+  }
+
   .filter-bar-end {
     margin-left: 0;
   }
@@ -1322,11 +1337,16 @@ aside.detail-panel .detail-panel-close-words {
   /* Two choice pills share a line; each select fills its pill, so the longest option no longer sets the width. */
   .filter-bar > .filter-select {
     flex: 1 1 calc(50% - var(--space-sm));
-    min-width: 0;
+    min-width: min-content;
+    max-width: 100%;
   }
 
+  /* Room for a short value and the arrow, so a pill with a long label takes a line of its own and does not cut its value.
+     Width 0 keeps the longest option from setting the pill's width. */
   .filter-bar > .filter-select select {
     flex: 1 1 auto;
+    width: 0;
+    min-width: calc(var(--space-unit) * 9);
     max-width: none;
   }
 

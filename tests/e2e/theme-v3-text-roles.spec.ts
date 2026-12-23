@@ -46,7 +46,8 @@ const ROLES_BY_SCREEN: Record<string, ReadonlyArray<readonly [selector: string, 
     [".panel-name", ROW_TITLE], [".panel-facts dt", META], [".filter-pills-label", LABEL],
   ],
   "register-person-page": [
-    [".record-page-name", TITLE], ["[data-testid='page-title']", META], [".record-tab[aria-selected='true']", LABEL],
+    // The small label over the record sits on the page ground, so it takes the title colour, not the muted one (design-system.md 12.7).
+    [".record-page-name", TITLE], ["[data-testid='page-title']", role(11, 400, "--color-text-heading")], [".record-tab[aria-selected='true']", LABEL],
     [".record-tab[aria-selected='false']", LABEL], [".count-tile-number", NUMBER], [".count-tile-label", META],
     [".button-secondary:not([data-testid='header-ask'])", LABEL], [".button-primary", ON_ACCENT], [".chip", CHIP],
     [".record-page-header > .avatar", role(20, 500)], ["[data-testid='owners'] h3", HEADING],
@@ -57,7 +58,8 @@ const ROLES_BY_SCREEN: Record<string, ReadonlyArray<readonly [selector: string, 
     ["form select", BODY], [".form-hint", META],
   ],
   "register-new-person-form-error": [[".form-error", role(12, 400, "--color-status-risk")]],
-  "framework-record": [[".record-header-name", TITLE], ["[data-testid='record-status-words']", META]],
+  // The status line sits on the page ground, where muted text is under 4.5:1, so it takes the body colour (design-system.md 12.7).
+  "framework-record": [[".record-header-name", TITLE], ["[data-testid='record-status-words']", CHART]],
   "style-guide": [
     [".header-band-who .avatar", role(20, 500)], [".header-band-line", META], [".card-metadata", META],
     [".profile-card-line", META], [".conversation-preview", META], [".conversation-time", META], [".trust-strip", META],

@@ -143,7 +143,9 @@ export function WatchList({ client }: { client: PolicyWatchClient }) {
             <div className="filter-bar">
               <FilterSelect label="Organisation" value={filters.organisation} options={organisations.map((name) => ({ value: name, label: name }))} onChange={(organisation) => change({ ...filters, organisation })} />
               <FilterSelect label="Status" value={filters.consultationStatus} options={STATUS_OPTIONS} onChange={(status) => change({ ...filters, consultationStatus: status as Filters["consultationStatus"] })} />
-              <FilterSelect label="Sort by" value={sort === "published-newest" ? undefined : sort} anyLabel="Newest published" options={SORT_OPTIONS} onChange={(value) => change(filters, (value ?? "published-newest") as WatchSort)} />
+              <div className="filter-bar-end">
+                <FilterSelect label="Sort by" value={sort === "published-newest" ? undefined : sort} anyLabel="Newest published" options={SORT_OPTIONS} onChange={(value) => change(filters, (value ?? "published-newest") as WatchSort)} />
+              </div>
               <ViewToggle view={listView} onChange={setListView} />
             </div>
           </BandPanel>

@@ -91,6 +91,13 @@
   margin: 0;
 }
 
+.notification-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+
 .notification-text {
   color: var(--component-title-text);
 }
