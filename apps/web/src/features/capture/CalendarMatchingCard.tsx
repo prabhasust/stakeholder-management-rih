@@ -48,18 +48,18 @@ export function CalendarMatchingCard({ client }: { client: CaptureClient }) {
   }
 
   return (
-    <Card title={PROFILE_WORDS.cardTitle}>
+    <Card title={PROFILE_WORDS.cardTitle} icon="calendar">
       {state.status === "loading" && <Skeleton shape="card" rows={2} />}
       {state.status === "failed" && <ErrorState message={PROFILE_WORDS.loadFailed} onTryAgain={() => setAttempt((count) => count + 1)} />}
       {state.status === "ready" && !state.switchedOn && <p>{PROFILE_WORDS.notSwitchedOn}</p>}
       {state.status === "ready" && state.switchedOn && (
-        <>
+        <div className="card-stack">
           <p>{PROFILE_WORDS.notice}</p>
           <Switch label={PROFILE_WORDS.switchLabel} checked={state.matching.state === "on"} onChange={(on) => void turn(on)} disabled={saving} />
           {/* The switch already says "Off"; only an "on" setting has more to say. */}
           {state.matching.since && <p className="form-hint">{PROFILE_WORDS.onSince(formatDateTime(state.matching.since))}</p>}
           {saveProblem !== undefined && <p role="alert" className="form-error">{saveProblem}</p>}
-        </>
+        </div>
       )}
     </Card>
   );

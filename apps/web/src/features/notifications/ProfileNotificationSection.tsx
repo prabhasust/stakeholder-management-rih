@@ -47,11 +47,11 @@ export default function ProfileNotificationSection({ signIn }: { signIn: Backend
   }
 
   return (
-    <Card title={WORDS.cardTitle}>
+    <Card title={WORDS.cardTitle} icon="inbox">
       {state.status === "loading" && <Skeleton shape="card" rows={4} />}
       {state.status === "failed" && <ErrorState message={WORDS.loadFailed} onTryAgain={() => setAttempt((count) => count + 1)} />}
       {state.status === "ready" && (
-        <>
+        <div className="card-stack">
           <ul className="notification-choices">
             {state.saved.map((choice) => {
               const fixed = choice.source === "fixed";
@@ -72,7 +72,7 @@ export default function ProfileNotificationSection({ signIn }: { signIn: Backend
           </ul>
           <PrimaryButton label={saving ? WORDS.saving : WORDS.save} onClick={() => void save()} disabled={saving || state.edited.size === 0} />
           {state.message !== undefined && <p role="status" className="form-hint">{state.message}</p>}
-        </>
+        </div>
       )}
     </Card>
   );

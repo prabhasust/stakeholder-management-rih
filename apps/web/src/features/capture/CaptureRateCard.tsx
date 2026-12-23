@@ -50,7 +50,8 @@ export function CaptureRateCard({ client }: { client: CaptureClient }) {
   }
 
   return (
-    <Card title={RATE_WORDS.cardTitle}>
+    <Card title={RATE_WORDS.cardTitle} icon="chart">
+      <div className="card-stack">
       <p>{RATE_WORDS.explain}</p>
       <div className="capture-period">
         <DateField label={RATE_WORDS.from} value={period.from} onChange={(from) => change({ ...period, from })} />
@@ -62,6 +63,7 @@ export function CaptureRateCard({ client }: { client: CaptureClient }) {
       )}
       {reply.status === "refused" && <p role="alert" className="form-error">{reply.reason}</p>}
       {reply.status === "ready" && <Figures figures={reply.figures} />}
+      </div>
     </Card>
   );
 }

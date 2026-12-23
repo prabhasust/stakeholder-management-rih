@@ -15,7 +15,6 @@
   inline-size: min(calc(var(--space-unit) * 50), calc(100vw - var(--space-2) * 2));
   max-block-size: calc(var(--space-unit) * 48);
   overflow-y: auto;
-  padding: var(--space-2);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
@@ -31,13 +30,20 @@
   }
 }
 
-/* The "Unread" word is a small chip, not a bar across the entry (picture review). */
-.notification-unread-word {
-  align-self: flex-start;
+.notifications-title {
+  margin: 0;
 }
 
-.notifications-title {
-  margin: 0 0 var(--space-1);
+/* The panel's band stays in view while the list under it scrolls. */
+.notifications-panel > .panel-band {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+/* Loading, empty and error words stand clear of the panel's edge; the list itself runs to it. */
+.notifications-panel > :not(.panel-band, .notification-list) {
+  margin: var(--space-2) var(--density-pad);
 }
 
 .notification-entries,
@@ -45,23 +51,48 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+}
+
+.notification-entry + .notification-entry,
+.notification-choices > li + li {
+  border-top: 1px solid var(--component-divider-border);
 }
 
 .notification-open {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-half);
+  align-items: flex-start;
+  gap: var(--space-sm);
+  box-sizing: border-box;
   inline-size: 100%;
-  text-align: start;
+  padding: var(--space-sm) var(--density-pad);
+  color: inherit;
   background: none;
   border: 0;
-  padding: var(--space-1);
-  color: inherit;
+  border-radius: 0;
   font: inherit;
+  text-align: start;
+  text-decoration: none;
   cursor: pointer;
+}
+
+.notification-open:hover {
+  background: var(--component-canvas-background);
+}
+
+.notification-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.notification-words .chip {
+  margin: 0;
+}
+
+.notification-text {
+  color: var(--component-title-text);
 }
 
 /* Unread is shown by the word and by weight; colour is never the only signal (NFR-UX-04). */
@@ -70,5 +101,28 @@
 }
 
 .notification-meta {
-  color: var(--color-text-muted);
+  color: var(--color-text);
+  font-size: var(--component-type-meta-size);
+}
+
+.notification-actions {
+  padding: var(--space-1) var(--density-pad);
+}
+
+.notification-actions:empty {
+  display: none;
+}
+
+/* The profile card: the switch on the left, where its value comes from at the end of the line. */
+.notification-choices > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-2);
+}
+
+.notification-choices > li > p {
+  flex-basis: 100%;
+  padding-bottom: var(--space-1);
 }

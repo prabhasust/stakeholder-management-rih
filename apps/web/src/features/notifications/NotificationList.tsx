@@ -8,12 +8,19 @@ import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { Skeleton } from "../../shared/components/Skeleton";
 import { formatDate, formatRelative } from "../../shared/format/date-time";
+import type { IconName } from "../../shared/components/icon-name";
+import { IconTile } from "../../shared/theme-components/IconTile";
 import { EmptyState } from "../../shared/shell/EmptyState";
 import { navigate } from "../../shared/shell/routing";
 import { addressOfEntry, captureSummaryAddress } from "./notification-paths";
 import { NOTIFICATION_WORDS } from "./notifications-messages";
 import type { CaptureSummaryItem, NotificationItem, NotificationsClient } from "./notifications-client";
 import "./notifications.css";
+
+/** The icon of each kind of record, the same one its own pages carry. */
+const RECORD_ICON: Record<NotificationItem["recordKind"], IconName> = {
+  commitment: "commitments", position: "positions", risk: "risks", person: "people", organisation: "organisations",
+};
 
 type State =
   | { status: "loading" }
@@ -30,14 +37,19 @@ function Entry({ item, now, onOpen }: { item: NotificationItem; now: string; onO
   return (
     <li className="notification-entry" data-testid="notification-entry" data-read={item.read}>
       <button type="button" className="notification-open" onClick={() => onOpen(item)}>
-        {!item.read && <span className="kind-chip notification-unread-word">{NOTIFICATION_WORDS.unreadWord}</span>}
-        <span className={item.read ? "notification-text" : "notification-text notification-text-unread"}>{item.whatHappened}</span>
-        <span className="notification-meta">
-          {NOTIFICATION_WORDS.recordKind[item.recordKind]}
-          {item.dateThatMatters ? ` · ${NOTIFICATION_WORDS.due(formatDate(item.dateThatMatters))}` : ""}
-          {` · ${formatRelative(item.raisedOn, now)}`}
+        <IconTile icon={RECORD_ICON[item.recordKind]} />
+        <span className="notification-words">
+          <span className={item.read ? "notification-text" : "notification-text notification-text-unread"}>{item.whatHappened}</span>
+          <span className="notification-meta">
+            {NOTIFICATION_WORDS.recordKind[item.recordKind]}
+            {item.dateThatMatters ? ` · ${NOTIFICATION_WORDS.due(formatDate(item.dateThatMatters))}` : ""}
+            {` · ${formatRelative(item.raisedOn, now)}`}
+          </span>
+          <span className="record-cell-group">
+            {!item.read && <span className="kind-chip">{NOTIFICATION_WORDS.unreadWord}</span>}
+            <SensitivityBadge level={item.sensitivity} />
+          </span>
         </span>
-        <SensitivityBadge level={item.sensitivity} />
       </button>
     </li>
   );
@@ -88,19 +100,22 @@ export function NotificationList({ client, onChanged }: NotificationListProps) {
   }
 
   return (
-    <div data-testid="notification-list">
+    <div data-testid="notification-list" className="notification-list">
       <ul className="notification-entries">
         {summary && (
           <li className="notification-entry" data-testid="notification-capture-summary">
             <InAppLink path={captureSummaryAddress()} className="notification-open">
-              <span className="notification-text notification-text-unread">{NOTIFICATION_WORDS.captureWaiting(summary.waitingCount)}</span>
-              <span className="notification-meta">{NOTIFICATION_WORDS.openCaptureInbox}</span>
+              <IconTile icon="inbox" />
+              <span className="notification-words">
+                <span className="notification-text notification-text-unread">{NOTIFICATION_WORDS.captureWaiting(summary.waitingCount)}</span>
+                <span className="notification-meta">{NOTIFICATION_WORDS.openCaptureInbox}</span>
+              </span>
             </InAppLink>
           </li>
         )}
         {items.map((item) => <Entry key={item.notificationId} item={item} now={now} onOpen={(entry) => void open(entry)} />)}
       </ul>
-      <div className="action-bar">
+      <div className="action-bar notification-actions compact-buttons">
         {items.some((item) => !item.read) && <SecondaryButton label={NOTIFICATION_WORDS.markAll} onClick={() => void markAll()} />}
         {nextCursor !== undefined && <SecondaryButton label={NOTIFICATION_WORDS.showMore} onClick={() => void showMore(nextCursor)} />}
       </div>

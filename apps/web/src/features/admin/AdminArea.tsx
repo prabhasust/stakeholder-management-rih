@@ -34,7 +34,7 @@ export function AdminArea({ path }: { path: string }) {
   ];
   return (
     <div data-testid="admin-area">
-      <Page>
+      <Page description="The hub's lists, settings and figures, for administrators.">
         <Tabs label="Admin sections" tabs={tabs} registered={new Set()} initialTabId={adminSectionIdOf(path)} testIdPrefix="admin-tab-" />
       </Page>
     </div>

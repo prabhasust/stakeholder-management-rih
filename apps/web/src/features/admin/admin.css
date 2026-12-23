@@ -1,9 +1,35 @@
-/* The admin area's own layout, from spacing tokens only (F-034 FR-030; design-system.md 12.4). */
+/* The admin area's own layout (F-034 FR-030; design-system.md 12.4, 12.7). The cards, their bands and the even gaps are the shared
+   parts of home-look.css; this file only says where the admin blocks sit. Tokens only. */
 .admin-buttons { display: flex; gap: var(--space-1); flex-wrap: wrap; }
-.admin-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.admin-row { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; }
+
+/* A list's values, one a line with a hairline between them; the name keeps the space and the buttons wrap under it on a phone. */
+.admin-rows { list-style: none; margin: 0; padding: 0; }
+.admin-row { display: flex; align-items: center; gap: var(--space-1); flex-wrap: wrap; padding: var(--space-1) 0; }
+.admin-row + .admin-row { border-top: 1px solid var(--component-divider-border); }
+.admin-row > .list-row-text { flex: 1 1 calc(var(--space-unit) * 30); min-width: 0; }
+/* The tile is the size of a row's in every other list. */
+.admin-row > .icon-tile { width: var(--size-target-min); height: var(--size-target-min); }
+.admin-row > .icon-tile .icon { width: var(--size-icon); height: var(--size-icon); }
 .admin-row-actions { display: flex; gap: var(--space-1); flex-wrap: wrap; }
-.admin-picker { margin-bottom: var(--space-2); }
-.admin-note { margin: 0 0 var(--space-1); }
-/* A fieldset only groups its controls: no browser border, so no colour outside the tokens (F-051 theme check e). */
-.admin-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+/* A setting's or a measure's value is what the reader came for, so it is set as a headline. */
+.admin-value { color: var(--component-title-text); font-size: var(--component-type-heading-size); font-weight: var(--font-weight-medium); }
+
+/* The two ends of the access report's period sit side by side, and wrap on a phone. */
+.access-report-period {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-unit) * 28)), 1fr));
+  gap: var(--space-2);
+  max-width: calc(var(--space-unit) * 90);
+}
+
+/* One part of a measure that has two, under a hairline. */
+.admin-measure-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--component-divider-border);
+}
+.admin-measure-part > p { margin: 0; }

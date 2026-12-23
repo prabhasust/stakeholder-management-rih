@@ -121,12 +121,15 @@ export default function AccessReportPage() {
   return (
     <div data-testid="access-report">
       <Page>
-        <Card title="Period">
-          <form noValidate onSubmit={(event) => { event.preventDefault(); showReport(); }}>
+        <div className="band-cards page-stack">
+        <Card title="Period" icon="calendar">
+          <form noValidate className="form-stack" onSubmit={(event) => { event.preventDefault(); showReport(); }}>
+            <div className="access-report-period">
             <FormField label="From" error={errors.from}
               control={(control) => <input {...control} data-testid="access-report-from" className="form-control" type="datetime-local" value={from} onChange={(event) => setFrom(event.target.value)} />} />
             <FormField label="To" error={errors.to}
               control={(control) => <input {...control} data-testid="access-report-to" className="form-control" type="datetime-local" value={to} onChange={(event) => setTo(event.target.value)} />} />
+            </div>
             {periodWords !== undefined && <p role="alert" className="form-error">{periodWords}</p>}
             <div className="admin-buttons">
               <button type="submit" className="button-primary" disabled={shown.state === "loading"}>Show report</button>
@@ -136,9 +139,9 @@ export default function AccessReportPage() {
         {shown.state === "failed" && (
           <div role="alert">{problemMessage(shown.kind, "read").lines.map((line) => <p key={line}>{line}</p>)}</div>
         )}
-        {page !== undefined && page.entries.length === 0 && <EmptyNote icon="lock" text={WORDS.empty} />}
+        {page !== undefined && page.entries.length === 0 && <Card title="Requests" icon="lock"><EmptyNote icon="lock" text={WORDS.empty} /></Card>}
         {page !== undefined && page.entries.length > 0 && (
-          <Card title="Requests">
+          <Card title="Requests" icon="lock">
             {/* The table scrolls sideways on a narrow screen, so the keyboard must be able to reach it (WCAG 2.1.1). */}
             <div className="list-table-wrap" role="region" aria-label="Access report requests" tabIndex={0}>
               <table className="list-table">
@@ -154,6 +157,7 @@ export default function AccessReportPage() {
             </div>
           </Card>
         )}
+        </div>
       </Page>
     </div>
   );
