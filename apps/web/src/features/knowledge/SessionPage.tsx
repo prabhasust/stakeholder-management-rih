@@ -2,17 +2,21 @@
 // backend listed for this user (mark as held, attach the transcript, ask for suggestions, record the spot-check, close); and the
 // proposals. With the AI unavailable the page says so in the approved words and offers "Add records yourself". The backend decides
 // every step again and its refusal is shown in words, never as a code.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { formatDate } from "../../shared/format/date-time";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { problemMessage } from "../../shared/records/problem-messages";
+import { Card } from "../../shared/theme-components/Card";
+import { FormField } from "../../shared/theme-components/form-fields";
+import { HeaderCard } from "../../shared/theme-components/HeaderCard";
 import type { KnowledgeClient, KnowledgeSession, SessionProposal, SessionStep } from "./knowledge-client";
 import { failureWords, isAiUnavailable, KNOWLEDGE_WORDS, STEP_WORDS, STEPS, stepOf } from "./knowledge-messages";
 import { ProposalList } from "./ProposalList";
 import { useKnowledgeClient } from "./knowledge-session";
+import "./knowledge.css";
 
 type View =
   | { state: "loading" }
@@ -36,6 +40,7 @@ export function SessionView({ client, sessionId }: { client: KnowledgeClient; se
   const [view, setView] = useState<View>({ state: "loading" });
   const [notice, setNotice] = useState<{ words: string; byHand: boolean }>();
   const [busy, setBusy] = useState(false);
+  const headingId = useId();
 
   const read = useCallback(async () => {
     try {
@@ -74,30 +79,44 @@ export function SessionView({ client, sessionId }: { client: KnowledgeClient; se
     await run(async () => client.attachDocument({ idempotencyKey: crypto.randomUUID() }, session, { fileName: file.name, text: await file.text() }));
   }
 
+  // Only what the backend listed for this user, in the order of the steps.
+  const actionButtons = [
+    can("held") && <SecondaryButton key="held" label={KNOWLEDGE_WORDS.markHeld} disabled={busy} onClick={() => { void step({ step: "held" }); }} />,
+    can("ask-proposals") && <SecondaryButton key="ask" label={KNOWLEDGE_WORDS.askForSuggestions} disabled={busy} onClick={() => { void run(() => client.requestProposals({ idempotencyKey: crypto.randomUUID() }, session.id)); }} />,
+    can("spot-check") && <SecondaryButton key="spot-check" label={KNOWLEDGE_WORDS.spotCheck} disabled={busy} onClick={() => { void step({ step: "spot-check" }); }} />,
+    can("close") && <SecondaryButton key="close" label={KNOWLEDGE_WORDS.close} disabled={busy} onClick={() => { void step({ step: "close" }); }} />,
+  ].filter(Boolean);
+
   return (
-    <section aria-labelledby="session-heading" data-testid="session-page">
-      <h2 id="session-heading">{session.title}</h2>
-      <p>{session.participant.displayName} with {session.facilitator.displayName}, planned for {formatDate(`${session.date}T00:00:00+11:00`)}</p>
-      <Steps session={session} />
-      <p>{session.recordsProposed} suggested, {session.recordsConfirmed} confirmed</p>
-      <div className="register-buttons">
-        {can("held") && <SecondaryButton label={KNOWLEDGE_WORDS.markHeld} disabled={busy} onClick={() => { void step({ step: "held" }); }} />}
-        {can("ask-proposals") && <SecondaryButton label={KNOWLEDGE_WORDS.askForSuggestions} disabled={busy} onClick={() => { void run(() => client.requestProposals({ idempotencyKey: crypto.randomUUID() }, session.id)); }} />}
-        {can("spot-check") && <SecondaryButton label={KNOWLEDGE_WORDS.spotCheck} disabled={busy} onClick={() => { void step({ step: "spot-check" }); }} />}
-        {can("close") && <SecondaryButton label={KNOWLEDGE_WORDS.close} disabled={busy} onClick={() => { void step({ step: "close" }); }} />}
-      </div>
-      {can("attach-document") && (
-        <div>
-          <label htmlFor="session-document">{KNOWLEDGE_WORDS.attach}</label>
-          <input id="session-document" type="file" accept=".txt,text/plain" disabled={busy} onChange={(event) => { void attach(event.target.files?.[0]); }} />
-        </div>
-      )}
-      {notice !== undefined && <p role="alert">{notice.words}</p>}
-      {notice?.byHand === true && <p>{KNOWLEDGE_WORDS.addYourself}</p>}
-      <ProposalList
-        proposals={proposals} canDecide={can("decide-proposals")}
-        onDecide={async (proposal, body) => { await client.decide({ idempotencyKey: crypto.randomUUID() }, session.id, proposal, body); await read(); }}
+    <section aria-labelledby={headingId} data-testid="session-page" className="band-cards page-stack">
+      <HeaderCard
+        name={session.title} typeWord="Knowledge session" icon="knowledge" headingId={headingId}
+        facts={[
+          { label: "Participant", content: session.participant.displayName },
+          { label: "Facilitator", content: session.facilitator.displayName },
+          { label: "Planned for", content: formatDate(`${session.date}T00:00:00+11:00`) },
+          { label: "Records", content: `${session.recordsProposed} suggested, ${session.recordsConfirmed} confirmed` },
+        ]}
       />
+      <Card title="Progress">
+        <div className="card-stack">
+          <Steps session={session} />
+          {can("attach-document") && (
+            <FormField label={KNOWLEDGE_WORDS.attach} control={(control) => (
+              <input {...control} type="file" accept=".txt,text/plain" disabled={busy} onChange={(event) => { void attach(event.target.files?.[0]); }} />
+            )} />
+          )}
+          {actionButtons.length > 0 && <div className="record-cell-group">{actionButtons}</div>}
+          {notice !== undefined && <p role="alert">{notice.words}</p>}
+          {notice?.byHand === true && <p>{KNOWLEDGE_WORDS.addYourself}</p>}
+        </div>
+      </Card>
+      <Card title="Suggested records">
+        <ProposalList
+          proposals={proposals} canDecide={can("decide-proposals")}
+          onDecide={async (proposal, body) => { await client.decide({ idempotencyKey: crypto.randomUUID() }, session.id, proposal, body); await read(); }}
+        />
+      </Card>
     </section>
   );
 }

@@ -1,0 +1,31 @@
+/* The knowledge session page (F-033 UI-08): the five steps in a row, and the passage a suggestion came from. The cards, the
+   header and the facts are shared parts (home-look.css). Tokens only. */
+
+/* The number before a step is drawn here, so a screen reader reads the list's own count and the step's word. */
+.knowledge-steps { display: flex; flex-wrap: wrap; gap: var(--space-1); padding: 0; list-style: none; counter-reset: step; }
+.knowledge-steps > li {
+  flex: 1 1 calc(var(--space-unit) * 14);
+  padding: var(--space-1) var(--space-sm);
+  color: var(--component-text-muted);
+  background: var(--component-canvas-background);
+  border: 1px solid var(--component-card-border);
+  border-radius: var(--radius-small);
+  font-size: var(--component-type-meta-size);
+  counter-increment: step;
+}
+.knowledge-steps > li::before { content: counter(step) ". " / ""; }
+.knowledge-steps > li[aria-current="step"] {
+  color: var(--component-toggle-selected-text);
+  background: var(--component-toggle-selected-background);
+  border-color: var(--component-toggle-selected-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.knowledge-proposals { padding: 0; }
+
+.knowledge-passage {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  background: var(--component-canvas-background);
+  border-left: var(--size-accent-line) solid var(--component-card-border);
+}
