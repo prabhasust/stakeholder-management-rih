@@ -9,6 +9,12 @@ interface FilterChipsProps {
   onClear: () => void;
 }
 
+/** The chip of one chosen filter, "Status: Open"; none while nothing is chosen. */
+export function chipOf(key: string, label: string, options: ReadonlyArray<{ value: string; label: string }>, value: string | undefined) {
+  if (value === undefined) return [];
+  return [{ key, label: `${label}: ${options.find((option) => option.value === value)?.label ?? value}` }];
+}
+
 export function FilterChips({ chips, onRemove, onClear }: FilterChipsProps) {
   if (chips.length === 0) return null;
   return (

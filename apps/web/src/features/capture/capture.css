@@ -217,14 +217,13 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
 }
 
 /* One column of settings cards that stays easy to read on a wide screen. */
 .capture-profile {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   max-width: calc(var(--space-unit) * 90);
 }
 
@@ -260,12 +259,6 @@
 }
 
 /* ===== The look of Home on the capture inbox (owner, 15 Dec 2026) ===== */
-
-/* The body sits on the same darker grey as Home, so the white panels stand out; the menu and header keep theirs. */
-.shell-page-area:has(.capture-columns, .capture-review),
-.shell:has(.capture-columns, .capture-review) > .shell-footer {
-  background: var(--color-surface-alt);
-}
 
 /* A header band, as on Home's blocks: a solid tile, a small area line over the title, and a count or marks on the right. */
 .capture-band {

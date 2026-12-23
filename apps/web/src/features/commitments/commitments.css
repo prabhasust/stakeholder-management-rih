@@ -27,12 +27,6 @@
 
 /* ===== The look of Home and the capture inbox on the commitments list (owner, 15 Dec 2026) ===== */
 
-/* The body sits on the same darker grey as Home, so the white panels stand out; the menu and header keep theirs. */
-.shell-page-area:has(.commitments-page),
-.shell:has(.commitments-page) > .shell-footer {
-  background: var(--color-surface-alt);
-}
-
 .commitments-page .theme-page {
   gap: var(--space-2);
 }

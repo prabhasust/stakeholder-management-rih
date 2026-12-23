@@ -549,6 +549,8 @@ aside.detail-panel .detail-panel-close-words {
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2);
+  /* White like a panel, so its muted words are readable where it sits straight on the page ground. */
+  background: var(--component-card-background);
   color: var(--color-text-muted);
   border: 1px dashed var(--component-card-border);
   border-radius: var(--component-tile-radius);
@@ -864,11 +866,6 @@ aside.detail-panel .detail-panel-close-words {
 
 /* A page in the Home look: the body on Home's darker grey so the white panels stand out, the panels close together and the
    page's own buttons compact. Put `page-home-look` on the page's first panel; the menu and header keep their colours. */
-.shell-page-area:has(.page-home-look),
-.shell:has(.page-home-look) > .shell-footer {
-  background: var(--color-surface-alt);
-}
-
 .theme-page:has(> .page-home-look) {
   gap: var(--space-2);
 }
