@@ -1,11 +1,3 @@
-/* The Data quality page (F-031 NFR-UX-07): three widths. Wide and medium show rows; a phone shows each row as a stacked card.
-   Every colour, size and space is a design token (F-010). */
-.data-quality-measures { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-3); list-style: none; padding: 0; margin: 0 0 var(--space-4); }
-.data-quality-measure { display: flex; flex-direction: column; gap: var(--space-1); }
-.data-quality-views { display: flex; gap: var(--space-2); margin-bottom: var(--space-3); }
-.data-quality-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.data-quality-row { display: flex; flex-direction: column; gap: var(--space-2); }
-.data-quality-row-name, .data-quality-row-actions, .data-quality-row-flags { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+/* The Data quality page (F-031 NFR-UX-07). The figures, the panel and the table are shared parts (home-look.css); only the
+   steward dialog's choices are this feature's own. Every size and space is a design token (F-010). */
 .data-quality-candidate { display: flex; gap: var(--space-2); align-items: center; }
-@media (max-width: 900px) { .data-quality-measures { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 600px) { .data-quality-measures { grid-template-columns: 1fr; } }

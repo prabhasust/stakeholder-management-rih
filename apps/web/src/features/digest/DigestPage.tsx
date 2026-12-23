@@ -3,13 +3,15 @@
 // shows it. Each item is the record's name (a link where the record has a page), its kind and date, and its sensitivity in words. A refusal is
 // told in plain words. Nothing here is written or suggested by AI.
 import { useEffect, useState, type ReactNode } from "react";
+import type { IconName } from "../../shared/components/icon-name";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { problemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem } from "../../shared/records/records-client";
+import { Card } from "../../shared/theme-components/Card";
 import { EmptyNote } from "../../shared/theme-components/EmptyNote";
 import { Page } from "../../shared/theme-components/Page";
-import { SectionTitle } from "../../shared/theme-components/SectionTitle";
+import "../../shared/theme-components/home-look.css";
 import { recordPathOf } from "../register/register-paths";
 import type { DigestChangeItem, DigestRecordRef, DigestReviewItem, DigestRoleGroup, WeeklyDigest } from "./digest-client";
 import { useDigestClient } from "./digest-session";
@@ -27,7 +29,8 @@ function RecordName({ record }: { record: DigestRecordRef }) {
 function ChangeLine({ item }: { item: DigestChangeItem }) {
   return (
     <li>
-      <RecordName record={item.record} /> — {item.kind} on {canberraDateWords(item.date)} <SensitivityBadge level={item.record.sensitivity} />
+      <span className="line-list-words"><RecordName record={item.record} /> — {item.kind} on {canberraDateWords(item.date)}</span>
+      <SensitivityBadge level={item.record.sensitivity} />
     </li>
   );
 }
@@ -36,17 +39,17 @@ function ReviewLine({ item }: { item: DigestReviewItem }) {
   const when = item.reviewState === "overdue" ? `review overdue since ${dateWords(item.nextReviewDate)}` : `review due ${dateWords(item.nextReviewDate)}`;
   return (
     <li>
-      <RecordName record={item.record} /> — {when} <SensitivityBadge level={item.record.sensitivity} />
+      <span className="line-list-words"><RecordName record={item.record} /> — {when}</span>
+      <SensitivityBadge level={item.record.sensitivity} />
     </li>
   );
 }
 
-function Section({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
+function Section({ title, icon, empty, children }: { title: string; icon: IconName; empty: string; children: ReactNode[] }) {
   return (
-    <section aria-label={title}>
-      <SectionTitle title={title} />
-      {children.length === 0 ? <p>{empty}</p> : <ul className="digest-list">{children}</ul>}
-    </section>
+    <Card title={title} icon={icon}>
+      {children.length === 0 ? <p>{empty}</p> : <ul className="line-list">{children}</ul>}
+    </Card>
   );
 }
 
@@ -54,31 +57,36 @@ function RoleGroup({ group }: { group: DigestRoleGroup }) {
   return (
     <div>
       <h3>{group.role.retired ? `${group.role.name} ${DIGEST_WORDS.retiredRole}` : group.role.name}</h3>
-      <ul className="digest-list">{group.interactions.map((item) => <ChangeLine key={item.record.id} item={item} />)}</ul>
+      <ul className="line-list">{group.interactions.map((item) => <ChangeLine key={item.record.id} item={item} />)}</ul>
     </div>
   );
 }
 
 function DigestBody({ digest }: { digest: WeeklyDigest }) {
-  if (digest.empty) return <EmptyNote icon="home" text={DIGEST_WORDS.nothingNew} />;
+  if (digest.empty) return <Card><EmptyNote icon="home" text={DIGEST_WORDS.nothingNew} /></Card>;
   return (
-    <>
-      <Section title={DIGEST_WORDS.whatChanged} empty={DIGEST_WORDS.nothingChanged}>
-        {digest.whatChanged.map((item) => <ChangeLine key={`${item.kind}-${item.record.id}`} item={item} />)}
-      </Section>
-      <Section title={DIGEST_WORDS.whatIsOverdue} empty={DIGEST_WORDS.nothingOverdue}>
-        {digest.whatIsOverdue.map((item) => <ReviewLine key={item.record.id} item={item} />)}
-      </Section>
-      <Section title={DIGEST_WORDS.whatIsNext} empty={DIGEST_WORDS.nothingNext}>
-        {digest.whatIsNext.map((item) => <ReviewLine key={item.record.id} item={item} />)}
-      </Section>
+    <div className="page-stack">
+      <div className="page-columns">
+        <Section title={DIGEST_WORDS.whatChanged} icon="refresh" empty={DIGEST_WORDS.nothingChanged}>
+          {digest.whatChanged.map((item) => <ChangeLine key={`${item.kind}-${item.record.id}`} item={item} />)}
+        </Section>
+        <div className="page-stack">
+          <Section title={DIGEST_WORDS.whatIsOverdue} icon="overdue" empty={DIGEST_WORDS.nothingOverdue}>
+            {digest.whatIsOverdue.map((item) => <ReviewLine key={item.record.id} item={item} />)}
+          </Section>
+          <Section title={DIGEST_WORDS.whatIsNext} icon="calendar" empty={DIGEST_WORDS.nothingNext}>
+            {digest.whatIsNext.map((item) => <ReviewLine key={item.record.id} item={item} />)}
+          </Section>
+        </div>
+      </div>
       {digest.newInteractionsByRole !== undefined && (
-        <section aria-label={DIGEST_WORDS.newInteractionsByRole}>
-          <SectionTitle title={DIGEST_WORDS.newInteractionsByRole} />
-          {digest.newInteractionsByRole.length === 0 ? <p>{DIGEST_WORDS.noNewInteractions}</p> : digest.newInteractionsByRole.map((group) => <RoleGroup key={group.role.id} group={group} />)}
-        </section>
+        <Card title={DIGEST_WORDS.newInteractionsByRole} icon="interactions">
+          {digest.newInteractionsByRole.length === 0 ? <p>{DIGEST_WORDS.noNewInteractions}</p> : (
+            <div className="line-blocks">{digest.newInteractionsByRole.map((group) => <RoleGroup key={group.role.id} group={group} />)}</div>
+          )}
+        </Card>
       )}
-    </>
+    </div>
   );
 }
 
@@ -100,7 +108,7 @@ export default function DigestPage() {
   if (digest === undefined) return <Page><p data-testid="digest-page">Loading</p></Page>;
   return (
     <Page description={`For the week to ${dateWords(digest.digestDate)}`}>
-      <div data-testid="digest-page"><DigestBody digest={digest} /></div>
+      <div data-testid="digest-page" className="band-cards"><DigestBody digest={digest} /></div>
     </Page>
   );
 }
