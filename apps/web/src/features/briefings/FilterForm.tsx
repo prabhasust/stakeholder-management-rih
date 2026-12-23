@@ -2,13 +2,15 @@
 // defaults "Last 6 months" and "All roles". It sits in the page, not a dialog. Only stakeholder-side roles are offered.
 import { useState } from "react";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
+import { Card } from "../../shared/theme-components/Card";
+import { SelectField } from "../../shared/theme-components/form-fields";
 import type { TimeFrame } from "./api/briefing-client";
 import { TIME_FRAME_WORDS } from "./briefing-messages";
 
 export interface RoleChoice { id: string; name: string }
 export interface Filters { timeFrame: TimeFrame; roleIds: string[] }
 
-const FRAMES = Object.keys(TIME_FRAME_WORDS) as TimeFrame[];
+const FRAMES = (Object.keys(TIME_FRAME_WORDS) as TimeFrame[]).map((frame) => ({ value: frame, label: TIME_FRAME_WORDS[frame] }));
 
 export function FilterForm({ roles, onGenerate, disabled = false }: { roles: readonly RoleChoice[]; onGenerate: (filters: Filters) => void; disabled?: boolean }) {
   const [timeFrame, setTimeFrame] = useState<TimeFrame>("last-6-months");
@@ -16,19 +18,18 @@ export function FilterForm({ roles, onGenerate, disabled = false }: { roles: rea
   const allRoles = chosen.length === 0;
   const toggle = (id: string) => setChosen((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
   return (
-    <form role="form" aria-label="Briefing filters" className="briefing-filters" onSubmit={(event) => event.preventDefault()}>
-      <div className="briefing-filter">
-        <label htmlFor="briefing-time-frame">Time frame</label>
-        <select id="briefing-time-frame" value={timeFrame} onChange={(event) => setTimeFrame(event.target.value as TimeFrame)}>
-          {FRAMES.map((frame) => <option key={frame} value={frame}>{TIME_FRAME_WORDS[frame]}</option>)}
-        </select>
-      </div>
-      <fieldset className="briefing-filter">
-        <legend>Roles</legend>
-        <label><input type="checkbox" checked={allRoles} onChange={() => setChosen([])} /> All roles</label>
-        {roles.map((role) => <label key={role.id}><input type="checkbox" checked={chosen.includes(role.id)} onChange={() => toggle(role.id)} /> {role.name}</label>)}
-      </fieldset>
-      <PrimaryButton label="Generate" disabled={disabled} onClick={() => onGenerate({ timeFrame, roleIds: chosen })} />
-    </form>
+    <Card title="What to include" icon="briefings">
+      <form role="form" aria-label="Briefing filters" className="form-stack" onSubmit={(event) => event.preventDefault()}>
+        <SelectField label="Time frame" value={timeFrame} choices={FRAMES} onChange={(value) => setTimeFrame(value as TimeFrame)} />
+        <fieldset className="form-choices">
+          <legend>Roles</legend>
+          <label className="form-choice"><input type="checkbox" checked={allRoles} onChange={() => setChosen([])} /> All roles</label>
+          {roles.map((role) => <label key={role.id} className="form-choice"><input type="checkbox" checked={chosen.includes(role.id)} onChange={() => toggle(role.id)} /> {role.name}</label>)}
+        </fieldset>
+        <div className="action-bar">
+          <PrimaryButton label="Generate" disabled={disabled} onClick={() => onGenerate({ timeFrame, roleIds: chosen })} />
+        </div>
+      </form>
+    </Card>
   );
 }

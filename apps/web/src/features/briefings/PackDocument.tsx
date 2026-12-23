@@ -61,7 +61,7 @@ function AiLine({ line, actions }: { line: BriefingLine; actions: DocumentAction
 function RecordLine({ line, actions }: { line: BriefingLine; actions: DocumentActions }) {
   return (
     <li className="briefing-line" data-line-id={line.lineId} data-kind="from-records">
-      <span className="briefing-line-label">From records</span>{" "}
+      <span className="kind-chip">From records</span>{" "}
       {line.marker === "unverified" && <span className="briefing-unverified">Unverified </span>}
       {line.pointKind !== undefined && <span className="briefing-point">Point to note: </span>}
       {line.text} <Citations line={line} actions={actions} />
@@ -72,7 +72,7 @@ function RecordLine({ line, actions }: { line: BriefingLine; actions: DocumentAc
 /** Open commitments as a table; "Overdue" is a word, never colour alone. */
 function CommitmentsTable({ lines, actions }: { lines: BriefingLine[]; actions: DocumentActions }) {
   return (
-    <table className="briefing-table">
+    <table className="list-table briefing-table">
       <caption className="briefing-table-caption">Open commitments, from records</caption>
       <thead><tr><th scope="col">Title</th><th scope="col">Owner</th><th scope="col">Due</th><th scope="col">Overdue</th><th scope="col">Sources</th></tr></thead>
       <tbody>
@@ -122,8 +122,7 @@ export function Notices({ notices }: { notices: BriefingPack["notices"] }) {
 
 export function PackDocument({ pack, actions }: { pack: BriefingPack; actions: DocumentActions }) {
   return (
-    <div role="document" className="briefing-document" data-testid="briefing-document">
-      <h2 className="briefing-subject">{pack.subject.title}</h2>
+    <div role="document" className="theme-card compact-buttons" data-testid="briefing-document">
       <Notices notices={pack.notices} />
       {pack.sections.map((section) => <Section key={section.id} section={section} actions={actions} />)}
     </div>
