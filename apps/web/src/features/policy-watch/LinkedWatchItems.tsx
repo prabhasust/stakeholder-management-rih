@@ -8,6 +8,7 @@ import { InAppLink } from "../../shared/components/InAppLink";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { formatDateTime } from "../../shared/format/date-time";
 import { Card } from "../../shared/theme-components/Card";
+import "../../shared/theme-components/home-look.css";
 import type { LinkedRecordKind, LinkedWatchItems as LinkedItems, PolicyWatchClient } from "./policy-watch-client";
 import { WATCH_WORDS } from "./policy-watch-messages";
 import { watchItemPath } from "./policy-watch-paths";
@@ -37,13 +38,13 @@ export function LinkedWatchItems({ client, recordKind, recordId }: { client: Pol
         {view.state === "error" && <ErrorState message={ERROR_WORDS} onTryAgain={() => { void read(); }} />}
         {view.state === "ready" && view.linked.items.length === 0 && <EmptyNote icon="briefings" text={WATCH_WORDS.noLinkedItems} />}
         {view.state === "ready" && view.linked.items.length > 0 && (
-          <ul>
+          <ul className="line-list">
             {view.linked.items.map((item) => (
               <li key={item.id}>
-                <InAppLink path={watchItemPath(item.id)}>{item.title}</InAppLink>{" "}
-                <WatchKind kind={item.kind} />{" "}
-                {item.closesAt !== undefined && <span>Closes {formatDateTime(item.closesAt)}</span>}{" "}
+                <InAppLink path={watchItemPath(item.id)}>{item.title}</InAppLink>
+                <WatchKind kind={item.kind} />
                 <WatchStatus status={item.consultationStatus} />
+                {item.closesAt !== undefined && <p className="line-list-note">Closes {formatDateTime(item.closesAt)}</p>}
               </li>
             ))}
           </ul>

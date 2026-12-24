@@ -4,6 +4,7 @@
 // reason (the backend keeps it in the log, BE-12). Anything with no words of its own gets F-013's message, so the hub speaks
 // alike everywhere. Every message says what happened and what to do next. The word "scope" never appears (FS 9.6).
 // Shared (not under `features/`) because the record pages of F-014 and F-022 show the same flags.
+import { formatDate } from "../format/date-time";
 import { problemMessage, type ProblemContext, type ProblemKind, type ProblemMessage } from "../records/problem-messages";
 
 /** The two fixed sentences the backend sends in a problem's `detail` (`bff/api/data-quality-problems.ts` holds the same two; a test compares). */
@@ -97,7 +98,7 @@ export function staleReasonWord(reason: "no-contact" | "moved" | "left"): string
 export function reviewStateWord(state: "overdue" | "due-today" | "not-due" | "none", nextReviewDate: string | null): string {
   if (state === "overdue") return DATA_QUALITY_WORDS.reviewOverdue;
   if (state === "due-today") return DATA_QUALITY_WORDS.reviewDueToday;
-  return nextReviewDate === null ? NO_REVIEW_DATE : `Next review ${nextReviewDate}`;
+  return nextReviewDate === null ? NO_REVIEW_DATE : `Next review ${formatDate(`${nextReviewDate}T00:00:00Z`)}`;
 }
 
 /** The part a leaver held, in words. */

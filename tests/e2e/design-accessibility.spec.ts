@@ -21,14 +21,17 @@ async function walkWithKeyboard(page: Page, limit: number) {
       const element = document.activeElement as HTMLElement | null;
       if (!element || element === document.body) return null;
       const computed = getComputedStyle(element);
+      // A filter in a filter bar draws its ring round the whole pill, not the select inside it (theme-components.css).
+      const pill = element.matches("select") ? element.closest(".filter-bar > .filter-select, .filter-bar-end > .filter-select") : null;
+      const ringed = getComputedStyle(pill ?? element);
       return {
         label: element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40) ?? element.tagName,
         // The token as it applies where the control sits: the style guide's preview has its own value set. On the
         // dark sidebar the ring takes the sidebar text colour instead, so it shows (design-system.md 0.8 and 0.9).
         ring: computed.getPropertyValue(element.closest(".shell-sidebar") ? "--component-sidebar-text" : "--color-focus-ring").trim(),
-        outlineColor: computed.outlineColor,
-        outlineWidth: computed.outlineWidth,
-        outlineOffset: computed.outlineOffset,
+        outlineColor: ringed.outlineColor,
+        outlineWidth: ringed.outlineWidth,
+        outlineOffset: ringed.outlineOffset,
       };
     });
     if (style) seen.push(style);

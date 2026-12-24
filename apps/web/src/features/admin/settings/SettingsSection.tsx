@@ -31,7 +31,7 @@ function CardFacts({ setting }: { setting: AdminSettingView }) {
   const mute = muteWords(setting);
   return (
     <>
-      <p>{displayValue(setting, setting.value)}</p>
+      <p className="admin-value">{displayValue(setting, setting.value)}</p>
       <p>{`What it does: ${setting.description}`}</p>
       <p>{`Started from: ${displayValue(setting, setting.fsDefault)}`}</p>
       {mute !== undefined && <p>{mute}</p>}
@@ -85,13 +85,14 @@ export function SettingCard({ setting, onSaved, onReload, startEditing = false }
   return (
     <div data-testid={`admin-setting-${setting.key}`}>
       <Card title={setting.name}>
+        <div className="card-stack compact-buttons">
         {!readable && <p>{SETTING_WORDS.cannotBeRead}</p>}
         {readable && <CardFacts setting={setting} />}
         {setting.change === "read-only" && setting.readOnlyReason !== undefined && <p>{setting.readOnlyReason}</p>}
         {setting.key === "ai.enabled" && <p>{SETTING_WORDS.noAiScreen}</p>}
         {saved && <p role="status">{SETTING_WORDS.saved}</p>}
         {draft !== undefined && (
-          <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+          <form noValidate className="form-stack" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
             <SettingEditor setting={setting} draft={draft} onChange={setDraft} error={fieldError} disabled={state.saving} />
             {refusal !== undefined && (
               <div role="alert">
@@ -110,6 +111,7 @@ export function SettingCard({ setting, onSaved, onReload, startEditing = false }
             <SecondaryButton label="Change" name="Change" onClick={() => { setSaved(false); setFieldError(undefined); setRefusal(undefined); setDraft(draftOf(setting, setting.value)); }} />
           </div>
         )}
+        </div>
       </Card>
     </div>
   );
@@ -150,21 +152,23 @@ export function SettingsSection() {
   const defined = read.entries.filter(isDefined);
   const unknown = read.entries.filter((entry) => !isDefined(entry));
   return (
-    <div data-testid="admin-settings-section">
+    <div data-testid="admin-settings-section" className="band-cards page-stack">
       {GROUPS.map((group) => {
         const settings = defined.filter((setting) => groupOf(setting) === group);
         // A stored row with no definition has no group of its own: it is listed last, with the words that it cannot be read.
         const strays = group === "Read only" ? unknown : [];
         if (settings.length === 0 && strays.length === 0) return null;
         return (
-          <section key={group} aria-label={group}>
-            <h3>{group}</h3>
+          <section key={group} aria-label={group} className="page-stack">
+            <h3 className="section-title">{group}</h3>
+            <div className="record-card-grid">
             {settings.map((setting) => <SettingCard key={setting.key} setting={setting} onSaved={replace} onReload={readAgain} />)}
             {strays.map((stray) => (
               <div key={stray.key} data-testid={`admin-setting-${stray.key}`}>
                 <Card title={stray.key}><p>{SETTING_WORDS.cannotBeRead}</p></Card>
               </div>
             ))}
+            </div>
           </section>
         );
       })}

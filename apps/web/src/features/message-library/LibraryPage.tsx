@@ -1,4 +1,4 @@
-// The message library (F-022 FR-011, FR-014, FR-023, UI-03): the positions the user may open as cards with title, type, issue, status, the
+// The message library (F-022 FR-011, FR-014, FR-023, UI-03): the positions the user may open, one a row, with title, type, issue, status, the
 // marker for the audience of an open version, the review date, "Review overdue" and the sensitivity badge. Filters: type, status, and
 // "My positions with a review overdue". Keyword search. What the user may open is decided by the backend; this screen draws what it sent.
 import { useState } from "react";
@@ -9,8 +9,11 @@ import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { formatDate } from "../../shared/format/date-time";
 import { ListPager, showingWords } from "../../shared/records/ListPager";
 import { EmptyState } from "../../shared/shell/EmptyState";
+import { BandPanel } from "../../shared/theme-components/BandPanel";
+import { chipOf, FilterChips } from "../../shared/theme-components/FilterChips";
 import { FilterSelect } from "../../shared/theme-components/FilterSelect";
 import { Page } from "../../shared/theme-components/Page";
+import { NameCell, RecordTable } from "../../shared/theme-components/RecordTable";
 import { SearchField } from "../../shared/theme-components/SearchField";
 import { issuePathOf } from "../issues/issue-paths";
 import { ReadStateView } from "../register/ReadStateView";
@@ -40,19 +43,29 @@ export const typeWordsOf = (type: string): string => TYPE_WORDS[type] ?? type;
 const markerWords = (card: PositionCard): string | undefined =>
   card.openVersion === undefined ? undefined : card.openVersion.status === "draft" ? `Draft v${card.openVersion.number} in progress` : `v${card.openVersion.number} in review`;
 
-function PositionCardView({ card }: { card: PositionCard }) {
+const HEADINGS = ["Position", "Type", "Issue", "Status", "Review", "Sensitivity"];
+
+function PositionRow({ card }: { card: PositionCard }) {
   const marker = markerWords(card);
   return (
-    <li data-position-id={card.id} data-testid="position-card" className="register-card">
-      <InAppLink path={positionPathOf(card.id)}>{card.title}</InAppLink>
-      <span className="chip">{typeWordsOf(card.positionType)}</span>
-      {card.issue !== null && <InAppLink path={issuePathOf(card.issue.id)}>{card.issue.title}</InAppLink>}
-      <PositionStatusMark status={card.viewerStatus} />
-      {marker !== undefined && <span className="chip" data-testid="open-version-marker">{marker}</span>}
-      {card.nextReviewDate !== undefined && card.nextReviewDate !== null && <span data-testid="review-date">Review {formatDate(card.nextReviewDate)}</span>}
-      {card.reviewOverdue && <span className="chip" data-testid="review-overdue"><Icon name="overdue" /><span>Review overdue</span></span>}
-      <span data-testid="sensitivity-badge"><SensitivityBadge level={card.sensitivity} /></span>
-    </li>
+    <tr data-position-id={card.id} data-testid="position-card">
+      <NameCell icon="positions"><InAppLink path={positionPathOf(card.id)}>{card.title}</InAppLink></NameCell>
+      <td>{typeWordsOf(card.positionType)}</td>
+      <td data-label="Issue:">{card.issue === null ? "None" : <InAppLink path={issuePathOf(card.issue.id)}>{card.issue.title}</InAppLink>}</td>
+      <td>
+        <span className="record-cell-group">
+          <PositionStatusMark status={card.viewerStatus} />
+          {marker !== undefined && <span className="chip" data-testid="open-version-marker">{marker}</span>}
+        </span>
+      </td>
+      <td>
+        <span className="record-cell-group">
+          {card.nextReviewDate !== undefined && card.nextReviewDate !== null && <span data-testid="review-date">Review {formatDate(card.nextReviewDate)}</span>}
+          {card.reviewOverdue && <span className="chip status-pill-overdue" data-testid="review-overdue"><Icon name="overdue" /><span>Review overdue</span></span>}
+        </span>
+      </td>
+      <td data-testid="sensitivity-badge"><SensitivityBadge level={card.sensitivity} /></td>
+    </tr>
   );
 }
 
@@ -68,6 +81,7 @@ export function LibraryPage() {
   const read = useRegisterRead(`positions:${JSON.stringify([filters, keyword, cursor])}`,
     () => (keyword === undefined ? library.listPositions({ ...filters, cursor }) : library.searchPositions(keyword, cursor)));
   const change = (next: typeof filters) => { setFilters(next); setCursors([]); };
+  const chips = [...chipOf("positionType", "Type", TYPE_OPTIONS, filters.positionType), ...chipOf("status", "Status", STATUS_OPTIONS, filters.status)];
   const narrowed = keyword !== undefined || Object.values(filters).some((value) => value !== undefined);
 
   return (
@@ -75,16 +89,19 @@ export function LibraryPage() {
       <Page
         description="Positions you can open. Only approved wording is wording to use."
         filters={(
-          <>
-            <FilterSelect label="Filter by type" value={filters.positionType} options={TYPE_OPTIONS} onChange={(value) => change({ ...filters, positionType: value })} />
-            <FilterSelect label="Filter by status" value={filters.status} options={STATUS_OPTIONS} onChange={(value) => change({ ...filters, status: value })} />
-            <label>
-              <input type="checkbox" checked={filters.mine === true && filters.reviewOverdue === true}
-                onChange={(event) => change({ ...filters, mine: event.target.checked ? true : undefined, reviewOverdue: event.target.checked ? true : undefined })} />
-              {" "}My positions with a review overdue
-            </label>
-            <SearchField label="Search positions" value={typed} onChange={(value) => { setTyped(value); setCursors([]); }} />
-          </>
+          <BandPanel area="Message library" title="Find positions" icon="positions">
+            <div className="filter-bar">
+              <SearchField label="Search positions" value={typed} onChange={(value) => { setTyped(value); setCursors([]); }} />
+              <FilterSelect label="Type" value={filters.positionType} options={TYPE_OPTIONS} onChange={(value) => change({ ...filters, positionType: value })} />
+              <FilterSelect label="Status" value={filters.status} options={STATUS_OPTIONS} onChange={(value) => change({ ...filters, status: value })} />
+              <label className="filter-check">
+                <input type="checkbox" checked={filters.mine === true && filters.reviewOverdue === true}
+                  onChange={(event) => change({ ...filters, mine: event.target.checked ? true : undefined, reviewOverdue: event.target.checked ? true : undefined })} />
+                My positions with a review overdue
+              </label>
+            </div>
+            <FilterChips chips={chips} onRemove={(key) => change({ ...filters, [key]: undefined })} onClear={() => change({ ...filters, positionType: undefined, status: undefined })} />
+          </BandPanel>
         )}
       >
         {notice !== undefined && <p role="status" data-testid="library-notice">{notice}</p>}
@@ -93,7 +110,7 @@ export function LibraryPage() {
             ? <EmptyState text={EMPTY_WORDS} action={narrowed ? <SecondaryButton label="Clear filters" onClick={() => { change({}); setTyped(""); }} /> : null} />
             : (
               <>
-                <ul className="register-card-list">{page.items.map((card) => <PositionCardView key={card.id} card={card} />)}</ul>
+                <RecordTable label="Positions" headings={HEADINGS}>{page.items.map((card) => <PositionRow key={card.id} card={card} />)}</RecordTable>
                 <ListPager
                   words={showingWords(cursors.length + 1, page.items.length, page.items.length)}
                   hasPrevious={cursors.length > 0}

@@ -375,6 +375,10 @@ Dark and contrast values are worked out in the plan and proved by the contrast r
 | `ViewToggle` | the existing component, restyled as joined icon buttons |
 | `DetailPanel` | master and detail panel: header, trust strip, key facts, sections, actions |
 | `RoleChip`, `StatusPill`, `StatusBar`, `Avatar`, `Tabs`, `TrustStrip` | existing primitives, restyled; `StatusBar` is a labelled progress bar with its count |
+| `BandPanel` | the panel Home is made of: a header band with a navy icon tile, a small area word over the title, and room on the right for a control; the content sits flush under it (12.7) |
+| `HeaderCard` | the first card of a record page: icon, name, the kind of record in a chip, up to four labelled facts, and the page's actions on the right (12.7) |
+| `RecordTable`, `NameCell` | one record a row: icon tile and name, then the details; on a phone each row stacks (12.7) |
+| `FactList`, `Fact` | labelled facts in as many columns as fit |
 | `Skeleton`, `EmptyState`, `ErrorState` | loading, empty (with an action), error (with "Try again") |
 
 A new visual pattern is added only to this file and this component set, never inside a feature.
@@ -603,6 +607,22 @@ table twin so no information is only in a picture.
 The relationship status words and tones come from one mapping, `RELATIONSHIP_STATUS_TONES` in
 `apps/web/src/shared/components/status-tones.ts` (strong is `good`, steady is `steady`, cooling is `cooling`, at-risk is
 `risk`), so the pill, chip, marker and heat cell never differ.
+
+### 12.7 The Home look on every page (owner, 23 Dec 2026)
+
+Every page sits on Home's grey (`color.surface.alt`, set once in `shell.css`), so a new page has it with nothing to do. The
+content is always inside a white panel, never loose on the grey. The parts are in §8; their styles are in
+`apps/web/src/shared/theme-components/home-look.css`.
+
+1. **List page.** `Page` with a one-line description and the page's main button; a `BandPanel` that holds the filters; then a
+   `RecordTable`. A list with no filters is one `BandPanel` with the table inside it. Empty, loading and error words sit
+   inside the panel.
+2. **Record page.** A `HeaderCard`, then `Card`s in one or two columns (`page-stack`, `page-columns`). A label and its value
+   are a `FactList`; several short records are a `line-list`, with a hairline between them and their buttons at the end.
+3. **Form and settings.** A `Card` for each group, its fields in a `form-stack` with one even gap. Tick boxes and radio
+   buttons are `form-choices`.
+4. **Buttons** in a row, a band or a card are the compact size on a computer and a full touch target on a phone.
+5. **Muted text** goes on white only. On the grey it is under 4.5 to 1, so words there use the body colour.
 
 ## 13. Rules for every later screen (after acceptance)
 

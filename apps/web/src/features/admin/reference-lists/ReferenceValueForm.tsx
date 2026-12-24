@@ -111,7 +111,7 @@ export function ReferenceValueForm({ mode, list, existing, values, onClose, onSa
   return (
     <ModalCard labelledBy={headingId} testId="reference-value-form" onClose={onClose}>
       <h4 id={headingId}>{TITLES[mode]}: {REFERENCE_LIST_LABELS[list]}</h4>
-      <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      <form noValidate className="form-stack" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
         {showName && <TextInput label="Name" required value={name} onChange={setName} error={fieldErrors.name} announceError={refusal?.field === "name"} />}
         {showDetails && shape.side && mode === "add" && <SelectField label="Side" value={side} onChange={setSide} choices={SIDES} />}
         {showDetails && shape.description && <TextArea label="Description" value={description} onChange={setDescription} error={fieldErrors.description} />}
@@ -124,7 +124,7 @@ export function ReferenceValueForm({ mode, list, existing, values, onClose, onSa
             choices={RELEASES.map((release) => ({ value: release, label: release }))} />
         )}
         {showDetails && shape.internalOnly && (
-          <label className="form-label">
+          <label className="form-choice">
             <input type="checkbox" checked={internalOnly} onChange={(event) => setInternalOnly(event.target.checked)} /> Internal only
           </label>
         )}

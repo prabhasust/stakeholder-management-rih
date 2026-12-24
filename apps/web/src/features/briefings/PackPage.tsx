@@ -10,8 +10,11 @@ import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { SensitivityBadge } from "../../shared/components/SensitivityBadge";
 import { problemMessage } from "../../shared/records/problem-messages";
 import type { RecordsProblem } from "../../shared/records/records-client";
+import { formatDateTime } from "../../shared/format/date-time";
 import { Callout } from "../../shared/theme-components/Callout";
 import { DocSectionNav } from "../../shared/theme-components/DocSectionNav";
+import { HeaderCard } from "../../shared/theme-components/HeaderCard";
+import { Page } from "../../shared/theme-components/Page";
 import { useMediaQuery } from "../../shared/theme-components/useMediaQuery";
 import type { BriefingClient, BriefingCitation, SubjectKind } from "./api/briefing-client";
 import { BRIEFING_MESSAGES, SECTION_TITLES, type BriefingMessageId } from "./briefing-messages";
@@ -67,10 +70,13 @@ export function PackPage({ client, subject, roles }: PackPageProps) {
 
   if (state.phase === "idle" || state.phase === "failed") {
     return (
-      <div data-testid="briefing-pack" className="briefing-page">
-        <p className="briefing-muted">Choose how far back to look and which roles to include, then generate the briefing.</p>
-        {state.phase === "failed" && <ErrorState message={wordsOfProblem(state.problem)} />}
-        <FilterForm roles={roles} onGenerate={(filters) => { setSelected(undefined); void pack.generate({ ...subject, ...filters }); }} />
+      <div data-testid="briefing-pack" className="band-cards">
+        <Page description="Choose how far back to look and which roles to include, then generate the briefing.">
+          {state.phase === "failed" && <ErrorState message={wordsOfProblem(state.problem)} />}
+          <div className="briefing-filters">
+            <FilterForm roles={roles} onGenerate={(filters) => { setSelected(undefined); void pack.generate({ ...subject, ...filters }); }} />
+          </div>
+        </Page>
       </div>
     );
   }
@@ -78,39 +84,43 @@ export function PackPage({ client, subject, roles }: PackPageProps) {
 
   const { pack: view, generatedAt } = state;
   const sections = view.sections.map((section) => ({ id: sectionHeadingId(section.id), title: SECTION_TITLES[section.id], count: section.lines.length }));
-  const nav = <DocSectionNav label="In this brief" sections={sections} />;
+  const nav = <div className="theme-card"><DocSectionNav label="In this brief" sections={sections} /></div>;
   const side = <SidePanel pack={view} selected={selected} />;
 
-  return (
-    <div data-testid="briefing-pack" className="briefing-page">
-      <header className="briefing-header">
-        <h2 className="briefing-title">Briefing</h2>
-        <p className="briefing-generated">{view.subject.title} · made {generatedAt.toLocaleString()}</p>
-        <p className="briefing-status" data-testid="briefing-status">
-          <span>{view.status === "reviewed" ? `Reviewed — ${view.reviewedBy ?? ""}, ${view.reviewedOn ?? ""}` : "AI draft"}</span>{" "}
-          <SensitivityBadge level={view.sensitivity} />
-        </p>
-        <div className="briefing-header-actions">
-          <SecondaryButton label="Preview" onClick={() => setPreviewing(true)} />
-          {view.offersAiActions && <SecondaryButton label="Mark reviewed" disabled={!view.canMarkReviewed || pack.busy} onClick={() => { void pack.markReviewed(); }} />}
-          {view.canExport && (
-            <span className="briefing-export">
-              <PrimaryButton label="Export" disabled={pack.busy} onClick={() => setExportMenu((open) => !open)} />
-              {exportMenu && (
-                <span role="group" aria-label="Export as" className="briefing-export-menu">
-                  <SecondaryButton label="Word" name="Export as Word" onClick={() => { setExportMenu(false); void pack.exportAs("docx"); }} />
-                  <SecondaryButton label="PDF" name="Export as PDF" onClick={() => { setExportMenu(false); void pack.exportAs("pdf"); }} />
-                </span>
-              )}
+  const actionButtons = (
+    <>
+      <SecondaryButton label="Preview" onClick={() => setPreviewing(true)} />
+      {view.offersAiActions && <SecondaryButton label="Mark reviewed" disabled={!view.canMarkReviewed || pack.busy} onClick={() => { void pack.markReviewed(); }} />}
+      <SecondaryButton label="Brief again" onClick={() => { setSelected(undefined); pack.reset(); }} />
+      {!wide && <SecondaryButton label="Sections" onClick={() => setPanel((now) => (now === "sections" ? undefined : "sections"))} pressed={panel === "sections"} />}
+      {!wide && <SecondaryButton label="Evidence" onClick={() => setPanel((now) => (now === "evidence" ? undefined : "evidence"))} pressed={panel === "evidence"} />}
+      {view.canExport && (
+        <span className="briefing-export">
+          <PrimaryButton label="Export" disabled={pack.busy} onClick={() => setExportMenu((open) => !open)} />
+          {exportMenu && (
+            <span role="group" aria-label="Export as" className="briefing-export-menu">
+              <SecondaryButton label="Word" name="Export as Word" onClick={() => { setExportMenu(false); void pack.exportAs("docx"); }} />
+              <SecondaryButton label="PDF" name="Export as PDF" onClick={() => { setExportMenu(false); void pack.exportAs("pdf"); }} />
             </span>
           )}
-          {/* Said only to someone who can work on a pack but not export this one; a reader with no such right is told by the AI notice. */}
-          {!view.canExport && view.offersAiActions && <p className="briefing-muted" data-testid="briefing-export-refused">{BRIEFING_MESSAGES["MSG-EXPORT-REFUSED"]}</p>}
-          <SecondaryButton label="Brief again" onClick={() => { setSelected(undefined); pack.reset(); }} />
-          {!wide && <SecondaryButton label="Sections" onClick={() => setPanel((now) => (now === "sections" ? undefined : "sections"))} pressed={panel === "sections"} />}
-          {!wide && <SecondaryButton label="Evidence" onClick={() => setPanel((now) => (now === "evidence" ? undefined : "evidence"))} pressed={panel === "evidence"} />}
-        </div>
-      </header>
+        </span>
+      )}
+    </>
+  );
+
+  return (
+    <div data-testid="briefing-pack" className="band-cards page-stack">
+      <HeaderCard
+        name={view.subject.title} typeWord="Briefing" icon="briefings"
+        facts={[
+          { label: "Status", content: <span data-testid="briefing-status">{view.status === "reviewed" ? `Reviewed — ${view.reviewedBy ?? ""}, ${view.reviewedOn ?? ""}` : "AI draft"}</span> },
+          { label: "Sensitivity", content: <SensitivityBadge level={view.sensitivity} /> },
+          { label: "Made", content: formatDateTime(generatedAt.toISOString()) },
+        ]}
+        actions={actionButtons}
+      />
+      {/* Said only to someone who can work on a pack but not export this one; a reader with no such right is told by the AI notice. */}
+      {!view.canExport && view.offersAiActions && <p data-testid="briefing-export-refused">{BRIEFING_MESSAGES["MSG-EXPORT-REFUSED"]}</p>}
       <Callout tone="info">{BRIEFING_MESSAGES["MSG-NOT-KEPT"]}</Callout>
       {pack.actionFailure !== undefined && <ErrorState message={wordsOfProblem(pack.actionFailure.problem)} />}
       <div className={wide ? "briefing-layout briefing-layout-wide" : "briefing-layout"} data-testid="briefing-layout">

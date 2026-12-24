@@ -5,7 +5,7 @@ import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import type { ConflictLine, MigrationClient, MigrationRow, ReconciliationReport } from "./migration-client";
 import { fieldLabel, MIGRATION_WORDS } from "./migration-messages";
-import { TableScroll } from "./TableScroll";
+import { RecordTable } from "../../shared/theme-components/RecordTable";
 
 interface TabProps {
   client: MigrationClient;
@@ -26,8 +26,8 @@ function useLoaded<Value>(read: () => Promise<Value>): Loaded<Value> {
 }
 
 function Panel<Value>({ loaded, children }: { loaded: Loaded<Value>; children: (value: Value) => ReactNode }) {
-  if (loaded.state === "loading") return <LoadingState />;
-  if (loaded.state === "error") return <ErrorState message="The hub could not show this. Try again in a minute." />;
+  if (loaded.state === "loading") return <div className="panel-note"><LoadingState /></div>;
+  if (loaded.state === "error") return <div className="panel-note"><ErrorState message="The hub could not show this. Try again in a minute." /></div>;
   return <>{children(loaded.value)}</>;
 }
 
@@ -37,18 +37,12 @@ export function BatchRowsTable({ client, batchId }: TabProps) {
   const loaded = useLoaded<MigrationRow[]>(useCallback(async () => (await client.listRows(batchId, "all")).rows, [client, batchId]));
   return (
     <Panel loaded={loaded}>
-      {(rows) => rows.length === 0 ? <p>No rows.</p> : (
-        <TableScroll label="Every row of the batch">
-          <table>
-            <caption className="visually-hidden">Every row of the batch</caption>
-            <thead><tr><th scope="col">Row</th><th scope="col">Check</th><th scope="col">Outcome</th></tr></thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id}><td>{row.rowNumber}</td><td>{row.checkResult}</td><td>{row.outcome ?? ""}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </TableScroll>
+      {(rows) => rows.length === 0 ? <p className="panel-note">No rows.</p> : (
+        <RecordTable label="Every row of the batch" headings={["Row", "Check", "Outcome"]}>
+          {rows.map((row) => (
+            <tr key={row.id}><td data-label="Row">{row.rowNumber}</td><td data-label="Check">{row.checkResult}</td><td data-label="Outcome">{row.outcome}</td></tr>
+          ))}
+        </RecordTable>
       )}
     </Panel>
   );
@@ -58,24 +52,18 @@ export function ConflictTable({ client, batchId }: TabProps) {
   const loaded = useLoaded<ConflictLine[]>(useCallback(async () => (await client.getConflicts(batchId)).lines, [client, batchId]));
   return (
     <Panel loaded={loaded}>
-      {(lines) => lines.length === 0 ? <p>No conflicts.</p> : (
-        <TableScroll label="Values that differ between the files and the hub">
-        <table>
-          <caption className="visually-hidden">Values that differ between the files and the hub</caption>
-          <thead>
-            <tr><th scope="col">Record</th><th scope="col">Field</th><th scope="col">Spreadsheet</th><th scope="col">ARIA</th><th scope="col">Hub</th><th scope="col">Kept</th></tr>
-          </thead>
-          <tbody>
-            {lines.map((line) => (
-              <tr key={`${line.row}-${line.field}`}>
-                <td>{line.recordName ?? ""}</td><td>{fieldLabel(line.field)}</td>
-                <td>{valueWords(line.spreadsheetValue, line.masked)}</td><td>{valueWords(line.ariaValue, line.masked)}</td><td>{valueWords(line.hubValue, line.masked)}</td>
-                <td>{line.kept === "hub" ? "Hub value" : "Spreadsheet value"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </TableScroll>
+      {(lines) => lines.length === 0 ? <p className="panel-note">No conflicts.</p> : (
+        <RecordTable label="Values that differ between the files and the hub" headings={["Record", "Field", "Spreadsheet", "ARIA", "Hub", "Kept"]}>
+          {lines.map((line) => (
+            <tr key={`${line.row}-${line.field}`}>
+              <th scope="row">{line.recordName ?? ""}</th><td>{fieldLabel(line.field)}</td>
+              <td data-label="Spreadsheet">{valueWords(line.spreadsheetValue, line.masked)}</td>
+              <td data-label="ARIA">{valueWords(line.ariaValue, line.masked)}</td>
+              <td data-label="Hub">{valueWords(line.hubValue, line.masked)}</td>
+              <td data-label="Kept">{line.kept === "hub" ? "Hub value" : "Spreadsheet value"}</td>
+            </tr>
+          ))}
+        </RecordTable>
       )}
     </Panel>
   );
@@ -89,23 +77,16 @@ export function ReconciliationTable({ client, batchId }: TabProps) {
     <Panel loaded={loaded}>
       {(report) => (
         <>
-          <p role="status">{report.balanced ? "Every source row is accounted for." : "The counts do not balance yet."}</p>
-          <TableScroll label="Source rows against what was loaded, merged and rejected">
-          <table>
-            <caption className="visually-hidden">Source rows against what was loaded, merged and rejected</caption>
-            <thead>
-              <tr><th scope="col">Records</th><th scope="col">Source rows</th><th scope="col">Loaded</th><th scope="col">Merged</th><th scope="col">Rejected</th><th scope="col">Created</th></tr>
-            </thead>
-            <tbody>
-              {report.tables.map((table) => (
-                <tr key={table.table}>
-                  <th scope="row">{TABLE_WORDS[table.table]}</th>
-                  <td>{table.sourceRows}</td><td>{table.loaded}</td><td>{table.merged}</td><td>{table.rejected}</td><td>{table.recordsCreated}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </TableScroll>
+          <p role="status" className="panel-note">{report.balanced ? "Every source row is accounted for." : "The counts do not balance yet."}</p>
+          <RecordTable label="Source rows against what was loaded, merged and rejected" headings={["Records", "Source rows", "Loaded", "Merged", "Rejected", "Created"]}>
+            {report.tables.map((table) => (
+              <tr key={table.table}>
+                <th scope="row">{TABLE_WORDS[table.table]}</th>
+                <td data-label="Source rows">{table.sourceRows}</td><td data-label="Loaded">{table.loaded}</td><td data-label="Merged">{table.merged}</td>
+                <td data-label="Rejected">{table.rejected}</td><td data-label="Created">{table.recordsCreated}</td>
+              </tr>
+            ))}
+          </RecordTable>
         </>
       )}
     </Panel>

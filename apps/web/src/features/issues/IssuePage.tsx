@@ -1,4 +1,4 @@
-// An issue's page (F-022 FR-004, FR-006, UI-02): title, type chip, status, owner and sensitivity badge in the header (no
+// An issue's page (F-022 FR-004, FR-006, UI-02): title, type, status, owner and sensitivity badge in the header card (no
 // priority and no review date, A-05), then the state of play, the description and the three linked lists. It draws only what the
 // backend sent, and offers only the actions the reply allows. The people who could not be linked after a create are listed with
 // the message and a Try again button.
@@ -11,6 +11,7 @@ import { RecordActions, TitleRow } from "../../shared/records/RecordHeader";
 import { recordPageSlotsOf } from "../../shared/records/record-page-slots";
 import { formatDate } from "../../shared/format/date-time";
 import { Card } from "../../shared/theme-components/Card";
+import { HeaderCard } from "../../shared/theme-components/HeaderCard";
 import { ApprovedMark } from "../message-library/ApprovedMark";
 import { ISSUE_WORDS, libraryProblemMessage, notLinkedWords } from "../message-library/library-messages";
 import { useLibraryWrite } from "../message-library/useLibraryWrite";
@@ -25,21 +26,20 @@ import { issueTypeWords } from "./issue-words";
 import type { IssueView } from "./issues-types";
 import { useIssuesClient } from "./issues-session";
 import "../register/register.css";
-import "../message-library/library-pages.css";
 
 function Positions({ issue }: { issue: IssueView }) {
   return (
     <Card title={`Positions (${issue.positions.length})`} testId="issue-positions">
       {issue.positions.length === 0 ? <p>No positions are linked.</p> : (
-        <ul>
+        <ul className="line-list">
           {issue.positions.map((position) => (
             <li key={position.id} data-position-id={position.id}>
               <InAppLink path={`/positions/${position.id}`}>{position.title}</InAppLink>
-              {position.proposed && <span> {ISSUE_WORDS.proposed}</span>}
+              {position.proposed && <span className="chip">{ISSUE_WORDS.proposed}</span>}
               {position.approvedWording === null
-                ? !position.proposed && <p>{ISSUE_WORDS.noApprovedVersion}</p>
+                ? !position.proposed && <p className="line-list-note">{ISSUE_WORDS.noApprovedVersion}</p>
                 // The wording is the current approved version's, so the approved mark goes with it and with nothing else.
-                : <p><ApprovedMark /> {position.approvedWording}</p>}
+                : <><ApprovedMark /><p className="line-list-note">{position.approvedWording}</p></>}
             </li>
           ))}
         </ul>
@@ -90,15 +90,18 @@ export function IssueContent({ issue, onSaved }: { issue: IssueView; onSaved: (i
   ];
   const problem = write.problem && libraryProblemMessage(write.problem);
   return (
-    <article data-testid="issue-page" className="register-record record-titled">
+    <article data-testid="issue-page" className="register-record band-cards page-stack">
       <TitleRow listName="Issues" listPath={ISSUES_PATH} name={issue.title} typeLabel="Issue" />
-      <div className="register-header-facts">
-        <span className="chip" data-testid="issue-type-chip">{issueTypeWords(issue.issueType)}</span>
-        <IssueStatusMark status={issue.status} />
-        <span data-testid="issue-owner">Owner: {issue.owner.displayName}</span>
-        <span data-testid="sensitivity-badge"><SensitivityBadge level={issue.sensitivity} /></span>
-        <RecordActions primaryAction={main} moreActions={more} />
-      </div>
+      <HeaderCard
+        name={issue.title} typeWord="Issue" icon="issues"
+        facts={[
+          { label: "Type", content: <span data-testid="issue-type-chip">{issueTypeWords(issue.issueType)}</span> },
+          { label: "Status", content: <IssueStatusMark status={issue.status} /> },
+          { label: "Owner", content: <span data-testid="issue-owner">{issue.owner.displayName}</span> },
+          { label: "Sensitivity", content: <span data-testid="sensitivity-badge"><SensitivityBadge level={issue.sensitivity} /></span> },
+        ]}
+        actions={<RecordActions primaryAction={main} moreActions={more} />}
+      />
       {problem && <div role="alert" data-testid="save-problem">{problem.lines.map((line) => <p key={line}>{line}</p>)}</div>}
       <NotLinked issue={issue} onSaved={onSaved} />
       <div className="register-columns">
@@ -114,12 +117,13 @@ export function IssueContent({ issue, onSaved }: { issue: IssueView; onSaved: (i
         <div className="register-column-side">
           <Card title={`People (${issue.people.length})`} testId="issue-people">
             {issue.people.length === 0 ? <p>No people are linked.</p> : (
-              <ul>
+              <ul className="line-list">
                 {issue.people.map((link) => (
                   <li key={link.person}>
                     <InAppLink path={recordPathOf("person", link.person)}>{link.displayName}</InAppLink>
-                    <span> · {link.role.name}{link.role.retired ? " (no longer in use)" : ""}</span>
-                    {link.organisation !== null && <span> · {link.organisation.name}</span>}
+                    <p className="line-list-note">
+                      {link.role.name}{link.role.retired ? " (no longer in use)" : ""}{link.organisation === null ? "" : ` · ${link.organisation.name}`}
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -127,11 +131,11 @@ export function IssueContent({ issue, onSaved }: { issue: IssueView; onSaved: (i
           </Card>
           <Card title={`Interactions (${issue.interactions.length})`} testId="issue-interactions">
             {issue.interactions.length === 0 ? <p>No interactions are linked.</p> : (
-              <ul>
+              <ul className="line-list">
                 {issue.interactions.map((interaction) => (
                   <li key={interaction.id}>
                     <InAppLink path={`/interactions/${interaction.id}`}>{interaction.title ?? "Hidden"}</InAppLink>
-                    {interaction.date !== null && <span> · {formatDate(interaction.date)}</span>}
+                    {interaction.date !== null && <p className="line-list-note">{formatDate(interaction.date)}</p>}
                   </li>
                 ))}
               </ul>

@@ -2,11 +2,14 @@
 // that failed in words, the proposed match (a name and link only when the backend returned a name, which it does only for a
 // record the steward may open) and the actions the backend allowed: Accept, Merge, Reject, with an optional note. The pickers
 // search only through the register's search, so they list only records the steward may open. The backend decides again.
-import { useId, useState } from "react";
+import { useState } from "react";
 import { InAppLink } from "../../shared/components/InAppLink";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { recordPathOf } from "../register/register-paths";
 import { RecordSearch, type FoundRecord } from "../risks/RecordSearch";
+import { Callout } from "../../shared/theme-components/Callout";
+import { Fact, FactList } from "../../shared/theme-components/FactList";
+import { TextArea } from "../../shared/theme-components/form-fields";
 import type { MigrationRow, RowAction } from "./migration-client";
 import { exceptionWords, fieldLabel, MIGRATION_WORDS, migrationRefusalWords, refusalCodeOf } from "./migration-messages";
 
@@ -21,14 +24,11 @@ interface ExceptionActionsProps {
 
 function RowData({ row }: { row: MigrationRow }) {
   return (
-    <dl>
+    <FactList>
       {Object.entries(row.rowData).map(([field, value]) => (
-        <div key={field}>
-          <dt>{fieldLabel(field)}</dt>
-          <dd>{row.maskedFields.includes(field) ? MIGRATION_WORDS.hidden : value ?? ""}</dd>
-        </div>
+        <Fact key={field} label={fieldLabel(field)}>{row.maskedFields.includes(field) ? MIGRATION_WORDS.hidden : value ?? ""}</Fact>
       ))}
-    </dl>
+    </FactList>
   );
 }
 
@@ -41,7 +41,6 @@ function ProposedMatch({ row }: { row: MigrationRow }) {
 }
 
 function ExceptionCard({ row, onAct, search }: { row: MigrationRow } & Pick<ExceptionActionsProps, "onAct" | "search">) {
-  const noteId = useId();
   const [note, setNote] = useState("");
   const [organisation, setOrganisation] = useState<FoundRecord>();
   const [person, setPerson] = useState<FoundRecord>();
@@ -61,10 +60,10 @@ function ExceptionCard({ row, onAct, search }: { row: MigrationRow } & Pick<Exce
   }
 
   return (
-    <li data-testid="exception-row">
+    <li data-testid="exception-row" className="card-stack compact-buttons">
       <h3>Row {row.rowNumber}</h3>
       <RowData row={row} />
-      <p>{exceptionWords(row.exceptionReason)}</p>
+      <Callout tone="amber">{exceptionWords(row.exceptionReason)}</Callout>
       <ProposedMatch row={row} />
       {row.actions.includes("accept") && needsOrganisation && (
         <RecordSearch label="Search organisations" search={(keyword) => search("organisation", keyword)} chosen={organisation} onChoose={setOrganisation} />
@@ -72,10 +71,9 @@ function ExceptionCard({ row, onAct, search }: { row: MigrationRow } & Pick<Exce
       {row.actions.includes("merge") && proposedTarget === undefined && (
         <RecordSearch label="Search people" search={(keyword) => search("person", keyword)} chosen={person} onChoose={setPerson} />
       )}
-      <label htmlFor={noteId}>Note</label>
-      <textarea id={noteId} value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
+      <TextArea label="Note" value={note} maxLength={500} onChange={setNote} />
       {refusal !== undefined && <p role="alert">{refusal}</p>}
-      <div>
+      <div className="record-cell-group">
         {row.actions.includes("accept") && (
           <SecondaryButton label="Accept" disabled={needsOrganisation && organisation === undefined}
             onClick={() => { void send(needsOrganisation ? { action: "accept", chosenOrganisation: organisation!.id } : { action: "accept" }); }} />
@@ -91,9 +89,9 @@ function ExceptionCard({ row, onAct, search }: { row: MigrationRow } & Pick<Exce
 }
 
 export function ExceptionActions({ rows, onAct, search }: ExceptionActionsProps) {
-  if (rows.length === 0) return <p>{MIGRATION_WORDS.noExceptions}</p>;
+  if (rows.length === 0) return <p className="panel-note">{MIGRATION_WORDS.noExceptions}</p>;
   return (
-    <ul aria-label="Exceptions">
+    <ul aria-label="Exceptions" className="band-panel-body plain-list line-blocks">
       {rows.map((row) => <ExceptionCard key={row.id} row={row} onAct={onAct} search={search} />)}
     </ul>
   );

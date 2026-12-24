@@ -30,8 +30,8 @@ test("fr_005 the list shows each issue's type chip, status and owner, with four 
   await expect(card.getByTestId("issue-type-chip")).toHaveText(issueTypeWords(issue.issueType)!);
   await expect(card.getByTestId("issue-status")).toContainText(issue.status === "open" ? ISSUE_WORDS.open : ISSUE_WORDS.closed);
   await expect(card.getByTestId("issue-owner")).toBeVisible();
-  for (const label of ["Filter by type", "Filter by status", "Filter by stakeholder role", "Filter by client role", "Search issues"]) {
-    await expect(page.getByLabel(label)).toBeVisible();
+  for (const label of ["Type", "Status", "Stakeholder role", "Client role", "Search issues"]) {
+    await expect(page.getByLabel(label, { exact: true })).toBeVisible();
   }
   await expect(page.getByTestId("page-area")).not.toContainText(/\bscope\b/i);
 });

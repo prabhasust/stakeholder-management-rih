@@ -3,6 +3,7 @@
 import { Icon, type IconName } from "../../shared/components/Icon";
 import { StatusPill } from "../../shared/components/StatusPill";
 import type { ConsultationStatus, WatchItemKind } from "./policy-watch-client";
+import "../../shared/theme-components/home-look.css";
 import { WATCH_WORDS } from "./policy-watch-messages";
 
 const KINDS: Record<WatchItemKind, { word: string; icon: IconName }> = {
@@ -14,7 +15,7 @@ export const kindIcon = (kind: WatchItemKind): IconName => KINDS[kind].icon;
 
 export function WatchKind({ kind }: { kind: WatchItemKind }) {
   return (
-    <span data-testid="watch-kind" className="watch-kind">
+    <span data-testid="watch-kind" className="icon-word">
       <Icon name={KINDS[kind].icon} />
       <span>{KINDS[kind].word}</span>
     </span>

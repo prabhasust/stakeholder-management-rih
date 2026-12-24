@@ -160,13 +160,14 @@ test("fr_001 a user with nothing to show sees the empty state (M-01) with a link
   await expect(page.getByRole("link", { name: "Find a stakeholder to follow" })).toBeVisible();
 });
 
-test("fr_021 no like, reaction, emoji, comment, reply, share, embed, email, post or export control, and no header notifications control", async ({ page }) => {
+test("fr_021 no like, reaction, emoji, comment, reply, share, embed, email, post or export control, and no notifications control of the feed's own", async ({ page }) => {
   const { user } = userWithLongFeed();
   await openFeed(page, user);
   await expect(cards(page).first()).toBeVisible();
   const forbidden = /^(like|react|reaction|emoji|comment|reply|share|embed|email|post|export)\b/i;
   const names = await page.getByTestId("feed-list").getByRole("button").evaluateAll((buttons) => buttons.map((button) => (button.getAttribute("aria-label") ?? button.textContent ?? "").trim()));
   expect(names.filter((name) => forbidden.test(name))).toEqual([]);
-  await expect(page.getByRole("button", { name: /notification/i })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /notification/i })).toHaveCount(0);
+  // F-032 since added its own notifications control to the header; the feed itself still has none.
+  await expect(page.getByRole("main").getByRole("button", { name: /notification/i })).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("link", { name: /notification/i })).toHaveCount(0);
 });

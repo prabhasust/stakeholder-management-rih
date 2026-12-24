@@ -13,12 +13,13 @@ import { problemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { ViewToggle, type ListView } from "../../shared/records/ViewToggle";
 import { EmptyState } from "../../shared/shell/EmptyState";
+import { BandPanel } from "../../shared/theme-components/BandPanel";
 import { Card } from "../../shared/theme-components/Card";
 import { FilterPills } from "../../shared/theme-components/FilterPills";
 import { FilterSelect } from "../../shared/theme-components/FilterSelect";
 import { ListRow } from "../../shared/theme-components/ListRow";
 import { Page } from "../../shared/theme-components/Page";
-import { Toolbar } from "../../shared/theme-components/Toolbar";
+import { NameCell, RecordTable } from "../../shared/theme-components/RecordTable";
 import { WATCH_PAGE_SIZE, type PolicyWatchClient, type WatchListPage as ListReply, type WatchListQuery, type WatchListRow, type WatchSort } from "./policy-watch-client";
 import { READ_FAILED_WORDS, WATCH_WORDS } from "./policy-watch-messages";
 import { watchItemPath } from "./policy-watch-paths";
@@ -61,33 +62,29 @@ function ReadBanner({ health }: { health: ListReply["sourceHealth"] }) {
   );
 }
 
+const HEADINGS = ["Title", "Kind", "Organisation", "Published", "Closes", "Status", "Submission"];
+
 function WatchTable({ items }: { items: readonly WatchListRow[] }) {
   return (
-    <table>
-      <caption className="visually-hidden">Policy items and consultations</caption>
-      <thead>
-        <tr><th scope="col">Title</th><th scope="col">Kind</th><th scope="col">Organisation</th><th scope="col">Published</th><th scope="col">Closes</th><th scope="col">Status</th><th scope="col">Submission</th></tr>
-      </thead>
-      <tbody>
-        {items.map((item) => (
-          <tr key={item.id} data-testid="watch-row">
-            <th scope="row"><InAppLink path={watchItemPath(item.id)}>{item.title}</InAppLink></th>
-            <td><WatchKind kind={item.kind} /></td>
-            <td>{item.organisationName}</td>
-            <td>{formatDate(item.publishedAt)}</td>
-            <td>{closingWords(item)}</td>
-            <td><WatchStatus status={item.consultationStatus} /></td>
-            <td><RowSubmissions item={item} /></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <RecordTable label="Policy items and consultations" headings={HEADINGS}>
+      {items.map((item) => (
+        <tr key={item.id} data-testid="watch-row">
+          <NameCell icon={kindIcon(item.kind)}><InAppLink path={watchItemPath(item.id)}>{item.title}</InAppLink></NameCell>
+          <td><WatchKind kind={item.kind} /></td>
+          <td>{item.organisationName}</td>
+          <td data-label="Published">{formatDate(item.publishedAt)}</td>
+          <td data-label="Closes">{item.closesAt === undefined ? null : closingWords(item)}</td>
+          <td>{item.consultationStatus === undefined ? null : <WatchStatus status={item.consultationStatus} />}</td>
+          <td>{(item.receipts ?? []).length === 0 ? null : <span className="record-cell-group"><RowSubmissions item={item} /></span>}</td>
+        </tr>
+      ))}
+    </RecordTable>
   );
 }
 
 function WatchCards({ items }: { items: readonly WatchListRow[] }) {
   return (
-    <div className="watch-cards">
+    <div className="record-card-grid">
       {items.map((item) => (
         <Card key={item.id} testId="watch-card">
           <ListRow
@@ -140,16 +137,20 @@ export function WatchList({ client }: { client: PolicyWatchClient }) {
     <div data-testid="policy-watch-list">
       <Page
         description="Policy items and consultations from the public sources the hub reads."
-        filters={
-          <FilterPills label="Show" value={filters.kind ?? ""} options={KIND_PILLS} onChange={(value) => change({ ...filters, kind: (value || undefined) as Filters["kind"] })} />
-        }
+        filters={(
+          <BandPanel area="Policy watch" title="Find policy items" icon="briefings"
+            aside={<FilterPills label="Show" value={filters.kind ?? ""} options={KIND_PILLS} onChange={(value) => change({ ...filters, kind: (value || undefined) as Filters["kind"] })} />}>
+            <div className="filter-bar">
+              <FilterSelect label="Organisation" value={filters.organisation} options={organisations.map((name) => ({ value: name, label: name }))} onChange={(organisation) => change({ ...filters, organisation })} />
+              <FilterSelect label="Status" value={filters.consultationStatus} options={STATUS_OPTIONS} onChange={(status) => change({ ...filters, consultationStatus: status as Filters["consultationStatus"] })} />
+              <div className="filter-bar-end">
+                <FilterSelect label="Sort by" value={sort === "published-newest" ? undefined : sort} anyLabel="Newest published" options={SORT_OPTIONS} onChange={(value) => change(filters, (value ?? "published-newest") as WatchSort)} />
+              </div>
+              <ViewToggle view={listView} onChange={setListView} />
+            </div>
+          </BandPanel>
+        )}
       >
-        <Toolbar>
-          <FilterSelect label="Organisation" value={filters.organisation} options={organisations.map((name) => ({ value: name, label: name }))} onChange={(organisation) => change({ ...filters, organisation })} />
-          <FilterSelect label="Status" value={filters.consultationStatus} options={STATUS_OPTIONS} onChange={(status) => change({ ...filters, consultationStatus: status as Filters["consultationStatus"] })} />
-          <FilterSelect label="Sort by" value={sort === "published-newest" ? undefined : sort} anyLabel="Newest published" options={SORT_OPTIONS} onChange={(value) => change(filters, (value ?? "published-newest") as WatchSort)} />
-          <ViewToggle view={listView} onChange={setListView} />
-        </Toolbar>
         {view.state === "ready" && <ReadBanner health={view.health} />}
         {view.state === "loading" && <LoadingState />}
         {view.state === "error" && <ErrorState message={view.message} onTryAgain={() => { void read(); }} />}

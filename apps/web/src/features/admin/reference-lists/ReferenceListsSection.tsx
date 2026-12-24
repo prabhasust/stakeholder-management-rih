@@ -10,6 +10,7 @@ import { SecondaryButton } from "../../../shared/components/SecondaryButton";
 import { RecordsProblem, type ProblemKind } from "../../../shared/records/records-client";
 import { problemMessage } from "../../../shared/records/problem-messages";
 import { useSave } from "../../../shared/records/useSave";
+import { BandPanel } from "../../../shared/theme-components/BandPanel";
 import { Card } from "../../../shared/theme-components/Card";
 import { EmptyNote } from "../../../shared/theme-components/EmptyNote";
 import { FilterPills } from "../../../shared/theme-components/FilterPills";
@@ -105,11 +106,15 @@ export function ReferenceListsSection({ initialList = "role" }: { initialList?: 
   const shape = LIST_SHAPES[list];
 
   return (
-    <div data-testid="reference-lists-section">
-      <div className="admin-picker">
-        <FilterPills label="Reference list" value={list} options={PICKER} onChange={choose} />
-      </div>
-      <Card title={REFERENCE_LIST_LABELS[list]}>
+    <div data-testid="reference-lists-section" className="band-cards page-stack">
+      <BandPanel area="Admin" title="Reference lists" icon="admin">
+        <div className="band-panel-body">
+          <FilterPills label="Reference list" value={list} options={PICKER} onChange={choose} />
+        </div>
+      </BandPanel>
+      <Card title={REFERENCE_LIST_LABELS[list]} icon="list" aside={read.state === "ready" && shape.canAdd
+        ? <PrimaryButton label="Add value" onClick={() => { setStatus(undefined); setRefusal(undefined); setForm({ mode: "add" }); }} />
+        : undefined}>
         {read.state === "loading" && <p>Loading the list</p>}
         {read.state === "failed" && (
           <div role="alert">
@@ -118,7 +123,7 @@ export function ReferenceListsSection({ initialList = "role" }: { initialList?: 
           </div>
         )}
         {read.state === "ready" && (
-          <>
+          <div className="card-stack compact-buttons">
             {status !== undefined && <p role="status" data-testid="reference-status">{status}</p>}
             {refusal !== undefined && !form && (
               <div role="alert" data-testid="reference-problem">
@@ -126,10 +131,8 @@ export function ReferenceListsSection({ initialList = "role" }: { initialList?: 
                 {refusal.reload && <SecondaryButton label="Reload" onClick={reload} />}
               </div>
             )}
-            {shape.canAdd
-              ? <div className="admin-note"><PrimaryButton label="Add value" onClick={() => { setStatus(undefined); setRefusal(undefined); setForm({ mode: "add" }); }} /></div>
-              : <p className="admin-note">{REFERENCE_WORDS.scaleFixed}</p>}
-            {shape.ordered && read.values.length > MAX_ORDERED_VALUES && <p className="admin-note">{REFERENCE_WORDS.orderTooLong}</p>}
+            {!shape.canAdd && <p>{REFERENCE_WORDS.scaleFixed}</p>}
+            {shape.ordered && read.values.length > MAX_ORDERED_VALUES && <p>{REFERENCE_WORDS.orderTooLong}</p>}
             {read.values.length === 0
               ? <EmptyNote icon="list" text="This list has no values yet." />
               : (
@@ -159,7 +162,7 @@ export function ReferenceListsSection({ initialList = "role" }: { initialList?: 
               <ReferenceValueForm mode={form.mode} list={list} existing={form.existing} values={read.values}
                 onClose={() => setForm(undefined)} onSaved={saved} />
             )}
-          </>
+          </div>
         )}
       </Card>
     </div>

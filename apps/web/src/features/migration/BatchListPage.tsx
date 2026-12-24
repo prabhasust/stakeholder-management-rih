@@ -41,9 +41,8 @@ export function BatchListPage() {
 
   return (
     <>
-      {/* CR-F033-04 B: shown only to a user the backend lists `migration-batches` for (the data steward). */}
-      <ListExport listId="migration-batches" />
-      <BatchList view={view} onOpen={(id) => navigate(batchPath(id))} onStart={() => setStarting(true)} onTryAgain={() => { void read(); }}
+      {/* CR-F033-04 B: the export is shown only to a user the backend lists `migration-batches` for (the data steward). */}
+      <BatchList view={view} exportControl={<ListExport listId="migration-batches" />} onOpen={(id) => navigate(batchPath(id))} onStart={() => setStarting(true)} onTryAgain={() => { void read(); }}
         onPrevious={() => setCursors(cursors.slice(0, -1))} onNext={() => { void next(); }} />
       {starting && <StartImportDialog onClose={() => setStarting(false)} onStaged={(batch) => { setStarting(false); navigate(batchPath(batch.id)); }} />}
     </>
