@@ -70,7 +70,7 @@ export function VersionEditor({ position, mode, onSaved, onClose }: {
   return (
     <ModalCard labelledBy={headingId} testId="version-editor" onClose={onClose}>
       <p id={headingId} className="register-panel-title">{mode === "new" ? APPROVAL_WORDS.newVersion : APPROVAL_WORDS.edit}</p>
-      <form noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      <form className="form-stack" noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
         <TextInput {...field("title")} />
         <SelectField {...field("positionType")} choices={TYPE_CHOICES} placeholder="Choose a type" />
         <TextArea {...field("wording")} maxLength={MOST_WORDING} />

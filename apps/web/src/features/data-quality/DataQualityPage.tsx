@@ -8,6 +8,8 @@ import { Tabs } from "../../shared/components/Tabs";
 import { DATA_QUALITY_WORDS } from "../../shared/data-quality/data-quality-words";
 import { problemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem } from "../../shared/records/records-client";
+import { BandPanel } from "../../shared/theme-components/BandPanel";
+import { FilterPills } from "../../shared/theme-components/FilterPills";
 import { Page } from "../../shared/theme-components/Page";
 import { LIST_IDS, type DataQualitySummary, type ListId, type ViewId } from "./data-quality-client";
 import { useDataQualityClient } from "./data-quality-client-hooks";
@@ -18,7 +20,7 @@ import "./data-quality.css";
 const TAB_WORDS: Record<ListId, string> = {
   "reviews-due": "Reviews due", stale: "Stale", unverified: "Unverified", "no-steward": "No steward", "leaver-handover": "Leaver handover",
 };
-const VIEWS: ReadonlyArray<{ id: ViewId; label: string }> = [{ id: "mine", label: "My records" }, { id: "all", label: "All I may open" }];
+const VIEWS: ReadonlyArray<{ value: ViewId; label: string }> = [{ value: "mine", label: "My records" }, { value: "all", label: "All I may open" }];
 const NO_REGISTERED_FEATURES: ReadonlySet<string> = new Set();
 
 export default function DataQualityPage() {
@@ -52,16 +54,14 @@ export default function DataQualityPage() {
   });
   return (
     <Page description="Who looks after each record, what is due for review, and what has gone out of date.">
-      <div data-testid="data-quality-page">
+      <div data-testid="data-quality-page" className="page-stack">
         {summary.settingsState === "unavailable" && <p role="alert">{DATA_QUALITY_WORDS.settingsUnavailable}</p>}
         <MeasuresStrip measures={summary.measures} />
-        <div className="data-quality-views" role="group" aria-label="Which records">
-          {VIEWS.map((choice) => (
-            <button key={choice.id} type="button" className="button-secondary" aria-pressed={view === choice.id} onClick={() => setChosen(choice.id)}>{choice.label}</button>
-          ))}
-        </div>
         <p role="status" data-testid="data-quality-status">{status}</p>
-        <Tabs label="Data quality lists" tabs={tabs} registered={NO_REGISTERED_FEATURES} selectedId={list} onSelect={(id) => setList(id as ListId)} testIdPrefix="dq-tab-" />
+        <BandPanel area="Data quality" title="Records to look after" icon="data-quality"
+          aside={<FilterPills label="Show" value={view} options={VIEWS} onChange={(value) => setChosen(value as ViewId)} />}>
+          <Tabs label="Data quality lists" tabs={tabs} registered={NO_REGISTERED_FEATURES} selectedId={list} onSelect={(id) => setList(id as ListId)} testIdPrefix="dq-tab-" />
+        </BandPanel>
       </div>
     </Page>
   );

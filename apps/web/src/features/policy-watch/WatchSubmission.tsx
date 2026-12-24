@@ -9,6 +9,7 @@ import { StatusPill } from "../../shared/components/StatusPill";
 import type { StatusTone } from "../../shared/components/status-tones";
 import { formatDateTime } from "../../shared/format/date-time";
 import { Card } from "../../shared/theme-components/Card";
+import "../../shared/theme-components/home-look.css";
 import type { PolicyWatchClient, WatchItemView } from "./policy-watch-client";
 import { RECEIPT_NOT_CHECKED_WORDS, SUBMISSION_WORDS, WATCH_WORDS, receiptCheckFailedWords } from "./policy-watch-messages";
 import { WatchReceiptDialog } from "./WatchReceiptDialog";
@@ -33,17 +34,19 @@ export function SubmissionSection({ client, item, onChanged }: { client: PolicyW
   const [recording, setRecording] = useState(false);
   return (
     <Card title={WATCH_WORDS.submissionHeading}>
-      <div data-testid="watch-submission">
+      <div data-testid="watch-submission" className="card-stack">
         {item.receipts.length === 0 ? <p>{WATCH_WORDS.noReceipts}</p> : (
-          <ul>
+          <ul className="line-list">
             {item.receipts.map((receipt, at) => {
               const note = noteOf(receipt);
               return (
                 <li key={receipt.receiptId ?? `${receipt.lodgedAt}-${at}`} data-testid="watch-receipt">
-                  <SubmissionPill status={receipt.status} />{" "}
-                  <span>Lodged {formatDateTime(receipt.lodgedAt)}. Checked {formatDateTime(receipt.lastCheckedAt)}.</span>
-                  {receipt.receiptId !== undefined && <span> Receipt {receipt.receiptId}.</span>}
-                  {note !== undefined && <p data-testid="watch-receipt-note" role="status">{note}</p>}
+                  <SubmissionPill status={receipt.status} />
+                  <p className="line-list-note">
+                    <span>Lodged {formatDateTime(receipt.lodgedAt)}. Checked {formatDateTime(receipt.lastCheckedAt)}.</span>
+                    {receipt.receiptId !== undefined && <span> Receipt {receipt.receiptId}.</span>}
+                  </p>
+                  {note !== undefined && <p className="line-list-note" data-testid="watch-receipt-note" role="status">{note}</p>}
                 </li>
               );
             })}

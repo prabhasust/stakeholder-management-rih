@@ -53,7 +53,9 @@ export default function NotificationsControl({ signIn }: { signIn: BackendDoorOp
           </button>
           {open && (
             <div role="dialog" aria-label={NOTIFICATION_WORDS.panelTitle} className="notifications-panel" data-testid="notifications-panel">
-              <h2 className="notifications-title">{NOTIFICATION_WORDS.panelTitle}</h2>
+              <div className="panel-band">
+                <h2 className="panel-band-title notifications-title">{NOTIFICATION_WORDS.panelTitle}</h2>
+              </div>
               <NotificationList client={client} onChanged={readCount} />
             </div>
           )}

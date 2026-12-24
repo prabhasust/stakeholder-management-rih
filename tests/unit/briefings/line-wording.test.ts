@@ -7,13 +7,10 @@ import { TEMPLATES } from "../../../services/bff/src/briefings/sections/line-tem
 
 describe("ruling 1: the briefing headings use the theme font", () => {
   const css = readFileSync("apps/web/src/features/briefings/briefings.css", "utf8");
-  const ruleOf = (selector: string) => css.split("\n").find((line) => line.startsWith(selector)) ?? "";
 
-  it("neither heading sets a font family of its own", () => {
-    expect(ruleOf(".briefing-title")).not.toBe("");
-    expect(ruleOf(".briefing-subject")).not.toBe("");
-    expect(ruleOf(".briefing-title")).not.toContain("font-family");
-    expect(ruleOf(".briefing-subject")).not.toContain("font-family");
+  it("no briefing style sets a font family of its own", () => {
+    // The page's name comes from the shared header card and the section titles from the theme, so nothing here names a font.
+    expect(css).not.toContain("font-family");
   });
 
   it("the stylesheet names no serif font", () => {

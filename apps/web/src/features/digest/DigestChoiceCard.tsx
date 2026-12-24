@@ -65,11 +65,11 @@ export function DigestChoiceCard({ client }: { client: DigestClient }) {
   // The card is itself a region named by its title.
   return (
     <>
-      <Card title={CHOICE_WORDS.cardTitle}>
+      <Card title={CHOICE_WORDS.cardTitle} icon="briefings">
         {state.status === "loading" && <Skeleton shape="card" rows={2} />}
         {state.status === "failed" && <ErrorState message={CHOICE_WORDS.loadFailed} onTryAgain={() => setAttempt((count) => count + 1)} />}
         {state.status === "ready" && (
-          <>
+          <div className="card-stack">
             <SelectField label={CHOICE_WORDS.channelLabel} value={channel} choices={CHANNELS} onChange={(value) => { key.current = undefined; setChannel(value); setSaved(undefined); }} />
             <SelectField label={CHOICE_WORDS.dayLabel} value={day} choices={DAYS} onChange={(value) => { key.current = undefined; setDay(value); setSaved(undefined); }} />
             <p>{`We tell you at ${state.view.time} Canberra time.`}</p>
@@ -78,7 +78,7 @@ export function DigestChoiceCard({ client }: { client: DigestClient }) {
             {saved !== undefined && <p role="status">{saved}</p>}
             {problem !== undefined && <p role="alert" className="form-error">{problem}</p>}
             <p><InAppLink path="/digest">{CHOICE_WORDS.link}</InAppLink></p>
-          </>
+          </div>
         )}
       </Card>
     </>

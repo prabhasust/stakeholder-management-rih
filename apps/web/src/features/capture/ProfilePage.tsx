@@ -24,7 +24,7 @@ export default function ProfilePage({ signIn }: { signIn: BackendDoorOptions }) 
   const usesCapture = useCaptureSignIn() !== undefined;
   return (
     <Page description="Settings that apply only to you">
-      <div className="capture-profile">
+      <div className="capture-profile band-cards">
         {usesCapture && <CalendarMatchingCard client={client} />}
         {usesCapture && <DigestChoiceCard client={digestClient} />}
         {usesCapture && <CaptureRateCard client={client} />}

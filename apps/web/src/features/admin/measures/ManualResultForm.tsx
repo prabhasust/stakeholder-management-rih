@@ -80,11 +80,11 @@ export function ManualResultForm({ measure, title, onClose, onSaved }: FormProps
   return (
     <ModalCard labelledBy={headingId} testId="manual-result-form" onClose={onClose}>
       <h4 id={headingId}>{`Enter result: ${title}`}</h4>
-      <form noValidate onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-        <fieldset className="admin-fieldset">
+      <form noValidate className="form-stack" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+        <fieldset className="form-choices">
           <legend>Result</legend>
-          <label className="admin-choice"><input type="radio" name={`met-${measure}`} checked={met} onChange={() => setMet(true)} />Met</label>
-          <label className="admin-choice"><input type="radio" name={`met-${measure}`} checked={!met} onChange={() => setMet(false)} />Not met</label>
+          <label className="form-choice"><input type="radio" name={`met-${measure}`} checked={met} onChange={() => setMet(true)} />Met</label>
+          <label className="form-choice"><input type="radio" name={`met-${measure}`} checked={!met} onChange={() => setMet(false)} />Not met</label>
         </fieldset>
         <DateField label="Date of the check" value={checkedOn} onChange={setCheckedOn} error={errors.checkedOn} />
         <TextInput label="Who checked" value={checkedBy} onChange={setCheckedBy} error={errors.checkedBy} />

@@ -113,9 +113,10 @@ function MeasureRow({ measure, onEnter, onChangeTarget }: RowProps) {
   return (
     <div data-testid={`admin-measure-${measure.id}`}>
       <Card title={NAMES[measure.id] ?? measure.id}>
+        <div className="card-stack compact-buttons">
         <StatusLine status={measure.status} />
         <p>{targetWords(measure.target)}</p>
-        {value !== undefined && <p>{value}</p>}
+        {value !== undefined && <p className="admin-value">{value}</p>}
         {period !== undefined && <p>{period}</p>}
         <p>{`Measured in ${measure.whereMeasured}`}</p>
         {reason !== undefined && <p>{reason}</p>}
@@ -126,6 +127,7 @@ function MeasureRow({ measure, onEnter, onChangeTarget }: RowProps) {
           {manual !== undefined && measure.parts === undefined && (
             <button type="button" className={SECONDARY_BUTTON_CLASS} data-testid={`admin-enter-result-${manual.measure}`} onClick={() => onEnter(measure.id)}>Enter result</button>
           )}
+        </div>
         </div>
       </Card>
     </div>
@@ -172,9 +174,9 @@ export function SuccessMeasuresSection() {
   if (read.state === "loading") return <p data-testid="admin-measures-section">{MEASURE_WORDS.loading}</p>;
   const manual = entering === undefined ? undefined : MANUAL_OF[entering];
   return (
-    <div data-testid="admin-measures-section">
+    <div data-testid="admin-measures-section" className="band-cards record-card-grid">
       {read.measures.map((measure) => (
-        <div key={measure.id}>
+        <div key={measure.id} className="page-stack">
           <MeasureRow measure={measure} onEnter={setEntering} onChangeTarget={(chosen) => { void changeTarget(chosen); }} />
           {target !== undefined && target.key === measure.target.settingKey && (
             <SettingCard setting={target} startEditing onReload={readAgain}

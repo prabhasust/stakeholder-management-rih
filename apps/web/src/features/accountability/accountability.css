@@ -1,12 +1,6 @@
 /* The accountability view's own look (owner, 15 Dec 2026): the look of Home, the capture inbox and the commitments list.
    Tokens only. The panel band itself is the shared `.band-card` and `.panel-band` (theme-components.css). */
 
-/* The body sits on the same darker grey as Home, so the white panels stand out; the menu and header keep theirs. */
-.shell-page-area:has(.accountability-page),
-.shell:has(.accountability-page) > .shell-footer {
-  background: var(--color-surface-alt);
-}
-
 .accountability-page .theme-page {
   gap: var(--space-2);
 }
@@ -189,10 +183,11 @@
   table-layout: fixed;
 }
 
-.accountability-col-item { width: 50%; }
-.accountability-col-owner { width: 18%; }
-.accountability-col-due { width: 20%; }
-.accountability-col-status { width: 12%; }
+/* The status column is wide enough for the status and the longest sensitivity word side by side. */
+.accountability-col-item { width: 39%; }
+.accountability-col-owner { width: 16%; }
+.accountability-col-due { width: 18%; }
+.accountability-col-status { width: 27%; }
 
 .accountability-table thead th {
   padding: var(--space-sm) var(--space-1);

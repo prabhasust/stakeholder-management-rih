@@ -1,7 +1,7 @@
 // F-033 T055 (FR-011, NFR-005; UI-03): one batch. The summary, the progress of the step that is running in words (held in
 // memory only), the steps the batch's status allows (Check, Load, Sign off), the refusal words, and the tabs Exceptions, All
 // rows, Conflict report and Reconciliation. Nothing about the batch, its file or its rows is kept in browser storage.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { ErrorState } from "../../shared/components/ErrorState";
 import { LoadingState } from "../../shared/components/LoadingState";
 import { PrimaryButton } from "../../shared/components/PrimaryButton";
@@ -10,6 +10,9 @@ import { Tabs, type TabSpec } from "../../shared/components/Tabs";
 import { formatDate } from "../../shared/format/date-time";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { problemMessage } from "../../shared/records/problem-messages";
+import { BandPanel } from "../../shared/theme-components/BandPanel";
+import { Card } from "../../shared/theme-components/Card";
+import { HeaderCard } from "../../shared/theme-components/HeaderCard";
 import { ExceptionActions } from "./ExceptionActions";
 import { BatchRowsTable, ConflictTable, ReconciliationTable } from "./BatchTabs";
 import type { MigrationBatch, MigrationRow, RowAction } from "./migration-client";
@@ -51,25 +54,38 @@ const STEP_BUTTONS = { check: "Check", load: "Load", "sign-off": "Sign off" } as
 export function BatchView({ batch, progress, refusal, onCheck, onLoad, onSignOff, children }: BatchViewProps) {
   const step = nextStep(batch);
   const run = { check: onCheck, load: onLoad, "sign-off": onSignOff };
+  const headingId = useId();
+  const signedOff = batch.status === "signed-off" && batch.signedOffBy !== undefined && batch.signedOffAt !== undefined
+    ? `Signed off by ${batch.signedOffBy.displayName} on ${formatDate(batch.signedOffAt)}` : undefined;
   return (
-    <section aria-labelledby="batch-heading" data-testid="batch-page">
-      <h2 id="batch-heading">{batch.sourceName}</h2>
-      <p>
-        {SOURCE_WORDS[batch.source]} · <StatusChip tone={STATUS_TONES[batch.status]} word={STATUS_WORDS[batch.status]} /> · {batch.rowCount} rows
-      </p>
-      <p>{countsWords(batch.counts)}</p>
-      {batch.discardedColumns.length > 0 && <p>Columns left out of this import: {batch.discardedColumns.join(", ")}</p>}
-      {batch.status === "signed-off" && batch.signedOffBy !== undefined && batch.signedOffAt !== undefined && (
-        <p>Signed off by {batch.signedOffBy.displayName} on {formatDate(batch.signedOffAt)}</p>
-      )}
-      {progress !== undefined && (
-        <div>
-          <progress aria-label={`${STEP_WORDS[progress.step]} rows`} value={progress.done} max={progress.done + progress.remaining} aria-valuenow={progress.done} />
-          <p role="status">{STEP_WORDS[progress.step]} {progress.done} of {progress.done + progress.remaining}</p>
-        </div>
-      )}
+    <section aria-labelledby={headingId} data-testid="batch-page" className="band-cards page-stack">
+      <HeaderCard
+        name={batch.sourceName} typeWord="Import" icon="migration" headingId={headingId}
+        facts={[
+          { label: "Source", content: SOURCE_WORDS[batch.source] },
+          { label: "Status", content: <StatusChip tone={STATUS_TONES[batch.status]} word={STATUS_WORDS[batch.status]} /> },
+          { label: "Rows", content: batch.rowCount },
+          { label: "Rows by outcome", content: countsWords(batch.counts) },
+        ]}
+        actions={step !== undefined && progress === undefined ? <PrimaryButton label={STEP_BUTTONS[step]} onClick={run[step]} /> : undefined}
+      />
       {refusal !== undefined && <p role="alert">{migrationRefusalWords(refusal)}</p>}
-      {step !== undefined && progress === undefined && <PrimaryButton label={STEP_BUTTONS[step]} onClick={run[step]} />}
+      {progress !== undefined && (
+        <Card title="Progress">
+          <div className="card-stack">
+            <progress aria-label={`${STEP_WORDS[progress.step]} rows`} value={progress.done} max={progress.done + progress.remaining} aria-valuenow={progress.done} />
+            <p role="status">{STEP_WORDS[progress.step]} {progress.done} of {progress.done + progress.remaining}</p>
+          </div>
+        </Card>
+      )}
+      {(signedOff !== undefined || batch.discardedColumns.length > 0) && (
+        <Card title="About this import">
+          <ul className="line-list">
+            {signedOff !== undefined && <li>{signedOff}</li>}
+            {batch.discardedColumns.length > 0 && <li>Columns left out of this import: {batch.discardedColumns.join(", ")}</li>}
+          </ul>
+        </Card>
+      )}
       {children}
     </section>
   );
@@ -145,14 +161,16 @@ export function BatchPage({ batchId }: { batchId: string }) {
   if (failed !== undefined) return <ErrorState message={failed} onTryAgain={() => { void load(); }} />;
   if (batch === undefined) return <LoadingState />;
   const tabs: TabSpec[] = [
-    { id: "exceptions", label: "Exceptions", panel: exceptions.state === "ready" ? <ExceptionActions rows={exceptions.rows} onAct={act} search={searchHubRecords} /> : <LoadingState /> },
+    { id: "exceptions", label: "Exceptions", panel: exceptions.state === "ready" ? <ExceptionActions rows={exceptions.rows} onAct={act} search={searchHubRecords} /> : <div className="panel-note"><LoadingState /></div> },
     { id: "all-rows", label: "All rows", panel: <BatchRowsTable client={client} batchId={batchId} /> },
     { id: "conflicts", label: "Conflict report", panel: <ConflictTable client={client} batchId={batchId} /> },
     { id: "reconciliation", label: "Reconciliation", panel: <ReconciliationTable client={client} batchId={batchId} /> },
   ];
   return (
     <BatchView batch={batch} progress={progress} refusal={refusal} onCheck={() => { void runSteps("check"); }} onLoad={() => { void runSteps("load"); }} onSignOff={() => { void signOff(); }}>
-      <Tabs label="Batch" tabs={tabs} registered={new Set()} />
+      <BandPanel area="Migration review" title="Rows of this import" icon="list">
+        <Tabs label="Batch" tabs={tabs} registered={new Set()} />
+      </BandPanel>
     </BatchView>
   );
 }

@@ -11,12 +11,17 @@ import { navigate } from "../../shared/shell/routing";
 import { problemMessage } from "../../shared/records/problem-messages";
 import { RecordsProblem } from "../../shared/records/records-client";
 import { ListPager, showingWords } from "../../shared/records/ListPager";
+import { BandPanel } from "../../shared/theme-components/BandPanel";
+import { EmptyNote } from "../../shared/theme-components/EmptyNote";
+import { Page } from "../../shared/theme-components/Page";
+import { NameCell, RecordTable } from "../../shared/theme-components/RecordTable";
 import type { KnowledgeClient, KnowledgeSession } from "./knowledge-client";
 import { KNOWLEDGE_WORDS, STEP_WORDS } from "./knowledge-messages";
 import { useKnowledgeClient } from "./knowledge-session";
 import { PlanSessionDialog, type SearchParticipants } from "./PlanSessionDialog";
 
 const PAGE_SIZE = 25;
+const HEADINGS = ["Title", "Participant", "Facilitator", "Date", "Status"];
 export const sessionPath = (sessionId: string) => `/knowledge-sessions/${sessionId}`;
 
 type View =
@@ -59,37 +64,34 @@ export function SessionList({ client, canPlan, onOpen, searchParticipants }: Ses
   useEffect(() => { void read(); }, [read]);
 
   return (
-    <section aria-labelledby="session-list-heading" data-testid="session-list">
-      <h2 id="session-list-heading">{KNOWLEDGE_WORDS.title}</h2>
-      {canPlan && <PrimaryButton label={KNOWLEDGE_WORDS.plan} onClick={() => setPlanning(true)} />}
-      {view.state === "loading" && <LoadingState />}
-      {view.state === "error" && <ErrorState message={view.message} onTryAgain={() => { void read(); }} />}
-      {view.state === "ready" && view.sessions.length === 0 && <p>{KNOWLEDGE_WORDS.none}</p>}
-      {view.state === "ready" && view.sessions.length > 0 && (
-        <>
-          <table>
-            <caption className="visually-hidden">Knowledge sessions, newest first</caption>
-            <thead>
-              <tr><th scope="col">Title</th><th scope="col">Participant</th><th scope="col">Facilitator</th><th scope="col">Date</th><th scope="col">Status</th></tr>
-            </thead>
-            <tbody>
+    <section aria-label={KNOWLEDGE_WORDS.title} data-testid="session-list">
+      <Page description="Talks that pass on what a colleague knows, and the records that came from them."
+        actions={canPlan ? <PrimaryButton label={KNOWLEDGE_WORDS.plan} onClick={() => setPlanning(true)} /> : undefined}>
+        <BandPanel area={KNOWLEDGE_WORDS.title} title="Planned and held" icon="knowledge">
+          {view.state === "loading" && <div className="panel-note"><LoadingState /></div>}
+          {view.state === "error" && <div className="panel-note"><ErrorState message={view.message} onTryAgain={() => { void read(); }} /></div>}
+          {view.state === "ready" && view.sessions.length === 0 && <div className="panel-note"><EmptyNote icon="knowledge" text={KNOWLEDGE_WORDS.none} /></div>}
+          {view.state === "ready" && view.sessions.length > 0 && (
+            <RecordTable label="Knowledge sessions, newest first" headings={HEADINGS}>
               {view.sessions.map((session) => (
                 <tr key={session.id} data-testid="session-row">
-                  <th scope="row"><button type="button" className="button-secondary" onClick={() => onOpen(session.id)}>{session.title}</button></th>
-                  <td>{session.participant.displayName}</td>
-                  <td>{session.facilitator.displayName}</td>
-                  <td>{formatDate(`${session.date}T00:00:00+11:00`)}</td>
+                  <NameCell icon="knowledge"><button type="button" className="record-name-button" onClick={() => onOpen(session.id)}>{session.title}</button></NameCell>
+                  <td data-label="Participant">{session.participant.displayName}</td>
+                  <td data-label="Facilitator">{session.facilitator.displayName}</td>
+                  <td data-label="Date">{formatDate(`${session.date}T00:00:00+11:00`)}</td>
                   <td><StatusChip tone={session.status === "closed" || session.status === "confirmed" ? "good" : "steady"} word={STEP_WORDS[session.status]} /></td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+            </RecordTable>
+          )}
+        </BandPanel>
+        {view.state === "ready" && view.sessions.length > 0 && (
           <ListPager
             words={showingWords(page, PAGE_SIZE, view.sessions.length)} hasPrevious={page > 1} hasNext={view.hasNext}
             onPrevious={() => setCursors(cursors.slice(0, -1))} onNext={() => { if (following !== undefined) setCursors([...cursors, following]); }}
           />
-        </>
-      )}
+        )}
+      </Page>
       {planning && (
         <PlanSessionDialog client={client} searchParticipants={searchParticipants ?? noParticipants} onClose={() => setPlanning(false)} onPlanned={(id) => { setPlanning(false); onOpen(id); }} />
       )}

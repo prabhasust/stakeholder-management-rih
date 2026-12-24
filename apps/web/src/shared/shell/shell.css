@@ -315,6 +315,13 @@
 }
 
 /* ----- page ----- */
+/* Every page sits on Home's darker grey, so its white panels stand out; the menu and the header keep theirs (owner,
+   15 Dec 2026 for the first screens, 23 Dec 2026 for every screen). */
+.shell-page-area,
+.shell-footer {
+  background: var(--color-surface-alt);
+}
+
 .shell-page-area {
   grid-area: main;
   position: relative;

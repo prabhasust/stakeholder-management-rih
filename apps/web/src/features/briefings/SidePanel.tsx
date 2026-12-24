@@ -2,6 +2,7 @@
 // Evidence review counts the "From records" statements and the AI statements to confirm; each count is a button that moves focus to the
 // first such line. The place for the message-guard comparison (FS-R2-21, Release 2) is an empty region kept for it (FR-013); no guard is
 // built. Source preview shows each source of the selected line, with Open source only where the record has a page.
+import { Card } from "../../shared/theme-components/Card";
 import { CitationLink } from "../../shared/theme-components/CitationLink";
 import type { BriefingCitation, BriefingPack } from "./api/briefing-client";
 
@@ -19,20 +20,20 @@ export function SidePanel({ pack, selected }: { pack: BriefingPack; selected: Br
   const records = pack.counts.fromRecords;
   const ai = pack.counts.aiToConfirm;
   return (
-    <aside aria-label="Evidence" className="briefing-side" data-testid="briefing-side-panel">
-      <section aria-labelledby="evidence-review-title" className="briefing-evidence">
-        <h2 id="evidence-review-title">Evidence review</h2>
-        <p><button type="button" className="briefing-count" onClick={() => focusFirstLine("from-records")} disabled={records === 0}>{records} statements from records</button></p>
-        <p><button type="button" className="briefing-count" onClick={() => focusFirstLine("ai")} disabled={ai === 0}>{ai} AI statements to confirm</button></p>
+    <aside aria-label="Evidence" className="page-stack" data-testid="briefing-side-panel">
+      <Card title="Evidence review">
+        <ul className="line-list">
+          <li><button type="button" className="briefing-count" onClick={() => focusFirstLine("from-records")} disabled={records === 0}>{records} statements from records</button></li>
+          <li><button type="button" className="briefing-count" onClick={() => focusFirstLine("ai")} disabled={ai === 0}>{ai} AI statements to confirm</button></li>
+        </ul>
         {/* Kept empty for the message-guard comparison of Release 2 (FS-R2-21); nothing is built here. */}
         <div className="briefing-guard-place" aria-hidden="true" />
-      </section>
-      <section aria-labelledby="source-preview-title" className="briefing-source-preview">
-        <h2 id="source-preview-title">Source preview</h2>
+      </Card>
+      <Card title="Source preview">
         {selected === undefined
           ? <p className="briefing-muted">Choose a number in the briefing to see its source.</p>
           : <CitationLink citation={selected} showSource />}
-      </section>
+      </Card>
     </aside>
   );
 }

@@ -34,10 +34,10 @@ function ChannelEditor({ setting, draft, onChange, error, disabled }: EditorProp
   const refused = setting.limits.refused ?? [];
   const offered = (setting.limits.allowed ?? []).filter((code) => !refused.some((channel) => channel === code));
   return (
-    <fieldset className="admin-fieldset" disabled={disabled}>
+    <fieldset className="form-choices" disabled={disabled}>
       <legend>New channel</legend>
       {offered.map((code) => (
-        <label key={code} className="admin-choice">
+        <label key={code} className="form-choice">
           <input type="radio" name={`channel-${setting.key}`} value={code} checked={draft.code === code} onChange={() => onChange({ type: "channel", code })} />
           {CHANNEL_WORDS[code] ?? code}
         </label>
@@ -66,10 +66,10 @@ function ListEditor({ setting, draft, onChange, error }: EditorProps & { draft: 
   const noun = itemKind === "days" ? "Day" : "Question";
   const change = (index: number, text: string) => onChange({ type: "list", items: draft.items.map((item, at) => (at === index ? text : item)) });
   return (
-    <div>
+    <div className="form-stack">
       {draft.items.map((item, index) => (
         // The list is edited in place and items have no identity of their own, so the position is the key.
-        <div key={index} className="admin-list-item">
+        <div key={index} className="form-stack">
           <FormField label={`${noun} ${index + 1}`}
             control={(control) => (itemKind === "days"
               ? <input {...control} className="form-control" type="number" step={1} min={itemMin} max={itemMax} value={item} onChange={(event) => change(index, event.target.value)} />
@@ -91,7 +91,7 @@ export function SettingEditor(props: EditorProps) {
   const { setting, draft, onChange, error } = props;
   if (draft.type === "on-off") {
     return (
-      <label className="admin-choice">
+      <label className="form-choice">
         <input type="checkbox" role="switch" checked={draft.on} onChange={(event) => onChange({ type: "on-off", on: event.target.checked })} />
         On
       </label>

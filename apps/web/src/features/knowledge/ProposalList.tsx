@@ -4,6 +4,8 @@
 import { useId, useState } from "react";
 import { SecondaryButton } from "../../shared/components/SecondaryButton";
 import { StatusChip } from "../../shared/components/StatusChip";
+import { Fact, FactList } from "../../shared/theme-components/FactList";
+import { FormField } from "../../shared/theme-components/form-fields";
 import type { ProposalDecision, SessionProposal } from "./knowledge-client";
 import { failureWords, KIND_WORDS, KNOWLEDGE_WORDS } from "./knowledge-messages";
 
@@ -28,29 +30,25 @@ interface ProposalListProps {
 
 function Values({ proposal }: { proposal: SessionProposal }) {
   return (
-    <dl>
-      {Object.entries(proposal.proposedValues).map(([name, value]) => (
-        <div key={name}><dt>{labelOf(name)}</dt><dd>{textOf(value)}</dd></div>
-      ))}
+    <FactList>
+      {Object.entries(proposal.proposedValues).map(([name, value]) => <Fact key={name} label={labelOf(name)}>{textOf(value)}</Fact>)}
       {proposal.maskedFields.map((name) => (
-        <div key={name}><dt>{name === "proposedValues" ? "Suggested details" : labelOf(name)}</dt><dd>{KNOWLEDGE_WORDS.hidden}</dd></div>
+        <Fact key={name} label={name === "proposedValues" ? "Suggested details" : labelOf(name)}>{KNOWLEDGE_WORDS.hidden}</Fact>
       ))}
-    </dl>
+    </FactList>
   );
 }
 
 function EditForm({ proposal, onSave, onCancel }: { proposal: SessionProposal; onSave: (values: Record<string, string>) => void; onCancel: () => void }) {
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(proposal.proposedValues).map(([name, value]) => [name, textOf(value)])));
-  const prefix = useId();
   return (
-    <div>
+    <div className="form-stack">
       {Object.keys(values).map((name) => (
-        <div key={name}>
-          <label htmlFor={`${prefix}-${name}`}>{labelOf(name)}</label>
-          <input id={`${prefix}-${name}`} value={values[name]} maxLength={4000} onChange={(event) => setValues({ ...values, [name]: event.target.value })} />
-        </div>
+        <FormField key={name} label={labelOf(name)} control={(control) => (
+          <input {...control} className="form-control" value={values[name]} maxLength={4000} onChange={(event) => setValues({ ...values, [name]: event.target.value })} />
+        )} />
       ))}
-      <div className="register-buttons">
+      <div className="record-cell-group">
         <button type="button" className="button-primary" onClick={() => onSave(values)}>Save and accept</button>
         <SecondaryButton label="Cancel" onClick={onCancel} />
       </div>
@@ -78,14 +76,16 @@ function ProposalCard({ proposal, canDecide, onDecide }: { proposal: SessionProp
 
   const open = proposal.status === "open";
   return (
-    <li data-testid="proposal">
-      <StatusChip tone="steady" word={KNOWLEDGE_WORDS.aiSuggested} />
-      {!open && <StatusChip tone={proposal.status === "rejected" ? "cooling" : "good"} word={STATUS_WORDS[proposal.status]} />}
+    <li data-testid="proposal" className="card-stack">
+      <span className="record-cell-group">
+        <StatusChip tone="steady" word={KNOWLEDGE_WORDS.aiSuggested} />
+        {!open && <StatusChip tone={proposal.status === "rejected" ? "cooling" : "good"} word={STATUS_WORDS[proposal.status]} />}
+      </span>
       {editing ? <EditForm proposal={proposal} onCancel={() => setEditing(false)} onSave={(values) => { void decide({ decision: "edit", editedValues: values }); }} /> : <Values proposal={proposal} />}
-      <blockquote>{proposal.sourcePassage}</blockquote>
+      <blockquote className="knowledge-passage">{proposal.sourcePassage}</blockquote>
       {proposal.linkToName !== undefined && <p>Already in the hub: {proposal.linkToName}</p>}
       {canDecide && open && !editing && (
-        <div className="register-buttons">
+        <div className="record-cell-group">
           <button type="button" className="button-primary" disabled={busy} onClick={() => { void decide({ decision: "accept" }); }}>{KNOWLEDGE_WORDS.accept}</button>
           <SecondaryButton label={KNOWLEDGE_WORDS.edit} disabled={busy} onClick={() => setEditing(true)} />
           <SecondaryButton label={KNOWLEDGE_WORDS.reject} disabled={busy} onClick={() => { void decide({ decision: "reject" }); }} />
@@ -100,11 +100,11 @@ export function ProposalList({ proposals, canDecide, onDecide }: ProposalListPro
   const headingPrefix = useId();
   if (proposals.length === 0) return <p>{KNOWLEDGE_WORDS.noProposals}</p>;
   return (
-    <div data-testid="proposal-list">
+    <div data-testid="proposal-list" className="line-blocks">
       {KINDS.filter((kind) => proposals.some((proposal) => proposal.proposalKind === kind)).map((kind) => (
         <div key={kind} role="group" aria-labelledby={`${headingPrefix}-${kind}`}>
           <h3 id={`${headingPrefix}-${kind}`}>{KIND_WORDS[kind]}</h3>
-          <ul>
+          <ul className="plain-list line-blocks knowledge-proposals">
             {proposals.filter((proposal) => proposal.proposalKind === kind).map((proposal) => (
               <ProposalCard key={proposal.id} proposal={proposal} canDecide={canDecide} onDecide={onDecide} />
             ))}

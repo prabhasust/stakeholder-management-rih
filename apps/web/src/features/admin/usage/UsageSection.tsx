@@ -68,9 +68,10 @@ export function UsageSection() {
   const start = report.week.start;
   const { aiSuggestions: ai } = report;
   return (
-    <div data-testid="admin-usage-section">
+    <div data-testid="admin-usage-section" className="band-cards">
       <Card>
-      <h3 data-testid="admin-usage-week">{headingOf(start)}</h3>
+      <div className="card-stack compact-buttons">
+      <h3 data-testid="admin-usage-week" className="section-title">{headingOf(start)}</h3>
       <div className="admin-buttons">
         <SecondaryButton label="Previous week" disabled={start <= report.earliestWeek} onClick={() => setWeek(weeksFrom(start, -1))} />
         <SecondaryButton label="Next week" disabled={start >= report.currentWeek} onClick={() => setWeek(weeksFrom(start, 1))} />
@@ -88,6 +89,7 @@ export function UsageSection() {
       ]} />
       <p data-testid="admin-usage-tile-acceptedIncludingEdited">{`${ai.acceptedIncludingEdited} accepted (including edited)`}</p>
       {!report.hasActivity && <EmptyNote icon="chart" text={USAGE_WORDS.noActivity} />}
+      </div>
       </Card>
     </div>
   );
