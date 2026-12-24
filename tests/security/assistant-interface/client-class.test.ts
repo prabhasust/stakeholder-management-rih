@@ -273,7 +273,37 @@ describe("T-AUTH-06 [FR-010] the approved list is reviewed configuration, read f
   });
 });
 
-describe("T-AUTH-08 [FR-023] the two health routes are not covered: no token, no client check, no data", () => {
+describe("T-AUTH-06 [FR-010, FR-023] a hub on a profile older than 1.5.0 has no approved list, so the interface answers nobody", () => {
+  let olderHub: AccessBackend;
+  // 1.4.0 is the newest version with no approved list. The Power App list is given, as the started system gives it.
+  beforeAll(async () => {
+    olderHub = await startAccessBackend({
+      changeProfile: (profile: Json) => { profile.schemaVersion = "1.4.0"; },
+      serverOptions: { assistant: assistant.services, powerAppClientIds: [POWER_APP_CLIENT] },
+    });
+  }, 120_000);
+  afterAll(async () => { await olderHub?.close(); });
+
+  it.each([
+    ["web client", tokenOf(WEB_CLIENT)],
+    ["Power App client", tokenOf(POWER_APP_CLIENT)],
+    ["assistant client", tokenOf(APPROVED_ASSISTANT)],
+    ["token with no client", tokenOf()],
+  ])("%s: 403 on both routes, with the reason assistant_not_approved", async (_name, token) => {
+    expect(olderHub.backend.profile.schemaVersion).toBe("1.4.0");
+    for (const route of INTERFACE_ROUTES) {
+      const requestId = randomUUID();
+      const reply = await olderHub.backend.request(route.path, { method: route.method, headers: { authorization: `Bearer ${token}`, "x-request-id": requestId } });
+      expect(reply.status, `${route.method} ${route.path}`).toBe(403);
+      expect(reply.json().type).toBe("urn:srih:problem:not_allowed");
+      const reasons = olderHub.backend.log.entries.filter((entry) => entry.requestId === requestId).map((entry) => entry.reason);
+      expect(reasons).toEqual(["assistant_not_approved"]);
+    }
+    expect(assistant.calls).toEqual([]);
+  });
+});
+
+describe("T-AUTH-08[FR-023] the two health routes are not covered: no token, no client check, no data", () => {
   const LIVE_BODY = { status: "ok" };
   const READY_BODY = { status: "ok", dependencies: [{ name: "environment_profile", status: "ok" }, { name: "issuer_keys", status: "ok" }] };
   const BEARERS: Array<[string, string | undefined]> = [["no bearer", undefined], ["a malformed bearer", "not-a-token"], ["an assistant-client bearer", tokenOf(APPROVED_ASSISTANT)]];
