@@ -303,7 +303,32 @@ describe("T-AUTH-06 [FR-010, FR-023] a hub on a profile older than 1.5.0 has no 
   });
 });
 
-describe("T-AUTH-08[FR-023] the two health routes are not covered: no token, no client check, no data", () => {
+describe("T-CALLER-01 [F-039 FR-005, ADR-F039-03] the elevation routes are not app actions, so only the web app's token may use them", () => {
+  const elevationRoutes = coveredRoutes().filter((route) => route.path.startsWith("/bff/"));
+
+  it("a Power App token gets 401 on every elevation route, as an assistant's does, with one refusal entry", async () => {
+    expect(elevationRoutes.length, "the contracts name no elevation route").toBeGreaterThan(0);
+    const wrong: string[] = [];
+    for (const route of elevationRoutes) {
+      const requestId = randomUUID();
+      const reply = await send(route, tokenOf(POWER_APP_CLIENT), { requestId });
+      const reasons = entriesOf(requestId).map((entry) => entry.reason);
+      if (reply.status !== 401 || reasons.join() !== "caller_not_allowed_on_route") wrong.push(`${route.method} ${route.path}: ${reply.status} ${JSON.stringify(reasons)}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("the web app's token still reaches every elevation route's own checks", async () => {
+    for (const route of elevationRoutes) {
+      const requestId = randomUUID();
+      const reply = await send(route, tokenOf(WEB_CLIENT), { requestId });
+      expect(reply.status, `${route.method} ${route.path}`).not.toBe(401);
+      expect(entriesOf(requestId), `${route.method} ${route.path}`).toEqual([]);
+    }
+  });
+});
+
+describe("T-AUTH-08 [FR-023] the two health routes are not covered: no token, no client check, no data", () => {
   const LIVE_BODY = { status: "ok" };
   const READY_BODY = { status: "ok", dependencies: [{ name: "environment_profile", status: "ok" }, { name: "issuer_keys", status: "ok" }] };
   const BEARERS: Array<[string, string | undefined]> = [["no bearer", undefined], ["a malformed bearer", "not-a-token"], ["an assistant-client bearer", tokenOf(APPROVED_ASSISTANT)]];

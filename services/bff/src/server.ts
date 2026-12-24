@@ -630,9 +630,12 @@ export function createBackendServer(options: BackendOptions): Server {
       const { outcome } = await decideAuthOutcomeWithCaller(`Bearer ${bearerToken}`, verifier, profile, options.membership);
       if (outcome.kind !== "allowed") return undefined;
       // F-029: an assistant client, or a token that names no client, gets no caller, so the route answers as for an unknown one.
-      const refusal = clientClassStep(outcome.claims.azp, false)?.refusal;
-      if (refusal) {
-        authLog.write({ eventType: "request.refused", outcome: "refused", reason: refusal.reason, requestId: elevationRequestId.getStore() ?? "unknown", mode: profile.mode });
+      // F-039 (ADR-F039-03): so does a Power App. These routes are not app actions, so only the web app's token may use them.
+      const isWebApp = options.powerAppClientIds === undefined
+        || callerApplicationOf(outcome.claims.azp, { webClientId: profile.identity.webClientId, powerAppClientIds: options.powerAppClientIds }) === "web-app";
+      const refusalReason = clientClassStep(outcome.claims.azp, false)?.refusal?.reason ?? (isWebApp ? undefined : "caller_not_allowed_on_route");
+      if (refusalReason) {
+        authLog.write({ eventType: "request.refused", outcome: "refused", reason: refusalReason, requestId: elevationRequestId.getStore() ?? "unknown", mode: profile.mode });
         return undefined;
       }
       return { directoryId: outcome.claims.oid, roles: outcome.roles };
