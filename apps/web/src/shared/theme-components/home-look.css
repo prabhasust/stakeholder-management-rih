@@ -203,6 +203,12 @@
   font-weight: var(--font-weight-medium);
 }
 
+/* A button inside a panel that asks for the compact size itself, such as the one filled button of a form in a band panel. */
+button.button-compact {
+  min-height: var(--size-select-natural);
+  font-size: var(--component-type-meta-size);
+}
+
 /* A name that opens its record through a button reads as the link names do. */
 .record-name-button {
   min-height: var(--size-target-min);
@@ -423,6 +429,7 @@
   }
 
   .filter-bar > .filter-check,
+  button.button-compact,
   :is(.record-table, .line-list) .button-secondary {
     min-height: var(--size-touch);
   }

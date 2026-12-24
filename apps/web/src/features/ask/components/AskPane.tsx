@@ -52,7 +52,7 @@ export function AskPane() {
       <SuggestedQuestions questions={pane.suggestions} onChoose={(question) => { void pane.ask(question); }} />
       <AskForm working={pane.working} inputMessage={pane.inputMessage} onAsk={pane.ask} onEdit={pane.clearInputMessage} />
       <p role="status" aria-live="polite" className="ask-visually-hidden" data-testid="ask-status">{statusText(pane.working, last)}</p>
-      {pane.working && <p className="ask-working" data-testid="ask-working">Working on your question…</p>}
+      {pane.working && <p className="theme-card ask-working" data-testid="ask-working">Working on your question…</p>}
       <ol className="ask-exchanges" aria-label="Questions and replies">
         {pane.exchanges.map((exchange) => (
           <li key={exchange.id} className="theme-card" data-testid="ask-exchange">

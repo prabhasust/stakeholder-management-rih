@@ -101,6 +101,18 @@ test("T-PANE-01 the pane opens on three pages with the page's own heading still 
   }
 });
 
+for (const width of [1440, 1024, 390]) {
+  test(`the Ask pane sits on the same grey as the page at ${width} px (design-system.md 12.7)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signInAsAsker(page);
+    const ground = (selector: string) => page.locator(selector).evaluate((node) => getComputedStyle(node).backgroundColor);
+    const pageGround = await ground(".shell-page-area");
+    await page.getByTestId(width < 768 ? "bottom-bar-ask" : "header-ask").click();
+    await expect(page.getByTestId("ask-pane")).toBeVisible();
+    expect(await ground(".ask-pane")).toBe(pageGround);
+  });
+}
+
 test("T-PANE-01 under 768 px Ask is in the bottom bar", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 800 });
   await signInAsAsker(page);
