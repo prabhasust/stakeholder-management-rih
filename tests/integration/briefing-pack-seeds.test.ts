@@ -23,7 +23,8 @@ const BASE_COMMIT = "33bc90b5";
 // 2.34.0 on the base, so F-030 is now 2.35.0. BASE_COMMIT stays the 18 Dec base: the rows it holds must still be unchanged.
 // F-030 then merged into the base at 2.35.0, and F-032 renumbered to 2.36.0 at its merge-step (22 Dec 2026), so the base is 2.35.0.
 // F-032 then merged into the base at 2.36.0, and F-045 renumbered to 2.37.0 at its merge-step (22 Dec 2026), so the base is 2.36.0.
-const BASE_VERSION = "2.36.0";
+// F-045 then merged into the base at 2.37.0, and F-029 renumbered to 2.38.0 at its merge-step (22 Dec 2026), so the base is 2.37.0.
+const BASE_VERSION = "2.37.0";
 const USERS = ["fiona-network-engager", "satoshi-executive", "asha-retail-engager", "thuy-hub-admin", "yumi-se-lead"];
 const CAUSES = ["executive", "ai-off", "mode-off", "assistant-down", "log-rule"];
 const plan = briefingPlan();
@@ -118,7 +119,7 @@ describe("T-PACK-02 the answer key has an entry for every subject, user and filt
 
 describe("T-PACK-03 the version, the seeds and the assistant seed (FR-028, FR-029)", () => {
   it("syn_seed_04 the pack takes the next minor after the base version, and the helper agrees", () => {
-    expect(BASE_VERSION).toBe("2.36.0");
+    expect(BASE_VERSION).toBe("2.37.0");
     expect(packVersion()).toBe(nextMinorVersion(BASE_VERSION));
     expect(PACK_VERSION).toBe(packVersion());
     expect(BASE_PACK_VERSION).toBe(BASE_VERSION);

@@ -110,6 +110,26 @@ describe("T-AUTH-01 the user and client refusals, as the in-process hub shows th
     expect(hub.assistantCalls()).toHaveLength(0);
   });
 
+  it("gives 403 to an assistant that is not on the approved list, on both routes, before its body is read (FR-010, IFC-06)", async () => {
+    const unlisted = hub.tokenFor("executiveBothScopes", { azp: CLIENTS.copilotStandIn });
+    const cases: Array<[string, string, string, object | undefined]> = [
+      ["the list of operations", "GET", OPERATIONS_PATH, undefined],
+      ["a question with no body", "POST", QUESTIONS_PATH, undefined],
+      ["a body that is not a question", "POST", QUESTIONS_PATH, { planted: "not a question" }],
+    ];
+    for (const [name, method, path, body] of cases) {
+      const rowsBefore = hub.accessLogRows().length;
+      const reply = await hub.call(method, path, { token: unlisted, body });
+      expect(reply.status, name).toBe(403);
+      expect(reply.json().type, name).toBe("urn:srih:problem:not_allowed");
+      expect(interfaceContractProblems("Problem", reply.json()), name).toEqual([]);
+      expect(hub.accessLogRows().length - rowsBefore, `${name}: one refusal entry`).toBe(1);
+    }
+    // The approved assistant still gets the list, so the refusals above are the approved list's doing.
+    expect((await hub.call("GET", OPERATIONS_PATH, { token: hub.tokenFor("executiveBothScopes") })).status).toBe(200);
+    expect(hub.assistantCalls()).toHaveLength(0);
+  });
+
   // A token with no `oid` is refused by the REAL token check (F-004, tests/unit/token-claims and the identity tests). The fake
   // verifier of this world hands over whatever claims it is given, so the case cannot be shown here and is not claimed.
 

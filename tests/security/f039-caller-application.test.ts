@@ -76,7 +76,10 @@ describe("T-CALLER-01, 02, 04, 07 [FR-005] the default list: the simulated Power
     } finally { spy.mockRestore(); }
     expect(statuses.length).toBeGreaterThan(10);
     expect(statuses.filter(([, status]) => status !== 403)).toEqual([]);
-    expect(written.filter((line) => line.includes("caller_not_allowed_on_route")).length).toBe(statuses.length);
+    // F-029's interface routes have a reason of their own for a hub or Power App client (IFC-04); every other route has F-039's.
+    const onInterface = statuses.filter(([route]) => route.includes("/api/v1/assistant-interface/")).length;
+    expect(written.filter((line) => line.includes("hub_client_on_interface")).length).toBe(onInterface);
+    expect(written.filter((line) => line.includes("caller_not_allowed_on_route")).length).toBe(statuses.length - onInterface);
   }, 120_000);
 
   it("T-CALLER-02 a web-app token is refused 403 on an app action, with the same reason", async () => {

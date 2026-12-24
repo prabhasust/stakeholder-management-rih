@@ -728,16 +728,21 @@ export function createBackendServer(options: BackendOptions): Server {
     }
     // F-029 (IFC-04, CR-F029-03): which kind of client the token was issued to. It runs before F-039's step, for every route
     // in this function (so a route added later is covered), and only for a 1.5.0 profile. An assistant client is not the web
-    // app or a Power App, so on the interface F-039's step is left to the interface's own approved-list check.
+    // app or a Power App, so on the interface the approved-list check below stands in for F-039's step.
     const classStep = clientClassStep(outcome.claims.azp, isInterface);
     if (classStep?.refusal) {
       if (access) await logRefusal(access, { objectId: outcome.claims.oid, requestId, action: "read", receipt: "role" });
       return refuse(response, classStep.refusal.problem, classStep.refusal.reason, requestId);
     }
-    const isAssistantClientOnInterface = isInterface && (classStep?.clientClass === "approved-assistant" || classStep?.clientClass === "unlisted");
+    // F-029 (IFC-06, FR-010): only an approved assistant goes on, on both interface routes. It is checked here, before the body is
+    // read, so any other caller gets the same 403 whatever it sent. A profile older than 1.5.0 has no approved list, so all are refused.
+    if (isInterface && classStep?.clientClass !== "approved-assistant") {
+      if (access) await logRefusal(access, { objectId: outcome.claims.oid, requestId, action: "read", receipt: "role" });
+      return refuse(response, "not_allowed", "assistant_not_approved", requestId);
+    }
     // F-039 (CR-F039-03): which client application the token was issued to decides which routes it may use. One check,
     // for every route, so a route added later is covered without being named here.
-    if (options.powerAppClientIds !== undefined && !isAssistantClientOnInterface) {
+    if (options.powerAppClientIds !== undefined && !isInterface) {
       const wanted = apiRoute === "f039-read" && f039RouteOf(request.method, url.pathname)?.operation === "callAppAction" ? "power-app" : "web-app";
       const caller = callerApplicationOf(outcome.claims.azp, { webClientId: profile.identity.webClientId, powerAppClientIds: options.powerAppClientIds });
       if (caller !== wanted) {

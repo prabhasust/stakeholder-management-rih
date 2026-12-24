@@ -1,7 +1,8 @@
 // The assistant interface's two routes (F-029 data-model section 2, steps IFC-06 to IFC-12; contracts/assistant-interface.openapi.yaml).
 // The server has already settled the request id, the rate limit, the token, the hub role and the client class (IFC-01 to IFC-05).
 // This file does what is left, in order:
-//   IFC-06 the asking assistant (the token's `azp`) is on the profile's approved list
+//   IFC-06 the asking assistant (the token's `azp`) is on the profile's approved list (the server checks it first, before it reads
+//          the body; it is checked again here so that this file never asks for a caller nobody approved)
 //   IFC-08 the body is exactly `{question}`, 1 to 2,000 characters after trimming
 //   IFC-09 the AI switch is read as the user; off, F-019's path answers `ai_switched_off` before any name is read
 //   IFC-10 the question names nobody the user may open (the name check); if it does, the fixed ask-in-the-hub reply, nothing sent

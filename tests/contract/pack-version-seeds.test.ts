@@ -13,8 +13,8 @@ const seedFiles = readdirSync(SEEDS_FOLDER).filter((name) => name.endsWith(".jso
 describe("T-MCK-18 pack version", () => {
   it("is the minor step above the base: 2.31.0 gives 2.32.0", () => {
     expect(nextMinorVersion(BASE_PACK_VERSION)).toBe(PACK_VERSION);
-    // F-032 took 2.36.0; F-045, merged with the base after it, renumbered to 2.37.0 at merge-step (22 Dec 2026).
-    expect(PACK_VERSION).toBe("2.37.0");
+    // F-032 took 2.36.0 and F-045 2.37.0; F-029, merged with the base after them, renumbered to 2.38.0 at merge-step.
+    expect(PACK_VERSION).toBe("2.38.0");
   });
 
   it("is the version in the pack configuration and the generated pack", () => {
