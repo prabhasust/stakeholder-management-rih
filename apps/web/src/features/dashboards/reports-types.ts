@@ -159,7 +159,7 @@ export interface components {
     schemas: {
         Problem: {
             /** @enum {string} */
-            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type" | "urn:srih:problem:privacy_sign_off_required" | "urn:srih:problem:refused";
+            type: "urn:srih:problem:bad_request" | "urn:srih:problem:not_signed_in" | "urn:srih:problem:not_allowed" | "urn:srih:problem:not_found" | "urn:srih:problem:conflict" | "urn:srih:problem:incomplete_settings" | "urn:srih:problem:throttled" | "urn:srih:problem:unavailable" | "urn:srih:problem:log_unavailable" | "urn:srih:problem:identity_unavailable" | "urn:srih:problem:outcome_unknown" | "urn:srih:problem:timeout" | "urn:srih:problem:bad_data" | "urn:srih:problem:auto_not_available" | "urn:srih:problem:count_limit_reached" | "urn:srih:problem:not_sent" | "urn:srih:problem:payload_too_large" | "urn:srih:problem:unsupported_media_type" | "urn:srih:problem:privacy_sign_off_required";
             title: string;
             status: number;
             detail?: string;
@@ -167,15 +167,7 @@ export interface components {
             requestId: string;
             /** @description The name (never the value) of the parameter, body property or record field at fault (400 and 422 only). */
             field?: string;
-            /** @enum {string} */
-            reason?: "own_draft" | "not_named_approver" | "approver_not_eligible" | "approver_is_self" | "approver_still_eligible" | "content_changed" | "stale_submission" | "version_open" | "version_in_review" | "version_locked" | "change_in_progress" | "not_retirable" | "retired" | "role_side_mismatch" | "new_version_needed" | "already_decided" | "not_suggested" | "receipt_not_found" | "receipt_other_consultation" | "not_a_consultation";
-            /** @constant */
-            discardPossible?: true;
-            decidedByRole?: string;
-            /** @enum {string} */
-            decidedOutcome?: "accepted" | "rejected";
-            receiptConsultationTitle?: string;
-        } & unknown;
+        };
         /** @description Opaque. Bound to the query it came from; carries no query text (no keyword, filter value or field value). A cursor used with another query, or after the backend restarted, is 400 naming `cursor` (research R-09). */
         Cursor: string;
         /** @enum {string} */

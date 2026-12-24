@@ -2,11 +2,11 @@
 // drawn from a question of the assistant seed (sys-009) where one fits, and the class cases the reply-class tests read.
 // Built by script from the seeds the same build has just derived, with no model running (SYN-GEN-04). The answer key
 // (`assistant-answer-key.ts`) holds what each user should get for each item; nothing here says so (SYN-KEY-04).
-import { ASSISTANT_TEST_USERS } from "./assistant-answer-key";
 import {
   assistantSources, deliveryMarkersOf, isCon18AddedQuestion, isMessageLibraryQuestion, packPeopleOf,
   type AssistantQuestion, type AssistantSource, type QuestionSetInputs,
 } from "./assistant-question-set";
+import { ASSISTANT_TEST_USERS } from "./assistant-test-users";
 import { classOfReply, classOfSource, textNamesPerson, type ClassFacts, type ReplyDataClass } from "./con18-reply-class";
 import { PackCheckError } from "./local-interactions";
 import type { MockSeed } from "./seed-access";

@@ -15,19 +15,16 @@ import {
 } from "./assistant-question-set";
 import { classOfReply, isDeliverableClass, textNamesPerson, type ClassFacts, type ReplyDataClass } from "./con18-reply-class";
 import type { Con18Item } from "./con18-question-set";
+import { ASSISTANT_TEST_USERS } from "./assistant-test-users";
 import { PackCheckError } from "./local-interactions";
 import { userMaySee, type MockSeed, type MockSeedItem } from "./seed-access";
 
 const ASSISTANT_BACKEND = "SYS-009";
 const CON18_BACKEND = "SYS-018";
 
-/** The four fixed test users (Clarifications Q3, A-13, DEC-F019-02), by their role in the key. */
-export const ASSISTANT_TEST_USERS = {
-  networkEngagerSensitive: "0e5a1000-0000-5000-8000-ac15e6d010c5",
-  executiveBothScopes: "0e5a1000-0000-5000-8000-1c38d549135e",
-  retailEngagerGeneral: ACCESS_019.hiddenFrom,
-  hubAdministrator: "0e5a1000-0000-5000-8000-3e7f5db32526",
-} as const;
+// The tests read the users from here, beside the key.
+export { ASSISTANT_TEST_USERS };
+
 const U1 = ASSISTANT_TEST_USERS.networkEngagerSensitive;
 const U2 = ASSISTANT_TEST_USERS.executiveBothScopes;
 const U3 = ASSISTANT_TEST_USERS.retailEngagerGeneral;
