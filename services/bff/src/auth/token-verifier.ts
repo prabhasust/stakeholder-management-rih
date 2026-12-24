@@ -18,7 +18,14 @@ export type RefusalReason =
   // F-009 (data-model §3): the directory, not the token, decides. Logged as these reasons only (FR-011, NFR-SEC-L01).
   | "membership_unconfirmed"
   | "account_disabled"
-  | "token_predates_change";
+  | "token_predates_change"
+  // F-029 (CR-F029-03): the client the token was issued to decides which routes it may use. Not outcomes of the token
+  // checks above: the server's client class step and the interface write them (IFC-04, IFC-06, IFC-07).
+  | "token_client_missing"
+  | "assistant_client_elsewhere"
+  | "hub_client_on_interface"
+  | "assistant_not_approved"
+  | "operation_not_offered";
 
 /** What a token says about itself before anything has been checked. Never trust these values. */
 export interface UnverifiedToken {

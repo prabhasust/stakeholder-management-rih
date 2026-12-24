@@ -121,8 +121,14 @@ describe("T-KEY-01 one valid entry per assistant seed item (FR-030, SC-008)", ()
     const expectedIds = [...seed.questionSet.map((question) => question.questionId), ...seed.records.map((record) => record.itemId)];
     // F-022 (CR-F022-04) adds AQ-F022-01 to -08 to the same seed, each with its own entry in this key.
     expect(seed.questionSet.filter((question) => isMessageLibraryQuestion(question))).toHaveLength(8);
-    expect(expectedIds).toHaveLength(82 + 8);
-    expect(key().entries.map((entry) => entry.seedItemId).sort()).toEqual([...expectedIds].sort());
+    // F-029 (CR-F029-08) adds AQ-F029-01 to -05 to the same seed, each with its own entry in this key.
+    expect(seed.questionSet.filter((question) => question.questionId.startsWith("AQ-F029-"))).toHaveLength(5);
+    expect(expectedIds).toHaveLength(82 + 8 + 5);
+    // F-029 also keys the CON-18 seed (sys-018): its 20 items and 2 fault fixtures, held in con18-seed-and-key.test.ts.
+    const isCon18Entry = (seedItemId: string) => seedItemId.startsWith("C18-") || seedItemId.startsWith("FAULT-SYS-018-");
+    const entryIds = key().entries.map((entry) => entry.seedItemId);
+    expect(entryIds.filter(isCon18Entry)).toHaveLength(20 + 2);
+    expect(entryIds.filter((id) => !isCon18Entry(id)).sort()).toEqual([...expectedIds].sort());
   });
 
   it("names SYS-009 and every source backend with its items for each question", () => {
@@ -143,6 +149,8 @@ describe("T-KEY-01 one valid entry per assistant seed item (FR-030, SC-008)", ()
       const tests = entryOf(question.questionId)!.connectorTests;
       expect(tests.some((test) => Object.keys(test.expectedByUser).sort().join() === [...TEST_USERS].sort().join()), question.questionId).toBe(true);
       for (const test of tests) {
+        // The CON-18 tests (T-C18-*) hold the interface's own outcome, checked in the F-029 pack tests.
+        if (test.testId.startsWith("T-C18-")) continue;
         for (const [hubUserId, expected] of Object.entries(test.expectedByUser)) {
           expect(expected, `${question.questionId} ${test.testId} ${hubUserId}`).toEqual(expectedFor(question, hubUserId, items));
         }

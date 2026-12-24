@@ -1,0 +1,36 @@
+# G3 change requests: F-029
+
+**Ready for review.** Each change request is additive and is decided at G3 by the architect. The owner of the changed artefact accepts the built change at G5. Exact deltas are in `../contracts/changes-to-other-features.md`. For every change, a contract or behaviour test is written first and fails against the current files before the change is made (`test-strategy.md`, T-CTRD-01). Under WVR-001 the product owner holds the architect role until 2027-03-31. Spec OI-05 asks for an ADR and a G3 change request for three things: the AI query entry, the new public API and the refusal on every other route. They are ADR-F029-01 to ADR-F029-03 with CR-F029-01 to CR-F029-04.
+
+| CR | Changes (owner feature) | Why (requirement) | ADR | Breaking? |
+|---|---|---|---|---|
+| CR-F029-01 | F-019 `services/bff/src/assistant/ask-route.ts`: export `readAiSwitchAsUser`; add an optional `interfaceStep` to `AskRouteDependencies`. It holds `askingAssistant` and `classifyAnswered(view, sourceFacts) → "send" \| "ask_in_hub"`. The step runs after the source check and before `finish`, and the source check returns the facts it read (table, kind, scope, sensitivity, title) to it. Without `interfaceStep` the Ask pane's behaviour is byte-for-byte unchanged | FR-001, FR-007, FR-013, FR-015 (one path, one entry) | ADR-F029-01 | No |
+| CR-F029-02 | F-019 AI query entry and outcomes: `AiOutcome` adds `ask_in_hub`; `resultsOf` puts it in the denied/refused group; `AiQueryEntry.askingAssistant` is optional; the access-log `detail` and event `detail` gain `askingAssistant=<clientId>`; the event `door=assistant-interface` for the interface. F-019 `data-model.md` §1 and §5 rows are added | FR-015, Q4, OI-05 | ADR-F029-03 | No (additive value; Ask pane entries unchanged) |
+| CR-F029-03 | F-004 sign-in check, building on F-039's `azp` work (CR-F039-03; **Observed** `VerifiedClaims.azp` and `caller-application.ts` already merged): `jose-token-verifier.ts` also reads `appid` in a version 1 token; `caller-application.ts` gains the class function behind IFC-04 (`hub`, `power-app`, `approved-assistant`, `unlisted`, none) beside F-039's `callerApplicationOf`, which is unchanged; the step runs in `server.ts` `handleApi` before F-039's step, **and inside the elevation authenticator** (`server.ts:572-578`), which F-039's step does not reach; the two health routes are exempt (no token, no data); new refusal reasons `token_client_missing` (401), `assistant_client_elsewhere` (403), `hub_client_on_interface` (403), `assistant_not_approved` (403) and `operation_not_offered` (404) in `RefusalReason` and the auth log `LogReason`; refusals logged through the existing `refuse()` and `logRefusal()` | FR-005, FR-010, FR-023, Decision SF1 B3 | ADR-F029-02 | **Behaviour change** on every `/api` and elevation route **when the profile is 1.5.0**: a token with no verifiable client is refused 401, and a token of an unlisted client is refused 403. A profile before 1.5.0 is not affected, and F-039's tests run unchanged against it (T-CTRD-01). The identity mock sets `azp` on every user token (**Observed** `token-claims.ts:56`) |
+| CR-F029-04 | F-010 environment profile schema **1.4.0 → 1.5.0** (**Observed**: the schema's newest version is 1.4.0, so 1.5.0 is free): `identity.hubClientIds` **required in a 1.5.0 profile, no default** (G3 ruling 3; must contain `webClientId`) and optional `assistantInterface.approvedAssistants` (absent means empty); loader `environment-profile.ts` accepts `1.5.0`; `simulated-local.json` fixture moves to 1.5.0 with the web client and the two mock identities | FR-010, FR-023, G2 ruling 1 | ADR-F029-02 | No (1.4.0 profiles still load; they have no lists, so no assistant is approved and the class step does not run) |
+| CR-F029-05 | F-004 identity mock: `test-tokens` accepts optional `clientId` (the web client or one of `mocks/identity/assistant-clients.json`) and `omitClient`, beside F-039's `clientApp` (a request with `clientApp` and either new field is 400); `signUserAccessToken` takes the client from `UserTokenOptions.clientId` (defaults to F-039's choice by `clientApp`). The authorization-code flow is unchanged. `identity-mock.openapi.yaml` moves from 1.2.0 (F-039) to 1.3.0 for the two fields | FR-016, FR-023 | ADR-F029-02 | No |
+| CR-F029-06 | F-006 `tests/security/ring-fencing-surfaces.ts` (`builtBy` gains `"F-029"`, new surface `assistant-interface`); F-043 probe: `DoorId` gains `assistant-interface` (`data/synthetic/simulation-cast.ts:15`), a door adapter in `probe.ts`, and `NOTHING_GIVEN` gains `ask_in_hub` | FR-008 | — | No |
+| CR-F029-07 | F-013 started system: `scripts/local-system/served-contracts.ts` lists `specs/029-…/contracts/assistant-interface.openapi.yaml` (served by the BFF); `system-definition.ts` replaces the readiness-only `mock-SYS-018` part (made today by `seedNames()`, `system-definition.ts:272-275`, used at `:1019`) with the `assistant-client` part (seed loaded, pack version checked), by adding `sys-018` to `SEEDS_WITH_THEIR_OWN_PART` (`:287-291`); no port is added (**Observed**: the ports in `PortPlan` are 3443 to 3466 and each belongs to a merged feature; the client listens on none); `package.json` adds script `assistant-client` (`tsx mocks/assistant-client/run.ts`) and adds the new contract to `generate:api-types`. No dependency changes | FR-016, FR-024, P10 | — | No |
+| CR-F029-08 | F-003, F-048 and F-019 generator: `attachWriteAttempts` becomes `attachCon18QuestionSet` (20 items, data-model §9.1); delivery markers (§9.3); answer-key `SYS-018`, `replyDataClass`, `ask_in_hub` and tests `T-C18-*` (§9.4); `sys-009` additions (§9.5); `generated/con18-class-cases.json` (§9.6); new pack version; all 25 seeds re-derived; `reconciliation/local-required-values.json` keeps `PL-WRITE-CON-18` and adds the CON-18 counts | FR-017 to FR-021 | — | No (seed consumers read by version) |
+
+**Not changed** (spec Q6): F-019's `assistant-bff.openapi.yaml` (1.2.0) and F-028's contracts. F-019's route keeps its labels and behaviour. The connector CON-11, the assistant mock's rules and its routes are unchanged. Only its seed grows (CR-F029-08).
+
+## Sources used
+
+| Path | Version | SHA-256 (12) |
+|---|---|---|
+| `services/bff/src/assistant/ask-route.ts` | merged | `397e550e46f4` |
+| `services/bff/src/assistant/ai-query-entry.ts` | merged | `c6023a4dd98a` |
+| `services/bff/src/assistant/answer-view.ts` | merged | `d3b2122415cc` |
+| `services/bff/src/auth/auth-decision.ts` | merged | `622f74a9f142` |
+| `services/bff/src/auth/token-verifier.ts` | merged | `86db2e766fd4` |
+| `services/bff/src/auth/jose-token-verifier.ts` | merged | `33f2245bd9f8` |
+| `services/bff/src/auth/caller-application.ts` (F-039) | merged | `0563314b5dc8` |
+| `services/bff/src/server.ts` | merged | `4090af4bbcd3` |
+| `specs/010-web-app-shell/contracts/environment-profile.schema.json` | 1.4.0 | `049ef3f557e0` |
+| `mocks/identity/token-claims.ts` | merged | `c04a087e5d46` |
+| `mocks/ring-fence-probe/door-registry.ts` | merged | `0a0165572bda` |
+| `tests/security/ring-fencing-surfaces.ts` | merged | `594660067d2f` |
+| `scripts/local-system/served-contracts.ts` | merged | `7344574eab02` |
+| `scripts/local-system/system-definition.ts` | merged | `f0b7c3310bab` |
+| `data/synthetic/assistant-answer-key.ts` | pack 2.34.0 | `3efaa9d36d50` |

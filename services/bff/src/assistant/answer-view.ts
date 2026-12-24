@@ -16,7 +16,10 @@ export type AiOutcome =
   | "answered" | "no_sources_found" | "denied" | "withheld_unapproved_source" | "refused" | "declined" | "ai_switched_off" | "ai_unavailable"
   | "throttled" | "timeout" | "bad_data" | "bad_request" | "unavailable"
   // F-020 (data-model section 1.4): what the capture proposal door adds.
-  | "proposed" | "not_sent_note" | "not_sent_opted_out" | "source_gone" | "discarded_item_closed";
+  | "proposed" | "not_sent_note" | "not_sent_opted_out" | "source_gone" | "discarded_item_closed"
+  // F-029 (CR-F029-02): the assistant interface held an answer back and told the other assistant to ask in the hub.
+  // It is logged but never shown by the Ask pane, so `AnswerOutcome` above does not have it.
+  | "ask_in_hub";
 
 /** One source as the reply gives it (contract `AnswerSource`). */
 export type AnswerSource =
@@ -72,7 +75,10 @@ export function resultsOf(aiOutcome: AiOutcome): { eventResult: "allowed" | "den
   // Nothing was sent, by the hub's own rule (a note, an opt-out): refused like `ai_switched_off`.
   if (aiOutcome === "not_sent_note" || aiOutcome === "not_sent_opted_out") return { eventResult: "denied", entryOutcome: "refused" };
   // `declined` is with `refused`: the assistant would not answer, and nothing was read (CR-F028-01).
-  if (aiOutcome === "denied" || aiOutcome === "withheld_unapproved_source" || aiOutcome === "refused" || aiOutcome === "declined" || aiOutcome === "ai_switched_off") {
+  // `ask_in_hub` is with them too: the answer was held back, so nothing was handed over (CR-F029-02). It raises no alert.
+  const isRefusal = aiOutcome === "denied" || aiOutcome === "withheld_unapproved_source" || aiOutcome === "refused"
+    || aiOutcome === "declined" || aiOutcome === "ai_switched_off" || aiOutcome === "ask_in_hub";
+  if (isRefusal) {
     return { eventResult: "denied", entryOutcome: "refused" };
   }
   return { eventResult: "failed", entryOutcome: "failed" };

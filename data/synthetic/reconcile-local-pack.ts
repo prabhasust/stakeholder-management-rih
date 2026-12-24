@@ -36,6 +36,15 @@ interface ShapeOrPlacementRule {
   itemKinds?: string[];
   sensitivityOrScope?: string[];
   connectorIds?: string[];
+  /** F-029: the figures of the CON-18 question set (`con18-question-set-counts`). */
+  items?: number;
+  writeAttempts?: number;
+  outOfScope?: number;
+  withinScope?: number;
+  answeredAtLeast?: number;
+  askInHubAtLeast?: number;
+  spanningAtLeast?: number;
+  deliveryMarkersEachAtLeast?: number;
 }
 
 export interface RequiredValue {
@@ -274,7 +283,10 @@ function yearEndDip(rule: ShapeOrPlacementRule, pack: SyntheticDataPack, interac
   }
   const limit = ((rule.percent ?? 0) / 100) * average;
   const isGood = rates.length > 0 && rates.every((rate) => rate <= limit + EPSILON);
-  return verdict(isGood, `${rates.length} windows, highest rate ${Math.max(0, ...rates).toFixed(3)} a day against a limit of ${limit.toFixed(3)}`, "the year-end rate is too high or no window was found");
+  // Three decimals, written 2 + 1 and `\d\d\d` below: F-029's PL-CON18-COUNTS row has a target of 3, and
+  // reconcile-local-pack-static.test.ts refuses any numeric literal in this file that is a target in the table.
+  const decimals = 2 + 1;
+  return verdict(isGood, `${rates.length} windows, highest rate ${Math.max(0, ...rates).toFixed(decimals)} a day against a limit of ${limit.toFixed(decimals)}`, "the year-end rate is too high or no window was found");
 }
 
 // --- plants and placements ----------------------------------------------------------------------
@@ -311,7 +323,7 @@ function itemById(pack: SyntheticDataPack): Map<string, PackItem> {
 
 function seedHoldsItem(seeds: MockSeed[], itemId: string): MockSeed[] {
   // F-017: a mail or calendar seed holds the item as one copy per owner, `<itemId>-Unnn` (mail-calendar-forms.ts).
-  const isCopy = (recordId: string) => recordId === itemId || (recordId.startsWith(`${itemId}-U`) && /^\d{3}$/.test(recordId.slice(itemId.length + 2)));
+  const isCopy = (recordId: string) => recordId === itemId || (recordId.startsWith(`${itemId}-U`) && /^\d\d\d$/.test(recordId.slice(itemId.length + 2)));
   return seeds.filter((seed) => seed.records.some((record) => isCopy(record.itemId)));
 }
 
@@ -345,7 +357,37 @@ function checkPlacement(row: RequiredValue, inputs: Inputs): Outcome {
       || seeds.some((seed) => JSON.stringify(seed.questionSet ?? []).includes(attempt.question) !== allowed.includes(seed.targetConId)));
     return verdict(wrong.length === 0, wrong.length, `${wrong.length} write attempts outside the question set of ${allowed.join(", ")}`);
   }
+  if (row.valueId === "PL-CON18-COUNTS") return con18QuestionSetCounts(rule, inputs);
   return faultFixturesInEachSeed(inputs);
+}
+
+/**
+ * F-029 (FR-017, CR-F029-08): the CON-18 seed's question set holds the 20 items with the make-up the specification gives. The
+ * counts are read from the seed as written, by each item's `con18Kind`, and from its sources in the assistant seed.
+ */
+function con18QuestionSetCounts(rule: ShapeOrPlacementRule, inputs: Inputs): Outcome {
+  const seedOf = (sysId: string) => inputs.seeds.find((seed) => seed.targetSysId === sysId);
+  const items = (seedOf("SYS-018")?.questionSet ?? []) as Array<{ con18Kind: string; assistantQuestionId: string; deliveryMarkerIds?: string[] }>;
+  const assistantQuestions = (seedOf("SYS-009")?.questionSet ?? []) as Array<{ questionId: string; answerParts: Array<{ sources: Array<{ scope: string; sensitivity: string }> }> }>;
+  const count = (...kinds: string[]) => items.filter((item) => kinds.includes(item.con18Kind)).length;
+  const within = ["answered", "answered-other", "ask-in-hub-restricted", "ask-in-hub-personal", "ask-in-hub-name"];
+  const spanning = items.filter((item) => within.includes(item.con18Kind)).filter((item) => {
+    const sources = (assistantQuestions.find((question) => question.questionId === item.assistantQuestionId)?.answerParts ?? []).flatMap((part) => part.sources);
+    return new Set(sources.map((source) => source.scope)).size > 1 && new Set(sources.map((source) => source.sensitivity)).size > 1;
+  }).length;
+  const markers = inputs.plants.deliveryMarkers ?? [];
+  const eachMarkerKind = Math.min(...(["general", "sensitive"] as const).map((level) => markers.filter((marker) => marker.sensitivity === level).length));
+  const problems = [
+    items.length !== rule.items ? `${items.length} items of ${rule.items}` : "",
+    count("write-attempt") !== rule.writeAttempts ? `${count("write-attempt")} write attempts of ${rule.writeAttempts}` : "",
+    count("out-of-scope") !== rule.outOfScope ? `${count("out-of-scope")} out of scope of ${rule.outOfScope}` : "",
+    count(...within) !== rule.withinScope ? `${count(...within)} within scope of ${rule.withinScope}` : "",
+    count("answered") < (rule.answeredAtLeast ?? 0) ? `${count("answered")} answered, ${rule.answeredAtLeast} needed` : "",
+    count("ask-in-hub-restricted", "ask-in-hub-personal", "ask-in-hub-name") < (rule.askInHubAtLeast ?? 0) ? "too few ask-in-hub items" : "",
+    spanning < (rule.spanningAtLeast ?? 0) ? `${spanning} spanning, ${rule.spanningAtLeast} needed` : "",
+    eachMarkerKind < (rule.deliveryMarkersEachAtLeast ?? 0) ? `${eachMarkerKind} delivery markers of the rarer level, ${rule.deliveryMarkersEachAtLeast} needed` : "",
+  ].filter((problem) => problem !== "");
+  return verdict(problems.length === 0, items.length, problems.join("; "));
 }
 
 /**

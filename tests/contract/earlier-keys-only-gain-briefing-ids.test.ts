@@ -8,10 +8,12 @@
 // with every other field equal, and each earlier row's new page must be the page its new position gives at the list's page size (25).
 // F-045 merged after F-030, so its own rows are in the keys too. They are set aside by name, under the same rule: only an id F-045 adds
 // (tests/support/f045-added-rows.ts and its one reports row) and its menu area `policy-watch` count as added. Everything else is still compared.
+// F-029 merged after F-045: its questions, CON-18 items and connector tests are set aside by name the same way (tests/support/f029-added-rows.ts).
 // A capped list (a board column of 25) gets no allowance: an F-030 record that would push an earlier row off the end is changed instead.
 import { readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { F029_KEY_PART_PATH, isF029Entry } from "../support/f029-added-rows";
 import { F045_ROW_ID, isF045Item } from "../support/f045-added-rows";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -47,6 +49,7 @@ const isBriefingLink = (link: string): boolean => isBriefingId(link.split("/").p
 const isBriefingElement = (value: Json): boolean => {
   if (typeof value === "string") return isBriefingId(value);
   if (!isObject(value)) return false;
+  if (isF029Entry(value)) return true;
   if (IDENTITY_FIELDS.some((field) => typeof value[field] === "string" && isBriefingId(value[field] as string))) return true;
   return typeof value.itemKind === "string" && typeof value.link === "string" && isBriefingLink(value.link);
 };
@@ -93,7 +96,7 @@ export function disallowedDifferences(base: Json, now: Json, path = "", pageSize
       if (!(key in now)) found.push(`${path}/${key}: removed`);
       else for (const difference of disallowedDifferences(base[key], now[key], `${path}/${key}`, pageSize)) found.push(difference);
     }
-    for (const key of Object.keys(now)) if (!(key in base) && !isBriefingKey(key) && !isBriefingElement(now[key])) found.push(`${path}/${key}: added key that is not an F-030 id`);
+    for (const key of Object.keys(now)) if (!(key in base) && `${path}/${key}` !== F029_KEY_PART_PATH && !isBriefingKey(key) && !isBriefingElement(now[key])) found.push(`${path}/${key}: added key that is not an F-030 id`);
     return found;
   }
   return [`${path}: changed`];

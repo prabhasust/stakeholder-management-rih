@@ -1,0 +1,26 @@
+gate: G3
+feature: 029-assistant-interface-for-other
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: architect
+date: "2026-12-24"
+conditions: []
+artifacts:
+  - path: specs/029-assistant-interface-for-other/cost-model.md
+    sha256: "4bcb9c859586cfe57cea70d17ac07f66d2a94f57fc731b33e132f5408f9129a6"
+  - path: specs/029-assistant-interface-for-other/data-model.md
+    sha256: "ac040c5488ddf4ce0e0baa1cd9077d41a5752f6b137d1cf13ad65a7645ca3d0e"
+  - path: specs/029-assistant-interface-for-other/plan.md
+    sha256: "90d6371260f353c64dbe1cfbdaf2ae55c0fb60f218dc2b8e802d367975203b06"
+  - path: specs/029-assistant-interface-for-other/quickstart.md
+    sha256: "6e54620d316bdd3e316b15d44a07c0b3e6f23b8b4cad5e036fa6b68278d33876"
+  - path: specs/029-assistant-interface-for-other/research.md
+    sha256: "6b4f8330881dccd1470dc28b09013fe2e20679a3d7e481eaa8f1d254e7ebbf57"
+  - path: specs/029-assistant-interface-for-other/threat-model.md
+    sha256: "a91deefd8bd44a306c81378771977e8cb66276b6711a448eacc1cf63dbdabaa7"
+  - path: specs/029-assistant-interface-for-other/contracts/assistant-interface.openapi.yaml
+    sha256: "0edaadea32943ab4f8d917a705da45bbb802231faea345f70bdab54c6af60195"
+  - path: specs/029-assistant-interface-for-other/contracts/changes-to-other-features.md
+    sha256: "5cc96c69c82d869aeb978d456f32c8e24b5be20a693fc46a67558ea1033171ad"
+notes: "Updated during implementation; re-approved at the code gate."

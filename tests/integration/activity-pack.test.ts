@@ -9,7 +9,7 @@ import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { createActivityItems, isActivityRow } from "../../data/synthetic/activity-items";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { activityId, followId, mentionRowId, notedMarkId } from "../../services/bff/src/activity/activity-ids";
-import { PACK_VERSION } from "../helpers/pack-version";
+import { BASE_PACK_VERSION, nextMinorVersion, PACK_VERSION } from "../helpers/pack-version";
 import { F022_ROW_ID, withoutF022Changes, withoutF022InteractionEffects } from "../support/f022-earlier-rows";
 import { riskKeyWithF030Risks } from "../support/f030-risk-key";
 import { F045_ROW_ID } from "../support/f045-added-rows";
@@ -186,7 +186,8 @@ describe("TS-28 the pack's safety and repeatability (FR-032, NFR-003)", () => {
     // after F-039, renumbered to 2.35.0 at merge-step. F-030 took 2.35.0, so F-032 (2.32.0 on its branch) renumbered to 2.36.0
     // at merge-step.
     // F-045 (T035), merged after F-032, renumbered to 2.37.0 at merge-step: it adds feed items 720003, 720004, 730004 and 740004.
-    expect(PACK_VERSION).toBe("2.37.0");
+    // F-029 (DEC-F029-01) then took the next free minor of that base; the version is worked out, not written here.
+    expect(PACK_VERSION).toBe(nextMinorVersion(BASE_PACK_VERSION));
     expect(recordsSeed().packVersion).toBe(PACK_VERSION);
     const seeded = new Map(recordsSeed().records.map((record) => [record.itemId, record]));
     for (const item of first) expect(canonicalJson(seeded.get(item.itemId)?.mockSeedForm), item.itemId).toBe(canonicalJson(item.mockSeedForm));

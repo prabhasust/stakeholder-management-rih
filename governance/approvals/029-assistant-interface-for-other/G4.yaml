@@ -1,0 +1,12 @@
+gate: G4
+feature: 029-assistant-interface-for-other
+decision: approved
+approver: "Prabhakaran"
+approver_github: "prabhasust"
+role: tech-lead
+date: "2026-12-24"
+conditions: []
+artifacts:
+  - path: specs/029-assistant-interface-for-other/tasks.md
+    sha256: "aa39fed40e0b1454580aa57c857ba7bc8d48a14ab812eb406aa248e15b21e8bf"
+notes: "Updated during implementation; re-approved at the code gate."

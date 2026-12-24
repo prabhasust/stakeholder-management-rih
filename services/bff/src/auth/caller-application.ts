@@ -13,7 +13,7 @@ export interface CallerApplicationSettings {
 }
 
 /** A client id as the identity provider writes it: letters, digits and a few separators, at most 100 characters. */
-const CLIENT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+export const CLIENT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
 /**
  * The ids in `CON20_POWER_APP_CLIENT_IDS`: comma-separated. An empty value gives no ids. A value with any entry that is
@@ -23,6 +23,47 @@ export function parsePowerAppClientIds(text: string | undefined): string[] {
   if (text === undefined || text.trim() === "") return [];
   const entries = text.split(",").map((entry) => entry.trim());
   return entries.every((entry) => CLIENT_ID.test(entry)) ? [...new Set(entries)] : [];
+}
+
+// F-029 (CR-F029-03, IFC-04): which kind of client a token was issued to, so an assistant client can reach the assistant
+// interface and nothing else, and the hub's own clients never reach the interface. `callerApplicationOf` below is unchanged
+// and still decides the Power App; this adds the other three classes beside it.
+export type ClientClass = "hub" | "power-app" | "approved-assistant" | "unlisted" | "none";
+
+export interface ClientClassLists {
+  webClientId: string;
+  /** `identity.hubClientIds` of a 1.5.0 profile. */
+  hubClientIds: readonly string[];
+  /** F-039's Power App client ids. */
+  powerAppClientIds: readonly string[];
+  /** `assistantInterface.approvedAssistants` of the profile, by client id. */
+  approvedAssistantClientIds: readonly string[];
+}
+
+/** `none` is a token that names no client, or a name that is not shaped like a client id: it is never guessed at. */
+export function clientClassOf(azp: string | undefined, lists: ClientClassLists): ClientClass {
+  if (azp === undefined || !CLIENT_ID.test(azp)) return "none";
+  if (lists.hubClientIds.includes(azp)) return "hub";
+  // A Power App client is read as one only by F-039's own rule, so it is never taken for an assistant.
+  if (callerApplicationOf(azp, { webClientId: lists.webClientId, powerAppClientIds: lists.powerAppClientIds }) === "power-app") return "power-app";
+  return lists.approvedAssistantClientIds.includes(azp) ? "approved-assistant" : "unlisted";
+}
+
+/** What a refused client class is told, and the reason written to the log (the reason is never sent to the caller). */
+export interface ClientClassRefusal {
+  problem: "not_signed_in" | "not_allowed";
+  reason: "token_client_missing" | "assistant_client_elsewhere" | "hub_client_on_interface";
+}
+
+/**
+ * IFC-04. Outside the interface only the hub's own clients (and a Power App, which F-039's step judges next) may call.
+ * On the interface an assistant client is let through to the approved-list check (IFC-06); the hub's clients never are.
+ */
+export function clientClassRefusal(clientClass: ClientClass, onInterface: boolean): ClientClassRefusal | undefined {
+  if (clientClass === "none") return { problem: "not_signed_in", reason: "token_client_missing" };
+  const isAssistantClient = clientClass === "approved-assistant" || clientClass === "unlisted";
+  if (onInterface) return isAssistantClient ? undefined : { problem: "not_allowed", reason: "hub_client_on_interface" };
+  return isAssistantClient ? { problem: "not_allowed", reason: "assistant_client_elsewhere" } : undefined;
 }
 
 export function callerApplicationOf(azp: string | undefined, settings: CallerApplicationSettings): CallerApplication {

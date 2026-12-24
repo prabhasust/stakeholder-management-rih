@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SRIH Identity Mock (stands in for SYS-001 Microsoft Entra ID)
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     Test-only mock of the Entra ID sign-in endpoints (OpenID Connect, authorization code flow with PKCE)
     and of the Microsoft Graph v1.0 directory reads CON-01 uses. Simulated mode only; never deployed to a
@@ -731,6 +731,8 @@ components:
         omitGroupsClaim: {type: boolean, default: false, description: Issue a token with no groups claim, as Entra ID does on group overage (group_claim_missing)}
         guestAccount: {type: boolean, default: false, description: Issue a token with acct 1, the marking of a guest account (guest_account, FR-037)}
         clientApp: {type: string, enum: [web-app, power-app], default: web-app, x-data-class: general, description: 'Which client the token is issued to (F-039, ADR-F039-03). web-app: azp is the web client, as before. power-app: azp is srih-sim-power-app, the client a Power App uses for user tokens.'}
+        clientId: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$', x-data-class: general, description: 'F-029 (CR-F029-05). Issue the token to this client: azp is this id. It must be the web client or one of the mock''s assistant clients (mocks/identity/assistant-clients.json); any other id is 400. Not allowed with clientApp or omitClient.'}
+        omitClient: {type: boolean, default: false, x-data-class: general, description: 'F-029 (CR-F029-05). Issue a token with no azp claim, to test that a caller with no client is refused. Not allowed with clientApp or clientId.'}
     TestTokenIssued:
       type: object
       additionalProperties: false

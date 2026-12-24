@@ -247,6 +247,9 @@ describe("t_seed_07 nothing else changes", () => {
   // (GEN-040, GEN-009-R30). No volume moved.
   // F-045 (pack 2.37.0), after its gate suite of 22 Dec 2026, re-records two after diffing against the base 47c5dc0e9a: sys-006 (its retail
   // issue has a new title) and sys-008 (its one report row is numbered from 80001). Every base row of both is identical and in order.
+  // F-029 (pack 2.38.0) re-records four fingerprints, copied from this test's own diff after the last `npm run generate`: sys-001 and
+  // sys-001-changes (the generation and review ids), sys-009 (F-029's five added questions AQ-F029-01 to -05) and
+  // sys-018 (the CON-18 question set of 20 items). The other 20 seed files are unchanged.
   const before = JSON.parse(readFileSync("tests/fixtures/messaging-seed/seeds-before.json", "utf8")) as SeedState;
 
   it("leaves the other 24 seed files and the SYN section 9 volumes as they were", () => {

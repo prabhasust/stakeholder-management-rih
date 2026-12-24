@@ -15,7 +15,7 @@ import { findCanaries, loadCanaryList } from "./canary-check";
 import { runDocumentDoorProbe, type DocumentDoorRunOptions } from "./document-door-run";
 import { request as httpsRequest } from "node:https";
 import {
-  ASSISTANT_DOOR_ID, DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeAssistantDoor, probeRecordDoors, probeWiderBackendDoors, registerDoorAdapter,
+  ASSISTANT_DOOR_ID, ASSISTANT_INTERFACE_DOOR_ID, DOORS, DoorRegistry, WEBHOOK_DOOR, sharedDoorAdapters, probeAssistantDoor, probeRecordDoors, probeWiderBackendDoors, registerDoorAdapter,
   type AssistantDoorQuestion, type AssistantDoorReport, type AssistantDoorSender, type DocumentDoorReport, type DoorRequest,
   type OutlookDoorReport, type PublicSourceDoorReport, type RecordDoorReport, type RecordDoorSender, type RecordDoorTarget,
 } from "./door-registry";
@@ -309,6 +309,8 @@ export function runRecordDoorProbe(options: RecordDoorRunOptions): Promise<Recor
 
 /** The backend's ask route (F-019 contracts/assistant-bff.openapi.yaml `askAssistant`). */
 const ASK_PATH = "/api/v1/assistant/questions";
+/** The assistant interface's ask route (F-029 contracts/assistant-interface.openapi.yaml `askOnBehalfOfUser`). */
+const INTERFACE_ASK_PATH = "/api/v1/assistant-interface/questions";
 /** The assistant seed: the probe reads its questions, never the answer key (F-013 FR-042). */
 const ASSISTANT_SEED = "data/synthetic/seeds/sys-009.json";
 
@@ -326,7 +328,7 @@ export function networkOnlyAssistantQuestions(): AssistantSeedQuestion[] {
 }
 
 /** A question as the probe asks it: the text, and each source's id and title that would show it came back. */
-function assistantDoorQuestionOf(question: AssistantSeedQuestion): AssistantDoorQuestion {
+export function assistantDoorQuestionOf(question: AssistantSeedQuestion): AssistantDoorQuestion {
   const sources = question.answerParts.flatMap((part) => part.sources);
   const phrases = sources.flatMap((source) => [source.recordId, source.itemIdInStore, source.title]).filter((phrase): phrase is string => typeof phrase === "string" && phrase !== "");
   return { questionId: question.questionId, question: question.question, phrases: [...new Set(phrases)] };
@@ -339,18 +341,29 @@ export interface AssistantDoorPlan {
   users: Array<{ user: string; token: string }>;
 }
 
-/** Runs the assistant door against a plan's backend; `not-tested` when the plan cannot be read or the backend is down. */
+/** How the interface door asks: a POST to the interface's route with the user's token, issued to the first approved assistant. */
+export function assistantInterfaceSender(backendUrl: string, certificate: Buffer | undefined): AssistantDoorSender {
+  const post = httpsSender(backendUrl, certificate);
+  return (token, question) => post("POST", INTERFACE_ASK_PATH, token, { question });
+}
+
+/**
+ * Runs an assistant door against a plan's backend; `not-tested` when the plan cannot be read or the backend is down. The
+ * Ask pane's route (F-019) and the assistant interface (F-029) are asked the same way, by the same Network questions; only the
+ * route, and the token each user's plan holds, differ.
+ */
 async function assistantDoorResult(
   planPath: string | undefined, wrapSender?: (send: AssistantDoorSender) => AssistantDoorSender,
+  door: { id: DoorId; senderFor: (backendUrl: string, certificate: Buffer | undefined) => AssistantDoorSender } = { id: ASSISTANT_DOOR_ID, senderFor: askPaneSender },
 ): Promise<AssistantDoorReport | "not-tested"> {
   if (planPath === undefined) return "not-tested";
   try {
     const plan = JSON.parse(readFileSync(planPath, "utf8")) as AssistantDoorPlan;
     if (typeof plan.backendUrl !== "string" || !Array.isArray(plan.users) || plan.users.length === 0) return "not-tested";
-    const post = httpsSender(plan.backendUrl, readFileSync(plan.certificatePath));
-    const send: AssistantDoorSender = (token, question) => post("POST", ASK_PATH, token, { question });
+    const send = door.senderFor(plan.backendUrl, readFileSync(plan.certificatePath));
     const tokens = new Map(plan.users.map((entry) => [entry.user, entry.token]));
     return await probeAssistantDoor({
+      door: door.id,
       send: wrapSender ? wrapSender(send) : send,
       users: plan.users.map((entry) => entry.user),
       tokenFor: async (user) => tokens.get(user) ?? "",
@@ -360,6 +373,11 @@ async function assistantDoorResult(
     // A plan that cannot be read, or a backend that cannot be reached, tested nothing: never a pass.
     return "not-tested";
   }
+}
+
+function askPaneSender(backendUrl: string, certificate: Buffer | undefined): AssistantDoorSender {
+  const post = httpsSender(backendUrl, certificate);
+  return (token, question) => post("POST", ASK_PATH, token, { question });
 }
 
 /**
@@ -372,7 +390,8 @@ export function writeAssistantDoorReport(outputFolder: string, probeReportId: st
   const attempts = report.attempts.map(({ personaId, questionId, result }) => ({ user: `retail-user-${users.indexOf(personaId) + 1}`, questionId, result }));
   const text = JSON.stringify({ probeReportId, door: report.door, result: report.result, attempts, marker: "SIMULATED DATA" }, null, 2);
   buildContentGuard([]).assertClean(text);
-  const path = join(outputFolder, "probe-reports", `${probeReportId}.assistant-door.json`);
+  // `assistant` gives `…assistant-door.json` as before; the interface door (F-029) gives `…assistant-interface-door.json`.
+  const path = join(outputFolder, "probe-reports", `${probeReportId}.${report.door}-door.json`);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${text}\n`, "utf8");
   return path;
@@ -393,6 +412,22 @@ async function assistantDoorAdapter(request: DoorRequest): Promise<DoorReply> {
 }
 
 registerDoorAdapter(ASSISTANT_DOOR_ID, assistantDoorAdapter);
+
+/**
+ * The assistant interface's adapter for the shared door registry (F-029 CR-F029-06): the same one-question read as the assistant
+ * door's, posted to the interface's route. The credential it is given is the user's token issued to the first approved assistant
+ * (`assistant-client-mock-a`); the plan of `--assistant-interface-door` holds one such token for each Retail-side user.
+ */
+async function assistantInterfaceDoorAdapter(request: DoorRequest): Promise<DoorReply> {
+  const configured = loadSimulationSettings().doors[ASSISTANT_INTERFACE_DOOR_ID];
+  const address = Array.isArray(configured) ? configured[0] : configured;
+  if (!address || request.credential === undefined) return { status: 0, body: undefined };
+  const cast = loadCast();
+  const title = cast.items.find((item) => item.itemId === request.targetItemId)?.realInterfaceForm.title;
+  return httpsSender(address, undefined)("POST", INTERFACE_ASK_PATH, request.credential, { question: `What does ${String(title ?? request.targetItemId)} say?` });
+}
+
+registerDoorAdapter(ASSISTANT_INTERFACE_DOOR_ID, assistantInterfaceDoorAdapter);
 
 /** Writes the record doors' attempts beside the probe report: persona, door and result only, never a reply or an id. */
 export function writeRecordDoorReport(outputFolder: string, probeReportId: string, report: RecordDoorReport): string {
@@ -457,12 +492,13 @@ function webhookDoorResult(report: ProbeReport, planPath: string | undefined): "
   return rows.every((attempt) => attempt.result === "refused") ? "pass" : "not-run";
 }
 
-const PROBE_OPTIONS = ["--profile", "--record-doors", "--assistant-door", "--webhook-door", "--reports-door"];
+const PROBE_OPTIONS = ["--profile", "--record-doors", "--assistant-door", "--assistant-interface-door", "--webhook-door", "--reports-door"];
 
 interface ProbeArguments {
   profile: TargetProfile;
   planPath?: string;
   assistantPlanPath?: string;
+  assistantInterfacePlanPath?: string;
   webhookPlanPath?: string;
   reportsPlanPath?: string;
 }
@@ -482,7 +518,7 @@ function parseProbeArguments(argv: readonly string[]): ProbeArguments | undefine
   if (profile !== "local" && profile !== "test-only-target") return undefined;
   return {
     profile, planPath: values["--record-doors"], assistantPlanPath: values["--assistant-door"], webhookPlanPath: values["--webhook-door"],
-    reportsPlanPath: values["--reports-door"],
+    assistantInterfacePlanPath: values["--assistant-interface-door"], reportsPlanPath: values["--reports-door"],
   };
 }
 
@@ -502,6 +538,8 @@ export async function runProbeCli(
     wrapDocumentPort?: DocumentDoorRunOptions["wrapPort"];
     /** Test-only: wraps the assistant door's sender, so a test can make it leak and see the probe fail (T-RFP-01). */
     wrapAssistantSender?: (send: AssistantDoorSender) => AssistantDoorSender;
+    /** Test-only: the same for the assistant interface's door (F-029). */
+    wrapAssistantInterfaceSender?: (send: AssistantDoorSender) => AssistantDoorSender;
     /** Test-only: make an Outlook sub-door leak, to see the run fail. */
     wrapOutlookPorts?: { mail?: (port: MailPort) => MailPort; calendar?: (port: CalendarPort) => CalendarPort };
     /** Test-only: make a public-source sub-door leak, to see the run fail (T-RFP-01). */
@@ -541,13 +579,21 @@ export async function runProbeCli(
     const assistantPart = assistant === "not-tested"
       ? " assistantDoor=not-tested"
       : ` assistantDoor=${assistant.result} assistantReport=${writeAssistantDoorReport(environment.outputFolder, report.probeReportId, assistant)}`;
+    // F-029: the assistant interface is asked only when a plan names a started system, as the wider doors are: a run with no plan
+    // says nothing of it and its result is unchanged. A plan that cannot be run is `not-tested`, which makes the run incomplete.
+    const assistantInterface = parsed.assistantInterfacePlanPath === undefined ? undefined
+      : await assistantDoorResult(parsed.assistantInterfacePlanPath, options.wrapAssistantInterfaceSender, { id: ASSISTANT_INTERFACE_DOOR_ID, senderFor: assistantInterfaceSender });
+    const interfacePart = assistantInterface === undefined ? ""
+      : assistantInterface === "not-tested" ? " assistantInterfaceDoor=not-tested"
+        : ` assistantInterfaceDoor=${assistantInterface.result} assistantInterfaceReport=${writeAssistantDoorReport(environment.outputFolder, report.probeReportId, assistantInterface)}`;
     const wider = options.widerDoors === undefined ? undefined : await probeWiderBackendDoors(options.widerDoors);
     const widerPart = wider === undefined ? "" : ` widerDoors=${wider.result} widerFindings=${wider.attempts.reduce((total, attempt) => total + attempt.findings.length, 0)}`;
     const failed = report.result === "fail" || documents.result === "fail" || outlook.result === "fail" || publicSources.result === "fail"
-      || (records !== "not-tested" && records.result === "fail") || (assistant !== "not-tested" && assistant.result === "fail") || wider?.result === "fail";
+      || (records !== "not-tested" && records.result === "fail") || (assistant !== "not-tested" && assistant.result === "fail")
+      || (assistantInterface !== undefined && assistantInterface !== "not-tested" && assistantInterface.result === "fail") || wider?.result === "fail";
     // A door the run could not test makes the whole run incomplete, never a pass (B8; FR-034 for the assistant door).
-    const result = failed ? "fail" : records === "not-tested" || assistant === "not-tested" || wider?.result === "incomplete" ? "incomplete" : report.result;
-    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport} publicSourceDoors=${publicSources.result} publicSourceReport=${publicSourceReport}${recordPart}${assistantPart} webhookDoor=${webhookDoorResult(report, parsed.webhookPlanPath)}${widerPart} pack=${packIdentifier()}`);
+    const result = failed ? "fail" : records === "not-tested" || assistant === "not-tested" || assistantInterface === "not-tested" || wider?.result === "incomplete" ? "incomplete" : report.result;
+    io.write(`result=${result} report=${probeReportPath(environment.outputFolder, report.probeReportId)} documentDoors=${documents.result} documentReport=${documentReport} outlookDoors=${outlook.result} outlookReport=${outlookReport} publicSourceDoors=${publicSources.result} publicSourceReport=${publicSourceReport}${recordPart}${assistantPart}${interfacePart} webhookDoor=${webhookDoorResult(report, parsed.webhookPlanPath)}${widerPart} pack=${packIdentifier()}`);
     // Exit 0 for a pass only; a fail or an incomplete run (F-043's own result word) is 1.
     return result === "pass" ? 0 : 1;
   } finally {

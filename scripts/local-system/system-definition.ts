@@ -37,6 +37,7 @@ import { createOutlookMailMock, DEFAULT_OUTLOOK_MAIL_MOCK_PORT } from "../../moc
 import { createExcelWorkbooksMock, DEFAULT_EXCEL_WORKBOOKS_MOCK_PORT } from "../../mocks/excel-workbooks/server";
 import { createTeamsMock, DEFAULT_TEAMS_MOCK_PORT } from "../../mocks/teams/server";
 import { createOnenoteNotesMock, DEFAULT_ONENOTE_NOTES_MOCK_PORT } from "../../mocks/onenote-notes/server";
+import { createAssistantClientMock, type AssistantClientMock } from "../../mocks/assistant-client/client";
 import { startProxy } from "../../mocks/direct-call-proxy/proxy-server";
 import { createFlowsMock, type FlowsMock } from "../../mocks/flows/server";
 import { createIdentityMockServer, type IdentityMockServer } from "../../mocks/identity/identity-mock-server";
@@ -215,6 +216,8 @@ export interface SystemContext {
   dynamicsMock?: StartedMock<DynamicsMock>;
   portalMock?: StartedMock<PortalMock>;
   appClientMock?: StartedMock<AppClientMock>;
+  /** F-029: the assistant client mock (SYS-018). It listens on nothing; tests and the command ask through it. */
+  assistantClient?: AssistantClientMock;
   /** The environment variables the start was given; F-041 reads its settings from them. */
   env: Record<string, string | undefined>;
   /** F-041 T030 of the tests: what a harness adds to the SaaS services; never set by the command. */
@@ -299,6 +302,8 @@ function seedNames(): string[] {
 const SEEDS_WITH_THEIR_OWN_PART: ReadonlySet<string> = new Set([
   "sys-003", "sys-005", "sys-008", "sys-009", "sys-013", "sys-016", "sys-017", "sys-020", "sys-022", "sys-023", "sys-025", "sys-026",
   "sys-015", "sys-019", "sys-024",
+  // F-029 (CR-F029-07): the CON-18 seed (sys-018) is served by the `assistant-client` part, which listens on nothing.
+  "sys-018",
 ]);
 
 /** An HTTPS GET that trusts only the local certificate; resolves with the status. */
@@ -755,6 +760,39 @@ const appClientMock: SystemPart = {
   },
 };
 
+/** The sign-in name of a hub user in the identity seed this start uses, read as plain JSON (the identity mock checks the seed itself). */
+function signInNameOf(identitySeedPath: string, hubUserId: string): string {
+  const seed = JSON.parse(readFileSync(identitySeedPath, "utf8")) as { records: Array<{ itemKind: string; mockSeedForm: { id?: string; userPrincipalName?: string } }> };
+  const name = seed.records.find((record) => record.itemKind === "user" && record.mockSeedForm.id === hubUserId)?.mockSeedForm.userPrincipalName;
+  if (name === undefined) throw new Error(`The identity seed has no account for ${hubUserId}.`);
+  return name;
+}
+
+/**
+ * F-029's assistant client mock (SYS-018, CON-18). It is a caller and listens on nothing, so it adds no port. It takes the
+ * place of the readiness-only `mock-SYS-018` part: it is ready when the `sys-018` seed has loaded, and starting its first run
+ * refuses a seed of another pack version. It asks the backend, which starts after it, when a test or the command tells it to.
+ */
+const assistantClient: SystemPart = {
+  name: "assistant-client",
+  async start(context) {
+    const identity = needed(context.identity, "The identity mock");
+    const manager = needed(context.manager, "Mock control");
+    const identitySeedPath = context.identitySeedPath ?? join(SEEDS_FOLDER, "sys-001.json");
+    const client = createAssistantClientMock({
+      bffUrl: () => needed(context.addresses.backend, "The backend"),
+      identityUrl: () => `https://127.0.0.1:${portOf(identity.server)}`,
+      controlCredential: () => manager.getRun("default")?.credential.credential ?? "",
+      certificate: context.tls.cert,
+      userPrincipalNameOf: (hubUserId) => signInNameOf(identitySeedPath, hubUserId),
+      recordFolder: join(context.outputFolder, "assistant-client"),
+    });
+    client.startRun(`start-${randomUUID()}`);
+    context.assistantClient = client;
+    return { name: "assistant-client", ready: nothingToCheck, stop: nothingToStop };
+  },
+};
+
 const directCallProxy: SystemPart = {
   name: "direct-call-proxy",
   async start(context) {
@@ -897,6 +935,8 @@ const backend: SystemPart = {
       // F-039 (CR-F039-03): the caller rule is always on in a started system. Simulated mode lists the simulated Power App
       // client unless the variable is set (an empty value means no Power App is accepted); other modes list none.
       powerAppClientIds,
+      // F-029: the CON18_* settings come from this start's environment, as CON-11's do, so a test can record or withhold a condition.
+      interfaceVariables: context.env,
       appActions: createSimulatedAppActionServices(context.profile.mode, { variables: context.env, powerAppClientIds, harness: context.powerAppsHarness }),
       // F-019 (T022): CON-11 to the assistant mock and the documents gateway, as the signed-in user.
       assistant: createSimulatedAssistantServices(
@@ -1066,6 +1106,7 @@ export function systemDefinition(): SystemStep[] {
     dynamicsMock,
     portalSiteMock,
     appClientMock,
+    assistantClient,
     {
       together: [
         directCallProxy, scenarioEngine, ringFenceProbe,

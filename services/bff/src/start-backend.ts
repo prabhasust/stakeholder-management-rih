@@ -12,6 +12,7 @@ import { hasActiveElevation } from "../../../packages/security-domain/src/elevat
 import type { ElevationRecordStore, SecurityEventOutbox } from "../../../packages/security-domain/src/ports";
 import type { ActiveElevationCheck, SupportAccessDependency } from "./directory-access/support-access";
 import type { BackendAccessServices } from "./api/me-access-route";
+import { readInterfaceSettings, type InterfaceVariables } from "./assistant-interface/settings";
 import { loadEnvironmentProfile, ProfileError } from "./config/environment-profile";
 import { createAccessChangeEvents } from "./directory-access/access-change-events";
 import { createDirectoryPickup, type DirectoryPickup, type PickupDirectory, type PickupLogLine } from "./directory-access/directory-pickup";
@@ -64,6 +65,8 @@ export interface StartBackendOptions {
   /** F-039: CON-19 and the user's Dynamics 365 token, built by the caller. Absent, the Dynamics routes answer 503. */
   dynamics?: BackendOptions["dynamics"];
   powerAppClientIds?: BackendOptions["powerAppClientIds"];
+  /** F-029: the `CON18_*` variables. Defaults to the process environment; tests give their own. */
+  interfaceVariables?: InterfaceVariables;
   appActions?: BackendOptions["appActions"];
   /** F-027: CON-10 and the viewer's reporting token, built by the caller. Absent, the dashboard routes answer 503. */
   reports?: BackendOptions["reports"];
@@ -108,11 +111,14 @@ const writePickupLine = (line: PickupLogLine) => { process.stdout.write(`${JSON.
 
 /** Resolves when the server is listening. Rejects with a ProfileError when the settings file is not acceptable. */
 export async function startBackend(options: StartBackendOptions): Promise<StartedBackend> {
-  const profile = loadEnvironmentProfile(options.profilePath, { supportGroupId: options.supportGroupId });
+  const profile = loadEnvironmentProfile(options.profilePath, { supportGroupId: options.supportGroupId, powerAppClientIds: options.powerAppClientIds });
   // F-009 (FR-010, P7): with no pick-up settings no membership can be confirmed, so the backend does not start.
   if (!profile.directoryPickup) throw new ProfileError(PICKUP_SETTINGS_MISSING);
   const settings = profile.directoryPickup;
   const clock = options.clock ?? SYSTEM_CLOCK;
+  // F-029 (FR-012, FR-026, FR-027): the CON-18 mode settings, read once. A refused setting throws, so the start fails (exit 1)
+  // as CON-11's does, and no interface call can be answered. The settings are never printed.
+  const interfaceSettings = readInterfaceSettings(options.interfaceVariables ?? process.env);
 
   const events = createAccessChangeEvents({ outbox: options.securityEvents, clock });
   const health = createPickupHealth({ events, settings, processStartedAt: clock.now() });
@@ -145,6 +151,7 @@ export async function startBackend(options: StartBackendOptions): Promise<Starte
     jobControl: options.jobControl,
     // F-019 (T022): the outbox this start already holds now reaches the server, for the assistant's `ai.query` events.
     assistant: options.assistant,
+    interfaceSettings,
     securityEvents: options.securityEvents,
     saas: options.saas,
     dynamics: options.dynamics,

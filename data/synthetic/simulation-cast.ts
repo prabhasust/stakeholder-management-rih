@@ -12,8 +12,10 @@ import type { AnswerKeyRecord, Sensitivity, SyntheticPerson } from "./types";
 
 // `background-service` (F-006 DEC-F006-09) names the background service's job actions in an access.denied event's
 // `door=`. It is not one of the probe's seven targets: the probe attacks only the doors a retail identity could reach.
+// `assistant-interface` (F-029 CR-F029-06) is the door other assistants ask through. It is asked by its own option
+// (`--assistant-interface-door <plan>`), so it is not one of the seven targets either.
 export type DoorId =
-  | "records-interface" | "document-links" | "reports" | "assistant"
+  | "records-interface" | "document-links" | "reports" | "assistant" | "assistant-interface"
   | "backend-for-frontend" | "connector-endpoints" | "webhook-entry-point"
   | "background-service";
 type Side = "client" | "government";

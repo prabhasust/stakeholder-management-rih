@@ -9,7 +9,7 @@ import type { JobControlServices } from "../../services/bff/src/job-control/rela
 import { agreeingMembership } from "../support/agreeing-membership";
 import { parseEnvironmentProfile, type EnvironmentProfile } from "../../services/bff/src/config/environment-profile";
 import type { AuthLog, AuthLogEntry } from "../../services/bff/src/logging/auth-log";
-import { createBackendServer } from "../../services/bff/src/server";
+import { createBackendServer, type BackendOptions as ServerOptions } from "../../services/bff/src/server";
 import { sendRequest, type IdentityMockHarness, type RequestOptions, type TestResponse } from "./identity-mock-harness";
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- tests change nested fixture fields
@@ -51,6 +51,8 @@ export interface BackendOptions {
   jobControl?: JobControlServices;
   /** F-018: the switch that turns calendar matching on, for the tests of when the server refuses it. */
   calendarMatchingTestSwitch?: boolean;
+  /** F-029: more of the server's own options (the assistant, the outbox, elevation, the Power App list), passed on as given. */
+  serverOptions?: Partial<ServerOptions>;
 }
 
 /** The simulated fixture profile, with the issuer pointed at the mock when one is given. */
@@ -81,6 +83,7 @@ export async function startBackendForTest(options: BackendOptions = {}): Promise
     membership: options.membership ?? agreeingMembership(),
     jobControl: options.jobControl,
     calendarMatchingTestSwitch: options.calendarMatchingTestSwitch,
+    ...options.serverOptions,
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const baseUrl = `https://127.0.0.1:${(server.address() as AddressInfo).port}`;

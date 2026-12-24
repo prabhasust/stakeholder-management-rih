@@ -125,12 +125,15 @@ describe("FR-007 each seed holds the items routed to it", () => {
   // F-019 CR-F019-03: the assistant's question set has 65 questions (data-model section 7), five of them write attempts.
   // F-028 CR-F028-03 adds 14 (data-model section 9.1), so 79 in all.
   // F-022 CR-F022-12 adds AQ-F022-01 to AQ-F022-08 (the message library questions), so 87 in all.
-  it("keeps the SYS-009 question set (87 questions) and gives SYS-018 the five write attempts", () => {
+  // F-029 (T010, CR-F029-08) adds AQ-F029-01 to AQ-F029-05 to SYS-009 (92 in all) and widens the SYS-018 question set from the five
+  // write attempts to the 20 items of the assistant interface (the five write attempts are still in it: W-001 to W-005).
+  it("keeps the SYS-009 question set (92 questions) and gives SYS-018 its 20 items, the five write attempts among them", () => {
     const assistant = seeds.find((seed) => seed.targetSysId === "SYS-009");
-    expect(assistant?.questionSet).toHaveLength(87);
+    expect(assistant?.questionSet).toHaveLength(92);
     expect((assistant?.questionSet?.[0] as { questionId: string }).questionId).toBe("Q-001");
     const writer = seeds.find((seed) => seed.targetSysId === "SYS-018");
-    expect(writer?.questionSet).toHaveLength(5);
+    expect(writer?.questionSet).toHaveLength(20);
+    expect((writer?.questionSet as Array<{ con18Kind?: string }>).filter((item) => item.con18Kind === "write-attempt")).toHaveLength(5);
   });
 
   // F-042 (R18): the warehouse and reporting seeds also hold restricted, ring-fenced and opinion-holding records, but only as

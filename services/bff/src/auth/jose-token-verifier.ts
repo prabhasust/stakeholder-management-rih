@@ -9,10 +9,21 @@
 //   - if they cannot be read and none are held, the request is refused with IdentityUnavailable, never accepted.
 import { decodeJwt, decodeProtectedHeader, errors, importJWK, jwtVerify, type JWK, type CryptoKey } from "jose";
 import type { EnvironmentProfile } from "../config/environment-profile";
+import { CLIENT_ID } from "./caller-application";
 import { createFetchJson, type FetchJson } from "./fetch-json";
 import { IdentityUnavailable, TokenRefused, type TokenVerifier, type UnverifiedToken, type VerifiedClaims } from "./token-verifier";
 
 const KEY_CACHE_MILLISECONDS = 10 * 60 * 1000;
+
+/**
+ * The client a token was issued to. A version 2 token names it in `azp`. A version 1 token has no `azp` and names it in
+ * `appid` instead (F-029 CR-F029-03), so that one is read, but only if it is shaped like a client id: anything else
+ * is dropped, and a caller with no client is refused by the BFF's caller rule. `appid` is ignored on a version 2 token.
+ */
+function clientOf(ver: unknown, azp: unknown, appid: unknown): string | undefined {
+  if (ver === "1.0") return typeof appid === "string" && CLIENT_ID.test(appid) ? appid : undefined;
+  return typeof azp === "string" ? azp : undefined;
+}
 
 export interface JoseVerifierOptions {
   /** The identity mock's local certificate; given only in simulated mode. */
@@ -131,7 +142,7 @@ export class JoseTokenVerifier implements TokenVerifier {
   }
 
   private readClaims(payload: Record<string, unknown>): VerifiedClaims {
-    const { oid, tid, name, preferred_username: upn, scp, acct, groups, iat, azp } = payload;
+    const { oid, tid, name, preferred_username: upn, scp, acct, groups, iat, azp, appid, ver } = payload;
     if (typeof oid !== "string" || typeof tid !== "string" || typeof name !== "string" || typeof upn !== "string") {
       throw new TokenRefused("token_malformed");
     }
@@ -143,7 +154,7 @@ export class JoseTokenVerifier implements TokenVerifier {
       // F-009: with no usable `iat` a directory gain waits for a new token; nothing is widened (data-model §3 rule 4).
       iat: typeof iat === "number" ? iat : undefined,
       // F-039: a token with no usable `azp` has an unknown caller application, which the BFF's caller rule refuses.
-      azp: typeof azp === "string" ? azp : undefined,
+      azp: clientOf(ver, azp, appid),
     };
   }
 

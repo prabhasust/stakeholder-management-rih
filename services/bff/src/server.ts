@@ -15,6 +15,7 @@
 // F-019 (T022): `POST /api/v1/assistant/questions` joins step 6 (assistant/ask-route.ts). Its refusals before a
 // question exists (no or unverified token, the per-client limit) are written once to F-006's log (DEC-F019-13).
 // F-018: the capture doors join step 6 (api/capture-doors.ts). Two have body limits of their own (CR-F018-04 part D).
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createServer, type Server } from "node:https";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { createAccessSettingsReader } from "./access/access-settings-reader";
@@ -39,7 +40,10 @@ import { getInteractionSourceDoor, listSourceDocumentsDoor } from "./api/interac
 import { listInteractionTypesDoor } from "./api/interaction-type-doors";
 import { roleLensRouteOf, serveRoleLensDoor } from "./api/role-lens-doors";
 import { f039RouteOf } from "./api/f039-doors";
-import { callerApplicationOf } from "./auth/caller-application";
+import { approvedAssistantsOf, type InterfaceSettings } from "./assistant-interface/settings";
+import { askOnBehalfOfUser } from "./assistant-interface/interface-route";
+import { listOperations } from "./assistant-interface/operations";
+import { callerApplicationOf, clientClassOf, clientClassRefusal, type ClientClass, type ClientClassRefusal } from "./auth/caller-application";
 import { serveAppAction, type AppActionServices } from "./app-actions/app-action-door";
 import { serveDynamicsDoor, type DynamicsServices } from "./dynamics/dynamics-doors";
 import { listRemovedInteractionsDoor } from "./api/interaction-removed-door";
@@ -177,6 +181,11 @@ export interface BackendOptions {
    * without the outbox, the ask route answers 503 and nothing is sent (fail closed).
    */
   assistant?: AssistantServices;
+  /**
+   * F-029: the CON-18 mode settings, read once at start (assistant-interface/settings.ts). Absent means simulated. In any other
+   * mode a mock token is refused on the interface routes (IFC-03), so a token the identity mock made never works there.
+   */
+  interfaceSettings?: InterfaceSettings;
   /**
    * F-034 (D-10): writes the `opened` usage mark after a business-role holder's `GET /api/me` is answered. Absent, no mark is
    * written and the reply is the same.
@@ -364,7 +373,13 @@ type ApiRoute = "me" | "my-access" | "settings" | "setting-change" | "impact" | 
   | "f039-read"
   | "briefing-read" | "briefing-query" | "briefing-write"
   // F-045: the policy watch doors. A change that takes no body (removing a link) is its own route, so a body sent to it is refused.
-  | "policy-watch-read" | "policy-watch-write" | "policy-watch-action";
+  | "policy-watch-read" | "policy-watch-write" | "policy-watch-action"
+  | "assistant-interface-ask" | "assistant-interface-operations";
+
+// F-029's two interface routes (contracts/assistant-interface.openapi.yaml). Every path under the base is the interface's.
+const ASSISTANT_INTERFACE_BASE = "/api/v1/assistant-interface/";
+const ASSISTANT_INTERFACE_ASK_PATH = `${ASSISTANT_INTERFACE_BASE}questions`;
+const ASSISTANT_INTERFACE_OPERATIONS_PATH = `${ASSISTANT_INTERFACE_BASE}operations`;
 
 // F-041's routes (contracts/saas-bff.openapi.yaml), for a hub administrator only.
 const SAAS_SEND_PATH = "/api/v1/saas/send-requests";
@@ -401,6 +416,8 @@ function apiRouteOf(method: string | undefined, path: string): ApiRoute | undefi
   if (method === "POST" && path === SAAS_SEND_PATH) return "saas-send";
   if (method === "GET" && path === SAAS_CHANGES_PATH) return "saas-changes";
   if (method === "POST" && path === ASSISTANT_ASK_PATH) return "assistant-ask";
+  if (method === "POST" && path === ASSISTANT_INTERFACE_ASK_PATH) return "assistant-interface-ask";
+  if (method === "GET" && path === ASSISTANT_INTERFACE_OPERATIONS_PATH) return "assistant-interface-operations";
   if (method === "GET" && path === SUGGESTED_QUESTIONS_PATH) return "suggested-questions";
   if (path === AI_SWITCH_PATH) return method === "GET" ? "ai-switch-read" : method === "PUT" ? "ai-switch-change" : undefined;
   if (method === "GET" && path === AI_FIELD_MODES_PATH) return "ai-field-modes";
@@ -478,7 +495,7 @@ const BODY_ROUTES: readonly ApiRoute[] = [
   "setting-change", "impact", "scope-change", "log-export", "record-search", "register-write", "assistant-ask", "ai-switch-change",
   "ai-field-mode-change", "interaction-write", "interaction-removal", "timeline-query", "risk-write", "commitment-write", "saas-send",
   "capture-write", "document-write", "relationship-write", "dashboard-export", "personal-view-write", "area-write", "activity-write", "data-quality-write", "admin-write",
-  "issue-write", "position-write", "reference-query",
+  "issue-write", "position-write", "reference-query", "assistant-interface-ask",
   "briefing-write", "notification-write", "policy-watch-write",
 ];
 /** The doors whose reply names `body` when it is over the limit or not JSON (contract BadRequest, threat T-16). */
@@ -589,11 +606,35 @@ export function createBackendServer(options: BackendOptions): Server {
   const reportExport = { exporter: createAccessReportExport(), replies: createIdempotentReplies<ExportOutcome>() };
   // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
   // F-009's membership check from the last directory read (FR-010): the same decision as every other route.
+  // F-029 (IFC-04): the client class step runs only for a 1.5.0 profile, the one that lists the hub's own clients.
+  // Where it does not run, nothing changes. `refusal` is undefined when the client may use the route.
+  // The approved list is read from the profile once, here at start, and never from a request (FR-010).
+  const approvedAssistantClientIds = approvedAssistantsOf(profile).map((assistant) => assistant.clientId);
+  function clientClassStep(azp: string | undefined, onInterface: boolean): { clientClass: ClientClass; refusal?: ClientClassRefusal } | undefined {
+    const hubClientIds = profile.identity.hubClientIds;
+    if (hubClientIds === undefined) return undefined;
+    const clientClass = clientClassOf(azp, {
+      webClientId: profile.identity.webClientId,
+      hubClientIds,
+      powerAppClientIds: options.powerAppClientIds ?? [],
+      approvedAssistantClientIds,
+    });
+    return { clientClass, refusal: clientClassRefusal(clientClass, onInterface) };
+  }
+  // The elevation authenticator is given only the token, so the request's id travels beside it for the refusal entry.
+  const elevationRequestId = new AsyncLocalStorage<string>();
   const elevationAuthenticator: CallerAuthenticator = {
     async authenticate(bearerToken) {
       if (bearerToken === undefined) return undefined;
       const { outcome } = await decideAuthOutcomeWithCaller(`Bearer ${bearerToken}`, verifier, profile, options.membership);
-      return outcome.kind === "allowed" ? { directoryId: outcome.claims.oid, roles: outcome.roles } : undefined;
+      if (outcome.kind !== "allowed") return undefined;
+      // F-029: an assistant client, or a token that names no client, gets no caller, so the route answers as for an unknown one.
+      const refusal = clientClassStep(outcome.claims.azp, false)?.refusal;
+      if (refusal) {
+        authLog.write({ eventType: "request.refused", outcome: "refused", reason: refusal.reason, requestId: elevationRequestId.getStore() ?? "unknown", mode: profile.mode });
+        return undefined;
+      }
+      return { directoryId: outcome.claims.oid, roles: outcome.roles };
     },
   };
   const elevationRoutes = options.elevation ? createElevationRoutes({ ...options.elevation, authenticator: elevationAuthenticator }) : undefined;
@@ -624,7 +665,10 @@ export function createBackendServer(options: BackendOptions): Server {
     if (invalid) return refuse(response, "bad_request", "bad_request", requestId);
 
     // F-019 (DEC-F019-13): the ask route's refusals before a question exists are written once to F-006's log.
-    const isAssistantAsk = apiRouteOf(request.method, url.pathname) === "assistant-ask";
+    // F-029 (FR-015, data-model section 1): the interface's question route has the same two refusals before a question exists
+    // (no verified token, over the per-address limit), each written once and naming no one, as the Ask pane's are.
+    const askRoute = apiRouteOf(request.method, url.pathname);
+    const isAssistantAsk = askRoute === "assistant-ask" || askRoute === "assistant-interface-ask";
     const clientAddress = request.socket.remoteAddress ?? "unknown";
     if (!rateLimit.allow(clientAddress)) {
       if (isAssistantAsk && access) await logRefusalBeforeQuestion(access, requestId);
@@ -635,7 +679,8 @@ export function createBackendServer(options: BackendOptions): Server {
     const apiRoute = apiRouteOf(request.method, url.pathname);
     // F-009: the job-control relay routes exist only when the profile names the background service (T034). Their
     // path values, query and Idempotency-Key are checked here, before the token (contract order: input limits first).
-    const relayMatch = profile.jobControl
+    // F-029: a path under the interface's base is never a relay route, so any other method on it is the interface's 404 (IFC-07).
+    const relayMatch = profile.jobControl && !url.pathname.startsWith(ASSISTANT_INTERFACE_BASE)
       ? matchRelayRoute(request.method, url, { idempotencyKey: headerOf(request, "idempotency-key"), elevationRef: headerOf(request, "x-elevation-ref") })
       : undefined;
     if (relayMatch?.kind === "bad_request") return refuse(response, "bad_request", "bad_request", requestId);
@@ -653,10 +698,21 @@ export function createBackendServer(options: BackendOptions): Server {
       // F-026 (FR-008, data-model section 9): the view is read only, so any other method or path under its base is the
       // not_found problem, answered here with no store call.
       if (isUnderAccountabilityBase(url.pathname)) return sendProblem(response, "not_found", requestId);
+      // F-029 (IFC-07): any other method or path under the interface's base is a fixed not_found problem that holds no input, with
+      // one refusal entry that names nobody (it takes no token, so nothing is trusted). Nothing is read or sent.
+      if (url.pathname.startsWith(ASSISTANT_INTERFACE_BASE)) {
+        if (access) await logRefusalBeforeQuestion(access, requestId);
+        return refuse(response, "not_found", "operation_not_offered", requestId);
+      }
       return sendNotFound(response, requestId);
     }
 
-    const { outcome, verifiedObjectId } = await decideAuthOutcomeWithCaller(authorization, verifier, profile, options.membership);
+    // F-029 (IFC-03, FR-012): the interface's mock-token guard follows the CON-18 mode, not the profile's. In any mode but simulated
+    // the sign-in check judges an interface request as a sandbox or live one, so a token the identity mock made is refused.
+    const isInterface = url.pathname.startsWith(ASSISTANT_INTERFACE_BASE);
+    const interfaceMode = options.interfaceSettings?.mode ?? "simulated";
+    const decisionProfile = isInterface && interfaceMode !== "simulated" ? { ...profile, mode: interfaceMode } : profile;
+    const { outcome, verifiedObjectId } = await decideAuthOutcomeWithCaller(authorization, verifier, decisionProfile, options.membership);
     if (outcome.kind === "unavailable") return refuse(response, "identity_unavailable", "identity_unavailable", requestId);
     if (outcome.kind === "refused") {
       // Logging never depends on the caller's rights: a verified user with no hub group is logged like any refusal.
@@ -670,9 +726,23 @@ export function createBackendServer(options: BackendOptions): Server {
       }
       return refuse(response, problemOfRefusal(outcome), outcome.reason, requestId);
     }
+    // F-029 (IFC-04, CR-F029-03): which kind of client the token was issued to. It runs before F-039's step, for every route
+    // in this function (so a route added later is covered), and only for a 1.5.0 profile. An assistant client is not the web
+    // app or a Power App, so on the interface the approved-list check below stands in for F-039's step.
+    const classStep = clientClassStep(outcome.claims.azp, isInterface);
+    if (classStep?.refusal) {
+      if (access) await logRefusal(access, { objectId: outcome.claims.oid, requestId, action: "read", receipt: "role" });
+      return refuse(response, classStep.refusal.problem, classStep.refusal.reason, requestId);
+    }
+    // F-029 (IFC-06, FR-010): only an approved assistant goes on, on both interface routes. It is checked here, before the body is
+    // read, so any other caller gets the same 403 whatever it sent. A profile older than 1.5.0 has no approved list, so all are refused.
+    if (isInterface && classStep?.clientClass !== "approved-assistant") {
+      if (access) await logRefusal(access, { objectId: outcome.claims.oid, requestId, action: "read", receipt: "role" });
+      return refuse(response, "not_allowed", "assistant_not_approved", requestId);
+    }
     // F-039 (CR-F039-03): which client application the token was issued to decides which routes it may use. One check,
     // for every route, so a route added later is covered without being named here.
-    if (options.powerAppClientIds !== undefined) {
+    if (options.powerAppClientIds !== undefined && !isInterface) {
       const wanted = apiRoute === "f039-read" && f039RouteOf(request.method, url.pathname)?.operation === "callAppAction" ? "power-app" : "web-app";
       const caller = callerApplicationOf(outcome.claims.azp, { webClientId: profile.identity.webClientId, powerAppClientIds: options.powerAppClientIds });
       if (caller !== wanted) {
@@ -709,6 +779,11 @@ export function createBackendServer(options: BackendOptions): Server {
       const read = await readJsonBody(request, limit);
       // F-019: an unreadable question is still a question that passed sign-in, so the ask route answers it (400
       // naming `question`) and writes its one AI query entry (FR-007).
+      if (!read.ok && apiRoute === "assistant-interface-ask") {
+        // F-029 (IFC-08): a body that is not JSON, or too long to be a question, is a refused request: one refusal entry, no AI query entry.
+        if (access) await logRefusal(access, { objectId: outcome.claims.oid, requestId, action: "read", receipt: "role" });
+        return refuse(response, "bad_request", "bad_request", requestId, undefined, "body");
+      }
       if (!read.ok && apiRoute !== "assistant-ask") {
         // The commitment contract answers a body over its limit with 413 and a body that is not JSON with 400 (CR-F021-07).
         // An upload over its limit is 413 as well, and the rest of the body is not read (F-024 FR-004).
@@ -870,6 +945,22 @@ export function createBackendServer(options: BackendOptions): Server {
         { claims: outcome.claims, requestId, body },
       );
       if (asked.kind === "answer") return sendJson(response, asked.body, requestId);
+      return sendProblem(response, asked.problem, requestId, asked.retryAfterSeconds, asked.field);
+    }
+    if (apiRoute === "assistant-interface-operations") return sendJson(response, listOperations(), requestId);
+    if (apiRoute === "assistant-interface-ask") {
+      // Without CON-11 or the outbox no question can be asked and logged: 503, nothing sent (fail closed).
+      if (!options.assistant || !options.securityEvents) return sendProblem(response, "unavailable", requestId);
+      const asked = await askOnBehalfOfUser(
+        { assistant: options.assistant, access, settingsReader, diagnostics: accessDiagnostics, securityEvents: options.securityEvents, approvedAssistantClientIds },
+        { claims: outcome.claims, requestId, body },
+      );
+      if (asked.kind === "reply") return sendJson(response, asked.body, requestId);
+      if (asked.kind === "refused") {
+        // A refused request: the one refusal entry, as every other refusal after sign-in, and no AI query entry.
+        await logRefusal(access, { objectId: outcome.claims.oid, requestId, action: "read", receipt: "role" });
+        return refuse(response, asked.problem, asked.reason, requestId, undefined, asked.field);
+      }
       return sendProblem(response, asked.problem, requestId, asked.retryAfterSeconds, asked.field);
     }
     if (apiRoute === "suggested-questions") {
@@ -1251,7 +1342,7 @@ export function createBackendServer(options: BackendOptions): Server {
     if (!elevationRoutes) return sendProblem(response, "unavailable", requestId);
     // The routes match the contract's paths, which are written without the `/bff` base.
     request.url = `${url.pathname.slice(ELEVATION_BASE.length)}${url.search}`;
-    const handled = await elevationRoutes(request, response);
+    const handled = await elevationRequestId.run(requestId, () => elevationRoutes(request, response));
     if (!handled) sendNotFound(response, requestId);
   }
 

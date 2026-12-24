@@ -10,6 +10,8 @@ import { mostRestrictiveOf, resultsOf, type AiOutcome, type Level } from "./answ
 
 /** The door every assistant event names (F-008 detail grammar). */
 export const ASSISTANT_DOOR = "assistant";
+/** The door of a question that came from another assistant through F-029's interface (F-008 detail grammar). */
+export const ASSISTANT_INTERFACE_DOOR = "assistant-interface";
 /** The table both records name: a question is not a hub record, so it is named by its request id (data-model §5.1). */
 export const QUESTION_TABLE = "assistant_question";
 /** F-030: the door and the table a briefing entry names (data-model section 11). */
@@ -51,6 +53,8 @@ export interface AiQueryEntry {
   subject?: CaptureSubject;
   /** F-030 (data-model section 11): a briefing entry names its own door and table (`briefing`) and lists its sources like a question's. */
   briefing?: true;
+  /** F-029: the client id of the other assistant that asked, from the verified token. Left out for the Ask pane. */
+  askingAssistant?: string;
 }
 
 export interface AiQueryEntryDependencies {
@@ -59,11 +63,19 @@ export interface AiQueryEntryDependencies {
   now?: () => Date;
 }
 
-/** The event's detail: the outcome, the door, the request and the row count; `permissionTest=failed` only for `denied`. */
+/** The asking assistant as a detail part, or nothing for a question the Ask pane sent. */
+const askingAssistantPartOf = (entry: AiQueryEntry): string => (entry.askingAssistant === undefined ? "" : `;askingAssistant=${entry.askingAssistant}`);
+
+/**
+ * The event's detail: the outcome, the door, the request and the row count, and the asking assistant when there is one;
+ * `permissionTest=failed` only for `denied`. A capture subject sets the door; else a question from another assistant
+ * is the interface's door, and anything else is the Ask pane's.
+ */
 export function eventDetailOf(entry: AiQueryEntry): string {
-  const door = entry.subject?.door ?? (entry.briefing ? BRIEFING_DOOR : ASSISTANT_DOOR);
+  const questionDoor = entry.askingAssistant === undefined ? ASSISTANT_DOOR : ASSISTANT_INTERFACE_DOOR;
+  const door = entry.subject?.door ?? (entry.briefing ? BRIEFING_DOOR : questionDoor);
   const rows = entry.subject?.rows ?? entry.sources.length;
-  const detail = `step=${entry.aiOutcome};door=${door};requestId=${entry.requestId};rows=${rows}`;
+  const detail = `step=${entry.aiOutcome};door=${door};requestId=${entry.requestId};rows=${rows}${askingAssistantPartOf(entry)}`;
   return entry.aiOutcome === "denied" ? `${detail};permissionTest=failed` : detail;
 }
 
@@ -82,7 +94,7 @@ export async function writeAiQueryEntry(dependencies: AiQueryEntryDependencies, 
     recordTable: subject?.table ?? (entry.briefing ? BRIEFING_DOOR : QUESTION_TABLE),
     recordIds: subject ? [subject.id] : entry.sources.map((source) => source.id),
     recordCount: subject ? 1 : entry.sources.length,
-    detail: `aiOutcome=${entry.aiOutcome}`,
+    detail: `aiOutcome=${entry.aiOutcome}${askingAssistantPartOf(entry)}`,
   });
   if (!written.written) return false;
 

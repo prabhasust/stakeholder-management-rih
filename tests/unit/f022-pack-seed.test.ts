@@ -5,6 +5,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { allRows, idOfRow, text, users } from "../support/f022-pack";
+import { PACK_VERSION } from "../helpers/pack-version";
 import { configuredPackVersion } from "../support/records-fixtures";
 
 const TYPES = ["position-statement", "key-message", "template", "question-handling-note"];
@@ -62,9 +63,10 @@ describe("T-PACK-04 allowed types and statuses at T", () => {
 
   // F-022 built pack 2.31.0; F-031 (DEC-F031-PACK-01) took the next minor, 2.32.0, F-042 took 2.33.0, F-039 renumbered to
   // 2.34.0 and F-030 to 2.35.0 at merge-step; F-030 took 2.35.0, so F-032 renumbered to 2.36.0 at merge-step (as earlier bumps did).
-  // F-045 (T035), merged after F-032's 2.36.0, renumbered to 2.37.0 at merge-step (pack-version.ts), so the seed now carries 2.37.0.
-  it("syn_chk_15 records the pack version in the seed (2.31.0 at F-022, 2.32.0 at F-031, 2.33.0 at F-042, 2.34.0 at F-039, 2.35.0 at F-030, 2.36.0 at F-032, 2.37.0 since F-045)", () => {
-    expect(configuredPackVersion()).toBe("2.37.0");
+  // F-045 (T035), merged after F-032's 2.36.0, renumbered to 2.37.0 at merge-step (pack-version.ts).
+  // F-029 (DEC-F029-01) then took the next free minor of that base, so the seed carries the helper's version.
+  it("syn_chk_15 records the pack version in the seed", () => {
+    expect(configuredPackVersion()).toBe(PACK_VERSION);
   });
 });
 

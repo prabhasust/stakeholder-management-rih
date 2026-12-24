@@ -10,7 +10,7 @@ import { canonicalJson } from "../../data/synthetic/canonical-json";
 import { validatePackSafety } from "../../data/synthetic/validate-safety";
 import { RecordStore } from "../../mocks/record-store/store";
 import { compileJsonSchema, loadJsonSchema } from "../helpers/contract-validator";
-import { PACK_VERSION } from "../helpers/pack-version";
+import { BASE_PACK_VERSION, nextMinorVersion, PACK_VERSION } from "../helpers/pack-version";
 import { CASE_CHECKS } from "../support/capture-pack-cases";
 import { withoutCaptureNoteField } from "../support/capture-pack-change";
 import { withoutF022Changes } from "../support/f022-earlier-rows";
@@ -203,7 +203,8 @@ describe("TS-42 the pack stays safe, repeatable and unchanged for earlier featur
     // (2.32.0 on its branch) renumbered to 2.36.0 at merge-step. F-045 (T035), merged after F-032, renumbered to 2.37.0 at
     // merge-step: it adds the policy items 720003 and 720004, the consultation 730004 and the submission 740004, so the pack
     // moves one minor version.
-    expect(PACK_VERSION).toBe("2.37.0");
+    // F-029 (DEC-F029-01) then took the next free minor of that base; the version is worked out, not written here.
+    expect(PACK_VERSION).toBe(nextMinorVersion(BASE_PACK_VERSION));
     for (const name of readdirSync("data/synthetic/seeds").filter((file) => /^sys-\d{3}\.json$/.test(file))) {
       expect(seedFile(name).packVersion, name).toBe(PACK_VERSION);
     }
