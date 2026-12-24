@@ -1,6 +1,6 @@
 engine: /Users/karansai/code/proto-foundry/proto-foundry
-version: 0.1.2
-commit: e853be49da31d63b0f0fed37960d008aa33dc145
+version: 0.2.2
+commit: 098a9ed9ed01c88127b7c2a2e3bd28192c813208
 installed: '2026-12-24'
 files:
   .claude/agents/implementer.md: 49821d28d32fb6022ab3b5bf294ff1e34951b6e8575c434ac51332254eb46fb9
@@ -476,7 +476,7 @@ files:
   prompts/roadmap.md: 6b0fbeb9cb1a2244ff2850400309093dfd50702aed0e2a7c5e49d94aea295068
   prompts/wave-replan.md: 82adfcb0f88b6f6e9bcfd4ea538158ecc22e7a46a43d2b2211c4439beafa6c0b
   tools/agent_stage.py: 2f811316e5d40fd53068cc46ed3f4ff6bd1e5646a1980e0ac2c1bda62c59eb50
-  tools/sdd-cloud/README.md: e04a434c811e27e9b2829577cbe3cf8acbe60cece8abb358b42f6cc3b8638b53
+  tools/sdd-cloud/README.md: 55a024ce1950f85cdc466b80c7213c82d7d191b2f39f088c14413ccdbafd9897
   tools/sdd-cloud/docs/adr/ADR-SDDC-01-git-bundles-in-an-australian-bucket.md: e787ee44c145452c2f0b893dc43e56cae484ebddd47f3652bf6001c7bf9f0bce
   tools/sdd-cloud/docs/adr/ADR-SDDC-02-wip-commit-carries-a-stage.md: 8be7a7af8ef0473709f417bdf4007bd7df1106102bf69e6f1b786b7a50ae4582
   tools/sdd-cloud/docs/adr/ADR-SDDC-03-lease-object-with-generation-checks.md: 91a855a7d40328199b28d690d5a4e41e65ddf1b0de22d6d1775c9c27976d79d1
@@ -536,8 +536,8 @@ files:
   tools/sdd-cloud/docs/proposals/seed-record-command.patch: bcb92e2b12c1b9b12ac1ed118b8f1971a8da129ea0e9da8b1f77f4960e168132
   tools/sdd-cloud/docs/proposals/seed-record-worktree.md: 24bd165555f40eaf2c3c4b85ae164427d24d149ead18dc50d008ca5de8b80ea8
   tools/sdd-cloud/docs/proposals/seed-record-worktree.patch: f41356f1048b15d96dd33926d0d16a6c46b5ffde6022fa5554a8b15ec7890358
-  tools/sdd-cloud/docs/runbook.md: d9be4a587c62bcf3b62741ff7010f5c5f31cee6b775ac5b098c9759a57c41429
-  tools/sdd-cloud/docs/sdd-cloud-yaml.md: 8d348ac8fa17d14167525720bc13e4a545add9da06e559ccfa447e47b5bce7a9
+  tools/sdd-cloud/docs/runbook.md: 697a8e7f905a2d59dd614a5608c70346a9daa9b97067adbc114ea4bb54963984
+  tools/sdd-cloud/docs/sdd-cloud-yaml.md: 19e7558764a222bd4cba0e7a5672ad5e55541decdd047ea735de9a720bd1b3fc
   tools/sdd-cloud/docs/spec.md: 14a79fa8118ed7f963bf057acf5ac05e824e4fbeb17b3547c2c7dba3578875a4
   tools/sdd-cloud/docs/tasks.md: 81081d66f35a786b5521c954e89e513dbe7b10856a840ce5ae783b77fefa6267
   tools/sdd-cloud/docs/verification-notes.md: ae7307f719ca03aabdd6c18bcf59bdff309a5794a2c8a295dd2dc8a3e15e2b18
@@ -548,7 +548,7 @@ files:
   tools/sdd-cloud/image/cloudbuild.yaml: 1c76a9cebf092f26d4c6fd84cd13fb50954bb97e3b106a2d13959605eecf4d9a
   tools/sdd-cloud/image/gitleaks-image.toml: 371ce8c390d13a6e3823c19b24268e036c4b14808e6a0cb56ec91ac3c5ee7738
   tools/sdd-cloud/image/run_hook_tests.py: ff1752059a3cca144e2699d2065edbe999305cf4e9248020506be2e0c86f548d
-  tools/sdd-cloud/image/self-test.sh: ad96a252793cf9e9bdf187de88b75a07f732c8c041849823138b8dbff337e322
+  tools/sdd-cloud/image/self-test.sh: 7e1c35d4442ce46edd6d8e4bfd9b842972e1cbb504586cdce1162bcaa57d1487
   tools/sdd-cloud/implementation-notes.md: f5b30635a08fd794dfc80a29982a8915a90513d54fbd80a0d2350c153028f0d7
   tools/sdd-cloud/job/entrypoint.py: 3b7065fb5df071d2b60df41fe377ac768a322f3fc2b5e2ca96cf3738db50d8ed
   tools/sdd-cloud/patches/T010-driver-adapter.patch: 40a0cb394c3af8429a4ee9996e46912e6b2c2c062b873eba794572ba235da87f
@@ -567,11 +567,11 @@ files:
   tools/sdd-cloud/sdd_cloud/backends/localfs.py: 87997dbd6826495926009752592ebf233ec7fb25642ef41b77bed58ed3a90e75
   tools/sdd-cloud/sdd_cloud/backends/prefixed.py: 86b50bb5b30d7d11e1a233298a57a494a58d120c1a1549d79c7604b452ece7c2
   tools/sdd-cloud/sdd_cloud/claude_settings.py: e7bf2f276d88b6a9796dfe5fab9074744d056db8276b136928a60ec147f5b2a2
-  tools/sdd-cloud/sdd_cloud/cli.py: 24374ecf54b0930587110b82ea1049bc40a046967f6536d4d391553bc2ae49c3
+  tools/sdd-cloud/sdd_cloud/cli.py: 7ee525f3c8c2478ab685e23e99a6b9be72405ba4ba25c06b421590fbc35440d7
   tools/sdd-cloud/sdd_cloud/cloud_logs.py: df7c650e6db76592fb66ccd79b60d774c1c1edc7933e7f6bcad773a5646dc866
   tools/sdd-cloud/sdd_cloud/cloud_status.py: 24652530c62f8285bf4dcdabb6355539a28ace2c91fe5e9ea7bff704b285f7b8
   tools/sdd-cloud/sdd_cloud/commit_guard.py: 9ddde2c2bb08c55f32a80757ba0f2ad900e6d9a4f502799105bf1f95bb1f8bb0
-  tools/sdd-cloud/sdd_cloud/config.py: 14a16ec890593b644c1c8032cedb25df1f7a81180df5bf140011245d1962d5ca
+  tools/sdd-cloud/sdd_cloud/config.py: cb2ce454cd08eca4aeb885ef655c75bca32699e9745ffadb229d0f09800082e0
   tools/sdd-cloud/sdd_cloud/coordinate.py: 67079f97a6394fecfab7fc9cba0383647b0dc5aada640ea8439675e62399ed97
   tools/sdd-cloud/sdd_cloud/credentials.py: 83961cd14948819a0747392eba87cb919df3f5074708ef98a64a243b3ac13131
   tools/sdd-cloud/sdd_cloud/delegated.py: 9a8013df3ceba21bcac2d799a907b6df39551f98cb416832a5fd80b462df774e
@@ -582,7 +582,7 @@ files:
   tools/sdd-cloud/sdd_cloud/gate_suite.py: 821187da0e31498f375466ded86c87894f9604f435cf96a1db0b4080f9d01d73
   tools/sdd-cloud/sdd_cloud/github_push.py: 104dda0998c2af2b7e0779c6586c18322586197c23979b4612b844f1e17e1d57
   tools/sdd-cloud/sdd_cloud/gitops.py: c58684721022453700877ace41aecfb7dfd6451a674ada93f4dea96a992e6a9e
-  tools/sdd-cloud/sdd_cloud/image_build.py: 69fd4e065de49038f380ed4f066ce94d21e5a7a26e3e3e0126154e7255526a9c
+  tools/sdd-cloud/sdd_cloud/image_build.py: ede73835d45b5f723d473e688177797e1f0ef61461b3a103f9a07b108179f947
   tools/sdd-cloud/sdd_cloud/intake.py: 5f537600f76a21bf8837ce724782c7044297be3fe11fa3e3b38c89efc7bfe11f
   tools/sdd-cloud/sdd_cloud/intake_files.py: 57fafb8b1b832db5bec83d7141f73c8095475dd8b8fc3ab3cf8273d571dc6444
   tools/sdd-cloud/sdd_cloud/land.py: fdb0d9edd4d397fe95767cdce24df02ef75db66931345d5ee9e05f909dcb601f
@@ -594,6 +594,7 @@ files:
   tools/sdd-cloud/sdd_cloud/merge_step.py: c74d816dde40adc4eaf049c6749ca63b55b9f13cdeca0849bdda9630391ecd44
   tools/sdd-cloud/sdd_cloud/monitoring.py: 2f9b5dd2b0f5ab2c98d443f889b987b22955d7b1e32eb8ae7f3f8d2b7a4a7f7a
   tools/sdd-cloud/sdd_cloud/nightly.py: 1669b48874eb43aeb45da28aed7ca07e326f20abbb86d3a48c194e72742aab8f
+  tools/sdd-cloud/sdd_cloud/onboard.py: ee60dd9c7cfd209509ad8d4667269e94f28634af14b78cce18805e346909117a
   tools/sdd-cloud/sdd_cloud/outcome.py: ab0a0daa0cc6ff81baf40f77e89f7aa7716eaca97d47375ff3b0a05fcf027c2d
   tools/sdd-cloud/sdd_cloud/pictures.py: b3101a6931cd930c2bb903b0d92082dc0d594c400a79f6cf996a1f7ec65b9c45
   tools/sdd-cloud/sdd_cloud/png.py: fcb22a1259fcdeff599f3ce3933e02bf174fefe4a3c12116f42b538831bc10d5
@@ -657,7 +658,7 @@ files:
   tools/sdd-cloud/tests/fixtures/sample-repo/plan/features.yaml: 3b0289c13dc45df5b0052e1557fdc9b31709ac6e898f09cbbf6ab06595ed55d0
   tools/sdd-cloud/tests/fixtures/sample-repo/sdd-cloud.yaml: 02ac8ad9aa6d4fbc522091fc9d22f317f38dd6df685f72e9bd30d7662de16051
   tools/sdd-cloud/tests/fixtures/sdd-cloud.both-classes.yaml: 4662f6c1190e76d77a991c1941ee7e8fd4892cc43c1e340935805b68431cc126
-  tools/sdd-cloud/tests/fixtures/sdd-cloud.full.yaml: fb78021162ac26a8aa4ec174497fc619fc537604a9e1a4f1f17d422f30e7a672
+  tools/sdd-cloud/tests/fixtures/sdd-cloud.full.yaml: bf44463b3096a77db2af9af5d9bddc11ee8a540a39a82d96579bc1f3c9a26997
   tools/sdd-cloud/tests/fixtures/sdd-cloud.minimal.yaml: 46ed52aae9649a10fc0d6cf03a0724223b8ea437206470c6153a6be10efdfdbb
   tools/sdd-cloud/tests/fixtures/sdd-cloud.missing-key.yaml: c7578f0cf43aab44573ef0eaf02fc50a4f6fd7fa49ff63b4bc051854c450907b
   tools/sdd-cloud/tests/fixtures/sdd-cloud.no-region.yaml: 0ffe06c67b2bcca78f5c5cff6e2e3c4b61385d7232f32a3146bfcdaaf3bffa7e
@@ -694,7 +695,7 @@ files:
   tools/sdd-cloud/tests/test_claude_settings.py: 3a3673bb32c541c673262e45bff165cbcf0380ea3a579fce949ced8c3a931664
   tools/sdd-cloud/tests/test_cloud_status.py: cebc9467b26f0cb9b72ef1342c77242abb1ea57c009fa1958e5fefb5756ebe5b
   tools/sdd-cloud/tests/test_commit_guard.py: 8a274f8b387a12cf861fa6ffe20e3b8a23762d4f5f610496289962face107633
-  tools/sdd-cloud/tests/test_config.py: 2a93eca098d07355958a1ff17c2a29723fce9c60e4ee66e03fc01451af0c3591
+  tools/sdd-cloud/tests/test_config.py: e24b97087805ce0cc4af304a85902cc27ac7a194d4b506e97b7effa9f4c3018e
   tools/sdd-cloud/tests/test_constitution_run.py: 5923c38d05b30a0167f717a6e7ffbddd22a70f261fc8da01c4f62432bae8c195
   tools/sdd-cloud/tests/test_coordinate.py: d6a414e5146898f03900aa8e0601293d5e24248400494a88dce6caa5a4b360bb
   tools/sdd-cloud/tests/test_crash_hand_back.py: 898700870f49b2247808429f0b00de27a200a61f5b280ff9c19d57a3f03df6de
@@ -712,15 +713,15 @@ files:
   tools/sdd-cloud/tests/test_dlg001_waves_named.py: 4e5d7dcd9832d70de852fd030ce1cbcfbdc46469521843475cfbf514e018f7e8
   tools/sdd-cloud/tests/test_dlg001_waves_proposal.py: 97aa7661826cf611f0889f6eacee234ab4e597471917abc38b03cc189001565a
   tools/sdd-cloud/tests/test_driver_adapter.py: 1a03b8f098b7529be13ff24da6e4e85327507f02894ee43c96b4ceab25d914b1
-  tools/sdd-cloud/tests/test_engine_in_cloud.py: b1118460a537dc9a409ef5ac3168ab4db48a684d7e0c96a512c1fcad927c526f
+  tools/sdd-cloud/tests/test_engine_in_cloud.py: ef1d8a75e09e7c0164e135a622528cb07c551ab1278a476ea73111b3f2d472c1
   tools/sdd-cloud/tests/test_gate_suite.py: e6f7413979a20cfc676fb7b19f33fcceb8e316fa188d4c3afbb72ccb839440b9
   tools/sdd-cloud/tests/test_gcp_contract.py: bc5150bf5a3bd22d50d30822df167f9377fa862a9a69054fbf2cc2d08d62371f
   tools/sdd-cloud/tests/test_github_push.py: 8dd3717f320c402f13b930283ff314847953d2833d5079fda57ab48aa0fe7d22
-  tools/sdd-cloud/tests/test_gitleaks_uuid_proposal.py: 3c633d9052b9be9ba1a5f1eaa9d2f0866ecb89552809c37a9e60c7b89ec71db2
+  tools/sdd-cloud/tests/test_gitleaks_uuid_proposal.py: 0e9c813683ff18a62147d3a8d4bc8334dfa058703fb0709f096c876981edcabb
   tools/sdd-cloud/tests/test_gitops.py: 713fb20a6e6b72e141413ea43f80da83dbdf7aaacae8125057977056a5703320
   tools/sdd-cloud/tests/test_human_acts.py: af724d3eb5815d9ca46609f612d1fd18dbec7a73ea0376aa3e37b41934cdb84a
   tools/sdd-cloud/tests/test_ignored_files.py: 58fc33160ef214a9c780fe049449f700041332547d674c94ff7a9ae35d4f7a87
-  tools/sdd-cloud/tests/test_image_build.py: ab5d44e0408a687bd18892147420b8877a9a3a8903bc70fb091b1f9ab86f804b
+  tools/sdd-cloud/tests/test_image_build.py: 5e9e1f679fb4263f623d55324b35aed54e3b7ba59c0a1976a739382126bf3436
   tools/sdd-cloud/tests/test_image_gitleaks_config.py: 099334b67cda3aa582e72080fa3c28bbe7f3d4d4c1204ccd448ff81e6cf3b935
   tools/sdd-cloud/tests/test_intake.py: 5112bf1ac8269c8a5c2ff017cb12c905852d4424d042b93161c75bf0e76ae2a2
   tools/sdd-cloud/tests/test_intake_convert.py: dac5e112c28a37f909774677cb3a329cfb441471485f7bf309c49e56949c232b
@@ -739,10 +740,11 @@ files:
   tools/sdd-cloud/tests/test_live_log.py: f2630e449d2d78a43276fc56ea50983bde9b9982c1fd845fc754dbd5fcb2a037
   tools/sdd-cloud/tests/test_manifest.py: 26d63e5f3ddfc67cce1234652dc8ba0e48ee99a5f15d2409b97f89dd3a52c09a
   tools/sdd-cloud/tests/test_merge_refs.py: 9d3df90772d1f0324eaa4845e1e69cb0747eb151e858ce60b300f91b9935b221
-  tools/sdd-cloud/tests/test_merge_step.py: e4c25b9be70bdf774f799d7099f306d0aaac02a39f3894430a9e6fcca8f311e4
+  tools/sdd-cloud/tests/test_merge_step.py: cce4f83d919bae16f5327454c185188f6aa0ce2fd090c980ebf58bc18a894106
   tools/sdd-cloud/tests/test_monitoring.py: c8dabf4a7b99ab7f21b03357cff649309510e744ae24da347274ed04a5e503e1
   tools/sdd-cloud/tests/test_nightly.py: 5b874f49b2be1d25e7a5731588b08513635c98da9b264933be2ca9f4f3a30b4e
-  tools/sdd-cloud/tests/test_outcome.py: fefe29bd26dd6371e0f6d21c14539bea706ca926bd3c44154e91af42abd8d753
+  tools/sdd-cloud/tests/test_onboard.py: 8a7ba37e05c3273781ac5f2f2fb0039e25dd7573012bbf9af27331dd13dcb279
+  tools/sdd-cloud/tests/test_outcome.py: f023b382b9833949fb4813c629dc56495125c73482a12e3696f0acf41160f6f8
   tools/sdd-cloud/tests/test_packages.py: 5ec0eacde0f13af26033e542065963fedd998349c837747a9535bed8301de260
   tools/sdd-cloud/tests/test_phase6_end_to_end.py: a72f2c977165c1ca4635e44a5b5a057b3ec204b6d6c4907c26fd795bdaf73e22
   tools/sdd-cloud/tests/test_phase7_end_to_end.py: 7a140cff19b47b823ca62d8a5a846addc64651fb1690397938400f4e1261c25f
@@ -788,7 +790,8 @@ files:
   tools/sdd-cloud/tests/test_wave_rejects.py: 84db4977732c113a383c96d1de28301b765c263ae62638a9dac72c53a96ed123
   tools/sdd-cloud/tests/test_wave_replan_gate.py: 5cfc146c2269ee8f86e62b651ac73070b5dd950ca03caec0e39d7d7b0d48f0ef
   tools/sdd.py: 80135cadd8dea5d78cb97bb1f9c781844b108007a7848da95c7ca7331d0776b6
-  tools/sdd_engine.py: ecc56a4ad2af63a504cfdf7a00d9c09950cb043a6042f51b989dde088cb98927
+  tools/sdd_amend_constitution.py: 5b65d9c94dfae9334955215a9982e321d71f94215ee550d069ccca8129692873
+  tools/sdd_engine.py: 73d45fed7375791ea8bd6af750bd1d831b20d7dcf44ac378b14b42c66199f983
   tools/sdd_governed.py: 22448f743166df712175d038a1eec616e0fc9a7e853e9ab856f66f281f33e3c8
   tools/sdd_seed_record.py: e6372c3fef164fa711fff4a117196fab7c14da9500600a21cf372abcfb709171
   tools/setup_product_repo.py: 136e71355d1d1072a82e13cea4c1d45e51f57797dc394234f127432c795c2c2a

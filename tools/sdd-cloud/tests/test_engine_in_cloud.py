@@ -1,7 +1,7 @@
 """The engine's two cloud-module changes (tools/sdd-cloud/docs/proposals/engine-repository.md, step 4):
 
 1. `browser_channel_env` in sdd-cloud.yaml names the environment variable the product's browser tests read
-   to pick a browser channel, in place of the product name hard-wired before (SRIH_BROWSER_CHANNEL). The job
+   to pick a browser channel, in place of the first product's variable name, hard-wired before. The job
    removes that variable so the tests use Playwright's Chromium (spec Q14, FR-57), and the laptop pictures
    check names it in its review. Without the key nothing is removed and the review says so.
 2. The product's `.sdd-engine.lock` (written by tools/sdd_engine.py): `run` refuses a main checkout whose
@@ -68,12 +68,12 @@ def test_run_settings_carry_the_browser_channel_variable_to_the_job(tmp_path):
 
 def test_the_job_removes_the_configured_browser_channel_variable_only(tmp_path, monkeypatch):
     monkeypatch.setenv("MY_BROWSER_CHANNEL", "chrome")
-    monkeypatch.setenv("SRIH_BROWSER_CHANNEL", "chrome")
+    monkeypatch.setenv("OLD_PRODUCT_BROWSER_CHANNEL", "chrome")
     entrypoint = load_entrypoint()
     settings = {"manifest": "features.yml", "browser_channel_env": "MY_BROWSER_CHANNEL"}
     env = entrypoint.job_environment(tmp_path, {"git_identity": list(TEST_IDENTITY), "settings": settings}, EXECUTION)
     assert "MY_BROWSER_CHANNEL" not in env
-    assert env.get("SRIH_BROWSER_CHANNEL") == "chrome"            # no longer a name the module knows
+    assert env.get("OLD_PRODUCT_BROWSER_CHANNEL") == "chrome"            # no longer a name the module knows
     settings = {"manifest": "features.yml"}                      # no key: nothing is removed
     env = entrypoint.job_environment(tmp_path, {"git_identity": list(TEST_IDENTITY), "settings": settings}, EXECUTION)
     assert env.get("MY_BROWSER_CHANNEL") == "chrome"
@@ -82,7 +82,7 @@ def test_the_job_removes_the_configured_browser_channel_variable_only(tmp_path, 
 def test_the_pictures_review_names_the_configured_variable_or_says_there_is_none(tmp_path):
     pictures.write_review(tmp_path, FEATURE_ID, "abc1234", ["shots"], {}, {"MY_BROWSER_CHANNEL": "chrome"}, "MY_BROWSER_CHANNEL")
     table = (tmp_path / ".sdd" / "review" / FEATURE_ID / pictures.TABLE).read_text()
-    assert "MY_BROWSER_CHANNEL=chrome" in table and "SRIH" not in table
+    assert "MY_BROWSER_CHANNEL=chrome" in table and "OLD_PRODUCT" not in table
     pictures.write_review(tmp_path, FEATURE_ID, "abc1234", ["shots"], {}, {"MY_BROWSER_CHANNEL": "chrome"}, None)
     table = (tmp_path / ".sdd" / "review" / FEATURE_ID / pictures.TABLE).read_text()
     assert "no browser_channel_env" in table and "MY_BROWSER_CHANNEL" not in table
@@ -91,7 +91,7 @@ def test_the_pictures_review_names_the_configured_variable_or_says_there_is_none
 def test_the_module_no_longer_names_the_first_product():
     module = Path(pictures.__file__).resolve().parents[1]
     sources = list((module / "sdd_cloud").glob("*.py")) + list((module / "job").glob("*.py"))
-    assert not [p.name for p in sources if "SRIH_BROWSER_CHANNEL" in p.read_text()]
+    assert not [p.name for p in sources if "OLD_PRODUCT_BROWSER_CHANNEL" in p.read_text()]
 
 
 # --- 2. the engine lock --------------------------------------------------------------------------------------------
@@ -164,7 +164,14 @@ def test_the_outcome_says_when_no_engine_lock_is_present(tmp_path):
     assert "engine:" not in pull(home, FEATURE_ID, CONFIG, store, DRIVER)
 
 
-def test_the_repository_settings_name_the_first_products_variable():
-    # The SRIH example settings at the engine root keep today's behaviour by naming the variable.
-    config = load_config(Path(__file__).resolve().parents[3] / "sdd-cloud.yaml")
-    assert config.browser_channel_env == "SRIH_BROWSER_CHANNEL"
+def test_the_repository_settings_name_the_browser_variable():
+    # This test is installed into every product with the engine (engine-manifest.yaml, engine_code), so it reads
+    # the settings of whichever repository it runs in. At the engine root they are the sample product's and must
+    # name its variable; in a product (one with .sdd-engine.lock) they are the product's own, so only the form
+    # is checked: the variable its Playwright config reads, named as the module expects (0.2.1).
+    root = Path(__file__).resolve().parents[3]
+    config = load_config(root / "sdd-cloud.yaml")
+    if (root / ".sdd-engine.lock").is_file():
+        assert config.browser_channel_env and config.browser_channel_env.endswith("_BROWSER_CHANNEL")
+    else:
+        assert config.browser_channel_env == "SAMPLE_BROWSER_CHANNEL"
