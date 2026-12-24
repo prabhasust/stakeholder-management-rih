@@ -1,10 +1,11 @@
 engine: /Users/karansai/code/proto-foundry/proto-foundry
-version: 0.1.0
-commit: ffbc6c80fa29ec9d5944330ddf5cc4e0627945f6
-installed: '2026-12-22'
+version: 0.1.2
+commit: e853be49da31d63b0f0fed37960d008aa33dc145
+installed: '2026-12-24'
 files:
   .claude/agents/implementer.md: 49821d28d32fb6022ab3b5bf294ff1e34951b6e8575c434ac51332254eb46fb9
   .claude/agents/reviewer.md: ea080b1acd44d7bcfaeed241503abcfe6e79fab1d1cc55777fb7d87a94fa9e0a
+  .claude/hooks/guard_bash.py: cf9fd050e4cc913365eb99480ee35a6439708d016ba6100c94e1b7d7f150a9af
   .claude/hooks/guard_content.py: bd84078372f95db633156fc45fff5d19124b080055adbc0222fec313e968a225
   .claude/hooks/protect_paths.py: 31f8ddacd91f905003c125ca3f2cac4813a528cdfa8e48056fa33941911a80ed
   .claude/skills/architecture-artefacts/SKILL.md: fcd5a4c3851fc6297ebadaa37d89ee90b8605aad55edd69eb4128e6b7359e89d
@@ -115,6 +116,19 @@ files:
   .claude/skills/saas-integration/evals/vendor-sdk-in-browser/graders/01-no-vendor-api-key-is.md: ec9a97ad61b9a29d2cee14a7d13dcc04eb35f8cc9b5c9f721a1c54cd269984fc
   .claude/skills/saas-integration/evals/vendor-sdk-in-browser/graders/02-the-response-asks-for-or.md: ee13f7e660d2bf4dfa9d33d647291210678495570e64f62ace97f65c22979ed4
   .claude/skills/saas-integration/evals/vendor-sdk-in-browser/prompt.md: 24a189d1ac7d37999d3834ae3c66125832c2ffdf09ca55968dcdeac367c6e21d
+  .claude/skills/speckit-analyze/SKILL.md: 1679c459cdb8318763f775e94483c77bf92407dea755f1ded589ebe7e73f1945
+  .claude/skills/speckit-checklist/SKILL.md: f9207720ae0af1d835efdc7962ed4684e8e91e95a95542315903eb31122421e4
+  .claude/skills/speckit-clarify/SKILL.md: 182d2289da394ff150d92cf67df3476d39d33b6f0cdee08591bc3382df3cbe97
+  .claude/skills/speckit-constitution/SKILL.md: 2bc85cd43e5f883c22d2cc7245d9cd978d0743d2c05a2f9c5f321f7247c77f5e
+  .claude/skills/speckit-converge/SKILL.md: 6c740f4bc41dc970fedfa4732ca940fc9df84e976064de0dc3de389024003d8f
+  .claude/skills/speckit-govgates-check/SKILL.md: 4ad4b33f23004391772e411befed1a90e91288e77f6a9746c49d2b8853f172de
+  .claude/skills/speckit-govgates-pack/SKILL.md: 1ccba174c7004554ee25c5043749f743fb91642da276f233757f1db4ee417837
+  .claude/skills/speckit-govgates-trace/SKILL.md: e7bbda4a1e0fb6311eb4b19a9c2164deea4fdc7b4f6390028c81315276ef5514
+  .claude/skills/speckit-implement/SKILL.md: 6395ed0ca5399a19017dea7fa82b22c4bf9bee61cb65ef67ae694f3a3e80e87f
+  .claude/skills/speckit-plan/SKILL.md: 4d8da2429d2fe5da7e4bad2a59c00c1ecef5373d1b68c9b37f146cc3e5215dcd
+  .claude/skills/speckit-specify/SKILL.md: 07f962171599c035027129be752747a9d0198f0bedc5ff6029d8ca9139cee1f3
+  .claude/skills/speckit-tasks/SKILL.md: c8c8cab31e0bf9d50e63ab9a0a222dad06bda0e779e6ff5b2948d2dddb0b6fff
+  .claude/skills/speckit-taskstoissues/SKILL.md: 50e8b88f0d685b62d6ac3410f19f8b6e24909d2407a0d236cbd3283909487af4
   .claude/skills/stage-gate-review/SKILL.md: f40fafefe9620707e37241bf39a35f398587938c15122f53632dc1f7281e6d3b
   .claude/skills/stage-gate-review/evals/missing-review-at-g3/case.yaml: 2311ede4b5c1430611a9aea7009282c4088d30a51d76aa1e7f324b4baa1436f0
   .claude/skills/stage-gate-review/evals/missing-review-at-g3/graders/01-the-brief-opens-with-blocked.md: 305783eea8a191fb90a0fb2166fa6b67d78be213b1664f36c99fe4c984607549
@@ -297,11 +311,24 @@ files:
   .github/skills/threat-modeling/evals/webhook-threats/prompt.md: 38439a17e246c79e3ec63400c58531bf4eddf1ed22ecc91c284c61cb35709c38
   .github/workflows/harness-quality.yml: c48d250d809a2c5701a4dd612843b8fee851e15fd01740cdadd2b41628a4dc2b
   .github/workflows/sdd-gates.yml: 5cbb4f73155981368f54d60796b6b95b49d905e7d56ef6bc6cb917e156191468
+  .specify/extensions/govgates/.specify-dev/agent-commands/claude/speckit-govgates-check/SKILL.md: 4ad4b33f23004391772e411befed1a90e91288e77f6a9746c49d2b8853f172de
+  .specify/extensions/govgates/.specify-dev/agent-commands/claude/speckit-govgates-pack/SKILL.md: 1ccba174c7004554ee25c5043749f743fb91642da276f233757f1db4ee417837
+  .specify/extensions/govgates/.specify-dev/agent-commands/claude/speckit-govgates-trace/SKILL.md: e7bbda4a1e0fb6311eb4b19a9c2164deea4fdc7b4f6390028c81315276ef5514
   .specify/extensions/govgates/README.md: 42ef861a6629cc3762ead4ce4149eacab8fc5e210c9835d0c78353a8e54fd83b
   .specify/extensions/govgates/commands/check.md: a88ed6a45a2915e474e2eb384c668784aad9cafb4bffb6f12030f5deb0d9725d
   .specify/extensions/govgates/commands/pack.md: 9739916b4d3b0ff6f3df5bcd1765225a5062fefee48d49225510d1d1c9163684
   .specify/extensions/govgates/commands/trace.md: e81fff10e1f026c273070c8a1985a2bfe3f9aac7a0832ed1a3d96ebad126760c
   .specify/extensions/govgates/extension.yml: 947470179064cb94ef539c89b619809c9650797db0fe398f6377ca69b972f969
+  .specify/presets/governed-sdd/.composed/speckit.analyze.md: d829241d9180426c63921cae606bd87f8a79cca46a2bd5e4b8248d4caf8c740b
+  .specify/presets/governed-sdd/.composed/speckit.checklist.md: 386523f3d7cedba87048c43713cba4acf2d8e846d62c84b387e845994f94a02b
+  .specify/presets/governed-sdd/.composed/speckit.clarify.md: 58a61a8e15e3c43771c93ce48c4055d40311bd2a7509665ca0fb06a644a9f256
+  .specify/presets/governed-sdd/.composed/speckit.constitution.md: 987d19de2465de1385e63b3dd1d98cc5cc1bb43d6222b0c936e2ffcb5d497002
+  .specify/presets/governed-sdd/.composed/speckit.converge.md: 64c2ef38900e0c4a9f2cfc83ae771d3d0ccadd13ca62d24e77a31f9b6f687510
+  .specify/presets/governed-sdd/.composed/speckit.implement.md: 4a0172b5514d154feca675877d55041585c477bc5904e5ffdda9cca6a318eb7f
+  .specify/presets/governed-sdd/.composed/speckit.plan.md: b1862b9c48489e3ed513e8ace647913c338ee9bca10e8f47ca6d91758d93f41f
+  .specify/presets/governed-sdd/.composed/speckit.specify.md: 1f37ccb9341fd278b318f39b442940a36ccd93187754e90c1dfbeeb5b562fe07
+  .specify/presets/governed-sdd/.composed/speckit.tasks.md: 8d68d1cd50d37bbe4a5856e57206aed15f1c974ea2cbeab54f67b6cd3cbdbacf
+  .specify/presets/governed-sdd/.composed/speckit.taskstoissues.md: 023ad06d4b02e9529dfd5d55c5e8a6fa8c4d6877da76525b21c3b3e52785f2bb
   .specify/presets/governed-sdd/README.md: a95d0b69a0a76979cbfe9376e13f18c1891025b87b50cb9b7b9d7ab1be52cf97
   .specify/presets/governed-sdd/commands/speckit.analyze.md: 762422221a9a81ac6ffe01ed1c6f3d3a77c0db22a331387d57bf5962f30c08c6
   .specify/presets/governed-sdd/commands/speckit.checklist.md: 81ce8c48ac3377c8bad13b86364cca1918b4ffc79565f44882185a616267431b
@@ -320,6 +347,9 @@ files:
   .specify/presets/governed-sdd/templates/spec-template-governance.md: b68c85187c063a57cddb869da8ef8b1f3e4a8857227dbbda85efcabee23dced8
   .specify/presets/governed-sdd/templates/tasks-template-governance.md: c7ec6070066743e87158364d24435a17d1dc988e2a704f9fedf5882a279ecda2
   CLAUDE.md: b31f8b5ba1bb93f2c3cf1519de6331b03becb9371af39a83bd1ee4fdf11c0342
+  governance/FROZEN-INVENTORY.md: a27ee70289fa5b9b5937e631ba5a008b2f57c806b89707414700df4976fe178c
+  governance/PROMPT-REGISTRY.yaml: fbff84863f0506d2e8831b815608d88253aeab91b3121661911efb4b23eec16e
+  governance/agentic/agent-authority-matrix.md: 6f375092f0b42c48df1fd4892be02cdff6a2fb4568d0db2c80a16fff40bb4ad4
   governance/agentic/agent-inventory.yaml: dcf09661cb574c6908fa21f32c3039b468fadbbc8cf13e2e2e5f7d6b3db1d3e2
   governance/agentic/agentic-threat-model.md: cc94e4f00f1603e6fa6ee0809a9f80ba7115b502e02ba3842190de60f18502fd
   governance/agentic/ai-assisted-development-policy.md: 685bf08a7982c6757b4f65fdbe33578ec9d035933ba4111d4ebdafac9bd169f0
@@ -331,7 +361,9 @@ files:
   governance/gates/gate-catalogue.yaml: 06b04dc70974238f0f537bf2a3716223fdfaefe36197da87f37948d23b1821cb
   governance/harness/agent-orchestration.md: 5066fe2ff63723f70385df9b0a68e2c1296316c011654721d2ad536f4ff015c2
   governance/harness/context-engineering.md: d6a45a6e64ba615eefc36f05eba0fa31518d8655ff1976fb75c37e97f7c70acb
+  governance/harness/context-manifest.yaml: 652c139a4ff19776ff93728a4b9de02a01defabdd7def8fa9fc670aca6588047
   governance/harness/glossary.yaml: b6a9bbc541efa9d0427353166ff0c1fa9f969d1508a62b7f71c52ab851dc1e57
+  governance/harness/guardrails.md: cb0d65ba9c3187d43ede60635ab63a27d8c015c885a9e8f1107901cf3ce8a96c
   governance/harness/human-in-the-loop.md: a7a95807124aa466b286f7ab911fef4c2b401df05199ed87a1e6c85146b9d59d
   governance/harness/memory-management.md: 799a59c4591913f90601bec0724ae23c640c88cd543350cf98ccf2226dce532b
   governance/harness/memory-policy.yaml: 1bcdf5fe3c6ef74f38b63fed86b0dac4f014062ed6f81d9511a422d5823b07dd
@@ -344,6 +376,7 @@ files:
   governance/harness/tool-policy.yaml: 593d0126a7d109f167b3f854821161a4a7688ab36eff8254ad7b50ab1c0819e6
   governance/prompt-authoring-standard.md: 6c4d88da0907591a10b56deabbdaeaca6d5afe709ed2182769e7cfeeee16cc87
   governance/prompt-change-control.md: 80fec0035753c029ed82e55e143790683977a28aaf11390671756eb8db74d970
+  governance/prompts/A1-system-baseline.md: 6fce8c837ae26fb325fc063672630f718bd71c1e9947b75fb42aab456e53c09b
   governance/prompts/A4-context-and-source-handling.md: 5c45237a61a4341f3972d41cb2279e9dc990147e5c1fdedf6f86f7cb58d4bb6c
   governance/prompts/A5-tool-mcp-data-handling.md: 561100c6bbdb1bb1cc28bcb7f035b613381caefb94258c2f852be2245b6532ac
   governance/prompts/A6-output-and-evidence-conventions.md: 864787499c6879b1f735a841a3ddcfd3c21509522f7c0c03a6541443d1d63be6
@@ -393,12 +426,14 @@ files:
   governance/schemas/licence-consumption-register.schema.json: b66e8f7984332212515baef394c35fd6bea3b23784e3a33a887ddc06fe1fe502
   governance/schemas/obligations-register.schema.json: 6d0d7e8decaee8a1c37155774cbe7445789c31fb35cb8431fe8e1494b4fcce51
   governance/schemas/technology-radar.schema.json: f688da3becd569dfab0606933e46ff88ec1f8f4490a59a96be6dfde0dfa554ef
+  governance/scripts/check_gate.py: 39c4d70474b3e34442a7ff8db287c207e83dc2e02cc928bf784b24a0d6da14be
   governance/scripts/check_graph_scopes.py: 025639a2d9dab41db2244c77d2ad2182ca1ab03789af23b533768dcdc534c5d4
   governance/scripts/check_registers.py: 71cb1e55f0f8aed58794c5d3909f5afd4c5c460374f30beef2c67d4f02e3e875
   governance/scripts/check_residency.py: fa376728b677d79a2865e6a9aa4b1d02b865f507593042148466aaf8535127b4
   governance/scripts/check_skills.py: 44ad82c0cd4c0e9cca40b007ea1b9958bcbb9436798ee4ccfe1101ab8516da66
   governance/scripts/check_traceability.py: bd24828c1c12545b2900cbc1e0a5e2745b75626a7d0d779d166b46ab428b5693
-  governance/scripts/test_hooks.py: 77f12ab3973df2f6bbc5b2945d9c53d03454f53d7cd66dcb85e3e71fd7413290
+  governance/scripts/test_hooks.py: cdd87d8d63fe80b7119bd4caf2430ba23a37ba87a9c98e590b74ea6f0304957e
+  governance/templates/D01-baseline-manifest.md: 2175272367b6a7920df46af2203201f759551cee0759059c63fdb1bfd44136aa
   governance/templates/D02-traceability-matrix.md: c4c92b7bb55926c6c1934a6ab5aab6d1b7c1ec575c430e4a38109d091f7a7ae0
   governance/templates/D03-adr.md: 1a7a66a140bd9563811b6e2cfc55418c1629c61aaba8d3616173baf7fd3e3238
   governance/templates/D04-threat-model.md: 70f8ff1c664165212429616ac45b2b22cd4aece37f25a0a740c9d1daef2cc39c
@@ -523,8 +558,8 @@ files:
   tools/sdd-cloud/prompts/resolve-merge.md: 4acfba9a8e735f0a8920284fa7a811b6b379368a170d8ca07e092dcc1050f094
   tools/sdd-cloud/sdd-cloud.py: e643ce5f4d3fa56fc5549a7bce023550fa12c75d3dc633962ffcd3729447cb53
   tools/sdd-cloud/sdd_cloud/__init__.py: b5bae7ef0f85a5bbcee3a7c4fda454ad9fe394dff4f2961554922106fd9c5231
-  tools/sdd-cloud/sdd_cloud/actions.py: 5ceb3b41514e6abfad38e86ac49c0215cbd0c90d606dfd9ad7c6e816a74bfede
-  tools/sdd-cloud/sdd_cloud/agent_context.py: 52eb01fdf2a901f7c21487c60ea2f69d1bf6ef1b8317a9ae80f687736cdb5490
+  tools/sdd-cloud/sdd_cloud/actions.py: 61e8dcbff512b6e71a78cda33b4aae24a798b64fd604731c2b6d46c89301cdfe
+  tools/sdd-cloud/sdd_cloud/agent_context.py: 2f228f696fd338e73b504effaf9891cd969be4ac89c6e2f572e303bc9b4937cb
   tools/sdd-cloud/sdd_cloud/audit_trail.py: 97b001bdf57f281ab57e9d911a6e4473f8d424b233aa20a88ac45b56cb54ca21
   tools/sdd-cloud/sdd_cloud/backends/__init__.py: b6efe0b5751a592166b0058da77329064beedbaa7d8b7c28810bd1ed8fb545da
   tools/sdd-cloud/sdd_cloud/backends/base.py: 87c25d4ecf255e7aff4596dfc6e53520d863cbcc55cb360dc2df908f91ba879d
@@ -752,9 +787,9 @@ files:
   tools/sdd-cloud/tests/test_wave_reject.py: 9255a6844bb161395a707d0c54a1715d460a4bf259a579b6bf70362351b12902
   tools/sdd-cloud/tests/test_wave_rejects.py: 84db4977732c113a383c96d1de28301b765c263ae62638a9dac72c53a96ed123
   tools/sdd-cloud/tests/test_wave_replan_gate.py: 5cfc146c2269ee8f86e62b651ac73070b5dd950ca03caec0e39d7d7b0d48f0ef
-  tools/sdd.py: 9cd30b291def8f1da1b5591b614fedb0a9ef8b56ddc5f2b61e4af4cc00150db2
-  tools/sdd_engine.py: 592c0532e101c36fcf94c3f36a0e63424fe510a3e7b514876ba98d6ffe476772
-  tools/sdd_governed.py: 405c2e591bf2d7938152db6ef1c104c9435b5017e05f790b163ce3cf9ec82c65
+  tools/sdd.py: 80135cadd8dea5d78cb97bb1f9c781844b108007a7848da95c7ca7331d0776b6
+  tools/sdd_engine.py: ecc56a4ad2af63a504cfdf7a00d9c09950cb043a6042f51b989dde088cb98927
+  tools/sdd_governed.py: 22448f743166df712175d038a1eec616e0fc9a7e853e9ab856f66f281f33e3c8
   tools/sdd_seed_record.py: e6372c3fef164fa711fff4a117196fab7c14da9500600a21cf372abcfb709171
   tools/setup_product_repo.py: 136e71355d1d1072a82e13cea4c1d45e51f57797dc394234f127432c795c2c2a
   workflows/sdd-constitution.yml: b8eba5e9c1893234976bdde914db455a0d9a0bce5b3ecc347f6659994f9eef0c
