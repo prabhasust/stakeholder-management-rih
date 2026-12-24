@@ -3,7 +3,7 @@
  *   1200 px and wider   a third column of the shell, beside the page; both scroll on their own
  *   768 to 1199 px      over the right side of the page, not modal; the page underneath still scrolls and takes input
  *   under 768 px        full width above the bottom bar
- * The look is the theme's: the warm canvas, white cards, a serif title and chips for sources.
+ * The look is Home's (design-system.md 12.7): the page's grey, white panels with a header band, and chips for sources.
  */
 .ask-pane {
   display: flex;
@@ -14,7 +14,7 @@
   overflow-y: auto;
   padding: var(--space-3) var(--space-2);
   color: var(--color-text);
-  background: var(--component-canvas-background);
+  background: var(--color-surface-alt);
   border-left: 1px solid var(--component-card-border);
 }
 
@@ -30,7 +30,7 @@
   gap: var(--space-1);
 }
 
-.ask-pane h2 {
+.ask-pane-header h2 {
   margin: 0;
   color: var(--component-title-text);
   font-family: var(--component-type-display-family);
@@ -51,9 +51,14 @@
   padding: 0;
 }
 
-.ask-suggestions li + li,
-.ask-exchanges li + li {
-  margin-top: var(--space-sm);
+/* Named under the pane, so it wins over the gap of the panel whichever stylesheet loads first. */
+.ask-pane .ask-suggestions {
+  gap: var(--space-1);
+}
+
+/* Only the exchanges themselves: the sources inside one are list items too, and keep their own gap. */
+.ask-exchanges > li + li {
+  margin-top: var(--space-2);
 }
 
 .ask-suggestions button {
@@ -62,10 +67,7 @@
 }
 
 .ask-form {
-  display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-1);
 }
 
 .ask-pane textarea {
@@ -79,6 +81,11 @@
   margin: 0 0 var(--space-sm);
   color: var(--component-title-text);
   font-weight: var(--font-weight-medium);
+}
+
+/* The AI tag leaves room for the value it usually follows. Here it stands alone, so it lines up with the answer. */
+.ask-ai-mark {
+  margin-left: calc(var(--space-1) * -1);
 }
 
 .ask-sources {

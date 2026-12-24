@@ -621,8 +621,11 @@ content is always inside a white panel, never loose on the grey. The parts are i
    are a `FactList`; several short records are a `line-list`, with a hairline between them and their buttons at the end.
 3. **Form and settings.** A `Card` for each group, its fields in a `form-stack` with one even gap. Tick boxes and radio
    buttons are `form-choices`.
-4. **Buttons** in a row, a band or a card are the compact size on a computer and a full touch target on a phone.
+4. **Buttons** in a row, a band or a card are the compact size on a computer and a full touch target on a phone. A filled
+   button in a panel asks for it with `button-compact`.
 5. **Muted text** goes on white only. On the grey it is under 4.5 to 1, so words there use the body colour.
+6. **Ask pane.** The pane sits on the same grey as the page. Its suggestions and its question box are `BandPanel`s, and each
+   question with its reply is a card.
 
 ## 13. Rules for every later screen (after acceptance)
 

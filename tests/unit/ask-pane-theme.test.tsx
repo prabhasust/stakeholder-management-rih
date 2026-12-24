@@ -60,4 +60,24 @@ describe("F-051 the themed Ask pane", () => {
     expect(sources.length).toBeGreaterThan(0);
     for (const source of sources) expect(source.classList).toContain("ask-source-chip");
   });
+
+  // The Home look (design-system.md 12.7, owner 24 Dec 2026): the pane is made of Home's panels.
+  it("heads the suggestions and the question box with a panel band, in words the pane already had", async () => {
+    await answeredPane();
+    const titles = [...screen.getByTestId("ask-pane").querySelectorAll(".band-card .panel-band-title")];
+    expect(titles.map((title) => title.textContent)).toEqual(["Suggested questions", "Your question"]);
+    expect(screen.getByTestId("ask-suggestion").closest(".band-card")).not.toBeNull();
+    expect(screen.getByTestId("ask-question").closest(".band-card")).not.toBeNull();
+  });
+
+  it("still names the question box and the list of suggestions for a screen reader", async () => {
+    await answeredPane();
+    expect(screen.getByLabelText("Your question", { selector: "textarea" })).toBe(screen.getByTestId("ask-question"));
+    expect(screen.getByRole("list", { name: "Suggested questions" })).toBeTruthy();
+  });
+
+  it("sends with a compact button, as every button inside a panel is", async () => {
+    await answeredPane();
+    expect(screen.getByTestId("ask-submit").classList).toContain("button-compact");
+  });
 });
