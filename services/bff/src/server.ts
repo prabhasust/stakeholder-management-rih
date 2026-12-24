@@ -200,7 +200,8 @@ export interface BackendOptions {
   /**
    * F-039 (CR-F039-03): the client ids of the Power Apps allowed to call the app actions. Given (even empty), the caller
    * rule is on: the web client reaches every route but the app actions, a listed Power App reaches only the app actions,
-   * and any other client reaches nothing. Left out, the rule is off; the started system always gives it.
+   * and any other client reaches nothing. Left out, the rule is off; the started system always gives it. The assistant
+   * interface is outside this rule: only an approved assistant reaches it (F-029, IFC-06).
    */
   powerAppClientIds?: readonly string[];
   /** F-039: CON-20, the door behind `/api/v1/app-actions/{actionId}`. Without it that door answers 503 (fail closed). */
@@ -607,7 +608,7 @@ export function createBackendServer(options: BackendOptions): Server {
   // F-008's elevation routes (DEC-F013-03). Who is calling is decided by F-004's token checks, as on /api/*, with
   // F-009's membership check from the last directory read (FR-010): the same decision as every other route.
   // F-029 (IFC-04): the client class step runs only for a 1.5.0 profile, the one that lists the hub's own clients.
-  // Where it does not run, nothing changes. `refusal` is undefined when the client may use the route.
+  // Where it does not run, no client is refused by it. `refusal` is undefined when the client may use the route.
   // The approved list is read from the profile once, here at start, and never from a request (FR-010).
   const approvedAssistantClientIds = approvedAssistantsOf(profile).map((assistant) => assistant.clientId);
   function clientClassStep(azp: string | undefined, onInterface: boolean): { clientClass: ClientClass; refusal?: ClientClassRefusal } | undefined {
@@ -629,9 +630,12 @@ export function createBackendServer(options: BackendOptions): Server {
       const { outcome } = await decideAuthOutcomeWithCaller(`Bearer ${bearerToken}`, verifier, profile, options.membership);
       if (outcome.kind !== "allowed") return undefined;
       // F-029: an assistant client, or a token that names no client, gets no caller, so the route answers as for an unknown one.
-      const refusal = clientClassStep(outcome.claims.azp, false)?.refusal;
-      if (refusal) {
-        authLog.write({ eventType: "request.refused", outcome: "refused", reason: refusal.reason, requestId: elevationRequestId.getStore() ?? "unknown", mode: profile.mode });
+      // F-039 (ADR-F039-03): so does a Power App. These routes are not app actions, so only the web app's token may use them.
+      const isWebApp = options.powerAppClientIds === undefined
+        || callerApplicationOf(outcome.claims.azp, { webClientId: profile.identity.webClientId, powerAppClientIds: options.powerAppClientIds }) === "web-app";
+      const refusalReason = clientClassStep(outcome.claims.azp, false)?.refusal?.reason ?? (isWebApp ? undefined : "caller_not_allowed_on_route");
+      if (refusalReason) {
+        authLog.write({ eventType: "request.refused", outcome: "refused", reason: refusalReason, requestId: elevationRequestId.getStore() ?? "unknown", mode: profile.mode });
         return undefined;
       }
       return { directoryId: outcome.claims.oid, roles: outcome.roles };
@@ -735,13 +739,13 @@ export function createBackendServer(options: BackendOptions): Server {
       return refuse(response, classStep.refusal.problem, classStep.refusal.reason, requestId);
     }
     // F-029 (IFC-06, FR-010): only an approved assistant goes on, on both interface routes. It is checked here, before the body is
-    // read, so any other caller gets the same 403 whatever it sent. A profile older than 1.5.0 has no approved list, so all are refused.
+    // read, so the refusal does not depend on what the caller sent. A profile older than 1.5.0 has no approved list, so all are refused.
     if (isInterface && classStep?.clientClass !== "approved-assistant") {
       if (access) await logRefusal(access, { objectId: outcome.claims.oid, requestId, action: "read", receipt: "role" });
       return refuse(response, "not_allowed", "assistant_not_approved", requestId);
     }
     // F-039 (CR-F039-03): which client application the token was issued to decides which routes it may use. One check,
-    // for every route, so a route added later is covered without being named here.
+    // for every route but the interface (settled above), so a route added later is covered without being named here.
     if (options.powerAppClientIds !== undefined && !isInterface) {
       const wanted = apiRoute === "f039-read" && f039RouteOf(request.method, url.pathname)?.operation === "callAppAction" ? "power-app" : "web-app";
       const caller = callerApplicationOf(outcome.claims.azp, { webClientId: profile.identity.webClientId, powerAppClientIds: options.powerAppClientIds });

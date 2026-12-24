@@ -273,6 +273,61 @@ describe("T-AUTH-06 [FR-010] the approved list is reviewed configuration, read f
   });
 });
 
+describe("T-AUTH-06 [FR-010, FR-023] a hub on a profile older than 1.5.0 has no approved list, so the interface answers nobody", () => {
+  let olderHub: AccessBackend;
+  // 1.4.0 is the newest version with no approved list. The Power App list is given, as the started system gives it.
+  beforeAll(async () => {
+    olderHub = await startAccessBackend({
+      changeProfile: (profile: Json) => { profile.schemaVersion = "1.4.0"; },
+      serverOptions: { assistant: assistant.services, powerAppClientIds: [POWER_APP_CLIENT] },
+    });
+  }, 120_000);
+  afterAll(async () => { await olderHub?.close(); });
+
+  it.each([
+    ["web client", tokenOf(WEB_CLIENT)],
+    ["Power App client", tokenOf(POWER_APP_CLIENT)],
+    ["assistant client", tokenOf(APPROVED_ASSISTANT)],
+    ["token with no client", tokenOf()],
+  ])("%s: 403 on both routes, with the reason assistant_not_approved", async (_name, token) => {
+    expect(olderHub.backend.profile.schemaVersion).toBe("1.4.0");
+    for (const route of INTERFACE_ROUTES) {
+      const requestId = randomUUID();
+      const reply = await olderHub.backend.request(route.path, { method: route.method, headers: { authorization: `Bearer ${token}`, "x-request-id": requestId } });
+      expect(reply.status, `${route.method} ${route.path}`).toBe(403);
+      expect(reply.json().type).toBe("urn:srih:problem:not_allowed");
+      const reasons = olderHub.backend.log.entries.filter((entry) => entry.requestId === requestId).map((entry) => entry.reason);
+      expect(reasons).toEqual(["assistant_not_approved"]);
+    }
+    expect(assistant.calls).toEqual([]);
+  });
+});
+
+describe("T-CALLER-01 [F-039 FR-005, ADR-F039-03] the elevation routes are not app actions, so only the web app's token may use them", () => {
+  const elevationRoutes = coveredRoutes().filter((route) => route.path.startsWith("/bff/"));
+
+  it("a Power App token gets 401 on every elevation route, as an assistant's does, with one refusal entry", async () => {
+    expect(elevationRoutes.length, "the contracts name no elevation route").toBeGreaterThan(0);
+    const wrong: string[] = [];
+    for (const route of elevationRoutes) {
+      const requestId = randomUUID();
+      const reply = await send(route, tokenOf(POWER_APP_CLIENT), { requestId });
+      const reasons = entriesOf(requestId).map((entry) => entry.reason);
+      if (reply.status !== 401 || reasons.join() !== "caller_not_allowed_on_route") wrong.push(`${route.method} ${route.path}: ${reply.status} ${JSON.stringify(reasons)}`);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("the web app's token still reaches every elevation route's own checks", async () => {
+    for (const route of elevationRoutes) {
+      const requestId = randomUUID();
+      const reply = await send(route, tokenOf(WEB_CLIENT), { requestId });
+      expect(reply.status, `${route.method} ${route.path}`).not.toBe(401);
+      expect(entriesOf(requestId), `${route.method} ${route.path}`).toEqual([]);
+    }
+  });
+});
+
 describe("T-AUTH-08 [FR-023] the two health routes are not covered: no token, no client check, no data", () => {
   const LIVE_BODY = { status: "ok" };
   const READY_BODY = { status: "ok", dependencies: [{ name: "environment_profile", status: "ok" }, { name: "issuer_keys", status: "ok" }] };

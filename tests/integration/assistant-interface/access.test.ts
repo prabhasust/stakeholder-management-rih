@@ -119,11 +119,14 @@ describe("T-AUTH-01 the user and client refusals, as the in-process hub shows th
     ];
     for (const [name, method, path, body] of cases) {
       const rowsBefore = hub.accessLogRows().length;
-      const reply = await hub.call(method, path, { token: unlisted, body });
+      const requestId = randomUUID();
+      const reply = await hub.call(method, path, { token: unlisted, body, requestId });
       expect(reply.status, name).toBe(403);
       expect(reply.json().type, name).toBe("urn:srih:problem:not_allowed");
       expect(interfaceContractProblems("Problem", reply.json()), name).toEqual([]);
       expect(hub.accessLogRows().length - rowsBefore, `${name}: one refusal entry`).toBe(1);
+      const reasons = hub.authLogEntries().filter((entry) => entry.requestId === requestId).map((entry) => entry.reason);
+      expect(reasons, `${name}: the one reason logged`).toEqual(["assistant_not_approved"]);
     }
     // The approved assistant still gets the list, so the refusals above are the approved list's doing.
     expect((await hub.call("GET", OPERATIONS_PATH, { token: hub.tokenFor("executiveBothScopes") })).status).toBe(200);
