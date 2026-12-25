@@ -1,6 +1,6 @@
 engine: /Users/karansai/code/proto-foundry/proto-foundry
-version: 0.3.1
-commit: 15f0f9d7a7851d3041c38c7e9bd01015e11c8a33
+version: 0.3.2
+commit: e50cb5c0ebca574ce5dd91099a6c46be2d3675db
 installed: '2026-12-25'
 files:
   .claude/agents/implementer.md: 49821d28d32fb6022ab3b5bf294ff1e34951b6e8575c434ac51332254eb46fb9
@@ -476,7 +476,7 @@ files:
   prompts/roadmap.md: 6b0fbeb9cb1a2244ff2850400309093dfd50702aed0e2a7c5e49d94aea295068
   prompts/wave-replan.md: 82adfcb0f88b6f6e9bcfd4ea538158ecc22e7a46a43d2b2211c4439beafa6c0b
   tools/agent_stage.py: 2f811316e5d40fd53068cc46ed3f4ff6bd1e5646a1980e0ac2c1bda62c59eb50
-  tools/sdd-cloud/README.md: 4cd157bf5a86e22c9476f70194e3723091ea0ef761ee851ddc9d0d779057b87a
+  tools/sdd-cloud/README.md: 1ac2fa5983dd9f852e47920fc92da38bfed5b2abc212dc42adba068689916dd0
   tools/sdd-cloud/docs/adr/ADR-SDDC-01-git-bundles-in-an-australian-bucket.md: e787ee44c145452c2f0b893dc43e56cae484ebddd47f3652bf6001c7bf9f0bce
   tools/sdd-cloud/docs/adr/ADR-SDDC-02-wip-commit-carries-a-stage.md: 8be7a7af8ef0473709f417bdf4007bd7df1106102bf69e6f1b786b7a50ae4582
   tools/sdd-cloud/docs/adr/ADR-SDDC-03-lease-object-with-generation-checks.md: 91a855a7d40328199b28d690d5a4e41e65ddf1b0de22d6d1775c9c27976d79d1
@@ -536,7 +536,7 @@ files:
   tools/sdd-cloud/docs/proposals/seed-record-command.patch: bcb92e2b12c1b9b12ac1ed118b8f1971a8da129ea0e9da8b1f77f4960e168132
   tools/sdd-cloud/docs/proposals/seed-record-worktree.md: 24bd165555f40eaf2c3c4b85ae164427d24d149ead18dc50d008ca5de8b80ea8
   tools/sdd-cloud/docs/proposals/seed-record-worktree.patch: f41356f1048b15d96dd33926d0d16a6c46b5ffde6022fa5554a8b15ec7890358
-  tools/sdd-cloud/docs/runbook.md: b3ca3be4614c7dd4506cf7a64714bc2fe47b9cbf7b3126e2906faa4cfc8871a4
+  tools/sdd-cloud/docs/runbook.md: adb3866a85c5baa7a714b9a40861042063230983325b2d5a6456db487ee058a4
   tools/sdd-cloud/docs/sdd-cloud-yaml.md: fcad8381adf702fd3d9e9db79cd624bba3deeafec69f929c943ae54bf20f4ed3
   tools/sdd-cloud/docs/spec.md: 14a79fa8118ed7f963bf057acf5ac05e824e4fbeb17b3547c2c7dba3578875a4
   tools/sdd-cloud/docs/tasks.md: 81081d66f35a786b5521c954e89e513dbe7b10856a840ce5ae783b77fefa6267
@@ -627,7 +627,7 @@ files:
   tools/sdd-cloud/terraform/network.tf: dc529f5e7ef0e783413b0cc4719713f90d7d060032554d0896d440f9f1648cba
   tools/sdd-cloud/terraform/outputs.tf: 6942e0dfbf6dfdb8d07d340e6f9c54d2896f6d6117d65bcc68f799ac902bf897
   tools/sdd-cloud/terraform/registry.tf: c308aad683be7a61279e1c96f6bbd9655668844b369880f4360de26904d1902e
-  tools/sdd-cloud/terraform/scheduler.tf: a455eede3d02134a7edc0ee4b850e63152aeb52162ce97b9f2e86f5dac0874bf
+  tools/sdd-cloud/terraform/scheduler.tf: 1206eff1a306cbf122af3a1e47200abeeff7422bc778299170c46ce0a175b1f2
   tools/sdd-cloud/terraform/secrets.tf: e52373de3c578d06a1c2331f3b544164985ce6804ce3606268732b0ea0b65360
   tools/sdd-cloud/terraform/storage.tf: 4fd530148600b10060407719f322f7a68e6ca8e2ea1c9b0a56b61121c374a624
   tools/sdd-cloud/terraform/tests/check_locations.py: 2f3af949fe597157c158f0535a94376f79847c00a37257fc4abc7390e86a3cb7
@@ -639,7 +639,7 @@ files:
   tools/sdd-cloud/terraform/tests/phase5.tftest.hcl: c72ebf2ab337ced3be5505964a30d87a7c6042ccb490f4838a56ee7dc6ceda92
   tools/sdd-cloud/terraform/tests/phase6.tftest.hcl: 68f977f2faa819cd3cc1c6efa774e179d408cde709e214eeba2762893d6ab357
   tools/sdd-cloud/terraform/tests/phase7.tftest.hcl: a7f4df391d1d1baf0b22a9d09bd9f7543803d0b2a5f0b6944a53b628a573a5ed
-  tools/sdd-cloud/terraform/variables.tf: 75e2aec74324badd3ad366ff81fe1bcf27da13cbbc01c76b4a208185b4cd61ba
+  tools/sdd-cloud/terraform/variables.tf: 879c158383d21a4729dde7202c6c0c461d021ed669b6a14faff2ff74357fe453
   tools/sdd-cloud/terraform/versions.tf: 158a490d79b8f3f7e183279f2de2e80513f7f0130fdf504ff8680f6082616b52
   tools/sdd-cloud/tests/conftest.py: 307a293b4997f4e4a7e4d45828eebeb6234eb9b4a2ad2523dd7856fb82e579c8
   tools/sdd-cloud/tests/contract_object_store.py: 0443d9f5b64a11c9acd3cb1447140b8586770b23dbbb4796f7d0c548b6e61fd9
@@ -750,7 +750,7 @@ files:
   tools/sdd-cloud/tests/test_outcome.py: f023b382b9833949fb4813c629dc56495125c73482a12e3696f0acf41160f6f8
   tools/sdd-cloud/tests/test_packages.py: 5ec0eacde0f13af26033e542065963fedd998349c837747a9535bed8301de260
   tools/sdd-cloud/tests/test_pass_report.py: f6b0a689116fccdeee541a659726143a7ac12eb5bfa0b932cb83380c4267a0cf
-  tools/sdd-cloud/tests/test_pass_terraform.py: ee997f70444d7247c24ea786da7f3d9e52489a68f58d0ab8323d9e9c8ae116ce
+  tools/sdd-cloud/tests/test_pass_terraform.py: 7162a5355225b7cae217071e98ffb5269034b80ebf6a07a22b13c929c4a0b82a
   tools/sdd-cloud/tests/test_phase6_end_to_end.py: a72f2c977165c1ca4635e44a5b5a057b3ec204b6d6c4907c26fd795bdaf73e22
   tools/sdd-cloud/tests/test_phase7_end_to_end.py: 7a140cff19b47b823ca62d8a5a846addc64651fb1690397938400f4e1261c25f
   tools/sdd-cloud/tests/test_phase7_rule_changes_proposal.py: 687981a5785381329ada96c2675ed06da084335f6d8a8a8884a0aeb39ef03668
